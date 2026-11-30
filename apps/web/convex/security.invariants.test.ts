@@ -55,6 +55,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"authorised by a hashed device token (one identical 401 for missing, unknown or revoked); read-only, returns the built pack zip, rate limited with the other device routes",
 	"http.ts:route TV_PATHS.schedule":
 		"authorised by a hashed device token (one identical 401 for missing, unknown or revoked); read-only, returns that device's own power schedule, rate limited with the other device routes",
+	"http.ts:route WEBSITE_EVENTS_PATH":
+		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
 	"http.ts:route OCCUPANCY_WEBHOOK_PATH":
 		"the counter webhook: the caller is a device, not a person; it must carry the shared secret, and it carries only anonymous counts",
 };

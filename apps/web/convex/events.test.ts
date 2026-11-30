@@ -1338,3 +1338,155 @@ describe("events on the TV", () => {
 		expect(jobs[0].scheduledTime).toBeLessThanOrEqual(Date.now());
 	});
 });
+
+describe("event website flag", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("sets and clears showOnWebsite without touching name or times", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await backend.run((context) => context.db.get(eventId));
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			showOnWebsite: true,
+		});
+		const on = await backend.run((context) => context.db.get(eventId));
+		expect(on?.showOnWebsite).toBe(true);
+		expect(on?.name).toBe(before?.name);
+		expect(on?.startsAt).toBe(before?.startsAt);
+		expect(on?.endsAt).toBe(before?.endsAt);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			showOnWebsite: false,
+		});
+		const off = await backend.run((context) => context.db.get(eventId));
+		expect(off?.showOnWebsite).toBe(false);
+	});
+	it("does not schedule a TV sync for the flag alone, even for an event on the TV", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		// On the TV already, with no sync pending.
+		await backend.run((context) =>
+			context.db.patch(eventId, { showOnTv: true })
+		);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			showOnWebsite: true,
+		});
+		expect(await pendingSyncs(backend)).toEqual([]);
+		// A real TV field change on the same event still schedules one.
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			name: "Pitch night",
+		});
+		const jobs = await pendingSyncs(backend);
+		expect(jobs.map((job): unknown => job.args)).toEqual([[{ eventId }]]);
+	});
+	it("still schedules a TV sync when the flag comes with a TV field", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		await backend.run((context) =>
+			context.db.patch(eventId, { showOnTv: true })
+		);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			showOnWebsite: true,
+			description: "Doors at seven",
+		});
+		const jobs = await pendingSyncs(backend);
+		expect(jobs.map((job): unknown => job.args)).toEqual([[{ eventId }]]);
+	});
+	it("refuses a non-board member", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const asMember = await seedMember(backend);
+		await expect(
+			asMember.mutation(api.events.updateEvent, {
+				eventId,
+				showOnWebsite: true,
+			})
+		).rejects.toThrow(/Forbidden/);
+		const row = await backend.run((context) => context.db.get(eventId));
+		expect(row?.showOnWebsite).toBeUndefined();
+	});
+});
+
+describe("listWebsiteEvents", () => {
+	it("returns only ticked events, with public fields only", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const shown = await asBoard.mutation(api.events.createEvent, {
+			...eventInput,
+			name: "Shown",
+		});
+		const onTv = await asBoard.mutation(api.events.createEvent, {
+			...eventInput,
+			name: "On TV only",
+		});
+		const unticked = await asBoard.mutation(api.events.createEvent, {
+			...eventInput,
+			name: "Unticked",
+		});
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId: shown,
+			description: "Demos and drinks.",
+			link: "https://example.com/rsvp",
+			showOnWebsite: true,
+		});
+		await backend.run(async (context) => {
+			const pictureId = await context.storage.store(new Blob(["x"]));
+			await context.db.patch(shown, { pictureId });
+			await context.db.patch(onTv, { showOnTv: true });
+			await context.db.patch(unticked, { showOnWebsite: false });
+		});
+		const list = await backend.query(internal.events.listWebsiteEvents, {});
+		expect(list.map((event) => event.name)).toEqual(["Shown"]);
+		expect(
+			Object.keys(list[0] ?? {}).toSorted((first, second) =>
+				first.localeCompare(second)
+			)
+		).toEqual(["description", "endsAt", "link", "name", "startsAt"]);
+		expect(list[0]?.description).toBe("Demos and drinks.");
+		expect(list[0]).not.toHaveProperty("pictureId");
+	});
+	it("lists the newest events first, so the cap drops the oldest", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		for (const name of ["First", "Second", "Third"]) {
+			const eventId = await asBoard.mutation(api.events.createEvent, {
+				...eventInput,
+				name,
+			});
+			await asBoard.mutation(api.events.updateEvent, {
+				eventId,
+				showOnWebsite: true,
+			});
+		}
+		const list = await backend.query(internal.events.listWebsiteEvents, {});
+		expect(list.map((event) => event.name)).toEqual([
+			"Third",
+			"Second",
+			"First",
+		]);
+	});
+});

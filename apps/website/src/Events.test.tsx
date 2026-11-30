@@ -1,0 +1,46 @@
+import { cleanup, render, screen } from "@solidjs/testing-library";
+import { afterEach, expect, it } from "vitest";
+
+import type { HouseEvent } from "./content.ts";
+import { Events } from "./Events.tsx";
+
+afterEach(cleanup);
+const now = Date.parse("2026-11-15T12:00:00Z");
+const upcoming: HouseEvent = {
+	title: "Soon",
+	start: "2026-12-03T17:00:00.000Z",
+	end: "2026-12-03T19:00:00.000Z",
+	description: "Come along",
+	registration: "https://example.com/r",
+};
+const past: HouseEvent = {
+	title: "Gone",
+	start: "2026-11-05T17:00:00.000Z",
+	end: "2026-11-05T19:00:00.000Z",
+	description: "",
+	registration: "https://example.com/old",
+};
+it("renders upcoming and recent groups from data", () => {
+	render(() => <Events now={now} events={[upcoming, past]} />);
+	expect(screen.getByText("Soon")).toBeTruthy();
+	expect(screen.getByText("Gone")).toBeTruthy();
+	expect(screen.getByText("Come along")).toBeTruthy();
+	expect(screen.queryByText(/Demo events/u)).toBeNull();
+	expect(screen.queryByText(/Sample/u)).toBeNull();
+});
+it("shows the fallback when nothing is upcoming", () => {
+	render(() => <Events now={now} events={[past]} />);
+	expect(screen.getByText(/No upcoming events/u)).toBeTruthy();
+});
+it("omits empty descriptions and links only upcoming registrations", () => {
+	const { container } = render(() => (
+		<Events now={now} events={[upcoming, past]} />
+	));
+	const rows = container.querySelectorAll("li");
+	expect(rows).toHaveLength(2);
+	expect(rows[1].querySelectorAll("p")).toHaveLength(0);
+	expect(rows[1].querySelector("a")).toBeNull();
+	const link = rows[0].querySelector("a");
+	expect(link?.getAttribute("href")).toBe("https://example.com/r");
+	expect(link?.textContent).toBe("Register ↗");
+});

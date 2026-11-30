@@ -688,6 +688,8 @@ export default defineSchema({
 		// Where people sign up (a registration page); the TV slide's QR encodes it. Board only.
 		link: v.optional(v.string()),
 		showOnTv: v.optional(v.boolean()),
+		/** Whether the board published the event on the public website. */
+		showOnWebsite: v.optional(v.boolean()),
 		/** Epoch cutoff for the TV; absent means `lib/tv/eventCutoff.tvCutoff`'s default. */
 		tvUntil: v.optional(v.number()),
 		/** The syncs `lib/tv/eventTransitions` scheduled at the event's start, end and TV cutoff, so the next sync or a delete can replace them. */
@@ -709,6 +711,7 @@ export default defineSchema({
 	})
 		.index("by_picture", ["pictureId"])
 		.index("by_showOnTv", ["showOnTv", "startsAt"])
+		.index("by_showOnWebsite", ["showOnWebsite", "startsAt"])
 		.index("by_tvStatus", ["tvStatus"]),
 	eventAttendance: defineTable({
 		personId: v.id("people"),

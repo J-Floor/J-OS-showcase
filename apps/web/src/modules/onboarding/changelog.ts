@@ -51,6 +51,16 @@ const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.16",
+		title: "Events on the website",
+		items: [
+			{
+				text: "Publish an event on the public website with the Show on website checkbox.",
+				audience: EVENT_MANAGERS,
+			},
+		],
+	},
+	{
 		version: "1.15",
 		title: "App analytics",
 		items: [

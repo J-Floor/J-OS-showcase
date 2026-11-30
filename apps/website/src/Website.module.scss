@@ -398,13 +398,6 @@
 	}
 }
 
-.demoNotice {
-	max-inline-size: 70ch;
-	padding-block: var(--space-lg);
-	color: var(--site-support);
-	font-size: var(--text-small);
-}
-
 .groupTitle {
 	padding-block: var(--space-xl) var(--space-md);
 }
@@ -442,11 +435,6 @@
 	span {
 		color: var(--site-support);
 	}
-}
-
-.eligibility {
-	margin-block-start: var(--space-sm);
-	font-size: var(--text-small);
 }
 
 .eventAction {

@@ -37,92 +37,80 @@ export type HouseEvent = {
 	title: string;
 	start: string;
 	end: string;
-	format: string;
 	description: string;
-	eligibility: string;
-	status: "open" | "sold-out" | "cancelled" | "past";
-	sample: boolean;
 	registration?: string;
-	recap?: string;
 };
-export const events: HouseEvent[] = [
-	{
-		title: "Builders evening",
-		start: "2026-11-26T18:00:00+01:00",
-		end: "2026-11-26T20:00:00+01:00",
-		format: "Conversation",
-		description: "An evening to exchange ideas and meet fellow builders.",
-		eligibility: "Open to the wider community",
-		status: "open",
-		sample: true,
-		registration: "https://example.com/events/sample-builders",
-	},
-	{
-		title: "Work in progress",
-		start: "2026-12-03T18:30:00+01:00",
-		end: "2026-12-03T20:00:00+01:00",
-		format: "Demo evening",
-		description:
-			"Bring an unfinished idea, share a demo, and ask for a fresh perspective.",
-		eligibility: "Members and invited guests",
-		status: "sold-out",
-		sample: true,
-	},
-	{
-		title: "Around the table",
-		start: "2026-12-10T12:00:00+01:00",
-		end: "2026-12-10T13:30:00+01:00",
-		format: "Community lunch",
-		description:
-			"A small gathering for honest conversations about building.",
-		eligibility: "Members only",
-		status: "open",
-		sample: true,
-		registration: "https://example.com/events/sample-lunch",
-	},
-	{
-		title: "An idea becomes a conversation",
-		start: "2026-11-05T18:00:00+01:00",
-		end: "2026-11-05T20:00:00+01:00",
-		format: "Community evening",
-		description:
-			"A sample of the conversations that bring a builders house together.",
-		eligibility: "Members and invited guests",
-		status: "past",
-		sample: true,
-		recap: "https://example.com/events/sample-recap",
-	},
-	{
-		title: "Show what you’re building",
-		start: "2026-10-22T18:30:00+02:00",
-		end: "2026-10-22T20:00:00+02:00",
-		format: "Demo evening",
-		description:
-			"A sample gathering around experiments, questions, and shared learning.",
-		eligibility: "Open to the wider community",
-		status: "past",
-		sample: true,
-	},
-];
+export type WebsiteEvent = {
+	name: string;
+	startsAt: number;
+	endsAt: number;
+	description?: string;
+	link?: string;
+};
+/** The normalised URL when `link` is an absolute http(s) URL, else `undefined`. */
+export function httpLink(link: string | undefined) {
+	try {
+		const url = new URL(link ?? "");
+		return url.protocol === "http:" || url.protocol === "https:"
+			? url.href
+			: undefined;
+	} catch {
+		return;
+	}
+}
+export function toHouseEvent(item: WebsiteEvent): HouseEvent {
+	return {
+		title: item.name,
+		start: new Date(item.startsAt).toISOString(),
+		end: new Date(item.endsAt).toISOString(),
+		description: item.description ?? "",
+		registration: httpLink(item.link),
+	};
+}
+/** A number `Date` can format: finite and inside its range. */
+function isTimestamp(value: unknown): value is number {
+	return (
+		typeof value === "number" && Number.isFinite(new Date(value).getTime())
+	);
+}
+function isWebsiteEvent(item: unknown): item is WebsiteEvent {
+	if (typeof item !== "object" || item === null) return false;
+	const { name, startsAt, endsAt, description, link } = item as Record<
+		string,
+		unknown
+	>;
+	return (
+		typeof name === "string" &&
+		isTimestamp(startsAt) &&
+		isTimestamp(endsAt) &&
+		(description === undefined || typeof description === "string") &&
+		(link === undefined || typeof link === "string")
+	);
+}
+/** The website list from an untrusted JSON value: `undefined` when it is not a list; malformed rows are dropped so one bad row cannot fail the build or the page. */
+export function parseHouseEvents(value: unknown): HouseEvent[] | undefined {
+	return Array.isArray(value)
+		? value
+				.filter((item) => isWebsiteEvent(item))
+				.map((item) => toHouseEvent(item))
+		: undefined;
+}
+/** How many past events the "Recent highlights" list shows; older ticked events stay in the app only. */
+export const RECENT_HIGHLIGHTS_MAX = 6;
 export function eventGroups(items: HouseEvent[], now: number) {
 	return {
 		upcoming: items
-			.filter(
-				(item) => Date.parse(item.end) > now && item.status !== "past"
-			)
+			.filter((item) => Date.parse(item.end) > now)
 			.sort((aa, bb) => Date.parse(aa.start) - Date.parse(bb.start)),
 		recent: items
-			.filter(
-				(item) => Date.parse(item.end) <= now || item.status === "past"
-			)
-			.sort((aa, bb) => Date.parse(bb.start) - Date.parse(aa.start)),
+			.filter((item) => Date.parse(item.end) <= now)
+			.sort((aa, bb) => Date.parse(bb.start) - Date.parse(aa.start))
+			.slice(0, RECENT_HIGHLIGHTS_MAX),
 	};
 }
 export function eventState(event: HouseEvent, now: number) {
-	if (event.status === "cancelled") return "Cancelled";
-	if (event.status === "past" || Date.parse(event.end) <= now)
-		return "Past event";
-	return event.status === "sold-out" ? "Sold out" : "Registration open";
+	if (Date.parse(event.end) <= now) return "Past event";
+	return event.registration ? "Registration open" : "Upcoming";
 }
 export function eventDate(value: string) {
 	return new Intl.DateTimeFormat("en-GB", {

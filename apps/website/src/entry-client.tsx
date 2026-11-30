@@ -1,14 +1,50 @@
+import { createSignal } from "solid-js";
 import { hydrate, render } from "solid-js/web";
 
 import { App } from "./App.tsx";
+import { type HouseEvent, parseHouseEvents } from "./content.ts";
+
+const REFRESH_TIMEOUT_MS = 8000;
+
+function prerenderedEvents(raw: string | undefined): HouseEvent[] {
+	try {
+		return parseHouseEvents(JSON.parse(raw ?? "[]")) ?? [];
+	} catch {
+		return [];
+	}
+}
+/** The current list from the site's events proxy; `undefined` on any failure, so the prerendered list stays. */
+async function fetchEvents(): Promise<HouseEvent[] | undefined> {
+	try {
+		const response = await fetch("/api/events", {
+			signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+		});
+		return response.ok
+			? parseHouseEvents(await response.json())
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
 const root = document.getElementById("root");
-if (root)
+if (root) {
+	const [events, setEvents] = createSignal(
+		prerenderedEvents(root.dataset.events)
+	);
+	const path = location.pathname.replace(/\/$/, "") || "/";
+	// Hydrate with the prerender time so markup matches, then advance it.
+	const [now, setNow] = createSignal(
+		Number(root.dataset.renderedAt) || Date.now()
+	);
+	// No wrapper component: the server renders <App> at the top level, and an
+	// extra component level shifts every hydration key so nothing matches.
 	(root.dataset.renderedAt ? hydrate : render)(
-		() => (
-			<App
-				path={location.pathname.replace(/\/$/, "") || "/"}
-				now={Number(root.dataset.renderedAt) || Date.now()}
-			/>
-		),
+		() => <App path={path} now={now()} events={events()} />,
 		root
 	);
+	if (path === "/")
+		void fetchEvents().then((fresh) => {
+			setNow(Date.now());
+			if (fresh) setEvents(fresh);
+		});
+}

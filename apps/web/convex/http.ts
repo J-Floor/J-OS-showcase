@@ -24,6 +24,10 @@ import {
 	slideResponse,
 	startPairingResponse,
 } from "./lib/tv/http.ts";
+import {
+	WEBSITE_EVENTS_PATH,
+	websiteEventsResponse,
+} from "./lib/websiteEvents.ts";
 
 const http = httpRouter();
 
@@ -207,6 +211,20 @@ http.route({
 	path: TV_PATHS.schedule,
 	method: "OPTIONS",
 	handler: httpAction(() => Promise.resolve(preflightResponse())),
+});
+
+/**
+ * The website events list. Public on purpose: only the fields a board member
+ * chose to publish; read-only; served through the website's edge cache.
+ */
+http.route({
+	path: WEBSITE_EVENTS_PATH,
+	method: "GET",
+	handler: httpAction((context) =>
+		websiteEventsResponse(() =>
+			context.runQuery(internal.events.listWebsiteEvents, {})
+		)
+	),
 });
 
 export default http;

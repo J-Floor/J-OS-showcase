@@ -2,49 +2,158 @@ import { describe, expect, it } from "vitest";
 
 import {
 	eventGroups,
-	events,
 	eventState,
 	eventTime,
+	httpLink,
+	parseHouseEvents,
+	RECENT_HIGHLIGHTS_MAX,
+	toHouseEvent,
 	type HouseEvent,
 } from "./content.ts";
 
 const now = Date.parse("2026-11-15T12:00:00Z");
+const upcomingA: HouseEvent = {
+	title: "Later",
+	start: "2026-12-10T17:00:00.000Z",
+	end: "2026-12-10T19:00:00.000Z",
+	description: "",
+};
+const upcomingB: HouseEvent = {
+	title: "Sooner",
+	start: "2026-12-03T17:00:00.000Z",
+	end: "2026-12-03T19:00:00.000Z",
+	description: "",
+	registration: "https://example.com/r",
+};
+const pastA: HouseEvent = {
+	title: "Older",
+	start: "2026-10-01T17:00:00.000Z",
+	end: "2026-10-01T19:00:00.000Z",
+	description: "",
+};
+const pastB: HouseEvent = {
+	title: "Newer",
+	start: "2026-11-05T17:00:00.000Z",
+	end: "2026-11-05T19:00:00.000Z",
+	description: "",
+};
+function reg(link: string) {
+	return toHouseEvent({ name: "X", startsAt: 0, endsAt: 1, link })
+		.registration;
+}
 describe("event publishing", () => {
+	it("maps an app event to a website event", () => {
+		const startsAt = Date.UTC(2026, 11, 3, 17, 30);
+		const mapped = toHouseEvent({
+			name: "A",
+			startsAt,
+			endsAt: Date.UTC(2026, 11, 3, 19),
+			link: "https://example.com/r",
+		});
+		expect(mapped).toEqual({
+			title: "A",
+			start: "2026-12-03T17:30:00.000Z",
+			end: "2026-12-03T19:00:00.000Z",
+			description: "",
+			registration: "https://example.com/r",
+		});
+		expect(
+			toHouseEvent({
+				name: "B",
+				startsAt,
+				endsAt: startsAt,
+				description: "Hi",
+			}).description
+		).toBe("Hi");
+	});
+	it("keeps only http(s) registration links", () => {
+		expect(reg("https://example.com/r")).toBe("https://example.com/r");
+		expect(reg("http://example.com/r")).toBe("http://example.com/r");
+		expect(reg("javascript:alert(1)")).toBeUndefined();
+		expect(reg("data:text/html,hi")).toBeUndefined();
+		expect(reg("not a url")).toBeUndefined();
+	});
+	it("returns the normalised registration link", () => {
+		expect(reg("HTTPS://Example.COM")).toBe("https://example.com/");
+	});
+	it("accepts only an absolute http(s) URL as a link or events source", () => {
+		expect(httpLink("https://convex.example.com/website/events")).toBe(
+			"https://convex.example.com/website/events"
+		);
+		expect(httpLink(undefined)).toBeUndefined();
+		expect(httpLink("")).toBeUndefined();
+		expect(httpLink("/website/events")).toBeUndefined();
+		expect(httpLink("ftp://example.com/events")).toBeUndefined();
+	});
+	it("parses a list of app events and rejects anything else", () => {
+		const item = { name: "A", startsAt: 0, endsAt: 1 };
+		expect(parseHouseEvents([item])).toEqual([toHouseEvent(item)]);
+		expect(parseHouseEvents({ items: [] })).toBeUndefined();
+		expect(parseHouseEvents(null)).toBeUndefined();
+	});
+	it("drops malformed items instead of throwing", () => {
+		const good = { name: "Good", startsAt: 0, endsAt: 1 };
+		const parsed = parseHouseEvents([
+			null,
+			"text",
+			{ name: "No start", startsAt: Number.NaN, endsAt: 1 },
+			{ name: "No end", startsAt: 0, endsAt: Number.POSITIVE_INFINITY },
+			{ name: "String start", startsAt: "soon", endsAt: 1 },
+			{ name: "Beyond dates", startsAt: 0, endsAt: 1e20 },
+			{ startsAt: 0, endsAt: 1 },
+			good,
+		]);
+		expect(parsed?.map((event) => event.title)).toEqual(["Good"]);
+	});
+	it("moves an event that ended after the prerender into recent as now advances", () => {
+		const items = [upcomingA];
+		const prerenderedAt = Date.parse(upcomingA.start) - 1000;
+		const later = Date.parse(upcomingA.end) + 1000;
+		expect(eventGroups(items, prerenderedAt).upcoming).toHaveLength(1);
+		const grouped = eventGroups(items, later);
+		expect(grouped.upcoming).toHaveLength(0);
+		expect(grouped.recent).toHaveLength(1);
+	});
 	it("sorts upcoming and recent gatherings independently of input order", () => {
-		const grouped = eventGroups([...events].reverse(), now);
+		const grouped = eventGroups(
+			[upcomingA, pastB, upcomingB, pastA].reverse(),
+			now
+		);
 		expect(grouped.upcoming.map((item) => item.title)).toEqual([
-			"Builders evening",
-			"Work in progress",
-			"Around the table",
+			"Sooner",
+			"Later",
 		]);
 		expect(grouped.recent.map((item) => item.title)).toEqual([
-			"An idea becomes a conversation",
-			"Show what you’re building",
+			"Newer",
+			"Older",
 		]);
 	});
-	it("does not offer registrations for sold-out, cancelled, or completed events", () => {
-		const event: HouseEvent = { ...events[0], status: "cancelled" };
-		expect(eventState(event, now)).toBe("Cancelled");
-		expect(eventState(events[1], now)).toBe("Sold out");
-		expect(eventState(events[0], Date.parse("2027-01-01"))).toBe(
-			"Past event"
-		);
-		expect(eventGroups(events, Date.parse("2027-01-01")).upcoming).toEqual(
-			[]
-		);
-	});
-	it("keeps all sample destinations reserved and all entries explicitly labelled", () => {
-		for (const event of events) {
-			expect(event.sample).toBe(true);
-			for (const url of [event.registration, event.recap].filter(Boolean))
-				expect(new URL(url!).hostname).toBe("example.com");
-			expect(Date.parse(event.end)).toBeGreaterThan(
-				Date.parse(event.start)
-			);
-		}
+	it("labels events by their end and registration link", () => {
+		expect(eventState(pastA, now)).toBe("Past event");
+		expect(eventState(upcomingB, now)).toBe("Registration open");
+		expect(eventState(upcomingA, now)).toBe("Upcoming");
 	});
 	it("uses Zurich time across daylight-saving boundaries", () => {
 		expect(eventTime("2026-07-01T16:00:00Z")).toBe("18:00");
 		expect(eventTime("2026-12-01T16:00:00Z")).toBe("17:00");
+	});
+});
+
+describe("recent highlights cap", () => {
+	it("keeps only the newest past events", () => {
+		const extra = 3;
+		const past = Array.from(
+			{ length: RECENT_HIGHLIGHTS_MAX + extra },
+			(_, index) => ({
+				title: `Past ${index + 1}`,
+				start: new Date(Date.UTC(2026, 0, index + 1, 17)).toISOString(),
+				end: new Date(Date.UTC(2026, 0, index + 1, 19)).toISOString(),
+				description: "",
+			})
+		);
+		const { recent } = eventGroups(past, now);
+		expect(recent).toHaveLength(RECENT_HIGHLIGHTS_MAX);
+		expect(recent[0]?.title).toBe(`Past ${RECENT_HIGHLIGHTS_MAX + extra}`);
+		expect(recent.at(-1)?.title).toBe(`Past ${extra + 1}`);
 	});
 });

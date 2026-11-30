@@ -37,6 +37,7 @@ import { personEntity } from "../community/entity.ts";
 import { EventPicture } from "./EventPicture.tsx";
 import styles from "./EventSheet.module.scss";
 import { EventTvSection } from "./EventTvSection.tsx";
+import { EventWebsiteSection } from "./EventWebsiteSection.tsx";
 import { END_TIME_LABEL, START_TIME_LABEL, eventFields } from "./fields.ts";
 
 /** One row of an event's attendee list. */
@@ -271,6 +272,11 @@ export function EventDetailsItem(props: {
 			</SheetSection>
 			<Show when={props.canManage}>
 				<EventTvSection
+					event={props.event}
+					isEditing={props.isEditing}
+					onPatch={patch}
+				/>
+				<EventWebsiteSection
 					event={props.event}
 					isEditing={props.isEditing}
 					onPatch={patch}

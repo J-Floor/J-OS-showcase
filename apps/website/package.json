@@ -10,10 +10,10 @@
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "eslint \"src/**/*.{ts,tsx}\" --cache --max-warnings 0",
+		"lint:logic": "eslint \"{src,functions}/**/*.{ts,tsx}\" --cache --max-warnings 0",
 		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
-		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,tsx,css,scss}\""
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"{src,functions}/**/*.{ts,tsx,css,scss}\""
 	},
 	"dependencies": {
 		"solid-js": "catalog:"

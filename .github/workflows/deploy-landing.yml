@@ -41,14 +41,21 @@ jobs:
           server-port: 0
 
       - name: Build website
+        env:
+          # Public events route of the app's Convex deployment, read at build
+          # time to prerender the events list. Set it with `gh variable set`.
+          # Empty when the variable is unset, so the build prerenders no events.
+          WEBSITE_EVENTS_URL: ${{ vars.CONVEX_SITE_URL && format('{0}/website/events', vars.CONVEX_SITE_URL) || '' }}
         run: bunx --bun turbo build --filter=@j-os/website
 
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # Run from the app directory so wrangler finds and bundles functions/.
+        working-directory: apps/website
         run: >-
-          bunx --bun wrangler pages deploy apps/website/dist
+          bunx --bun wrangler pages deploy dist
           --project-name jfloor-landing
           --branch main
           --commit-hash "${{ github.sha }}"

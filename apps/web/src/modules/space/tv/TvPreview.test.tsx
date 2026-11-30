@@ -188,6 +188,18 @@ test("the stage sits in a measured frame inside the sized card", () => {
 	expect(screen.getByRole("dialog").className).toMatch(/card/);
 });
 
+// The player's layers are `position: absolute` and anchor to the nearest
+// positioned ancestor. Without the player's own `tvp-stage` class (the TV app
+// sets it too) that ancestor is the whole frame, so the slide fills the frame
+// and an HTML slide, scaled to the stage's size, sits off-centre in black.
+// Checked in headless Chromium: the stage was `position: static` and the
+// layer was 1829x1858 against a 1829x1029 stage.
+test("the stage carries the player's stage class so its layers anchor to the 16:9 box", () => {
+	renderPreview();
+	const [stage] = previewMock.createPlayer.mock.calls[0] as [HTMLElement];
+	expect(stage.classList.contains("tvp-stage")).toBe(true);
+});
+
 // Limits: a DOM without layout (happy-dom) computes no CSS cascade, sizes or
 // container queries, and the player is a spy, so no test here can observe the
 // stage's real size. The real defect (the dialog body sizing to its content,

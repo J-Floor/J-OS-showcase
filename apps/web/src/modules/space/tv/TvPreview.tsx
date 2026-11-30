@@ -67,7 +67,7 @@ function PreviewStage(): JSX.Element {
 
 	return (
 		<div class={styles.frame}>
-			<div ref={stage} class={styles.stage} />
+			<div ref={stage} class={`tvp-stage ${styles.stage}`} />
 			<Show when={isLoading()}>
 				<p class={styles.loading}>Loading the preview...</p>
 			</Show>

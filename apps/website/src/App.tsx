@@ -1,5 +1,6 @@
 import { onCleanup, onMount, Show } from "solid-js";
 
+import type { HouseEvent } from "./content.ts";
 import { Footer } from "./Footer.tsx";
 import { revealHeaderOnScroll } from "./headerReveal.ts";
 import { Home } from "./Home.tsx";
@@ -31,7 +32,7 @@ function Header(props: { isHome: boolean }) {
 			</a>
 			<nav aria-label="Main navigation">
 				<a href="/#community">Community</a>
-				{/* <a href="/#events">Events</a> */}
+				<a href="/#events">Events</a>
 				<a href={site.contact}>Contact</a>
 				<a class={styles.primary} href={site.apply}>
 					Apply for membership <span aria-hidden="true">↗</span>
@@ -94,7 +95,11 @@ function NotFound() {
 		</section>
 	);
 }
-export function App(props: { path: string; now: number }) {
+export function App(props: {
+	path: string;
+	now: number;
+	events: HouseEvent[];
+}) {
 	let root!: HTMLDivElement;
 	onMount(() => {
 		onCleanup(enhanceEntrances(root));
@@ -142,7 +147,7 @@ export function App(props: { path: string; now: number }) {
 						</Show>
 					}
 				>
-					<Home />
+					<Home now={props.now} events={props.events} />
 				</Show>
 			</main>
 			<Footer />

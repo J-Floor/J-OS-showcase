@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one cohesive module: the events table's mutations, listings and TV/website field patching share helpers and validation */
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -5,6 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
+	internalQuery,
 	mutation,
 	query,
 	type MutationCtx,
@@ -289,6 +291,27 @@ async function tvFieldsPatch(
 	return patch;
 }
 
+/** The website flag is not a TV field, so it patches beside the name. */
+function websiteFlagPatch(
+	showOnWebsite: boolean | undefined
+): Partial<Doc<"events">> {
+	return showOnWebsite === undefined ? {} : { showOnWebsite };
+}
+
+/**
+ * True when the flag is supplied and every other changed argument is
+ * undefined, so a field added to `updateEvent` later is covered automatically.
+ */
+function isWebsiteOnlyChange(
+	showOnWebsite: boolean | undefined,
+	changes: Record<string, unknown>
+): boolean {
+	return (
+		showOnWebsite !== undefined &&
+		Object.values(changes).every((value) => value === undefined)
+	);
+}
+
 export const updateEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -301,21 +324,20 @@ export const updateEvent = mutation({
 		// null removes the picture
 		pictureId: v.optional(v.union(v.id("_storage"), v.null())),
 		showOnTv: v.optional(v.boolean()),
+		showOnWebsite: v.optional(v.boolean()),
 		// Zoned IXDTF; null resets the cutoff to the default
 		tvUntilLocal: v.optional(v.union(v.string(), v.null())),
 	},
-	handler: async (
-		context,
-		{
-			eventId,
+	handler: async (context, args): Promise<void> => {
+		const { eventId, showOnWebsite, ...changes } = args;
+		const {
 			description,
 			link,
 			pictureId,
 			showOnTv,
 			tvUntilLocal,
 			...fields
-		}
-	): Promise<void> => {
+		} = changes;
 		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(fields.name, NAME_MAX));
 		unwrap(checkLength(description, DESCRIPTION_MAX));
@@ -341,13 +363,18 @@ export const updateEvent = mutation({
 		});
 		await context.db.patch(eventId, {
 			name,
+			...websiteFlagPatch(showOnWebsite),
 			...timeFieldsPatch(fields, { startsAt, endsAt }),
 			...extra,
 		});
 		const updated = await context.db.get(eventId);
 		invariant(updated, "event vanished during its own update");
-		// Every field here can change the TV slide; an event never on the TV has none.
-		if (touchesTv(existing, updated))
+		// Every other field here can change the TV slide; an event never on the
+		// TV has none. The website flag alone is not on the slide.
+		if (
+			!isWebsiteOnlyChange(showOnWebsite, changes) &&
+			touchesTv(existing, updated)
+		)
 			await scheduleEventTvSync(context, updated);
 		// Only a time change moves the reminders; the name is read when they fire.
 		if (
@@ -356,6 +383,40 @@ export const updateEvent = mutation({
 		)
 			return;
 		await scheduleEventReminders(context, updated);
+	},
+});
+
+/** Most events the website listing reads in one query. */
+const WEBSITE_EVENTS_MAX = 200;
+
+/** An event as the public website sees it: public fields only. */
+export type WebsiteEvent = {
+	name: string;
+	description: string | undefined;
+	startsAt: number;
+	endsAt: number;
+	link: string | undefined;
+};
+
+/** Events the board published on the public website. Public fields only. */
+export const listWebsiteEvents = internalQuery({
+	args: {},
+	handler: async (context): Promise<WebsiteEvent[]> => {
+		const rows = await context.db
+			.query("events")
+			.withIndex("by_showOnWebsite", (index) =>
+				index.eq("showOnWebsite", true)
+			)
+			// Newest first, so the cap drops the oldest events.
+			.order("desc")
+			.take(WEBSITE_EVENTS_MAX);
+		return rows.map((row) => ({
+			name: row.name,
+			description: row.description,
+			startsAt: row.startsAt,
+			endsAt: row.endsAt,
+			link: row.link,
+		}));
 	},
 });
 

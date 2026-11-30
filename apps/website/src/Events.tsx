@@ -3,7 +3,6 @@ import { For, Show } from "solid-js";
 import {
 	eventDate,
 	eventGroups,
-	events,
 	eventState,
 	eventTime,
 	type HouseEvent,
@@ -15,8 +14,7 @@ function EventRow(props: { event: HouseEvent; now: number; order?: number }) {
 		return eventState(props.event, props.now);
 	}
 	function destination() {
-		if (status() === "Registration open") return props.event.registration;
-		return status() === "Past event" ? props.event.recap : undefined;
+		return status() === "Past event" ? undefined : props.event.registration;
 	}
 	return (
 		<li
@@ -35,32 +33,23 @@ function EventRow(props: { event: HouseEvent; now: number; order?: number }) {
 				</span>
 			</div>
 			<div>
-				<p class={styles.label}>
-					{props.event.format} ·{" "}
-					{props.event.sample ? "Sample" : "Event"}
-				</p>
 				<h4>{props.event.title}</h4>
-				<p>{props.event.description}</p>
-				<p class={styles.eligibility}>{props.event.eligibility}</p>
+				<Show when={props.event.description}>
+					<p>{props.event.description}</p>
+				</Show>
 			</div>
 			<div class={styles.eventAction}>
 				<span>{status()}</span>
 				<Show when={destination()}>
-					{(url) => (
-						<a href={url()}>
-							{status() === "Past event"
-								? "Sample recap ↗"
-								: "Sample registration ↗"}
-						</a>
-					)}
+					{(url) => <a href={url()}>Register ↗</a>}
 				</Show>
 			</div>
 		</li>
 	);
 }
-export function Events(props: { now: number }) {
+export function Events(props: { now: number; events: HouseEvent[] }) {
 	function groups() {
-		return eventGroups(events, props.now);
+		return eventGroups(props.events, props.now);
 	}
 	return (
 		<section
@@ -80,10 +69,6 @@ export function Events(props: { now: number }) {
 					back.
 				</p>
 			</div>
-			<p class={styles.demoNotice}>
-				Demo events · All listings below are samples, not scheduled
-				gatherings. Registration and recap links lead to example.com.
-			</p>
 			<h3 class={styles.groupTitle}>Upcoming</h3>
 			<Show
 				when={groups().upcoming.length}

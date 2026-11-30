@@ -19,5 +19,6 @@ export const eventFields = defineFields({
 	picture: { label: "Picture", icon: ICONS.placeholder },
 	showOnTv: { label: "Show on TV", icon: ICONS.space },
 	tvUntil: { label: "Show until", icon: ICONS.date },
+	showOnWebsite: { label: "Show on website", icon: ICONS.website },
 	tvStatus: { label: "TV status", icon: ICONS.status },
 });

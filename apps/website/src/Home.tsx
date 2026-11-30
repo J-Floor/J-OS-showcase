@@ -1,9 +1,8 @@
 import { For } from "solid-js";
 
-import { metrics, photoSlots } from "./content.ts";
+import { type HouseEvent, metrics, photoSlots } from "./content.ts";
 import { CountUp } from "./CountUp.tsx";
-// Events section is hidden for now; restore this import with <Events /> below.
-// import { Events } from "./Events.tsx";
+import { Events } from "./Events.tsx";
 import { Intro } from "./Intro.tsx";
 import { Partners } from "./Partners.tsx";
 import { site } from "./site.ts";
@@ -149,7 +148,7 @@ function Vision() {
 		</section>
 	);
 }
-export function Home() {
+export function Home(props: { now: number; events: HouseEvent[] }) {
 	return (
 		<>
 			<Intro>
@@ -172,14 +171,14 @@ export function Home() {
 							Apply for membership{" "}
 							<span aria-hidden="true">↗</span>
 						</a>
-						{/* <a data-intro-events href="#events">
+						<a data-intro-events href="#events">
 							Explore events <span aria-hidden="true">↓</span>
-						</a> */}
+						</a>
 					</div>
 				</section>
 			</Intro>
 			<Community />
-			{/* <Events now={props.now} /> */}
+			<Events now={props.now} events={props.events} />
 			<Vision />
 			<section
 				class={styles.invitation}

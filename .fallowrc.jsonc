@@ -24,9 +24,7 @@
 		"**/__mocks__/**"
 	],
 	"ignoreFindings": [
-		"packages/design-system/scripts/morph-probe.js",
-		// The Events section is hidden for now; restore it in Home.tsx.
-		"apps/website/src/Events.tsx"
+		"packages/design-system/scripts/morph-probe.js"
 	],
 	"ignoreDependencies": [
 		"@csstools/stylelint-formatter-github",

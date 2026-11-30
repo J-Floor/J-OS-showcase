@@ -6,7 +6,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "env": ["VITE_CONVEX_URL", "VITE_CONVEX_SITE_URL", "VITE_RECAPTCHA_SITE_KEY", "VITE_VAPID_PUBLIC_KEY"]
+      "env": ["VITE_CONVEX_URL", "VITE_CONVEX_SITE_URL", "VITE_RECAPTCHA_SITE_KEY", "VITE_VAPID_PUBLIC_KEY", "WEBSITE_EVENTS_URL"]
     },
     "build:demo": { "outputs": ["demo/dist/**"] },
     "dev": { "cache": false, "persistent": true },

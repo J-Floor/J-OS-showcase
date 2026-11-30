@@ -162,6 +162,7 @@ import type * as lib_tv_tokens from "../lib/tv/tokens.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as lib_webAnalytics from "../lib/webAnalytics.js";
 import type * as lib_webAnalyticsEnv from "../lib/webAnalyticsEnv.js";
+import type * as lib_websiteEvents from "../lib/websiteEvents.js";
 import type * as lib_wifi from "../lib/wifi.js";
 import type * as lifecycle from "../lifecycle.js";
 import type * as linkSafety from "../linkSafety.js";
@@ -391,6 +392,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validate": typeof lib_validate;
   "lib/webAnalytics": typeof lib_webAnalytics;
   "lib/webAnalyticsEnv": typeof lib_webAnalyticsEnv;
+  "lib/websiteEvents": typeof lib_websiteEvents;
   "lib/wifi": typeof lib_wifi;
   lifecycle: typeof lifecycle;
   linkSafety: typeof linkSafety;
