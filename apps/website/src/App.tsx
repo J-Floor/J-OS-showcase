@@ -1,13 +1,20 @@
-import { onCleanup, onMount, Show } from "solid-js";
+import { For, onCleanup, onMount, Show } from "solid-js";
 
 import type { HouseEvent } from "./content.ts";
 import { Footer } from "./Footer.tsx";
 import { revealHeaderOnScroll } from "./headerReveal.ts";
 import { Home } from "./Home.tsx";
+import { MobileMenu, type NavLink } from "./MobileMenu.tsx";
 import { enhanceEntrances } from "./motion.ts";
 import { site } from "./site.ts";
+import { enhanceSmoothScroll } from "./smoothScroll.ts";
 import styles from "./Website.module.scss";
 import { redirectHomeAfterLoad } from "./windowRedirect.ts";
+const navLinks = [
+	{ href: "/#community", label: "Community" },
+	{ href: "/#events", label: "Events" },
+	{ href: site.contact, label: "Contact" },
+] as const satisfies readonly NavLink[];
 function Header(props: { isHome: boolean }) {
 	let header!: HTMLElement;
 	onMount(() => {
@@ -31,13 +38,14 @@ function Header(props: { isHome: boolean }) {
 				/>
 			</a>
 			<nav aria-label="Main navigation">
-				<a href="/#community">Community</a>
-				<a href="/#events">Events</a>
-				<a href={site.contact}>Contact</a>
+				<For each={navLinks}>
+					{(link) => <a href={link.href}>{link.label}</a>}
+				</For>
 				<a class={styles.primary} href={site.apply}>
 					Apply for membership <span aria-hidden="true">↗</span>
 				</a>
 			</nav>
+			<MobileMenu links={navLinks} apply={site.apply} />
 		</header>
 	);
 }
@@ -103,6 +111,7 @@ export function App(props: {
 	let root!: HTMLDivElement;
 	onMount(() => {
 		onCleanup(enhanceEntrances(root));
+		onCleanup(enhanceSmoothScroll(root));
 	});
 	return (
 		<div

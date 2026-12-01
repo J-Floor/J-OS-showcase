@@ -150,12 +150,13 @@
 }
 
 .intro[data-enhanced] {
-	.composition,
 	.heroLayer {
 		position: absolute;
 		inset: 0;
 	}
 
+	// In flow, so the intro grows when its content is taller than the screen
+	// instead of clipping it or scrolling inside itself.
 	.composition {
 		opacity: 1;
 	}
@@ -163,15 +164,13 @@
 	.heroLayer {
 		opacity: 1;
 		visibility: var(--intro-hero-visibility, hidden);
-		overflow: auto;
-		scrollbar-gutter: auto;
-		overscroll-behavior: auto;
+		overflow: clip;
 	}
 
-	block-size: var(--intro-height);
+	min-block-size: var(--intro-height);
 
 	.stage {
-		block-size: var(--intro-height);
+		min-block-size: var(--intro-height);
 		position: relative;
 	}
 
@@ -212,9 +211,10 @@
 
 @media print {
 	.intro[data-enhanced] {
-		block-size: auto;
+		min-block-size: 0;
 
 		.stage {
+			min-block-size: 0;
 			position: relative;
 		}
 	}
@@ -276,7 +276,7 @@
 		}
 
 		.stage {
-			block-size: auto;
+			min-block-size: 0;
 		}
 
 		.heroLayer header {
@@ -394,11 +394,7 @@
 
 @media (width <= 42rem) and (height <= 44rem) {
 	.intro {
-		--intro-logo-width: 12rem;
 		--intro-heading-size: 2rem;
-		--intro-gap: clamp(0.75rem, 3svb, 1.25rem);
-		--intro-heading-gap: clamp(1rem, 3svb, 1.5rem);
-		--intro-finale-gap: clamp(1.5rem, 4svb, 2rem);
 	}
 }
 
@@ -456,26 +452,36 @@
 			var(--intro-controls-bottom) + var(--intro-action-reserve, 0px)
 		);
 	}
+}
+
+@media (width <= 42rem) {
+	.intro {
+		// The whole first screen. svb does not change while the browser toolbar
+		// collapses.
+		--intro-height: 100svb;
+
+		// Tight enough to fit short screens under the header, with the bottom
+		// padding keeping the scroll hint clear of the buttons.
+		--intro-gap: clamp(0.5rem, 2svb, 1.25rem);
+		--intro-heading-gap: 1rem;
+		--intro-finale-gap: clamp(1rem, 2.5svb, 1.5rem);
+		--intro-logo-width: min(60vi, 28svb);
+		--intro-padding-bottom: max(3.5rem, env(safe-area-inset-bottom));
+		--intro-sentence-size: clamp(1.125rem, min(8vi, 4.5svb), 2.25rem);
+	}
 
 	.scrollHint {
 		inset-block-end: max(var(--space-xs), env(safe-area-inset-bottom));
 	}
 }
 
-@media (width <= 42rem) {
+// Short phones: shrink the lockup so it fits the first screen.
+@media (width <= 42rem) and (height <= 36rem) {
 	.intro {
-		--intro-height: 100dvb;
-	}
-}
-
-@media (width <= 42rem) and (height <= 44rem) {
-	.intro {
-		--intro-height: 100dvb;
-	}
-}
-
-@media (height < 32rem) and (width > 42rem) {
-	.intro {
-		--intro-height: 100dvb;
+		--intro-logo-width: 8rem;
+		--intro-heading-size: 1.75rem;
+		--intro-gap: 0.5rem;
+		--intro-heading-gap: 0.5rem;
+		--intro-finale-gap: 0.75rem;
 	}
 }

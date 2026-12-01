@@ -100,6 +100,14 @@
 	}
 }
 
+// In-page links glide to their section once the page has settled, so a fresh
+// visit to a section link still jumps. Reduced motion always jumps.
+@media (prefers-reduced-motion: no-preference) {
+	:global(:root):has(.website[data-smooth-scroll]) {
+		scroll-behavior: smooth;
+	}
+}
+
 .header {
 	position: sticky;
 	z-index: 5;
@@ -115,7 +123,7 @@
 	background: var(--nav-surface);
 	backdrop-filter: blur(20px);
 
-	nav {
+	> nav {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -143,6 +151,36 @@
 		display: block;
 		inline-size: 8rem;
 		block-size: auto;
+	}
+}
+
+@media (width <= 42rem) {
+	.header {
+		flex-wrap: nowrap;
+		padding-block: var(--space-sm);
+
+		// A filter here would box in the closing menu dialog in browsers
+		// without `overlay` transitions.
+		backdrop-filter: none;
+
+		.logo img {
+			inline-size: 5.5rem;
+		}
+
+		> nav {
+			display: none;
+		}
+	}
+}
+
+@media (width <= 42rem) and (scripting: none) {
+	.header {
+		flex-wrap: wrap;
+
+		> nav {
+			display: flex;
+			flex-wrap: wrap;
+		}
 	}
 }
 
@@ -555,7 +593,7 @@
 	.header {
 		gap: var(--space-sm);
 
-		nav {
+		> nav {
 			gap: var(--space-sm);
 
 			& > a {
@@ -582,21 +620,6 @@
 }
 
 @media (width <= 42rem) {
-	.header {
-		display: grid;
-
-		nav {
-			display: grid;
-			grid-template-columns: repeat(3, 1fr);
-			gap: var(--space-xs) var(--space-sm);
-
-			& > .primary {
-				grid-column: 1 / -1;
-				justify-self: start;
-			}
-		}
-	}
-
 	.editorial {
 		grid-template-columns: 1fr;
 	}
@@ -689,39 +712,6 @@
 	}
 }
 
-@media (width <= 42rem) {
-	.header {
-		grid-template-columns: minmax(7rem, 1.2fr) 1fr 1fr;
-
-		.logo {
-			grid-column: 1;
-			grid-row: 1;
-		}
-
-		nav {
-			display: contents;
-
-			& > a {
-				grid-row: 2;
-			}
-
-			& > a.primary {
-				grid-column: 2 / -1;
-				grid-row: 1;
-				justify-self: end;
-				font-size: var(--text-small);
-				padding: var(--space-xs) var(--space-sm);
-			}
-		}
-	}
-}
-
-@media (width <= 42rem) {
-	.header .logo img {
-		inline-size: 7rem;
-	}
-}
-
 .photoField > * {
 	max-inline-size: 100%;
 }
@@ -763,22 +753,6 @@
 	}
 }
 
-@media (width <= 22rem) {
-	.header {
-		padding-block: var(--space-sm);
-		gap: var(--space-xs);
-
-		nav > a.primary {
-			gap: var(--space-xs);
-			padding-inline: var(--space-xs);
-
-			& span {
-				display: none;
-			}
-		}
-	}
-}
-
 @media (height < 32rem) and (width > 42rem) {
 	.finale {
 		gap: var(--space-sm);
@@ -815,33 +789,6 @@
 	}
 }
 
-@media (width <= 42rem) and (height <= 44rem) {
-	.header {
-		display: flex;
-		flex-wrap: nowrap;
-		gap: var(--space-xs);
-		padding-block: var(--space-sm);
-
-		.logo img {
-			inline-size: 5rem;
-		}
-
-		nav {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--space-xs);
-
-			& > a {
-				font-size: var(--text-nav-compact);
-			}
-
-			& > a.primary {
-				display: none;
-			}
-		}
-	}
-}
-
 @media (width <= 22rem) and (height <= 44rem) {
 	.finale {
 		gap: var(--space-md);
@@ -857,13 +804,22 @@
 .header[data-home-header] {
 	position: fixed;
 	inset-inline: 0;
+	transition:
+		transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 240ms ease;
 	opacity: 0;
 	visibility: hidden;
 	pointer-events: none;
 	transform: translateY(-100%);
-	transition:
-		transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
-		opacity 240ms ease;
+
+	// Phones always show it. Undone here, not scoped to wide screens, so a
+	// browser that skips range queries keeps the hide that headerReveal expects.
+	@media (width <= 42rem) {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+		transform: none;
+	}
 
 	&[data-revealed] {
 		opacity: 1;
@@ -889,5 +845,12 @@
 @media (prefers-contrast: more) {
 	.photo figcaption {
 		background: var(--photo-caption-solid);
+	}
+}
+
+@media (width <= 42rem) and (height <= 36rem) {
+	.finale,
+	.finaleActions {
+		gap: var(--space-xs);
 	}
 }

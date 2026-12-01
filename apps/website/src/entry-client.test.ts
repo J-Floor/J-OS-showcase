@@ -46,6 +46,10 @@ beforeAll(async () => {
 	serverEntry = (await vite.ssrLoadModule(
 		"/src/entry-server.tsx"
 	)) as ServerEntry;
+	// Transform the client entry here, so that no test pays for it inside its
+	// own timeout. With no #root in the document, importing it does nothing.
+	await import("./entry-client.tsx");
+	vi.resetModules();
 }, 60_000);
 afterAll(async () => {
 	await vite.close();

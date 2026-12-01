@@ -1,0 +1,249 @@
+.trigger,
+.close {
+	display: grid;
+	place-items: center;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--site-text);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.trigger {
+	display: none;
+	margin-inline-end: -0.625rem;
+
+	@media (width <= 42rem) {
+		display: grid;
+	}
+
+	@media (scripting: none), print {
+		display: none;
+	}
+}
+
+.lines {
+	position: relative;
+	display: block;
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+
+	span {
+		position: absolute;
+		inset-inline: 0;
+		inset-block-start: calc(50% - 1px);
+		block-size: 2px;
+		border-radius: 2px;
+		background: currentcolor;
+		transform: translateY(-4px);
+
+		&:last-child {
+			transform: translateY(4px);
+		}
+	}
+}
+
+.dialog {
+	--menu-duration: 300ms;
+	--menu-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+	position: fixed;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	max-inline-size: none;
+	max-block-size: none;
+	margin: 0;
+	padding: var(--space-xxl) var(--site-gutter);
+	border: 0;
+	overflow: auto;
+	scrollbar-gutter: stable both-edges;
+	overscroll-behavior: contain;
+	background: rgb(22 22 22 / 86%);
+	backdrop-filter: blur(24px) saturate(180%);
+	color: var(--site-text);
+	text-align: center;
+	opacity: 0;
+	transform: scale(0.96);
+	transform-origin: calc(100% - var(--site-gutter) - 0.75rem) 2.5rem;
+
+	/* stylelint-disable plugin/no-low-performance-animation-properties -- `display` and `overlay` are discrete: they hold the dialog on screen while it fades out */
+	transition:
+		opacity var(--menu-duration) var(--menu-ease),
+		transform var(--menu-duration) var(--menu-ease),
+		overlay var(--menu-duration) allow-discrete,
+		display var(--menu-duration) allow-discrete;
+	/* stylelint-enable plugin/no-low-performance-animation-properties */
+
+	&::backdrop {
+		background: transparent;
+	}
+
+	&[open] {
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		opacity: 1;
+		transform: none;
+
+		// A separate rule: the minifier merges a plain fallback away.
+		@supports (align-content: safe center) {
+			align-content: safe center;
+		}
+
+		@starting-style {
+			opacity: 0;
+			transform: scale(0.96);
+		}
+	}
+
+	@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+		background: var(--site-deep);
+		backdrop-filter: none;
+	}
+}
+
+:global(:root):has(.dialog[open]) {
+	overflow: hidden;
+}
+
+.close {
+	position: absolute;
+	inset-block-start: var(--space-sm);
+	inset-inline-end: calc(var(--site-gutter) - 0.625rem);
+
+	.lines span {
+		transition: transform var(--menu-duration) var(--menu-ease);
+	}
+
+	.dialog[open] & .lines span {
+		transform: rotate(45deg);
+
+		&:last-child {
+			transform: rotate(-45deg);
+		}
+
+		@starting-style {
+			transform: translateY(-4px);
+
+			&:last-child {
+				transform: translateY(4px);
+			}
+		}
+	}
+}
+
+.list {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-md);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		opacity: 0;
+		transform: translateY(8px);
+		transition:
+			opacity var(--menu-duration) var(--menu-ease),
+			transform var(--menu-duration) var(--menu-ease);
+	}
+
+	.dialog[open] & li {
+		opacity: 1;
+		transform: none;
+		transition-delay: calc(var(--menu-index) * 40ms + 40ms);
+
+		@starting-style {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+
+	a {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		min-block-size: 3rem;
+		color: inherit;
+		font-size: 1.75rem;
+		font-weight: var(--weight-medium);
+		letter-spacing: var(--tracking-heading);
+		text-decoration: none;
+
+		&.apply {
+			gap: var(--space-xs);
+			margin-block-start: var(--space-sm);
+			padding-inline: var(--space-md);
+			border-radius: var(--pill);
+			background: var(--site-text);
+			color: var(--site-deep);
+			font-size: 1rem;
+			font-weight: var(--weight-strong);
+			letter-spacing: normal;
+		}
+	}
+}
+
+// Plays while the dialog is still open, so it needs no support for
+// transitioning `display` or `overlay`.
+.dialog[open][data-closing] {
+	opacity: 0;
+
+	.list li {
+		opacity: 0;
+		transition-delay: 0ms;
+	}
+
+	.close .lines span {
+		transform: translateY(-4px);
+
+		&:last-child {
+			transform: translateY(4px);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		transform: scale(0.96);
+
+		.list li {
+			transform: translateY(8px);
+		}
+	}
+}
+
+.dialog:not([open]) {
+	pointer-events: none;
+}
+
+@media (height < 32rem) {
+	.dialog {
+		padding-block: var(--space-xl) var(--space-xs);
+	}
+
+	.list {
+		gap: 0;
+
+		a {
+			font-size: 1.25rem;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dialog,
+	.dialog[open],
+	.list li,
+	.dialog[open] .list li {
+		transform: none;
+		transition-delay: 0ms;
+	}
+
+	.close .lines span {
+		transition: none;
+	}
+}

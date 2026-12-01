@@ -134,8 +134,10 @@ export function enhanceIntro(root: HTMLElement) {
 			playback.settle();
 		} else measure();
 		const delta = root.offsetHeight - oldHeight;
-		if (oldBottom <= 0) window.scrollTo(0, oldScroll + delta);
-		else if (oldScroll > start) window.scrollTo(0, start);
+		let top: number | undefined;
+		if (oldBottom <= 0) top = oldScroll + delta;
+		else if (oldScroll > start) top = start;
+		if (top !== undefined) window.scrollTo({ top, behavior: "instant" });
 	}
 	const navigationCleanup = bindIntroNavigation(root, () => {
 		if (reduced.matches) return;
@@ -147,7 +149,6 @@ export function enhanceIntro(root: HTMLElement) {
 			: new ResizeObserver(measure);
 	observer?.observe(stage);
 	window.addEventListener("scroll", schedule, { passive: true });
-	window.addEventListener("resize", measure);
 	window.addEventListener("pageshow", measure);
 	document.addEventListener("visibilitychange", schedule);
 	reduced.addEventListener("change", preference);
@@ -161,7 +162,6 @@ export function enhanceIntro(root: HTMLElement) {
 		playback.dispose();
 		observer?.disconnect();
 		window.removeEventListener("scroll", schedule);
-		window.removeEventListener("resize", measure);
 		window.removeEventListener("pageshow", measure);
 		document.removeEventListener("visibilitychange", schedule);
 		reduced.removeEventListener("change", preference);
@@ -287,7 +287,7 @@ function measureOpeningOffset(root: HTMLElement) {
 		document
 			.querySelector<HTMLElement>("[data-site-header]")
 			?.getBoundingClientRect().bottom ?? 0;
-	const target = window.innerHeight / 2;
+	const target = stage.top + stage.height / 2;
 	const wanted = target - (logo.top + logo.height / 2);
 	const minimum = headerBottom + 16 - heading.top;
 	const maximum = stage.bottom - 32 - sentence.bottom;

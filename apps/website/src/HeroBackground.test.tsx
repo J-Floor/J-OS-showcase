@@ -1,10 +1,4 @@
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import {
 	afterEach,
 	beforeEach,
@@ -65,7 +59,7 @@ it("does not load video bytes for reduced motion", () => {
 	).toBeNull();
 	expect(playSpy).not.toHaveBeenCalled();
 });
-it("loops silently when visible and honors a manual pause across reentry", async () => {
+it("loops silently when visible, pausing offscreen and for reduced motion", async () => {
 	const view = render(() => <HeroBackground />);
 	const video = view.container.querySelector("video")!;
 	intersect(true);
@@ -74,18 +68,14 @@ it("loops silently when visible and honors a manual pause across reentry", async
 	});
 	expect(video.loop).toBe(true);
 	expect(video.muted).toBe(true);
-	fireEvent.playing(video);
-	fireEvent.click(
-		screen.getByRole("button", { name: "Pause background video" })
-	);
-	playSpy.mockClear();
+	expect(view.container.querySelector("button")).toBeNull();
+	pauseSpy.mockClear();
 	intersect(false);
+	expect(pauseSpy).toHaveBeenCalled();
+	playSpy.mockClear();
 	intersect(true);
-	expect(playSpy).not.toHaveBeenCalled();
-	fireEvent.click(
-		screen.getByRole("button", { name: "Play background video" })
-	);
 	expect(playSpy).toHaveBeenCalledOnce();
+	pauseSpy.mockClear();
 	isReduced = true;
 	change();
 	expect(pauseSpy).toHaveBeenCalled();
@@ -100,7 +90,4 @@ it("keeps the poster available when autoplay is rejected", async () => {
 	expect(view.container.querySelector("img")!.getAttribute("src")).toBe(
 		"/assets/hero/poster.webp"
 	);
-	expect(
-		screen.getByRole("button", { name: "Play background video" })
-	).toBeTruthy();
 });

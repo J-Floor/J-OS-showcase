@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { revealHeaderOnScroll } from "./headerReveal.ts";
+import { stubViewport } from "./stubViewport.ts";
 
 let position = 0;
+let setPhone: (isPhone: boolean) => void;
 let dispose: (() => void) | undefined;
 beforeEach(() => {
 	position = 0;
+	setPhone = stubViewport(false);
 	vi.spyOn(window, "scrollY", "get").mockImplementation(() => position);
 	window.history.replaceState(null, "", "/");
 });
@@ -14,6 +17,7 @@ afterEach(() => {
 	dispose = undefined;
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 it("reveals on the first scroll and stays revealed after returning to the top", () => {
 	const header = document.createElement("header");
@@ -49,4 +53,13 @@ it("keeps section links and keyboard skip navigation available", () => {
 	target.dispatchEvent(new Event("intro-skip"));
 	expect(header.inert).toBe(false);
 	expect(header.dataset.revealed).toBe("true");
+});
+it("never hides the header on phones and follows breakpoint changes", () => {
+	setPhone(true);
+	const header = document.createElement("header");
+	dispose = revealHeaderOnScroll(header);
+	expect(header.inert).toBe(false);
+	expect(header.hasAttribute("aria-hidden")).toBe(false);
+	setPhone(false);
+	expect(header.inert).toBe(true);
 });

@@ -166,7 +166,22 @@ it("supports reduced motion and live preference changes", () => {
 	isReduced = true;
 	changePreference();
 	expect(root.hasAttribute("data-enhanced")).toBe(false);
-	expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+	expect(scrollTo).toHaveBeenLastCalledWith({
+		top: 0,
+		behavior: "instant",
+	});
+});
+it("keeps a reader below the intro in place when motion is reduced", () => {
+	render(() => <Intro />);
+	advance(0);
+	scrollPosition = 5000;
+	isReduced = true;
+	changePreference();
+	// The intro shrinks from 4000 to 800, so the page moves up by 3200.
+	expect(scrollTo).toHaveBeenLastCalledWith({
+		top: 1800,
+		behavior: "instant",
+	});
 });
 it("keeps a stable accessible description and removes listeners on cleanup", () => {
 	const view = render(() => <Intro />);
