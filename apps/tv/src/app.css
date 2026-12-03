@@ -12,6 +12,8 @@
 	--tv-code-weight: 700;
 	--tv-code-spacing: 2vh;
 	--tv-message-size: 6vh;
+	--tv-menu-pad: 2vh 6vh;
+	--tv-menu-radius: 2vh;
 }
 
 html,
@@ -95,5 +97,41 @@ body,
 
 	& > * {
 		visibility: hidden;
+	}
+}
+
+.tv-menu {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--tv-gap);
+	background: rgb(0 0 0 / 80%);
+
+	&[hidden] {
+		display: none;
+	}
+
+	button {
+		min-inline-size: 30vh;
+		padding: var(--tv-menu-pad);
+		border: 0.6vh solid transparent;
+		border-radius: var(--tv-menu-radius);
+		background: #333;
+		color: var(--tv-fg);
+		font-family: var(--tv-font);
+		font-size: var(--tv-message-size);
+
+		&:focus {
+			outline: none;
+			border-color: var(--tv-fg);
+			background: #555;
+		}
 	}
 }

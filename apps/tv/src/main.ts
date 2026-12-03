@@ -2,6 +2,7 @@ import { createPlayer, type Player } from "@j-os/tv-player";
 
 import "@j-os/tv-player/player.css";
 import "./app.css";
+import { initMenu, registerRemoteKeys } from "./menu.ts";
 import { runPairing, type Pairing } from "./pairing.ts";
 import { createCoverBackend, OFF_CLASS } from "./power.ts";
 import {
@@ -58,6 +59,10 @@ function startSync(token: string): void {
 		},
 	});
 }
+
+// Any remote key opens the menu (Resume / Exit), in pairing and while playing.
+registerRemoteKeys();
+initMenu();
 
 const stored = storage.getToken();
 if (stored) startSync(stored);

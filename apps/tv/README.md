@@ -37,6 +37,17 @@ Check the values in `config.xml` against the actual TV before packaging: the Tiz
 8. Memory, worst case (NOT measured; do this before relying on large packs): upload a pack at the server's limits (a zip near 40 MiB, several 8 MiB assets, HTML slides that each use them), watch the TV through a swap to a second such pack and leave it playing for an hour. It must not crash, reload or freeze.
 9. Power schedule: with the TV paired, open Space, TV, Schedule on its device and set the screen to turn off a few minutes from now and back on a few minutes later (times use the TV's clock). Confirm the screen goes black at the first time and the slides return at the second. Then turn the TV's network off, reboot the app and confirm it still follows the saved schedule.
 
+## Launcher behaviour: menu and start at power-on
+
+Any remote key opens a menu with **Resume** and **Exit** (Up/Down move, Enter
+selects, Back or 15 s idle closes it). Exit closes the app through
+`tizen.application`. The menu works on the pairing screen too.
+
+The app cannot register itself as a boot launcher. To have it open when the TV
+turns on, set **Autorun Last App** on the TV once (Settings, General, Smart
+Features; the exact name varies by model) and leave this app as the last one
+run. This is not verified on the real TV.
+
 ## Power schedule: what "off" means
 
 Not verified on a real TV. "Off" is a black cover over the app: the TV stays powered, the backlight is not turned down, and the app keeps running so it can bring the slides back on time. On a consumer TV that is not a power-off; the panel may still glow dark grey and the TV keeps using power. A real panel power-off needs a spike on the TV (Tizen power or B2B APIs, backlight, HDMI-CEC) and is not implemented. A TV in standby cannot run the app, so it would not wake on schedule.
