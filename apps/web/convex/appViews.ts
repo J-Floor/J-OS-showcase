@@ -8,10 +8,7 @@ import { internal } from "./_generated/api";
 import type { Doc, TableNames } from "./_generated/dataModel";
 import {
 	internalAction,
-	internalMutation,
 	internalQuery,
-	mutation,
-	query,
 	type MutationCtx,
 	type QueryCtx,
 } from "./_generated/server";
@@ -36,10 +33,8 @@ import {
 	type ShownViewSummary,
 	type ViewKind,
 } from "./lib/appViews.ts";
-import { requireRole } from "./lib/authGuard.ts";
+import { forBoard, forSignedIn, internalMutation } from "./lib/functions.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
-import { unwrap } from "./lib/result.ts";
-import { ACCESS_TIERS, BOARD_LEVEL } from "./lib/roles.ts";
 import { randomHex, sha256HexOfText } from "./lib/sha256.ts";
 import { SITE_TIMEZONE, todayIn } from "./lib/time.ts";
 import {
@@ -184,21 +179,19 @@ async function countView(
 	await addOne(context, { day, key }, bucketOf(person.tier));
 }
 
-export const recordView = mutation({
+export const recordView = forSignedIn.mutation({
 	args: { key: v.string() },
 	handler: async (context, { key }): Promise<null> => {
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
 		// Unknown or oversized keys stop here, before the salt or any view read.
 		const parsed = parseViewKey(key);
-		if (parsed) await countView(context, person, { key, parsed });
+		if (parsed) await countView(context, context.viewer, { key, parsed });
 		return null;
 	},
 });
 
-export const today = query({
+export const today = forBoard.query({
 	args: { key: v.string() },
 	handler: async (context, { key }): Promise<RoleCounts> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const row = await dailyRow(context, viewDay(Date.now()), key);
 		return row ? countsOf(row) : NO_VIEWS;
 	},
@@ -381,10 +374,9 @@ async function labelled(
  *  snapshot's build and today (the nightly rebuild has not run, or failed)
  *  are read live too, newest MAX_GAP_DAYS at most. Ranks still keep counts
  *  of the day that drops out of `daily` in that gap; that is accepted. */
-export const summary = query({
+export const summary = forBoard.query({
 	args: { days: webAnalyticsRangeValidator },
 	handler: async (context, { days }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const day = viewDay(Date.now());
 		const from = shiftDay(day, -(days - 1));
 		const snapshot = await context.db

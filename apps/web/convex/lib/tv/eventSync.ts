@@ -1,9 +1,9 @@
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { cancelIfPending } from "../../notify/eventReminders.ts";
+import { cancelIfPending } from "../eventJobs.ts";
 
-import { cancelTransitions } from "./eventTransitions.ts";
+import { cancelTransitionJobs } from "./eventTransitions.ts";
 
 // When an event's TV slide is synced: the shape of notify/eventReminders.ts
 // (the job id lives on the event, the next edit replaces a pending job).
@@ -39,7 +39,7 @@ export async function syncDeletedEventTv(
 	context: MutationCtx,
 	event: Doc<"events">
 ): Promise<void> {
-	await cancelTransitions(context, event);
+	await cancelTransitionJobs(context, event);
 	if (event.showOnTv !== true) return;
 	await cancelIfPending(context, event.tvSyncJobId);
 	await context.scheduler.runAfter(0, internal.tvEvents.syncEventSlide, {

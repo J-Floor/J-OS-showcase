@@ -3,8 +3,7 @@ import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type MutationCtx } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
+import { query, type MutationCtx } from "./_generated/server";
 import { DOOR_LOG_PAGE_SIZE } from "./lib/constants.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import {
@@ -18,9 +17,8 @@ import {
 	type StoredAttempt,
 } from "./lib/doorActuation.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
+import { forBoard, internalMutation } from "./lib/functions.ts";
 import { withActorNames } from "./lib/names.ts";
-import { unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import {
 	doorAction,
 	doorActuation,
@@ -32,10 +30,9 @@ import {
 export type LogRow = Doc<"doorLog"> & { actorName: string | undefined };
 
 /** The `at` of the DOOR_LOG_PAGE_SIZE-th newest row, or null when the log fits one page. */
-export const firstPageFloor = query({
+export const firstPageFloor = forBoard.query({
 	args: {},
 	handler: async (context): Promise<{ since: number | null }> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db
 			.query("doorLog")
 			.withIndex("by_at")
@@ -50,10 +47,9 @@ export const firstPageFloor = query({
 });
 
 /** Every row with `at >= since` (all rows when null), newest first. */
-export const listSince = query({
+export const listSince = forBoard.query({
 	args: { since: v.union(v.number(), v.null()) },
 	handler: async (context, { since }): Promise<LogRow[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db
 			.query("doorLog")
 			.withIndex("by_at", (range) =>
@@ -66,13 +62,12 @@ export const listSince = query({
 });
 
 /** One chunk of rows with `at < before`, newest first. */
-export const listBefore = query({
+export const listBefore = forBoard.query({
 	args: { before: v.number(), paginationOpts: paginationOptsValidator },
 	handler: async (
 		context,
 		{ before, paginationOpts }
 	): Promise<PaginationResult<LogRow>> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const result = await context.db
 			.query("doorLog")
 			.withIndex("by_at", (range) => range.lt("at", before))

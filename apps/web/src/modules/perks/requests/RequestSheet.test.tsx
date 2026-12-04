@@ -192,7 +192,7 @@ test("keeps the note as written, line breaks and all, read-only", () => {
 	renderSheet();
 	const note = within(sheet()).getByText(/We run our build farm on it\./);
 	expect(note.textContent).toBe(REQUEST.note);
-	expect(note.tagName).toBe("P");
+	expect(note.closest("p")).not.toBeNull();
 	expect(within(sheet()).queryByRole("textbox")).toBeNull();
 });
 

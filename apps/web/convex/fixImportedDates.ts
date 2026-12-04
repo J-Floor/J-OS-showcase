@@ -18,11 +18,13 @@
 //
 // Idempotent: a row is only touched while it still falls on the bad day.
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { DAY_MS } from "./lib/constants.ts";
+import { internalMutation } from "./lib/functions.ts";
 
 /** The day the importer stamped on everything it could not date, UTC. */
 const IMPORT_YEAR = 2025;
@@ -119,32 +121,28 @@ export const preview = internalQuery({
 		const events = await badEvents(context, BATCH_SIZE);
 		const signatures = await badSignatures(context, BATCH_SIZE);
 
-		const eventRows = await Promise.all(
-			events.map(async (event) => {
-				const person = await context.db.get(event.personId);
-				const to = repairedEventAt(event, person);
-				return {
-					name: `${person?.firstName ?? "?"} ${person?.lastName ?? ""}`.trim(),
-					event: event.event,
-					from: new Date(event.at).toISOString(),
-					to: to === null ? null : new Date(to).toISOString(),
-				};
-			})
-		);
-		const signatureRows = await Promise.all(
-			signatures.map(async (signature) => {
-				const person = await context.db.get(signature.personId);
-				const submittedAt = person?.submittedAt;
-				return {
-					email: signature.email,
-					from: new Date(signature.signedAt).toISOString(),
-					to:
-						submittedAt === undefined
-							? null
-							: new Date(signedAt(submittedAt)).toISOString(),
-				};
-			})
-		);
+		const eventRows = await asyncMap(events, async (event) => {
+			const person = await context.db.get(event.personId);
+			const to = repairedEventAt(event, person);
+			return {
+				name: `${person?.firstName ?? "?"} ${person?.lastName ?? ""}`.trim(),
+				event: event.event,
+				from: new Date(event.at).toISOString(),
+				to: to === null ? null : new Date(to).toISOString(),
+			};
+		});
+		const signatureRows = await asyncMap(signatures, async (signature) => {
+			const person = await context.db.get(signature.personId);
+			const submittedAt = person?.submittedAt;
+			return {
+				email: signature.email,
+				from: new Date(signature.signedAt).toISOString(),
+				to:
+					submittedAt === undefined
+						? null
+						: new Date(signedAt(submittedAt)).toISOString(),
+			};
+		});
 		return {
 			events: {
 				total: eventRows.length,

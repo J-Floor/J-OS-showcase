@@ -846,7 +846,7 @@ describe("purgePerkRequests", () => {
 		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
 
 		expect(await requestCount(backend, perkId)).toBe(1);
-		const handedOn = await scheduledJobs(backend);
+		const handedOn = await purgeJobs(backend);
 		expect(handedOn).toHaveLength(1);
 		expect(handedOn[0].name).toBe("perks:purgePerkRequests");
 		expect(handedOn[0].args).toEqual([{ perkId }]);
@@ -855,7 +855,7 @@ describe("purgePerkRequests", () => {
 		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
 
 		expect(await requestCount(backend, perkId)).toBe(0);
-		expect(await scheduledJobs(backend)).toHaveLength(1);
+		expect(await purgeJobs(backend)).toHaveLength(1);
 		expect(await requestCount(backend, otherId)).toBe(1);
 	});
 });
@@ -986,7 +986,7 @@ describe("deleting a perk removes its notifications", () => {
 		expect(await scheduledJobs(backend)).toHaveLength(1);
 	});
 
-	it("purges each request's notifications with the request, and no other perk's", async () => {
+	it("queues each deleted request's notification purge, and none for another perk's", async () => {
 		const { backend, boardId, contactId } = await setup();
 		const perkId = await insertPerk(backend, {
 			partner: "Example Cloud",
@@ -1005,15 +1005,45 @@ describe("deleting a perk removes its notifications", () => {
 			count: 1,
 		});
 		const requestIds = await requestIdsOf(backend, perkId);
-		for (const requestId of requestIds) {
-			await insertNotifications(backend, {
-				personId: boardId,
-				url: perkRequestPath(requestId),
-				kind: "perkRequested",
-				count: 3,
-			});
-		}
-		const [otherRequestId] = await requestIdsOf(backend, otherId);
+
+		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
+
+		expect(await requestCount(backend, perkId)).toBe(0);
+		const jobs = await scheduledJobs(backend);
+		const queued = jobs
+			.filter((job) => job.name === "perks:purgeRequestNotifications")
+			.map((job) => (job.args[0] as { requestId: string }).requestId);
+		expect(new Set(queued)).toEqual(new Set(requestIds));
+		expect(queued).toHaveLength(2);
+	});
+});
+
+describe("purgeRequestNotifications", () => {
+	// The test runs each batch itself, so a rescheduled job must not also run
+	// on its own.
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("deletes the notifications at one request's path, and no other path's", async () => {
+		const { backend, boardId, contactId } = await setup();
+		const perkId = await insertPerk(backend, {
+			partner: "Example Cloud",
+			title: "Credits",
+			contactId,
+		});
+		await insertRequests(backend, { perkId, personId: boardId, count: 2 });
+		const [requestId, otherRequestId] = await requestIdsOf(backend, perkId);
+		await insertNotifications(backend, {
+			personId: boardId,
+			url: perkRequestPath(requestId),
+			kind: "perkRequested",
+			count: 3,
+		});
 		await insertNotifications(backend, {
 			personId: boardId,
 			url: perkRequestPath(otherRequestId),
@@ -1021,16 +1051,17 @@ describe("deleting a perk removes its notifications", () => {
 			count: 1,
 		});
 
-		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
+		await backend.mutation(internal.perks.purgeRequestNotifications, {
+			requestId,
+		});
 
-		expect(await requestCount(backend, perkId)).toBe(0);
 		expect(await notificationUrls(backend)).toEqual([
 			perkRequestPath(otherRequestId),
 		]);
 		expect(await scheduledJobs(backend)).toEqual([]);
 	});
 
-	it("keeps a request whose notifications fill the batch, and finishes it next run", async () => {
+	it("hands on after a full batch and finishes on the next run", async () => {
 		const { backend, boardId, contactId } = await setup();
 		const perkId = await insertPerk(backend, {
 			partner: "Example Cloud",
@@ -1046,53 +1077,20 @@ describe("deleting a perk removes its notifications", () => {
 			count: 201,
 		});
 
-		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
+		await backend.mutation(internal.perks.purgeRequestNotifications, {
+			requestId,
+		});
 
 		expect(await notificationUrls(backend)).toHaveLength(1);
-		expect(await requestCount(backend, perkId)).toBe(1);
-		expect(await scheduledJobs(backend)).toHaveLength(1);
+		const handedOn = await scheduledJobs(backend);
+		expect(handedOn).toHaveLength(1);
+		expect(handedOn[0].name).toBe("perks:purgeRequestNotifications");
+		expect(handedOn[0].args).toEqual([{ requestId }]);
 
-		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
-
-		expect(await notificationUrls(backend)).toEqual([]);
-		expect(await requestCount(backend, perkId)).toBe(0);
-		expect(await scheduledJobs(backend)).toHaveLength(1);
-	});
-
-	it("stops at the batch when a request delete uses its last slot", async () => {
-		const { backend, boardId, contactId } = await setup();
-		const perkId = await insertPerk(backend, {
-			partner: "Example Cloud",
-			title: "Credits",
-			contactId,
-		});
-		await insertRequests(backend, { perkId, personId: boardId, count: 2 });
-		const [firstId, secondId] = await requestIdsOf(backend, perkId);
-		// 199 rows plus the request itself fill the batch of 200 exactly.
-		await insertNotifications(backend, {
-			personId: boardId,
-			url: perkRequestPath(firstId),
-			kind: "perkRequested",
-			count: 199,
-		});
-		await insertNotifications(backend, {
-			personId: boardId,
-			url: perkRequestPath(secondId),
-			kind: "perkRequested",
-			count: 1,
+		await backend.mutation(internal.perks.purgeRequestNotifications, {
+			requestId,
 		});
 
-		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
-
-		expect(await requestIdsOf(backend, perkId)).toEqual([secondId]);
-		expect(await notificationUrls(backend)).toEqual([
-			perkRequestPath(secondId),
-		]);
-		expect(await scheduledJobs(backend)).toHaveLength(1);
-
-		await backend.mutation(internal.perks.purgePerkRequests, { perkId });
-
-		expect(await requestCount(backend, perkId)).toBe(0);
 		expect(await notificationUrls(backend)).toEqual([]);
 		expect(await scheduledJobs(backend)).toHaveLength(1);
 	});

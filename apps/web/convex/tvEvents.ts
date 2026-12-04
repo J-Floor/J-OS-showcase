@@ -8,9 +8,9 @@ import { internal } from "./_generated/api";
 import {
 	type ActionCtx,
 	internalAction,
-	internalMutation,
 	internalQuery,
 } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { deleteIfUnheld } from "./lib/tv/boardUpload.ts";
 import { isEventSlide } from "./lib/tv/configEdits.ts";
 import {

@@ -2,18 +2,17 @@ import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { entitled } from "./lib/derive.ts";
 import type { AuthError } from "./lib/errors/auth.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import { forSignedIn, mutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { requiredSelfStepIds } from "./lib/onboardingSteps.ts";
 import { selfView } from "./lib/personViews.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";
-import { ACCESS_TIERS } from "./lib/roles.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
 
 /**
@@ -132,12 +131,11 @@ export const resume = mutation({
  * Mark the one-time "Getting in" intro as seen, for the signed-in caller only.
  * Idempotent: the first dismissal's time is kept.
  */
-export const setDoorsIntroSeen = mutation({
+export const setDoorsIntroSeen = forSignedIn.mutation({
 	args: {},
 	handler: async (context) => {
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
-		if (person.doorsIntroSeenAt === undefined)
-			await context.db.patch(person._id, {
+		if (context.viewer.doorsIntroSeenAt === undefined)
+			await context.db.patch(context.viewer._id, {
 				doorsIntroSeenAt: Date.now(),
 			});
 	},
@@ -147,10 +145,9 @@ export const setDoorsIntroSeen = mutation({
  * The community WhatsApp group invite link, served only to signed-in people with
  * access so it never ships in the public bundle. Null when not configured.
  */
-export const whatsappInvite = query({
+export const whatsappInvite = forSignedIn.query({
 	args: {},
-	handler: async (context) => {
-		unwrap(await requireRole(context, ACCESS_TIERS));
+	handler: () => {
 		const url = process.env.WHATSAPP_INVITE_URL;
 		return url === undefined || url === "" ? null : url;
 	},

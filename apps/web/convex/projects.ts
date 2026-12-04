@@ -3,16 +3,11 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-	internalMutation,
-	mutation,
-	query,
-	type MutationCtx,
-} from "./_generated/server";
-import { authorizeEdit, requireRole } from "./lib/authGuard.ts";
+import type { MutationCtx } from "./_generated/server";
+import { authorizeEdit } from "./lib/authGuard.ts";
 import type { InputError } from "./lib/errors/input.ts";
+import { forCoreAndBoard, internalMutation } from "./lib/functions.ts";
 import { invariant, unwrap } from "./lib/result.ts";
-import { CORE_AND_BOARD } from "./lib/roles.ts";
 import { checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { projectFields } from "./schema.ts";
@@ -59,39 +54,37 @@ async function notifyNewProjectLeader(
 	});
 }
 
-export const list = query({
+// Core members can view and manage the Projects timeline
+// (create/update/remove) alongside the board.
+export const list = forCoreAndBoard.query({
 	args: {},
 	handler: async (context) => {
-		// Core members can view and manage the Projects timeline
-		// (create/update/remove) alongside the board.
-		unwrap(await requireRole(context, CORE_AND_BOARD));
 		return context.db.query("projects").collect();
 	},
 });
 
-export const create = mutation({
+export const create = forCoreAndBoard.mutation({
 	args: projectFields,
 	handler: async (context, args) => {
-		const person = unwrap(await requireRole(context, CORE_AND_BOARD));
 		unwrap(checkLength(args.name, NAME_MAX));
 		unwrap(checkLength(args.description, TEXT_MAX));
 		unwrap(checkDateOrder(args.startDate, args.endDate));
 		const id = await context.db.insert("projects", {
 			...args,
-			createdBy: person._id,
+			createdBy: context.viewer._id,
 		});
 		await notifyNewProjectLeader(context, {
 			projectId: id,
 			projectName: args.name,
 			prevLeaderId: undefined,
 			nextLeaderId: args.leaderId,
-			actorId: person._id,
+			actorId: context.viewer._id,
 		});
 		return id;
 	},
 });
 
-export const update = mutation({
+export const update = forCoreAndBoard.mutation({
 	args: {
 		id: v.id("projects"),
 		name: v.optional(v.string()),
@@ -101,7 +94,7 @@ export const update = mutation({
 		endDate: v.optional(v.union(v.number(), v.null())),
 	},
 	handler: async (context, { id, ...patch }) => {
-		const { person, clean } = await authorizeEdit(context, patch, "name");
+		const { clean } = authorizeEdit(patch, "name");
 		// Validate the resulting start/end ordering (a patch may set only one).
 		const existing = await context.db.get(id);
 		invariant(existing, "Project not found");
@@ -120,17 +113,16 @@ export const update = mutation({
 					(clean.name as string | undefined) ?? existing.name,
 				prevLeaderId: existing.leaderId,
 				nextLeaderId: clean.leaderId as Id<"people"> | undefined,
-				actorId: person._id,
+				actorId: context.viewer._id,
 			});
 		}
 		return null;
 	},
 });
 
-export const remove = mutation({
+export const remove = forCoreAndBoard.mutation({
 	args: { id: v.id("projects") },
 	handler: async (context, { id }): Promise<null> => {
-		unwrap(await requireRole(context, CORE_AND_BOARD));
 		// A second click or tab finds it gone and does nothing: the first
 		// remove already queued the detach.
 		const project = await context.db.get(id);

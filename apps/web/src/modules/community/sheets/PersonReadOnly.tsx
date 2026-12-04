@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { ICONS } from "../../../shared/icons.ts";
+import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatDate } from "../../../shared/time.ts";
 import { personFields } from "../fields.ts";
 import { hostDisplay } from "../hostDisplay.ts";
@@ -171,19 +172,26 @@ function VentureStory(props: { person: Doc<"people"> }) {
 		<>
 			<Show when={venture()?.description}>
 				<PropertyRow field={personFields.description}>
-					<span class={styles.multiline}>
-						{venture()?.description}
-					</span>
+					<LinkifiedText
+						text={venture()?.description}
+						class={styles.multiline}
+					/>
 				</PropertyRow>
 			</Show>
 			<Show when={venture()?.pastBuilt}>
 				<PropertyRow field={personFields.pastBuilt}>
-					<span class={styles.multiline}>{venture()?.pastBuilt}</span>
+					<LinkifiedText
+						text={venture()?.pastBuilt}
+						class={styles.multiline}
+					/>
 				</PropertyRow>
 			</Show>
 			<Show when={venture()?.whyJoin}>
 				<PropertyRow field={personFields.whyJoin}>
-					<span class={styles.multiline}>{venture()?.whyJoin}</span>
+					<LinkifiedText
+						text={venture()?.whyJoin}
+						class={styles.multiline}
+					/>
 				</PropertyRow>
 			</Show>
 		</>
@@ -234,7 +242,7 @@ function VentureReach(props: { person: Doc<"people"> }) {
 			</Show>
 			<Show when={venture()?.referral}>
 				<PropertyRow field={personFields.referral}>
-					<span>{venture()?.referral}</span>
+					<LinkifiedText text={venture()?.referral} />
 				</PropertyRow>
 			</Show>
 		</>

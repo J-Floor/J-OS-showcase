@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 
-import { internalMutation } from "./_generated/server";
 import { developmentAdminEmail } from "./lib/devAdmin.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	applyPreset,
 	BOARD_PRESET,

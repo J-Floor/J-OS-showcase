@@ -1,16 +1,12 @@
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
+import { getManyFrom } from "convex-helpers/server/relationships";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	internalAction,
-	internalMutation,
-	internalQuery,
-	mutation,
-	query,
-} from "./_generated/server";
+import { internalAction, internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { emailChanged } from "./emails/generated/emailChanged.ts";
 import { emailUrls } from "./emails/urls.ts";
@@ -36,6 +32,13 @@ import {
 	ownedBy,
 } from "./lib/erasure.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import {
+	forBoard,
+	forCoreAndBoard,
+	forSignedIn,
+	internalMutation,
+	mutation,
+} from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { BOARD_STEPS } from "./lib/onboardingSteps.ts";
 import {
@@ -51,7 +54,6 @@ import { invariant, refuse, unwrap, unwrapLogged } from "./lib/result.ts";
 import {
 	ACCESS_TIERS,
 	BOARD_LEVEL,
-	CORE_AND_BOARD,
 	isAccessTier,
 	isBoardLevel,
 	ROLE_TIERS,
@@ -71,7 +73,6 @@ import {
 	logFieldEdit,
 	roleTier,
 } from "./lifecycle.ts";
-import { scheduleLinkCheck } from "./linkSafety.ts";
 import { fundingStage, productStage, vertical } from "./schema.ts";
 
 /** The document's own fields, without Convex's `_id` and `_creationTime`. */
@@ -194,12 +195,9 @@ export const getCurrentRole = query({
 	},
 });
 
-export const getCurrentPerson = query({
+export const getCurrentPerson = forSignedIn.query({
 	args: {},
-	handler: async (context) => {
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
-		return selfView(person);
-	},
+	handler: (context) => selfView(context.viewer),
 });
 
 /**
@@ -391,7 +389,7 @@ async function resolveEmailChange(
  * so they sign in with the new address from then on. It also signs them out on
  * every device. The old address is told.
  */
-export const update = mutation({
+export const update = forBoard.mutation({
 	args: {
 		id: v.id("people"),
 		firstName: v.optional(v.string()),
@@ -410,7 +408,6 @@ export const update = mutation({
 		fundingStage: v.optional(fundingStage),
 	},
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(args.phone, PHONE_MAX));
 		unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
 		unwrap(checkLength(args.description, TEXT_MAX));
@@ -506,8 +503,12 @@ export const sendEmailChangedNotice = internalAction({
  *
  * `venture.links` is an array of objects; `logFieldEdit` is scalars-only, so it
  * is patched without a per-field audit row.
+ *
+ * The gate is `forSignedIn`, same as `getCurrentPerson`: only a real, entitled
+ * access-tier person - NOT a prospect or former member, whom `entitled` alone
+ * does not exclude (see getCurrentRole).
  */
-export const updateOwnProfile = mutation({
+export const updateOwnProfile = forSignedIn.mutation({
 	args: {
 		phone: v.optional(v.string()),
 		vertical: v.optional(v.array(vertical)),
@@ -522,10 +523,6 @@ export const updateOwnProfile = mutation({
 		),
 	},
 	handler: async (context, args) => {
-		// Same gate as `getCurrentPerson`: only a real, entitled access-tier
-		// person (guest/member/core/board/admin/staff) — NOT a prospect or former
-		// member, whom `entitled` alone does not exclude (see getCurrentRole).
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
 		unwrap(checkLength(args.phone, PHONE_MAX));
 		unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
 		unwrap(checkLength(args.description, TEXT_MAX));
@@ -541,11 +538,11 @@ export const updateOwnProfile = mutation({
 		} = args;
 		const actorId = await currentActorId(context);
 
-		await applyFieldEdits(context, person, top, actorId);
+		await applyFieldEdits(context, context.viewer, top, actorId);
 
 		const venturePatch = await logVentureEdits(
 			context,
-			person,
+			context.viewer,
 			{
 				name: ventureName,
 				description,
@@ -559,8 +556,7 @@ export const updateOwnProfile = mutation({
 			venturePatch.links = unwrap(parseSafeLinks(links));
 		}
 
-		await patchVenture(context, person, venturePatch);
-		await scheduleLinkCheck(context, person._id, links);
+		await patchVenture(context, context.viewer, venturePatch);
 		return null;
 	},
 });
@@ -571,10 +567,9 @@ export const updateOwnProfile = mutation({
  * rather than overwrites, and there is no single string to clobber. Board-gated;
  * a blank note is dropped rather than stored.
  */
-export const addNote = mutation({
+export const addNote = forBoard.mutation({
 	args: { id: v.id("people"), text: v.string() },
 	handler: async (context, { id, text }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(text, TEXT_MAX));
 		const trimmed = text.trim();
 		if (trimmed !== "") {
@@ -605,10 +600,9 @@ export const addNote = mutation({
  * EXTEND_WINDOW carries an instant, and an open-ended guest window is what made
  * "expired" unrepresentable in the first place.
  */
-export const setGuestAccess = mutation({
+export const setGuestAccess = forBoard.mutation({
 	args: { id: v.id("people"), expiresAt: v.number() },
 	handler: async (context, { id, expiresAt }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(
 			await applyEvent(
 				context,
@@ -626,13 +620,12 @@ export const setGuestAccess = mutation({
 // cell can be blanked in-table. Setting a host id also clears any legacy
 // `hostedBy` name — the id is canonical. (The old free-text `hostNote` was folded
 // into the attributed board notes thread and dropped in a past migration.)
-export const setHost = mutation({
+export const setHost = forBoard.mutation({
 	args: {
 		id: v.id("people"),
 		hostedById: v.optional(v.union(v.id("people"), v.null())),
 	},
 	handler: async (context, { id, hostedById }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const person = await context.db.get(id);
 		invariant(person, "Person not found");
 		const actorId = await currentActorId(context);
@@ -720,15 +713,8 @@ export async function peopleByTiers(
 	context: QueryCtx,
 	tiers: readonly Doc<"people">["tier"][]
 ): Promise<Doc<"people">[]> {
-	const groups = await Promise.all(
-		tiers.map((tier) =>
-			context.db
-				.query("people")
-				.withIndex("by_tier_and_formerOf", (range) =>
-					range.eq("tier", tier)
-				)
-				.collect()
-		)
+	const groups = await asyncMap(tiers, (tier) =>
+		getManyFrom(context.db, "people", "by_tier_and_formerOf", tier, "tier")
 	);
 	return groups.flat();
 }
@@ -739,15 +725,13 @@ async function formerPeople(
 	context: QueryCtx,
 	formerOf: readonly Doc<"people">["formerOf"][]
 ): Promise<Doc<"people">[]> {
-	const groups = await Promise.all(
-		formerOf.map((of) =>
-			context.db
-				.query("people")
-				.withIndex("by_tier_and_formerOf", (range) =>
-					range.eq("tier", "former").eq("formerOf", of)
-				)
-				.collect()
-		)
+	const groups = await asyncMap(formerOf, (of) =>
+		context.db
+			.query("people")
+			.withIndex("by_tier_and_formerOf", (range) =>
+				range.eq("tier", "former").eq("formerOf", of)
+			)
+			.collect()
 	);
 	return groups.flat();
 }
@@ -757,24 +741,22 @@ export async function withStatus(
 	rows: Doc<"people">[]
 ): Promise<PersonRow[]> {
 	const now = Date.now();
-	return Promise.all(
-		rows.map(async (person) => {
-			const signedVariants = person.signedVariants ?? [];
-			const actorId = person.door?.byId;
-			const actor =
-				actorId === undefined ? null : await context.db.get(actorId);
-			return {
-				...person,
-				status: personStatus(
-					person,
-					signedVariants,
-					now,
-					actor === null ? undefined : displayName(actor)
-				),
-				hasAgreement: signedVariants.length > 0,
-			};
-		})
-	);
+	return asyncMap(rows, async (person) => {
+		const signedVariants = person.signedVariants ?? [];
+		const actorId = person.door?.byId;
+		const actor =
+			actorId === undefined ? null : await context.db.get(actorId);
+		return {
+			...person,
+			status: personStatus(
+				person,
+				signedVariants,
+				now,
+				actor === null ? undefined : displayName(actor)
+			),
+			hasAgreement: signedVariants.length > 0,
+		};
+	});
 }
 
 /**
@@ -782,10 +764,9 @@ export async function withStatus(
  * were kicked out of one. Placement follows the LAST tier — a former member
  * stays here rather than moving tab when their status changes.
  */
-export const listMembers = query({
+export const listMembers = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = [
 			...(await peopleByTiers(context, ROLE_TIERS)),
 			...(await formerPeople(context, [...ROLE_TIERS, undefined])),
@@ -798,10 +779,9 @@ export const listMembers = query({
 // names + phone. Admins share board-level permissions but are not on the board,
 // so they are intentionally excluded here (filter on `tier === "board"`, NOT
 // isBoardLevel). Any signed-in person, staff included, may read it.
-export const listBoardContacts = query({
+export const listBoardContacts = forSignedIn.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, ACCESS_TIERS));
 		const now = Date.now();
 		// `tier === "board"`, NOT isBoardLevel: admins share board-level
 		// permissions but are not on the board, and this is the member-facing
@@ -820,10 +800,9 @@ export const listBoardContacts = query({
 });
 
 /** The Guests tab: guests at any stage, plus former guests. */
-export const listGuests = query({
+export const listGuests = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = [
 			...(await peopleByTiers(context, ["guest"])),
 			...(await formerPeople(context, ["guest"])),
@@ -835,10 +814,9 @@ export const listGuests = query({
 // Board + admin with active access. Source for task-assignee and
 // project-leader pickers in the Tasks module. Core members may read it (they
 // see the Tasks board) but the list itself stays board-level only.
-export const listBoardLevel = query({
+export const listBoardLevel = forCoreAndBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, CORE_AND_BOARD));
 		const now = Date.now();
 		const people = await peopleByTiers(context, BOARD_LEVEL);
 		return people
@@ -854,10 +832,9 @@ export const listBoardLevel = query({
  * re-admitting a kicked core member returns them to core rather than to a
  * generic member, and the reconciler drops their lock authorizations.
  */
-export const kickOut = mutation({
+export const kickOut = forBoard.mutation({
 	args: { id: v.id("people") },
 	handler: async (context, { id }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(
 			await applyEvent(
 				context,
@@ -875,10 +852,9 @@ export const kickOut = mutation({
  * document step re-opens, the memberUpgrade email goes out (not the fresh
  * approval one), the guest window clears, and the door does not blink.
  */
-export const upgradeGuestToMember = mutation({
+export const upgradeGuestToMember = forBoard.mutation({
 	args: { id: v.id("people") },
 	handler: async (context, { id }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(
 			await applyEvent(
 				context,
@@ -896,10 +872,9 @@ export const upgradeGuestToMember = mutation({
  * No tier or stage changes, so this is not a machine event — but it is audited,
  * and it records WHO did it: the person to ask when the invite never arrives.
  */
-export const completeBoardStep = mutation({
+export const completeBoardStep = forBoard.mutation({
 	args: { personId: v.id("people"), stepId: v.string() },
 	handler: async (context, { personId, stepId }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		invariant(
 			BOARD_STEPS.some((step) => step.id === stepId),
 			`Unknown board step: ${stepId}`
@@ -1060,21 +1035,20 @@ export const unmarkBoardStepDone = internalMutation({
  * a person who has already opened it once writes no further rows. Board-only
  * audit (personEvents is never shown to the person).
  */
-export const logWifiOpen = mutation({
+export const logWifiOpen = forSignedIn.mutation({
 	args: {},
 	handler: async (context) => {
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
 		const opened = await context.db
 			.query("personEvents")
 			.withIndex("by_person_and_kind", (range) =>
-				range.eq("personId", person._id).eq("kind", "wifi")
+				range.eq("personId", context.viewer._id).eq("kind", "wifi")
 			)
 			.first();
 		if (opened !== null) return;
 		await context.db.insert("personEvents", {
-			personId: person._id,
+			personId: context.viewer._id,
 			at: Date.now(),
-			actorId: person._id,
+			actorId: context.viewer._id,
 			kind: "wifi",
 		});
 	},
@@ -1083,14 +1057,16 @@ export const logWifiOpen = mutation({
 // Board-gated: latest signed-agreement URL for a person. In-app signatures
 // store a PDF in _storage (`fileId`); legacy Notion imports carry only a
 // `sourceUrl`. Returns null when the person has no signature on file.
-export const getAgreementUrl = query({
+export const getAgreementUrl = forBoard.query({
 	args: { personId: v.id("people") },
 	handler: async (context, { personId }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
-		const sigs = await context.db
-			.query("signatures")
-			.withIndex("by_person", (range) => range.eq("personId", personId))
-			.collect();
+		const sigs = await getManyFrom(
+			context.db,
+			"signatures",
+			"by_person",
+			personId,
+			"personId"
+		);
 		const latest = latestSignature(sigs);
 		if (!latest) return null;
 		return latest.fileId
@@ -1103,14 +1079,16 @@ export const getAgreementUrl = query({
 // sheet. Joins `eventAttendance` (`by_person`) to `events`; an attendance row
 // whose event was since deleted is skipped rather than surfaced as a broken
 // reference.
-export const attendedEvents = query({
+export const attendedEvents = forBoard.query({
 	args: { personId: v.id("people") },
 	handler: async (context, { personId }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
-		const rows = await context.db
-			.query("eventAttendance")
-			.withIndex("by_person", (range) => range.eq("personId", personId))
-			.collect();
+		const rows = await getManyFrom(
+			context.db,
+			"eventAttendance",
+			"by_person",
+			personId,
+			"personId"
+		);
 		const out: {
 			eventId: Id<"events">;
 			name: string;

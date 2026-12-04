@@ -1,23 +1,22 @@
-/* eslint-disable max-lines -- one cohesive module: the events table's mutations, listings and TV/website field patching share helpers and validation */
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	internalMutation,
-	internalQuery,
-	mutation,
-	query,
-	type MutationCtx,
-} from "./_generated/server";
+import { internalQuery, query, type MutationCtx } from "./_generated/server";
 import { eventLive } from "./lib/attendance.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import type { EventsError } from "./lib/errors/events.ts";
 import type { InputError } from "./lib/errors/input.ts";
+import {
+	forBoard,
+	forCommunity,
+	internalMutation,
+	mutation,
+} from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, COMMUNITY_TIERS, isBoardLevel } from "./lib/roles.ts";
+import { isBoardLevel } from "./lib/roles.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import { SITE_TIMEZONE, utcFromLocal, zonedTimeZoneName } from "./lib/time.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
@@ -27,11 +26,7 @@ import {
 	discardUnheldUpload,
 } from "./lib/tv/boardUpload.ts";
 import { checkImage } from "./lib/tv/checkImage.ts";
-import {
-	scheduleEventTvSync,
-	syncDeletedEventTv,
-	touchesTv,
-} from "./lib/tv/eventSync.ts";
+import { scheduleEventTvSync, touchesTv } from "./lib/tv/eventSync.ts";
 import {
 	checkLength,
 	DESCRIPTION_MAX,
@@ -39,10 +34,7 @@ import {
 	NAME_MAX,
 } from "./lib/validate.ts";
 import { currentActorId } from "./lifecycle.ts";
-import {
-	cancelEventReminders,
-	scheduleEventReminders,
-} from "./notify/eventReminders.ts";
+import { scheduleEventReminders } from "./notify/eventReminders.ts";
 
 // Mirrors purge.ts's BATCH_SIZE rationale: a board could delete an event with
 // far more attendance rows than fit one transaction's read/write limits, so
@@ -62,7 +54,7 @@ function checkSiteZone(local: string): Result<void, EventsError | InputError> {
 	);
 }
 
-export const createEvent = mutation({
+export const createEvent = forBoard.mutation({
 	args: {
 		name: v.string(),
 		startsAtLocal: v.string(),
@@ -72,7 +64,6 @@ export const createEvent = mutation({
 		context,
 		{ name, startsAtLocal, endsAtLocal }
 	): Promise<Id<"events">> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(name, NAME_MAX));
 		const createdBy = await currentActorId(context);
 		invariant(createdBy, "No acting person.");
@@ -112,14 +103,13 @@ function listing(event: Doc<"events">, canSeeTv: boolean): Doc<"events"> {
 	return visible;
 }
 
-export const listEvents = query({
+export const listEvents = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<Doc<"events">[]> => {
 		// Any entitled member with space access may see the event list (the
 		// Events page grants `view` to guests+). Only board/admin can create —
 		// see `createEvent` and the `<Can I="create">`-gated form on the page.
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
-		const canSeeTv = isBoardLevel(person.tier);
+		const canSeeTv = isBoardLevel(context.viewer.tier);
 		const rows = await context.db.query("events").collect();
 		return (
 			rows
@@ -130,32 +120,17 @@ export const listEvents = query({
 	},
 });
 
-export const deleteEvent = mutation({
+export const deleteEvent = forBoard.mutation({
 	args: { eventId: v.id("events") },
 	handler: async (context, { eventId }): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
-		const event = await context.db.get(eventId);
-		if (event) {
-			await cancelEventReminders(context, event);
-			await syncDeletedEventTv(context, event);
-		}
-		if (event?.pictureId) await deleteBlob(context, event.pictureId);
 		// Delete the event doc first: it vanishes from listEvents/getEventPublic
 		// immediately, which also shuts the confirm-orphan window (a pending
 		// confirm checks the event still exists — see
 		// lib/attendance.insertAttendanceOnce). Attendance can outlive the event
 		// by a few scheduler ticks; nothing reads attendance without the event.
+		// The delete trigger (lib/cascadeTriggers) cancels the reminder and TV
+		// jobs, drops the picture and schedules the attendance purge.
 		await context.db.delete(eventId);
-		// Attendance is bounded by turnout, which for a popular event can exceed
-		// a single transaction's read/write limits — purge it in bounded,
-		// self-rescheduling batches instead of one collect+delete.
-		await context.scheduler.runAfter(
-			0,
-			internal.events.purgeEventAttendance,
-			{
-				eventId,
-			}
-		);
 	},
 });
 
@@ -312,7 +287,7 @@ function isWebsiteOnlyChange(
 	);
 }
 
-export const updateEvent = mutation({
+export const updateEvent = forBoard.mutation({
 	args: {
 		eventId: v.id("events"),
 		name: v.optional(v.string()),
@@ -338,7 +313,6 @@ export const updateEvent = mutation({
 			tvUntilLocal,
 			...fields
 		} = changes;
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(fields.name, NAME_MAX));
 		unwrap(checkLength(description, DESCRIPTION_MAX));
 		const existing = await context.db.get(eventId);
@@ -425,7 +399,7 @@ export const listWebsiteEvents = internalQuery({
  * personEvents.listForPerson's name-cache shape, though a cache buys little
  * here since each row is a distinct person by definition.
  */
-export const listEventAttendees = query({
+export const listEventAttendees = forBoard.query({
 	args: { eventId: v.id("events") },
 	handler: async (
 		context,
@@ -438,7 +412,6 @@ export const listEventAttendees = query({
 			confirmedAt: number;
 		}[]
 	> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		// Bounded like the delete sweep: turnout is unbounded in principle, so
 		// cap the roster the sheet loads rather than risk a transaction /
 		// response-size limit on a popular event. ATTENDEE_ROSTER_CAP is far above
@@ -447,19 +420,17 @@ export const listEventAttendees = query({
 			.query("eventAttendance")
 			.withIndex("by_event", (range) => range.eq("eventId", eventId))
 			.take(ATTENDEE_ROSTER_CAP);
-		const out = await Promise.all(
-			rows.map(async (row) => {
-				const person = await context.db.get(row.personId);
-				return person
-					? {
-							personId: row.personId,
-							name: displayName(person),
-							email: person.email,
-							confirmedAt: row.confirmedAt,
-						}
-					: null;
-			})
-		);
+		const out = await asyncMap(rows, async (row) => {
+			const person = await context.db.get(row.personId);
+			return person
+				? {
+						personId: row.personId,
+						name: displayName(person),
+						email: person.email,
+						confirmedAt: row.confirmedAt,
+					}
+				: null;
+		});
 		return (
 			out
 				.filter(
@@ -515,10 +486,9 @@ export const discardEventPictureUpload = mutation({
 		discardUnheldUpload(context, fileId),
 });
 
-export const getEventPictureUrl = query({
+export const getEventPictureUrl = forCommunity.query({
 	args: { eventId: v.id("events") },
 	handler: async (context, { eventId }): Promise<string | null> => {
-		unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const event = await context.db.get(eventId);
 		return event?.pictureId
 			? await context.storage.getUrl(event.pictureId)

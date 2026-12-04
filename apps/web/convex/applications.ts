@@ -3,13 +3,7 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-	action,
-	internalMutation,
-	internalQuery,
-	mutation,
-	query,
-} from "./_generated/server";
+import { action, internalQuery } from "./_generated/server";
 import { applyDoorOverride } from "./door.ts";
 import { formatEmailDate } from "./emails/format.ts";
 import { alreadyActive } from "./emails/generated/alreadyActive.ts";
@@ -22,7 +16,6 @@ import {
 	insertAttendanceOnce,
 	settlePendingEvent,
 } from "./lib/attendance.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import {
 	issueToken,
 	newConfirmToken,
@@ -34,6 +27,7 @@ import { sendEmail } from "./lib/email.ts";
 import { validEmail } from "./lib/emailAddress.ts";
 import { normalizeEmail, personByEmail } from "./lib/emailAddress.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import { forBoard, internalMutation } from "./lib/functions.ts";
 import { legalEvents, stateOf } from "./lib/lifecycle.ts";
 import type { LifecycleEvent } from "./lib/lifecycleTypes.ts";
 import {
@@ -45,7 +39,6 @@ import type { ReapplyDecision } from "./lib/reapply.ts";
 import { reapplyDecision } from "./lib/reapply.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import { parseSafeLinks } from "./lib/safeUrl.ts";
 import {
 	EMAIL_MAX,
@@ -61,7 +54,6 @@ import {
 	currentActorId,
 	logFieldEdit,
 } from "./lifecycle.ts";
-import { scheduleLinkCheck } from "./linkSafety.ts";
 import { withStatus } from "./people.ts";
 import { fundingStage, productStage, vertical } from "./schema.ts";
 
@@ -209,10 +201,9 @@ function blockedApplicationEmail(
  * table, and anyone the board has decided on has left the prospect tier
  * entirely, so no state filter is needed on top.
  */
-export const list = query({
+export const list = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		// Verified only, by index: an unverified sign-up lies outside the
 		// range, so its insert does not re-run this query for every board
 		// session.
@@ -239,10 +230,9 @@ export const list = query({
  * stays queued (unrated), never bounced back out of the queue. Same field write
  * the machine's own `RESET_SCORE` effect makes, minus any state transition.
  */
-export const setScore = mutation({
+export const setScore = forBoard.mutation({
 	args: { personId: v.id("people"), value: v.optional(v.number()) },
 	handler: async (context, { personId, value }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const person = await context.db.get(personId);
 		invariant(person, "Person not found");
 		const before = person.board?.score;
@@ -299,7 +289,7 @@ function eventForDecision(decision: BoardDecision): LifecycleEvent {
  * a guest — with the board member vouching for them, and an optional end date.
  * One mutation, one event each, all guards and effects owned by the machine.
  */
-export const decide = mutation({
+export const decide = forBoard.mutation({
 	args: {
 		personId: v.id("people"),
 		decision: v.union(
@@ -322,7 +312,6 @@ export const decide = mutation({
 		),
 	},
 	handler: async (context, { personId, decision }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(
 			await applyEvent(
 				context,
@@ -347,10 +336,9 @@ export const decide = mutation({
 });
 
 /** Board undo for a mis-clicked deny: back into the queue, `deniedAt` cleared. */
-export const undeny = mutation({
+export const undeny = forBoard.mutation({
 	args: { personId: v.id("people") },
 	handler: async (context, { personId }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(
 			await applyEvent(
 				context,
@@ -457,7 +445,6 @@ export const insertApplication = internalMutation({
 			personId,
 			ttlMs: VERIFY_TTL_MS,
 		});
-		await scheduleLinkCheck(context, personId, links);
 		return personId;
 	},
 });
@@ -582,11 +569,6 @@ export const confirmApplicationByToken = internalMutation({
 				verifiedAt: now,
 			});
 			unwrap(await applyEvent(context, person._id, { type: "REAPPLY" }));
-			await scheduleLinkCheck(
-				context,
-				person._id,
-				redeemed.row.payload.venture.links
-			);
 		} else {
 			await context.db.patch(person._id, { verifiedAt: now });
 		}

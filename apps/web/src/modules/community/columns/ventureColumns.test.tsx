@@ -1,7 +1,19 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import type { JSX } from "solid-js";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+
+const flaggedLinks = vi.hoisted(() => ({
+	current: Object.create(null) as Record<string, string>,
+}));
+
+vi.mock("convex-solidjs", () => ({
+	useQuery: () => ({
+		data: () => flaggedLinks.current,
+		isLoading: () => false,
+		error: () => {},
+	}),
+}));
 
 import type { PersonRow } from "../../../../convex/people.ts";
 import {
@@ -19,7 +31,10 @@ import { guestColumns } from "./guestColumns.tsx";
 import { memberColumns } from "./memberColumns.tsx";
 import { ventureColumns } from "./ventureColumns.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	flaggedLinks.current = {};
+});
 
 type Link = { label?: string; url: string };
 
@@ -65,9 +80,8 @@ test("shows no count when the applicant gave exactly one link", () => {
 });
 
 test("a flagged link renders as text with a warning, never as an anchor", () => {
-	renderLinks([
-		{ label: "", url: "https://evil.example/", threat: "MALWARE" } as Link,
-	]);
+	flaggedLinks.current = { "https://evil.example/": "MALWARE" };
+	renderLinks([{ label: "", url: "https://evil.example/" }]);
 	expect(screen.queryByRole("link")).not.toBeInTheDocument();
 	expect(screen.getByText(/https:\/\/evil\.example\//)).toBeInTheDocument();
 });

@@ -19,6 +19,7 @@ export const perkRequested = defineKind({
 	category: "perks",
 	delivery: "digest",
 	payload,
+	requestId: ({ requestId }) => requestId,
 	// The contact while `isActiveContact` says they can act on it. A contact
 	// who was erased, demoted or whose window closed falls back to the whole
 	// board, so a request never goes unheard.

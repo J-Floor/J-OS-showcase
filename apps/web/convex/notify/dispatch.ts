@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { internalAction, type ActionCtx } from "../_generated/server";
 
 import { prefFor } from "./categories.ts";
@@ -87,7 +88,8 @@ function toHistoryRows(outgoing: readonly Outgoing[]) {
 async function recordHistory(
 	context: ActionCtx,
 	kind: KindName,
-	outgoing: readonly Outgoing[]
+	outgoing: readonly Outgoing[],
+	requestId: Id<"perkRequests"> | undefined
 ): Promise<void> {
 	const rows = toHistoryRows(outgoing);
 	if (rows.length === 0) return;
@@ -95,6 +97,7 @@ async function recordHistory(
 		await context.runMutation(internal.notify.inbox.record, {
 			kind,
 			rows,
+			requestId,
 		});
 	} catch (err) {
 		// eslint-disable-next-line no-console -- surface the failed history write in the Convex logs; delivery goes on
@@ -215,7 +218,12 @@ export const run = internalAction({
 			{ kind, payload: target.payload }
 		);
 		const outgoing = buildOutgoing(target, recipients);
-		await recordHistory(context, kind, outgoing);
+		await recordHistory(
+			context,
+			kind,
+			outgoing,
+			target.definition.requestId?.(target.payload)
+		);
 
 		const tallies = await mapWithConcurrency(
 			outgoing,

@@ -1,7 +1,7 @@
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { cancelIfPending } from "../../notify/eventReminders.ts";
+import { cancelIfPending } from "../eventJobs.ts";
 
 import { tvCutoff } from "./eventCutoff.ts";
 import { pastFrom } from "./eventSlide.ts";
@@ -60,12 +60,20 @@ export async function scheduleTransitions(
 	await context.db.patch(event._id, { tvTransitionJobIds: ids });
 }
 
-/** Cancels the event's transition syncs (it left the TV, or is being deleted). */
+/** Cancels the event's pending transition syncs and leaves the row alone: for an event that is already deleted. */
+export async function cancelTransitionJobs(
+	context: MutationCtx,
+	event: Doc<"events">
+): Promise<void> {
+	await cancelAll(context, event.tvTransitionJobIds);
+}
+
+/** Cancels the event's transition syncs (it left the TV). */
 export async function cancelTransitions(
 	context: MutationCtx,
 	event: Doc<"events">
 ): Promise<void> {
 	if (event.tvTransitionJobIds === undefined) return;
-	await cancelAll(context, event.tvTransitionJobIds);
+	await cancelTransitionJobs(context, event);
 	await context.db.patch(event._id, { tvTransitionJobIds: undefined });
 }

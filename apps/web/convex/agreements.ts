@@ -1,6 +1,7 @@
 // apps/web/convex/agreements.ts
 "use node";
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import { internal } from "./_generated/api";
 import { action, internalAction, type ActionCtx } from "./_generated/server";
@@ -44,21 +45,19 @@ async function boardSigners(context: ActionCtx) {
 		internal.agreementsInternal.boardSignatureFiles,
 		{}
 	);
-	return Promise.all(
-		boardSignatories().map(async (signatory) => {
-			const file = files.find(
-				(candidate) => candidate.slug === signatory.signatureSlug
-			);
-			const blob = file ? await context.storage.get(file.fileId) : null;
-			return {
-				name: signatory.name,
-				role: signatory.role,
-				signaturePng: blob
-					? new Uint8Array(await blob.arrayBuffer())
-					: undefined,
-			};
-		})
-	);
+	return asyncMap(boardSignatories(), async (signatory) => {
+		const file = files.find(
+			(candidate) => candidate.slug === signatory.signatureSlug
+		);
+		const blob = file ? await context.storage.get(file.fileId) : null;
+		return {
+			name: signatory.name,
+			role: signatory.role,
+			signaturePng: blob
+				? new Uint8Array(await blob.arrayBuffer())
+				: undefined,
+		};
+	});
 }
 
 /**

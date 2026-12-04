@@ -2,12 +2,10 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
 import type { DoorOverride } from "./lib/derive.ts";
-import { invariant, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
+import { forBoard } from "./lib/functions.ts";
+import { invariant } from "./lib/result.ts";
 import { currentActorId } from "./lifecycle.ts";
 import { doorOverride } from "./schema.ts";
 
@@ -73,14 +71,13 @@ export async function applyDoorOverride(
 	);
 }
 
-export const setOverride = mutation({
+export const setOverride = forBoard.mutation({
 	args: {
 		personId: v.id("people"),
 		override: doorOverride,
 		reason: v.optional(v.string()),
 	},
 	handler: async (context, { personId, override, reason }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await applyDoorOverride(context, personId, override, reason);
 		return null;
 	},

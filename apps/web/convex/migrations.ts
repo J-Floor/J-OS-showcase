@@ -4,7 +4,6 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
-	internalMutation,
 	internalQuery,
 	type MutationCtx,
 	type QueryCtx,
@@ -20,6 +19,7 @@ import {
 	normalizeEmail,
 	peopleByEmail,
 } from "./lib/emailAddress.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	isMembershipActive,
 	isStateId,

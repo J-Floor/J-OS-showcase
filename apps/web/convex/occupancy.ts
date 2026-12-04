@@ -5,15 +5,13 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
 	internalAction,
-	internalMutation,
-	query,
 	type ActionCtx,
 	type DatabaseReader,
 	type MutationCtx,
 } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
 import { DAY_MS } from "./lib/constants.ts";
 import { occupancyErrorDetail } from "./lib/errors/occupancy.ts";
+import { forBoard, forCommunity, internalMutation } from "./lib/functions.ts";
 import { clampCount, dayKey, dayStartAfter } from "./lib/occupancy/accrual.ts";
 import { CAPACITY } from "./lib/occupancy/index.ts";
 import type { OccupancyProvider } from "./lib/occupancy/provider.ts";
@@ -25,8 +23,6 @@ import {
 	occupancyEnabled,
 	occupancyProvider,
 } from "./lib/occupancyProviderEnv.ts";
-import { unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, COMMUNITY_TIERS } from "./lib/roles.ts";
 import {
 	SITE_TIMEZONE,
 	formatZoned,
@@ -337,10 +333,9 @@ export const poll = internalAction({
 
 /** Current occupancy for the Space tab. Disabled when no counter exists;
  *  unknown before the first report and while the counter is offline. */
-export const current = query({
+export const current = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<OccupancyAnswer> => {
-		unwrap(await requireRole(context, COMMUNITY_TIERS));
 		if (!occupancyEnabled()) return { enabled: false };
 		const row = await occupancyRow(context);
 		// A stored flag only means something while the provider can go
@@ -357,10 +352,9 @@ export const current = query({
 });
 
 /** The last year of daily attendance, for the board's Insights tab. */
-export const attendance = query({
+export const attendance = forBoard.query({
 	args: {},
 	handler: async (context): Promise<AttendanceAnswer> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		if (!occupancyEnabled()) return { enabled: false };
 		const since = dayKey(Date.now() - ATTENDANCE_DAYS * DAY_MS);
 		const rows = await context.db

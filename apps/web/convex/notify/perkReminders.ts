@@ -1,5 +1,5 @@
-import { internalMutation } from "../_generated/server";
 import { DAY_MS } from "../lib/constants.ts";
+import { internalMutation } from "../lib/functions.ts";
 import {
 	isoToUtcMidnight,
 	SITE_TIMEZONE,

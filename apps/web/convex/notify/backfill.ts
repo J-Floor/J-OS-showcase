@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
-import { internalMutation, type MutationCtx } from "../_generated/server";
+import { type MutationCtx } from "../_generated/server";
 import { isLiveStage } from "../lib/derive.ts";
+import { internalMutation } from "../lib/functions.ts";
 
 import { scheduleEventReminders } from "./eventReminders.ts";
 import { scheduleGuestExpiringSoon, THREE_DAYS } from "./guests.ts";

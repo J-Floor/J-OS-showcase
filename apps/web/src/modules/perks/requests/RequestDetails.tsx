@@ -15,6 +15,7 @@ import { useOpenPeek } from "../../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
 import { HistoryTimeline } from "../../../shared/history/HistoryTimeline.tsx";
 import { ICONS } from "../../../shared/icons.ts";
+import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatDateIn } from "../../../shared/time.ts";
 import { personEntity } from "../../community/entity.ts";
 import { perksEntity } from "../entity.ts";
@@ -111,7 +112,9 @@ export function RequestDetailsSection(props: {
 			<Show when={props.request().note}>
 				{(note) => (
 					<PropertyRow field={requestFields.note}>
-						<p class={styles.note}>{note()}</p>
+						<p class={styles.note}>
+							<LinkifiedText text={note()} />
+						</p>
 					</PropertyRow>
 				)}
 			</Show>

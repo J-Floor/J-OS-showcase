@@ -4,12 +4,12 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalAction,
-	internalMutation,
 	internalQuery,
 	type MutationCtx,
 } from "./_generated/server";
 import { authUsersPage } from "./lib/authRecords.ts";
 import { normalizeEmail } from "./lib/emailAddress.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	duplicateEmails,
 	violations,

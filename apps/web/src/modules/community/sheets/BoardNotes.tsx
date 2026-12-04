@@ -11,6 +11,7 @@ import type { Doc } from "../../../../convex/_generated/dataModel";
 import { TEXT_MAX } from "../../../../convex/lib/validate.ts";
 import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
+import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatAgo } from "../../../shared/time.ts";
 import { personFields } from "../fields.ts";
 import { noteAuthor } from "../noteAuthor.ts";
@@ -45,7 +46,9 @@ function NoteEntry(props: { entry: NoteLogEntry; author: string | undefined }) {
 					</span>
 					<span class={styles.time}>{formatAgo(props.entry.at)}</span>
 				</div>
-				<p class={styles.text}>{props.entry.text}</p>
+				<p class={styles.text}>
+					<LinkifiedText text={props.entry.text} />
+				</p>
 			</div>
 		</li>
 	);

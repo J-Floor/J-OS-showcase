@@ -2,13 +2,11 @@ import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { parseAssetTag } from "./lib/assetTag.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import type { InventoryError } from "./lib/errors/inventory.ts";
+import { forBoard } from "./lib/functions.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import { clearableText } from "./lib/validate.ts";
 
 export type ItemTypeRow = Doc<"itemTypes"> & { categoryName: string };
@@ -121,22 +119,20 @@ async function enrichItem(
 	};
 }
 
-export const listCategories = query({
+export const listCategories = forBoard.query({
 	args: {},
 	handler: async (context): Promise<Doc<"itemCategories">[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db.query("itemCategories").collect();
 		return rows.sort(byName);
 	},
 });
 
-export const createCategory = mutation({
+export const createCategory = forBoard.mutation({
 	args: {
 		name: v.string(),
 		description: v.optional(v.string()),
 	},
 	handler: async (context, args): Promise<Id<"itemCategories">> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const name = unwrap(requireName(args.name));
 		unwrap(await assertCategoryNameFree(context, name));
 		return context.db.insert("itemCategories", {
@@ -146,14 +142,13 @@ export const createCategory = mutation({
 	},
 });
 
-export const updateCategory = mutation({
+export const updateCategory = forBoard.mutation({
 	args: {
 		id: v.id("itemCategories"),
 		name: v.optional(v.string()),
 		description: clearableText,
 	},
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "itemCategories", args.id);
 		const patch: {
 			name?: string;
@@ -171,10 +166,9 @@ export const updateCategory = mutation({
 	},
 });
 
-export const removeCategory = mutation({
+export const removeCategory = forBoard.mutation({
 	args: { id: v.id("itemCategories") },
 	handler: async (context, { id }): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "itemCategories", id);
 		const types = await context.db
 			.query("itemTypes")
@@ -186,10 +180,9 @@ export const removeCategory = mutation({
 	},
 });
 
-export const listItemTypes = query({
+export const listItemTypes = forBoard.query({
 	args: {},
 	handler: async (context): Promise<ItemTypeRow[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db.query("itemTypes").collect();
 		const out: ItemTypeRow[] = [];
 		for (const row of rows) {
@@ -201,13 +194,12 @@ export const listItemTypes = query({
 	},
 });
 
-export const listItemTypesByCategory = query({
+export const listItemTypesByCategory = forBoard.query({
 	args: { categoryId: v.id("itemCategories") },
 	handler: async (
 		context,
 		{ categoryId }
 	): Promise<Pick<Doc<"itemTypes">, "_id" | "name">[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db
 			.query("itemTypes")
 			.withIndex("by_category", (range) =>
@@ -220,14 +212,13 @@ export const listItemTypesByCategory = query({
 	},
 });
 
-export const createItemType = mutation({
+export const createItemType = forBoard.mutation({
 	args: {
 		name: v.string(),
 		categoryId: v.id("itemCategories"),
 		description: v.optional(v.string()),
 	},
 	handler: async (context, args): Promise<Id<"itemTypes">> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "itemCategories", args.categoryId);
 		const name = unwrap(requireName(args.name));
 		unwrap(await assertTypeNameFree(context, args.categoryId, name));
@@ -239,7 +230,7 @@ export const createItemType = mutation({
 	},
 });
 
-export const updateItemType = mutation({
+export const updateItemType = forBoard.mutation({
 	args: {
 		id: v.id("itemTypes"),
 		name: v.optional(v.string()),
@@ -247,7 +238,6 @@ export const updateItemType = mutation({
 		description: clearableText,
 	},
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const existing = await requireRow(context, "itemTypes", args.id);
 		const categoryId = args.categoryId ?? existing.categoryId;
 		if (args.categoryId !== undefined)
@@ -274,10 +264,9 @@ export const updateItemType = mutation({
 	},
 });
 
-export const removeItemType = mutation({
+export const removeItemType = forBoard.mutation({
 	args: { id: v.id("itemTypes") },
 	handler: async (context, { id }): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "itemTypes", id);
 		const items = await context.db
 			.query("items")
@@ -289,10 +278,9 @@ export const removeItemType = mutation({
 	},
 });
 
-export const listItems = query({
+export const listItems = forBoard.query({
 	args: {},
 	handler: async (context): Promise<ItemRow[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db.query("items").collect();
 		const out: ItemRow[] = [];
 		for (const row of rows) {
@@ -304,13 +292,12 @@ export const listItems = query({
 	},
 });
 
-export const listItemsByType = query({
+export const listItemsByType = forBoard.query({
 	args: { typeId: v.id("itemTypes") },
 	handler: async (
 		context,
 		{ typeId }
 	): Promise<Pick<Doc<"items">, "_id" | "assetTag">[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const rows = await context.db
 			.query("items")
 			.withIndex("by_type", (range) => range.eq("typeId", typeId))
@@ -324,10 +311,9 @@ export const listItemsByType = query({
 	},
 });
 
-export const getItemByAssetTag = query({
+export const getItemByAssetTag = forBoard.query({
 	args: { assetTag: v.string() },
 	handler: async (context, args): Promise<ItemRow | null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const assetTag = unwrap(parseAssetTag(args.assetTag));
 		const row = await context.db
 			.query("items")
@@ -337,14 +323,13 @@ export const getItemByAssetTag = query({
 	},
 });
 
-export const createItem = mutation({
+export const createItem = forBoard.mutation({
 	args: {
 		typeId: v.id("itemTypes"),
 		assetTag: v.string(),
 		description: v.optional(v.string()),
 	},
 	handler: async (context, args): Promise<Id<"items">> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "itemTypes", args.typeId);
 		const assetTag = unwrap(parseAssetTag(args.assetTag));
 		unwrap(await assertAssetTagFree(context, assetTag));
@@ -356,7 +341,7 @@ export const createItem = mutation({
 	},
 });
 
-export const updateItem = mutation({
+export const updateItem = forBoard.mutation({
 	args: {
 		id: v.id("items"),
 		typeId: v.optional(v.id("itemTypes")),
@@ -364,7 +349,6 @@ export const updateItem = mutation({
 		description: clearableText,
 	},
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "items", args.id);
 		if (args.typeId !== undefined)
 			await requireRow(context, "itemTypes", args.typeId);
@@ -386,10 +370,9 @@ export const updateItem = mutation({
 	},
 });
 
-export const removeItem = mutation({
+export const removeItem = forBoard.mutation({
 	args: { id: v.id("items") },
 	handler: async (context, { id }): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await requireRow(context, "items", id);
 		await context.db.delete(id);
 		return null;

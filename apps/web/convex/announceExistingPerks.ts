@@ -13,7 +13,7 @@
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { invariant } from "./lib/result.ts";
 import { SITE_TIMEZONE, todayIn } from "./lib/time.ts";
 import { notify } from "./notify/notify.ts";

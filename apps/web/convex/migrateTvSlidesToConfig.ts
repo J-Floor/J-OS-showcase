@@ -5,16 +5,17 @@
 // row holds its original, the pack file its copy) and the cleanup PR can
 // delete the old rows and blobs without touching the pack.
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
 	type ActionCtx,
 	internalAction,
-	internalMutation,
 	internalQuery,
 	type QueryCtx,
 } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { invariant } from "./lib/result.ts";
 import { assetHoldsBlob } from "./lib/tv/blobHeld.ts";
 import { nextSlideId } from "./lib/tv/configEdits.ts";
@@ -169,24 +170,22 @@ export const legacyShow = internalQuery({
 	handler: async (context): Promise<LegacyShow & { fingerprint: string }> => {
 		const config = await context.db.query("tvConfig").first();
 		const rows = await slidesInOrder(context.db);
-		const slides = await Promise.all(
-			rows.map(async (row) => {
-				const meta = row.fileId
-					? await context.db.system.get("_storage", row.fileId)
-					: null;
-				return {
-					title: row.title,
-					kind: row.kind,
-					durationSec: row.durationSec,
-					enabled: row.enabled,
-					htmlText: row.htmlText,
-					fileId: row.fileId,
-					contentType: meta?.contentType,
-					size: meta?.size,
-					isBlobMissing: row.fileId !== undefined && !meta,
-				};
-			})
-		);
+		const slides = await asyncMap(rows, async (row) => {
+			const meta = row.fileId
+				? await context.db.system.get("_storage", row.fileId)
+				: null;
+			return {
+				title: row.title,
+				kind: row.kind,
+				durationSec: row.durationSec,
+				enabled: row.enabled,
+				htmlText: row.htmlText,
+				fileId: row.fileId,
+				contentType: meta?.contentType,
+				size: meta?.size,
+				isBlobMissing: row.fileId !== undefined && !meta,
+			};
+		});
 		return {
 			fingerprint: await legacyFingerprint(context),
 			isMigrated: config?.xml !== undefined,

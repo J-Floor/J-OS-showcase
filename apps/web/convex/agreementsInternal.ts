@@ -2,12 +2,14 @@
 // Internal query and mutation for signAgreement — runs in the default Convex
 // runtime (no "use node") so mutations/queries are allowed here.
 import { v } from "convex/values";
+import { getManyFrom } from "convex-helpers/server/relationships";
 
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { agreementVariantFor, entitled } from "./lib/derive.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
@@ -50,10 +52,13 @@ export const signingContext = internalQuery({
 		const variant = agreementVariantFor(person.tier);
 		if (variant === null || !entitled(person, Date.now())) return null;
 
-		const signatures = await context.db
-			.query("signatures")
-			.withIndex("by_person", (range) => range.eq("personId", person._id))
-			.collect();
+		const signatures = await getManyFrom(
+			context.db,
+			"signatures",
+			"by_person",
+			person._id,
+			"personId"
+		);
 
 		return {
 			personId: person._id,

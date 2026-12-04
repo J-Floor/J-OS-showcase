@@ -3,20 +3,14 @@ import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-	internalMutation,
-	mutation,
-	type MutationCtx,
-	query,
-} from "../_generated/server";
-import { requireRole } from "../lib/authGuard.ts";
+import type { MutationCtx } from "../_generated/server";
 import {
 	NINETY_DAYS,
 	NOTIFICATIONS_PAGE_SIZE,
 	UNREAD_COUNT_CAP,
 } from "../lib/constants.ts";
-import { refuse, unwrap } from "../lib/result.ts";
-import { COMMUNITY_TIERS } from "../lib/roles.ts";
+import { forCommunity, internalMutation } from "../lib/functions.ts";
+import { refuse } from "../lib/result.ts";
 
 /**
  * Notification history: every notification a person is sent, kept in the
@@ -71,12 +65,19 @@ const historyRow = v.object({
 	url: v.string(),
 });
 
-/** One unread row per recipient of one notification, sharing one `createdAt`. */
+/** One unread row per recipient of one notification, sharing one `createdAt`.
+ *  Writes nothing when the perk request it is about was deleted meanwhile. */
 export const record = internalMutation({
-	args: { kind: v.string(), rows: v.array(historyRow) },
-	handler: async (context, { kind, rows }): Promise<null> => {
+	args: {
+		kind: v.string(),
+		rows: v.array(historyRow),
+		requestId: v.optional(v.id("perkRequests")),
+	},
+	handler: async (context, { kind, rows, requestId }): Promise<null> => {
+		const isGone = requestId && !(await context.db.get(requestId));
 		const createdAt = Date.now();
-		for (const row of rows) {
+		const toWrite = isGone ? [] : rows;
+		for (const row of toWrite) {
 			await context.db.insert("notifications", {
 				personId: row.personId,
 				kind,
@@ -92,14 +93,13 @@ export const record = internalMutation({
 
 /** The `createdAt` of the caller's NOTIFICATIONS_PAGE_SIZE-th newest row, or
  *  null when their history fits one page. */
-export const firstPageFloor = query({
+export const firstPageFloor = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<{ since: number | null }> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const rows = await context.db
 			.query("notifications")
 			.withIndex("by_personId_and_createdAt", (range) =>
-				range.eq("personId", person._id)
+				range.eq("personId", context.viewer._id)
 			)
 			.order("desc")
 			.take(NOTIFICATIONS_PAGE_SIZE + 1);
@@ -113,16 +113,17 @@ export const firstPageFloor = query({
 
 /** The caller's rows with `createdAt >= since` (all of them when null),
  *  newest first. The sheet's live head. */
-export const listSince = query({
+export const listSince = forCommunity.query({
 	args: { since: v.union(v.number(), v.null()) },
 	handler: async (context, { since }): Promise<InboxRow[]> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const rows = await context.db
 			.query("notifications")
 			.withIndex("by_personId_and_createdAt", (range) =>
 				since === null
-					? range.eq("personId", person._id)
-					: range.eq("personId", person._id).gte("createdAt", since)
+					? range.eq("personId", context.viewer._id)
+					: range
+							.eq("personId", context.viewer._id)
+							.gte("createdAt", since)
 			)
 			.order("desc")
 			.collect();
@@ -131,17 +132,16 @@ export const listSince = query({
 });
 
 /** One page of the caller's rows with `createdAt < before`, newest first. */
-export const listBefore = query({
+export const listBefore = forCommunity.query({
 	args: { before: v.number(), paginationOpts: paginationOptsValidator },
 	handler: async (
 		context,
 		{ before, paginationOpts }
 	): Promise<PaginationResult<InboxRow>> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const result = await context.db
 			.query("notifications")
 			.withIndex("by_personId_and_createdAt", (range) =>
-				range.eq("personId", person._id).lt("createdAt", before)
+				range.eq("personId", context.viewer._id).lt("createdAt", before)
 			)
 			.order("desc")
 			.paginate(paginationOpts);
@@ -151,14 +151,13 @@ export const listBefore = query({
 
 /** The caller's unread rows, read no further than one past the cap: the
  *  client shows `99+` above UNREAD_COUNT_CAP. */
-export const unreadCount = query({
+export const unreadCount = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<number> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const rows = await context.db
 			.query("notifications")
 			.withIndex("by_personId_and_readAt", (range) =>
-				range.eq("personId", person._id).eq("readAt", undefined)
+				range.eq("personId", context.viewer._id).eq("readAt", undefined)
 			)
 			.take(UNREAD_COUNT_CAP + 1);
 		return rows.length;
@@ -166,13 +165,12 @@ export const unreadCount = query({
 });
 
 /** Mark one of the caller's rows read. An already-read row keeps its `readAt`. */
-export const markRead = mutation({
+export const markRead = forCommunity.mutation({
 	args: { id: v.id("notifications") },
 	handler: async (context, { id }): Promise<null> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const row = await context.db.get(id);
 		if (!row) return refuse({ type: "NotificationNotFound" });
-		if (row.personId !== person._id) refuse({ type: "Forbidden" });
+		if (row.personId !== context.viewer._id) refuse({ type: "Forbidden" });
 		if (row.readAt === undefined)
 			await context.db.patch(id, { readAt: Date.now() });
 		return null;
@@ -206,11 +204,10 @@ async function markBatchRead(
 		);
 }
 
-export const markAllRead = mutation({
+export const markAllRead = forCommunity.mutation({
 	args: {},
 	handler: async (context): Promise<null> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
-		await markBatchRead(context, person._id);
+		await markBatchRead(context, context.viewer._id);
 		return null;
 	},
 });

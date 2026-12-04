@@ -2,7 +2,6 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { internalMutation } from "./_generated/server";
 import { eraseAuthRecords, eraseLogin } from "./lib/authRecords.ts";
 import { abandoned, purgeConfirmTokens } from "./lib/confirmToken.ts";
 import { peopleByEmail } from "./lib/emailAddress.ts";
@@ -12,6 +11,7 @@ import {
 	legacyDoorRows,
 	ownedBy,
 } from "./lib/erasure.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import {
 	documentsNaming,

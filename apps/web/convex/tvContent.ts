@@ -1,11 +1,11 @@
 // Board-only reads and edits of the TV's config.xml pack. `tv.ts` keeps the
 // legacy tvSlides API (removed in a cleanup PR) and the TV devices.
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
-import { mutation, query, type QueryCtx } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
+import type { QueryCtx } from "./_generated/server";
+import { forBoard } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import {
 	appendSlide,
 	eventSlideProblems,
@@ -77,28 +77,24 @@ async function assetPaths(context: QueryCtx): Promise<Set<string>> {
 }
 
 /** Board-only: the slides in show order, as the list shows them. */
-export const listConfigSlides = query({
+export const listConfigSlides = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { config } = await readConfig(context.db);
 		const paths = await assetPaths(context);
 		const vanished = new Set(await vanishedAssetPaths(context.db));
-		return Promise.all(
-			config.slides.map(async (slide) => ({
-				...row(slide),
-				eventName: await eventName(context, slide),
-				isMissing: !paths.has(slide.src) || vanished.has(slide.src),
-			}))
-		);
+		return asyncMap(config.slides, async (slide) => ({
+			...row(slide),
+			eventName: await eventName(context, slide),
+			isMissing: !paths.has(slide.src) || vanished.has(slide.src),
+		}));
 	},
 });
 
 /** Board-only: one slide and a URL to its file (the sheet loads HTML from it); null for an id that is gone (a sheet may be open on a slide just deleted). */
-export const getConfigSlide = query({
+export const getConfigSlide = forBoard.query({
 	args: { id: v.string() },
 	handler: async (context, args) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { config } = await readConfig(context.db);
 		const slide = config.slides.find((other) => other.id === args.id);
 		if (!slide) return null;
@@ -110,10 +106,9 @@ export const getConfigSlide = query({
 });
 
 /** Board-only: config.xml as saved (an empty show before the first save), the built pack, and whether the legacy slides still await the migration. */
-export const getPackState = query({
+export const getPackState = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const row = await context.db.query("tvConfig").first();
 		const { config, isSaved } = await readConfig(context.db);
 		const { version, packVersion } = await readTvConfig(context.db);
@@ -134,21 +129,19 @@ export const getPackState = query({
 });
 
 /** Board-only: what the TV shows now: enabled slides with file URLs, and the assets HTML slides may use. */
-export const previewPack = query({
+export const previewPack = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { config } = await readConfig(context.db);
 		const assets = await packAssets(context.db);
 		const urls = new Map(
-			await Promise.all(
-				assets.map(
-					async (asset) =>
-						[
-							asset.path,
-							await context.storage.getUrl(asset.fileId),
-						] as const
-				)
+			await asyncMap(
+				assets,
+				async (asset) =>
+					[
+						asset.path,
+						await context.storage.getUrl(asset.fileId),
+					] as const
 			)
 		);
 		const slides = config.slides.flatMap((slide) => {
@@ -181,7 +174,7 @@ export const previewPack = query({
  * Board-only: the live config.xml editor. Content problems come back as
  * lines to show, not as a refusal; a save over a newer version is refused.
  */
-export const saveConfigXml = mutation({
+export const saveConfigXml = forBoard.mutation({
 	args: { xml: v.string(), expectedVersion: v.number() },
 	handler: async (
 		context,
@@ -189,7 +182,6 @@ export const saveConfigXml = mutation({
 	): Promise<
 		{ ok: true; version: number } | { ok: false; problems: string[] }
 	> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { version } = await readTvConfig(context.db);
 		if (version !== args.expectedVersion) refuse({ type: "TvConfigStale" });
 		const { config: saved, isSaved } = await readConfig(context.db);
@@ -221,7 +213,7 @@ export const saveConfigXml = mutation({
 });
 
 /** Board-only: a new slide at the end, from an uploaded image or HTML file. */
-export const addConfigSlide = mutation({
+export const addConfigSlide = forBoard.mutation({
 	args: {
 		title: v.string(),
 		kind: slideKind,
@@ -229,7 +221,6 @@ export const addConfigSlide = mutation({
 		durationSec: v.optional(v.number()),
 	},
 	handler: async (context, args): Promise<string> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const title = cleanTitle(args.title);
 		const duration = args.durationSec ?? TV_LIMITS.durationDefault;
 		checkDuration(duration);
@@ -258,7 +249,7 @@ export const addConfigSlide = mutation({
 });
 
 /** Board-only: edit a manual slide; a new file replaces the old one (whose blob is deleted). An event's slide takes only a new `durationSec`. */
-export const updateConfigSlide = mutation({
+export const updateConfigSlide = forBoard.mutation({
 	args: {
 		id: v.string(),
 		title: v.optional(v.string()),
@@ -267,7 +258,6 @@ export const updateConfigSlide = mutation({
 		fileId: v.optional(v.id("_storage")),
 	},
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { slide, config } = await slideOrRefuse(context, args.id);
 		if (args.durationSec !== undefined) checkDuration(args.durationSec);
 		const title =
@@ -298,13 +288,12 @@ export const updateConfigSlide = mutation({
 });
 
 /** Board-only: swap a slide, an event's included, with its neighbour; a no-op at the ends. */
-export const moveConfigSlide = mutation({
+export const moveConfigSlide = forBoard.mutation({
 	args: {
 		id: v.string(),
 		direction: v.union(v.literal("up"), v.literal("down")),
 	},
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await editConfig(context, (current) =>
 			unwrap(moveSlide(current, args.id, args.direction))
 		);
@@ -313,10 +302,9 @@ export const moveConfigSlide = mutation({
 });
 
 /** Board-only: put every slide in the order of `ids` (the current ids, each once); event slides included. */
-export const reorderConfigSlides = mutation({
+export const reorderConfigSlides = forBoard.mutation({
 	args: { ids: v.array(v.string()) },
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await editConfig(context, (current) =>
 			unwrap(reorderSlides(current, args.ids))
 		);
@@ -325,10 +313,9 @@ export const reorderConfigSlides = mutation({
 });
 
 /** Board-only: remove a manual slide; its file goes with the next save's prune. */
-export const removeConfigSlide = mutation({
+export const removeConfigSlide = forBoard.mutation({
 	args: { id: v.string() },
 	handler: async (context, args): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await editConfig(context, (current) =>
 			unwrap(removeSlide(current, args.id))
 		);

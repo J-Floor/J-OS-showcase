@@ -1,12 +1,11 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { action, internalMutation, mutation } from "./_generated/server";
+import { action } from "./_generated/server";
 import { eventLive, insertAttendanceOnce } from "./lib/attendance.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import { redeemToken, type ConfirmStatus } from "./lib/confirmToken.ts";
-import { refuse, unwrap } from "./lib/result.ts";
-import { COMMUNITY_TIERS } from "./lib/roles.ts";
+import { forCommunity, internalMutation } from "./lib/functions.ts";
+import { refuse } from "./lib/result.ts";
 import type { Wifi } from "./lib/wifi.ts";
 
 type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
@@ -23,16 +22,15 @@ type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
  * the caller here is picking a live event right now, so a deleted or
  * nonexistent `eventId` is a real error. Dedup still comes from `insertAttendanceOnce`.
  */
-export const checkInToEvent = mutation({
+export const checkInToEvent = forCommunity.mutation({
 	args: { eventId: v.id("events") },
 	handler: async (context, { eventId }): Promise<{ ok: boolean }> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const event = await context.db.get(eventId);
 		if (event === null) return refuse({ type: "EventNotFound" });
 		// Hard stop, no grace.
 		if (!eventLive(event, Date.now()))
 			return refuse({ type: "EventEnded" });
-		await insertAttendanceOnce(context, person._id, eventId);
+		await insertAttendanceOnce(context, context.viewer._id, eventId);
 		return { ok: true };
 	},
 });

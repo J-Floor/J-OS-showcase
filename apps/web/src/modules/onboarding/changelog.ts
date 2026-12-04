@@ -51,6 +51,16 @@ const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.17",
+		title: "Safe links",
+		items: [
+			{
+				text: "Links in events, perks, tasks, projects and profiles now open with one click. The app warns you before you open a link Google flags as unsafe.",
+				audience: EVENT_VIEWERS,
+			},
+		],
+	},
+	{
 		version: "1.16",
 		title: "Events on the website",
 		items: [

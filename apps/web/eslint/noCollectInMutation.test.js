@@ -26,10 +26,15 @@ ruleTester.run("no-collect-in-mutation", noCollectInMutation, {
 		// The nearest builder decides: a query built inside a mutation is a query.
 		`mutation({ handler: async () => { const list = query({ handler: async (ctx) => ctx.db.query("perks").collect() }); return list; } });`,
 		`httpAction(async (ctx) => ctx.db.query("perks").collect());`,
+		`forBoard.query({ handler: async (c) => { await c.db.query("t").collect(); } });`,
 		// An ordinary object's handler outside any builder is not a mutation.
 		`const job = { handler: async (ctx) => ctx.db.query("perks").collect() };`,
 	],
 	invalid: [
+		{
+			code: `forBoard.mutation({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+			errors: [{ messageId: "unbounded" }],
+		},
 		{
 			// An ordinary object's handler inside a mutation does not end the
 			// walk: the mutation's handler is what decides.

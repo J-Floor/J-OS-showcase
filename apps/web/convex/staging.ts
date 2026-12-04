@@ -1,8 +1,9 @@
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { type MutationCtx } from "./_generated/server";
 import { DAY_MS, DAYS_PER_WEEK } from "./lib/constants.ts";
 import { emailAllowlist } from "./lib/email.ts";
 import { personByEmail } from "./lib/emailAddress.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	applyPreset,
 	BOARD_PRESET,

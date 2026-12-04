@@ -35,6 +35,11 @@ afterEach(() => {
 	mockUseItemsByType.mockClear();
 });
 
+// A read-only description looks its links up; these tests have no backend.
+vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
+	useFlaggedLinks: () => () => ({}),
+}));
+
 // The board-only view badge reads a query these tests do not serve.
 vi.mock("../../../shared/views/ViewCount.tsx");
 

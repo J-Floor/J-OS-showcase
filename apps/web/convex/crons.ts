@@ -164,4 +164,14 @@ crons.hourly(
 	{}
 );
 
+// Re-ask Safe Browsing about every typed link that is unchecked or was last
+// checked over a week ago. Monday 02:15 UTC sits inside the nightly window; it
+// touches no table the other jobs write.
+crons.cron(
+	"recheck link verdicts",
+	"15 2 * * 1",
+	internal.linkSafety.recheckStale,
+	{}
+);
+
 export default crons;

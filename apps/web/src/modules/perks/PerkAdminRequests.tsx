@@ -9,6 +9,7 @@ import { useQuery } from "../../shared/data/useQuery.ts";
 import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
 import { useOpenPeek } from "../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
+import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
 import { formatDateIn } from "../../shared/time.ts";
 
 import { requestEntity } from "./entity.ts";
@@ -49,7 +50,7 @@ function RequestItem(props: {
 			<Show when={props.request().note}>
 				{(note) => (
 					<p class={`${sheetStyles.note} ${styles.noteText}`}>
-						{note()}
+						<LinkifiedText text={note()} />
 					</p>
 				)}
 			</Show>

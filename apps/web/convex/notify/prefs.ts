@@ -1,9 +1,7 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "../_generated/server";
-import { requireRole } from "../lib/authGuard.ts";
-import { refuse, unwrap } from "../lib/result.ts";
-import { COMMUNITY_TIERS } from "../lib/roles.ts";
+import { forCommunity } from "../lib/functions.ts";
+import { refuse } from "../lib/result.ts";
 
 import {
 	CATEGORY_INFO,
@@ -25,11 +23,10 @@ export type CategoryPrefRow = {
 };
 
 /** The caller's switches, one row per category their tier can receive. */
-export const mine = query({
+export const mine = forCommunity.query({
 	args: {},
-	handler: async (context): Promise<CategoryPrefRow[]> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
-		return categoriesForTier(person.tier).map((category) => {
+	handler: (context): CategoryPrefRow[] => {
+		return categoriesForTier(context.viewer.tier).map((category) => {
 			const info = CATEGORY_INFO[category];
 			return {
 				category,
@@ -37,31 +34,30 @@ export const mine = query({
 				description: info.description,
 				...(info.note ? { note: info.note } : {}),
 				...(info.pushOnly ? { pushOnly: true } : {}),
-				...prefFor(person.notificationPrefs, category),
+				...prefFor(context.viewer.notificationPrefs, category),
 				...(info.pushOnly ? { email: false } : {}),
 			};
 		});
 	},
 });
 
-export const set = mutation({
+export const set = forCommunity.mutation({
 	args: {
 		category: categoryValidator,
 		push: v.boolean(),
 		email: v.boolean(),
 	},
 	handler: async (context, { category, push, email }): Promise<null> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
-		if (!categoriesForTier(person.tier).includes(category))
+		if (!categoriesForTier(context.viewer.tier).includes(category))
 			refuse({ type: "Forbidden" });
 		const notificationPrefs: NotificationPrefs = {
-			...(person.notificationPrefs ?? {}),
+			...(context.viewer.notificationPrefs ?? {}),
 		};
 		notificationPrefs[category] = {
 			push,
 			email: CATEGORY_INFO[category].pushOnly ? false : email,
 		};
-		await context.db.patch(person._id, { notificationPrefs });
+		await context.db.patch(context.viewer._id, { notificationPrefs });
 		return null;
 	},
 });

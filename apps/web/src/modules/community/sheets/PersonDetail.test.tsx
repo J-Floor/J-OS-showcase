@@ -10,7 +10,7 @@ import {
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
 import type { PersonStatus } from "../../../../convex/lib/derive.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
@@ -47,6 +47,7 @@ const {
 	timelineRows,
 	attendedEventsRows,
 	timelineQueryCalls,
+	flaggedLinks,
 } = vi.hoisted(() => ({
 	completeBoardStepMock: vi.fn(() => Promise.resolve()),
 	timelineRows: {
@@ -56,6 +57,7 @@ const {
 		current: [] as Record<string, unknown>[] | undefined,
 	},
 	timelineQueryCalls: { count: 0 },
+	flaggedLinks: { current: Object.create(null) as Record<string, string> },
 }));
 
 vi.mock("convex-solidjs", () => ({
@@ -74,6 +76,13 @@ vi.mock("convex-solidjs", () => ({
 		if (name === "people:attendedEvents") {
 			return {
 				data: () => attendedEventsRows.current,
+				isLoading: () => false,
+				error: () => {},
+			};
+		}
+		if (name === "linkSafety:flagged") {
+			return {
+				data: () => flaggedLinks.current,
 				isLoading: () => false,
 				error: () => {},
 			};
@@ -460,6 +469,10 @@ test("a refusal that lands after switching person is not shown on the new one", 
 });
 
 test("a flagged venture link is shown as text, not a clickable anchor", () => {
+	flaggedLinks.current = { "https://evil.example/": "MALWARE" };
+	onTestFinished(() => {
+		flaggedLinks.current = {};
+	});
 	render(() => (
 		<PersonDetail
 			isOpen={isShown}
@@ -470,7 +483,6 @@ test("a flagged venture link is shown as text, not a clickable anchor", () => {
 						{
 							label: "",
 							url: "https://evil.example/",
-							threat: "MALWARE",
 						},
 						{ label: "", url: "https://good.example/" },
 					],

@@ -28,8 +28,9 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import {
 	composeExpiry,

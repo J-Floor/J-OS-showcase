@@ -1,10 +1,10 @@
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
-import { authorizeEdit, requireRole } from "./lib/authGuard.ts";
+import type { MutationCtx } from "./_generated/server";
+import { authorizeEdit } from "./lib/authGuard.ts";
+import { forCoreAndBoard } from "./lib/functions.ts";
 import { unwrap } from "./lib/result.ts";
-import { CORE_AND_BOARD } from "./lib/roles.ts";
 import { checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { taskStatus } from "./schema.ts";
@@ -38,17 +38,16 @@ async function notifyNewTaskAssignees(
 	}
 }
 
-export const list = query({
+export const list = forCoreAndBoard.query({
 	args: {},
 	handler: async (context) => {
 		// Core members can view and manage the Tasks board
 		// (create/update/remove) alongside the board.
-		unwrap(await requireRole(context, CORE_AND_BOARD));
 		return context.db.query("tasks").collect();
 	},
 });
 
-export const create = mutation({
+export const create = forCoreAndBoard.mutation({
 	args: {
 		title: v.string(),
 		description: v.optional(v.string()),
@@ -58,7 +57,6 @@ export const create = mutation({
 		dueDate: v.optional(v.number()),
 	},
 	handler: async (context, args) => {
-		const person = unwrap(await requireRole(context, CORE_AND_BOARD));
 		unwrap(checkLength(args.title, NAME_MAX));
 		unwrap(checkLength(args.description, TEXT_MAX));
 		const assigneeIds = args.assigneeIds ?? [];
@@ -69,20 +67,20 @@ export const create = mutation({
 			assigneeIds,
 			projectId: args.projectId,
 			dueDate: args.dueDate,
-			createdBy: person._id,
+			createdBy: context.viewer._id,
 		});
 		await notifyNewTaskAssignees(context, {
 			taskId: id,
 			title: args.title,
 			before: [],
 			after: assigneeIds,
-			actorId: person._id,
+			actorId: context.viewer._id,
 		});
 		return id;
 	},
 });
 
-export const update = mutation({
+export const update = forCoreAndBoard.mutation({
 	args: {
 		id: v.id("tasks"),
 		title: v.optional(v.string()),
@@ -93,7 +91,7 @@ export const update = mutation({
 		dueDate: v.optional(v.union(v.number(), v.null())),
 	},
 	handler: async (context, { id, ...patch }) => {
-		const { person, clean } = await authorizeEdit(context, patch, "title");
+		const { clean } = authorizeEdit(patch, "title");
 		// Capture the prior assignees BEFORE patching so we can email only the
 		// people newly added in this update.
 		const prior =
@@ -105,17 +103,16 @@ export const update = mutation({
 				title: (clean.title as string | undefined) ?? prior.title,
 				before: prior.assigneeIds,
 				after: patch.assigneeIds,
-				actorId: person._id,
+				actorId: context.viewer._id,
 			});
 		}
 		return null;
 	},
 });
 
-export const remove = mutation({
+export const remove = forCoreAndBoard.mutation({
 	args: { id: v.id("tasks") },
 	handler: async (context, { id }) => {
-		unwrap(await requireRole(context, CORE_AND_BOARD));
 		await context.db.delete(id);
 		return null;
 	},

@@ -1,14 +1,10 @@
-/* eslint-disable max-lines -- the TV's pairing, device and legacy slide API share one module and its helpers; the legacy part leaves with the tvSlides cleanup */
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	mutation,
-	query,
-	type MutationCtx,
-	type QueryCtx,
-} from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
+import { forBoard, mutation } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
@@ -40,13 +36,12 @@ async function pairingForCode(
 }
 
 /** Board-only: the state of the pairing a QR code points at. */
-export const pairingStatus = query({
+export const pairingStatus = forBoard.query({
 	args: { code: v.string() },
 	handler: async (
 		context,
 		args
 	): Promise<"pending" | "expired" | "used" | "unknown"> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const row = await pairingForCode(context, args.code);
 		if (!row) return "unknown";
 		if (row.approved === true) return "used";
@@ -55,10 +50,9 @@ export const pairingStatus = query({
 });
 
 /** Board-only: approve the pairing a TV started, naming the TV. */
-export const approvePairing = mutation({
+export const approvePairing = forBoard.mutation({
 	args: { code: v.string(), label: v.string() },
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(args.label, NAME_MAX));
 		const label = args.label.trim();
 		if (label === "") refuse({ type: "TvPairingInvalid" });
@@ -163,10 +157,9 @@ function summary(slide: Doc<"tvSlides">) {
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const listSlides = query({
+export const listSlides = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const slides = await slidesInOrder(context.db);
 		return slides.map((slide) => summary(slide));
 	},
@@ -177,10 +170,9 @@ export const listSlides = query({
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const getSlide = query({
+export const getSlide = forBoard.query({
 	args: { id: v.id("tvSlides") },
 	handler: async (context, args) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const slide = await slideOrRefuse(context, args.id);
 		return { ...summary(slide), htmlText: slide.htmlText };
 	},
@@ -207,7 +199,7 @@ export const discardUpload = mutation({
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const createSlide = mutation({
+export const createSlide = forBoard.mutation({
 	args: {
 		title: v.string(),
 		kind: slideKind,
@@ -216,7 +208,6 @@ export const createSlide = mutation({
 		durationSec: v.optional(v.number()),
 	},
 	handler: async (context, args): Promise<Id<"tvSlides">> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await refuseOnceConfigSaved(context);
 		const title = cleanTitle(args.title);
 		const durationSec = args.durationSec ?? TV_LIMITS.durationDefault;
@@ -288,7 +279,7 @@ async function applyContent(
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const updateSlide = mutation({
+export const updateSlide = forBoard.mutation({
 	args: {
 		id: v.id("tvSlides"),
 		title: v.optional(v.string()),
@@ -298,7 +289,6 @@ export const updateSlide = mutation({
 		enabled: v.optional(v.boolean()),
 	},
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await refuseOnceConfigSaved(context);
 		const slide = await slideOrRefuse(context, args.id);
 		const slides = await slidesInOrder(context.db);
@@ -319,10 +309,9 @@ export const updateSlide = mutation({
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const deleteSlide = mutation({
+export const deleteSlide = forBoard.mutation({
 	args: { id: v.id("tvSlides") },
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await refuseOnceConfigSaved(context);
 		const slide = await slideOrRefuse(context, args.id);
 		if (slide.fileId) await context.storage.delete(slide.fileId);
@@ -336,13 +325,12 @@ export const deleteSlide = mutation({
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const moveSlide = mutation({
+export const moveSlide = forBoard.mutation({
 	args: {
 		id: v.id("tvSlides"),
 		direction: v.union(v.literal("up"), v.literal("down")),
 	},
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		await refuseOnceConfigSaved(context);
 		const slide = await slideOrRefuse(context, args.id);
 		const neighbour =
@@ -368,20 +356,18 @@ export const moveSlide = mutation({
 });
 
 /** Board-only: the slideshow settings. */
-export const getConfig = query({
+export const getConfig = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { transition, version } = await readTvConfig(context.db);
 		return { transition, version };
 	},
 });
 
 /** Board-only: choose how slides change. */
-export const setTransition = mutation({
+export const setTransition = forBoard.mutation({
 	args: { transition: transitionValue },
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const config = await ensureConfig(context);
 		if (config.xml !== undefined) {
 			await editConfig(context, (current) => ({
@@ -401,10 +387,9 @@ export const setTransition = mutation({
  * Board-only: the paired TVs: every live one plus the latest revoked ones.
  * Device rows hold no person reference, so erasing a board member cannot affect this.
  */
-export const listDevices = query({
+export const listDevices = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const live = await liveDevices(context.db);
 		const revoked = await context.db
 			.query("tvDevices")
@@ -458,10 +443,9 @@ export const deleteDevice = mutation({
 });
 
 /** Board-only: set a TV's weekly power schedule; an empty list clears it (always on). */
-export const setDeviceSchedule = mutation({
+export const setDeviceSchedule = forBoard.mutation({
 	args: { id: v.id("tvDevices"), days: v.array(scheduleDayValidator) },
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const device = await context.db.get(args.id);
 		if (!device || device.revokedAt !== undefined)
 			refuse({ type: "TvDeviceNotFound" });
@@ -479,26 +463,24 @@ export const setDeviceSchedule = mutation({
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const previewSlides = query({
+export const previewSlides = forBoard.query({
 	args: {},
 	handler: async (context) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const { transition } = await readTvConfig(context.db);
 		const slides = await slidesInOrder(context.db);
-		const shown = await Promise.all(
-			slides
-				.filter((slide) => slide.enabled)
-				.map(async (slide) => ({
-					id: slide._id,
-					title: slide.title,
-					kind: slide.kind,
-					durationSec: slide.durationSec,
-					html: slide.kind === "html" ? slide.htmlText : undefined,
-					imageUrl: slide.fileId
-						? ((await context.storage.getUrl(slide.fileId)) ??
-							undefined)
-						: undefined,
-				}))
+		const shown = await asyncMap(
+			slides.filter((slide) => slide.enabled),
+			async (slide) => ({
+				id: slide._id,
+				title: slide.title,
+				kind: slide.kind,
+				durationSec: slide.durationSec,
+				html: slide.kind === "html" ? slide.htmlText : undefined,
+				imageUrl: slide.fileId
+					? ((await context.storage.getUrl(slide.fileId)) ??
+						undefined)
+					: undefined,
+			})
 		);
 		return {
 			transition,

@@ -276,7 +276,24 @@ export default [
 		files: ["convex/**/*.ts"],
 		ignores: ["convex/**/*.test.ts"],
 		plugins: { convex: convexRules },
-		rules: { "convex/no-collect-in-mutation": "error" },
+		rules: {
+			"convex/no-collect-in-mutation": "error",
+			"no-restricted-imports": [
+				"error",
+				{
+					...baseRestrictedImports,
+					patterns: [
+						...baseRestrictedImports.patterns,
+						{
+							group: ["**/_generated/server"],
+							importNames: ["mutation", "internalMutation"],
+							message:
+								"Import mutation / internalMutation from lib/functions.ts: the raw builders skip the triggers.",
+						},
+					],
+				},
+			],
+		},
 	},
 	{
 		// Email clients read no stylesheet: jsx-email templates style inline.

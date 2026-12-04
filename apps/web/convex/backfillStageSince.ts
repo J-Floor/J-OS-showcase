@@ -19,10 +19,12 @@
 // Idempotent: a person is only touched while their `stageSince` is still the
 // cutover stamp.
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { stateOf } from "./lib/lifecycle.ts";
 import { displayName } from "./lib/names.ts";
 import { ISO_DATE_LENGTH } from "./lib/time.ts";
@@ -118,21 +120,19 @@ export const preview = internalQuery({
 	args: {},
 	handler: async (context) => {
 		const people = await stamped(context, BATCH_SIZE);
-		const rows = await Promise.all(
-			people.map(async (person) => {
-				const { at, source } = await recover(context, person);
-				return {
-					name: displayName(person),
-					state: stateOf(person),
-					source,
-					since: new Date(capped(at))
-						.toISOString()
-						.slice(0, ISO_DATE_LENGTH),
-					// Recovered the stamp itself: nothing to learn, left alone.
-					skip: capped(at) === person.stageSince,
-				};
-			})
-		);
+		const rows = await asyncMap(people, async (person) => {
+			const { at, source } = await recover(context, person);
+			return {
+				name: displayName(person),
+				state: stateOf(person),
+				source,
+				since: new Date(capped(at))
+					.toISOString()
+					.slice(0, ISO_DATE_LENGTH),
+				// Recovered the stamp itself: nothing to learn, left alone.
+				skip: capped(at) === person.stageSince,
+			};
+		});
 		const bySource: Record<string, number> = {};
 		for (const row of rows)
 			bySource[row.source] = (bySource[row.source] ?? 0) + 1;

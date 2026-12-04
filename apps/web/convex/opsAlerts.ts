@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { internalMutation } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 
 /** How long a fault that has not changed stays quiet before it re-nags. */
 export const RENAG_MS = 604_800_000;

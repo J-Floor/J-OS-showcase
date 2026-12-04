@@ -1,15 +1,11 @@
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	type MutationCtx,
-	mutation,
-	query,
-	type QueryCtx,
-} from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { historyFor } from "./history/historyFor.ts";
 import type { HistoryEntry } from "./history/types.ts";
-import { requireRole } from "./lib/authGuard.ts";
+import { forBoard, forCommunity } from "./lib/functions.ts";
 import { displayName, nameOf } from "./lib/names.ts";
 import {
 	activeContactOf,
@@ -22,7 +18,6 @@ import {
 } from "./lib/perks.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, COMMUNITY_TIERS } from "./lib/roles.ts";
 import { optionalCappedText, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { perkRequestStatus } from "./schema.ts";
@@ -108,8 +103,8 @@ async function joinRequests(
 	const readers = readOnce(context);
 	// One instant for the whole run: every row judges its contact alike.
 	const now = Date.now();
-	const rows = await Promise.all(
-		requests.map((request) => joinRequest(readers, request, now))
+	const rows = await asyncMap(requests, (request) =>
+		joinRequest(readers, request, now)
 	);
 	return rows.filter((row): row is PerkRequestRow => row !== null);
 }
@@ -162,13 +157,16 @@ async function openRequestFor(
  * checks, so a member whose request is already open gets it back, never an
  * expiry or note refusal.
  */
-export const requestPerk = mutation({
+export const requestPerk = forCommunity.mutation({
 	args: { perkId: v.id("perks"), note: v.optional(v.string()) },
 	handler: async (context, { perkId, note }): Promise<Id<"perkRequests">> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		const perk = await context.db.get(perkId);
 		if (!perk) return refuse({ type: "PerkNotFound" });
-		const openRequest = await openRequestFor(context, person._id, perkId);
+		const openRequest = await openRequestFor(
+			context,
+			context.viewer._id,
+			perkId
+		);
 		if (openRequest) return openRequest._id;
 		const now = Date.now();
 		if (isPerkExpired(perk.validUntil, now))
@@ -176,7 +174,7 @@ export const requestPerk = mutation({
 		const storedNote = unwrap(optionalCappedText(note, TEXT_MAX));
 		const requestId = await context.db.insert("perkRequests", {
 			perkId,
-			personId: person._id,
+			personId: context.viewer._id,
 			requestedAt: now,
 			note: storedNote,
 			status: "requested",
@@ -184,8 +182,8 @@ export const requestPerk = mutation({
 		});
 		await appendPerkEvent(
 			context,
-			{ _id: requestId, personId: person._id, perkId },
-			{ event: "requested", at: now, actorId: person._id }
+			{ _id: requestId, personId: context.viewer._id, perkId },
+			{ event: "requested", at: now, actorId: context.viewer._id }
 		);
 		await notify(context, "perkRequested", {
 			requestId,
@@ -193,22 +191,21 @@ export const requestPerk = mutation({
 			contactId: perk.contactId,
 			perkTitle: perk.title,
 			partner: perk.partner,
-			requesterName: displayName(person),
+			requesterName: displayName(context.viewer),
 		});
 		return requestId;
 	},
 });
 
 /** The caller's open requests: what the sheet shows as "Requested on". */
-export const myOpenPerkRequests = query({
+export const myOpenPerkRequests = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<MyOpenPerkRequest[]> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		// One person's requests, capped like the board's list they belong to.
 		const requests = await context.db
 			.query("perkRequests")
 			.withIndex("by_personId_and_perkId", (range) =>
-				range.eq("personId", person._id)
+				range.eq("personId", context.viewer._id)
 			)
 			.take(PERK_REQUEST_LIST_CAP);
 		return requests
@@ -235,10 +232,9 @@ type PerkRequestList = {
  * pages, so a status change on an old request still shows. `capped` counts
  * the rows read, before the join drops any whose perk or requester is gone.
  */
-export const listPerkRequests = query({
+export const listPerkRequests = forBoard.query({
 	args: {},
 	handler: async (context): Promise<PerkRequestList> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const requests = await context.db
 			.query("perkRequests")
 			.withIndex("by_requestedAt")
@@ -253,10 +249,9 @@ export const listPerkRequests = query({
 
 /** One perk's requests for its sheet, newest first. Capped like the event
  *  roster: far above real volume, and it bounds one response. */
-export const listRequestsForPerk = query({
+export const listRequestsForPerk = forBoard.query({
 	args: { perkId: v.id("perks") },
 	handler: async (context, { perkId }): Promise<PerkRequestRow[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const requests = await context.db
 			.query("perkRequests")
 			.withIndex("by_perkId_and_requestedAt", (range) =>
@@ -273,10 +268,9 @@ export const listRequestsForPerk = query({
  *  perk request's at all (a hand-edited link): the sheet then closes as a
  *  dead link. A string, not `v.id`, so a malformed id answers null instead
  *  of failing validation. */
-export const getPerkRequest = query({
+export const getPerkRequest = forBoard.query({
 	args: { requestId: v.string() },
 	handler: async (context, args): Promise<PerkRequestRow | null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const requestId = context.db.normalizeId(
 			"perkRequests",
 			args.requestId
@@ -291,10 +285,9 @@ export const getPerkRequest = query({
 
 /** One request's history for its sheet, newest first: its own events.
  *  Capped by `historyFor`. */
-export const perkRequestHistory = query({
+export const perkRequestHistory = forBoard.query({
 	args: { requestId: v.id("perkRequests") },
 	handler: async (context, { requestId }): Promise<HistoryEntry[]> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		return historyFor(context, { perkRequestId: requestId });
 	},
 });
@@ -303,10 +296,9 @@ export const perkRequestHistory = query({
  *  moved it and when. Landing on an answer (Granted or Declined) that differs
  *  from the request's status tells the requester; nothing else does. The
  *  status it already has is a no-op. */
-export const setPerkRequestStatus = mutation({
+export const setPerkRequestStatus = forBoard.mutation({
 	args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
 	handler: async (context, { requestId, status }): Promise<null> => {
-		const caller = unwrap(await requireRole(context, BOARD_LEVEL));
 		const request = await context.db.get(requestId);
 		if (!request) return refuse({ type: "PerkRequestNotFound" });
 		// Moving to where it already is changes nothing: no stamp, no event,
@@ -316,12 +308,12 @@ export const setPerkRequestStatus = mutation({
 		await appendPerkEvent(context, request, {
 			event: status,
 			at: now,
-			actorId: caller._id,
+			actorId: context.viewer._id,
 		});
 		await context.db.patch(requestId, {
 			status,
 			statusAt: now,
-			statusById: caller._id,
+			statusById: context.viewer._id,
 		});
 		const perk = await context.db.get(request.perkId);
 		if (perk && isAnswer(status)) {

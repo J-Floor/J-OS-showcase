@@ -3,7 +3,7 @@ import { err, ok, type Result } from "neverthrow";
 
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalMutation } from "./_generated/server";
+import { action } from "./_generated/server";
 import { eventInvite } from "./emails/generated/eventInvite.ts";
 import { verifyVisitor } from "./emails/generated/verifyVisitor.ts";
 import { confirmUrl, emailUrls } from "./emails/urls.ts";
@@ -23,6 +23,7 @@ import {
 } from "./lib/emailAddress.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { mayPublicSubmit, rateLimiter } from "./lib/rateLimit.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";

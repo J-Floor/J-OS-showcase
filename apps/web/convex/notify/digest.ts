@@ -5,7 +5,6 @@ import type { Id } from "../_generated/dataModel";
 import {
 	type ActionCtx,
 	internalAction,
-	internalMutation,
 	internalQuery,
 } from "../_generated/server";
 import {
@@ -16,6 +15,7 @@ import { emailUrls, manageNotificationsUrl } from "../emails/urls.ts";
 import { DAY_MS } from "../lib/constants.ts";
 import { entitled } from "../lib/derive.ts";
 import { sendEmail } from "../lib/email.ts";
+import { internalMutation } from "../lib/functions.ts";
 import { COMMUNITY_TIERS, isBoardLevel } from "../lib/roles.ts";
 import { peopleByTiers } from "../people.ts";
 

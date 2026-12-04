@@ -3,12 +3,10 @@ import { err, ok, type Result } from "neverthrow";
 
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { internalMutation, mutation } from "../_generated/server";
-import { requireRole } from "../lib/authGuard.ts";
 import { personForCurrentUser } from "../lib/currentPerson.ts";
 import type { NotifyError } from "../lib/errors/notify.ts";
+import { forCommunity, internalMutation, mutation } from "../lib/functions.ts";
 import { unwrap } from "../lib/result.ts";
-import { COMMUNITY_TIERS } from "../lib/roles.ts";
 
 const PUSH_HOST_ALLOWLIST = [
 	"fcm.googleapis.com",
@@ -82,7 +80,7 @@ async function byEndpoint(context: MutationCtx, endpoint: string) {
  * design. The row's `createdAt` is refreshed so the per-person cap trim never
  * drops the device that was just registered.
  */
-export const subscribe = mutation({
+export const subscribe = forCommunity.mutation({
 	args: {
 		endpoint: v.string(),
 		p256dh: v.string(),
@@ -90,12 +88,11 @@ export const subscribe = mutation({
 		userAgent: v.string(),
 	},
 	handler: async (context, args): Promise<null> => {
-		const person = unwrap(await requireRole(context, COMMUNITY_TIERS));
 		unwrap(checkSubscription(args));
 		const existing = await byEndpoint(context, args.endpoint);
 		if (existing) {
 			await context.db.patch(existing._id, {
-				personId: person._id,
+				personId: context.viewer._id,
 				p256dh: args.p256dh,
 				auth: args.auth,
 				userAgent: args.userAgent,
@@ -103,12 +100,12 @@ export const subscribe = mutation({
 			});
 		} else {
 			await context.db.insert("pushSubscriptions", {
-				personId: person._id,
+				personId: context.viewer._id,
 				...args,
 				createdAt: Date.now(),
 			});
 		}
-		await trimToCap(context, person._id);
+		await trimToCap(context, context.viewer._id);
 		return null;
 	},
 });

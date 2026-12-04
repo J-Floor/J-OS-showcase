@@ -1,3 +1,5 @@
+import { asyncMap } from "convex-helpers";
+
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { PerkRequestStatus } from "../lib/perks.ts";
@@ -72,5 +74,5 @@ export async function personEventsSource(
 					)
 					.order("desc")
 					.take(limit);
-	return Promise.all(rows.map((row) => toEntry(readers, row)));
+	return asyncMap(rows, (row) => toEntry(readers, row));
 }

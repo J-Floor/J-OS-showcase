@@ -1,3 +1,5 @@
+import { asyncMap } from "convex-helpers";
+
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
@@ -97,10 +99,8 @@ export async function withActorNames<Row extends { actorId?: Id<"people"> }>(
 	rows: readonly Row[]
 ): Promise<(Row & { actorName: string | undefined })[]> {
 	const readers = readOnce(context);
-	return Promise.all(
-		rows.map(async (row) => ({
-			...row,
-			actorName: await nameOf(readers, row.actorId),
-		}))
-	);
+	return asyncMap(rows, async (row) => ({
+		...row,
+		actorName: await nameOf(readers, row.actorId),
+	}));
 }

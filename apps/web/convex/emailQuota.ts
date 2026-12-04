@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 
 import type { MutationCtx } from "./_generated/server";
-import { internalMutation } from "./_generated/server";
 import { SIXTY_TWO_DAYS } from "./lib/constants.ts";
 import {
 	emailPriorityValidator,
@@ -11,6 +10,7 @@ import {
 	type ProviderLimits,
 	type QuotaWindow,
 } from "./lib/emailProvider.ts";
+import { internalMutation } from "./lib/functions.ts";
 
 /** Share of each quota window a priority class may use. The rest is kept
  *  for the classes above it, so sign-in mail still goes out on a busy day. */

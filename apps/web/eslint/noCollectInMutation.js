@@ -2,7 +2,8 @@
 // transaction has read limits. A .collect() over a table that keeps growing
 // works until the day it crosses them, then aborts the whole mutation every
 // time. Syntactic only: it reports .collect() anywhere inside the handler of
-// mutation(...) or internalMutation(...), callbacks included. A read that is
+// mutation(...), internalMutation(...) or a role builder's forBoard.mutation(...),
+// callbacks included. A read that is
 // bounded by construction takes an inline disable with the reason. Tested by
 // noCollectInMutation.test.js.
 
@@ -23,9 +24,24 @@ function isFunctionNode(node) {
 	);
 }
 
+const ROLE_BUILDERS = /^for[A-Z]\w*$/;
+
+/** `forBoard.mutation(...)` counts as `mutation(...)`, and `forBoard.query(...)`
+ *  as `query(...)`: the role builders from lib/functions.ts. */
+function roleBuilderName(callee) {
+	return callee.object.type === "Identifier" &&
+		ROLE_BUILDERS.test(callee.object.name) &&
+		callee.property.type === "Identifier" &&
+		["mutation", "query"].includes(callee.property.name)
+		? callee.property.name
+		: null;
+}
+
 function calleeName(call) {
-	return call?.type === "CallExpression" && call.callee.type === "Identifier"
-		? call.callee.name
+	if (call?.type !== "CallExpression") return null;
+	if (call.callee.type === "Identifier") return call.callee.name;
+	return call.callee.type === "MemberExpression"
+		? roleBuilderName(call.callee)
 		: null;
 }
 

@@ -7,10 +7,11 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { action, internalMutation, internalQuery } from "./_generated/server";
+import { action, internalQuery } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
 import { type LockStatus } from "./lib/doorProvider.ts";
 import { doorProvider } from "./lib/doorProviderEnv.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 

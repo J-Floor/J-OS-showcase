@@ -35,6 +35,11 @@ afterEach(() => {
 	mockUseItemTypesByCategory.mockClear();
 });
 
+// A read-only description looks its links up; these tests have no backend.
+vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
+	useFlaggedLinks: () => () => ({}),
+}));
+
 // The board-only view badge reads a query these tests do not serve.
 vi.mock("../../../shared/views/ViewCount.tsx");
 
@@ -101,9 +106,9 @@ test("editing an existing category shows its fields and no create button", () =>
 		screen.getByRole("heading", { name: "Furniture" })
 	).toBeInTheDocument();
 	expect(screen.getByLabelText("Name")).toHaveValue("Furniture");
-	expect(screen.getByLabelText("Description")).toHaveValue(
-		"Chairs and tables"
-	);
+	expect(
+		screen.getByRole("group", { name: "Description" })
+	).toHaveTextContent("Chairs and tables");
 	expect(
 		screen.queryByRole("button", { name: /Create category/ })
 	).not.toBeInTheDocument();

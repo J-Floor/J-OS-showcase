@@ -5,7 +5,6 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalAction,
-	internalMutation,
 	internalQuery,
 	type MutationCtx,
 	type QueryCtx,
@@ -15,6 +14,7 @@ import { eraseLogin, renameLogin } from "./lib/authRecords.ts";
 import { keepsBreakGlassKey } from "./lib/derive.ts";
 import { normalizeEmail, peopleByEmail } from "./lib/emailAddress.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { violations } from "./lib/invariants.ts";
 import {
 	documentsNaming,

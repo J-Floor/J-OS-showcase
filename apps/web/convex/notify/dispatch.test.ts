@@ -522,7 +522,11 @@ describe("history", () => {
 
 	it("a failed history write is logged, and push and email still go out", async () => {
 		const failingRecord = internalMutation({
-			args: { kind: v.string(), rows: v.array(v.any()) },
+			args: {
+				kind: v.string(),
+				rows: v.array(v.any()),
+				requestId: v.optional(v.id("perkRequests")),
+			},
 			handler: (): Promise<null> =>
 				Promise.reject(new Error("inbox down")),
 		});

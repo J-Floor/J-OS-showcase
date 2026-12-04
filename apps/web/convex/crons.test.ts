@@ -90,11 +90,23 @@ describe("crons", () => {
 		expect(job.name).toBe(getFunctionName(internal.appViews[jobName]));
 	});
 
+	it("rechecks link verdicts on Mondays at 02:15 UTC", () => {
+		const job = crons.crons["recheck link verdicts"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "cron",
+			cron: "15 2 * * 1",
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.linkSafety.recheckStale)
+		);
+	});
+
 	it("registers exactly these jobs — the nightly door-key sweep is gone", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(16);
+		expect(Object.keys(crons.crons)).toHaveLength(17);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {

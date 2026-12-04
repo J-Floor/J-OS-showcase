@@ -740,6 +740,24 @@ export default defineSchema({
 		.index("by_person_purpose", ["personId", "purpose"])
 		.index("by_expiresAt", ["expiresAt"]),
 
+	/**
+	 * Google Safe Browsing's answer for one URL someone typed into the app.
+	 * `checkedAt` absent: not checked yet. A row lives while some document
+	 * still holds the URL (`linkRefs`); `lib/linkTriggers` deletes it with
+	 * its last ref.
+	 */
+	linkVerdicts: defineTable({
+		url: v.string(),
+		threat: v.optional(v.string()),
+		checkedAt: v.optional(v.number()),
+	})
+		.index("by_url", ["url"])
+		.index("by_checkedAt", ["checkedAt"]),
+	/** One document (`sourceId`, any table) holding one URL. */
+	linkRefs: defineTable({ url: v.string(), sourceId: v.string() })
+		.index("by_source", ["sourceId", "url"])
+		.index("by_url", ["url"]),
+
 	itemCategories: defineTable({
 		name: v.string(),
 		description: v.optional(v.string()),

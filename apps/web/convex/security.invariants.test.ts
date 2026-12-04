@@ -63,11 +63,13 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 
 /** Calls that establish who the caller is (and, for requireRole, what they may do). */
 const GATE_CALL =
-	/\b(?:requireRole|personForCurrentUser)\(|\b[A-Za-z_$][\w$]*\.auth\.getUserIdentity\(/;
+	/\b(?:requireRole|personForCurrentUser)\(|\b[A-Za-z_$][\w$]*\.auth\.getUserIdentity\(|\bfor(?:Board|CoreAndBoard|Community|SignedIn)\.(?:query|mutation)\(/;
 
-/** `export const name = builder(` (an optional type annotation allowed). */
+/** `export const name = builder(` (an optional type annotation allowed). A
+ *  role builder (`forBoard.mutation(`) is a public builder too; it carries its
+ *  own gate. */
 const PUBLIC_EXPORT =
-	/^export const (\w+)\s*(?::[^=\n]+)?=\s*(query|mutation|action|httpAction)\(/gm;
+	/^export const (\w+)\s*(?::[^=\n]+)?=\s*(for[A-Z]\w*\.(?:query|mutation)|query|mutation|action|httpAction)\(/gm;
 
 const PUBLIC_BUILDER = /^(?:query|mutation|action|httpAction)$/;
 
@@ -450,7 +452,7 @@ function publicFunctions(
 			out.push({
 				file,
 				key: `${file}:${match[1]}`,
-				text: callText(file, code, open),
+				text: `${match[2]}${callText(file, code, open)}`,
 			});
 		}
 		for (const match of code.matchAll(/\bhttpAction\(/g)) {
@@ -491,14 +493,43 @@ function ungatedPublicFunctions(sources: Sources): string[] {
 		.map((publicFunction) => publicFunction.key);
 }
 
-/** Value imports of a public builder from `_generated/server`, with the local
- *  name each is bound to. */
+/** The role builders in lib/functions.ts hold the gate for every function
+ *  built from them: `forTiers` must call `requireRole`. */
+const ROLE_BUILDER_MODULE = "lib/functions.ts";
+
+const ROLE_BUILDERS = ["Board", "CoreAndBoard", "Community", "SignedIn"];
+
+function forTiersGateViolations(source: string): string[] {
+	const code = codeOf(source);
+	const out: string[] = [];
+	const block = functionBlocks(code, false).find(
+		(candidate) => candidate.name === "forTiers"
+	);
+	if (!block) out.push(`${ROLE_BUILDER_MODULE}: forTiers is missing`);
+	else if (!/\brequireRole\(/.test(code.slice(block.start, block.end)))
+		out.push(`${ROLE_BUILDER_MODULE}: forTiers does not call requireRole`);
+	for (const name of ROLE_BUILDERS)
+		if (
+			!new RegExp(
+				String.raw`^export const for${name}\s*=\s*forTiers\(`,
+				"m"
+			).test(code)
+		)
+			out.push(
+				`${ROLE_BUILDER_MODULE}: for${name} is not built by forTiers`
+			);
+	return out;
+}
+
+/** Value imports of a public builder from `_generated/server` or from
+ *  `lib/functions` (the trigger-wrapped `mutation`), with the local name each
+ *  is bound to. */
 function publicBuilderImports(
 	source: string
 ): { builder: string; local: string }[] {
 	const out: { builder: string; local: string }[] = [];
 	for (const match of source.matchAll(
-		/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*"(?:\.\.?\/)+_generated\/server"/g
+		/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*"(?:\.\.?\/)+(?:_generated\/server|lib\/functions(?:\.ts)?|functions(?:\.ts)?)"/g
 	)) {
 		if (match[1]) continue;
 		const parts = match[2].split(",");
@@ -790,6 +821,12 @@ describe("security invariants (convex/)", () => {
 		).toEqual([]);
 	});
 
+	it("the role builders keep their gate", () => {
+		expect(
+			forTiersGateViolations(sources.get(ROLE_BUILDER_MODULE) ?? "")
+		).toEqual([]);
+	});
+
 	it("operator modules export only internal functions", () => {
 		expect(
 			[...sources.keys()].filter((file) =>
@@ -905,6 +942,58 @@ describe("security invariants self-checks", () => {
 			"sample.ts:6 calls query outside export const",
 		]);
 		expect(ungatedPublicFunctions(sample)).toContain("sample.ts:typed");
+	});
+
+	it("treats a role builder as a gate and the wrapped mutation as a public builder", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				[
+					`import { forBoard, mutation } from "./lib/functions.ts";`,
+					`export const gated = forBoard.mutation({ args: {}, handler: async () => null });`,
+					`export const gatedQuery = forBoard.query({ args: {}, handler: async () => null });`,
+					`export const plain = mutation({ args: {}, handler: async () => null });`,
+					`const later = mutation({});`,
+				].join("\n"),
+			],
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual(["sample.ts:plain"]);
+		expect(hiddenPublicBuilders(sample)).toEqual([
+			"sample.ts:5 calls mutation outside export const",
+		]);
+		const operator = new Map([
+			[
+				"migrations.ts",
+				[
+					`import { mutation } from "./lib/functions.ts";`,
+					`export const run = mutation({ args: {}, handler: async () => null });`,
+					`export const roleRun = forBoard.mutation({ args: {}, handler: async () => null });`,
+				].join("\n"),
+			],
+		]);
+		expect(operatorModuleViolations(operator)).toEqual([
+			"migrations.ts:run is a public mutation",
+			"migrations.ts:roleRun is a public forBoard.mutation",
+			"migrations.ts imports the public builder mutation",
+		]);
+	});
+
+	it("flags a forTiers builder that no longer calls requireRole", () => {
+		const builders = ROLE_BUILDERS.map(
+			(name) => `export const for${name} = forTiers(["x"]);`
+		).join("\n");
+		const gated = `function forTiers(tiers) { async function viewer(c) { return requireRole(c, tiers); } return { viewer }; }\n${builders}`;
+		const open = gated.replace("requireRole(c, tiers)", "null");
+		const handBuilt = gated.replace(
+			'export const forBoard = forTiers(["x"]);',
+			"export const forBoard = { query, mutation };"
+		);
+		expect(forTiersGateViolations(gated)).toEqual([]);
+		expect(forTiersGateViolations(open)).toHaveLength(1);
+		expect(forTiersGateViolations(handBuilt)).toEqual([
+			`${ROLE_BUILDER_MODULE}: forBoard is not built by forTiers`,
+		]);
+		expect(forTiersGateViolations("export const x = 1;")).toHaveLength(5);
 	});
 
 	it("flags a public builder in an operator module", () => {

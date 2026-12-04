@@ -2,10 +2,11 @@ import { v } from "convex/values";
 import type { Infer } from "convex/values";
 
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { type MutationCtx } from "./_generated/server";
 import { DAY_MS } from "./lib/constants.ts";
 import { developmentAdminEmail } from "./lib/devAdmin.ts";
 import { normalizeEmail, personByEmail } from "./lib/emailAddress.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { insertSignature } from "./lib/signatures.ts";
 import type { Wifi } from "./lib/wifi.ts";
 import type { vertical } from "./schema.ts";

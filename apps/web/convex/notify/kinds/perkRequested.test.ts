@@ -68,6 +68,28 @@ const REQUEST = {
 	requesterName: "Ada Lovelace",
 } satisfies PayloadOf<"perkRequested">;
 
+async function seedRequest(
+	backend: Backend,
+	personId: Id<"people">
+): Promise<Id<"perkRequests">> {
+	return backend.run(async (context) => {
+		const perkId = await context.db.insert("perks", {
+			partner: "Nimbus",
+			title: "Cloud credits",
+			terms: "Terms apply.",
+			category: "other",
+			createdAt: Date.now(),
+		});
+		return context.db.insert("perkRequests", {
+			perkId,
+			personId,
+			requestedAt: 1,
+			status: "requested",
+			statusAt: 1,
+		});
+	});
+}
+
 function audienceOf(
 	backend: Backend,
 	contactId?: Id<"people">
@@ -185,11 +207,12 @@ describe("perkRequested dispatch", () => {
 			tier: "board",
 		});
 		await seed(backend, { email: "bo@example.com", tier: "board" });
+		const requestId = await seedRequest(backend, contact);
 		const emails = captureLogs();
 
 		const result = await backend.action(internal.notify.dispatch.run, {
 			kind: "perkRequested",
-			payload: { ...REQUEST, contactId: contact },
+			payload: { ...REQUEST, requestId, contactId: contact },
 		});
 
 		// No device, and a digest kind sends no instant email: nothing goes out.
@@ -204,7 +227,7 @@ describe("perkRequested dispatch", () => {
 				kind: "perkRequested",
 				title: "Perk requested",
 				body: "Ada Lovelace requested Cloud credits (Nimbus)",
-				url: "/perks?tab=requests&request=request1",
+				url: `/perks?tab=requests&request=${requestId}`,
 			}),
 		]);
 	});
@@ -216,9 +239,10 @@ describe("perkRequested dispatch", () => {
 			tier: "board",
 			notificationPrefs: { perks: { push: true, email: false } },
 		});
+		const requestId = await seedRequest(backend, contact);
 		const result = await backend.action(internal.notify.dispatch.run, {
 			kind: "perkRequested",
-			payload: { ...REQUEST, contactId: contact },
+			payload: { ...REQUEST, requestId, contactId: contact },
 		});
 
 		expect(result).toEqual({ recipients: 1, delivered: 0, failed: 0 });
@@ -226,5 +250,32 @@ describe("perkRequested dispatch", () => {
 			context.db.query("notifications").collect()
 		);
 		expect(rows.map((row) => row.personId)).toEqual([contact]);
+	});
+});
+
+describe("perkRequested for a deleted request", () => {
+	it("writes no history row, whether dispatched or recorded late", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await seed(backend, {
+			email: "bo@example.com",
+			tier: "board",
+		});
+		const requestId = await seedRequest(backend, board);
+		await backend.run((context) => context.db.delete(requestId));
+		const result = await backend.action(internal.notify.dispatch.run, {
+			kind: "perkRequested",
+			payload: { ...REQUEST, requestId },
+		});
+		expect(result.recipients).toBe(0);
+		await backend.mutation(internal.notify.inbox.record, {
+			kind: "perkRequested",
+			requestId,
+			rows: [{ personId: board, title: "t", body: "b", url: "/x" }],
+		});
+		expect(
+			await backend.run((context) =>
+				context.db.query("notifications").collect()
+			)
+		).toEqual([]);
 	});
 });

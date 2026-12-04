@@ -4,15 +4,11 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	internalMutation,
-	mutation,
-	type MutationCtx,
-} from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
+import { type MutationCtx } from "./_generated/server";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { isLiveStage } from "./lib/derive.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
+import { forBoard, internalMutation } from "./lib/functions.ts";
 import {
 	factsFor,
 	isMembershipActive,
@@ -29,7 +25,7 @@ import {
 } from "./lib/lifecycleTypes.ts";
 import { displayName } from "./lib/names.ts";
 import { invariant, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, formerOfTier, ROLE_TIERS } from "./lib/roles.ts";
+import { formerOfTier, ROLE_TIERS } from "./lib/roles.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import {
 	notifyGuestAccessChanged,
@@ -483,10 +479,9 @@ const lifecycleEvent = v.union(
 	v.object({ type: v.literal("REAPPLY") })
 );
 
-export const transition = mutation({
+export const transition = forBoard.mutation({
 	args: { personId: v.id("people"), event: lifecycleEvent },
 	handler: async (context, { personId, event }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		return unwrap(
 			await applyEvent(
 				context,

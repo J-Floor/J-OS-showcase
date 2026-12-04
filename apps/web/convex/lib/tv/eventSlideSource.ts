@@ -1,3 +1,5 @@
+import { asyncMap } from "convex-helpers";
+
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 
@@ -244,11 +246,10 @@ export async function eventSlideSource(
 	const reason = clash(config, slide, others, built);
 	if (reason !== undefined) return { kind: "full", reason };
 	const owned = await ownedRows(context.db, eventId);
-	const gone = await Promise.all(
-		owned.map(
-			async (row) =>
-				(await context.db.system.get("_storage", row.fileId)) === null
-		)
+	const gone = await asyncMap(
+		owned,
+		async (row) =>
+			(await context.db.system.get("_storage", row.fileId)) === null
 	);
 	return {
 		kind: "on",

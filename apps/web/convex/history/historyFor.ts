@@ -1,3 +1,5 @@
+import { asyncMap } from "convex-helpers";
+
 import type { QueryCtx } from "../_generated/server";
 import { nameOf } from "../lib/names.ts";
 import { readOnce, type Readers } from "../lib/readOnce.ts";
@@ -39,10 +41,8 @@ export async function historyFor(
 		.flat()
 		// eslint-disable-next-line id-length -- conventional comparator parameter names
 		.toSorted((a, b) => b.at - a.at);
-	return Promise.all(
-		entries.map(async (entry) => ({
-			...entry,
-			actorName: await nameOf(readers, entry.actorId),
-		}))
-	);
+	return asyncMap(entries, async (entry) => ({
+		...entry,
+		actorName: await nameOf(readers, entry.actorId),
+	}));
 }

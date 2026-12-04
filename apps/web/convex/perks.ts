@@ -1,19 +1,14 @@
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	internalMutation,
-	mutation,
-	type MutationCtx,
-	query,
-	type QueryCtx,
-} from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { perkPath, perkRequestPath } from "./emails/urls.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { PerksError } from "./lib/errors/perks.ts";
+import { forBoard, forCommunity, internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import {
 	activeContactOf,
@@ -23,7 +18,6 @@ import {
 } from "./lib/perks.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, COMMUNITY_TIERS } from "./lib/roles.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import {
 	checkLength,
@@ -183,25 +177,24 @@ function byPartnerThenTitle(first: PerkRow, second: PerkRow): number {
 	);
 }
 
-export const listPerks = query({
+export const listPerks = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<PerkRow[]> => {
 		// Every community tier browses perks and may request one. Staff get
 		// the door and the board contacts only, as with Events.
-		unwrap(await requireRole(context, COMMUNITY_TIERS));
 		// The board curates a handful of perks, and the page lists them all.
 		const perks = await context.db.query("perks").collect();
 		// Each contact is read once, however many perks name them.
 		const readers = readOnce(context);
 		const now = Date.now();
-		const rows = await Promise.all(
-			perks.map((perk) => withContactNames(readers, perk, now))
+		const rows = await asyncMap(perks, (perk) =>
+			withContactNames(readers, perk, now)
 		);
 		return rows.sort(byPartnerThenTitle);
 	},
 });
 
-export const createPerk = mutation({
+export const createPerk = forBoard.mutation({
 	args: {
 		partner: v.string(),
 		title: v.string(),
@@ -215,7 +208,6 @@ export const createPerk = mutation({
 		context,
 		{ category, contactId, ...typed }
 	): Promise<Id<"perks">> => {
-		const person = unwrap(await requireRole(context, BOARD_LEVEL));
 		const text = unwrap(cleanPerkText(typed));
 		unwrap(await checkContact(context, contactId));
 		const now = Date.now();
@@ -223,7 +215,7 @@ export const createPerk = mutation({
 			...text,
 			category,
 			contactId,
-			createdBy: person._id,
+			createdBy: context.viewer._id,
 			createdAt: now,
 		});
 		// A perk entered after its last day is a record, not news.
@@ -232,14 +224,14 @@ export const createPerk = mutation({
 				perkId,
 				partner: text.partner,
 				perkTitle: text.title,
-				addedBy: person._id,
+				addedBy: context.viewer._id,
 			});
 		}
 		return perkId;
 	},
 });
 
-export const updatePerk = mutation({
+export const updatePerk = forBoard.mutation({
 	args: {
 		perkId: v.id("perks"),
 		partner: v.optional(v.string()),
@@ -254,7 +246,6 @@ export const updatePerk = mutation({
 		context,
 		{ perkId, category, contactId, ...update }
 	): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const existing = await context.db.get(perkId);
 		if (!existing) return refuse({ type: "PerkNotFound" });
 		// Only a newly chosen contact is checked: an edit to the terms must
@@ -275,29 +266,13 @@ export const updatePerk = mutation({
 	},
 });
 
-export const deletePerk = mutation({
+export const deletePerk = forBoard.mutation({
 	args: { perkId: v.id("perks") },
 	handler: async (context, { perkId }): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		// A second click or tab finds it gone and does nothing: the first
-		// delete already queued the purge.
+		// delete already queued the purge (lib/cascadeTriggers).
 		const perk = await context.db.get(perkId);
-		if (perk) {
-			// The perk goes first, so it leaves listPerks at once and a
-			// request for it is refused. Its requests and every notification
-			// that links to it or to them follow in bounded batches.
-			await context.db.delete(perkId);
-			await context.scheduler.runAfter(
-				0,
-				internal.perks.purgePerkRequests,
-				{ perkId }
-			);
-			await context.scheduler.runAfter(
-				0,
-				internal.perks.purgePerkNotifications,
-				{ perkId }
-			);
-		}
+		if (perk) await context.db.delete(perkId);
 		return null;
 	},
 });
@@ -319,13 +294,11 @@ async function deleteNotificationsAt(
 
 /**
  * Bounded batch delete of one perk's requests over the
- * `by_perkId_and_requestedAt` index, each with the `perkRequested`
- * notifications that link to it. One run deletes at most BATCH_SIZE rows of
- * either table: a request goes only once its notifications are gone, so a
- * request whose notifications use up the batch stays for the next run.
- * Reschedules itself while a run uses its whole batch. It converges because
- * every run deletes at least one row from the ranges it reads, as in
- * `purgeEventAttendance`.
+ * `by_perkId_and_requestedAt` index. Reschedules itself while a batch comes
+ * back full; deleting shrinks the range it reads, so it converges, as in
+ * `purgeEventAttendance`. Each deleted request queues the purge of its own
+ * notifications (`purgeRequestNotifications`, from the delete trigger in
+ * lib/cascadeTriggers).
  */
 export const purgePerkRequests = internalMutation({
 	args: { perkId: v.id("perks") },
@@ -336,23 +309,37 @@ export const purgePerkRequests = internalMutation({
 				range.eq("perkId", perkId)
 			)
 			.take(BATCH_SIZE);
-		let budget = BATCH_SIZE;
-		for (const row of rows) {
-			budget -= await deleteNotificationsAt(
-				context,
-				perkRequestPath(row._id),
-				budget
-			);
-			if (budget === 0) break;
-			await context.db.delete(row._id);
-			budget -= 1;
-			if (budget === 0) break;
-		}
-		if (budget === 0) {
+		for (const row of rows) await context.db.delete(row._id);
+		if (rows.length === BATCH_SIZE) {
 			await context.scheduler.runAfter(
 				0,
 				internal.perks.purgePerkRequests,
 				{ perkId }
+			);
+		}
+		return null;
+	},
+});
+
+/**
+ * Bounded batch delete of the notification-history rows that link to one
+ * perk request (`perkRequested`), over `by_url`. Reschedules itself while a
+ * batch comes back full; deleting shrinks the range it reads, so it
+ * converges.
+ */
+export const purgeRequestNotifications = internalMutation({
+	args: { requestId: v.id("perkRequests") },
+	handler: async (context, { requestId }): Promise<null> => {
+		const deleted = await deleteNotificationsAt(
+			context,
+			perkRequestPath(requestId),
+			BATCH_SIZE
+		);
+		if (deleted === BATCH_SIZE) {
+			await context.scheduler.runAfter(
+				0,
+				internal.perks.purgeRequestNotifications,
+				{ requestId }
 			);
 		}
 		return null;

@@ -5,11 +5,12 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { doorOpensFor } from "./lib/derive.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
 import type { DoorPosition } from "./lib/doorProvider.ts";
+import { internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { doorAction, doorPosition, lockSlot } from "./schema.ts";
 

@@ -32,6 +32,8 @@ import { useOpenPeek } from "../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { ICONS } from "../../shared/icons.ts";
 import { InlineError } from "../../shared/InlineError.tsx";
+import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
+import { SafeLink } from "../../shared/links/SafeLink.tsx";
 import { personEntity } from "../community/entity.ts";
 
 import { EventPicture } from "./EventPicture.tsx";
@@ -157,7 +159,7 @@ function EventDescriptionRow(props: {
 		>
 			<Show
 				when={props.isEditing()}
-				fallback={<span>{props.event().description ?? ""}</span>}
+				fallback={<LinkifiedText text={props.event().description} />}
 			>
 				<EditableText
 					label={eventFields.description.label}
@@ -186,7 +188,11 @@ function EventLinkRow(props: {
 		>
 			<Show
 				when={props.isEditing()}
-				fallback={<span>{props.event().link ?? ""}</span>}
+				fallback={
+					<Show when={props.event().link}>
+						{(link) => <SafeLink url={link()} />}
+					</Show>
+				}
 			>
 				<EditableText
 					label={eventFields.link.label}

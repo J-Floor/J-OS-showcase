@@ -27,6 +27,11 @@ afterEach(() => {
 	mockUseItems.mockClear();
 });
 
+// A read-only description looks its links up; these tests have no backend.
+vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
+	useFlaggedLinks: () => () => ({}),
+}));
+
 // The board-only view badge reads a query these tests do not serve; the
 // stand-in shows which key the sheet counts views under.
 vi.mock("../../../shared/views/ViewCount.tsx", () => ({
@@ -197,6 +202,8 @@ test("a chosen type cannot be cleared: the sheet always has one to save", async 
 test("blurring the description field autosaves that field only", () => {
 	setData([chairType], [chair]);
 	render(() => <ItemSheet open onOpenChange={() => {}} item={chair} />);
+	// The description is read-only text until the sheet is unlocked.
+	fireEvent.keyDown(document, { key: "e" });
 	const description = screen.getByLabelText("Description");
 	fireEvent.input(description, {
 		target: { value: "Storage room" },
@@ -225,6 +232,8 @@ test("asset tag is read-only in edit mode and editing another field autosaves wi
 	).toHaveLength(2);
 
 	// Editing another field still autosaves that field only...
+	// The description is read-only text until the sheet is unlocked.
+	fireEvent.keyDown(document, { key: "e" });
 	const description = screen.getByLabelText("Description");
 	fireEvent.input(description, { target: { value: "Storage room" } });
 	fireEvent.blur(description);
@@ -392,12 +401,14 @@ test("morph: the loading skeleton's plain-label rows carry no key", () => {
 test("item: E unlocks the fields, once; they start locked", () => {
 	setData([chairType], [chair]);
 	render(() => <ItemSheet open onOpenChange={() => {}} item={chair} />);
-	const name = screen.getByLabelText("Description");
-	expect(name).toHaveAttribute("readonly");
+	expect(screen.getByRole("group", { name: "Description" })).toBeVisible();
+	expect(screen.queryByRole("textbox", { name: "Description" })).toBeNull();
 	fireEvent.keyDown(document, { key: "e" });
-	expect(name).not.toHaveAttribute("readonly");
+	expect(screen.getByLabelText("Description")).not.toHaveAttribute(
+		"readonly"
+	);
 	fireEvent.keyDown(document, { key: "e" });
-	expect(name).toHaveAttribute("readonly");
+	expect(screen.getByRole("group", { name: "Description" })).toBeVisible();
 });
 
 test("item: Delete removes the open row once; typing, a shut sheet and a create form ignore it", async () => {
@@ -408,6 +419,8 @@ test("item: Delete removes the open row once; typing, a shut sheet and a create 
 		<ItemSheet open={open()} onOpenChange={() => {}} item={chair} />
 	));
 
+	// The description is read-only text until the sheet is unlocked.
+	fireEvent.keyDown(document, { key: "e" });
 	const input = screen.getByLabelText("Description");
 	fireEvent.keyDown(input, { key: "Delete" });
 	await Promise.resolve();

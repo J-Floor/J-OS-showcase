@@ -14,9 +14,10 @@ export const resolve = internalQuery({
 		context,
 		{ kind, payload }
 	): Promise<ResolvedRecipient[]> => {
-		const ids = uniqueIds(
-			await kindDefinition(kind).audience(context, payload)
-		);
+		const definition = kindDefinition(kind);
+		const requestId = definition.requestId?.(payload);
+		if (requestId && !(await context.db.get(requestId))) return [];
+		const ids = uniqueIds(await definition.audience(context, payload));
 		const out: ResolvedRecipient[] = [];
 		for (const personId of ids) {
 			const person = await context.db.get(personId);

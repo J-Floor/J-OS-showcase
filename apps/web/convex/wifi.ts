@@ -1,9 +1,8 @@
 import { v } from "convex/values";
 
-import { internalQuery, mutation, query } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
+import { internalQuery } from "./_generated/server";
+import { forBoard, forCommunity } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL, COMMUNITY_TIERS } from "./lib/roles.ts";
 import { checkLength, SSID_MAX, WIFI_PASSWORD_MAX } from "./lib/validate.ts";
 import { readWifi } from "./lib/wifi.ts";
 
@@ -15,10 +14,9 @@ import { readWifi } from "./lib/wifi.ts";
  * would hand the password to any email on the internet. Logged-out visitors
  * receive it a different way (the `confirmVisitor` result), never here.
  */
-export const get = query({
+export const get = forCommunity.query({
 	args: {},
 	handler: async (context): Promise<{ ssid: string; password: string }> => {
-		unwrap(await requireRole(context, COMMUNITY_TIERS));
 		return unwrap(await readWifi(context.db));
 	},
 });
@@ -42,10 +40,9 @@ export const read = internalQuery({
  * singleton — patches the existing row if one exists, else inserts the first
  * one (the first edit creates the row `readWifi` requires).
  */
-export const update = mutation({
+export const update = forBoard.mutation({
 	args: { ssid: v.string(), password: v.string() },
 	handler: async (context, args): Promise<void> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		unwrap(checkLength(args.ssid, SSID_MAX));
 		unwrap(checkLength(args.password, WIFI_PASSWORD_MAX));
 		const ssid = args.ssid.trim();

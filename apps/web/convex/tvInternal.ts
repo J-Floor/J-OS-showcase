@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 
 import type { DatabaseReader } from "./_generated/server";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalQuery } from "./_generated/server";
+import { internalMutation } from "./lib/functions.ts";
 import { TV_LIMITS, TV_PATHS } from "./lib/tv/constants.ts";
 import {
 	liveDevices,

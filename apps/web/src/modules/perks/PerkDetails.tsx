@@ -9,6 +9,8 @@ import type { PerkRow } from "../../../convex/perks.ts";
 import { createEntityPatch } from "../../shared/entity/createEntityPatch.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { InlineError } from "../../shared/InlineError.tsx";
+import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
+import { SafeLink } from "../../shared/links/SafeLink.tsx";
 
 import { perkFields } from "./fields.ts";
 import { formatValidUntil } from "./perkDate.ts";
@@ -40,14 +42,7 @@ function PerkReadOnlyRows(props: { perk: Accessor<PerkRow> }) {
 			<Show when={props.perk().link}>
 				{(link) => (
 					<PropertyRow field={perkFields.link}>
-						<a
-							class={styles.link}
-							href={link()}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{link()}
-						</a>
+						<SafeLink url={link()} class={styles.link} />
 					</PropertyRow>
 				)}
 			</Show>
@@ -60,7 +55,9 @@ function PerkReadOnlyRows(props: { perk: Accessor<PerkRow> }) {
 				</Show>
 			</PropertyRow>
 			<PropertyRow field={perkFields.terms}>
-				<p class={styles.terms}>{props.perk().terms}</p>
+				<p class={styles.terms}>
+					<LinkifiedText text={props.perk().terms} />
+				</p>
 			</PropertyRow>
 		</>
 	);

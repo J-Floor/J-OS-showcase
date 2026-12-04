@@ -41,6 +41,9 @@ export type ResolvedRecipient = Recipient & { subscriptions: PushKeys[] };
 export type KindDefinition<V extends GenericValidator> = {
 	category: Category;
 	payload: V;
+	/** The perk request this notification is about, if any: once it is
+	 *  deleted nobody is notified and no history row is written. */
+	requestId?: (payload: Infer<V>) => Id<"perkRequests"> | undefined;
 	audience: (context: QueryCtx, payload: Infer<V>) => Promise<Id<"people">[]>;
 	push: (payload: Infer<V>, recipient: Recipient) => PushMessage;
 } & (

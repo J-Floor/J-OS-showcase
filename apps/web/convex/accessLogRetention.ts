@@ -2,8 +2,9 @@ import type { FunctionReference } from "convex/server";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { type MutationCtx } from "./_generated/server";
 import { DAY_MS } from "./lib/constants.ts";
+import { internalMutation } from "./lib/functions.ts";
 
 const DAYS_PER_YEAR = 365;
 export const TWELVE_MONTHS = DAYS_PER_YEAR * DAY_MS;

@@ -13,14 +13,13 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
 	action,
-	internalMutation,
 	internalQuery,
-	query,
 	type MutationCtx,
 	type QueryCtx,
 } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
-import { refuse, unwrap } from "./lib/result.ts";
+import { forBoard, internalMutation } from "./lib/functions.ts";
+import { refuse } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import {
 	refreshOpensAt,
@@ -85,10 +84,9 @@ async function upsertSnapshot(
 		});
 }
 
-export const snapshot = query({
+export const snapshot = forBoard.query({
 	args: { days: webAnalyticsRangeValidator },
 	handler: async (context, { days }): Promise<SnapshotView> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		return {
 			days,
 			configured: webAnalyticsConfigured(),
