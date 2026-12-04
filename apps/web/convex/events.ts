@@ -6,8 +6,8 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, query, type MutationCtx } from "./_generated/server";
 import { eventLive } from "./lib/attendance.ts";
-import type { EventsError } from "./lib/errors/events.ts";
 import type { InputError } from "./lib/errors/input.ts";
+import { checkSiteZone, insertEvent } from "./lib/events/insertEvent.ts";
 import {
 	forBoard,
 	forCommunity,
@@ -18,7 +18,7 @@ import { displayName } from "./lib/names.ts";
 import { invariant, refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
-import { SITE_TIMEZONE, utcFromLocal, zonedTimeZoneName } from "./lib/time.ts";
+import { utcFromLocal } from "./lib/time.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import {
 	boardUploadUrl,
@@ -43,17 +43,6 @@ import { scheduleEventReminders } from "./notify/eventReminders.ts";
 const BATCH_SIZE = 200;
 const ATTENDEE_ROSTER_CAP = 500;
 
-/** Reject a caller-supplied `*Local` whose embedded IXDTF zone is not the
- *  site's. A board caller could embed e.g. `[America/Los_Angeles]`; the table
- *  formats the cached epoch in Zurich while the sheet formats the stored
- *  zone, so they'd silently disagree. Reject at the mutation boundary
- *  instead. */
-function checkSiteZone(local: string): Result<void, EventsError | InputError> {
-	return zonedTimeZoneName(local).andThen((zone): Result<void, EventsError> =>
-		zone === SITE_TIMEZONE ? ok() : err({ type: "EventTimesNotInSiteZone" })
-	);
-}
-
 export const createEvent = forBoard.mutation({
 	args: {
 		name: v.string(),
@@ -64,28 +53,14 @@ export const createEvent = forBoard.mutation({
 		context,
 		{ name, startsAtLocal, endsAtLocal }
 	): Promise<Id<"events">> => {
-		unwrap(checkLength(name, NAME_MAX));
 		const createdBy = await currentActorId(context);
 		invariant(createdBy, "No acting person.");
-		unwrap(checkSiteZone(startsAtLocal));
-		unwrap(checkSiteZone(endsAtLocal));
-		// The zoned string is the source of truth; the epoch is a cache derived
-		// from it server-side — never trust a client-sent epoch.
-		const startsAt = utcFromLocal(startsAtLocal);
-		const endsAt = utcFromLocal(endsAtLocal);
-		if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
-		const id = await context.db.insert("events", {
+		return insertEvent(context, {
 			name,
-			startsAt,
-			endsAt,
 			startsAtLocal,
 			endsAtLocal,
 			createdBy,
-			createdAt: Date.now(),
 		});
-		const event = await context.db.get(id);
-		if (event) await scheduleEventReminders(context, event);
-		return id;
 	},
 });
 

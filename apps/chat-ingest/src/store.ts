@@ -1,0 +1,155 @@
+/* eslint-disable import-x/no-unresolved -- node:sqlite is a built-in the resolver does not know */
+
+import { DatabaseSync } from "node:sqlite";
+
+/** The meta keys the listener and the extractor share. */
+export const META_KEYS = {
+	connected: "connected",
+	loggedOut: "loggedOut",
+	lastMessageAt: "lastMessageAt",
+	disconnectedSince: "disconnectedSince",
+	knownEvents: "knownEvents",
+} as const;
+
+export type StoredMessage = {
+	id: string;
+	sentAt: number;
+	senderHash: string;
+	senderName: string;
+	text: string;
+	quotedId: string | null;
+	mentions: string[];
+};
+
+type Row = {
+	id: string;
+	sent_at: number;
+	sender_hash: string;
+	sender_name: string;
+	text: string;
+	quoted_id: string | null;
+	mentions: string;
+};
+
+function fromRow(row: Row): StoredMessage {
+	return {
+		id: row.id,
+		sentAt: row.sent_at,
+		senderHash: row.sender_hash,
+		senderName: row.sender_name,
+		text: row.text,
+		quotedId: row.quoted_id,
+		mentions: JSON.parse(row.mentions) as string[],
+	};
+}
+
+/** The raw chat, on the bot's server only. Deleted after 30 days by the extractor. */
+export class MessageStore {
+	private readonly db: DatabaseSync;
+
+	constructor(path: string) {
+		this.db = new DatabaseSync(path);
+		// Deleted chat is overwritten on disk, not just unlinked from the b-tree.
+		this.db.exec("pragma secure_delete = on");
+		this.db.exec(`
+			create table if not exists messages (
+				id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null,
+				text text not null, quoted_id text, mentions text not null, processed integer not null default 0
+			);
+			create index if not exists messages_sent_at on messages (sent_at);
+			create table if not exists meta (key text primary key, value text not null);
+		`);
+	}
+
+	add(message: StoredMessage): void {
+		this.db
+			.prepare(
+				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, text, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?)"
+			)
+			.run(
+				message.id,
+				message.sentAt,
+				message.senderHash,
+				message.senderName,
+				message.text,
+				message.quotedId,
+				JSON.stringify(message.mentions)
+			);
+	}
+
+	unprocessed(limit: number): StoredMessage[] {
+		return (
+			this.db
+				.prepare(
+					"select * from messages where processed = 0 order by sent_at limit ?"
+				)
+				.all(limit) as Row[]
+		).map((row) => fromRow(row));
+	}
+
+	since(sentAt: number): StoredMessage[] {
+		return (
+			this.db
+				.prepare(
+					"select * from messages where sent_at >= ? order by sent_at"
+				)
+				.all(sentAt) as Row[]
+		).map((row) => fromRow(row));
+	}
+
+	byIds(ids: string[]): StoredMessage[] {
+		const statement = this.db.prepare(
+			"select * from messages where id = ?"
+		);
+		return ids.flatMap((id) => {
+			const row = statement.get(id) as Row | undefined;
+			return row ? [fromRow(row)] : [];
+		});
+	}
+
+	/** All or nothing: a crash midway leaves every message unprocessed. */
+	markProcessed(ids: string[]): void {
+		const statement = this.db.prepare(
+			"update messages set processed = 1 where id = ?"
+		);
+		this.db.exec("begin");
+		try {
+			for (const id of ids) statement.run(id);
+			this.db.exec("commit");
+		} catch (error) {
+			this.db.exec("rollback");
+			throw error;
+		}
+	}
+
+	purgeOlderThan(sentAt: number): number {
+		return Number(
+			this.db
+				.prepare("delete from messages where sent_at < ?")
+				.run(sentAt).changes
+		);
+	}
+
+	setMeta(key: string, value: string): void {
+		this.db
+			.prepare(
+				"insert into meta (key, value) values (?, ?) on conflict(key) do update set value = excluded.value"
+			)
+			.run(key, value);
+	}
+
+	deleteMeta(key: string): void {
+		this.db.prepare("delete from meta where key = ?").run(key);
+	}
+
+	getMeta(key: string): string | null {
+		const row = this.db
+			.prepare("select value from meta where key = ?")
+			.get(key) as { value: string } | undefined;
+		return row?.value ?? null;
+	}
+
+	close(): void {
+		this.db.close();
+	}
+}

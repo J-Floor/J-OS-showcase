@@ -15,6 +15,7 @@ import { createEventsPageActions } from "./eventActions.ts";
 import { EVENTS_DEFAULT_SORT, eventColumns } from "./eventColumns.tsx";
 import { EventSheet } from "./EventSheet.tsx";
 import styles from "./EventsPage.module.scss";
+import { SuggestedEvents } from "./SuggestedEvents.tsx";
 
 /**
  * Events module: a table of events (read-only for any member with space
@@ -55,6 +56,9 @@ export function EventsPage() {
 					</FloatingToolbar>
 				</Can>
 			</div>
+			<Can I="manage" the="Events">
+				<SuggestedEvents />
+			</Can>
 			<div class={styles.panel}>
 				<Table.Root
 					columns={eventColumns()}

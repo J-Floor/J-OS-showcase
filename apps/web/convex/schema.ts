@@ -2,6 +2,13 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { roleCountsValidator, viewSummaryValidator } from "./lib/appViews.ts";
+import {
+	chatHeartbeat,
+	citedMessage,
+	storedPayload,
+	suggestionKind,
+	suggestionStatus,
+} from "./lib/chat/suggestion.ts";
 import { PERK_CATEGORIES, PERK_REQUEST_STATUSES } from "./lib/perks.ts";
 import { ACCESS_TIERS } from "./lib/roles.ts";
 import { scheduleDayValidator } from "./lib/tv/schedule.ts";
@@ -661,6 +668,31 @@ export default defineSchema({
 		position: doorPosition,
 		checkedAt: v.number(),
 	}).index("by_slot", ["slot"]),
+
+	chatSuggestions: defineTable({
+		sourceKey: v.string(),
+		kind: suggestionKind,
+		status: suggestionStatus,
+		payload: storedPayload,
+		citedMessages: v.array(citedMessage),
+		confidence: v.number(),
+		firstSeenAt: v.number(),
+		decidedAt: v.optional(v.number()),
+		// Optional so erasing the decider keeps the row, as on events.
+		decidedBy: v.optional(v.id("people")),
+		eventId: v.optional(v.id("events")),
+	})
+		.index("by_sourceKey", ["sourceKey"])
+		.index("by_status_kind", ["status", "kind"])
+		.index("by_status_firstSeenAt", ["status", "firstSeenAt"])
+		.index("by_status_decidedAt", ["status", "decidedAt"])
+		// Merge and erasure look up the rows a person decided.
+		.index("by_decidedBy", ["decidedBy"]),
+	/** One row: the chat bot's last heartbeat. */
+	chatIngestStatus: defineTable({
+		...chatHeartbeat.fields,
+		receivedAt: v.number(),
+	}),
 
 	events: defineTable({
 		name: v.string(),

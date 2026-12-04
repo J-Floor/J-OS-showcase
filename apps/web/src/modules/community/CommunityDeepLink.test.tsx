@@ -20,6 +20,7 @@ afterEach(cleanup);
 beforeEach(() => {
 	shared.setLoaded(true);
 	shared.applicants = false;
+	shared.chatEnabled = undefined;
 });
 
 const rows = [
@@ -96,6 +97,20 @@ const applicantRows = [
 	applicant("a2", "Yan"),
 ] as unknown as PersonRow[];
 
+const suggestionRows = [
+	{
+		_id: "s1",
+		_creationTime: 0,
+		sourceKey: "chat-1",
+		kind: "opinion",
+		status: "pending",
+		payload: { kind: "opinion", opinion: { title: "Fewer meetings" } },
+		citedMessages: [],
+		confidence: 0.8,
+		firstSeenAt: 0,
+	},
+];
+
 /**
  * The setter for "have the rosters answered yet", published by the mock below.
  *
@@ -110,6 +125,9 @@ const shared = vi.hoisted(() => ({
 	/** Whether the Applications roster holds the two applicants below. Off by
 	 *  default so the tests that name a member or guest keep an empty pipeline. */
 	applicants: false,
+	/** The `enabled` the page last handed `useChatSuggestions`; unset until
+	 *  the page calls it, so a page that stops calling it fails the tests. */
+	chatEnabled: undefined as (() => boolean) | undefined,
 }));
 
 // The rosters come from this module, so it is the one mocked.
@@ -141,6 +159,10 @@ vi.mock("./data/communityData.tsx", async () => {
 		useMembers: roster(() => rows),
 		useGuests: roster(() => guestRows),
 		useApplications: roster(() => (shared.applicants ? applicantRows : [])),
+		useChatSuggestions: (isEnabled: () => boolean) => {
+			shared.chatEnabled = isEnabled;
+			return roster(() => suggestionRows)();
+		},
 	};
 });
 vi.mock("../../shared/data/boardLevel.tsx", () => ({
@@ -601,5 +623,62 @@ describe("Enter on the roster", () => {
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(openPanel()).toBeNull();
 		outside.remove();
+	});
+});
+
+describe("the From the chat tab", () => {
+	test("the chat query stays off on another tab", async () => {
+		renderAtPath("/community?tab=members");
+		await screen.findByRole("tab", { name: "From the chat" });
+		expect(shared.chatEnabled).toBeDefined();
+		expect(shared.chatEnabled?.()).toBe(false);
+	});
+
+	test("opening ?tab=chat turns it on, and it stays on after leaving", async () => {
+		renderAtPath("/community?tab=chat");
+		await waitFor(() => {
+			expect(shared.chatEnabled?.()).toBe(true);
+		});
+		fireEvent.click(screen.getByRole("tab", { name: "Guests" }));
+		await waitFor(() => {
+			expect(shared.chatEnabled?.()).toBe(true);
+		});
+	});
+
+	test("a ?suggestion= link turns it on", async () => {
+		renderAtPath("/community?suggestion=s1");
+		await waitFor(() => {
+			expect(shared.chatEnabled?.()).toBe(true);
+		});
+	});
+
+	test("a ?tab=chat&suggestion= link opens that suggestion's sheet", async () => {
+		renderAtPath("/community?tab=chat&suggestion=s1");
+		await waitFor(() => {
+			expect(openPanel()).not.toBeNull();
+		});
+		expect(openPanel()).toHaveTextContent("Fewer meetings");
+	});
+
+	test("a ?suggestion= link without a tab switches to the chat tab", async () => {
+		const { url } = renderAtPath("/community?suggestion=s1");
+		await waitFor(() => {
+			expect(url()).toContain("tab=chat");
+		});
+		await waitFor(() => {
+			expect(openPanel()).not.toBeNull();
+		});
+	});
+
+	test("picking another tab clears the suggestion", async () => {
+		const { url } = renderAtPath("/community?tab=chat&suggestion=s1");
+		await waitFor(() => {
+			expect(openPanel()).not.toBeNull();
+		});
+		fireEvent.click(screen.getByRole("tab", { name: "Guests" }));
+		await waitFor(() => {
+			expect(url()).toContain("tab=guests");
+		});
+		expect(url()).not.toContain("suggestion=");
 	});
 });

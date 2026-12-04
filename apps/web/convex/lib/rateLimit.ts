@@ -27,6 +27,7 @@ const TV_PAIR_STARTS_PER_HOUR = 20;
 const TV_PAIR_POLLS_PER_HOUR = 4000;
 const TV_DEVICE_REQUESTS_PER_HOUR = 600;
 const VIEW_RECORDS_PER_HOUR = 600;
+const CHAT_POSTS_PER_HOUR = 60;
 
 export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	sendEmail: {
@@ -67,6 +68,11 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	viewRecord: {
 		kind: "fixed window",
 		rate: VIEW_RECORDS_PER_HOUR,
+		period: HOUR,
+	},
+	chatIngest: {
+		kind: "fixed window",
+		rate: CHAT_POSTS_PER_HOUR,
 		period: HOUR,
 	},
 });

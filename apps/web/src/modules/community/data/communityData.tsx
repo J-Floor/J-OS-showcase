@@ -14,3 +14,11 @@ export function useMembers() {
 export function useGuests() {
 	return useQuery(api.people.listGuests, {});
 }
+
+/** The chat bot's suggestions, newest first. Subscribed only once `enabled`
+ *  says someone reads them. */
+export function useChatSuggestions(isEnabled: () => boolean) {
+	return useQuery(api.chatSuggestions.list, {}, () => ({
+		enabled: isEnabled(),
+	}));
+}

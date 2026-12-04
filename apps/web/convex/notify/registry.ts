@@ -1,5 +1,7 @@
 import { v, type Infer } from "convex/values";
 
+import { chatIngestAlert } from "./kinds/chatIngestAlert.ts";
+import { chatSuggestionsReady } from "./kinds/chatSuggestionsReady.ts";
 import { doorAlert } from "./kinds/doorAlert.ts";
 import { eventEndingSoon } from "./kinds/eventEndingSoon.ts";
 import { eventStartingSoon } from "./kinds/eventStartingSoon.ts";
@@ -35,6 +37,8 @@ export const KINDS = {
 	perkAdded,
 	perkRequestOutcome,
 	perkExpiringSoon,
+	chatSuggestionsReady,
+	chatIngestAlert,
 };
 
 export type KindName = keyof typeof KINDS;

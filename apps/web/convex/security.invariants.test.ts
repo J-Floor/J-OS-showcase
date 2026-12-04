@@ -59,6 +59,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
 	"http.ts:route OCCUPANCY_WEBHOOK_PATH":
 		"the counter webhook: the caller is a device, not a person; it must carry the shared secret, and it carries only anonymous counts",
+	"http.ts:route CHAT_PATHS[route]":
+		"Chat bot routes (suggestions and heartbeat, via chatRoute): the bot is not a person. Shared secret (CHAT_INGEST_SECRET), 404 when unset, rate limited, internal mutations only.",
 };
 
 /** Calls that establish who the caller is (and, for requireRole, what they may do). */

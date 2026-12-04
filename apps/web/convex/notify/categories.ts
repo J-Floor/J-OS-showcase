@@ -16,6 +16,7 @@ export const CATEGORIES = [
 	"tasks",
 	"perks",
 	"perkUpdates",
+	"chat",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -94,6 +95,13 @@ export const CATEGORY_INFO: Record<Category, CategoryInfo> = {
 			"A perk is added, your request is answered, or a perk ends in a week.",
 		tiers: COMMUNITY_TIERS,
 		note: "New and ending perks are emailed as one daily summary.",
+	},
+	chat: {
+		label: "Suggestions from the chat",
+		description:
+			"New suggestions from the group chat, and when the chat bot stops reporting.",
+		tiers: BOARD_LEVEL,
+		note: "New suggestions are emailed as one daily summary.",
 	},
 };
 

@@ -1,0 +1,61 @@
+@use "@j-os/design-system/typography" as typo;
+@use "../eventForm/eventForm";
+
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+}
+
+.messages {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.message {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-close);
+	padding: var(--jf-spacing-near);
+	border-radius: var(--jf-radius-container);
+	background: var(--jf-surface-bg-sunken);
+}
+
+.messageMeta {
+	@include typo.jf-typo-body-small;
+
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	justify-content: space-between;
+	color: var(--jf-fg-muted);
+}
+
+.sender {
+	@include typo.jf-typo-body-bold;
+
+	color: var(--jf-fg-default);
+}
+
+.messageText {
+	@include typo.jf-typo-body-regular;
+
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.form {
+	@include eventForm.form;
+}
+
+.fieldRow {
+	@include eventForm.field-row;
+}
+
+.hint {
+	@include eventForm.hint;
+}

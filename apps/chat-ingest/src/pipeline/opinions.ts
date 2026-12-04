@@ -1,0 +1,63 @@
+import type { ChatSuggestion } from "../contract.ts";
+import type { Question } from "../models/systemOne.ts";
+import type { StoredMessage } from "../store.ts";
+
+import { citedMessage, firstCodePoints, type SystemOne } from "./shared.ts";
+import { sourceKey } from "./sourceKey.ts";
+import { buildThreads, prefilterThreads } from "./threads.ts";
+
+const QUALITY: Record<string, Question> = {
+	quality: {
+		type: "score",
+		instructions:
+			"How good is this discussion as a slide about what the community thinks?",
+		criteria: [
+			"Small talk or logistics",
+			"Some opinions, little back-and-forth",
+			"A real discussion with several views",
+			"A great discussion with useful tools or advice",
+		],
+	},
+};
+const MAX_SCORE = 3;
+const TITLE_LENGTH = 80;
+
+/** Members appear as `Member 1`, `Member 2`, by first appearance: the model never sees a name. */
+function renderThread(thread: StoredMessage[]): string {
+	const pseudonyms = new Map<string, string>();
+	return thread
+		.map((message) => {
+			if (!pseudonyms.has(message.senderHash))
+				pseudonyms.set(
+					message.senderHash,
+					`Member ${pseudonyms.size + 1}`
+				);
+			return `${pseudonyms.get(message.senderHash)}: ${message.text}`;
+		})
+		.join("\n");
+}
+
+/** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
+export async function extractOpinions(
+	messages: StoredMessage[],
+	deps: { systemOne: SystemOne }
+): Promise<ChatSuggestion[]> {
+	const suggestions: ChatSuggestion[] = [];
+	const threads = prefilterThreads(buildThreads(messages));
+	for (const thread of threads) {
+		const answers = await deps.systemOne(renderThread(thread), QUALITY);
+		const answer = answers.quality;
+		const first = thread[0];
+		if (answer?.type !== "score" || !first) continue;
+		suggestions.push({
+			kind: "opinion",
+			sourceKey: sourceKey("opinion", [first.id]),
+			confidence: Math.min(1, Math.max(0, answer.score / MAX_SCORE)),
+			citedMessages: thread.map((message) => citedMessage(message)),
+			payload: {
+				title: firstCodePoints(first.text, TITLE_LENGTH),
+			},
+		});
+	}
+	return suggestions;
+}

@@ -28,6 +28,7 @@ export const ICONS = {
 	productStage: "trending_up",
 	fundingStage: "payments",
 	whyJoin: "forum",
+	chat: "forum",
 	pastBuilt: "history",
 	assetTag: "sell",
 	decline: "close",

@@ -11,6 +11,9 @@ export const DOOR_ONLINE_ALERT_KEY = "door-online";
 /** Occupancy counter silence seen by the 5-minute poll. */
 export const OCCUPANCY_ONLINE_ALERT_KEY = "occupancy-online";
 
+/** Chat bot silence or logout seen by the hourly heartbeat check. */
+export const CHAT_INGEST_ONLINE_ALERT_KEY = "chat-ingest-online";
+
 /** People whose lifecycle state disagrees with their data (nightly check). */
 export const LIFECYCLE_ALERT_KEY = "lifecycle-invariants";
 

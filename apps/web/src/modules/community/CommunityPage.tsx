@@ -1,8 +1,8 @@
 import { TableSkeleton, Tabs } from "@j-os/design-system";
 import { useSearchParams } from "@solidjs/router";
-import { createEffect, For, Show } from "solid-js";
+import { createEffect, createSignal, For, on, Show } from "solid-js";
 
-import type { Id } from "../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { Can } from "../../lib/ability.tsx";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { isTabKey } from "../../shared/tabKey.ts";
@@ -15,11 +15,13 @@ import {
 	COMMUNITY_TABS,
 	type CommunityTabKey,
 } from "./communityTabs.ts";
+import { useChatSuggestions } from "./data/communityData.tsx";
 import { InsightsTab } from "./insights/InsightsTab.tsx";
 import { MemberCommunity } from "./MemberCommunity.tsx";
 import { MyProfile } from "./MyProfile.tsx";
 import { rosterOf, useReadyRosters, useRosters } from "./rosterOf.ts";
 import { ApplicationsTab } from "./tabs/ApplicationsTab.tsx";
+import { ChatTab, type ChatSelection } from "./tabs/ChatTab.tsx";
 import { GuestsTab } from "./tabs/GuestsTab.tsx";
 import { MembersTab } from "./tabs/MembersTab.tsx";
 import type { PersonSelection } from "./tabs/TabProps.ts";
@@ -124,6 +126,8 @@ function CommunityTabBar() {
 
 function CommunityPanels(props: {
 	selection: PersonSelection;
+	chatSelection: ChatSelection;
+	suggestions: () => Doc<"chatSuggestions">[] | undefined;
 	activeTab: () => CommunityTabKey;
 	isAwaitingLinkedTab: () => boolean;
 }) {
@@ -147,6 +151,12 @@ function CommunityPanels(props: {
 					active={props.activeTab() === "guests"}
 				/>
 			</Tabs.Content>
+			<Tabs.Content value="chat" class={styles.panel}>
+				<ChatTab
+					suggestions={props.suggestions}
+					selection={props.chatSelection}
+				/>
+			</Tabs.Content>
 			<Tabs.Content value="insights" class={styles.panel}>
 				<InsightsTab />
 			</Tabs.Content>
@@ -160,8 +170,8 @@ function CommunityPanels(props: {
 }
 
 /**
- * The board triage console: Applications / Members / Guests, and the sheet,
- * plus the board member's own My profile tab.
+ * The board triage console: Applications / Members / Guests / From the chat,
+ * and the sheet, plus the board member's own My profile tab.
  *
  * Split out from {@link CommunityPage} so the roster subscriptions below are
  * only ever read by someone allowed to have them — this component is the `Can`
@@ -210,6 +220,37 @@ function CommunityConsole() {
 		active: () => !awaitingLinkedTab(),
 	});
 
+	// On demand, like the rosters (a plain visit to Members never pays for the
+	// chat rows). The latch only turns on: ChatTab stays mounted once opened,
+	// and a deep link to a suggestion needs the rows before the tab is active.
+	const [isChatWanted, setChatWanted] = createSignal(false);
+	createEffect(() => {
+		if (activeTab() === "chat" || typeof params.suggestion === "string")
+			setChatWanted(true);
+	});
+	const suggestions = useChatSuggestions(isChatWanted);
+	// The chat tab's own selection: `?suggestion=` is its URL, and the tab
+	// switch below closes it with the person's.
+	const chatSelection = createEntitySelection<Doc<"chatSuggestions">>({
+		rows: suggestions.data,
+		param: "suggestion",
+		active: () => activeTab() === "chat",
+		onNeedTab: () => {
+			setParams({ tab: "chat", person: undefined }, { replace: true });
+		},
+	});
+	// A palette jump changes `?tab=` without going through `urlParam.set`,
+	// so the sheet would otherwise float over the tab that took its place.
+	createEffect(
+		on(
+			() => activeTab() === "chat",
+			(isChat) => {
+				if (!isChat) chatSelection.close(false);
+			},
+			{ defer: true }
+		)
+	);
+
 	return (
 		<Tabs.Root
 			class={styles.console}
@@ -229,7 +270,12 @@ function CommunityConsole() {
 					// the Guests table. Not popped: the tab write below is the
 					// navigation, and a `navigate(-1)` would race it.
 					selection.close(false);
-					setParams({ tab: value, person: undefined });
+					chatSelection.close(false);
+					setParams({
+						tab: value,
+						person: undefined,
+						suggestion: undefined,
+					});
 				},
 				fallback: "applications",
 				keys: COMMUNITY_TAB_KEYS,
@@ -238,6 +284,8 @@ function CommunityConsole() {
 			<CommunityTabBar />
 			<CommunityPanels
 				selection={selection}
+				chatSelection={chatSelection}
+				suggestions={suggestions.data}
 				activeTab={activeTab}
 				isAwaitingLinkedTab={awaitingLinkedTab}
 			/>

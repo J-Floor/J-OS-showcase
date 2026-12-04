@@ -1,0 +1,93 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { postJson } from "./post.ts";
+
+const OK = 200;
+const BAD_REQUEST = 400;
+const UNAVAILABLE = 503;
+const TOO_MANY_REQUESTS = 429;
+
+function reply(status: number): Response {
+	return new Response("secret chat body", { status });
+}
+
+describe("postJson", () => {
+	it("sends the bearer secret and the JSON body", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(OK)));
+		await postJson("https://x.example.com/a", "s3", { a: 1 }, { fetcher });
+		expect(fetcher).toHaveBeenCalledWith("https://x.example.com/a", {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				authorization: "Bearer s3",
+			},
+			body: '{"a":1}',
+			signal: expect.any(AbortSignal) as AbortSignal,
+		});
+	});
+	it("retries a 503 with backoff then succeeds", async () => {
+		const fetcher = vi
+			.fn()
+			.mockResolvedValueOnce(reply(UNAVAILABLE))
+			.mockRejectedValueOnce(new Error("down"))
+			.mockResolvedValueOnce(reply(OK));
+		const sleep = vi.fn(() => Promise.resolve());
+		await postJson("https://x.example.com/a", "s", {}, { fetcher, sleep });
+		expect(fetcher).toHaveBeenCalledTimes(3);
+		expect(sleep.mock.calls).toEqual([[2000], [8000]]);
+	});
+	it("retries a 429", async () => {
+		const fetcher = vi
+			.fn()
+			.mockResolvedValueOnce(reply(TOO_MANY_REQUESTS))
+			.mockResolvedValueOnce(reply(OK));
+		const sleep = vi.fn(() => Promise.resolve());
+		await postJson("https://x.example.com/a", "s", {}, { fetcher, sleep });
+		expect(fetcher).toHaveBeenCalledTimes(2);
+	});
+	it("retries a timed-out attempt as a network error", async () => {
+		const fetcher = vi
+			.fn()
+			.mockRejectedValueOnce(
+				new DOMException("The operation timed out.", "TimeoutError")
+			)
+			.mockResolvedValueOnce(reply(OK));
+		const sleep = vi.fn(() => Promise.resolve());
+		await postJson("https://x.example.com/a", "s", {}, { fetcher, sleep });
+		expect(fetcher).toHaveBeenCalledTimes(2);
+	});
+	it("makes 4 attempts by default", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(UNAVAILABLE)));
+		const sleep = vi.fn(() => Promise.resolve());
+		await expect(
+			postJson("https://x.example.com/a", "s", {}, { fetcher, sleep })
+		).rejects.toThrow("after 4 attempts");
+		expect(sleep.mock.calls).toEqual([[2000], [8000], [32_000]]);
+	});
+	it("throws on a 400 without retrying", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(BAD_REQUEST)));
+		const sleep = vi.fn(() => Promise.resolve());
+		await expect(
+			postJson("https://x.example.com/a", "s", {}, { fetcher, sleep })
+		).rejects.toThrow("status 400");
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		expect(sleep).not.toHaveBeenCalled();
+	});
+	it("gives up after the attempts with the status only", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(UNAVAILABLE)));
+		const sleep = vi.fn(() => Promise.resolve());
+		const error = await postJson(
+			"https://x.example.com/a",
+			"s",
+			{},
+			{ fetcher, sleep, attempts: 3 }
+		).catch((caught: unknown) => caught as Error);
+		if (!(error instanceof Error)) throw new Error("expected an error");
+		expect(error.message).toBe(
+			"POST failed with status 503 after 3 attempts"
+		);
+		expect(error.message).not.toContain("secret chat body");
+		expect(fetcher).toHaveBeenCalledTimes(3);
+		expect(sleep.mock.calls).toEqual([[2000], [8000]]);
+	});
+});

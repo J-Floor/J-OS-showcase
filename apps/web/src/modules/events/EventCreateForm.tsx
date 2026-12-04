@@ -18,13 +18,17 @@ import {
 	type SettledAction,
 } from "../../shared/actions/shortcuts.ts";
 import { createActionError } from "../../shared/createActionError.ts";
+import {
+	DEFAULT_START_TIME,
+	END_OF_DAY_TIME,
+	END_TIME_LABEL,
+	MISSING_FIELDS_REASON,
+	START_AFTER_END_REASON,
+	START_TIME_LABEL,
+} from "../../shared/eventTimes.ts";
 import { InlineError } from "../../shared/InlineError.tsx";
 
 import styles from "./EventSheet.module.scss";
-import { END_OF_DAY_TIME, END_TIME_LABEL, START_TIME_LABEL } from "./fields.ts";
-
-const DEFAULT_START_TIME = "00:01";
-const MISSING_FIELDS_REASON = "Add a name and both dates first";
 
 /**
  * Composes the create form's date + time fields into Zurich-zoned instants,
@@ -124,7 +128,7 @@ export function createEventCreateForm(options: { onCreated: () => void }) {
 			const range = composedRange();
 			if (range === null) return MISSING_FIELDS_REASON;
 			return range.start.utc > range.end.utc
-				? "The start must be on or before the end."
+				? START_AFTER_END_REASON
 				: MISSING_FIELDS_REASON;
 		},
 	};

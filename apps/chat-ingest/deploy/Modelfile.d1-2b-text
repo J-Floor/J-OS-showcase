@@ -1,0 +1,6 @@
+# Text-only build of Liquid AI d1-2B. The extractor sends text only, so the
+# vision projector is not needed (it only costs memory). Create with:
+#   ollama create d1-2b-text -f Modelfile.d1-2b-text
+FROM hf.co/LiquidAI/d1-2B-GGUF:Q4_K_M
+# The model card's default batch size (8192) does not fit on the small server.
+PARAMETER num_batch 4096

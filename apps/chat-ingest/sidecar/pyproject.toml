@@ -1,0 +1,8 @@
+[project]
+name = "chat-ingest-sidecar"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["gliner2[local]==2.2.0", "dateparser==1.5.1"]
+
+[dependency-groups]
+dev = ["pytest>=8"]

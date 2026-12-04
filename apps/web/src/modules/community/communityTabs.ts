@@ -13,17 +13,31 @@ export const ROSTER_TABS = [
 	{ tab: "guests", label: "Guests", icon: ICONS.guestApplication },
 ] as const;
 
+/** "From the chat": the suggestions the chat bot found. Not a person roster,
+ *  but a destination of its own, so the command palette lists it too. */
+const CHAT_TAB = {
+	tab: "chat",
+	label: "From the chat",
+	icon: ICONS.chat,
+} as const;
+
+/** The tabs the command palette lists: the rosters, then the chat. */
+export const PALETTE_TABS = [...ROSTER_TABS, CHAT_TAB] as const;
+
 /**
  * The board console's tabs: each one's `?tab=` key and label.
  *
  * Insights after the rosters: they are what the board opens this page to do,
  * and a dashboard in front of them would put a read-only tab between them and
- * the work. It is also the only tab with no sheet, which is why it is not
- * handed the person `selection`. My profile sits after it: the board's own
- * row, not part of the triage work, and likewise sheetless.
+ * the work. From the chat follows the rosters: it is review work too, of
+ * suggestions the chat bot found. Insights is also the only tab with no
+ * sheet, which is why it is not handed the person `selection`. My profile
+ * sits after it: the board's own row, not part of the triage work, and
+ * likewise sheetless.
  */
 export const COMMUNITY_TABS = [
 	...ROSTER_TABS,
+	CHAT_TAB,
 	{ tab: "insights", label: "Insights" },
 	{ tab: "profile", label: "My profile" },
 ] as const;

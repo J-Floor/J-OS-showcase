@@ -1,0 +1,18 @@
+[Unit]
+Description=J floor chat extraction (nightly run)
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=chat-ingest
+WorkingDirectory=/srv/jfloor/apps/chat-ingest
+EnvironmentFile=/etc/chat-ingest/env
+ExecStart=/home/chat-ingest/.bun/bin/bun src/extract/main.ts
+Nice=10
+TimeoutStartSec=2h
+NoNewPrivileges=yes
+ProtectSystem=strict
+# The cache path holds the uv and model caches; the state path holds the database and the Python environment.
+ReadWritePaths=/var/lib/chat-ingest -/home/chat-ingest/.cache
+PrivateTmp=yes

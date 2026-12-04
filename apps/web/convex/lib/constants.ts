@@ -9,6 +9,10 @@ export const DAY_MS = 86_400_000;
 
 export const DAYS_PER_WEEK = 7;
 
+export const THIRTY_DAYS = 2_592_000_000;
+
+export const SIXTY_DAYS = 5_184_000_000;
+
 export const NINETY_DAYS = 7_776_000_000;
 
 export const SIXTY_TWO_DAYS = 5_356_800_000;

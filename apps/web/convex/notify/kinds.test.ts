@@ -463,6 +463,7 @@ function byDelivery(delivery: string): string[] {
 describe("delivery", () => {
 	it("delivers exactly the agreed kinds by digest and as urgent", () => {
 		expect(byDelivery("digest")).toEqual([
+			"chatSuggestionsReady",
 			"newApplication",
 			"perkAdded",
 			"perkExpiringSoon",
@@ -470,7 +471,11 @@ describe("delivery", () => {
 			"projectAssigned",
 			"taskAssigned",
 		]);
-		expect(byDelivery("urgent")).toEqual(["doorAlert", "occupancyAlert"]);
+		expect(byDelivery("urgent")).toEqual([
+			"chatIngestAlert",
+			"doorAlert",
+			"occupancyAlert",
+		]);
 		expect(sorted(DIGEST_KINDS)).toEqual(byDelivery("digest"));
 	});
 });

@@ -90,6 +90,28 @@ describe("crons", () => {
 		expect(job.name).toBe(getFunctionName(internal.appViews[jobName]));
 	});
 
+	it("registers the expired chat suggestion purge at 02:40 UTC", () => {
+		const job = crons.crons["purge expired chat suggestions"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "daily",
+			hourUTC: 2,
+			minuteUTC: 40,
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.chatIngest.purgeExpired)
+		);
+	});
+
+	it("registers the chat bot heartbeat check at minute 20 every hour", () => {
+		const job = crons.crons["check the chat bot heartbeat"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({ type: "hourly", minuteUTC: 20 });
+		expect(job.name).toBe(
+			getFunctionName(internal.chatIngest.checkHeartbeat)
+		);
+	});
+
 	it("rechecks link verdicts on Mondays at 02:15 UTC", () => {
 		const job = crons.crons["recheck link verdicts"];
 		expect(job).toBeDefined();
@@ -106,7 +128,7 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(17);
+		expect(Object.keys(crons.crons)).toHaveLength(19);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {

@@ -4,6 +4,9 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth.ts";
+import { CHAT_PATHS } from "./lib/chat/constants.ts";
+import { handleChatPost } from "./lib/chat/http.ts";
+import { parseBatch, parseHeartbeat } from "./lib/chat/suggestion.ts";
 import { PRESENCE_PATH, presenceHttpResponse } from "./lib/doorPresence.ts";
 import {
 	HTTP_OK,
@@ -81,6 +84,52 @@ http.route({
 });
 
 type HttpContext = Parameters<Parameters<typeof httpAction>[0]>[0];
+
+/**
+ * A chat bot route. Unauthenticated as a user on purpose: the chat bot is not
+ * a person. It must carry the shared secret; with no secret configured it
+ * answers 404.
+ */
+function chatRoute<T>(
+	route: keyof typeof CHAT_PATHS,
+	parse: (value: unknown) => T | null,
+	apply: (context: HttpContext, value: T) => Promise<unknown>
+) {
+	http.route({
+		path: CHAT_PATHS[route],
+		method: "POST",
+		handler: httpAction(async (context, request) =>
+			handleChatPost(request, {
+				secret: process.env.CHAT_INGEST_SECRET,
+				limit: () =>
+					rateLimiter
+						.limit(context, "chatIngest")
+						.then(({ ok }) => ok),
+				parse,
+				apply: (value) => apply(context, value),
+			})
+		),
+	});
+}
+
+chatRoute("suggestions", parseBatch, async (context, batch) => {
+	// The count only: a skipped suggestion may quote the chat text.
+	if (batch.skipped > 0)
+		// eslint-disable-next-line no-console -- the operator reads skipped suggestions in the Convex logs
+		console.warn(
+			`[chat-ingest] skipped ${String(batch.skipped)} invalid suggestion(s)`
+		);
+	await context.runMutation(internal.chatIngest.upsertSuggestions, {
+		suggestions: batch.suggestions,
+		now: Date.now(),
+	});
+});
+chatRoute("heartbeat", parseHeartbeat, (context, heartbeat) =>
+	context.runMutation(internal.chatIngest.recordHeartbeat, {
+		heartbeat,
+		now: Date.now(),
+	})
+);
 
 /** The TV rate limiters, bound to one request's Convex context. */
 function limiter(context: HttpContext) {

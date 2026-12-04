@@ -2,7 +2,7 @@ import type { CommandPaletteItem } from "@j-os/design-system";
 import { createEffect, createSignal, For, type JSX } from "solid-js";
 
 import { useAbility, useCan } from "../../lib/ability.tsx";
-import { ROSTER_TABS } from "../../modules/community/communityTabs.ts";
+import { PALETTE_TABS } from "../../modules/community/communityTabs.ts";
 import { communityModule } from "../../modules/community/index.ts";
 import { inventoryModule } from "../../modules/inventory/index.ts";
 import { INVENTORY_TABS } from "../../modules/inventory/inventoryTabs.ts";
@@ -44,12 +44,12 @@ export function pageItems(
 		}));
 }
 
-/** The community rosters and the inventory tabs, as palette destinations. */
+/** The community rosters, the chat tab and the inventory tabs, as palette destinations. */
 export function tabItems(
 	navigate: (path: string) => void
 ): CommandPaletteItem[] {
 	const can = useCan();
-	const community = ROSTER_TABS.map((entry) => ({
+	const community = PALETTE_TABS.map((entry) => ({
 		value: `tab:${entry.tab}`,
 		label: entry.label,
 		group: "Community",

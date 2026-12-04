@@ -1,0 +1,563 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+
+import { api, internal } from "./_generated/api";
+import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
+import schema from "./schema.ts";
+
+const modules = import.meta.glob("./**/*.*s");
+
+const BOARD_EMAIL = "boss@example.com";
+const MEMBER_EMAIL = "m@example.com";
+const NOW = Date.now();
+const DAY = 24 * 60 * 60 * 1000;
+
+const cited = [
+	{
+		messageId: "msg-a",
+		sentAt: NOW - 1000,
+		senderName: "Ada Example",
+		text: "Demo night Thursday 18:30 at J floor",
+	},
+];
+
+function eventSuggestion(
+	key: string,
+	eventKind: "new" | "change" | "cancel" = "new"
+) {
+	return {
+		kind: "event" as const,
+		sourceKey: `event:${key}`,
+		confidence: 0.9,
+		citedMessages: cited,
+		payload: {
+			name: "Demo night",
+			date: "2026-12-03",
+			startTime: "18:30",
+			endTime: "20:30",
+			eventKind,
+			dateAgreed: true,
+			timeGuessed: false,
+			atJfloorScore: 0.9,
+		},
+	};
+}
+
+const congrats = {
+	kind: "congrats" as const,
+	sourceKey: "congrats:msg-b",
+	confidence: 0.8,
+	citedMessages: cited,
+	payload: {
+		founderName: "Ada Example",
+		quote: "We closed our first round",
+		ask: "intro to investors",
+		milestoneType: "funding",
+	},
+};
+
+const opinion = {
+	kind: "opinion" as const,
+	sourceKey: "opinion:msg-c",
+	confidence: 0.7,
+	citedMessages: cited,
+	payload: { title: "Tabs beat spaces" },
+};
+
+async function seed(
+	suggestions: (
+		| ReturnType<typeof eventSuggestion>
+		| typeof congrats
+		| typeof opinion
+	)[]
+) {
+	const backend = convexTest(schema, modules);
+	const boardId = await backend.run((context) =>
+		context.db.insert("people", {
+			email: BOARD_EMAIL,
+			firstName: "Boss",
+			lastName: "",
+			tier: "board",
+			stage: "active",
+			stageSince: Date.now(),
+		})
+	);
+	await backend.run((context) =>
+		context.db.insert("people", {
+			email: MEMBER_EMAIL,
+			firstName: "M",
+			lastName: "",
+			tier: "member",
+			stage: "active",
+			stageSince: Date.now(),
+		})
+	);
+	await backend.mutation(internal.chatIngest.upsertSuggestions, {
+		suggestions,
+		now: NOW,
+	});
+	const rows = await backend.run((context) =>
+		context.db.query("chatSuggestions").collect()
+	);
+	function byKind(kind: string) {
+		const row = rows.find((candidate) => candidate.kind === kind);
+		if (!row) throw new Error(`no ${kind} row seeded`);
+		return row._id;
+	}
+	return {
+		backend,
+		boardId,
+		byKind,
+		asBoard: backend.withIdentity({ email: BOARD_EMAIL }),
+		asMember: backend.withIdentity({ email: MEMBER_EMAIL }),
+	};
+}
+
+const startsAt = NOW + 3 * DAY;
+const endsAt = startsAt + 2 * 60 * 60 * 1000;
+const times = {
+	startsAtLocal: zonedLocalFromEpoch(startsAt, SITE_TIMEZONE),
+	endsAtLocal: zonedLocalFromEpoch(endsAt, SITE_TIMEZONE),
+};
+
+describe("list", () => {
+	it("refuses a member and gives a board member the pending rows", async () => {
+		const { asBoard, asMember } = await seed([
+			eventSuggestion("a"),
+			congrats,
+		]);
+		await expect(
+			asMember.query(api.chatSuggestions.list, {})
+		).rejects.toThrow("Forbidden");
+		const rows = await asBoard.query(api.chatSuggestions.list, {
+			status: "pending",
+		});
+		expect(rows).toHaveLength(2);
+		const pendingEvents = await asBoard.query(
+			api.chatSuggestions.listPendingEvents,
+			{}
+		);
+		expect(pendingEvents.map((row) => row.kind)).toEqual(["event"]);
+	});
+});
+
+describe("list order", () => {
+	it("returns the newest first-seen suggestion first", async () => {
+		const { backend, asBoard } = await seed([congrats, opinion]);
+		const rows = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		await backend.run(async (context) => {
+			for (const row of rows)
+				await context.db.patch(row._id, {
+					firstSeenAt: row.kind === "opinion" ? NOW + 10 : NOW,
+				});
+		});
+		const listed = await asBoard.query(api.chatSuggestions.list, {
+			status: "pending",
+		});
+		expect(listed.map((row) => row.kind)).toEqual(["opinion", "congrats"]);
+	});
+});
+
+describe("approveEvent", () => {
+	it("creates the edited event, marks the suggestion approved and schedules reminders", async () => {
+		const { backend, boardId, byKind, asBoard } = await seed([
+			eventSuggestion("a"),
+		]);
+		const id = byKind("event");
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Edited demo night",
+				...times,
+			}
+		);
+		const created = await backend.run((context) => context.db.get(eventId));
+		expect(created).toMatchObject({
+			name: "Edited demo night",
+			...times,
+			createdBy: boardId,
+		});
+		expect(created?.showOnTv).toBeUndefined();
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row).toMatchObject({
+			status: "approved",
+			decidedBy: boardId,
+			eventId,
+			citedMessages: [],
+		});
+		expect(row?.decidedAt).toBeTypeOf("number");
+		const jobs = await backend.run((context) =>
+			context.db.system.query("_scheduled_functions").collect()
+		);
+		const reminders = jobs.filter((job) =>
+			job.name.startsWith("notify/eventReminders:")
+		);
+		expect(
+			reminders
+				.map((job) => job.name)
+				.toSorted((first, second) => first.localeCompare(second))
+		).toEqual([
+			"notify/eventReminders:endingSoon",
+			"notify/eventReminders:startingSoon",
+		]);
+		const starting = reminders.find((job) =>
+			job.name.endsWith("startingSoon")
+		);
+		const ending = reminders.find((job) => job.name.endsWith("endingSoon"));
+		expect(starting?.args).toEqual([{ eventId, startsAt }]);
+		expect(ending?.args).toEqual([{ eventId, endsAt }]);
+	});
+
+	it("refuses a congrats suggestion", async () => {
+		const { byKind, asBoard } = await seed([congrats]);
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approveEvent, {
+				id: byKind("congrats"),
+				name: "x",
+				...times,
+			})
+		).rejects.toThrow(/SuggestionWrongKind/);
+	});
+
+	it("refuses an empty start or end and leaves the suggestion pending", async () => {
+		const { backend, byKind, asBoard } = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		for (const missing of [{ startsAtLocal: "" }, { endsAtLocal: " " }])
+			await expect(
+				asBoard.mutation(api.chatSuggestions.approveEvent, {
+					id,
+					name: "x",
+					...times,
+					...missing,
+				})
+			).rejects.toThrow(/SuggestionTimesMissing/);
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row?.status).toBe("pending");
+	});
+
+	it("refuses a suggestion that is already decided", async () => {
+		const { byKind, asBoard } = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		await asBoard.mutation(api.chatSuggestions.reject, { id });
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approveEvent, {
+				id,
+				name: "x",
+				...times,
+			})
+		).rejects.toThrow(/SuggestionAlreadyDecided/);
+	});
+});
+
+describe("approve", () => {
+	it("drops an ask the board removed", async () => {
+		const { backend, byKind, asBoard } = await seed([congrats]);
+		const id = byKind("congrats");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: { founderName: "Ada E.", quote: "q" },
+		});
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row?.payload).toEqual({
+			kind: "congrats",
+			congrats: {
+				milestoneType: "funding",
+				founderName: "Ada E.",
+				quote: "q",
+			},
+		});
+	});
+
+	it("refuses an over-long quote or ask", async () => {
+		const { byKind, asBoard } = await seed([congrats]);
+		const id = byKind("congrats");
+		const long = "x".repeat(1001);
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				congrats: { founderName: "A", quote: long },
+			})
+		).rejects.toThrow(/FieldTooLong/);
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				congrats: { founderName: "A", quote: "q", ask: long },
+			})
+		).rejects.toThrow(/FieldTooLong/);
+	});
+
+	it("drops an empty ask", async () => {
+		const { backend, byKind, asBoard } = await seed([congrats]);
+		const id = byKind("congrats");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: { founderName: "Ada E.", quote: "q", ask: "" },
+		});
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row?.payload).not.toHaveProperty("congrats.ask");
+		expect(row?.status).toBe("approved");
+	});
+
+	it("stores the edited congrats and keeps the cited messages", async () => {
+		const { backend, boardId, byKind, asBoard } = await seed([congrats]);
+		const id = byKind("congrats");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: {
+				founderName: "Ada E.",
+				quote: "We closed round one",
+				ask: "a warm intro",
+			},
+		});
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row).toMatchObject({
+			status: "approved",
+			decidedBy: boardId,
+			citedMessages: cited,
+			payload: {
+				kind: "congrats",
+				congrats: {
+					founderName: "Ada E.",
+					quote: "We closed round one",
+					ask: "a warm intro",
+					milestoneType: "funding",
+				},
+			},
+		});
+	});
+
+	it("stores the edited opinion title", async () => {
+		const { backend, byKind, asBoard } = await seed([opinion]);
+		const id = byKind("opinion");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: { title: "Spaces beat tabs" },
+		});
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row).toMatchObject({
+			status: "approved",
+			payload: {
+				kind: "opinion",
+				opinion: { title: "Spaces beat tabs" },
+			},
+		});
+	});
+});
+
+describe("reject and markDone", () => {
+	it("reject sets the status and decidedAt", async () => {
+		const { backend, boardId, byKind, asBoard } = await seed([opinion]);
+		const id = byKind("opinion");
+		await asBoard.mutation(api.chatSuggestions.reject, { id });
+		const row = await backend.run((context) => context.db.get(id));
+		expect(row?.status).toBe("rejected");
+		expect(row?.decidedBy).toBe(boardId);
+		expect(row?.decidedAt).toBeTypeOf("number");
+	});
+
+	it("markDone accepts a change or cancel event suggestion only", async () => {
+		const { backend, asBoard } = await seed([
+			eventSuggestion("new", "new"),
+			eventSuggestion("change", "change"),
+			eventSuggestion("cancel", "cancel"),
+			opinion,
+		]);
+		const rows = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		function idOf(sourceKey: string) {
+			const row = rows.find(
+				(candidate) => candidate.sourceKey === sourceKey
+			);
+			if (!row) throw new Error(`missing ${sourceKey}`);
+			return row._id;
+		}
+		for (const key of ["event:new", "opinion:msg-c"])
+			await expect(
+				asBoard.mutation(api.chatSuggestions.markDone, {
+					id: idOf(key),
+				})
+			).rejects.toThrow(/SuggestionWrongKind/);
+		for (const key of ["event:change", "event:cancel"]) {
+			await asBoard.mutation(api.chatSuggestions.markDone, {
+				id: idOf(key),
+			});
+			const row = await backend.run((context) =>
+				context.db.get(idOf(key))
+			);
+			expect(row?.status).toBe("done");
+		}
+	});
+});
+
+describe("remove", () => {
+	it("refuses an approved event suggestion", async () => {
+		const { byKind, asBoard } = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		await asBoard.mutation(api.chatSuggestions.approveEvent, {
+			id,
+			name: "x",
+			...times,
+		});
+		await expect(
+			asBoard.mutation(api.chatSuggestions.remove, { id })
+		).rejects.toThrow(/SuggestionWrongKind/);
+	});
+
+	it("deletes an approved congrats or opinion and refuses a pending one", async () => {
+		const { backend, byKind, asBoard } = await seed([congrats, opinion]);
+		const congratsId = byKind("congrats");
+		const opinionId = byKind("opinion");
+		await expect(
+			asBoard.mutation(api.chatSuggestions.remove, { id: congratsId })
+		).rejects.toThrow(/SuggestionWrongKind/);
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id: congratsId,
+			congrats: { founderName: "Ada Example", quote: "q" },
+		});
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id: opinionId,
+			opinion: { title: "Tabs beat spaces" },
+		});
+		await asBoard.mutation(api.chatSuggestions.remove, { id: congratsId });
+		await asBoard.mutation(api.chatSuggestions.remove, { id: opinionId });
+		const rows = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		expect(rows).toHaveLength(0);
+	});
+});
+
+async function approved() {
+	const seeded = await seed([eventSuggestion("a")]);
+	const eventId = await seeded.asBoard.mutation(
+		api.chatSuggestions.approveEvent,
+		{ id: seeded.byKind("event"), name: "Demo night", ...times }
+	);
+	return { ...seeded, eventId };
+}
+
+function byKey(
+	backend: Awaited<ReturnType<typeof seed>>["backend"],
+	sourceKey: string
+) {
+	return backend.run((context) =>
+		context.db
+			.query("chatSuggestions")
+			.withIndex("by_sourceKey", (range) =>
+				range.eq("sourceKey", sourceKey)
+			)
+			.first()
+	);
+}
+
+describe("follow-ups of an approved event", () => {
+	const later = {
+		messageId: "msg-z",
+		sentAt: NOW + 2000,
+		senderName: "Ada Example",
+		text: "Demo night moves to 19:00",
+	};
+	// The newest message comes first, so the key must follow send time, not order.
+	function followUp(eventKind: "new" | "change" | "cancel", name: string) {
+		const base = eventSuggestion("a", eventKind);
+		return {
+			...base,
+			citedMessages: [later, ...cited],
+			payload: { ...base.payload, name },
+		};
+	}
+
+	function post(
+		backend: Awaited<ReturnType<typeof seed>>["backend"],
+		suggestion: ReturnType<typeof followUp>
+	) {
+		return backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [suggestion],
+			now: NOW + 1,
+		});
+	}
+
+	it("adds a change as a new pending row keyed by its newest message and pointing at the event", async () => {
+		const { backend, eventId } = await approved();
+		expect(await post(backend, followUp("change", "Moved"))).toEqual({
+			inserted: 1,
+			updated: 0,
+		});
+		const row = await byKey(backend, "event:a#msg-z");
+		expect(row).toMatchObject({
+			status: "pending",
+			payload: {
+				kind: "event",
+				event: {
+					name: "Moved",
+					eventKind: "change",
+					matchedEventId: eventId,
+				},
+			},
+		});
+		const original = await byKey(backend, "event:a");
+		expect(original?.status).toBe("approved");
+	});
+
+	it("updates the same follow-up on a re-post instead of adding another", async () => {
+		const { backend } = await approved();
+		await post(backend, followUp("cancel", "Called off"));
+		expect(
+			await post(backend, followUp("cancel", "Called off v2"))
+		).toEqual({ inserted: 0, updated: 1 });
+		const rows = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		expect(rows).toHaveLength(2);
+		const row = await byKey(backend, "event:a#msg-z");
+		expect(row?.payload).toMatchObject({
+			event: { name: "Called off v2" },
+		});
+	});
+
+	it("leaves a handled follow-up alone on a re-post", async () => {
+		const { backend, asBoard } = await approved();
+		await post(backend, followUp("change", "Moved"));
+		const row = await byKey(backend, "event:a#msg-z");
+		if (!row) throw new Error("no follow-up");
+		await asBoard.mutation(api.chatSuggestions.markDone, { id: row._id });
+		expect(await post(backend, followUp("change", "Moved again"))).toEqual({
+			inserted: 0,
+			updated: 0,
+		});
+		const after = await byKey(backend, "event:a#msg-z");
+		expect(after?.status).toBe("done");
+	});
+
+	it("keys a tie in send time by message id, whatever the order", async () => {
+		const { backend } = await approved();
+		const tied = { ...later, messageId: "msg-y", sentAt: later.sentAt };
+		const base = followUp("change", "Moved");
+		await post(backend, { ...base, citedMessages: [tied, later] });
+		expect(
+			await post(backend, { ...base, citedMessages: [later, tied] })
+		).toEqual({ inserted: 0, updated: 1 });
+		expect(await byKey(backend, "event:a#msg-z")).not.toBeNull();
+	});
+
+	it("drops a new re-announcement of the approved event", async () => {
+		const { backend } = await approved();
+		expect(await post(backend, followUp("new", "Demo night"))).toEqual({
+			inserted: 0,
+			updated: 0,
+		});
+	});
+
+	it("leaves out the link when the approved event is gone", async () => {
+		const { backend, eventId } = await approved();
+		await backend.run((context) => context.db.delete(eventId));
+		await post(backend, followUp("change", "Moved"));
+		const row = await byKey(backend, "event:a#msg-z");
+		expect(row?.status).toBe("pending");
+		expect(row?.payload).not.toHaveProperty("event.matchedEventId");
+	});
+});

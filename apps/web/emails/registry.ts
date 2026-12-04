@@ -136,6 +136,11 @@ export const TEMPLATES: Entry[] = [
 		fields: ["headline", "detail", "insightsUrl", "manageUrl", "logoUrl"],
 	},
 	{
+		name: "boardChatIngestAlert",
+		file: "templates/boardChatIngestAlert.tsx",
+		fields: ["headline", "detail", "chatUrl", "manageUrl", "logoUrl"],
+	},
+	{
 		name: "boardLifecycleAlert",
 		file: "templates/boardLifecycleAlert.tsx",
 		fields: ["headline", "rows", "communityUrl", "manageUrl", "logoUrl"],

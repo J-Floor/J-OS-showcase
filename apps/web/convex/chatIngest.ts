@@ -1,0 +1,331 @@
+import { v } from "convex/values";
+
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import {
+	CHAT_QUIET_MS,
+	DECIDED_RETENTION_MS,
+	HEARTBEAT_SILENCE_MS,
+	PENDING_RETENTION_MS,
+	PURGE_BATCH,
+} from "./lib/chat/constants.ts";
+import {
+	chatHeartbeat,
+	chatSuggestionInput,
+	type ChatSuggestionInput,
+	type StoredPayload,
+	type SuggestionCounts,
+	toStoredEvent,
+} from "./lib/chat/suggestion.ts";
+import {
+	internalAction,
+	internalMutation,
+	internalQuery,
+} from "./lib/functions.ts";
+import { alertOnChange } from "./notify/alertOnChange.ts";
+import { notify } from "./notify/notify.ts";
+import { CHAT_INGEST_ONLINE_ALERT_KEY } from "./opsAlerts.ts";
+
+function storedPayloadFor(
+	input: ChatSuggestionInput,
+	matchedEventId: Id<"events"> | undefined
+): StoredPayload {
+	if (input.kind === "congrats")
+		return { kind: "congrats", congrats: input.payload };
+	if (input.kind === "opinion")
+		return { kind: "opinion", opinion: input.payload };
+	const event = toStoredEvent(input.payload);
+	return {
+		kind: "event",
+		event: matchedEventId ? { ...event, matchedEventId } : event,
+	};
+}
+
+function bySourceKey(context: MutationCtx, sourceKey: string) {
+	return context.db
+		.query("chatSuggestions")
+		.withIndex("by_sourceKey", (range) => range.eq("sourceKey", sourceKey))
+		.first();
+}
+
+type Cited = ChatSuggestionInput["citedMessages"][number];
+
+function isNewer(message: Cited, than: Cited | undefined): boolean {
+	if (!than) return true;
+	// Send times are whole seconds, so ties happen: break them by id, so a
+	// re-post in another order derives the same key.
+	return message.sentAt === than.sentAt
+		? message.messageId > than.messageId
+		: message.sentAt > than.sentAt;
+}
+
+/** The id of the newest cited message, by send time. */
+function newestMessageId(cited: Cited[]): string | undefined {
+	let newest: Cited | undefined;
+	for (const message of cited) if (isNewer(message, newest)) newest = message;
+	return newest?.messageId;
+}
+
+type Target = {
+	sourceKey: string;
+	existing: Doc<"chatSuggestions"> | null;
+	matchedEventId?: Id<"events">;
+};
+
+/**
+ * The row a batch item updates or creates, or null when it is dropped. A
+ * decided suggestion is never touched again. A change or cancellation of an
+ * event the board already approved becomes a follow-up row of its own, keyed
+ * by the newest message it cites, so a re-post updates that row. It points at
+ * the approved event while that event exists.
+ */
+async function targetFor(
+	context: MutationCtx,
+	input: ChatSuggestionInput
+): Promise<Target | null> {
+	const existing = await bySourceKey(context, input.sourceKey);
+	if (!existing || existing.status === "pending")
+		return { sourceKey: input.sourceKey, existing };
+	return isFollowUp(existing, input)
+		? followUpTarget(context, input, existing)
+		: null;
+}
+
+/** A change or cancellation of an event the board approved. */
+function isFollowUp(
+	existing: Doc<"chatSuggestions">,
+	input: ChatSuggestionInput
+): boolean {
+	return (
+		existing.status === "approved" &&
+		existing.kind === "event" &&
+		input.kind === "event" &&
+		input.payload.eventKind !== "new"
+	);
+}
+
+async function followUpTarget(
+	context: MutationCtx,
+	input: ChatSuggestionInput,
+	approved: Doc<"chatSuggestions">
+): Promise<Target | null> {
+	const newest = newestMessageId(input.citedMessages);
+	if (newest === undefined) return null;
+	const sourceKey = `${input.sourceKey}#${newest}`;
+	const followUp = await bySourceKey(context, sourceKey);
+	if (followUp && followUp.status !== "pending") return null;
+	const event = approved.eventId
+		? await context.db.get(approved.eventId)
+		: null;
+	return {
+		sourceKey,
+		existing: followUp,
+		...(event ? { matchedEventId: event._id } : {}),
+	};
+}
+
+/**
+ * A change merged into a pending new event is still a new event: it has to
+ * be approved first. A cancellation stays a cancellation.
+ */
+function keepNewKind(
+	payload: StoredPayload,
+	existing: Doc<"chatSuggestions"> | null
+): StoredPayload {
+	const isChangeToNew =
+		payload.kind === "event" &&
+		payload.event.eventKind === "change" &&
+		existing?.payload.kind === "event" &&
+		existing.payload.event.eventKind === "new";
+	return isChangeToNew
+		? { kind: "event", event: { ...payload.event, eventKind: "new" } }
+		: payload;
+}
+
+/** The bot's nightly batch. Upsert by source key; a decided suggestion is never touched again. */
+export const upsertSuggestions = internalMutation({
+	args: { suggestions: v.array(chatSuggestionInput), now: v.number() },
+	handler: async (context, { suggestions, now }) => {
+		let inserted = 0;
+		let updated = 0;
+		const insertedByKind: SuggestionCounts = {
+			event: 0,
+			congrats: 0,
+			opinion: 0,
+		};
+		for (const input of suggestions) {
+			const target = await targetFor(context, input);
+			if (!target) continue;
+			const fields = {
+				kind: input.kind,
+				payload: keepNewKind(
+					storedPayloadFor(input, target.matchedEventId),
+					target.existing
+				),
+				citedMessages: input.citedMessages,
+				confidence: input.confidence,
+			};
+			if (target.existing) {
+				await context.db.patch(target.existing._id, fields);
+				updated += 1;
+			} else {
+				await context.db.insert("chatSuggestions", {
+					...fields,
+					sourceKey: target.sourceKey,
+					status: "pending",
+					firstSeenAt: now,
+				});
+				inserted += 1;
+				insertedByKind[input.kind] += 1;
+			}
+		}
+		if (inserted > 0)
+			await notify(context, "chatSuggestionsReady", insertedByKind);
+		return { inserted, updated };
+	},
+});
+
+export const recordHeartbeat = internalMutation({
+	args: { heartbeat: chatHeartbeat, now: v.number() },
+	handler: async (context, { heartbeat, now }) => {
+		const existing = await context.db.query("chatIngestStatus").first();
+		if (existing)
+			await context.db.replace(existing._id, {
+				...heartbeat,
+				receivedAt: now,
+			});
+		else
+			await context.db.insert("chatIngestStatus", {
+				...heartbeat,
+				receivedAt: now,
+			});
+		return null;
+	},
+});
+
+type HeartbeatProblem = "logged-out" | "silent" | "disconnected" | "quiet";
+
+/** What is wrong with the bot, most serious first. A report that is too old
+ *  says nothing about the connection, so silence comes before it. */
+function problemOf(
+	row: Doc<"chatIngestStatus">,
+	now: number
+): HeartbeatProblem | null {
+	if (row.loggedOut) return "logged-out";
+	if (now - row.receivedAt > HEARTBEAT_SILENCE_MS) return "silent";
+	if (!row.connected) return "disconnected";
+	if (
+		row.lastMessageAt !== undefined &&
+		now - row.lastMessageAt > CHAT_QUIET_MS
+	)
+		return "quiet";
+	return null;
+}
+
+export const heartbeatState = internalQuery({
+	args: { now: v.number() },
+	handler: async (context, { now }) => {
+		const row = await context.db.query("chatIngestStatus").first();
+		// Before the bot has ever reported there is nothing to alert about.
+		return row
+			? { problem: problemOf(row, now), receivedAt: row.receivedAt }
+			: { problem: null, receivedAt: null };
+	},
+});
+
+const PROBLEM_COPY: Record<HeartbeatProblem, { title: string; body: string }> =
+	{
+		"logged-out": {
+			title: "Chat bot logged out",
+			body: "The bot's phone unlinked it. Relink it on the server (see the runbook).",
+		},
+		silent: {
+			title: "Chat bot offline",
+			body: "No report from the chat bot for over 48 hours. Check the bot's phone and the server.",
+		},
+		disconnected: {
+			title: "Chat bot disconnected",
+			body: "The bot reports it is not connected to the chat. Check the bot's phone and the server (see the runbook).",
+		},
+		quiet: {
+			title: "Chat bot hears nothing",
+			body: "The bot has seen no chat message for over 7 days. Check that it is still in the group and listening (see the runbook).",
+		},
+	};
+
+const BACK_ONLINE_COPY = {
+	title: "Chat bot back online",
+	body: "Suggestions from the chat are coming in again. Nothing to do.",
+};
+
+/** Board alert when the bot is logged out, goes silent, loses the chat or hears nothing; "resolved" when it is fine again. Same dedupe as the occupancy counter (`opsAlerts`). */
+export const checkHeartbeat = internalAction({
+	args: {},
+	handler: async (context): Promise<null> => {
+		const { problem } = await context.runQuery(
+			internal.chatIngest.heartbeatState,
+			{ now: Date.now() }
+		);
+		await alertOnChange(context, {
+			key: CHAT_INGEST_ONLINE_ALERT_KEY,
+			fingerprint: problem ?? "",
+			kind: "chatIngestAlert",
+			// "resolved" comes exactly when the fingerprint is "": no problem.
+			payloadFor: () => ({
+				...(problem === null
+					? BACK_ONLINE_COPY
+					: PROBLEM_COPY[problem]),
+				resolved: problem === null,
+				tag: CHAT_INGEST_ONLINE_ALERT_KEY,
+			}),
+		});
+		return null;
+	},
+});
+
+/** Deletes up to one batch of `status` rows older than `cutoff` (by first
+ *  sight while pending, else by decision) and returns how many. Deleting
+ *  shrinks the index range, so each `.take()` reads new rows. */
+async function purgeBatch(
+	context: MutationCtx,
+	status: Doc<"chatSuggestions">["status"],
+	cutoff: number
+): Promise<number> {
+	const rows =
+		status === "pending"
+			? await context.db
+					.query("chatSuggestions")
+					.withIndex("by_status_firstSeenAt", (range) =>
+						range.eq("status", status).lt("firstSeenAt", cutoff)
+					)
+					.take(PURGE_BATCH)
+			: await context.db
+					.query("chatSuggestions")
+					.withIndex("by_status_decidedAt", (range) =>
+						range.eq("status", status).lt("decidedAt", cutoff)
+					)
+					.take(PURGE_BATCH);
+	for (const row of rows) await context.db.delete(row._id);
+	return rows.length;
+}
+
+/** Rejected and handled suggestions are kept 30 days after the decision;
+ *  suggestions nobody decided, 60 days after the bot first sent them. */
+export const purgeExpired = internalMutation({
+	args: { now: v.optional(v.number()) },
+	handler: async (context, { now = Date.now() }) => {
+		const counts = [
+			await purgeBatch(context, "rejected", now - DECIDED_RETENTION_MS),
+			await purgeBatch(context, "done", now - DECIDED_RETENTION_MS),
+			await purgeBatch(context, "pending", now - PENDING_RETENTION_MS),
+		];
+		if (counts.some((count) => count === PURGE_BATCH))
+			await context.scheduler.runAfter(
+				0,
+				internal.chatIngest.purgeExpired,
+				{}
+			);
+		return { deleted: counts.reduce((sum, count) => sum + count, 0) };
+	},
+});

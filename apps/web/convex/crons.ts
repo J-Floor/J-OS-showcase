@@ -63,6 +63,15 @@ crons.daily(
 	{}
 );
 
+// Chat suggestions the board rejected or handled are kept 30 days, then
+// deleted; suggestions nobody decided, 60 days.
+crons.daily(
+	"purge expired chat suggestions",
+	{ hourUTC: 2, minuteUTC: 40 },
+	internal.chatIngest.purgeExpired,
+	{}
+);
+
 // Email quota counters are only read for the current day and month.
 crons.daily(
 	"purge old email quota counters",
@@ -161,6 +170,15 @@ crons.hourly(
 	"reset occupancy for the new day",
 	{ minuteUTC: 0 },
 	internal.occupancy.resetDay,
+	{}
+);
+
+// Alert the board when the chat bot is logged out, stops reporting (48 h),
+// loses the chat or hears nothing for a week.
+crons.hourly(
+	"check the chat bot heartbeat",
+	{ minuteUTC: 20 },
+	internal.chatIngest.checkHeartbeat,
 	{}
 );
 

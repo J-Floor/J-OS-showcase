@@ -21,6 +21,7 @@ describe("peopleReferenceTables", () => {
 			)
 		).toEqual(
 			[
+				"chatSuggestions",
 				"confirmTokens",
 				"eventAttendance",
 				"doorLog",
@@ -49,6 +50,7 @@ describe("peopleReferencePlans", () => {
 			.sort((first, second) => first.localeCompare(second));
 		expect(walked).toEqual(
 			[
+				"chatSuggestions",
 				"confirmTokens",
 				"eventAttendance",
 				"doorLog",
@@ -220,6 +222,15 @@ describe("peopleReferencePlans for perks", () => {
 				{ index: "by_personId_and_perkId", field: "personId" },
 				{ index: "by_statusById", field: "statusById" },
 			],
+		});
+	});
+});
+
+describe("peopleReferencePlans for chat suggestions", () => {
+	it("looks up chat suggestions by the person who decided them", () => {
+		expect(peopleReferencePlans().chatSuggestions).toEqual({
+			mode: "index",
+			lookups: [{ index: "by_decidedBy", field: "decidedBy" }],
 		});
 	});
 });

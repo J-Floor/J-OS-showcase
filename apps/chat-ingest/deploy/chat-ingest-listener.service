@@ -1,0 +1,20 @@
+[Unit]
+Description=J floor chat listener
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=chat-ingest
+WorkingDirectory=/srv/jfloor/apps/chat-ingest
+EnvironmentFile=/etc/chat-ingest/env
+ExecStart=/home/chat-ingest/.bun/bin/bun src/listener/main.ts
+Restart=on-failure
+# Exit status 3 means the bot was logged out: restarting cannot fix that, a person must relink it.
+RestartPreventExitStatus=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chat-ingest
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

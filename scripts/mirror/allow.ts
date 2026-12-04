@@ -66,7 +66,7 @@ export const ALLOWED_MAC_PREFIXES: readonly string[] = [
 export const BINARIES: readonly { path: string; sha256: string }[] = [
   {
     path: "packages/design-system/src/styles/material-symbols-sharp-subset.woff2",
-    sha256: "f9408260b0c37c29562d4d5f3018ae7388b9626253f41c7f9558be9296950393",
+    sha256: "3bc220aa16da7b3a1b91f2877259ab3b92db6529a844c007d3b3194339157063",
   },
   {
     path: "apps/tv/public/icon.png",

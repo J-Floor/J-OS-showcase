@@ -90,6 +90,7 @@ vi.mock("./data/communityData.tsx", () => {
 		useMembers: roster([{ _id: "p1" }]),
 		useGuests: roster([{ _id: "g1" }]),
 		useApplications: roster([]),
+		useChatSuggestions: roster([]),
 	};
 });
 vi.mock("../../shared/data/boardLevel.tsx", () => ({
@@ -178,6 +179,7 @@ test("board and admin get a My profile tab, last", () => {
 			"Applications",
 			"Members",
 			"Guests",
+			"From the chat",
 			"Insights",
 			"My profile",
 		]);

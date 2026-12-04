@@ -51,6 +51,16 @@ const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.18",
+		title: "Suggestions from the chat",
+		items: [
+			{
+				text: "From the chat: review events, founder milestones and discussions found in the group chat, and turn events into real ones in one click.",
+				audience: CONSOLE_VIEWERS,
+			},
+		],
+	},
+	{
 		version: "1.17",
 		title: "Safe links",
 		items: [

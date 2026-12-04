@@ -1,0 +1,138 @@
+import { Accordion, Badge, Button, Sheet } from "@j-os/design-system";
+import { For, createSignal, type Accessor, type JSX } from "solid-js";
+
+import type { Doc } from "../../../convex/_generated/dataModel";
+import {
+	SITE_TIMEZONE,
+	formatZoned,
+	zonedLocalFromEpoch,
+} from "../../../convex/lib/time.ts";
+import { SheetFooter } from "../entity/SheetFooter.tsx";
+import { SheetSection } from "../entity/SheetSection.tsx";
+
+import styles from "./SuggestionSheet.module.scss";
+import { kindLabel } from "./summary.ts";
+import type { SuggestionActions } from "./useSuggestionActions.ts";
+
+export type Suggestion = Doc<"chatSuggestions">;
+
+/** What every panel gets. The row and its payload are live accessors: the bot
+ *  patches pending rows, so read them where they are shown. Only the form
+ *  signals are seeded once, because the sheet keys the panel on the id. */
+export type PanelProps<Payload> = {
+	row: Accessor<Suggestion>;
+	payload: Accessor<Payload>;
+	actions: SuggestionActions;
+	/** Runs after a decision went through. */
+	onDecided: () => void;
+};
+
+const SECTIONS = ["chat", "details"];
+
+/** A message's time as the app writes event times: in the space's zone. */
+function sentAtLabel(sentAt: number): string {
+	return formatZoned(zonedLocalFromEpoch(sentAt, SITE_TIMEZONE));
+}
+
+/** The cited messages, read-only. */
+function CitedMessages(props: { messages: Suggestion["citedMessages"] }) {
+	return (
+		<ol class={styles.messages}>
+			<For each={props.messages}>
+				{(message) => (
+					<li class={styles.message}>
+						<div class={styles.messageMeta}>
+							<span class={styles.sender}>
+								{message.senderName}
+							</span>
+							<time>{sentAtLabel(message.sentAt)}</time>
+						</div>
+						<p class={styles.messageText}>{message.text}</p>
+					</li>
+				)}
+			</For>
+		</ol>
+	);
+}
+
+/** The sheet's body: what the chat said, then the fields (`children`). */
+export function ReviewBody(props: {
+	row: Suggestion;
+	badges?: JSX.Element;
+	children: JSX.Element;
+}) {
+	return (
+		<Sheet.Body>
+			<div class={styles.badges}>
+				<Badge>{kindLabel(props.row.kind)}</Badge>
+				{props.badges}
+			</div>
+			<Accordion.Root multiple defaultValue={SECTIONS}>
+				<SheetSection value="chat" title="From the chat">
+					<CitedMessages messages={props.row.citedMessages} />
+				</SheetSection>
+				<SheetSection value="details" title="Details">
+					{props.children}
+				</SheetSection>
+			</Accordion.Root>
+		</Sheet.Body>
+	);
+}
+
+/** Reject, and the one decision this suggestion allows (disabled, with the
+ *  reason, while `primary.reason` is set). */
+export function ReviewFooter(props: {
+	row: Suggestion;
+	actions: SuggestionActions;
+	onDecided: () => void;
+	primary: { label: string; run: () => Promise<boolean>; reason?: string };
+}) {
+	const [running, setRunning] = createSignal<"reject" | "primary">();
+	function isOtherSaving(own: "reject" | "primary"): boolean {
+		return props.actions.pending() && running() !== own;
+	}
+	/** Closes the sheet once the decision went through. */
+	function closeWhenDecided(
+		which: "reject" | "primary",
+		outcome: Promise<boolean>
+	): void {
+		setRunning(which);
+		void outcome.then((decided) => {
+			setRunning(undefined);
+			if (decided) props.onDecided();
+		});
+	}
+	return (
+		<SheetFooter error={props.actions.error()}>
+			<Button
+				variant="tertiary"
+				isLoading={running() === "reject"}
+				disabled={isOtherSaving("reject")}
+				disabledReason="Another decision is saving"
+				onClick={() => {
+					closeWhenDecided(
+						"reject",
+						props.actions.reject({ id: props.row._id })
+					);
+				}}
+			>
+				Reject
+			</Button>
+			<Button
+				isLoading={running() === "primary"}
+				disabled={
+					props.primary.reason !== undefined ||
+					isOtherSaving("primary")
+				}
+				disabledReason={
+					props.primary.reason ?? "Another decision is saving"
+				}
+				onClick={() => {
+					closeWhenDecided("primary", props.primary.run());
+				}}
+			>
+				{props.primary.label}
+			</Button>
+		</SheetFooter>
+	);
+}

@@ -8,6 +8,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
+import { getFunctionName } from "convex/server";
 import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -39,7 +40,10 @@ const queryState = vi.hoisted(() => ({
 	rows: (): unknown[] | undefined => [],
 }));
 vi.mock("convex-solidjs", () => ({
-	useQuery: (_query: unknown, args: unknown) => {
+	useQuery: (query: never, args: unknown) => {
+		// The board's Suggested block reads its own list; none pending here.
+		if (getFunctionName(query) === "chatSuggestions:listPendingEvents")
+			return { data: () => [], error: () => {}, isLoading: () => false };
 		const resolvedArgs =
 			typeof args === "function" ? (args as () => unknown)() : args;
 		const isAttendees =

@@ -1,0 +1,57 @@
+import { err, ok, type Result } from "neverthrow";
+
+import type { Id } from "../../_generated/dataModel";
+import type { MutationCtx } from "../../_generated/server";
+import { scheduleEventReminders } from "../../notify/eventReminders.ts";
+import type { EventsError } from "../errors/events.ts";
+import type { InputError } from "../errors/input.ts";
+import { refuse, unwrap } from "../result.ts";
+import { SITE_TIMEZONE, utcFromLocal, zonedTimeZoneName } from "../time.ts";
+import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "../validate.ts";
+
+/** Reject a caller-supplied `*Local` whose embedded IXDTF zone is not the
+ *  site's. A board caller could embed e.g. `[America/Los_Angeles]`; the table
+ *  formats the cached epoch in Zurich while the sheet formats the stored
+ *  zone, so they'd silently disagree. Reject at the mutation boundary
+ *  instead. */
+export function checkSiteZone(
+	local: string
+): Result<void, EventsError | InputError> {
+	return zonedTimeZoneName(local).andThen((zone): Result<void, EventsError> =>
+		zone === SITE_TIMEZONE ? ok() : err({ type: "EventTimesNotInSiteZone" })
+	);
+}
+
+export type NewEvent = {
+	name: string;
+	startsAtLocal: string;
+	endsAtLocal: string;
+	description?: string;
+	createdBy: Id<"people">;
+};
+
+/** Validate, insert, schedule reminders. The one way an event row is born. */
+export async function insertEvent(
+	context: MutationCtx,
+	event: NewEvent
+): Promise<Id<"events">> {
+	unwrap(checkLength(event.name, NAME_MAX));
+	if (event.description !== undefined)
+		unwrap(checkLength(event.description, DESCRIPTION_MAX));
+	unwrap(checkSiteZone(event.startsAtLocal));
+	unwrap(checkSiteZone(event.endsAtLocal));
+	// The zoned string is the source of truth; the epoch is a cache derived
+	// from it server-side — never trust a client-sent epoch.
+	const startsAt = utcFromLocal(event.startsAtLocal);
+	const endsAt = utcFromLocal(event.endsAtLocal);
+	if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
+	const id = await context.db.insert("events", {
+		...event,
+		startsAt,
+		endsAt,
+		createdAt: Date.now(),
+	});
+	const row = await context.db.get(id);
+	if (row) await scheduleEventReminders(context, row);
+	return id;
+}

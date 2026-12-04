@@ -1,0 +1,27 @@
+{
+	"name": "@j-os/chat-ingest",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"listen": "bun src/listener/main.ts",
+		"extract": "bun src/extract/main.ts",
+		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
+		"test": "vitest run",
+		"lint": "bun run lint:logic",
+		"lint:logic": "eslint \"src/**/*.ts\" --cache --max-warnings 0",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\""
+	},
+	"dependencies": {
+		"@whiskeysockets/baileys": "7.0.0-rc14"
+	},
+	"devDependencies": {
+		"@j-os/config-eslint": "workspace:*",
+		"@types/node": "^26.6.6",
+		"eslint": "catalog:",
+		"oxfmt": "catalog:",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:",
+		"typescript7": "catalog:",
+		"vitest": "catalog:"
+	}
+}

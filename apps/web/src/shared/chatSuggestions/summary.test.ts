@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import type { Doc } from "../../../convex/_generated/dataModel";
+
+import { kindLabel, summaryOf } from "./summary.ts";
+
+const base = {
+	_creationTime: 0,
+	status: "pending",
+	confidence: 0.9,
+	firstSeenAt: 0,
+	citedMessages: [],
+};
+
+const eventRow = {
+	...base,
+	_id: "s1",
+	kind: "event",
+	payload: {
+		kind: "event",
+		event: {
+			name: "Demo night",
+			eventKind: "new",
+			dateAgreed: true,
+			timeGuessed: false,
+			atJfloorScore: 0.8,
+		},
+	},
+} as unknown as Doc<"chatSuggestions">;
+
+const congratsRow = {
+	...base,
+	_id: "s2",
+	kind: "congrats",
+	payload: {
+		kind: "congrats",
+		congrats: {
+			founderName: "Ada Example",
+			quote: "We closed our seed round",
+			milestoneType: "funding",
+		},
+	},
+} as unknown as Doc<"chatSuggestions">;
+
+const opinionRow = {
+	...base,
+	_id: "s3",
+	kind: "opinion",
+	payload: { kind: "opinion", opinion: { title: "Pricing for B2B pilots" } },
+} as unknown as Doc<"chatSuggestions">;
+
+describe("summaryOf", () => {
+	it("names the event", () => {
+		expect(summaryOf(eventRow)).toBe("Demo night");
+	});
+	it("names the founder and the milestone", () => {
+		expect(summaryOf(congratsRow)).toBe("Ada Example: funding");
+	});
+	it("gives the opinion title", () => {
+		expect(summaryOf(opinionRow)).toBe("Pricing for B2B pilots");
+	});
+});
+
+describe("kindLabel", () => {
+	it("labels each kind", () => {
+		expect(kindLabel("event")).toBe("Event");
+		expect(kindLabel("congrats")).toBe("Congrats");
+		expect(kindLabel("opinion")).toBe("Opinion");
+	});
+});

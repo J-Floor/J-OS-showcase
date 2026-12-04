@@ -1,0 +1,9 @@
+[Unit]
+Description=J floor chat extraction, every night
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Zurich
+Persistent=true
+
+[Install]
+WantedBy=timers.target

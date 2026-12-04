@@ -136,6 +136,7 @@ person_add
 person_remove
 phone
 pill
+place
 preview
 print
 priority

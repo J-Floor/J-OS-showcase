@@ -12,10 +12,11 @@ import {
 import { tvCutoff } from "../../../convex/lib/tv/eventCutoff.ts";
 import { NO_PICTURE_DETAIL } from "../../../convex/lib/tv/eventTvStatus.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
+import { END_OF_DAY_TIME } from "../../shared/eventTimes.ts";
 
 import type { EventPatch } from "./EventDetails.tsx";
 import styles from "./EventSheet.module.scss";
-import { END_OF_DAY_TIME, eventFields } from "./fields.ts";
+import { eventFields } from "./fields.ts";
 
 /** What the sync last did with the event's slide, in plain words; undefined when there is nothing to say (off the TV, or not synced yet). */
 function tvStatusText(

@@ -101,6 +101,17 @@ async function seed(backend: T) {
 			personId: drop,
 			lastPath: "/drop",
 		});
+		await context.db.insert("chatSuggestions", {
+			sourceKey: "opinion:merge",
+			kind: "opinion",
+			status: "rejected",
+			payload: { kind: "opinion", opinion: { title: "t" } },
+			citedMessages: [],
+			confidence: 0.5,
+			firstSeenAt: 1,
+			decidedAt: 2,
+			decidedBy: drop,
+		});
 		await issueToken(context, {
 			token: "confirm",
 			purpose: "eventInvite",

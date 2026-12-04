@@ -56,6 +56,10 @@ export const PRIVACY_SECTIONS: readonly {
 				kind: "p",
 				text: "We do not collect phone numbers, personal social media profiles, or financial information unless you provide these voluntarily for a specific purpose. Most personal data is collected directly from you. The door access log and the Wi-Fi record are generated automatically when you use the app.",
 			},
+			{
+				kind: "p",
+				text: "If you are in the J floor group chat, a J floor account in the chat reads its messages. A program on our own server looks for event announcements, founder milestones and discussions. The messages never leave our server for this; they are deleted after 30 days. Only the messages a suggestion is based on are copied into the app, for the Board to review.",
+			},
 		],
 	},
 	{
@@ -196,6 +200,10 @@ export const PRIVACY_SECTIONS: readonly {
 			{
 				kind: "p",
 				text: "The door access log and the Wi-Fi record are deleted automatically after 12 months, unless a longer retention period is required by law or for the investigation of a security incident.",
+			},
+			{
+				kind: "p",
+				text: "Suggestions from the group chat that the Board rejects or handles are deleted after 30 days, and suggestions the Board never decides on are deleted 60 days after they arrive. An approved event suggestion keeps no chat messages. Approved milestones and discussions are kept until the Board deletes them, because they are used for slides on the screen in the space.",
 			},
 			{
 				kind: "p",

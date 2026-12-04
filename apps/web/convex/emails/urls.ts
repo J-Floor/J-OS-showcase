@@ -86,6 +86,11 @@ export function insightsUrl(): string {
 	return `${siteUrl()}/community?tab=insights`;
 }
 
+/** The community page on its Chat tab. */
+export function chatUrl(): string {
+	return `${siteUrl()}/community?tab=chat`;
+}
+
 /** The app's front door. */
 export function homeUrl(): string {
 	return `${siteUrl()}/`;

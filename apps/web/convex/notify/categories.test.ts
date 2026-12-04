@@ -37,6 +37,7 @@ describe("notification categories", () => {
 			"tasks",
 			"perks",
 			"perkUpdates",
+			"chat",
 		];
 		expect(categoriesForTier("board")).toEqual(all);
 		expect(categoriesForTier("admin")).toEqual(all);

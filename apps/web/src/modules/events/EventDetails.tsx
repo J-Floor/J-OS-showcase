@@ -30,6 +30,7 @@ import { createEntityPatch } from "../../shared/entity/createEntityPatch.ts";
 import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
 import { useOpenPeek } from "../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
+import { END_TIME_LABEL, START_TIME_LABEL } from "../../shared/eventTimes.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { InlineError } from "../../shared/InlineError.tsx";
 import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
@@ -40,7 +41,7 @@ import { EventPicture } from "./EventPicture.tsx";
 import styles from "./EventSheet.module.scss";
 import { EventTvSection } from "./EventTvSection.tsx";
 import { EventWebsiteSection } from "./EventWebsiteSection.tsx";
-import { END_TIME_LABEL, START_TIME_LABEL, eventFields } from "./fields.ts";
+import { eventFields } from "./fields.ts";
 
 /** One row of an event's attendee list. */
 export type Attendee = FunctionReturnType<
