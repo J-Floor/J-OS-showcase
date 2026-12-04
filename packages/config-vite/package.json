@@ -4,16 +4,22 @@
 	"private": true,
 	"license": "MIT",
 	"type": "module",
-	"main": "baseConfig.js",
-	"types": "baseConfig.d.ts",
+	"main": "index.js",
+	"types": "index.d.ts",
 	"exports": {
-		".": "./baseConfig.js"
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		}
 	},
 	"scripts": {
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
 	},
 	"devDependencies": {
 		"vite": "catalog:",
+		"vite-plugin-solid": "catalog:"
+	},
+	"peerDependencies": {
 		"vite-plugin-solid": "catalog:"
 	}
 }

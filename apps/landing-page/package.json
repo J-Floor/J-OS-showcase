@@ -25,6 +25,7 @@
 		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-eslint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
+		"@j-os/config-vite": "workspace:*",
 		"@solidjs/testing-library": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
 		"@types/node": "^26.6.6",

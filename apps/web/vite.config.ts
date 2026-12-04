@@ -1,21 +1,18 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-import solid from 'vite-plugin-solid'
+import { solidPlugin, solidTestInline } from '@j-os/config-vite'
 import devtools from 'solid-devtools/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { APP_NAME } from './src/lib/constants.ts'
 import { importMapPlugin } from './vite/importMap.ts'
 
 export default defineConfig(({ mode }) => ({
-  // Under Vitest, disable solid-refresh (HMR) injection: it breaks in the jsdom
-  // test environment ("file:///@solid-refresh" is not a valid path). Tests don't
-  // need HMR. In dev/build (`vite`/`vite build`) refresh stays enabled.
   // solid-devtools transforms are dev-only; skip under test to avoid touching
   // the edge-runtime/jsdom test build.
   plugins: [
     ...(mode === 'test' ? [] : [devtools({ autoname: true })]),
-    solid({ hot: mode !== 'test' }),
+    solidPlugin(mode),
     importMapPlugin(),
     // PWA: only in real builds/dev, never under Vitest (edge-runtime has no
     // service-worker/DOM globals the plugin's virtual modules assume).
@@ -152,18 +149,7 @@ export default defineConfig(({ mode }) => ({
       ),
       fileURLToPath(new URL('./test-stubs/setup.ts', import.meta.url)),
     ],
-    // vite-plugin-solid inlines solid-js and the Solid libraries it finds in
-    // this package.json. Libraries pulled in further down (through the design
-    // system, or as a dependency of a dependency) stay external and load
-    // Solid's server build, where listeners and effects do nothing.
-    server: {
-      deps: {
-        inline: [
-          'convex-test',
-          /[\\/]node_modules[\\/](@solid-primitives|@tanstack[\\/]solid-)/,
-        ],
-      },
-    },
+    server: { deps: { inline: ['convex-test', ...solidTestInline] } },
     // Alias canvas-confetti to a no-op stub for every test (app + the design
     // system's transitive import) — jsdom/edge-runtime has no 2D canvas context,
     // so the real animation loop throws. An alias is bulletproof where a

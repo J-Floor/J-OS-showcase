@@ -15,37 +15,19 @@
 		// vitest type tests.
 		"**/*.test-d.ts"
 	],
-	// providerAgnostic.test.ts reads every source file through
-	// import.meta.glob(?raw); fallow counts that as a namespace import of
-	// each one, which hides all unused exports and files in apps/web.
-	"ignorePatterns": [
-		"apps/web/src/providerAgnostic.test.ts",
-		// vitest picks these up next to the module it mocks; nothing imports them.
-		"**/__mocks__/**"
-	],
 	"ignoreFindings": [
 		"packages/design-system/scripts/morph-probe.js"
 	],
 	"ignoreDependencies": [
+		// Used only through --custom-formatter in the lint:style:ci scripts.
 		"@csstools/stylelint-formatter-github",
-		// fallow's stylelint plugin does not read string entries in
-		// `extends` and `plugins` of stylelint.config.js.
-		"@j-os/config-stylelint",
-		"stylelint-config-recess-order",
-		"stylelint-config-standard-scss",
-		"stylelint-declaration-block-no-ignored-properties",
-		"stylelint-declaration-strict-value",
-		"stylelint-high-performance-animation",
-		"stylelint-plugin-defensive-css",
-		"stylelint-plugin-logical-css",
-		"stylelint-use-nesting",
-		// Loaded through url() in packages/design-system/src/styles/fonts.scss,
-		// which fallow does not read.
-		"@fontsource-variable/azeret-mono",
-		"@fontsource-variable/inter",
-		"@fontsource-variable/manrope",
-		"@fontsource-variable/material-symbols-sharp"
+		// The icon font ships as a local subset file; nothing imports the package.
+		"@fontsource-variable/material-symbols-sharp",
+		// The typecheck and build scripts run it as node node_modules/typescript7/bin/tsc.
+		"typescript7"
 	],
+	// The agreements build runs the typst system binary.
+	"ignoreBinaries": ["typst"],
 	// Lazy edges (import() inside a function, lazy import.meta.glob) cannot
 	// cause initialisation-order bugs. Static cycles stay detected.
 	"circularDependencies": { "ignoreLazyImports": true },

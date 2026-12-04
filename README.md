@@ -11,10 +11,10 @@ and door access, built on [SolidJS](https://solidjs.com) +
 | [`apps/web`](apps/web)                                     | The web app + Convex backend (the product)                        |
 | [`apps/landing-page`](apps/landing-page)                   | The public landing site, deployed to Cloudflare Pages             |
 | [`packages/design-system`](packages/design-system)         | `@j-os/design-system` — SolidJS + Ark UI components and tokens    |
+| [`packages/config-vite`](packages/config-vite)             | Shared Vite helpers: the Solid plugin and Solid test inlining     |
 | [`packages/config-eslint`](packages/config-eslint)         | Shared ESLint config                                              |
 | [`packages/config-stylelint`](packages/config-stylelint)   | Shared Stylelint config                                           |
 | [`packages/config-typescript`](packages/config-typescript) | Shared `tsconfig` bases                                           |
-| [`packages/config-vite`](packages/config-vite)             | Shared Vite config                                                |
 | [`scripts`](scripts)                                       | Repo tooling: quality gates, the public-mirror leak gate, staging |
 | [`docs`](docs)                                             | Member lifecycle and design-system notes                          |
 
