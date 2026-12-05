@@ -16,6 +16,7 @@ import {
 	type ViolationCode,
 } from "./lib/invariants.ts";
 import { displayName } from "./lib/names.ts";
+import { unwrap } from "./lib/result.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
 import { alertOnChange } from "./notify/alertOnChange.ts";
 import { LIFECYCLE_ALERT_KEY, type AlertDecision } from "./opsAlerts.ts";
@@ -247,16 +248,18 @@ export const check = internalAction({
 		const found = [...scan.found, ...loginMismatches(linked, logins)].sort(
 			(first, second) => keyOf(first).localeCompare(keyOf(second))
 		);
-		const decision = await alertOnChange(context, {
-			key: LIFECYCLE_ALERT_KEY,
-			fingerprint: found.map((item) => keyOf(item)).join(","),
-			kind: "lifecycleAlert",
-			payloadFor: (outcome) => ({
-				headline: alertHeadline(outcome, found.length),
-				items: outcome === "resolved" ? [] : found,
-				tag: LIFECYCLE_ALERT_KEY,
-			}),
-		});
+		const decision = unwrap(
+			await alertOnChange(context, {
+				key: LIFECYCLE_ALERT_KEY,
+				fingerprint: found.map((item) => keyOf(item)).join(","),
+				kind: "lifecycleAlert",
+				payloadFor: (outcome) => ({
+					headline: alertHeadline(outcome, found.length),
+					items: outcome === "resolved" ? [] : found,
+					tag: LIFECYCLE_ALERT_KEY,
+				}),
+			})
+		);
 		return { healed, violations: found.length, decision };
 	},
 });

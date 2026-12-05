@@ -2,6 +2,10 @@
  * The pre-push leak check shared by `bun run leaks` and the agent guard's
  * push gate: the mirror gate's real-tree test, then gitleaks over the whole
  * working tree (design docs included) when a gitleaks binary is available.
+ *
+ * Node builtins only, so it keeps its try statements: the agent guard
+ * imports this file and must load without installed packages. Every failure
+ * here ends as a status.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -33,10 +37,12 @@ export type LeakCheck =
 
 /** `GITLEAKS_BIN` when set, else a `gitleaks` on PATH. */
 function gitleaksBinary(): string | undefined {
-  return process.env.GITLEAKS_BIN || Bun.which("gitleaks") || undefined;
+  const configured = process.env.GITLEAKS_BIN ?? "";
+  return configured === "" ? (Bun.which("gitleaks") ?? undefined) : configured;
 }
 
 function isFile(path: string): boolean {
+  // eslint-disable-next-line no-restricted-syntax -- builtins only (see the file header); a path that cannot be read is not listed
   try {
     return statSync(path).isFile();
   } catch {
@@ -46,12 +52,13 @@ function isFile(path: string): boolean {
 
 /** Tracked plus untracked-not-ignored files that are regular files on disk
  *  (deleted files, directories, submodules and dangling links are skipped). */
-export function listWorkingTree(repo: string): string[] {
+export function listWorkingTree(repository: string): string[] {
   const result = spawnSync(
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- the developer's own git, as every repo script uses
     "git",
     [
       "-C",
-      repo,
+      repository,
       "ls-files",
       "-z",
       "--cached",
@@ -60,20 +67,21 @@ export function listWorkingTree(repo: string): string[] {
     ],
     { encoding: "utf8" },
   );
+  // eslint-disable-next-line no-restricted-syntax -- builtins only (see the file header); checkLeaks turns it into an error status
   if (result.status !== 0) throw new Error("git ls-files failed");
   return result.stdout
     .split("\0")
-    .filter((path) => path !== "" && isFile(join(repo, path)));
+    .filter((path) => path !== "" && isFile(join(repository, path)));
 }
 
 export function copyWorkingTree(
-  repo: string,
-  dest: string,
-  files: string[] = listWorkingTree(repo),
+  repository: string,
+  destination: string,
+  files: string[] = listWorkingTree(repository),
 ): void {
   for (const path of files) {
-    mkdirSync(dirname(join(dest, path)), { recursive: true });
-    copyFileSync(join(repo, path), join(dest, path));
+    mkdirSync(dirname(join(destination, path)), { recursive: true });
+    copyFileSync(join(repository, path), join(destination, path));
   }
 }
 
@@ -87,21 +95,27 @@ function firstLines(text: string): string {
 }
 
 type Run = { status: number | null; output: string; cause?: string };
+type RunOptions = {
+  cwd: string;
+  timeoutMs: number;
+  environment?: NodeJS.ProcessEnv;
+};
 
 function run(
   command: string,
   args: string[],
-  cwd: string,
-  timeoutMs: number,
-  env: NodeJS.ProcessEnv = process.env,
+  { cwd, timeoutMs, environment = process.env }: RunOptions,
 ): Run {
   const result = spawnSync(command, args, {
     cwd,
-    env,
+    env: environment,
     timeout: timeoutMs,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // spawnSync leaves both streams null when the command cannot start; its
+  // types do not say so.
+  /* eslint-disable @typescript-eslint/no-unnecessary-condition -- see above */
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   if (result.error)
     return { status: null, output, cause: result.error.message };
@@ -116,6 +130,7 @@ function run(
     output,
     cause: firstLines(result.stderr ?? "") || undefined,
   };
+  /* eslint-enable @typescript-eslint/no-unnecessary-condition -- end of the null streams */
 }
 
 /** A failed assertion in the real-tree suite is a finding; anything else that
@@ -125,15 +140,16 @@ function gateFoundLeaks(junit: string): boolean {
 }
 
 function runGate(
-  repo: string,
+  repository: string,
   gitleaks: string | undefined,
   timeoutMs: number,
 ): LeakCheck {
   const work = mkdtempSync(join(tmpdir(), "leak-gate-"));
   const report = join(work, "junit.xml");
-  const env = { ...process.env };
-  if (gitleaks === undefined) delete env.GITLEAKS_BIN;
-  else env.GITLEAKS_BIN = gitleaks;
+  const environment = { ...process.env };
+  if (gitleaks === undefined) delete environment.GITLEAKS_BIN;
+  else environment.GITLEAKS_BIN = gitleaks;
+  // eslint-disable-next-line no-restricted-syntax -- builtins only (see the file header); the finally removes the scratch directory
   try {
     const result = run(
       process.execPath,
@@ -146,9 +162,7 @@ function runGate(
         "--reporter-outfile",
         report,
       ],
-      repo,
-      timeoutMs,
-      env,
+      { cwd: repository, timeoutMs, environment },
     );
     if (result.status === 0)
       return { status: "pass", output: result.output, notices: [] };
@@ -165,27 +179,27 @@ function runGate(
   }
 }
 
-function runGitleaksDir(
-  repo: string,
+function runGitleaksDirectory(
+  repository: string,
   gitleaks: string,
   timeoutMs: number,
 ): LeakCheck {
   const scratch = mkdtempSync(join(tmpdir(), "leaks-"));
+  // eslint-disable-next-line no-restricted-syntax -- builtins only (see the file header); the finally removes the scratch copy
   try {
-    copyWorkingTree(repo, scratch);
+    copyWorkingTree(repository, scratch);
     const result = run(
       gitleaks,
       [
         "dir",
         ".",
         "--config",
-        join(repo, GITLEAKS_CONFIG),
+        join(repository, GITLEAKS_CONFIG),
         "--ignore-gitleaks-allow",
         "--redact",
         "--no-banner",
       ],
-      scratch,
-      timeoutMs,
+      { cwd: scratch, timeoutMs },
     );
     if (result.status === 0)
       return { status: "pass", output: result.output, notices: [] };
@@ -201,22 +215,42 @@ function runGitleaksDir(
   }
 }
 
-/** Runs the leak check on the checkout at `repo`. "missing" when that
- *  checkout has no gate (a branch from before it existed). */
-export function checkLeaks(
-  repo: string,
+function checkCheckout(
+  repository: string,
   timeoutMs: number,
-  gitleaks: string | undefined = gitleaksBinary(),
+  gitleaks: string | undefined,
 ): LeakCheck {
-  if (!existsSync(join(repo, GATE_FILE))) return { status: "missing" };
+  if (!existsSync(join(repository, GATE_FILE))) return { status: "missing" };
   const deadline = Date.now() + timeoutMs;
-  const remaining = () => Math.max(1, deadline - Date.now());
-  const gate = runGate(repo, gitleaks, remaining());
+  function remaining() {
+    return Math.max(1, deadline - Date.now());
+  }
+  const gate = runGate(repository, gitleaks, remaining());
   if (gate.status !== "pass") return gate;
   if (gitleaks === undefined)
     return { ...gate, notices: [GITLEAKS_MISSING_NOTICE] };
-  const scan = runGitleaksDir(repo, gitleaks, remaining());
+  const scan = runGitleaksDirectory(repository, gitleaks, remaining());
   return scan.status === "pass"
     ? { ...scan, output: gate.output + scan.output }
     : scan;
+}
+
+/** Runs the leak check on the checkout at `repository`. "missing" when that
+ *  checkout has no gate (a branch from before it existed); "error" for any
+ *  failure on the way, so a caller never sees a throw. */
+export function checkLeaks(
+  repository: string,
+  timeoutMs: number,
+  gitleaks: string | undefined = gitleaksBinary(),
+): LeakCheck {
+  // eslint-disable-next-line no-restricted-syntax -- builtins only (see the file header); every failure becomes an error status
+  try {
+    return checkCheckout(repository, timeoutMs, gitleaks);
+  } catch (error) {
+    return {
+      status: "error",
+      output: "",
+      cause: error instanceof Error ? error.message : String(error),
+    };
+  }
 }

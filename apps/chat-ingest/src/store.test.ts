@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MessageStore, type StoredMessage } from "./store.ts";
 
@@ -86,7 +87,36 @@ describe("MessageStore", () => {
 		store = new MessageStore(":memory:");
 		store.add(message("a", 1));
 		store.add(message("b", 2));
-		store.markProcessed(["a", "b"]);
+		expect(store.markProcessed(["a", "b"]).isOk()).toBe(true);
 		expect(store.unprocessed(10)).toEqual([]);
+	});
+	it("leaves no transaction open when preparing the statement throws", () => {
+		store = new MessageStore(":memory:");
+		store.add(message("a", 1));
+		const { db } = store as unknown as { db: DatabaseSync };
+		vi.spyOn(db, "prepare").mockImplementationOnce(() => {
+			throw new Error("database is locked");
+		});
+		expect(store.markProcessed(["a"])._unsafeUnwrapErr()).toEqual({
+			kind: "write-failed",
+			message: "database is locked",
+		});
+		expect(store.markProcessed(["a"]).isOk()).toBe(true);
+		expect(store.unprocessed(10)).toEqual([]);
+	});
+	it("rolls the whole batch back and reports write-failed when a write throws", () => {
+		store = new MessageStore(":memory:");
+		store.add(message("a", 1));
+		store.add(message("b", 2));
+		const result = store.markProcessed([
+			"a",
+			Symbol("bad") as unknown as string,
+		]);
+		expect(result._unsafeUnwrapErr().kind).toBe("write-failed");
+		expect(store.unprocessed(10).map((item) => item.id)).toEqual([
+			"a",
+			"b",
+		]);
+		expect(store.markProcessed(["a"]).isOk()).toBe(true);
 	});
 });

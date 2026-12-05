@@ -1,3 +1,6 @@
+import { ignore } from "@j-os/result";
+import { Result } from "neverthrow";
+
 const presets = {
 	heading: { distance: 8, opacity: 0.9, duration: 520 },
 	image: { distance: 12, opacity: 0.92, duration: 640 },
@@ -69,6 +72,13 @@ export function enhanceEntrances(root: HTMLElement) {
 		});
 		running.clear();
 	}
+	const play = Result.fromThrowable((target: HTMLElement) => {
+		const animation = enter(target);
+		running.set(target, animation);
+		void animation.finished
+			.then(() => running.delete(target))
+			.catch(() => {});
+	});
 	const observer = new IntersectionObserver(
 		(entries) => {
 			for (const entry of entries) {
@@ -81,15 +91,8 @@ export function enhanceEntrances(root: HTMLElement) {
 					document.hidden
 				)
 					continue;
-				try {
-					const animation = enter(target);
-					running.set(target, animation);
-					void animation.finished
-						.then(() => running.delete(target))
-						.catch(() => {});
-				} catch {
-					/* The visible baseline remains available. */
-				}
+				// On a failure the visible baseline remains available.
+				ignore(play(target));
 			}
 		},
 		{ rootMargin: "0px 0px -32px 0px", threshold: 0 }

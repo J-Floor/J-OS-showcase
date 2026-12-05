@@ -4,6 +4,7 @@ import {
 	type NumberInputInputProps,
 	type UseNumberInputContext,
 } from "@ark-ui/solid/number-input";
+import { invariant } from "@j-os/result";
 import { type JSX, Show, mergeProps, splitProps } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
@@ -61,11 +62,10 @@ function parseBound(
 		return bound;
 	}
 	const parsed = parseFloat(bound);
-	if (isNaN(parsed)) {
-		throw new Error(
-			`NumberInput: Invalid ${name} value "${bound}". Expected a numeric string.`
-		);
-	}
+	invariant(
+		!isNaN(parsed),
+		`NumberInput: Invalid ${name} value "${bound}". Expected a numeric string.`
+	);
 	return parsed;
 }
 

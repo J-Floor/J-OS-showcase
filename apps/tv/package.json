@@ -16,8 +16,10 @@
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github"
 	},
 	"dependencies": {
+		"@j-os/result": "workspace:*",
 		"@j-os/tv-player": "workspace:*",
 		"fflate": "0.8.3",
+		"neverthrow": "catalog:",
 		"qrcode-generator": "2.0.4"
 	},
 	"devDependencies": {

@@ -1,6 +1,8 @@
+import { ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
 import type { StoredMessage } from "../store.ts";
+import { unwrap } from "../test-helpers.ts";
 
 import { extractOpinions } from "./opinions.ts";
 import type { SystemOne } from "./shared.ts";
@@ -39,22 +41,24 @@ const thread = [
 
 function fakeSystemOne(score: number) {
 	return vi.fn(() =>
-		Promise.resolve({
-			quality: {
-				type: "score" as const,
-				score,
-				probabilities: {},
-				confidence: 1,
-			},
-		})
+		Promise.resolve(
+			ok({
+				quality: {
+					type: "score" as const,
+					score,
+					probabilities: {},
+					confidence: 1,
+				},
+			})
+		)
 	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
 }
 
 describe("extractOpinions", () => {
 	it("maps the score to confidence and cites the whole thread", async () => {
-		const [suggestion] = await extractOpinions(thread, {
-			systemOne: fakeSystemOne(2),
-		});
+		const [suggestion] = await unwrap(
+			extractOpinions(thread, { systemOne: fakeSystemOne(2) })
+		);
 		expect(suggestion).toMatchObject({
 			kind: "opinion",
 			sourceKey: "opinion:msg-1",
@@ -80,7 +84,7 @@ describe("extractOpinions", () => {
 	it("skips threads the prefilter drops", async () => {
 		const systemOne = fakeSystemOne(3);
 		const result = await extractOpinions(thread.slice(0, 2), { systemOne });
-		expect(result).toEqual([]);
+		expect(result._unsafeUnwrap()).toEqual([]);
 		expect(systemOne).not.toHaveBeenCalled();
 	});
 
@@ -89,21 +93,23 @@ describe("extractOpinions", () => {
 			...thread,
 			message("msg-5", 10, "hash-b", "One more thought"),
 		];
-		const [before] = await extractOpinions(thread, {
-			systemOne: fakeSystemOne(2),
-		});
-		const [after] = await extractOpinions(grown, {
-			systemOne: fakeSystemOne(2),
-		});
+		const [before] = await unwrap(
+			extractOpinions(thread, { systemOne: fakeSystemOne(2) })
+		);
+		const [after] = await unwrap(
+			extractOpinions(grown, { systemOne: fakeSystemOne(2) })
+		);
 		expect(after?.sourceKey).toBe(before?.sourceKey);
 		expect(after?.citedMessages).toHaveLength(grown.length);
 	});
 
 	it("cuts the title at 80 code points without splitting an emoji", async () => {
 		const opening = `${"🎉".repeat(79)}x and then the rest of the opening question`;
-		const [suggestion] = await extractOpinions(
-			[{ ...thread[0]!, text: opening }, ...thread.slice(1)],
-			{ systemOne: fakeSystemOne(2) }
+		const [suggestion] = await unwrap(
+			extractOpinions(
+				[{ ...thread[0]!, text: opening }, ...thread.slice(1)],
+				{ systemOne: fakeSystemOne(2) }
+			)
 		);
 		expect(suggestion?.payload).toEqual({ title: `${"🎉".repeat(79)}x` });
 	});

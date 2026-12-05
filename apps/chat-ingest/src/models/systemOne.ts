@@ -1,3 +1,7 @@
+import { err, ok, ResultAsync, type Result } from "neverthrow";
+
+import { requestError, type ModelError } from "./errors.ts";
+
 export type Question =
 	| {
 			type: "noul";
@@ -33,26 +37,33 @@ export function createSystemOne(
 	return async (
 		state: string,
 		questions: Record<string, Question>
-	): Promise<Record<string, Answer>> => {
-		const response = await fetcher(`${baseUrl}/v1/systemone`, {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				model,
-				state,
-				questions,
-				keep_alive: "10m",
+	): Promise<Result<Record<string, Answer>, ModelError>> => {
+		const sent = await ResultAsync.fromPromise(
+			fetcher(`${baseUrl}/v1/systemone`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					model,
+					state,
+					questions,
+					keep_alive: "10m",
+				}),
+				signal: AbortSignal.timeout(SYSTEMONE_TIMEOUT_MS),
 			}),
-			signal: AbortSignal.timeout(SYSTEMONE_TIMEOUT_MS),
-		});
+			(cause) => requestError("systemone", cause)
+		);
+		if (sent.isErr()) return err(sent.error);
+		const response = sent.value;
 		const body = (await response.json().catch(() => ({}))) as {
 			answers?: Record<string, Answer>;
 			error?: string;
 		};
 		if (!response.ok || !body.answers)
-			throw new Error(
-				`systemone ${response.status}: ${body.error ?? "no answers"}`
-			);
-		return body.answers;
+			return err({
+				kind: "systemone-status",
+				status: response.status,
+				reason: body.error ?? "no answers",
+			});
+		return ok(body.answers);
 	};
 }

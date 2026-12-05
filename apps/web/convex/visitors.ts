@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -26,7 +27,7 @@ import type { PeopleError } from "./lib/errors/people.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { mayPublicSubmit, rateLimiter } from "./lib/rateLimit.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 import { EMAIL_MAX, NAME_MAX } from "./lib/validate.ts";
 import type { Wifi } from "./lib/wifi.ts";
 

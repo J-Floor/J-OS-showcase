@@ -4,7 +4,7 @@ import makeWASocket, {
 	useMultiFileAuthState,
 } from "@whiskeysockets/baileys";
 
-import { loadConfig } from "../config.ts";
+import { describeConfigError, loadConfig } from "../config.ts";
 import { MessageStore } from "../store.ts";
 
 import { applyConnectionUpdate, routeUpsert } from "./connectionEvents.ts";
@@ -14,7 +14,12 @@ const RECONNECT_MS = 5000;
 const LOGGED_OUT_EXIT = 3;
 const CONNECT_FAILED_EXIT = 1;
 
-const config = loadConfig(process.env);
+const loaded = loadConfig(process.env);
+if (loaded.isErr()) {
+	console.error(describeConfigError(loaded.error));
+	process.exit(CONNECT_FAILED_EXIT);
+}
+const config = loaded.value;
 const store = new MessageStore(config.dbPath);
 const { isDiscovery, groupId, senderSalt } = config;
 const groupIdsSeen = new Set<string>();

@@ -1,3 +1,4 @@
+import { Result } from "neverthrow";
 import {
 	createMemo,
 	createSignal,
@@ -26,12 +27,11 @@ function parseStatValue(value: string): { target: number; suffix: string } {
 		: { target: 0, suffix: value };
 }
 
+const matchesReducedMotion = Result.fromThrowable(
+	() => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+);
 function readPrefersReducedMotion(): boolean {
-	try {
-		return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	} catch {
-		return false;
-	}
+	return matchesReducedMotion().unwrapOr(false);
 }
 
 /** A stat number that counts up from 0 to its target the first time it

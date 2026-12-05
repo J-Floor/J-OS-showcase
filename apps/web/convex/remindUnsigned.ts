@@ -12,11 +12,13 @@
 // `run` sends real email; always read `preview` first. `dryRun: true` on `run`
 // reports the same set without sending.
 import { v } from "convex/values";
+import { ResultAsync } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import { internalAction, internalQuery } from "./_generated/server";
 import { agreementVariantFor, compliance } from "./lib/derive.ts";
 import { validEmail } from "./lib/emailAddress.ts";
+import { errorMessage } from "./lib/errors/caught.ts";
 
 /** The only tiers that require an agreement (see `agreementVariantFor`), so
  *  the preview reads these by tier from the `by_tier_and_formerOf` index
@@ -95,30 +97,23 @@ export const run = internalAction({
 		if (dryRun === true)
 			return { sent: valid.length, failed: [], invalid, dryRun: true };
 
-		// Each send is isolated in try/catch: a bad address or a provider error is
+		// Each send is isolated: a bad address or a provider error is
 		// recorded in `failed` and the loop continues, so one failure cannot abort
 		// the batch. NOT idempotent across runs — there is no record of prior
 		// sends, so re-running re-sends to every currently-valid recipient.
 		let sent = 0;
 		const failed: { email: string; error: string }[] = [];
 		for (const row of valid) {
-			try {
-				// Re-sends the member/guest welcome email (with the sign-in link)
-				// — `sendApprovalEmail` picks the right variant from the live row.
-				await context.runAction(
-					internal.notifications.sendApprovalEmail,
-					{
-						email: row.email,
-					}
-				);
-				sent++;
-			} catch (error) {
-				failed.push({
+			// Re-sends the member/guest welcome email (with the sign-in link)
+			// — `sendApprovalEmail` picks the right variant from the live row.
+			const delivery = await ResultAsync.fromPromise(
+				context.runAction(internal.notifications.sendApprovalEmail, {
 					email: row.email,
-					error:
-						error instanceof Error ? error.message : String(error),
-				});
-			}
+				}),
+				errorMessage
+			);
+			if (delivery.isOk()) sent++;
+			else failed.push({ email: row.email, error: delivery.error });
 		}
 		return { sent, failed, invalid, dryRun: false };
 	},

@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import type { PaginationResult } from "convex/server";
 import { v } from "convex/values";
 
@@ -26,7 +27,6 @@ import {
 	onboardingWithoutStep,
 	stateOf,
 } from "./lib/lifecycle.ts";
-import { invariant } from "./lib/result.ts";
 import { appendPerkEvent } from "./perkRequests.ts";
 
 /**

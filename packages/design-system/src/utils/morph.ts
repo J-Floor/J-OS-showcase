@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- one cohesive module: a morph's ends, its surface, its source and its flights decide together what each snapshot holds */
+import { invariant } from "@j-os/result";
 import { Result } from "neverthrow";
 
 import {
@@ -118,11 +119,19 @@ function atRest<T>(
 	copy.removeAttribute("id");
 	copy.removeAttribute(MORPH_PINNED);
 	element.after(copy);
-	try {
-		return read(getComputedStyle(copy));
-	} finally {
-		copy.remove();
+	const style = Result.fromThrowable(
+		() => read(getComputedStyle(copy)),
+		(error) => error
+	)();
+	copy.remove();
+	if (style.isErr()) {
+		const reason =
+			style.error instanceof Error
+				? (style.error.stack ?? style.error.message)
+				: String(style.error);
+		invariant(false, `Reading the resting style failed: ${reason}`);
 	}
+	return style.value;
 }
 
 function hasBorder(style: CSSStyleDeclaration): boolean {

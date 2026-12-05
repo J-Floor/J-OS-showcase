@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { createPlayer, type Player } from "@j-os/tv-player";
 
 import "@j-os/tv-player/player.css";
@@ -13,7 +14,7 @@ import { storage } from "./storage.ts";
 import { runSync, type Sync } from "./sync.ts";
 
 const root = document.querySelector<HTMLElement>("#app");
-if (!root) throw new Error("#app is missing");
+invariant(root, "#app is missing");
 const app = root;
 
 let pairing: Pairing | undefined;

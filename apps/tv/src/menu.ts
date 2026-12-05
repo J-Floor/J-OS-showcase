@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- TV remotes report Back (10009) only through keyCode; `key` is unreliable on Tizen */
 /** Remote-control menu: any key opens it, Exit leaves the app. Pure DOM, Chrome 76. */
+import { ignore } from "@j-os/result";
+import { Result } from "neverthrow";
 
 const KEY_ENTER = 13;
 const KEY_UP = 38;
@@ -26,12 +28,16 @@ export function exitApp(): void {
 export function registerRemoteKeys(): void {
 	const input = tizenApi()?.tvinputdevice;
 	if (!input) return;
-	for (const name of ["MediaPlayPause", "MediaPlay", "MediaPause"]) {
-		try {
+	const register = Result.fromThrowable(
+		(name: string) => {
 			input.registerKey(name);
-		} catch {
-			// A key this model does not know is not worth failing the app over.
-		}
+		},
+		(): null => null
+	);
+	for (const name of ["MediaPlayPause", "MediaPlay", "MediaPause"]) {
+		// A key this model does not know is not worth failing the app over; each
+		// key is tried on its own.
+		ignore(register(name));
 	}
 }
 

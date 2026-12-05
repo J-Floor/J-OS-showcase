@@ -9,17 +9,19 @@ export const HASH_HEX_LENGTH = 16;
 export const RAW_DELIMITERS = new Set("/=:;,?&#@|\\()[]{}<>");
 /** Most consecutive delimiter-separated parts the gate joins into one raw candidate. */
 export const MAX_RAW_SPAN = 8;
+// eslint-disable-next-line sonarjs/super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
 export const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const HASH_LINE = new RegExp(`^[0-9a-f]{${HASH_HEX_LENGTH}}$`);
+// eslint-disable-next-line sonarjs/super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
 const EMAIL_ENTRY = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RAW_FORBIDDEN = /[\s"'`]/;
 
 export function nameKey(text: string): string {
   return text
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
+    .replaceAll(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
@@ -32,7 +34,7 @@ export function rawKey(text: string): string {
 }
 
 export function digitsOf(text: string): string {
-  return text.replace(/\D/g, "");
+  return text.replaceAll(/\D/g, "");
 }
 
 /** The `kind:key` string that is hashed; the gate builds its candidates with it too. */
@@ -58,9 +60,10 @@ export function isHash(line: string): boolean {
 /** Hash of a name form, or undefined when the form is too short or too long to match. */
 export function nameHash(form: string): string | undefined {
   const key = nameKey(form);
-  if (key.length < MIN_NAME_KEY_LENGTH) return undefined;
-  if (key.split(" ").length > MAX_NAME_WORDS) return undefined;
-  return hashKey("name", key);
+  return key.length < MIN_NAME_KEY_LENGTH ||
+    key.split(" ").length > MAX_NAME_WORDS
+    ? undefined
+    : hashKey("name", key);
 }
 
 export function emailHash(email: string): string {
@@ -70,7 +73,7 @@ export function emailHash(email: string): string {
 /** Hashes of a stored email and of every address the gate would extract from it. */
 export function storedEmailHashes(value: string): string[] {
   const keys = new Set([emailKey(value)]);
-  for (const m of value.matchAll(EMAIL)) keys.add(emailKey(m[0]));
+  for (const [address] of value.matchAll(EMAIL)) keys.add(emailKey(address));
   return [...keys].map((key) => hashKey("email", key));
 }
 

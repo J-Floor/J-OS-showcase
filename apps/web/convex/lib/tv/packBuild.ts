@@ -1,3 +1,5 @@
+import { ResultAsync } from "neverthrow";
+
 /**
  * Whether `buildPack` may delete the pack blob it just stored after a failure.
  * A thrown `setPack` may still have committed (the reply may be what was lost):
@@ -7,9 +9,9 @@
 export async function shouldDeleteNewPack(
 	isLive: () => Promise<boolean>
 ): Promise<boolean> {
-	try {
-		return !(await isLive());
-	} catch {
-		return false;
-	}
+	const live = await ResultAsync.fromThrowable(
+		isLive,
+		() => "LiveCheckFailed"
+	)();
+	return live.isOk() && !live.value;
 }

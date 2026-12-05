@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { okAsync } from "neverthrow";
+
 import { PLANTED } from "./gate.ts";
 import { main } from "./run.ts";
 import {
@@ -16,32 +19,41 @@ const DENYLIST = [...hashedDenylist(NAME)].join("\n");
 const ARGS = ["--dry-run", "--ref", "HEAD"];
 const deps = { gitleaks: fakeGitleaks };
 
-let repo: string;
+let repository: string;
 let logs: string[];
 let restore: (() => void)[];
 
 beforeEach(() => {
-  repo = mkdtempSync(join(tmpdir(), "mirror-run-test-"));
-  git(repo, "init", "-q", "-b", "main");
+  repository = mkdtempSync(join(tmpdir(), "mirror-run-test-"));
+  git(repository, "init", "-q", "-b", "main");
   logs = [];
-  const log = spyOn(console, "log").mockImplementation((...a) => {
-    logs.push(a.join(" "));
+  const log = spyOn(console, "log").mockImplementation((...parts) => {
+    logs.push(parts.join(" "));
   });
-  const err = spyOn(console, "error").mockImplementation((...a) => {
-    logs.push(a.join(" "));
+  const err = spyOn(console, "error").mockImplementation((...parts) => {
+    logs.push(parts.join(" "));
   });
-  restore = [() => log.mockRestore(), () => err.mockRestore()];
+  restore = [
+    () => {
+      log.mockRestore();
+    },
+    () => {
+      err.mockRestore();
+    },
+  ];
 });
 afterEach(() => {
-  restore.forEach((fn) => fn());
-  rmSync(repo, { recursive: true, force: true });
+  restore.forEach((function_) => {
+    function_();
+  });
+  rmSync(repository, { recursive: true, force: true });
 });
 
 describe("main", () => {
   test("an empty denylist exits 1", async () => {
-    commitAll(repo, { "a.txt": "hello\n" });
+    commitAll(repository, { "a.txt": "hello\n" });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: "" },
       deps,
     );
@@ -49,9 +61,9 @@ describe("main", () => {
   });
 
   test("a plaintext denylist exits 1 without echoing it", async () => {
-    commitAll(repo, { "a.txt": "hello\n" });
+    commitAll(repository, { "a.txt": "hello\n" });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: NAME },
       deps,
     );
@@ -61,9 +73,9 @@ describe("main", () => {
   });
 
   test("findings exit 1 and print no matched value", async () => {
-    commitAll(repo, { "a.txt": `Signed, ${NAME}\n` });
+    commitAll(repository, { "a.txt": `Signed, ${NAME}\n` });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: DENYLIST },
       deps,
     );
@@ -73,9 +85,9 @@ describe("main", () => {
   });
 
   test("a denylisted path is redacted in every finding of that file", async () => {
-    commitAll(repo, { [`${NAME}.txt`]: `${PLANTED.email}\n` });
+    commitAll(repository, { [`${NAME}.txt`]: `${PLANTED.email}\n` });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: DENYLIST },
       deps,
     );
@@ -87,20 +99,20 @@ describe("main", () => {
   });
 
   test("a self-test miss names the layer", async () => {
-    commitAll(repo, { "a.txt": "hello\n" });
+    commitAll(repository, { "a.txt": "hello\n" });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: DENYLIST },
-      { gitleaks: async () => [] },
+      { gitleaks: () => okAsync([]) },
     );
     expect(code).toBe(1);
     expect(logs.join("\n")).toContain("Self-test missed: gitleaks");
   });
 
   test("a dry run without a token on a clean repo exits 0 and skips publish", async () => {
-    commitAll(repo, { "a.txt": "hello\n" });
+    commitAll(repository, { "a.txt": "hello\n" });
     const code = await main(
-      [...ARGS, "--repo", repo],
+      [...ARGS, "--repo", repository],
       { MIRROR_DENYLIST: DENYLIST },
       deps,
     );
@@ -110,9 +122,9 @@ describe("main", () => {
   });
 
   test("a real run without a token exits 1", async () => {
-    commitAll(repo, { "a.txt": "hello\n" });
+    commitAll(repository, { "a.txt": "hello\n" });
     const code = await main(
-      ["--ref", "HEAD", "--repo", repo],
+      ["--ref", "HEAD", "--repo", repository],
       { MIRROR_DENYLIST: DENYLIST },
       deps,
     );
@@ -122,9 +134,9 @@ describe("main", () => {
   test.each([["--denylist-file"], ["--ref"], ["--repo"]])(
     "%s without a value exits 1 instead of falling back",
     async (flag) => {
-      commitAll(repo, { "a.txt": "hello\n" });
+      commitAll(repository, { "a.txt": "hello\n" });
       const code = await main(
-        ["--dry-run", "--repo", repo, flag],
+        ["--dry-run", "--repo", repository, flag],
         { MIRROR_DENYLIST: DENYLIST },
         deps,
       );

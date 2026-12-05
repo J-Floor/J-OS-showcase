@@ -1,3 +1,5 @@
+import { ResultAsync } from "neverthrow";
+
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 
@@ -113,9 +115,11 @@ export async function sendEmail(
 		text: options.text,
 		attachments: options.attachments,
 	});
-	try {
-		await recordOutcome(context, limits, outcome);
-	} catch {
+	const synced = await ResultAsync.fromPromise(
+		recordOutcome(context, limits, outcome),
+		() => "QuotaSyncFailed"
+	);
+	if (synced.isErr()) {
 		// eslint-disable-next-line no-console -- surface a failed quota sync in the Convex logs
 		console.error("[email] quota sync failed");
 		// A counter that lags must not turn a delivered email into a failure.

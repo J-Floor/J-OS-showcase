@@ -18,7 +18,8 @@
         "!src/**/*[!.]d.ts",
         "$TURBO_ROOT$/packages/design-system/src/**",
         "$TURBO_ROOT$/packages/design-system/package.json",
-        "$TURBO_ROOT$/packages/config-eslint/**"
+        "$TURBO_ROOT$/packages/config-eslint/**",
+        "$TURBO_ROOT$/packages/result/**"
       ]
     },
     "lint:logic:app": {
@@ -27,7 +28,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/design-system/src/**",
         "$TURBO_ROOT$/packages/design-system/package.json",
-        "$TURBO_ROOT$/packages/config-eslint/**"
+        "$TURBO_ROOT$/packages/config-eslint/**",
+        "$TURBO_ROOT$/packages/result/**"
       ]
     }
   }

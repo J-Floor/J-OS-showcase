@@ -8,37 +8,38 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { actionsDisabled, publish, type PublishOptions } from "./publish.ts";
-import { git } from "./test-helpers.ts";
+import { failed, git, unwrapped } from "./test-helpers.ts";
 
 let root: string;
 let bare: string;
 let tree: string;
 let workN = 0;
 
-function put(rel: string, content: string) {
-  const p = join(tree, rel);
-  mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, content);
+function put(relativePath: string, content: string) {
+  const path = join(tree, relativePath);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
 }
 
-function opts(over: Partial<PublishOptions> = {}): PublishOptions {
+function options(over: Partial<PublishOptions> = {}): PublishOptions {
   workN += 1;
-  const workDir = join(root, `work-${workN}`);
-  mkdirSync(workDir);
+  const workDirectory = join(root, `work-${workN}`);
+  mkdirSync(workDirectory);
   return {
     tree,
     remote: bare,
-    workDir,
+    workDir: workDirectory,
     dryRun: false,
     now: new Date("2026-10-08T23:59:59Z"),
-    actionsDisabled: async () => true,
+    actionsDisabled: () => Promise.resolve(true),
     ...over,
   };
 }
 
 function bareHead(): string | null {
-  const res = Bun.spawnSync([
+  const result = Bun.spawnSync([
     "git",
     "-C",
     bare,
@@ -46,7 +47,7 @@ function bareHead(): string | null {
     "--verify",
     "main",
   ]);
-  return res.exitCode === 0 ? res.stdout.toString().trim() : null;
+  return result.exitCode === 0 ? result.stdout.toString().trim() : null;
 }
 
 beforeEach(() => {
@@ -65,7 +66,7 @@ afterEach(() => {
 
 describe("publish", () => {
   test("first live run creates one commit equal to the tree", async () => {
-    const result = await publish(opts());
+    const result = await unwrapped(publish(options()));
     expect(result.pushed).toBe(true);
     expect(result.changed).toBe(true);
     expect(result.files).toBe(2);
@@ -81,34 +82,35 @@ describe("publish", () => {
   });
 
   test("an unchanged tree changes nothing", async () => {
-    await publish(opts());
+    await unwrapped(publish(options()));
     const head = bareHead();
-    const result = await publish(opts());
+    const result = await unwrapped(publish(options()));
     expect(result.changed).toBe(false);
     expect(result.pushed).toBe(false);
     expect(bareHead()).toBe(head);
   });
 
   test("dry run leaves the remote untouched", async () => {
-    const result = await publish(opts({ dryRun: true }));
+    const result = await unwrapped(publish(options({ dryRun: true })));
     expect(result.changed).toBe(true);
     expect(result.pushed).toBe(false);
     expect(bareHead()).toBeNull();
   });
 
   test("refuses before cloning when actions are not confirmed disabled", async () => {
-    const o = opts({ actionsDisabled: async () => false });
-    await expect(publish(o)).rejects.toThrow(/Actions/);
+    const refused = options({ actionsDisabled: () => Promise.resolve(false) });
+    const error = await failed(publish(refused));
+    expect(error.message).toMatch(/Actions/);
     expect(bareHead()).toBeNull();
-    expect(existsSync(join(o.workDir, ".git"))).toBe(false);
+    expect(existsSync(join(refused.workDir, ".git"))).toBe(false);
   });
 
   test("deleted files disappear from the next commit", async () => {
-    await publish(opts());
+    await unwrapped(publish(options()));
     rmSync(join(tree, "sub"), { recursive: true });
     put("a.txt", "alpha two\n");
-    const result = await publish(
-      opts({ now: new Date("2026-10-09T00:00:00Z") }),
+    const result = await unwrapped(
+      publish(options({ now: new Date("2026-10-09T00:00:00Z") })),
     );
     expect(result.pushed).toBe(true);
     expect(result.diffStat).toContain("sub/b.txt");
@@ -119,31 +121,38 @@ describe("publish", () => {
     );
   });
 
-  test("a git failure throws without leaking the remote", async () => {
+  test("a git failure fails without leaking the remote", async () => {
     const missing = join(root, "missing.git");
-    const error = await publish(opts({ remote: missing })).catch(
-      (e: Error) => e,
-    );
+    const error = await failed(publish(options({ remote: missing })));
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain(missing);
+    expect(error.message).not.toContain(missing);
   });
 });
 
-describe("actionsDisabled", () => {
-  const reply = (status: number, body: unknown) =>
-    (async () =>
-      new Response(JSON.stringify(body), {
-        status,
-      })) as unknown as typeof fetch;
+function reply(status: number, body: unknown): typeof fetch {
+  return (() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), { status }),
+    )) as unknown as typeof fetch;
+}
 
+describe("actionsDisabled", () => {
   test("true only for 200 with enabled false", async () => {
-    const check = actionsDisabled("o/r", "t", reply(200, { enabled: false }));
-    expect(await check()).toBe(true);
+    const isDisabled = actionsDisabled(
+      "o/r",
+      "t",
+      reply(200, { enabled: false }),
+    );
+    expect(await isDisabled()).toBe(true);
   });
 
   test("false when enabled", async () => {
-    const check = actionsDisabled("o/r", "t", reply(200, { enabled: true }));
-    expect(await check()).toBe(false);
+    const isDisabled = actionsDisabled(
+      "o/r",
+      "t",
+      reply(200, { enabled: true }),
+    );
+    expect(await isDisabled()).toBe(false);
   });
 
   test("false on 404", async () => {
@@ -151,17 +160,18 @@ describe("actionsDisabled", () => {
   });
 
   test("false on network error", async () => {
-    const failing = (async () => {
-      throw new Error("offline");
-    }) as unknown as typeof fetch;
+    const failing = (() =>
+      Promise.reject(new Error("offline"))) as unknown as typeof fetch;
     expect(await actionsDisabled("o/r", "t", failing)()).toBe(false);
   });
 
   test("sends bearer token to the permissions endpoint", async () => {
     let seen: { url: string; auth: string | null } | undefined;
-    const spy = (async (url: string, init: RequestInit) => {
+    const spy = ((url: string, init: RequestInit) => {
       seen = { url, auth: new Headers(init.headers).get("Authorization") };
-      return new Response(JSON.stringify({ enabled: false }), { status: 200 });
+      return Promise.resolve(
+        new Response(JSON.stringify({ enabled: false }), { status: 200 }),
+      );
     }) as unknown as typeof fetch;
     await actionsDisabled("o/r", "tok", spy)();
     expect(seen).toEqual({

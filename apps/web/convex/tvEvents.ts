@@ -3,6 +3,7 @@
 // most) fit a default action, so queries, mutations and the action share
 // this file.
 import { v } from "convex/values";
+import { ResultAsync } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import {
@@ -11,6 +12,7 @@ import {
 	internalQuery,
 } from "./_generated/server";
 import { internalMutation } from "./lib/functions.ts";
+import { refuse } from "./lib/result.ts";
 import { deleteIfUnheld } from "./lib/tv/boardUpload.ts";
 import { isEventSlide } from "./lib/tv/configEdits.ts";
 import {
@@ -203,30 +205,39 @@ export const renderEventSlide = internalAction({
 		// Off or waiting now: whatever changed since scheduled its own sync.
 		if (source.kind !== "on") return;
 		const stored: StoredFile[] = [];
-		let outcome: CommitOutcome | undefined;
-		try {
-			await storeChanged(context, source, stored);
-			if (!needsCommit(source, stored)) return;
-			outcome = await context.runMutation(
-				internal.tvEvents.commitEventSlide,
-				{ eventId, html: source.html, files: stored }
-			);
-		} finally {
-			// A stored file the commit did not take belongs to no one, unless the
-			// commit landed and only its reply was lost (outcome unknown): a
-			// holder keeps its blob.
-			if (outcome !== "committed")
-				await discardStored(
-					(fileIds) =>
-						context.runMutation(
-							internal.tvEvents.discardEventBlobs,
-							{
-								fileIds,
-							}
-						),
-					stored
+		const progress: { outcome?: CommitOutcome } = {};
+		const rendered = await ResultAsync.fromThrowable(
+			async () => {
+				await storeChanged(context, source, stored);
+				if (!needsCommit(source, stored)) return "unchanged" as const;
+				progress.outcome = await context.runMutation(
+					internal.tvEvents.commitEventSlide,
+					{ eventId, html: source.html, files: stored }
 				);
+				return "committed-or-refused" as const;
+			},
+			(error) => error
+		)();
+		// A stored file the commit did not take belongs to no one, unless the
+		// commit landed and only its reply was lost (outcome unknown): a
+		// holder keeps its blob.
+		if (progress.outcome !== "committed")
+			await discardStored(
+				(fileIds) =>
+					context.runMutation(internal.tvEvents.discardEventBlobs, {
+						fileIds,
+					}),
+				stored
+			);
+		if (rendered.isErr()) {
+			// eslint-disable-next-line no-console -- the operator reads a failed render in the Convex logs
+			console.error(
+				`tvEvents: render of event ${eventId} failed: ${String(rendered.error)}`
+			);
+			refuse({ type: "TvEventSlideRenderFailed" });
 		}
+		if (rendered.value === "unchanged") return;
+		const { outcome } = progress;
 		// "stale": a newer sync is on its way. The transition syncs cover phase
 		// changes; a non-event write that changes the fit between plan and
 		// commit is caught by the periodic reconcile (`reconcileEventSlides`, daily). No

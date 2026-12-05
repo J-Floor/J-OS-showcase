@@ -145,6 +145,20 @@ describe("client entry", () => {
 		});
 	});
 
+	it("falls back to no events when the prerendered JSON is invalid", async () => {
+		const header = mountPrerendered([]);
+		const root = document.getElementById("root");
+		if (!root) throw new Error("no root");
+		root.dataset.events = "{not json";
+		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+		await import("./entry-client.tsx");
+		await settle();
+		expect(document.querySelector("header")).toBe(header);
+		expect(document.body.textContent).not.toContain(
+			"Prerendered gathering"
+		);
+	});
+
 	it("prerenders and hydrates past a malformed row", async () => {
 		const header = mountPrerendered([
 			null,

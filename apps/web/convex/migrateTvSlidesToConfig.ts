@@ -4,8 +4,10 @@
 // image blobs are copied, so every blob keeps exactly one holder (the legacy
 // row holds its original, the pack file its copy) and the cleanup PR can
 // delete the old rows and blobs without touching the pack.
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
+import { ResultAsync, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -16,7 +18,7 @@ import {
 	type QueryCtx,
 } from "./_generated/server";
 import { internalMutation } from "./lib/functions.ts";
-import { invariant } from "./lib/result.ts";
+import { rethrow } from "./lib/result.ts";
 import { assetHoldsBlob } from "./lib/tv/blobHeld.ts";
 import { nextSlideId } from "./lib/tv/configEdits.ts";
 import { writeConfig } from "./lib/tv/configStore.ts";
@@ -141,11 +143,11 @@ export async function shouldDeleteCopies(
 ): Promise<boolean> {
 	if (outcome === "written") return false;
 	if (outcome !== "unknown") return true;
-	try {
-		return !(await isHeld());
-	} catch {
-		return false;
-	}
+	const held = await ResultAsync.fromThrowable(
+		isHeld,
+		() => "HoldCheckFailed"
+	)();
+	return held.isOk() && !held.value;
 }
 
 /**
@@ -267,53 +269,60 @@ function dryRunProblems(
 	return problems;
 }
 
-/** Copies every file, then writes the config; says what the write did. */
+/** Copies every file, then writes the config; says what the write did, or
+ *  what failed, after the copies are cleaned up. */
 async function copyAndWrite(
 	context: ActionCtx,
 	files: PlannedFile[],
 	xml: string,
 	fingerprint: string
-): Promise<WriteOutcome> {
-	const assets = [];
-	let outcome: CopyOutcome = "not-sent";
-	let written: WriteOutcome | undefined;
-	try {
-		// One file at a time: an image is read whole into memory.
-		for (const file of files) {
-			const blob =
-				"html" in file
-					? new Blob([file.html], { type: HTML_CONTENT_TYPE })
-					: await context.storage.get(file.fileId);
-			invariant(blob, `tvSlides blob missing for ${file.path}`);
-			assets.push({
-				path: file.path,
-				size: blob.size,
-				contentType:
-					"html" in file ? HTML_CONTENT_TYPE : file.contentType,
-				fileId: await context.storage.store(blob),
-			});
-		}
-		outcome = "unknown";
-		written = await context.runMutation(
-			internal.migrateTvSlidesToConfig.writeMigratedConfig,
-			{ xml, assets, fingerprint }
-		);
-		outcome = written === "written" ? "written" : "refused";
-	} finally {
-		// A failure or a config saved meanwhile must not leave orphaned copies,
-		// but a lost answer from a committed write must not delete live ones.
-		const fileIds = assets.map((asset) => asset.fileId);
-		if (
-			await shouldDeleteCopies(outcome, () =>
-				context.runQuery(internal.migrateTvSlidesToConfig.holdsCopies, {
-					fileIds,
-				})
-			)
+): Promise<Result<WriteOutcome, unknown>> {
+	const assets: {
+		path: string;
+		size: number;
+		contentType: string;
+		fileId: Id<"_storage">;
+	}[] = [];
+	const progress: { outcome: CopyOutcome } = { outcome: "not-sent" };
+	const copied = await ResultAsync.fromThrowable(
+		async () => {
+			// One file at a time: an image is read whole into memory.
+			for (const file of files) {
+				const blob =
+					"html" in file
+						? new Blob([file.html], { type: HTML_CONTENT_TYPE })
+						: await context.storage.get(file.fileId);
+				invariant(blob, `tvSlides blob missing for ${file.path}`);
+				assets.push({
+					path: file.path,
+					size: blob.size,
+					contentType:
+						"html" in file ? HTML_CONTENT_TYPE : file.contentType,
+					fileId: await context.storage.store(blob),
+				});
+			}
+			progress.outcome = "unknown";
+			const written = await context.runMutation(
+				internal.migrateTvSlidesToConfig.writeMigratedConfig,
+				{ xml, assets, fingerprint }
+			);
+			progress.outcome = written === "written" ? "written" : "refused";
+			return written;
+		},
+		(error) => error
+	)();
+	// A failure or a config saved meanwhile must not leave orphaned copies,
+	// but a lost answer from a committed write must not delete live ones.
+	const fileIds = assets.map((asset) => asset.fileId);
+	if (
+		await shouldDeleteCopies(progress.outcome, () =>
+			context.runQuery(internal.migrateTvSlidesToConfig.holdsCopies, {
+				fileIds,
+			})
 		)
-			for (const fileId of fileIds) await context.storage.delete(fileId);
-	}
-	invariant(written, "the migration write neither answered nor threw");
-	return written;
+	)
+		for (const fileId of fileIds) await context.storage.delete(fileId);
+	return copied;
 }
 
 export const migrateTvSlidesToConfig = internalAction({
@@ -343,12 +352,19 @@ export const migrateTvSlidesToConfig = internalAction({
 		};
 		if (args.dryRun) return { status: "dry-run", ...report };
 		invariant(parsed.isOk(), "migration built XML that does not parse");
-		const written = await copyAndWrite(
+		const copied = await copyAndWrite(
 			context,
 			plan.files,
 			xml,
 			legacy.fingerprint
 		);
+		if (copied.isErr())
+			rethrow(
+				new Error("the migration write failed", {
+					cause: copied.error,
+				})
+			);
+		const written = copied.value;
 		if (written === "written") return { status: "migrated", ...report };
 		if (written === "changed")
 			return {

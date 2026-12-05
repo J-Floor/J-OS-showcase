@@ -1,3 +1,4 @@
+import { err, ok, type Result } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,9 +9,11 @@ import {
 	type ChatSuggestion,
 } from "../contract.ts";
 import type { Chat, Sidecar, SystemOne } from "../pipeline/shared.ts";
+import type { PostError } from "../post.ts";
 import { MessageStore, type StoredMessage } from "../store.ts";
+import { unwrap, unwrapErr } from "../test-helpers.ts";
 
-import { chunkBySize, runNight } from "./run.ts";
+import { chunkBySize, describeRunError, runNight } from "./run.ts";
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -42,55 +45,61 @@ function fakeSystemOne(): SystemOne {
 	return vi.fn((state: string, questions: Record<string, unknown>) => {
 		if ("gathering" in questions) {
 			const isEvent = state.includes("Demo night");
-			return Promise.resolve({
-				gathering: { type: "noul", noul: isEvent ? 0.9 : 0 },
-				at_jfloor: { type: "noul", noul: 0.9 },
-				kind: {
-					type: "choice",
-					choice: "new",
-					probabilities: { new: 1 },
-					confidence: 1,
-				},
-			});
+			return Promise.resolve(
+				ok({
+					gathering: { type: "noul", noul: isEvent ? 0.9 : 0 },
+					at_jfloor: { type: "noul", noul: 0.9 },
+					kind: {
+						type: "choice",
+						choice: "new",
+						probabilities: { new: 1 },
+						confidence: 1,
+					},
+				})
+			);
 		}
 		if ("milestone" in questions) {
 			const isMilestone = state.includes("raised");
-			return Promise.resolve({
-				milestone: {
-					type: "choice",
-					choice: isMilestone ? "funding" : "none",
-					probabilities: isMilestone
-						? { funding: 0.9, none: 0.1 }
-						: { none: 1 },
+			return Promise.resolve(
+				ok({
+					milestone: {
+						type: "choice",
+						choice: isMilestone ? "funding" : "none",
+						probabilities: isMilestone
+							? { funding: 0.9, none: 0.1 }
+							: { none: 1 },
+						confidence: 1,
+					},
+				})
+			);
+		}
+		return Promise.resolve(
+			ok({
+				quality: {
+					type: "score",
+					score: 3,
+					probabilities: {},
 					confidence: 1,
 				},
-			});
-		}
-		return Promise.resolve({
-			quality: {
-				type: "score",
-				score: 3,
-				probabilities: {},
-				confidence: 1,
-			},
-		});
+			})
+		);
 	}) as unknown as SystemOne;
 }
 
 function fakeChat(): Chat {
-	return vi.fn(() => Promise.resolve(null));
+	return vi.fn(() => Promise.resolve(ok(null)));
 }
 const chat = fakeChat();
 const sidecar = {
-	spans: vi.fn(() => Promise.resolve({})),
-	dates: vi.fn(() => Promise.resolve({})),
+	spans: vi.fn(() => Promise.resolve(ok({}))),
+	dates: vi.fn(() => Promise.resolve(ok({}))),
 } as unknown as Sidecar;
 
 function setup(
 	options: {
 		systemOne?: SystemOne;
-		post?: () => Promise<void>;
-		heartbeat?: () => Promise<void>;
+		post?: () => Promise<Result<void, PostError>>;
+		heartbeat?: () => Promise<Result<void, PostError>>;
 	} = {}
 ) {
 	const store = new MessageStore(":memory:");
@@ -101,7 +110,7 @@ function setup(
 		if (path === "/chat/suggestions" && options.post) return options.post();
 		if (path === "/chat/heartbeat" && options.heartbeat)
 			return options.heartbeat();
-		return Promise.resolve();
+		return Promise.resolve(ok());
 	});
 	function run() {
 		return runNight({
@@ -175,7 +184,7 @@ describe("runNight", () => {
 		for (const item of opinionThread) store.add(item);
 		store.setMeta("connected", "1");
 		store.setMeta("lastMessageAt", "1234");
-		const counts = await run();
+		const counts = await unwrap(run());
 		expect(counts).toEqual({ event: 1, congrats: 1, opinion: 1 });
 		expect(posts.map((entry) => entry.path)).toEqual([
 			"/chat/suggestions",
@@ -208,7 +217,7 @@ describe("runNight", () => {
 		const start = NOW - 2 * MS_PER_DAY;
 		for (const item of thread(start)) store.add(item);
 		store.markProcessed(["t1", "t2", "t3"]);
-		const counts = await run();
+		const counts = await unwrap(run());
 		expect(counts.opinion).toBe(1);
 		expect(posts[0]?.path).toBe("/chat/suggestions");
 		store.close();
@@ -219,7 +228,13 @@ describe("runNight", () => {
 		const systemOne = vi.fn(
 			(state: string, questions: Record<string, unknown>) =>
 				"gathering" in questions
-					? Promise.reject(new Error("model unreachable"))
+					? Promise.resolve(
+							err({
+								kind: "request",
+								service: "systemone",
+								message: "model unreachable",
+							})
+						)
 					: (
 							base as unknown as (
 								s: string,
@@ -230,13 +245,64 @@ describe("runNight", () => {
 		const { store, posts, log, run } = setup({ systemOne });
 		store.add(message("e1", NOW - MS_PER_MINUTE, EVENT_TEXT));
 		store.add(message("c1", NOW - 2 * MS_PER_MINUTE, MILESTONE_TEXT));
-		const counts = await run();
+		const counts = await unwrap(run());
 		expect(log).toHaveBeenCalledWith(
 			"events stage failed: model unreachable"
 		);
 		expect(counts.congrats).toBe(1);
 		expect(posts[0]?.path).toBe("/chat/suggestions");
 		expect(store.unprocessed(10)).toHaveLength(2);
+		store.close();
+	});
+
+	it("runs the other stages and the heartbeat when a store read throws inside a stage", async () => {
+		const { store, posts, log, run } = setup();
+		store.add(message("e1", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.add(message("c1", NOW - 2 * MS_PER_MINUTE, MILESTONE_TEXT));
+		vi.spyOn(store, "since").mockImplementation(() => {
+			throw new Error("database is locked");
+		});
+		const counts = await unwrap(run());
+		expect(log).toHaveBeenCalledWith(
+			"opinions stage failed: database is locked"
+		);
+		expect(counts).toEqual({ event: 1, congrats: 1, opinion: 0 });
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(store.unprocessed(10)).toHaveLength(2);
+		store.close();
+	});
+
+	it("returns the cleanup failure over the batch failure and still posts a zero heartbeat", async () => {
+		const { store, posts, run } = setup({
+			post: () => Promise.resolve(err({ kind: "rejected", status: 503 })),
+		});
+		store.add(message("c1", NOW - MS_PER_MINUTE, MILESTONE_TEXT));
+		vi.spyOn(store, "setMeta").mockImplementation(() => {
+			throw new Error("database is locked");
+		});
+		expect(describeRunError(await unwrapErr(run()))).toBe(
+			"database is locked"
+		);
+		expect(posts[1]?.body).toMatchObject({
+			counts: { event: 0, congrats: 0, opinion: 0 },
+		});
+		store.close();
+	});
+
+	it("logs a throwing heartbeat read and returns it", async () => {
+		const { store, log, run } = setup();
+		store.add(message("c1", NOW - MS_PER_MINUTE, MILESTONE_TEXT));
+		vi.spyOn(store, "getMeta").mockImplementation(() => {
+			throw new Error("database is locked");
+		});
+		const error = await unwrapErr(run());
+		expect(describeRunError(error)).toBe("database is locked");
+		expect(log).toHaveBeenCalledWith(
+			"heartbeat failed: database is locked"
+		);
 		store.close();
 	});
 
@@ -251,13 +317,14 @@ describe("runNight", () => {
 
 	it("marks nothing processed, still saves known events, purges and posts the heartbeat when the POST fails", async () => {
 		const { store, posts, run } = setup({
-			post: () =>
-				Promise.reject(new Error("POST failed with status 503")),
+			post: () => Promise.resolve(err({ kind: "rejected", status: 503 })),
 		});
 		store.add(message("old", NOW - 31 * MS_PER_DAY));
 		store.add(message("e1", NOW - 2 * MS_PER_MINUTE, EVENT_TEXT));
 		store.add(message("c1", NOW - MS_PER_MINUTE, MILESTONE_TEXT));
-		await expect(run()).rejects.toThrow("status 503");
+		expect(describeRunError(await unwrapErr(run()))).toBe(
+			"POST failed with status 503"
+		);
 		expect(store.unprocessed(10).map((item) => item.id)).toEqual([
 			"e1",
 			"c1",
@@ -304,7 +371,7 @@ describe("runNight", () => {
 					`${MILESTONE_TEXT} ${heavy}`
 				)
 			);
-		const counts = await run();
+		const counts = await unwrap(run());
 		const bodies = posts
 			.filter((entry) => entry.path === "/chat/suggestions")
 			.map((entry) => entry.body as { suggestions: unknown[] });
@@ -422,28 +489,31 @@ describe("runNight", () => {
 		store.close();
 	});
 
-	it("logs a failed heartbeat and throws the batch's error first", async () => {
+	it("logs a failed heartbeat and returns the batch's error first", async () => {
 		const { store, log, run } = setup({
-			post: () =>
-				Promise.reject(new Error("POST failed with status 503")),
+			post: () => Promise.resolve(err({ kind: "rejected", status: 503 })),
 			heartbeat: () =>
-				Promise.reject(new Error("POST failed with status 502")),
+				Promise.resolve(err({ kind: "rejected", status: 502 })),
 		});
 		store.add(message("c1", NOW - MS_PER_MINUTE, MILESTONE_TEXT));
-		await expect(run()).rejects.toThrow("status 503");
+		expect(describeRunError(await unwrapErr(run()))).toBe(
+			"POST failed with status 503"
+		);
 		expect(log).toHaveBeenCalledWith(
 			"heartbeat failed: POST failed with status 502"
 		);
 		store.close();
 	});
 
-	it("throws a failed heartbeat when the batch went through", async () => {
+	it("returns a failed heartbeat when the batch went through", async () => {
 		const { store, run } = setup({
 			heartbeat: () =>
-				Promise.reject(new Error("POST failed with status 502")),
+				Promise.resolve(err({ kind: "rejected", status: 502 })),
 		});
 		store.add(message("c1", NOW - MS_PER_MINUTE, MILESTONE_TEXT));
-		await expect(run()).rejects.toThrow("status 502");
+		expect(describeRunError(await unwrapErr(run()))).toBe(
+			"POST failed with status 502"
+		);
 		expect(store.unprocessed(10)).toEqual([]);
 		store.close();
 	});
@@ -463,7 +533,7 @@ describe("runNight", () => {
 					senders[index % senders.length]
 				)
 			);
-		const counts = await run();
+		const counts = await unwrap(run());
 		const suggestions = posts
 			.filter((entry) => entry.path === "/chat/suggestions")
 			.flatMap(
@@ -483,7 +553,7 @@ describe("runNight", () => {
 		const { store, run } = setup();
 		store.setMeta("knownEvents", "{not json");
 		store.add(message("e1", NOW - MS_PER_MINUTE, EVENT_TEXT));
-		await expect(run()).resolves.toMatchObject({ event: 1 });
+		expect(await unwrap(run())).toMatchObject({ event: 1 });
 		store.close();
 	});
 });

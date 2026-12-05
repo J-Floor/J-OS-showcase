@@ -1,16 +1,26 @@
+/* eslint-disable max-lines -- one gate: its layers, its self-test and the gitleaks run it checks with */
 import { createHash } from "node:crypto";
 import {
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+
+import {
+  err,
+  errAsync,
+  ok,
+  okAsync,
+  Result,
+  type ResultAsync,
+} from "neverthrow";
+
+import { attempt, settle, withTemporaryDirectory } from "../result.ts";
+
 import {
   ALLOWED_IPV4,
   ALLOWED_NAMES,
@@ -62,7 +72,7 @@ export type Finding = { layer: Layer; file: string; line: number };
 export type GateOptions = {
   denylist: Set<string>;
   allowedNames?: readonly string[];
-  gitleaks: (dir: string) => Promise<Finding[]>;
+  gitleaks: (directory: string) => ResultAsync<Finding[], Error>;
 };
 
 const BINARY_SNIFF_BYTES = 8000;
@@ -80,8 +90,12 @@ const MIN_BLOB_LENGTH = 24;
 const TIMESTAMP_SECONDS_DIGITS = 10;
 const TIMESTAMP_MS_DIGITS = 13;
 const MS_PER_SECOND = 1000;
-const EARLIEST_TIMESTAMP_MS = Date.UTC(2000, 0, 1);
-const LATEST_TIMESTAMP_MS = Date.UTC(2100, 0, 1);
+/** 2000-01-01 and 2100-01-01, UTC. */
+const EARLIEST_TIMESTAMP_MS = 946_684_800_000;
+const LATEST_TIMESTAMP_MS = 4_102_444_800_000;
+const IPV4_OCTETS = 4;
+/** The top three bits, 001, of every global unicast IPv6 address. */
+const GLOBAL_UNICAST_PREFIX = 1n;
 const BINARY_EXTENSIONS = new Set([
   "png",
   "jpg",
@@ -113,12 +127,15 @@ const FORBIDDEN_NAMES = new Set([
 const FORBIDDEN_EXTENSIONS = [".pem", ".key", ".p12", ".pfx"];
 const GITLEAKS_ALLOW = ["gitleaks", "allow"].join(":");
 const GITLEAKS_CONFIG = join(import.meta.dir, "gitleaks.toml");
-const APPROVED_BINARIES = new Map(BINARIES.map((b) => [b.path, b.sha256]));
+const APPROVED_BINARIES = new Map(
+  BINARIES.map((binary) => [binary.path, binary.sha256]),
+);
 const IGNORE_GLOBS = IGNORE_PATHS.map((pattern) => new Bun.Glob(pattern));
 
 const IPV4 =
   /(?<!\d)(?<!\d\.)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\d)(?!\.\d)/g;
 const IPV6 =
+  // eslint-disable-next-line sonarjs/regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
   /(?<![0-9a-f:])[0-9a-f]{1,4}(?:(?::[0-9a-f]{1,4}){2,7}|(?::[0-9a-f]{1,4}){0,6}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?)(?![0-9a-f:])/gi;
 const NOT_AFTER_HEX = String.raw`(?<!(?<!%[0-9a-f])[0-9a-f])`;
 const MAC_SEPARATED = new RegExp(
@@ -146,37 +163,48 @@ const DEPLOYMENT_VAR = new RegExp(
   String.raw`(?:\bCONVEX_DEPLOYMENT|[A-Z0-9_]*CONVEX_[A-Z0-9_]*URL)\b[^=:]*[=:]\s*["'\`]?(?:https?:\/\/|[a-z]+:)?${DEPLOYMENT_NAME}\b`,
 );
 const URL_HOST =
-  /(?:(?<=\/\/)|(?<![\w.@\/-]))((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])(?::\d+)?(\/[^\s"'`<>()[\]{}\\]*)?/gi;
+  // eslint-disable-next-line sonarjs/regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
+  /(?:(?<=\/\/)|(?<![\w.@/-]))((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])(?::\d+)?(\/[^\s"'`<>()[\]{}\\]*)?/gi;
 const NUMERIC_ID = /(?<![\w.])\d{9,13}(?!\w|\.\d)/g;
 const BLOB_CHAR = /[A-Za-z0-9+=]/;
 const ANY_PATH = /^\/./;
 const RAW_RUN_SPLIT = /[\s"'`]+/;
+// eslint-disable-next-line sonarjs/super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; runs are short
 const RAW_EDGE = /^[()[\]{}<>,;:.]+|[()[\]{}<>,;:.]+$/g;
 
 /**
  * One truncated SHA-256 hash (HASH_HEX_LENGTH lowercase hex characters) per
- * line; blank lines are dropped. Throws on anything else or an empty list.
+ * line; blank lines are dropped. Fails on anything else or an empty list.
  */
-export function parseDenylist(raw: string | undefined): Set<string> {
+export function parseDenylist(
+  raw: string | undefined,
+): Result<Set<string>, Error> {
   const lines = (raw ?? "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  if (lines.length === 0) throw new Error("The denylist is empty.");
-  if (!lines.every(isHash)) {
-    throw new Error("The denylist has a line that is not a truncated hash.");
+  if (lines.length === 0) return err(new Error("The denylist is empty."));
+  if (!lines.every((line) => isHash(line))) {
+    return err(
+      new Error("The denylist has a line that is not a truncated hash."),
+    );
   }
-  return new Set(lines);
+  return ok(new Set(lines));
 }
 
 function nameCandidates(text: string, out: Set<string>): void {
   const key = nameKey(text);
   if (key === "") return;
   const words = key.split(" ");
-  for (let i = 0; i < words.length; i++) {
+  for (let index = 0; index < words.length; index++) {
     let window = "";
-    for (let n = 0; n < MAX_NAME_WORDS && i + n < words.length; n++) {
-      window = n === 0 ? words[i] : `${window} ${words[i + n]}`;
+    for (
+      let offset = 0;
+      offset < MAX_NAME_WORDS && index + offset < words.length;
+      offset++
+    ) {
+      window =
+        offset === 0 ? words[index] : `${window} ${words[index + offset]}`;
       if (window.length >= MIN_NAME_KEY_LENGTH) out.add(tag("name", window));
     }
   }
@@ -184,7 +212,7 @@ function nameCandidates(text: string, out: Set<string>): void {
 
 function addRaw(value: string, out: Set<string>): void {
   if (value.length >= MIN_RAW_KEY_LENGTH) out.add(tag("raw", value));
-  const stripped = value.replace(RAW_EDGE, "");
+  const stripped = value.replaceAll(RAW_EDGE, "");
   if (stripped !== value && stripped.length >= MIN_RAW_KEY_LENGTH) {
     out.add(tag("raw", stripped));
   }
@@ -195,16 +223,20 @@ function rawCandidates(run: string, out: Set<string>): void {
   addRaw(run, out);
   const starts = [0];
   const ends: number[] = [];
-  for (let i = 0; i < run.length; i++) {
-    if (!RAW_DELIMITERS.has(run[i])) continue;
-    ends.push(i);
-    starts.push(i + 1);
+  for (let index = 0; index < run.length; index++) {
+    if (!RAW_DELIMITERS.has(run[index])) continue;
+    ends.push(index);
+    starts.push(index + 1);
   }
   ends.push(run.length);
-  starts.forEach((from, s) => {
-    for (let e = s; e < ends.length && e - s < MAX_RAW_SPAN; e++) {
-      if (ends[e] - from >= MIN_RAW_KEY_LENGTH) {
-        addRaw(run.slice(from, ends[e]), out);
+  starts.forEach((from, first) => {
+    for (
+      let last = first;
+      last < ends.length && last - first < MAX_RAW_SPAN;
+      last++
+    ) {
+      if (ends[last] - from >= MIN_RAW_KEY_LENGTH) {
+        addRaw(run.slice(from, ends[last]), out);
       }
     }
   });
@@ -215,7 +247,8 @@ function candidatesOf(text: string): Set<string> {
   const out = new Set<string>();
   nameCandidates(text, out);
   if (text.includes("@")) {
-    for (const m of text.matchAll(EMAIL)) out.add(tag("email", emailKey(m[0])));
+    for (const [address] of text.matchAll(EMAIL))
+      out.add(tag("email", emailKey(address)));
   }
   for (const run of text.split(RAW_RUN_SPLIT)) rawCandidates(rawKey(run), out);
   return out;
@@ -230,16 +263,18 @@ type DenyCheck = (text: string) => boolean;
 function denyCheck(denylist: Set<string>): DenyCheck {
   const lines = new Map<string, boolean>();
   const hashed = new Set<string>();
-  const isDeniedCandidate = (tagged: string) => {
+  function isDeniedCandidate(tagged: string) {
     if (hashed.has(tagged)) return false;
     if (denylist.has(hashTagged(tagged))) return true;
     hashed.add(tagged);
     return false;
-  };
+  }
   return (text) => {
     let verdict = lines.get(text);
     if (verdict === undefined) {
-      verdict = [...candidatesOf(text)].some(isDeniedCandidate);
+      verdict = [...candidatesOf(text)].some((tagged) =>
+        isDeniedCandidate(tagged),
+      );
       lines.set(text, verdict);
     }
     return verdict;
@@ -252,14 +287,21 @@ function toPosix(path: string): string {
   return path.split(sep).join("/");
 }
 
-function walk(dir: string, base = dir): Entry[] {
-  return readdirSync(dir).flatMap((name) => {
-    const full = join(dir, name);
-    const stat = lstatSync(full);
-    if (stat.isDirectory()) return walk(full, base);
-    const path = toPosix(relative(base, full));
-    return [{ path, full, symlink: stat.isSymbolicLink() }];
-  });
+function walk(directory: string, base = directory): Result<Entry[], Error> {
+  return attempt(() => readdirSync(directory)).andThen((names) =>
+    Result.combine(
+      names.map((name) => {
+        const full = join(directory, name);
+        return attempt(() => lstatSync(full)).andThen(
+          (stat): Result<Entry[], Error> => {
+            if (stat.isDirectory()) return walk(full, base);
+            const path = toPosix(relative(base, full));
+            return ok([{ path, full, symlink: stat.isSymbolicLink() }]);
+          },
+        );
+      }),
+    ).map((entries) => entries.flat()),
+  );
 }
 
 function isForbiddenFile(path: string): boolean {
@@ -272,8 +314,10 @@ function isForbiddenFile(path: string): boolean {
 function isBinary(path: string, content: Buffer): boolean {
   const dot = path.lastIndexOf(".");
   const extension = dot === -1 ? "" : path.slice(dot + 1).toLowerCase();
-  if (BINARY_EXTENSIONS.has(extension)) return true;
-  return content.subarray(0, BINARY_SNIFF_BYTES).includes(0);
+  return (
+    BINARY_EXTENSIONS.has(extension) ||
+    content.subarray(0, BINARY_SNIFF_BYTES).includes(0)
+  );
 }
 
 function isApprovedBinary(path: string, content: Buffer): boolean {
@@ -294,7 +338,10 @@ function isAllowedEmail(address: string, domain: string): boolean {
 }
 
 function ipv4ToInt(octets: number[]): number {
-  return octets.reduce((acc, octet) => acc * (MAX_OCTET + 1) + octet, 0);
+  return octets.reduce(
+    (accumulator, octet) => accumulator * (MAX_OCTET + 1) + octet,
+    0,
+  );
 }
 
 function ipv4Mask(bits: number): number {
@@ -315,8 +362,8 @@ function isAllowedIpv4(octets: number[]): boolean {
   if (IPV4_RANGES.some(({ base, mask }) => (value & mask) >>> 0 === base)) {
     return true;
   }
-  const [, b, c, d] = octets;
-  return b === 0 && c === 0 && d === 0;
+  const [, second, third, fourth] = octets;
+  return second === 0 && third === 0 && fourth === 0;
 }
 
 function ipv6ToBigInt(text: string): bigint | undefined {
@@ -326,23 +373,23 @@ function ipv6ToBigInt(text: string): bigint | undefined {
   const tail =
     halves.length === 1 || halves[1] === "" ? [] : halves[1].split(":");
   const missing = HEXTETS - head.length - tail.length;
-  const compressed = halves.length === 2;
-  if (compressed ? missing < 1 : missing !== 0) return undefined;
-  const zeros = Array.from({ length: compressed ? missing : 0 }, () => "0");
+  const isCompressed = halves.length === 2;
+  if (isCompressed ? missing < 1 : missing !== 0) return undefined;
+  const zeros = Array.from({ length: isCompressed ? missing : 0 }, () => "0");
   const groups = [...head, ...zeros, ...tail];
-  if (!groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group))) {
-    return undefined;
-  }
-  return groups.reduce(
-    (acc, group) => (acc << HEXTET_BITS) | BigInt(parseInt(group, 16)),
-    0n,
-  );
+  return groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group))
+    ? groups.reduce(
+        (accumulator, group) =>
+          (accumulator << HEXTET_BITS) | BigInt(parseInt(group, 16)),
+        BigInt(0),
+      )
+    : undefined;
 }
 
 const IPV6_RANGES = ALLOWED_IPV6.map((cidr) => {
   const [address, bits] = cidr.split("/");
   const shift = IPV6_BITS - BigInt(bits);
-  return { prefix: (ipv6ToBigInt(address) as bigint) >> shift, shift };
+  return { prefix: ipv6ToBigInt(address)! >> shift, shift };
 });
 
 /** A bare prefix such as a `/64` written as its first 4–7 hextets, zero-filled. */
@@ -358,57 +405,68 @@ function ipv6PrefixToBigInt(text: string): bigint | undefined {
 
 function isGlobalIpv6(text: string): boolean {
   const value = ipv6ToBigInt(text) ?? ipv6PrefixToBigInt(text);
-  if (value === undefined || value >> GLOBAL_UNICAST_SHIFT !== 1n) return false;
-  return !IPV6_RANGES.some(({ prefix, shift }) => value >> shift === prefix);
+  return (
+    value !== undefined &&
+    value >> GLOBAL_UNICAST_SHIFT === GLOBAL_UNICAST_PREFIX &&
+    !IPV6_RANGES.some(({ prefix, shift }) => value >> shift === prefix)
+  );
 }
 
 function hasEmail(line: string): boolean {
-  if (!line.includes("@")) return false;
-  return [...line.matchAll(EMAIL)].some((m) => !isAllowedEmail(m[0], m[1]));
+  return (
+    line.includes("@") &&
+    [...line.matchAll(EMAIL)].some(
+      ([address, domain]) => !isAllowedEmail(address, domain),
+    )
+  );
 }
 
 function hasPublicIpv4(line: string): boolean {
-  return [...line.matchAll(IPV4)].some((m) => {
-    const octets = m.slice(1, 5).map(Number);
-    if (octets.some((octet) => octet > MAX_OCTET)) return false;
-    return !isAllowedIpv4(octets);
+  return [...line.matchAll(IPV4)].some((match) => {
+    const octets = match.slice(1, IPV4_OCTETS + 1).map(Number);
+    return !octets.some((octet) => octet > MAX_OCTET) && !isAllowedIpv4(octets);
   });
 }
 
 function hasGlobalIpv6(line: string): boolean {
-  return [...line.matchAll(IPV6)].some((m) => isGlobalIpv6(m[0]));
+  return [...line.matchAll(IPV6)].some(([address]) => isGlobalIpv6(address));
 }
 
 function normalizeMac(text: string): string {
-  const hex = text.toLowerCase().replace(MAC_SEPARATORS, "");
+  const hex = text.toLowerCase().replaceAll(MAC_SEPARATORS, "");
   return hex.match(/../g)!.join(":");
 }
 
 function isAllowedMac(mac: string): boolean {
-  if (mac === ZERO_MAC || mac === BROADCAST_MAC) return true;
-  return ALLOWED_MAC_PREFIXES.some((prefix) => mac.startsWith(`${prefix}:`));
+  return (
+    mac === ZERO_MAC ||
+    mac === BROADCAST_MAC ||
+    ALLOWED_MAC_PREFIXES.some((prefix) => mac.startsWith(`${prefix}:`))
+  );
 }
 
 function hasRealMac(line: string): boolean {
   return [...line.matchAll(MAC_SEPARATED), ...line.matchAll(MAC_DOTTED)].some(
-    (m) => !isAllowedMac(normalizeMac(m[0])),
+    ([mac]) => !isAllowedMac(normalizeMac(mac)),
   );
 }
 
 function isPlaceholderPhone(digits: string): boolean {
-  if (FICTIONAL_NANP.test(digits)) return true;
-  return /^0+$/.test(digits.slice(-PLACEHOLDER_ZERO_DIGITS));
+  return (
+    FICTIONAL_NANP.test(digits) ||
+    /^0+$/.test(digits.slice(-PLACEHOLDER_ZERO_DIGITS))
+  );
 }
 
 function hasPhone(line: string): boolean {
   return [...line.matchAll(PHONE)].some(
-    (m) => !isPlaceholderPhone(digitsOf(m[0])),
+    ([phone]) => !isPlaceholderPhone(digitsOf(phone)),
   );
 }
 
 function hasConvexId(line: string): boolean {
   return [...line.matchAll(CONVEX_ID)].some(
-    (m) => /[a-z]/.test(m[0]) && /\d/.test(m[0]),
+    ([id]) => /[a-z]/.test(id) && /\d/.test(id),
   );
 }
 
@@ -417,13 +475,12 @@ function hasDeployment(line: string): boolean {
 }
 
 function hostMatches(rule: string, host: string): boolean {
-  if (rule.startsWith("*.")) return host.endsWith(rule.slice(1));
-  return host === rule;
+  return rule.startsWith("*.") ? host.endsWith(rule.slice(1)) : host === rule;
 }
 
 function isDeniedUrl(rule: DeniedUrlHost, host: string, path: string): boolean {
-  if (!hostMatches(rule.host, host)) return false;
-  if (!(rule.path ?? ANY_PATH).test(path)) return false;
+  if (!hostMatches(rule.host, host) || !(rule.path ?? ANY_PATH).test(path))
+    return false;
   if (rule.placeholderPhonePath) {
     return !isPlaceholderPhone(digitsOf(path.split("/")[1] ?? ""));
   }
@@ -431,31 +488,27 @@ function isDeniedUrl(rule: DeniedUrlHost, host: string, path: string): boolean {
 }
 
 function hasCapabilityUrl(line: string): boolean {
-  return [...line.matchAll(URL_HOST)].some((m) => {
-    const host = m[1].toLowerCase();
-    const path = m[2] ?? "";
-    if (
-      ALLOWED_URLS.some(
+  return [...line.matchAll(URL_HOST)].some((match) => {
+    const host = match[1].toLowerCase();
+    // The path group is optional: undefined when the URL has no path.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see above
+    const path = match[2] ?? "";
+    return (
+      !ALLOWED_URLS.some(
         (url) => url.replace(/^https?:\/\//, "") === `${host}${path}`,
-      )
-    ) {
-      return false;
-    }
-    return DENIED_URL_HOSTS.some((rule) => isDeniedUrl(rule, host, path));
+      ) && DENIED_URL_HOSTS.some((rule) => isDeniedUrl(rule, host, path))
+    );
   });
 }
 
 function isTimestamp(digits: string): boolean {
   const value = Number(digits);
-  const ms =
-    digits.length === TIMESTAMP_MS_DIGITS
-      ? value
-      : digits.length === TIMESTAMP_SECONDS_DIGITS
-        ? value * MS_PER_SECOND
-        : undefined;
-  return (
-    ms !== undefined && ms >= EARLIEST_TIMESTAMP_MS && ms < LATEST_TIMESTAMP_MS
-  );
+  const isMilliseconds = digits.length === TIMESTAMP_MS_DIGITS;
+  if (!isMilliseconds && digits.length !== TIMESTAMP_SECONDS_DIGITS) {
+    return false;
+  }
+  const ms = isMilliseconds ? value : value * MS_PER_SECOND;
+  return ms >= EARLIEST_TIMESTAMP_MS && ms < LATEST_TIMESTAMP_MS;
 }
 
 function blobLength(line: string, start: number, end: number): number {
@@ -467,34 +520,57 @@ function blobLength(line: string, start: number, end: number): number {
 }
 
 function hasNumericId(line: string): boolean {
-  return [...line.matchAll(NUMERIC_ID)].some((m) => {
-    const start = m.index as number;
-    if (blobLength(line, start, start + m[0].length) >= MIN_BLOB_LENGTH) {
-      return false;
-    }
-    return !isTimestamp(m[0]);
+  return [...line.matchAll(NUMERIC_ID)].some((match) => {
+    const start = match.index;
+    const [digits] = match;
+    return (
+      blobLength(line, start, start + digits.length) < MIN_BLOB_LENGTH &&
+      !isTimestamp(digits)
+    );
   });
 }
 
-function compare(a: Finding, b: Finding): number {
-  if (a.file !== b.file) return a.file < b.file ? -1 : 1;
-  if (a.line !== b.line) return a.line - b.line;
-  return a.layer < b.layer ? -1 : a.layer > b.layer ? 1 : 0;
+function compare(left: Finding, right: Finding): number {
+  if (left.file !== right.file) return left.file < right.file ? -1 : 1;
+  if (left.line !== right.line) return left.line - right.line;
+  if (left.layer === right.layer) return 0;
+  return left.layer < right.layer ? -1 : 1;
 }
 
-/** The shape layers a line trips; `ignored` paths skip the ID and deployment layers. */
-function shapeLayers(text: string, ignored = false): Layer[] {
-  const layers: Layer[] = [];
-  if (hasEmail(text)) layers.push("email");
-  if (hasPublicIpv4(text)) layers.push("ipv4");
-  if (hasGlobalIpv6(text)) layers.push("ipv6");
-  if (hasRealMac(text)) layers.push("mac");
-  if (hasPhone(text)) layers.push("phone");
-  if (!ignored && hasConvexId(text)) layers.push("convex-id");
-  if (!ignored && hasDeployment(text)) layers.push("deployment");
-  if (hasCapabilityUrl(text)) layers.push("url");
-  if (!ignored && hasNumericId(text)) layers.push("numeric-id");
-  return layers;
+type ShapeCheck = {
+  layer: Layer;
+  isFound: (text: string) => boolean;
+  /** Skipped on ignored paths (generated code, lockfiles). */
+  isSkippedOnIgnoredPaths: boolean;
+};
+
+/** The shape layers, in the order their findings are listed. */
+const SHAPE_CHECKS: readonly ShapeCheck[] = [
+  { layer: "email", isFound: hasEmail, isSkippedOnIgnoredPaths: false },
+  { layer: "ipv4", isFound: hasPublicIpv4, isSkippedOnIgnoredPaths: false },
+  { layer: "ipv6", isFound: hasGlobalIpv6, isSkippedOnIgnoredPaths: false },
+  { layer: "mac", isFound: hasRealMac, isSkippedOnIgnoredPaths: false },
+  { layer: "phone", isFound: hasPhone, isSkippedOnIgnoredPaths: false },
+  { layer: "convex-id", isFound: hasConvexId, isSkippedOnIgnoredPaths: true },
+  {
+    layer: "deployment",
+    isFound: hasDeployment,
+    isSkippedOnIgnoredPaths: true,
+  },
+  { layer: "url", isFound: hasCapabilityUrl, isSkippedOnIgnoredPaths: false },
+  {
+    layer: "numeric-id",
+    isFound: hasNumericId,
+    isSkippedOnIgnoredPaths: true,
+  },
+];
+
+/** The shape layers a line trips; ignored paths skip the ID and deployment layers. */
+function shapeLayers(text: string, isIgnoredPath = false): Layer[] {
+  return SHAPE_CHECKS.filter(
+    (check) =>
+      !(isIgnoredPath && check.isSkippedOnIgnoredPaths) && check.isFound(text),
+  ).map((check) => check.layer);
 }
 
 /** True when a shape layer already catches this text, so the denylist need not hold it. */
@@ -502,21 +578,20 @@ export function isShapeCovered(text: string): boolean {
   return shapeLayers(text).length > 0;
 }
 
-function scanFile(entry: Entry, isDenied: DenyCheck): Finding[] {
+function scanContent(
+  entry: Entry,
+  content: Buffer,
+  isDenied: DenyCheck,
+): Finding[] {
   const findings: Finding[] = [];
-  const add = (layer: Layer, line: number) =>
+  function add(layer: Layer, line: number) {
     findings.push({ layer, file: entry.path, line });
-  if (isDenied(entry.path)) add("denylist", 0);
-  if (entry.symlink || isForbiddenFile(entry.path)) {
-    add("file", 0);
-    return findings;
   }
-  const content = readFileSync(entry.full);
   if (isBinary(entry.path, content)) {
     if (!isApprovedBinary(entry.path, content)) add("file", 0);
     return findings;
   }
-  const ignored = isIgnored(entry.path);
+  const isIgnoredPath = isIgnored(entry.path);
   content
     .toString("utf8")
     .split("\n")
@@ -524,26 +599,58 @@ function scanFile(entry: Entry, isDenied: DenyCheck): Finding[] {
       const line = index + 1;
       if (isDenied(text)) add("denylist", line);
       if (text.includes(GITLEAKS_ALLOW)) add("file", line);
-      for (const layer of shapeLayers(text, ignored)) add(layer, line);
+      for (const layer of shapeLayers(text, isIgnoredPath)) add(layer, line);
     });
   return findings;
 }
 
-export async function scan(dir: string, opts: GateOptions): Promise<Finding[]> {
-  if (opts.denylist.size === 0) throw new Error("The denylist is empty.");
-  const allowed = nameFormHashes(opts.allowedNames ?? ALLOWED_NAMES);
-  const denylist = new Set([...opts.denylist].filter((h) => !allowed.has(h)));
-  const isDenied = denyCheck(denylist);
-  const findings = walk(dir).flatMap((entry) => scanFile(entry, isDenied));
-  for (const leak of await opts.gitleaks(dir)) {
-    findings.push({ layer: "gitleaks", file: leak.file, line: leak.line });
+function scanFile(entry: Entry, isDenied: DenyCheck): Result<Finding[], Error> {
+  const pathFindings: Finding[] = isDenied(entry.path)
+    ? [{ layer: "denylist", file: entry.path, line: 0 }]
+    : [];
+  if (entry.symlink || isForbiddenFile(entry.path)) {
+    return ok([...pathFindings, { layer: "file", file: entry.path, line: 0 }]);
   }
-  return findings.sort(compare);
+  return attempt(() => readFileSync(entry.full)).map((content) => [
+    ...pathFindings,
+    ...scanContent(entry, content, isDenied),
+  ]);
 }
 
-const AWS_KEY = `AKI${"A"}QWERTZUIOPLKJHGF`;
+export function scan(
+  directory: string,
+  options: GateOptions,
+): ResultAsync<Finding[], Error> {
+  if (options.denylist.size === 0) {
+    return errAsync(new Error("The denylist is empty."));
+  }
+  const allowed = nameFormHashes(options.allowedNames ?? ALLOWED_NAMES);
+  const denylist = new Set(
+    [...options.denylist].filter((hash) => !allowed.has(hash)),
+  );
+  const isDenied = denyCheck(denylist);
+  return walk(directory)
+    .andThen((entries) =>
+      Result.combine(entries.map((entry) => scanFile(entry, isDenied))),
+    )
+    .asyncAndThen((perFile) =>
+      options.gitleaks(directory).map((leaks) =>
+        [
+          ...perFile.flat(),
+          ...leaks.map((leak): Finding => ({
+            layer: "gitleaks",
+            file: leak.file,
+            line: leak.line,
+          })),
+        ].sort(compare),
+      ),
+    );
+}
+
+const AWS_KEY = ["AKI", "AQWERTZUIOPLKJHGF"].join("");
 
 // Planted values are assembled at runtime so this file passes its own gate.
+/* eslint-disable @typescript-eslint/no-magic-numbers -- the planted values' own parts */
 export const PLANTED = {
   name: ["Zyx", "wv Test", "person"].join(""),
   email: ["someone", "gmail.com"].join("@"),
@@ -559,10 +666,11 @@ export const PLANTED = {
   awsKey: AWS_KEY,
   secret: ["Pa$$", "w0rd!", "#9"].join(""),
 } as const;
+/* eslint-enable @typescript-eslint/no-magic-numbers -- end of the planted values */
 
 // One hash per kind, so each planted denylist file proves its own kind.
 const PLANTED_DENYLIST = [
-  nameHash(PLANTED.name) as string,
+  nameHash(PLANTED.name)!,
   emailHash(PLANTED.email),
   hashKey("raw", PLANTED.secret),
 ];
@@ -616,6 +724,7 @@ const SAMPLE_TREE: Planted[] = [
     content: `lock ${PLANTED.numericId}\n`,
   },
   { layer: "file", file: "unlisted.png", content: "planted\n" },
+  // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- a NUL-carrying sample
   { layer: "file", file: "blob.dat", content: new Uint8Array([1, 2, 0, 3]) },
   { layer: "file", file: "link.txt", content: { symlink: "email.txt" } },
   { layer: "file", file: ".env", content: "PLANTED=1\n" },
@@ -627,11 +736,10 @@ const SAMPLE_TREE: Planted[] = [
   },
 ];
 
-async function selfTest(opts: GateOptions): Promise<Layer[]> {
-  const dir = mkdtempSync(join(tmpdir(), "mirror-self-test-"));
-  try {
+function plantSample(directory: string): Result<void, Error> {
+  return attempt(() => {
     for (const { file, content } of SAMPLE_TREE) {
-      const full = join(dir, file);
+      const full = join(directory, file);
       mkdirSync(dirname(full), { recursive: true });
       if (content instanceof Uint8Array || typeof content === "string") {
         writeFileSync(full, content);
@@ -639,109 +747,149 @@ async function selfTest(opts: GateOptions): Promise<Layer[]> {
         symlinkSync(content.symlink, full);
       }
     }
-    const found = await scan(dir, {
-      ...opts,
-      denylist: new Set([...opts.denylist, ...PLANTED_DENYLIST]),
-    });
-    const missed = SAMPLE_TREE.filter(
-      ({ layer, file }) =>
-        !found.some((f) => f.layer === layer && f.file === file),
-    ).map(({ layer }) => layer);
-    return [...new Set(missed)];
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 }
 
-export async function gate(dir: string, opts: GateOptions): Promise<Finding[]> {
-  const misses = await selfTest(opts);
-  if (misses.length > 0) {
-    return misses.map((layer) => ({
-      layer: "self-test",
-      file: layer,
-      line: 0,
-    }));
-  }
-  return scan(dir, opts);
+function selfTest(options: GateOptions): ResultAsync<Layer[], Error> {
+  return withTemporaryDirectory("mirror-self-test-", (directory) =>
+    plantSample(directory)
+      .asyncAndThen(() =>
+        scan(directory, {
+          ...options,
+          denylist: new Set([...options.denylist, ...PLANTED_DENYLIST]),
+        }),
+      )
+      .map((found) => {
+        const missed = SAMPLE_TREE.filter(
+          ({ layer, file }) =>
+            !found.some(
+              (finding) => finding.layer === layer && finding.file === file,
+            ),
+        ).map(({ layer }) => layer);
+        return [...new Set(missed)];
+      }),
+  );
+}
+
+export function gate(
+  directory: string,
+  options: GateOptions,
+): ResultAsync<Finding[], Error> {
+  return selfTest(options).andThen((misses) =>
+    misses.length > 0
+      ? okAsync(
+          misses.map((layer): Finding => ({
+            layer: "self-test",
+            file: layer,
+            line: 0,
+          })),
+        )
+      : scan(directory, options),
+  );
 }
 
 type GitleaksRecord = { File?: unknown; StartLine?: unknown };
 
-function readReport(path: string, dir: string, cwd: string): Finding[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    throw new Error("The gitleaks report is missing or not valid JSON.");
+function reportFinding(
+  record: unknown,
+  directory: string,
+  cwd: string,
+): Result<Finding, Error> {
+  const { File: file, StartLine: line } = (record ?? {}) as GitleaksRecord;
+  if (
+    typeof file !== "string" ||
+    typeof line !== "number" ||
+    !Number.isInteger(line)
+  ) {
+    return err(new Error("The gitleaks report has an unexpected shape."));
   }
-  if (!Array.isArray(parsed)) {
-    throw new Error("The gitleaks report is not a list.");
-  }
-  return parsed.map((record: GitleaksRecord) => {
-    const line = record.StartLine;
-    if (typeof record.File !== "string" || !Number.isInteger(line)) {
-      throw new Error("The gitleaks report has an unexpected shape.");
-    }
-    const file = toPosix(relative(dir, resolve(cwd, record.File)));
-    return { layer: "gitleaks", file, line: line as number };
+  return ok({
+    layer: "gitleaks",
+    file: toPosix(relative(directory, resolve(cwd, file))),
+    line,
   });
 }
 
-function gitleaksEnv(): Record<string, string | undefined> {
+function readReport(
+  path: string,
+  directory: string,
+  cwd: string,
+): Result<Finding[], Error> {
+  return attempt((): unknown => JSON.parse(readFileSync(path, "utf8")))
+    .mapErr(
+      () => new Error("The gitleaks report is missing or not valid JSON."),
+    )
+    .andThen((parsed) =>
+      Array.isArray(parsed)
+        ? Result.combine(
+            parsed.map((record) => reportFinding(record, directory, cwd)),
+          )
+        : err(new Error("The gitleaks report is not a list.")),
+    );
+}
+
+function gitleaksEnvironment(): Record<string, string | undefined> {
   return Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GITLEAKS_")),
   );
 }
 
+function spawnGitleaks(
+  binary: string,
+  directory: string,
+  work: string,
+): ResultAsync<number, Error> {
+  function notStarted() {
+    return new Error("gitleaks could not be started; is it installed?");
+  }
+  return attempt(() =>
+    Bun.spawn(
+      [
+        binary,
+        "dir",
+        directory,
+        "--config",
+        GITLEAKS_CONFIG,
+        "--ignore-gitleaks-allow",
+        "--gitleaks-ignore-path",
+        join(work, "ignore"),
+        "--no-banner",
+        "--redact",
+        "--report-format",
+        "json",
+        "--report-path",
+        join(work, "report.json"),
+        "--exit-code",
+        "0",
+      ],
+      {
+        cwd: work,
+        env: gitleaksEnvironment(),
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      },
+    ),
+  )
+    .mapErr(notStarted)
+    .asyncAndThen((child) => settle(child.exited).mapErr(notStarted));
+}
+
 export function runGitleaks(
   binary = "gitleaks",
-): (dir: string) => Promise<Finding[]> {
-  return async (target) => {
-    const dir = resolve(target);
-    const work = mkdtempSync(join(tmpdir(), "mirror-gitleaks-"));
-    const ignoreDir = join(work, "ignore");
-    const report = join(work, "report.json");
-    mkdirSync(ignoreDir);
-    try {
-      let exitCode: number;
-      try {
-        const child = Bun.spawn(
-          [
-            binary,
-            "dir",
-            dir,
-            "--config",
-            GITLEAKS_CONFIG,
-            "--ignore-gitleaks-allow",
-            "--gitleaks-ignore-path",
-            ignoreDir,
-            "--no-banner",
-            "--redact",
-            "--report-format",
-            "json",
-            "--report-path",
-            report,
-            "--exit-code",
-            "0",
-          ],
-          {
-            cwd: work,
-            env: gitleaksEnv(),
-            stdin: "ignore",
-            stdout: "ignore",
-            stderr: "ignore",
-          },
-        );
-        exitCode = await child.exited;
-      } catch {
-        throw new Error("gitleaks could not be started; is it installed?");
-      }
-      if (exitCode !== 0) {
-        throw new Error(`gitleaks exited with code ${exitCode}.`);
-      }
-      return readReport(report, dir, work);
-    } finally {
-      rmSync(work, { recursive: true, force: true });
-    }
+): (directory: string) => ResultAsync<Finding[], Error> {
+  return (target) => {
+    const directory = resolve(target);
+    return withTemporaryDirectory("mirror-gitleaks-", (work) =>
+      attempt(() => {
+        mkdirSync(join(work, "ignore"));
+      })
+        .asyncAndThen(() => spawnGitleaks(binary, directory, work))
+        .andThen((exitCode) =>
+          exitCode === 0
+            ? readReport(join(work, "report.json"), directory, work)
+            : err(new Error(`gitleaks exited with code ${exitCode}.`)),
+        ),
+    );
   };
 }

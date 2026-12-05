@@ -10,11 +10,11 @@
 //
 // Meant to run once: it keeps no record of what it sent, so a second real run
 // announces every perk again.
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./lib/functions.ts";
-import { invariant } from "./lib/result.ts";
 import { SITE_TIMEZONE, todayIn } from "./lib/time.ts";
 import { notify } from "./notify/notify.ts";
 

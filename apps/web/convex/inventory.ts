@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -6,7 +7,7 @@ import type { QueryCtx } from "./_generated/server";
 import { parseAssetTag } from "./lib/assetTag.ts";
 import type { InventoryError } from "./lib/errors/inventory.ts";
 import { forBoard } from "./lib/functions.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 import { clearableText } from "./lib/validate.ts";
 
 export type ItemTypeRow = Doc<"itemTypes"> & { categoryName: string };

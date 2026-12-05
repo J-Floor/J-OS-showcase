@@ -1,3 +1,4 @@
+import { Result, ResultAsync } from "neverthrow";
 import { createSignal } from "solid-js";
 import { hydrate, render } from "solid-js/web";
 
@@ -6,25 +7,28 @@ import { type HouseEvent, parseHouseEvents } from "./content.ts";
 
 const REFRESH_TIMEOUT_MS = 8000;
 
+const parsePrerenderedEvents = Result.fromThrowable(
+	(raw: string | undefined): HouseEvent[] =>
+		parseHouseEvents(JSON.parse(raw ?? "[]")) ?? []
+);
 function prerenderedEvents(raw: string | undefined): HouseEvent[] {
-	try {
-		return parseHouseEvents(JSON.parse(raw ?? "[]")) ?? [];
-	} catch {
-		return [];
-	}
+	return parsePrerenderedEvents(raw).unwrapOr([]);
 }
-/** The current list from the site's events proxy; `undefined` on any failure, so the prerendered list stays. */
-async function fetchEvents(): Promise<HouseEvent[] | undefined> {
-	try {
+const requestEvents = ResultAsync.fromThrowable(
+	async (): Promise<HouseEvent[] | undefined> => {
 		const response = await fetch("/api/events", {
 			signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
 		});
 		return response.ok
 			? parseHouseEvents(await response.json())
 			: undefined;
-	} catch {
-		return undefined;
-	}
+	},
+	(cause) => cause
+);
+/** The current list from the site's events proxy; `undefined` on any failure, so the prerendered list stays. */
+async function fetchEvents(): Promise<HouseEvent[] | undefined> {
+	const result = await requestEvents();
+	return result.unwrapOr(undefined);
 }
 const root = document.getElementById("root");
 if (root) {

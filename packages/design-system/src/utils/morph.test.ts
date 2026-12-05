@@ -1363,6 +1363,22 @@ test("a pinned hover background does not make an icon button a container", () =>
 	expect(hasContainer(icon)).toBe(false);
 });
 
+test("a failed read of the resting style removes the temporary copy and keeps the cause", () => {
+	installHoverRule("#icon");
+	const icon = styled("icon", "", "button");
+	icon.setAttribute(MORPH_PINNED, "held");
+	const siblings = icon.parentNode?.childNodes.length;
+	const real = window.getComputedStyle.bind(window);
+	vi.spyOn(window, "getComputedStyle").mockImplementation((target) => {
+		if (target === icon) return real(target);
+		throw new Error("style unavailable");
+	});
+	expect(() => paintedBox(icon)).toThrow(
+		/Reading the resting style failed: .*style unavailable/s
+	);
+	expect(icon.parentNode?.childNodes.length).toBe(siblings);
+});
+
 test("a close pins nothing", async () => {
 	const seen = recordSurface();
 	const row = asRow(element("row"));

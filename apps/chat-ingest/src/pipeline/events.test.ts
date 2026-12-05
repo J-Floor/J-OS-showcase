@@ -1,7 +1,9 @@
+import { ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Answer } from "../models/systemOne.ts";
 import type { StoredMessage } from "../store.ts";
+import { unwrap } from "../test-helpers.ts";
 
 import { extractEvents, type KnownEvent } from "./events.ts";
 import type { Chat, Sidecar, SystemOne } from "./shared.ts";
@@ -59,58 +61,72 @@ function fakes(options: Options = {}) {
 					confidence: probability,
 				};
 			}
-			return Promise.resolve(answers);
+			return Promise.resolve(ok(answers));
 		}
 	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
 	const chat = vi.fn(() =>
 		Promise.resolve(
-			options.llm ?? {
-				title: "Demo Night",
-				date_phrase: "Thursday",
-				time: "18.30",
-				end_time: null,
-				place: "J floor",
-			}
+			ok(
+				options.llm ?? {
+					title: "Demo Night",
+					date_phrase: "Thursday",
+					time: "18.30",
+					end_time: null,
+					place: "J floor",
+				}
+			)
 		)
 	) as unknown as Chat;
 	const spans = vi.fn((items: { id: string }[]) =>
 		Promise.resolve(
-			Object.fromEntries(
-				items.map(({ id }) => [
-					id,
-					options.bareSpans
-						? {}
-						: {
-								title: [
-									{ text: "Demo night", start: 0, end: 10 },
-								],
-								date: [
-									{ text: "Thursday", start: 11, end: 19 },
-								],
-								time:
-									options.spanTime === false
-										? []
-										: [
-												{
-													text: "18:30",
-													start: 32,
-													end: 37,
-												},
-											],
-							},
-				])
+			ok(
+				Object.fromEntries(
+					items.map(({ id }) => [
+						id,
+						options.bareSpans
+							? {}
+							: {
+									title: [
+										{
+											text: "Demo night",
+											start: 0,
+											end: 10,
+										},
+									],
+									date: [
+										{
+											text: "Thursday",
+											start: 11,
+											end: 19,
+										},
+									],
+									time:
+										options.spanTime === false
+											? []
+											: [
+													{
+														text: "18:30",
+														start: 32,
+														end: 37,
+													},
+												],
+								},
+					])
+				)
 			)
 		)
 	);
 	const dates = vi.fn((requests: { id: string }[]) =>
 		Promise.resolve(
-			Object.fromEntries(
-				requests.map(({ id }) => [
-					id,
-					id.endsWith(":spans")
-						? (options.spanDate ?? "2026-12-03T18:30")
-						: (options.llmDate ?? "2026-12-03"),
-				])
+			ok(
+				Object.fromEntries(
+					requests.map(({ id }) => [
+						id,
+						id.endsWith(":spans")
+							? (options.spanDate ?? "2026-12-03T18:30")
+							: (options.llmDate ?? "2026-12-03"),
+					])
+				)
 			)
 		)
 	);
@@ -161,7 +177,7 @@ function run(
 		known,
 		lookup,
 		now: SENT_AT,
-	});
+	}).then((extracted) => extracted._unsafeUnwrap());
 	return {
 		...fake,
 		found,
@@ -251,20 +267,22 @@ describe("extractEvents", () => {
 
 	it("falls back to the message start when no title is found and survives a null LLM reply", async () => {
 		const fake = fakes();
-		fake.spans.mockResolvedValue({ "msg-1": {} });
+		fake.spans.mockResolvedValue(ok({ "msg-1": {} }));
 		(fake.chat as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
-			null
+			ok(null)
 		);
 		const {
 			suggestions: [suggestion],
-		} = await extractEvents([message], {
-			systemOne: fake.systemOne,
-			chat: fake.chat,
-			sidecar: fake.sidecar,
-			known: [],
-			lookup: noLookup,
-			now: SENT_AT,
-		});
+		} = await unwrap(
+			extractEvents([message], {
+				systemOne: fake.systemOne,
+				chat: fake.chat,
+				sidecar: fake.sidecar,
+				known: [],
+				lookup: noLookup,
+				now: SENT_AT,
+			})
+		);
 		expect(suggestion?.payload).toMatchObject({ name: TEXT.slice(0, 60) });
 		expect(suggestion?.payload).toMatchObject({
 			date: undefined,

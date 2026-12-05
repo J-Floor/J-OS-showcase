@@ -3,6 +3,7 @@ import {
 	createMongoAbility,
 	type MongoAbility,
 } from "@casl/ability";
+import { invariant } from "@j-os/result";
 import {
 	createContext,
 	createMemo,
@@ -12,7 +13,6 @@ import {
 	type JSX,
 } from "solid-js";
 
-import { invariant } from "../../convex/lib/result.ts";
 import {
 	ACCESS_TIERS,
 	isBoardLevel,

@@ -1,10 +1,11 @@
-import { Checkbox, Input, NumberInput, Select } from "@j-os/design-system";
-import { For, type JSX } from "solid-js";
+import { For, Match, Switch, type JSX } from "solid-js";
 
-import type { Control, Demo } from "./types.ts";
+import { Checkbox, Input, NumberInput, Select } from "@j-os/design-system";
 
 import styles from "./playground.module.scss";
+import type { Control, Demo } from "./types.ts";
 
+type SelectControl = Extract<Control, { type: "select" }>;
 type ControlValue = string | number | boolean;
 
 function ControlWidget(props: {
@@ -13,59 +14,61 @@ function ControlWidget(props: {
 	value: ControlValue;
 	onChange: (value: ControlValue) => void;
 }): JSX.Element {
-	const control = props.control;
-	switch (control.type) {
-		case "text":
-			return (
+	function selectControl(): SelectControl | undefined {
+		return props.control.type === "select" ? props.control : undefined;
+	}
+	return (
+		<Switch>
+			<Match when={props.control.type === "text"}>
 				<Input
 					label={props.name}
 					value={String(props.value)}
-					onValueChange={(event) =>
-						props.onChange(event.currentTarget.value)
-					}
+					onValueChange={(event) => {
+						props.onChange(event.currentTarget.value);
+					}}
 				/>
-			);
-		case "number":
-			return (
+			</Match>
+			<Match when={props.control.type === "number"}>
 				<NumberInput
 					label={props.name}
 					value={String(props.value)}
-					onValueChange={(details) =>
-						props.onChange(details.valueAsNumber)
-					}
+					onValueChange={(details) => {
+						props.onChange(details.valueAsNumber);
+					}}
 				/>
-			);
-		case "boolean":
-			return (
+			</Match>
+			<Match when={props.control.type === "boolean"}>
 				<Checkbox
 					checked={Boolean(props.value)}
-					onCheckedChange={(details) =>
-						props.onChange(details.checked === true)
-					}
+					onCheckedChange={(details) => {
+						props.onChange(details.checked === true);
+					}}
 				>
 					{props.name}
 				</Checkbox>
-			);
-		case "select":
-			return (
-				<Select.Root
-					label={props.name}
-					positioning={{ sameWidth: true }}
-					value={[String(props.value)]}
-					onValueChange={(details) =>
-						props.onChange(details.value[0])
-					}
-				>
-					<For each={control.options}>
-						{(option) => (
-							<Select.Option value={option}>
-								{option}
-							</Select.Option>
-						)}
-					</For>
-				</Select.Root>
-			);
-	}
+			</Match>
+			<Match when={selectControl()}>
+				{(control) => (
+					<Select.Root
+						label={props.name}
+						positioning={{ sameWidth: true }}
+						value={[String(props.value)]}
+						onValueChange={(details) => {
+							props.onChange(details.value[0]);
+						}}
+					>
+						<For each={control().options}>
+							{(option) => (
+								<Select.Option value={option}>
+									{option}
+								</Select.Option>
+							)}
+						</For>
+					</Select.Root>
+				)}
+			</Match>
+		</Switch>
+	);
 }
 
 export function ControlsPanel(props: {
@@ -81,7 +84,9 @@ export function ControlsPanel(props: {
 				label="Preset"
 				positioning={{ sameWidth: true }}
 				placeholder="Default"
-				onValueChange={(details) => props.onPreset(details.value[0])}
+				onValueChange={(details) => {
+					props.onPreset(details.value[0]);
+				}}
 			>
 				<For each={props.presetNames}>
 					{(name) => (
@@ -97,7 +102,9 @@ export function ControlsPanel(props: {
 							name={key}
 							control={control}
 							value={props.state[key]}
-							onChange={(value) => props.set(key, value)}
+							onChange={(value) => {
+								props.set(key, value);
+							}}
 						/>
 					)}
 				</For>

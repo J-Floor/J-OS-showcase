@@ -3,10 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+
 import {
 	checkCrap,
 	checkDry,
-	isDryFile,
+	checkIsDryFile,
 	parseCrapEdn,
 	parseDryEdn,
 	scoredPackages,
@@ -17,7 +18,7 @@ function entry(name: string, namespace: string, crap: number): CrapEntry {
 	return { name, namespace, crap };
 }
 
-const repoRoot = resolve(import.meta.dir, "../..");
+const repositoryRoot = resolve(import.meta.dir, "../..");
 
 describe("parseCrapEdn", () => {
 	test("reads scores, including nil", () => {
@@ -25,20 +26,20 @@ describe("parseCrapEdn", () => {
   {:name "a", :namespace "m.one", :complexity 3, :coverage 75.0, :crap 3.1}
   {:name "b", :namespace "m.two", :complexity 2, :coverage nil, :crap nil}
 ]}`;
-		expect(parseCrapEdn(text)).toEqual([
+		expect(parseCrapEdn(text)._unsafeUnwrap()).toEqual([
 			{ name: "a", namespace: "m.one", crap: 3.1 },
 			{ name: "b", namespace: "m.two", crap: null },
 		]);
 	});
 
-	test("throws on no entries, so an empty or truncated file cannot pass", () => {
-		expect(() => parseCrapEdn("")).toThrow("no entries");
-		expect(() => parseCrapEdn("{:entries [")).toThrow("no entries");
+	test("fails on no entries, so an empty or truncated file cannot pass", () => {
+		expect(parseCrapEdn("")._unsafeUnwrapErr().message).toContain("no entries");
+		expect(parseCrapEdn("{:entries [")._unsafeUnwrapErr().message).toContain("no entries");
 	});
 
-	test("throws on an entry it cannot read, so a format change cannot pass silently", () => {
+	test("fails on an entry it cannot read, so a format change cannot pass silently", () => {
 		const text = `{:entries [{:name "a", :renamed "m"}]}`;
-		expect(() => parseCrapEdn(text)).toThrow("crap.edn");
+		expect(parseCrapEdn(text)._unsafeUnwrapErr().message).toContain("crap.edn");
 	});
 });
 
@@ -52,7 +53,7 @@ describe("parseDryEdn", () => {
   :left-nodes 236
   :right-nodes 236}
 ]}`;
-		expect(parseDryEdn(text)).toEqual([
+		expect(parseDryEdn(text)._unsafeUnwrap()).toEqual([
 			{
 				left: { file: "a.ts", startLine: 15 },
 				right: { file: "b.ts", startLine: 3 },
@@ -60,8 +61,8 @@ describe("parseDryEdn", () => {
 		]);
 	});
 
-	test("throws on a pair it cannot read", () => {
-		expect(() => parseDryEdn(`{:candidates [{:score 1.0}]}`)).toThrow(
+	test("fails on a pair it cannot read", () => {
+		expect(parseDryEdn(`{:candidates [{:score 1.0}]}`)._unsafeUnwrapErr().message).toContain(
 			"dry.edn"
 		);
 	});
@@ -292,51 +293,56 @@ describe("checkDry", () => {
 	});
 });
 
-describe("isDryFile", () => {
-	const dry = (path: string) => isDryFile(path, repoRoot);
+function isDry(path: string): boolean {
+	return checkIsDryFile(path, repositoryRoot)._unsafeUnwrap();
+}
 
-	test("keeps .ts source and drops tests, generated code, declarations and .tsx", () => {
-		expect(dry("apps/web/convex/door.ts")).toBe(true);
-		expect(dry("apps/web/src/lib/time.ts")).toBe(true);
-		expect(dry("packages/design-system/src/utils/swipe.ts")).toBe(true);
-		expect(dry("apps/web/convex/door.test.ts")).toBe(false);
-		expect(dry("apps/web/convex/emails/generated/a.ts")).toBe(false);
-		expect(dry("apps/web/convex/_generated/api.ts")).toBe(false);
-		expect(dry("apps/web/src/types.d.ts")).toBe(false);
-		expect(dry("apps/web/src/view.tsx")).toBe(false);
-		expect(dry("scripts/leaks.ts")).toBe(false);
-		expect(dry("apps/landing-page-legacy/src/lib/format.ts")).toBe(true);
-		expect(dry("scripts/quality/gate.ts")).toBe(false);
+describe("checkIsDryFile", () => {
+
+	test("keeps .ts source, root scripts included, and drops tests, generated code, declarations and .tsx", () => {
+		expect(isDry("apps/web/convex/door.ts")).toBe(true);
+		expect(isDry("apps/web/src/lib/time.ts")).toBe(true);
+		expect(isDry("packages/design-system/src/utils/swipe.ts")).toBe(true);
+		expect(isDry("apps/web/convex/door.test.ts")).toBe(false);
+		expect(isDry("apps/web/convex/emails/generated/a.ts")).toBe(false);
+		expect(isDry("apps/web/convex/_generated/api.ts")).toBe(false);
+		expect(isDry("apps/web/src/types.d.ts")).toBe(false);
+		expect(isDry("apps/web/src/view.tsx")).toBe(false);
+		expect(isDry("scripts/leaks.ts")).toBe(true);
+		expect(isDry("scripts/leaks.test.ts")).toBe(false);
+		expect(isDry("apps/landing-page-legacy/src/lib/format.ts")).toBe(true);
+		expect(isDry("scripts/quality/gate.ts")).toBe(true);
 	});
 
 	test("covers every scored package root, still dropping tests and declarations", () => {
-		expect(dry("apps/tv/src/storage.ts")).toBe(true);
-		expect(dry("apps/tv/src/storage.test.ts")).toBe(false);
-		expect(dry("apps/tv/src/env.d.ts")).toBe(false);
-		expect(dry("apps/tv/src/generated/a.ts")).toBe(false);
-		expect(dry("apps/tv/src/clock.demo.ts")).toBe(false);
+		expect(isDry("apps/tv/src/storage.ts")).toBe(true);
+		expect(isDry("apps/tv/src/storage.test.ts")).toBe(false);
+		expect(isDry("apps/tv/src/env.d.ts")).toBe(false);
+		expect(isDry("apps/tv/src/generated/a.ts")).toBe(false);
+		expect(isDry("apps/tv/src/clock.demo.ts")).toBe(false);
 	});
 });
 
-describe("scoredPackages", () => {
-	function fixture(workspaces: unknown): string {
-		const root = mkdtempSync(join(tmpdir(), "scored-"));
-		const write = (path: string, content: unknown) => {
-			mkdirSync(join(root, path, ".."), { recursive: true });
-			writeFileSync(join(root, path), JSON.stringify(content));
-		};
-		write("package.json", { workspaces });
-		const withTest = { scripts: { test: "vitest" } };
-		write("apps/a/package.json", withTest);
-		mkdirSync(join(root, "apps/a/src"));
-		write("apps/b/package.json", withTest);
-		mkdirSync(join(root, "apps/b/src"));
-		mkdirSync(join(root, "apps/b/convex"));
-		write("packages/c/package.json", { scripts: {} });
-		mkdirSync(join(root, "packages/c/src"));
-		write("apps/d/package.json", withTest);
-		return root;
+function fixture(workspaces: unknown): string {
+	const root = mkdtempSync(join(tmpdir(), "scored-"));
+	function write(path: string, content: unknown) {
+		mkdirSync(join(root, path, ".."), { recursive: true });
+		writeFileSync(join(root, path), JSON.stringify(content));
 	}
+	write("package.json", { workspaces });
+	const withTest = { scripts: { test: "vitest" } };
+	write("apps/a/package.json", withTest);
+	mkdirSync(join(root, "apps/a/src"));
+	write("apps/b/package.json", withTest);
+	mkdirSync(join(root, "apps/b/src"));
+	mkdirSync(join(root, "apps/b/convex"));
+	write("packages/c/package.json", { scripts: {} });
+	mkdirSync(join(root, "packages/c/src"));
+	write("apps/d/package.json", withTest);
+	return root;
+}
+
+describe("scoredPackages", () => {
 	const expected = [
 		{ dir: "apps/a", roots: ["src"] },
 		{ dir: "apps/b", roots: ["convex", "src"] },
@@ -345,7 +351,7 @@ describe("scoredPackages", () => {
 	test("lists packages with a test script and a source folder, sorted", () => {
 		const root = fixture({ packages: ["apps/*", "packages/*"] });
 		try {
-			expect(scoredPackages(root)).toEqual(expected);
+			expect(scoredPackages(root)._unsafeUnwrap()).toEqual(expected);
 		} finally {
 			rmSync(root, { recursive: true });
 		}
@@ -354,16 +360,16 @@ describe("scoredPackages", () => {
 	test("accepts the array form of workspaces", () => {
 		const root = fixture(["apps/*", "packages/*"]);
 		try {
-			expect(scoredPackages(root)).toEqual(expected);
+			expect(scoredPackages(root)._unsafeUnwrap()).toEqual(expected);
 		} finally {
 			rmSync(root, { recursive: true });
 		}
 	});
 
-	test("throws on a workspace pattern it cannot expand", () => {
+	test("fails on a workspace pattern it cannot expand", () => {
 		const root = fixture(["apps/**"]);
 		try {
-			expect(() => scoredPackages(root)).toThrow("apps/**");
+			expect(scoredPackages(root)._unsafeUnwrapErr().message).toContain("apps/**");
 		} finally {
 			rmSync(root, { recursive: true });
 		}

@@ -25,12 +25,9 @@ export function useSuggestionActions(key?: () => string | undefined) {
 		fallback: string
 	): Promise<boolean> {
 		setRunning((count) => count + 1);
-		try {
-			const result = await trackResult(call(promise, fallback));
-			return result.isOk();
-		} finally {
-			setRunning((count) => count - 1);
-		}
+		const result = await trackResult(call(promise, fallback));
+		setRunning((count) => count - 1);
+		return result.isOk();
 	}
 
 	return {

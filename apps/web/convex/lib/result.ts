@@ -6,8 +6,9 @@ import type { DatabaseReader } from "../_generated/server";
 
 import { type AppError, messageFor } from "./errors/index.ts";
 
-// The only module allowed to throw (lint enforces it). Results stop at the
-// handler edge because only a throw rolls a Convex mutation back.
+// The handler edge: the one place a Result turns into a throw, because only a
+// throw rolls a Convex mutation back. Lint bans throw everywhere else, so the
+// throws below carry an inline disable with their reason.
 
 /** What a refusal carries to the client, as `ConvexError.data`. */
 export type ConvexErrorData = { code: AppError["type"]; message: string };
@@ -21,10 +22,19 @@ export function unwrap<T>(result: Result<T, AppError>): T {
 /** Handler edge, for a refusal decided on the spot: a ConvexError carrying
  *  the error's code and its mapped message. */
 export function refuse(error: AppError): never {
+	// eslint-disable-next-line no-restricted-syntax -- a thrown ConvexError is the only way a Convex mutation rolls back
 	throw new ConvexError<ConvexErrorData>({
 		code: error.type,
 		message: messageFor(error),
 	});
+}
+
+/** Handler edge only, for a failure that must reach the caller as it is: a
+ *  ConvexError a mutation raised, or a failed run with its cause attached.
+ *  Inside a handler, return `err(...)` instead. */
+export function rethrow(cause: unknown): never {
+	// eslint-disable-next-line no-restricted-syntax -- the Convex handler edge: only a throw fails the function or keeps a ConvexError's code
+	throw cause;
 }
 
 /** Handler edge: the document `id` names, or a refusal with `notFound`
@@ -55,12 +65,4 @@ export function refuseLogged(error: AppError, label: string): never {
 export function unwrapLogged<T>(result: Result<T, AppError>, label: string): T {
 	if (result.isErr()) refuseLogged(result.error, label);
 	return result.value;
-}
-
-/** A bug, not a user error: Convex redacts the message for the client. */
-export function invariant(
-	condition: unknown,
-	message: string
-): asserts condition {
-	if (!condition) throw new Error(message);
 }

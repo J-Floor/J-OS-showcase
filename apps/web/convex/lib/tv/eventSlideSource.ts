@@ -1,4 +1,5 @@
 import { asyncMap } from "convex-helpers";
+import { ResultAsync } from "neverthrow";
 
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
@@ -404,9 +405,9 @@ export async function discardStored(
 	stored: StoredFile[]
 ): Promise<void> {
 	if (stored.length === 0) return;
-	try {
-		await discard(stored.map((file) => file.fileId));
-	} catch {
-		// Kept on purpose.
-	}
+	// A failing discard keeps the blobs on purpose.
+	await ResultAsync.fromThrowable(
+		async () => discard(stored.map((file) => file.fileId)),
+		() => "DiscardFailed"
+	)().unwrapOr(undefined);
 }

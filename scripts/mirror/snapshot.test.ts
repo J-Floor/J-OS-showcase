@@ -9,12 +9,27 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { isExcludedPath, snapshot } from "./snapshot.ts";
 import { commitAll, git } from "./test-helpers.ts";
 
 let root: string;
-let repoDir: string;
-let outDir: string;
+let repositoryDirectory: string;
+let outDirectory: string;
+
+function takeSnapshot(reference: string) {
+  return snapshot({
+    repoDir: repositoryDirectory,
+    ref: reference,
+    outDir: outDirectory,
+  });
+}
+
+/** The paths a snapshot of HEAD removed; a failed snapshot fails the test. */
+async function removedPaths(): Promise<string[]> {
+  const result = await takeSnapshot("HEAD");
+  return result._unsafeUnwrap().removed;
+}
 
 const BINARY = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe, 0x00, 0x01,
@@ -48,11 +63,11 @@ const REMOVED: Record<string, string> = {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "mirror-snapshot-"));
-  repoDir = join(root, "repo");
-  outDir = join(root, "out");
-  mkdirSync(repoDir, { recursive: true });
-  git(repoDir, "init", "-q", "-b", "main");
-  commitAll(repoDir, { ...KEPT, ...REMOVED });
+  repositoryDirectory = join(root, "repo");
+  outDirectory = join(root, "out");
+  mkdirSync(repositoryDirectory, { recursive: true });
+  git(repositoryDirectory, "init", "-q", "-b", "main");
+  commitAll(repositoryDirectory, { ...KEPT, ...REMOVED });
 });
 
 afterEach(() => {
@@ -61,7 +76,7 @@ afterEach(() => {
 
 describe("snapshot", () => {
   test("removes every docs/superpowers directory, any case, and the excluded paths, sorted", async () => {
-    const { removed } = await snapshot({ repoDir, ref: "HEAD", outDir });
+    const removed = await removedPaths();
     expect(removed).toEqual([
       ".agents",
       ".claude",
@@ -76,33 +91,37 @@ describe("snapshot", () => {
       "scripts/agent-guard.test.ts",
       "scripts/agent-guard.ts",
     ]);
-    expect(existsSync(join(outDir, ".claude"))).toBe(false);
-    expect(existsSync(join(outDir, "apps/web/AGENTS.md"))).toBe(true);
-    expect(existsSync(join(outDir, ".github/workflows/checks.yml"))).toBe(true);
-    expect(existsSync(join(outDir, "docs/DEPLOYMENT.md"))).toBe(false);
-    expect(existsSync(join(outDir, "packages/x/Docs"))).toBe(true);
-    expect(existsSync(join(outDir, "docs/superpowers"))).toBe(false);
-    expect(existsSync(join(outDir, "apps/web/docs/superpowers"))).toBe(false);
+    expect(existsSync(join(outDirectory, ".claude"))).toBe(false);
+    expect(existsSync(join(outDirectory, "apps/web/AGENTS.md"))).toBe(true);
+    expect(existsSync(join(outDirectory, ".github/workflows/checks.yml"))).toBe(
+      true,
+    );
+    expect(existsSync(join(outDirectory, "docs/DEPLOYMENT.md"))).toBe(false);
+    expect(existsSync(join(outDirectory, "packages/x/Docs"))).toBe(true);
+    expect(existsSync(join(outDirectory, "docs/superpowers"))).toBe(false);
+    expect(existsSync(join(outDirectory, "apps/web/docs/superpowers"))).toBe(
+      false,
+    );
   });
 
   test("keeps every other file byte-identical, binary included", async () => {
-    await snapshot({ repoDir, ref: "HEAD", outDir });
+    await removedPaths();
     for (const [path, content] of Object.entries(KEPT)) {
-      const actual = readFileSync(join(outDir, path));
+      const actual = readFileSync(join(outDirectory, path));
       expect(actual.equals(Buffer.from(content))).toBe(true);
     }
   });
 
   test("accepts an existing empty outDir", async () => {
-    mkdirSync(outDir);
-    const { removed } = await snapshot({ repoDir, ref: "HEAD", outDir });
+    mkdirSync(outDirectory);
+    const removed = await removedPaths();
     expect(removed).toHaveLength(12);
   });
 
   test("a tree without the excluded paths still snapshots", async () => {
-    git(repoDir, "rm", "-q", "docs/DEPLOYMENT.md");
-    git(repoDir, "commit", "-q", "-m", "drop runbook");
-    const { removed } = await snapshot({ repoDir, ref: "HEAD", outDir });
+    git(repositoryDirectory, "rm", "-q", "docs/DEPLOYMENT.md");
+    git(repositoryDirectory, "commit", "-q", "-m", "drop runbook");
+    const removed = await removedPaths();
     expect(removed).not.toContain("docs/DEPLOYMENT.md");
   });
 
@@ -119,16 +138,16 @@ describe("snapshot", () => {
     expect(isExcludedPath(".github/dependabot.yml")).toBe(true);
   });
 
-  test("throws on a bad ref", async () => {
-    await expect(
-      snapshot({ repoDir, ref: "no-such-ref", outDir }),
-    ).rejects.toThrow();
+  test("fails on a bad ref", async () => {
+    const result = await takeSnapshot("no-such-ref");
+    expect(result.isErr()).toBe(true);
   });
 
-  test("throws on a non-empty outDir and leaves it untouched", async () => {
-    mkdirSync(outDir);
-    writeFileSync(join(outDir, "stale.txt"), "stale");
-    await expect(snapshot({ repoDir, ref: "HEAD", outDir })).rejects.toThrow();
-    expect(readFileSync(join(outDir, "stale.txt"), "utf8")).toBe("stale");
+  test("fails on a non-empty outDirectory and leaves it untouched", async () => {
+    mkdirSync(outDirectory);
+    writeFileSync(join(outDirectory, "stale.txt"), "stale");
+    const result = await takeSnapshot("HEAD");
+    expect(result.isErr()).toBe(true);
+    expect(readFileSync(join(outDirectory, "stale.txt"), "utf8")).toBe("stale");
   });
 });

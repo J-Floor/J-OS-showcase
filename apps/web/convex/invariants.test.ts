@@ -299,9 +299,15 @@ describe("invariants.check", () => {
 		const sender = vi.fn<PushSender>(() => Promise.resolve());
 		setPushSenderForTests(sender);
 		dispatchFailure.failNext = true;
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(
 			backend.action(internal.invariants.check, {})
-		).rejects.toThrow("dispatch down");
+		).rejects.toThrow(/AlertNotSent/);
+		expect(logged).toHaveBeenCalledWith(
+			"[alert] lifecycle-invariants not sent",
+			expect.objectContaining({ message: "dispatch down" })
+		);
+		logged.mockRestore();
 		expect(await claimLastSentAt(backend)).toBe(0);
 		expect(sender).not.toHaveBeenCalled();
 

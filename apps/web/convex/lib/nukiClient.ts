@@ -1,5 +1,6 @@
 // Pure Nuki Web API client. `fetch` is injected so it is unit-testable and can
 // run inside the Node action without any node-only APIs. No "use node" here.
+import { invariant } from "@j-os/result";
 import {
 	err,
 	errAsync,
@@ -11,7 +12,7 @@ import {
 
 import { parseCsv } from "./csv.ts";
 import type { LockSlot } from "./doorLocks.ts";
-import { errorMessage, unknownLockName } from "./doorProvider.ts";
+import { unknownLockName } from "./doorProvider.ts";
 import type {
 	DoorAction,
 	DoorActionResult,
@@ -21,8 +22,8 @@ import type {
 	LockStatus,
 } from "./doorProvider.ts";
 import { normalizeEmail } from "./emailAddress.ts";
+import { errorMessage } from "./errors/caught.ts";
 import type { DoorError } from "./errors/door.ts";
-import { invariant } from "./result.ts";
 
 // What the Nuki device codes mean: which device types exist, which action int
 // opens or locks each, and how a reported state code maps to the app's door

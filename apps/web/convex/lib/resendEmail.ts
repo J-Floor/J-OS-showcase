@@ -1,3 +1,5 @@
+import { ResultAsync } from "neverthrow";
+
 import type {
 	EmailProvider,
 	OutgoingEmail,
@@ -20,12 +22,13 @@ function usedCount(
 }
 
 async function errorName(response: Response): Promise<string | undefined> {
-	try {
-		const body = (await response.json()) as { name?: unknown };
-		return typeof body.name === "string" ? body.name : undefined;
-	} catch {
-		return undefined;
-	}
+	const body = await ResultAsync.fromPromise(
+		response.json() as Promise<{ name?: unknown } | null>,
+		() => "InvalidBody"
+	);
+	return body.isOk() && typeof body.value?.name === "string"
+		? body.value.name
+		: undefined;
 }
 
 async function outcomeOf(response: Response): Promise<SendOutcome> {

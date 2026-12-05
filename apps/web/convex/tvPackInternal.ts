@@ -1,4 +1,5 @@
 // Default runtime: the queries and mutations `tvPack.ts` ("use node") calls.
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -6,7 +7,7 @@ import { internalQuery } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
 import { tvMessages } from "./lib/errors/tv.ts";
 import { internalMutation } from "./lib/functions.ts";
-import { invariant, unwrap } from "./lib/result.ts";
+import { unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import {

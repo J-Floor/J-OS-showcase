@@ -1,5 +1,7 @@
+import { err, ok } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ApiResult } from "./api.ts";
 import type { Schedule } from "./schedule.ts";
 
 const api = vi.hoisted(() => ({
@@ -9,9 +11,7 @@ const api = vi.hoisted(() => ({
 				token: string,
 				signal?: AbortSignal
 			) => Promise<
-				| { xml: string; version: number | undefined }
-				| "unauthorized"
-				| "missing"
+				ApiResult<{ xml: string; version: number | undefined }>
 			>
 		>(),
 }));
@@ -62,7 +62,7 @@ describe("createScheduleSync", () => {
 		});
 		storage.setSchedule(XML);
 		const sync = make();
-		api.fetchSchedule.mockResolvedValueOnce({ xml: XML_2, version: 2 });
+		api.fetchSchedule.mockResolvedValueOnce(ok({ xml: XML_2, version: 2 }));
 		await expect(sync.onManifest(2, "tok", stop)).resolves.toBe(true);
 		expect(storage.getSchedule()).toBe(XML_2);
 		await expect(sync.onManifest(null, "tok", stop)).resolves.toBe(true);
@@ -80,7 +80,7 @@ describe("createScheduleSync", () => {
 	});
 
 	it("fetches once per version, stores the XML and reports it", async () => {
-		api.fetchSchedule.mockResolvedValue({ xml: XML, version: 5 });
+		api.fetchSchedule.mockResolvedValue(ok({ xml: XML, version: 5 }));
 		const sync = make();
 		expect(await sync.onManifest(5, "tok", stop)).toBe(true);
 		expect(await sync.onManifest(5, "tok", stop)).toBe(true);
@@ -91,8 +91,8 @@ describe("createScheduleSync", () => {
 	});
 
 	it("fetches again when the version changes", async () => {
-		api.fetchSchedule.mockResolvedValueOnce({ xml: XML, version: 5 });
-		api.fetchSchedule.mockResolvedValueOnce({ xml: XML_2, version: 6 });
+		api.fetchSchedule.mockResolvedValueOnce(ok({ xml: XML, version: 5 }));
+		api.fetchSchedule.mockResolvedValueOnce(ok({ xml: XML_2, version: 6 }));
 		const sync = make();
 		await sync.onManifest(5, "tok", stop);
 		await sync.onManifest(6, "tok", stop);
@@ -121,11 +121,11 @@ describe("createScheduleSync", () => {
 	});
 
 	it("keeps the last good schedule and backs off 5, 10, ... 60 minutes on failures", async () => {
-		api.fetchSchedule.mockResolvedValueOnce({ xml: XML, version: 5 });
+		api.fetchSchedule.mockResolvedValueOnce(ok({ xml: XML, version: 5 }));
 		const sync = make();
 		await sync.onManifest(5, "tok", stop);
 		onSchedule.mockClear();
-		api.fetchSchedule.mockRejectedValue(new Error("down"));
+		api.fetchSchedule.mockResolvedValue(err({ kind: "network" }));
 		const waits = [5, 10, 20, 40, 60, 60];
 		let calls = 1;
 		for (const minutes of waits) {
@@ -145,7 +145,7 @@ describe("createScheduleSync", () => {
 		storage.setSchedule(XML);
 		const sync = make();
 		onSchedule.mockClear();
-		api.fetchSchedule.mockResolvedValue({ xml: "<nope", version: 7 });
+		api.fetchSchedule.mockResolvedValue(ok({ xml: "<nope", version: 7 }));
 		await sync.onManifest(7, "tok", stop);
 		await sync.onManifest(7, "tok", stop);
 		expect(api.fetchSchedule).toHaveBeenCalledTimes(1);
@@ -157,8 +157,8 @@ describe("createScheduleSync", () => {
 	});
 
 	it("a new version is not held back by an old failure", async () => {
-		api.fetchSchedule.mockRejectedValueOnce(new Error("down"));
-		api.fetchSchedule.mockResolvedValueOnce({ xml: XML, version: 8 });
+		api.fetchSchedule.mockResolvedValueOnce(err({ kind: "network" }));
+		api.fetchSchedule.mockResolvedValueOnce(ok({ xml: XML, version: 8 }));
 		const sync = make();
 		await sync.onManifest(7, "tok", stop);
 		await sync.onManifest(8, "tok", stop);
@@ -167,7 +167,7 @@ describe("createScheduleSync", () => {
 	});
 
 	it("retries when the clock went back past the maximum wait", async () => {
-		api.fetchSchedule.mockRejectedValue(new Error("down"));
+		api.fetchSchedule.mockResolvedValue(err({ kind: "network" }));
 		const sync = make();
 		await sync.onManifest(7, "tok", stop);
 		clock -= 2 * 60 * MINUTE;
@@ -176,13 +176,13 @@ describe("createScheduleSync", () => {
 	});
 
 	it("resolves false on unauthorized", async () => {
-		api.fetchSchedule.mockResolvedValue("unauthorized");
+		api.fetchSchedule.mockResolvedValue(err({ kind: "unauthorized" }));
 		expect(await make().onManifest(5, "tok", stop)).toBe(false);
 	});
 
 	it("clears the schedule when the server says it is missing", async () => {
 		storage.setSchedule(XML);
-		api.fetchSchedule.mockResolvedValue("missing");
+		api.fetchSchedule.mockResolvedValue(err({ kind: "missing" }));
 		const sync = make();
 		onSchedule.mockClear();
 		expect(await sync.onManifest(5, "tok", stop)).toBe(true);

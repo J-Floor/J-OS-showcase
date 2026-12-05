@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import { render } from "jsx-email";
 import { compile } from "jsx-email/compile";
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, ResultAsync, type Result } from "neverthrow";
 
 import { TEMPLATES, type Entry, type ListField } from "./registry.ts";
 
@@ -168,25 +168,32 @@ async function isEntryStale(entry: Entry, source: string): Promise<boolean> {
 async function main(): Promise<void> {
 	const isCheck = process.argv.includes("--check");
 	const temporary = await mkdtemp(join(tmpdir(), "jfemail-"));
-	let isFailed = false;
-	try {
-		for (const entry of TEMPLATES) {
-			const rendered = await renderEntry(entry, temporary);
-			if (rendered.isErr()) {
-				console.error(rendered.error);
-				isFailed = true;
-				continue;
+	const progress = { isFailed: false };
+	const ran = await ResultAsync.fromThrowable(
+		async () => {
+			for (const entry of TEMPLATES) {
+				const rendered = await renderEntry(entry, temporary);
+				if (rendered.isErr()) {
+					console.error(rendered.error);
+					progress.isFailed = true;
+					continue;
+				}
+				if (!isCheck) {
+					await writeEntry(entry, rendered.value);
+					continue;
+				}
+				if (await isEntryStale(entry, rendered.value))
+					progress.isFailed = true;
 			}
-			if (!isCheck) {
-				await writeEntry(entry, rendered.value);
-				continue;
-			}
-			if (await isEntryStale(entry, rendered.value)) isFailed = true;
-		}
-	} finally {
-		await rm(temporary, { recursive: true, force: true });
+		},
+		(error) => error
+	)();
+	await rm(temporary, { recursive: true, force: true });
+	if (ran.isErr()) {
+		console.error(ran.error);
+		process.exit(1);
 	}
-	if (isFailed) process.exit(1);
+	if (progress.isFailed) process.exit(1);
 }
 
 await main();

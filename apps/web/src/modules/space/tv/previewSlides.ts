@@ -1,5 +1,6 @@
 import { rewriteAssetRefs, type PlayerSlide } from "@j-os/tv-player";
 import type { FunctionReturnType } from "convex/server";
+import { ResultAsync } from "neverthrow";
 
 import type { api } from "../../../../convex/_generated/api";
 
@@ -20,16 +21,14 @@ export async function previewSlides(
 				durationSec: slide.durationSec,
 			};
 			if (slide.kind === "image") return { ...base, imageUrl: slide.url };
-			try {
-				return {
-					...base,
-					html: rewriteAssetRefs(await fetchText(slide.url), (path) =>
+			const html = await ResultAsync.fromThrowable(
+				async () =>
+					rewriteAssetRefs(await fetchText(slide.url), (path) =>
 						assets.get(path)
 					),
-				};
-			} catch {
-				return null;
-			}
+				() => "SlideUnavailable"
+			)();
+			return html.isOk() ? { ...base, html: html.value } : null;
 		})
 	);
 	return slides.filter((slide) => slide !== null);

@@ -1,4 +1,5 @@
-import { invariant } from "../../../../convex/lib/result.ts";
+import { invariant } from "@j-os/result";
+
 import {
 	isBatchable,
 	type BatchableAction,

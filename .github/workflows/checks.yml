@@ -198,6 +198,14 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
 
+      - name: ESLint (root scripts)
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bun run lint:scripts
+
+      - name: Typecheck (root scripts)
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bun run typecheck:scripts
+
       - name: Dead code + duplication (fallow)
         if: steps.scope.outputs.docs-only != 'true'
         run: bun run fallow

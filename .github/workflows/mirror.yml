@@ -39,6 +39,12 @@ jobs:
         with:
           bun-version-file: "package.json"
 
+      # The mirror scripts import packages (neverthrow). Installed from the
+      # lockfile only, with no lifecycle scripts and no shared cache, so no
+      # dependency code runs before the step that holds the secrets.
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Install gitleaks
         run: |
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"

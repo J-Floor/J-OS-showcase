@@ -24,16 +24,16 @@ export const FIELD_STATE_CONTROLS = {
  * glue, not the component API.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- intentional loose harness boundary
-type PropValues = Record<string, any>;
+type PropertyValues = Record<string, any>;
 
 /** A single component's playground entry (one per `*.demo.tsx` file). */
 export type Demo = {
 	/** Sidebar label; also the discovery key. */
 	title: string;
 	/** Renders the component from the live prop values. */
-	render: (props: PropValues) => JSX.Element;
+	render: (props: PropertyValues) => JSX.Element;
 	/** Tweakable props, each with a default. */
 	controls: Controls;
 	/** Named partial prop-sets applied via the preset picker. */
-	presets?: Record<string, Partial<PropValues>>;
+	presets?: Record<string, Partial<PropertyValues>>;
 };

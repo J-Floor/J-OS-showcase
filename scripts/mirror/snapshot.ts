@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
+import { err, ok, type Result, type ResultAsync } from "neverthrow";
+
+import { attempt, settle } from "../result.ts";
+import { compareCodeUnits } from "../sort.ts";
+
 const SUPERPOWERS_DIR = "docs/superpowers";
 const EXCLUDED_PATHS: readonly string[] = [
   ".agents",
@@ -28,76 +33,100 @@ export function isExcludedPath(path: string): boolean {
 
 type SnapshotOptions = { repoDir: string; ref: string; outDir: string };
 
-function assertEmpty(outDir: string): void {
-  let isDirectory: boolean;
-  try {
-    isDirectory = statSync(outDir).isDirectory();
-  } catch {
-    return;
+/** A missing outDir is fine; an existing one must be an empty directory. */
+function checkEmpty(outDirectory: string): Result<void, Error> {
+  const stat = attempt(() => statSync(outDirectory));
+  if (stat.isErr()) return ok(undefined);
+  if (!stat.value.isDirectory()) {
+    return err(new Error(`outDir is not a directory: ${outDirectory}`));
   }
-  if (!isDirectory) throw new Error(`outDir is not a directory: ${outDir}`);
-  if (readdirSync(outDir).length > 0) {
-    throw new Error(`outDir is not empty: ${outDir}`);
-  }
-}
-
-async function extract({
-  repoDir,
-  ref,
-  outDir,
-}: SnapshotOptions): Promise<void> {
-  const archive = Bun.spawn(
-    ["git", "-C", repoDir, "archive", "--format=tar", ref],
-    { stdout: "pipe", stderr: "pipe" },
+  return attempt(() => readdirSync(outDirectory)).andThen((names) =>
+    names.length > 0
+      ? err(new Error(`outDir is not empty: ${outDirectory}`))
+      : ok(undefined),
   );
-  const tar = Bun.spawn(["tar", "-x", "-C", outDir], {
-    stdin: archive.stdout,
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  const [archiveCode, tarCode, archiveErr, tarErr] = await Promise.all([
-    archive.exited,
-    tar.exited,
-    new Response(archive.stderr).text(),
-    new Response(tar.stderr).text(),
-  ]);
-  if (archiveCode !== 0) {
-    throw new Error(
-      `git archive failed (${archiveCode}): ${archiveErr.trim()}`,
-    );
-  }
-  if (tarCode !== 0) {
-    throw new Error(`tar failed (${tarCode}): ${tarErr.trim()}`);
-  }
 }
 
-function findSuperpowersDirs(root: string, dir: string, found: string[]): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+function extract({
+  repoDir: repositoryDirectory,
+  ref,
+  outDir: outDirectory,
+}: SnapshotOptions): ResultAsync<void, Error> {
+  return attempt(() => {
+    const archive = Bun.spawn(
+      ["git", "-C", repositoryDirectory, "archive", "--format=tar", ref],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const tar = Bun.spawn(["tar", "-x", "-C", outDirectory], {
+      stdin: archive.stdout,
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    return Promise.all([
+      archive.exited,
+      tar.exited,
+      new Response(archive.stderr).text(),
+      new Response(tar.stderr).text(),
+    ]);
+  })
+    .asyncAndThen((exits) => settle(exits))
+    .andThen(([archiveCode, tarCode, archiveError, tarError]) => {
+      if (archiveCode !== 0) {
+        return err(
+          new Error(
+            `git archive failed (${archiveCode}): ${archiveError.trim()}`,
+          ),
+        );
+      }
+      if (tarCode !== 0) {
+        return err(new Error(`tar failed (${tarCode}): ${tarError.trim()}`));
+      }
+      return ok(undefined);
+    });
+}
+
+function findSuperpowersDirectories(
+  root: string,
+  directory: string,
+  found: string[],
+): void {
+  const entries = readdirSync(directory, { withFileTypes: true });
+  for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const full = join(dir, entry.name);
-    const rel = relative(root, full).split(sep).join("/");
-    if (isSuperpowersPath(rel)) {
-      found.push(rel);
+    const full = join(directory, entry.name);
+    const relativePath = relative(root, full).split(sep).join("/");
+    if (isSuperpowersPath(relativePath)) {
+      found.push(relativePath);
       continue;
     }
-    findSuperpowersDirs(root, full, found);
+    findSuperpowersDirectories(root, full, found);
   }
 }
 
-export async function snapshot(
-  opts: SnapshotOptions,
-): Promise<{ removed: string[] }> {
-  assertEmpty(opts.outDir);
-  mkdirSync(opts.outDir, { recursive: true });
-  await extract(opts);
-  const removed: string[] = [];
-  findSuperpowersDirs(opts.outDir, opts.outDir, removed);
-  removed.push(
-    ...EXCLUDED_PATHS.filter((rel) => existsSync(join(opts.outDir, rel))),
-  );
-  removed.sort();
-  for (const rel of removed) {
-    rmSync(join(opts.outDir, rel), { recursive: true });
-  }
-  return { removed };
+/** Removes the design-doc directories and the excluded paths from the tree. */
+function removeExcluded(outDirectory: string): Result<string[], Error> {
+  return attempt(() => {
+    const removed: string[] = [];
+    findSuperpowersDirectories(outDirectory, outDirectory, removed);
+    removed.push(
+      ...EXCLUDED_PATHS.filter((path) => existsSync(join(outDirectory, path))),
+    );
+    removed.sort(compareCodeUnits);
+    for (const path of removed) {
+      rmSync(join(outDirectory, path), { recursive: true });
+    }
+    return removed;
+  });
+}
+
+export function snapshot(
+  options: SnapshotOptions,
+): ResultAsync<{ removed: string[] }, Error> {
+  return checkEmpty(options.outDir)
+    .andThen(() =>
+      attempt(() => mkdirSync(options.outDir, { recursive: true })),
+    )
+    .asyncAndThen(() => extract(options))
+    .andThen(() => removeExcluded(options.outDir))
+    .map((removed) => ({ removed }));
 }

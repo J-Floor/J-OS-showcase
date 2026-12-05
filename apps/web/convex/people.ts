@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
@@ -50,7 +51,7 @@ import {
 } from "./lib/peopleRefs.ts";
 import { personStateOf, setPersonLastPath } from "./lib/personState.ts";
 import { boardLevelView, selfView } from "./lib/personViews.ts";
-import { invariant, refuse, unwrap, unwrapLogged } from "./lib/result.ts";
+import { refuse, unwrap, unwrapLogged } from "./lib/result.ts";
 import {
 	ACCESS_TIERS,
 	BOARD_LEVEL,

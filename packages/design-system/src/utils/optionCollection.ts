@@ -18,6 +18,7 @@ import {
 	type ListCollection,
 } from "@ark-ui/solid/collection";
 import type { SelectValueTextProps as ValueTextProps } from "@ark-ui/solid/select";
+import { invariant } from "@j-os/result";
 import { type Accessor, children, createMemo, type JSX } from "solid-js";
 
 import { isBlank } from "./blank.ts";
@@ -194,14 +195,10 @@ export function readParts<Kind extends PartKind>(
 	const parts: Extract<SelectionPart, { kind: Kind }>[] = [];
 	for (const node of nodes) {
 		if (isBlank(node)) continue;
-		if (
-			!isPart(node) ||
-			!(kinds as readonly PartKind[]).includes(node.kind)
-		) {
-			throw new Error(
-				`Only its own option parts can be children of ${owner}.`
-			);
-		}
+		invariant(
+			isPart(node) && (kinds as readonly PartKind[]).includes(node.kind),
+			`Only its own option parts can be children of ${owner}.`
+		);
 		parts.push(node as Extract<SelectionPart, { kind: Kind }>);
 	}
 	return parts;

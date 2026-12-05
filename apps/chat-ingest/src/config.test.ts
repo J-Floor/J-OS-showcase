@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadConfig } from "./config.ts";
+import { describeConfigError, loadConfig } from "./config.ts";
 
 const full = {
 	CHAT_GROUP_ID: "group-test@example.com",
@@ -17,7 +17,7 @@ const full = {
 
 describe("loadConfig", () => {
 	it("returns the typed config and splits the sidecar command", () => {
-		expect(loadConfig(full)).toEqual({
+		expect(loadConfig(full)._unsafeUnwrap()).toEqual({
 			isDiscovery: false,
 			groupId: "group-test@example.com",
 			convexSiteUrl: "https://example.com",
@@ -45,7 +45,7 @@ describe("loadConfig", () => {
 			CHAT_CONVEX_SITE_URL: "https://example.com",
 			CHAT_INGEST_SECRET: "secret-value",
 			CHAT_SENDER_SALT: "salt-value",
-		});
+		})._unsafeUnwrap();
 		expect(config).toMatchObject({
 			dbPath: "/var/lib/chat-ingest/messages.db",
 			authDir: "/var/lib/chat-ingest/auth",
@@ -59,12 +59,9 @@ describe("loadConfig", () => {
 	it("names a missing variable without leaking other values", () => {
 		const rest: Record<string, string | undefined> = { ...full };
 		delete rest.CHAT_INGEST_SECRET;
-		let message = "";
-		try {
-			loadConfig(rest);
-		} catch (error) {
-			message = (error as Error).message;
-		}
+		const message = describeConfigError(
+			loadConfig(rest)._unsafeUnwrapErr()
+		);
 		expect(message).toContain("CHAT_INGEST_SECRET");
 		expect(message).not.toContain("salt-value");
 		expect(message).not.toContain("group-test");
@@ -73,22 +70,31 @@ describe("loadConfig", () => {
 	it("needs no group id in discovery mode, and still needs it otherwise", () => {
 		const rest: Record<string, string | undefined> = { ...full };
 		delete rest.CHAT_GROUP_ID;
-		expect(() => loadConfig(rest)).toThrow("CHAT_GROUP_ID");
-		expect(() => loadConfig({ ...rest, CHAT_DISCOVER: "0" })).toThrow(
-			"CHAT_GROUP_ID"
-		);
-		expect(loadConfig({ ...rest, CHAT_DISCOVER: "1" })).toMatchObject({
+		expect(loadConfig(rest)._unsafeUnwrapErr()).toEqual({
+			kind: "missing",
+			name: "CHAT_GROUP_ID",
+		});
+		expect(
+			loadConfig({ ...rest, CHAT_DISCOVER: "0" })._unsafeUnwrapErr()
+		).toEqual({ kind: "missing", name: "CHAT_GROUP_ID" });
+		expect(
+			loadConfig({ ...rest, CHAT_DISCOVER: "1" })._unsafeUnwrap()
+		).toMatchObject({
 			isDiscovery: true,
 			groupId: "",
 		});
 	});
 
 	it("treats an empty variable as unset", () => {
-		expect(() => loadConfig({ ...full, CHAT_INGEST_SECRET: "" })).toThrow(
-			"CHAT_INGEST_SECRET"
-		);
 		expect(
-			loadConfig({ ...full, CHAT_DB_PATH: "", CHAT_SIDECAR: "" })
+			loadConfig({ ...full, CHAT_INGEST_SECRET: "" })._unsafeUnwrapErr()
+		).toEqual({ kind: "missing", name: "CHAT_INGEST_SECRET" });
+		expect(
+			loadConfig({
+				...full,
+				CHAT_DB_PATH: "",
+				CHAT_SIDECAR: "",
+			})._unsafeUnwrap()
 		).toMatchObject({
 			dbPath: "/var/lib/chat-ingest/messages.db",
 			sidecarCommand: expect.arrayContaining(["uv"]) as string[],
@@ -100,7 +106,7 @@ describe("loadConfig", () => {
 			loadConfig({
 				...full,
 				CHAT_CONVEX_SITE_URL: "https://example.com/",
-			}).convexSiteUrl
+			})._unsafeUnwrap().convexSiteUrl
 		).toBe("https://example.com");
 	});
 });

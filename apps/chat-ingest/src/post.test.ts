@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { postJson } from "./post.ts";
+import { describePostError, postJson } from "./post.ts";
 
 const OK = 200;
 const BAD_REQUEST = 400;
@@ -59,34 +59,48 @@ describe("postJson", () => {
 	it("makes 4 attempts by default", async () => {
 		const fetcher = vi.fn(() => Promise.resolve(reply(UNAVAILABLE)));
 		const sleep = vi.fn(() => Promise.resolve());
-		await expect(
-			postJson("https://x.example.com/a", "s", {}, { fetcher, sleep })
-		).rejects.toThrow("after 4 attempts");
+		const result = await postJson(
+			"https://x.example.com/a",
+			"s",
+			{},
+			{ fetcher, sleep }
+		);
+		expect(describePostError(result._unsafeUnwrapErr())).toContain(
+			"after 4 attempts"
+		);
 		expect(sleep.mock.calls).toEqual([[2000], [8000], [32_000]]);
 	});
-	it("throws on a 400 without retrying", async () => {
+	it("fails on a 400 without retrying", async () => {
 		const fetcher = vi.fn(() => Promise.resolve(reply(BAD_REQUEST)));
 		const sleep = vi.fn(() => Promise.resolve());
-		await expect(
-			postJson("https://x.example.com/a", "s", {}, { fetcher, sleep })
-		).rejects.toThrow("status 400");
+		const result = await postJson(
+			"https://x.example.com/a",
+			"s",
+			{},
+			{ fetcher, sleep }
+		);
+		expect(result._unsafeUnwrapErr()).toEqual({
+			kind: "rejected",
+			status: 400,
+		});
+		expect(describePostError(result._unsafeUnwrapErr())).toContain(
+			"status 400"
+		);
 		expect(fetcher).toHaveBeenCalledTimes(1);
 		expect(sleep).not.toHaveBeenCalled();
 	});
 	it("gives up after the attempts with the status only", async () => {
 		const fetcher = vi.fn(() => Promise.resolve(reply(UNAVAILABLE)));
 		const sleep = vi.fn(() => Promise.resolve());
-		const error = await postJson(
+		const result = await postJson(
 			"https://x.example.com/a",
 			"s",
 			{},
 			{ fetcher, sleep, attempts: 3 }
-		).catch((caught: unknown) => caught as Error);
-		if (!(error instanceof Error)) throw new Error("expected an error");
-		expect(error.message).toBe(
-			"POST failed with status 503 after 3 attempts"
 		);
-		expect(error.message).not.toContain("secret chat body");
+		const message = describePostError(result._unsafeUnwrapErr());
+		expect(message).toBe("POST failed with status 503 after 3 attempts");
+		expect(message).not.toContain("secret chat body");
 		expect(fetcher).toHaveBeenCalledTimes(3);
 		expect(sleep.mock.calls).toEqual([[2000], [8000]]);
 	});

@@ -15,12 +15,17 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/config-eslint/**",
-        "$TURBO_ROOT$/packages/config-stylelint/**"
+        "$TURBO_ROOT$/packages/config-stylelint/**",
+        "$TURBO_ROOT$/packages/result/**"
       ]
     },
     "lint:logic": {
       "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config-eslint/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/config-eslint/**",
+        "$TURBO_ROOT$/packages/result/**"
+      ]
     },
     "lint:style": {
       "outputs": [],

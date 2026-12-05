@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process";
 
+import { parseJson } from "@j-os/result";
+import { err, ResultAsync, type Result } from "neverthrow";
+
+import { unexpected } from "../errors.ts";
+
+import type { ModelError } from "./errors.ts";
+
 export type SpanRequest = {
 	id: string;
 	text: string;
@@ -17,43 +24,57 @@ export function createSidecar(
 	spawner: typeof spawn = spawn,
 	timeoutMs: number = SIDECAR_TIMEOUT_MS
 ) {
-	async function run<T>(op: "spans" | "dates", items: unknown[]): Promise<T> {
+	async function run<T>(
+		op: "spans" | "dates",
+		items: unknown[]
+	): Promise<Result<T, ModelError>> {
 		const [program, ...args] = command;
-		if (!program) throw new Error("sidecar command is empty");
-		const output = await new Promise<string>((resolve, reject) => {
-			const child = spawner(program, args, {
-				stdio: ["pipe", "pipe", "ignore"],
-			});
-			let collected = "";
-			const timer = setTimeout(() => {
-				child.kill();
-				reject(new Error(`sidecar ${op} timed out`));
-			}, timeoutMs);
-			function fail(error: NodeJS.ErrnoException) {
-				clearTimeout(timer);
-				reject(
-					new Error(
-						`sidecar ${op} failed: ${error.code ?? "unknown error"}`
-					)
-				);
-			}
-			child.on("error", fail);
-			child.stdin.on("error", fail);
-			child.stdout
-				.setEncoding("utf8")
-				.on("data", (chunk: string) => (collected += chunk));
-			child.on("close", (code: number | null) => {
-				clearTimeout(timer);
-				if (code === 0) resolve(collected);
-				else reject(new Error(`sidecar ${op} exited ${code}`));
-			});
-			child.stdin.end(JSON.stringify({ op, items }));
-		});
-		try {
-			return JSON.parse(output) as T;
-		} catch {
-			throw new Error(`sidecar ${op} returned invalid JSON`);
-		}
+		if (!program) return err({ kind: "sidecar-empty-command" });
+		const spawned = await ResultAsync.fromPromise(
+			new Promise<string | ModelError>((resolve) => {
+				const child = spawner(program, args, {
+					stdio: ["pipe", "pipe", "ignore"],
+				});
+				let collected = "";
+				const timer = setTimeout(() => {
+					child.kill();
+					resolve({ kind: "sidecar-timeout", op });
+				}, timeoutMs);
+				function fail(error: NodeJS.ErrnoException) {
+					clearTimeout(timer);
+					resolve({
+						kind: "sidecar-failed",
+						op,
+						code: error.code ?? "unknown error",
+					});
+				}
+				child.on("error", fail);
+				child.stdin.on("error", fail);
+				child.stdout
+					.setEncoding("utf8")
+					.on("data", (chunk: string) => (collected += chunk));
+				child.on("close", (code: number | null) => {
+					clearTimeout(timer);
+					resolve(
+						code === 0
+							? collected
+							: { kind: "sidecar-exit", op, code }
+					);
+				});
+				child.stdin.end(JSON.stringify({ op, items }));
+			}),
+			unexpected
+		);
+		if (spawned.isErr()) return err(spawned.error);
+		const output = spawned.value;
+		return typeof output === "string"
+			? parseJson(output)
+					.map((parsed) => parsed as T)
+					.mapErr((): ModelError => ({
+						kind: "sidecar-invalid-json",
+						op,
+					}))
+			: err(output);
 	}
 	return {
 		spans: (requests: SpanRequest[]) =>

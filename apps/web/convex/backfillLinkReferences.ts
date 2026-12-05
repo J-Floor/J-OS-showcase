@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -12,7 +13,6 @@ import {
 } from "./lib/linkSources.ts";
 import { syncLinkReferences } from "./lib/linkTriggers.ts";
 import { verdictFor } from "./lib/linkVerdicts.ts";
-import { invariant } from "./lib/result.ts";
 
 const PAGE_SIZE = 20;
 const REFERENCES_PER_DOCUMENT = MAX_URLS_PER_SOURCE + 1;

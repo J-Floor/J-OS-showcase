@@ -1,21 +1,41 @@
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
-import { render } from "../dist-ssr/entry-server.js";
+
+import { ResultAsync } from "neverthrow";
+
 import { httpLink } from "../src/content.ts";
 import { assemblePage } from "../src/prerenderPage.ts";
+
+/**
+ * @typedef {object} ServerEntry
+ * @property {(path: string, now: number, events: unknown) => { html: string, head: string }} render
+ */
+
+// The server build is made just before this script runs, so it is imported by
+// URL and typed here.
+/** @type {ServerEntry} */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- a dynamic import by URL is untyped; ServerEntry types it
+const server = await import(
+	new URL("../dist-ssr/entry-server.js", import.meta.url).href
+);
+const { render } = server;
 const template = await readFile("dist/index.html", "utf8");
 const now = Date.now();
+const fetchEvents = ResultAsync.fromThrowable(
+	/** @param {string} url */
+	async (url) => {
+		const response = await fetch(url);
+		if (!response.ok) return [];
+		/** @type {unknown} */
+		const parsed = await response.json();
+		return Array.isArray(parsed) ? /** @type {unknown[]} */ (parsed) : [];
+	},
+	(cause) => cause
+);
 async function loadEvents() {
 	// Only an absolute http(s) URL; anything else (unset, relative) means no events.
 	const url = httpLink(process.env.WEBSITE_EVENTS_URL);
-	if (!url) return [];
-	try {
-		const res = await fetch(url);
-		if (!res.ok) return [];
-		const parsed = await res.json();
-		return Array.isArray(parsed) ? parsed : [];
-	} catch {
-		return [];
-	}
+	const result = url ? await fetchEvents(url) : undefined;
+	return result?.unwrapOr([]) ?? [];
 }
 const events = await loadEvents();
 for (const path of ["/", "/contact", "/window", "/404"]) {

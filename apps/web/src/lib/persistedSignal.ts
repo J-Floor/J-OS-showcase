@@ -1,4 +1,5 @@
 import { readStored, writeStored } from "@j-os/design-system";
+import { ignore } from "@j-os/result";
 import { createEffect, createSignal, type Signal } from "solid-js";
 
 /**
@@ -15,7 +16,7 @@ export function createPersistedSignal(
 		readStored("local", key).unwrapOr(null) ?? initial
 	);
 	createEffect(() => {
-		writeStored("local", key, value()).unwrapOr(undefined);
+		ignore(writeStored("local", key, value()));
 	});
 	return [value, setValue];
 }

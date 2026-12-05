@@ -1,4 +1,7 @@
+import { err, ok, type Result } from "neverthrow";
+
 import type { ChatSuggestion } from "../contract.ts";
+import type { ModelError } from "../models/errors.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
 import type { StoredMessage } from "../store.ts";
 
@@ -58,17 +61,20 @@ function milestoneOf(
 export async function extractCongrats(
 	messages: StoredMessage[],
 	deps: { systemOne: SystemOne; chat: Chat }
-): Promise<ChatSuggestion[]> {
+): Promise<Result<ChatSuggestion[], ModelError>> {
 	const suggestions: ChatSuggestion[] = [];
 	for (const message of messages) {
-		const answers = await deps.systemOne(message.text, MILESTONE);
-		const milestone = milestoneOf(answers.milestone);
+		const asked = await deps.systemOne(message.text, MILESTONE);
+		if (asked.isErr()) return err(asked.error);
+		const milestone = milestoneOf(asked.value.milestone);
 		if (!milestone) continue;
-		const extracted = await deps.chat<unknown>(
+		const chatted = await deps.chat<unknown>(
 			LLM_SYSTEM,
 			message.text,
 			LLM_SCHEMA
 		);
+		if (chatted.isErr()) return err(chatted.error);
+		const extracted = chatted.value;
 		const quote =
 			snapFirst(message.text, stringField(extracted, "quote")) ??
 			firstCodePoints(message.text, QUOTE_FALLBACK_LENGTH);
@@ -85,5 +91,5 @@ export async function extractCongrats(
 			},
 		});
 	}
-	return suggestions;
+	return ok(suggestions);
 }

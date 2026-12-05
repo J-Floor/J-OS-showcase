@@ -1,10 +1,10 @@
+import { invariant } from "@j-os/result";
 import type { Infer } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
 import type { confirmPurpose, reapplyPayload } from "../schema.ts";
 
-import { invariant } from "./result.ts";
 import { randomHex, sha256HexOfText } from "./sha256.ts";
 
 const TOKEN_BYTES = 32;

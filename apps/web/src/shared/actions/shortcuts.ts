@@ -1,6 +1,5 @@
+import { invariant } from "@j-os/result";
 import type { Hotkey } from "@tanstack/solid-hotkeys";
-
-import { invariant } from "../../../convex/lib/result.ts";
 
 /** A settled action. A refusal has already been shown, so callers only
  *  learn whether there was one (to stop a batch or keep a ring). */

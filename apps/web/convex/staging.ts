@@ -1,3 +1,5 @@
+import { invariant } from "@j-os/result";
+
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx } from "./_generated/server";
 import { DAY_MS, DAYS_PER_WEEK } from "./lib/constants.ts";
@@ -11,7 +13,6 @@ import {
 	type PersonName,
 	type Preset,
 } from "./lib/presets.ts";
-import { invariant } from "./lib/result.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import { seedInventory, seedWifi } from "./seed.ts";
 

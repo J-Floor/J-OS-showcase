@@ -1,3 +1,5 @@
+import { err, ok, type Result } from "neverthrow";
+
 const FIRST_WAIT_MS = 2000;
 const SECOND_WAIT_MS = 8000;
 const THIRD_WAIT_MS = 32_000;
@@ -16,13 +18,25 @@ function isRetryable(status: number): boolean {
 	return status === TOO_MANY_REQUESTS || status >= SERVER_ERROR;
 }
 
-/** One attempt: null on success, a failure description when worth retrying, a throw otherwise. A timed-out attempt counts as a network error. */
+/** Why a POST did not go through: refused for good, or still failing after every attempt. */
+export type PostError =
+	| { kind: "rejected"; status: number }
+	| { kind: "exhausted"; failure: string; attempts: number };
+
+// dry-ignore -- same two-way text ternary as signUp on the event slide, but one words a failed POST and the other renders slide markup
+export function describePostError(error: PostError): string {
+	return error.kind === "rejected"
+		? `POST failed with status ${error.status}`
+		: `POST failed with ${error.failure} after ${error.attempts} attempts`;
+}
+
+/** One attempt: ok(null) on success, ok(description) when worth retrying, an error otherwise. A timed-out attempt counts as a network error. */
 async function attemptOnce(
 	fetcher: typeof fetch,
 	url: string,
 	secret: string,
 	body: unknown
-): Promise<string | null> {
+): Promise<Result<string | null, PostError>> {
 	const response = await fetcher(url, {
 		method: "POST",
 		headers: {
@@ -32,10 +46,10 @@ async function attemptOnce(
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
 	}).catch(() => null);
-	if (response?.ok) return null;
+	if (response?.ok) return ok(null);
 	if (response && !isRetryable(response.status))
-		throw new Error(`POST failed with status ${response.status}`);
-	return response ? `status ${response.status}` : "network error";
+		return err({ kind: "rejected", status: response.status });
+	return ok(response ? `status ${response.status}` : "network error");
 }
 
 /** POSTs JSON with the bearer secret. Retries network errors, 429 and 5xx; errors name the status only, never the body. */
@@ -48,7 +62,7 @@ export async function postJson(
 		attempts?: number;
 		sleep?: (ms: number) => Promise<void>;
 	} = {}
-): Promise<void> {
+): Promise<Result<void, PostError>> {
 	const fetcher = options.fetcher ?? fetch;
 	const attempts = options.attempts ?? BACKOFF_MS.length + 1;
 	const sleep = options.sleep ?? wait;
@@ -59,8 +73,9 @@ export async function postJson(
 				BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)] ?? 0
 			);
 		const result = await attemptOnce(fetcher, url, secret, body);
-		if (result === null) return;
-		failure = result;
+		if (result.isErr()) return err(result.error);
+		if (result.value === null) return ok();
+		failure = result.value;
 	}
-	throw new Error(`POST failed with ${failure} after ${attempts} attempts`);
+	return err({ kind: "exhausted", failure, attempts });
 }

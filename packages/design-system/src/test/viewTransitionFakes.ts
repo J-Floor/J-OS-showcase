@@ -71,16 +71,12 @@ export async function transitionSettled(): Promise<void> {
 	await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-/** Captures the errors surfaced through queueMicrotask (an update's, a
+/** Captures the errors surfaced through reportError (an update's, a
  *  cleanup's), instead of letting them fail the run as uncaught. */
 export function captureSurfaced(): unknown[] {
 	const surfaced: unknown[] = [];
-	vi.stubGlobal("queueMicrotask", (task: () => void) => {
-		try {
-			task();
-		} catch (error) {
-			surfaced.push(error);
-		}
+	vi.stubGlobal("reportError", (error: unknown) => {
+		surfaced.push(error);
 	});
 	return surfaced;
 }

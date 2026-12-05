@@ -11,6 +11,7 @@
 // This must be the FINAL write — nothing may rewrite the PDF afterward.
 import { createHash } from "node:crypto";
 
+import { invariant } from "@j-os/result";
 import { plainAddPlaceholder } from "@signpdf/placeholder-plain";
 import { P12Signer } from "@signpdf/signer-p12";
 // Use the named `SignPdf` class, NOT the default-instance export: @signpdf/signpdf
@@ -20,8 +21,6 @@ import { P12Signer } from "@signpdf/signer-p12";
 // function" at runtime in prod, while passing under vitest's interop).
 import { SignPdf } from "@signpdf/signpdf";
 import forge from "node-forge";
-
-import { invariant } from "../lib/result.ts";
 
 /**
  * Compute the SHA-256 fingerprint (lowercase hex, no colons) of the leaf

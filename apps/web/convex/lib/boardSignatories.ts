@@ -1,4 +1,4 @@
-import { invariant } from "./result.ts";
+import { invariant, parseJson } from "@j-os/result";
 
 export type Signatory = {
 	name: string;
@@ -21,14 +21,6 @@ function parseSignatory(entry: unknown): Signatory {
 	return { name, role, signatureSlug };
 }
 
-function parseJson(raw: string): unknown {
-	try {
-		return JSON.parse(raw);
-	} catch {
-		return null;
-	}
-}
-
 /** Board members who countersign agreements, read from the Convex env var
  * `BOARD_SIGNATORIES` (JSON array of `{ name, role, signatureSlug? }`, in
  * stamping order). Each is stamped onto the generated PDF as a handwriting PNG
@@ -38,7 +30,7 @@ function parseJson(raw: string): unknown {
 export function boardSignatories(): Signatory[] {
 	const raw = process.env.BOARD_SIGNATORIES;
 	invariant(raw, NOT_CONFIGURED);
-	const parsed = parseJson(raw);
+	const parsed = parseJson(raw).unwrapOr(null);
 	invariant(Array.isArray(parsed) && parsed.length > 0, NOT_CONFIGURED);
 	return parsed.map((entry) => parseSignatory(entry));
 }

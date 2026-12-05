@@ -1,3 +1,5 @@
+import { Result } from "neverthrow";
+
 import type { PowerBackend } from "./power.ts";
 import { isOnAt, nextChange, type Schedule } from "./schedule.ts";
 
@@ -22,14 +24,16 @@ export function createPowerController(
 
 	function apply(isOn: boolean): void {
 		if (isOn === isCurrentlyOn) return;
-		try {
-			if (isOn) backend.screenOn();
-			else backend.screenOff();
-			isCurrentlyOn = isOn;
-		} catch {
-			// A failing backend means the screen stays as it was (on). It is not retried
-			// until the next transition or visibilitychange.
-		}
+		const switched = Result.fromThrowable(
+			() => {
+				if (isOn) backend.screenOn();
+				else backend.screenOff();
+			},
+			(): null => null
+		)();
+		// A failing backend means the screen stays as it was (on). It is not retried
+		// until the next transition or visibilitychange.
+		if (switched.isOk()) isCurrentlyOn = isOn;
 	}
 
 	function evaluate(): void {

@@ -13,9 +13,15 @@
 		}
 	},
 	"scripts": {
+		"lint": "bun run lint:logic",
+		"lint:logic": "eslint index.js --cache --max-warnings 0",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
 	},
 	"devDependencies": {
+		"@j-os/config-eslint": "workspace:*",
+		"eslint": "catalog:",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:",
 		"vite": "catalog:",
 		"vite-plugin-solid": "catalog:"
 	},

@@ -1,6 +1,7 @@
 "use node";
+import { invariant } from "@j-os/result";
 import { v, type Infer } from "convex/values";
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, ResultAsync, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -13,15 +14,15 @@ import {
 	type LockSlot,
 } from "./lib/doorLocks.ts";
 import { verifyPresenceToken } from "./lib/doorPresence.ts";
-import {
-	errorMessage,
-	type DoorAction,
-	type DoorActionResult,
-	type DoorPosition,
+import type {
+	DoorAction,
+	DoorActionResult,
+	DoorPosition,
 } from "./lib/doorProvider.ts";
 import { doorProvider } from "./lib/doorProviderEnv.ts";
+import { errorMessage } from "./lib/errors/caught.ts";
 import { doorErrorDetail, type DoorError } from "./lib/errors/door.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 import { lockSlot } from "./schema.ts";
 
 /** Writes the door-log row for a door action the lock refused or that
@@ -73,7 +74,9 @@ async function recordAccepted(
 			at: Date.now(),
 		}
 	);
-	try {
+	// The invariant sits inside the wrapper: a bug in the state machine must
+	// not fail an action the door already carried out.
+	const recorded = await ResultAsync.fromThrowable(async () => {
 		const stored = storedAttempt(state);
 		invariant(
 			stored !== null,
@@ -90,13 +93,13 @@ async function recordAccepted(
 			positionBefore: result.positionBefore,
 			...stored,
 		});
-	} catch (error) {
-		// eslint-disable-next-line no-console -- the only trace of a door action whose audit row was lost
-		console.error(
-			`${fnName}: audit row lost for ${who.email} (${slot}, ok): ${errorMessage(error)}`
-		);
-		return null;
-	}
+	}, errorMessage)();
+	if (recorded.isOk()) return recorded.value;
+	// eslint-disable-next-line no-console -- the only trace of a door action whose audit row was lost
+	console.error(
+		`${fnName}: audit row lost for ${who.email} (${slot}, ok): ${recorded.error}`
+	);
+	return null;
 }
 
 type DoorActionWho = { email: string; name: string; personId: Id<"people"> };
@@ -149,19 +152,17 @@ async function clearPositionCacheAfterActuation(
 	functionName: string
 ): Promise<void> {
 	if (result.status !== "ok" || !LOCK_CAPABILITIES[slot].canLock) return;
-	try {
-		await context.runMutation(
-			internal.doorInternal.clearDoorPositionCache,
-			{
-				slot,
-			}
-		);
-	} catch (error) {
+	const cleared = await ResultAsync.fromPromise(
+		context.runMutation(internal.doorInternal.clearDoorPositionCache, {
+			slot,
+		}),
+		errorMessage
+	);
+	if (cleared.isErr())
 		// eslint-disable-next-line no-console -- a stale cached position only lingers until its TTL
 		console.error(
-			`${functionName}: cache clear failed (${slot}): ${errorMessage(error)}`
+			`${functionName}: cache clear failed (${slot}): ${cleared.error}`
 		);
-	}
 }
 
 /**
@@ -180,8 +181,8 @@ async function recordRefusal(
 	}
 ): Promise<void> {
 	const { base, slot, result, email, fnName } = refusal;
-	try {
-		await recordDoorLog(context, {
+	const recorded = await ResultAsync.fromPromise(
+		recordDoorLog(context, {
 			...base,
 			slot,
 			lockNames: [result.lockName],
@@ -191,13 +192,14 @@ async function recordRefusal(
 						detail: "still carrying out the previous command",
 					}
 				: { outcome: "failed" as const, detail: "offline" }),
-		});
-	} catch (error) {
+		}),
+		errorMessage
+	);
+	if (recorded.isErr())
 		// eslint-disable-next-line no-console -- the only trace of a door action whose audit row was lost
 		console.error(
-			`${fnName}: audit row lost for ${email} (${slot}, ${result.status}): ${errorMessage(error)}`
+			`${fnName}: audit row lost for ${email} (${slot}, ${result.status}): ${recorded.error}`
 		);
-	}
 }
 
 /**
@@ -362,21 +364,19 @@ export const doorPosition = action({
 		// door-writes opt-in.
 		const provider = unwrap(doorProvider({ requireWrites: false }));
 		const position = unwrap(await provider.position(args.lock));
-		try {
-			await context.runMutation(
-				internal.doorInternal.writeDoorPositionCache,
-				{
-					slot: args.lock,
-					position,
-					checkedAt: Date.now(),
-				}
-			);
-		} catch (error) {
+		const written = await ResultAsync.fromPromise(
+			context.runMutation(internal.doorInternal.writeDoorPositionCache, {
+				slot: args.lock,
+				position,
+				checkedAt: Date.now(),
+			}),
+			errorMessage
+		);
+		if (written.isErr())
 			// eslint-disable-next-line no-console -- a lost cache write only costs a repeat provider read
 			console.error(
-				`doorPosition: cache write failed (${args.lock}): ${errorMessage(error)}`
+				`doorPosition: cache write failed (${args.lock}): ${written.error}`
 			);
-		}
 		return position;
 	},
 });

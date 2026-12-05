@@ -4,7 +4,7 @@
  * component (which was built on the React-only `cmdk`) it carries across
  * unchanged.
  */
-import { Result } from "neverthrow";
+import { ignore, parseJson } from "@j-os/result";
 
 import { readStored, writeStored } from "../../utils/storage.ts";
 
@@ -62,10 +62,6 @@ export function addRecent(
 	return [value, ...list.filter((entry) => entry !== value)].slice(0, max);
 }
 
-const parseJson = Result.fromThrowable((raw: string): unknown =>
-	JSON.parse(raw)
-);
-
 /** Reads recents from localStorage. Any unusable payload reads as empty. */
 export function readRecents(key: string): string[] {
 	const raw = readStored("local", key).unwrapOr(null);
@@ -79,5 +75,5 @@ export function readRecents(key: string): string[] {
 /** Persists recents. A full or blocked store is not worth breaking a select
  *  over. */
 export function writeRecents(key: string, list: string[]): void {
-	writeStored("local", key, JSON.stringify(list));
+	ignore(writeStored("local", key, JSON.stringify(list)));
 }

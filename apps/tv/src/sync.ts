@@ -1,7 +1,16 @@
 import type { Player, PlayerSlide } from "@j-os/tv-player";
+import { err, ok, Result, ResultAsync } from "neverthrow";
 
-import { fetchManifest, fetchPack, fetchSlide, type Manifest } from "./api.ts";
+import {
+	fetchManifest,
+	fetchPack,
+	fetchSlide,
+	type ApiError,
+	type ApiResult,
+	type Manifest,
+} from "./api.ts";
 import { createBackoff, type Backoff } from "./backoff.ts";
+import { orFallback } from "./orFallback.ts";
 import { loadPack, type ImageCache, type LoadedPack } from "./pack.ts";
 import type { Schedule } from "./schedule.ts";
 import { createScheduleSync } from "./scheduleSync.ts";
@@ -44,21 +53,27 @@ async function download(
 	token: string,
 	slide: Manifest["slides"][number],
 	signal: AbortSignal
-): Promise<Entry | "unauthorized" | "missing"> {
-	const blob = await fetchSlide(token, slide.src, signal);
-	if (blob === "unauthorized" || blob === "missing") return blob;
+): Promise<ApiResult<Entry>> {
+	const fetched = await fetchSlide(token, slide.src, signal);
+	if (fetched.isErr()) return err(fetched.error);
+	const blob = fetched.value;
 	const base = {
 		id: slide.id,
 		kind: slide.kind,
 		durationSec: slide.durationSec,
 	};
-	return {
+	if (slide.kind === "image")
+		return ok({
+			rev: slide.rev,
+			slide: { ...base, imageUrl: URL.createObjectURL(blob) },
+		});
+	const html = await ResultAsync.fromPromise(blob.text(), (): ApiError => ({
+		kind: "network",
+	}));
+	return html.map((text) => ({
 		rev: slide.rev,
-		slide:
-			slide.kind === "html"
-				? { ...base, html: await blob.text() }
-				: { ...base, imageUrl: URL.createObjectURL(blob) },
-	};
+		slide: { ...base, html: text },
+	}));
 }
 
 type State = {
@@ -86,23 +101,24 @@ async function resolve(
 	options: SyncOptions,
 	state: State,
 	slide: Manifest["slides"][number]
-): Promise<Entry | "unauthorized" | "missing"> {
+): Promise<ApiResult<Entry>> {
 	const cached = [state.fetched.get(slide.id), state.current.get(slide.id)];
 	const known = cached.find((entry) => entry?.rev === slide.rev);
-	if (known) return known;
-	const entry = await download(options.token, slide, state.abort.signal);
-	if (entry === "unauthorized" || entry === "missing") return entry;
+	if (known) return ok(known);
+	const downloaded = await download(options.token, slide, state.abort.signal);
+	if (downloaded.isErr()) return downloaded;
+	const entry = downloaded.value;
 	if (state.isStopped) {
 		revoke(entry);
-		return entry;
+		return downloaded;
 	}
 	const replaced = state.fetched.get(slide.id);
 	if (replaced && replaced !== entry) revoke(replaced);
 	state.fetched.set(slide.id, entry);
-	return entry;
+	return downloaded;
 }
 
-/** Shows the manifest's slides; false when the token was refused. A deleted slide (404) is skipped; any other failed fetch throws and changes nothing. */
+/** Shows the manifest's slides; false when the token was refused. A deleted slide (404) is skipped; any other failed fetch changes nothing (true: the next tick tries again). */
 async function applyManifest(
 	options: SyncOptions,
 	state: State,
@@ -112,10 +128,13 @@ async function applyManifest(
 	const next = new Map<string, Entry>();
 	for (const slide of manifest.slides) {
 		if (state.isStopped) return true;
-		const entry = await resolve(options, state, slide);
-		if (entry === "unauthorized") return false;
-		if (entry === "missing") continue;
-		next.set(slide.id, entry);
+		const resolved = await resolve(options, state, slide);
+		if (resolved.isErr()) {
+			if (resolved.error.kind === "unauthorized") return false;
+			if (resolved.error.kind === "missing") continue;
+			return true;
+		}
+		next.set(slide.id, resolved.value);
 	}
 	if (state.isStopped) return true;
 	const kept = new Set(next.values());
@@ -165,42 +184,66 @@ async function applyPack(
 	idle: HTMLElement,
 	advertised: number
 ): Promise<boolean> {
-	let version = advertised;
-	let built: LoadedPack | undefined;
-	try {
-		const download = await fetchPack(options.token, state.abort.signal);
-		if (download === "unauthorized") return false;
-		if (download === "missing" || state.isStopped) return true;
-		version = download.version ?? advertised;
-		const pack = loadPack(download.zip, state.packImages);
-		built = pack;
-		options.player.setTransition(pack.transition);
-		options.player.setSlides(pack.slides);
-		idle.hidden = pack.slides.length > 0;
-		const kept = new Set(pack.objectUrls);
-		revokeAll(state.packUrls.filter((url) => !kept.has(url)));
-		revokeEntries(state);
-		state.current = new Map();
-		state.fetched = new Map();
-		state.packUrls = pack.objectUrls;
-		state.packImages = pack.images;
-		state.packVersion = version;
-		// The legacy manifest version no longer describes what plays: a later
-		// legacy answer with the same number must still be applied.
-		state.version = undefined;
-		state.failedPack.clear();
+	const downloaded = await fetchPack(options.token, state.abort.signal);
+	if (downloaded.isErr()) {
+		if (downloaded.error.kind === "unauthorized") return false;
+		// A stop aborts the download: not a pack failure.
+		if (downloaded.error.kind === "missing" || state.isStopped) return true;
+		state.failedPack.recordFailure(advertised);
 		return true;
-	} catch {
-		// A stop (its abort throws here) is not a pack failure.
-		if (state.isStopped) return true;
-		if (built !== undefined) {
-			// Only what this load made: a reused URL still belongs to the pack on screen.
-			const shown = new Set(state.packUrls);
-			revokeAll(built.objectUrls.filter((url) => !shown.has(url)));
-		}
+	}
+	if (state.isStopped) return true;
+	const download = downloaded.value;
+	const version = download.version ?? advertised;
+	const loaded = loadPack(download.zip, state.packImages);
+	if (loaded.isErr()) {
+		// loadPack revoked what it made.
 		state.failedPack.recordFailure(version);
 		return true;
 	}
+	const pack = loaded.value;
+	const shown = show(options.player, idle, pack);
+	if (shown.isErr()) {
+		// Only what this load made: a reused URL still belongs to the pack on screen.
+		const onScreen = new Set(state.packUrls);
+		revokeAll(pack.objectUrls.filter((url) => !onScreen.has(url)));
+		state.failedPack.recordFailure(version);
+		return true;
+	}
+	adoptPack(state, pack, version);
+	return true;
+}
+
+/** The pack is on screen: it replaces the slide list and the previous pack. */
+function adoptPack(state: State, pack: LoadedPack, version: number): void {
+	const kept = new Set(pack.objectUrls);
+	revokeAll(state.packUrls.filter((url) => !kept.has(url)));
+	revokeEntries(state);
+	state.current = new Map();
+	state.fetched = new Map();
+	state.packUrls = pack.objectUrls;
+	state.packImages = pack.images;
+	state.packVersion = version;
+	// The legacy manifest version no longer describes what plays: a later
+	// legacy answer with the same number must still be applied.
+	state.version = undefined;
+	state.failedPack.clear();
+}
+
+/** Hands a built pack to the player; the player is the caller's and may throw. */
+function show(
+	player: SyncOptions["player"],
+	idle: HTMLElement,
+	pack: LoadedPack
+): Result<void, null> {
+	return Result.fromThrowable(
+		() => {
+			player.setTransition(pack.transition);
+			player.setSlides(pack.slides);
+			idle.hidden = pack.slides.length > 0;
+		},
+		(): null => null
+	)();
 }
 
 /** Plays what the manifest advertises: the pack when it has a version, else the slide list. False when the token was refused. */
@@ -258,38 +301,43 @@ export function runSync(options: SyncOptions): Sync {
 		options.onUnauthorized();
 	}
 
-	async function tick(): Promise<void> {
-		try {
-			const manifest = await fetchManifest(
-				options.token,
-				state.abort.signal
-			);
-			if (state.isStopped) return;
-			if (manifest === "unauthorized") {
-				expire();
-				return;
-			}
-			// Concurrent, so a slow schedule fetch never delays the slides. Each
-			// step's throw is its own: it must not skip the other or the re-arm.
-			const [isContentOk, isScheduleOk] = await Promise.all([
-				applyContent(options, state, idle, manifest).catch(() => true),
-				schedule
-					.onManifest(
-						manifest.scheduleVersion,
+	/** One poll. Returns early only once the sync has stopped (or expired). */
+	async function step(): Promise<void> {
+		const manifest = await fetchManifest(options.token, state.abort.signal);
+		if (state.isStopped) return;
+		if (manifest.isErr()) {
+			// Offline or rate limited: the last good slides keep playing.
+			if (manifest.error.kind === "unauthorized") expire();
+			return;
+		}
+		// Concurrent, so a slow schedule fetch never delays the slides. Each
+		// step's failure is its own: it must not skip the other or the re-arm.
+		const [isContentOk, isScheduleOk] = await Promise.all([
+			orFallback(
+				() => applyContent(options, state, idle, manifest.value),
+				true
+			),
+			orFallback(
+				() =>
+					schedule.onManifest(
+						manifest.value.scheduleVersion,
 						options.token,
 						state.abort.signal
-					)
-					.catch(() => true),
-			]);
-			if (isStopped()) return;
-			if (!isContentOk || !isScheduleOk) {
-				expire();
-				return;
-			}
-			options.onTick?.();
-		} catch {
-			// Offline or rate limited: the last good slides keep playing.
+					),
+				true
+			),
+		]);
+		if (isStopped()) return;
+		if (!isContentOk || !isScheduleOk) {
+			expire();
+			return;
 		}
+		options.onTick?.();
+	}
+
+	async function tick(): Promise<void> {
+		// Anything unexpected (a bug, a throwing callback) ends this poll only.
+		await orFallback(step, undefined);
 		if (!state.isStopped)
 			state.timer = setTimeout(() => void tick(), MANIFEST_MS);
 	}

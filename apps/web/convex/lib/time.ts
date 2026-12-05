@@ -5,7 +5,7 @@ import {
 	toZoned,
 	type ZonedDateTime,
 } from "@internationalized/date";
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, Result } from "neverthrow";
 
 import type { InputError } from "./errors/input.ts";
 
@@ -38,15 +38,19 @@ function zdtToValue(zoned: ZonedDateTime): ZonedValue {
 // and it preserves an overlap instant exactly); only when it throws (a stored
 // value whose offset a tzdata change invalidated) do we strip the offset and
 // re-derive the wall-clock+zone under current rules, which never throws.
+const parseStrict = Result.fromThrowable(
+	(local: string) => parseZonedDateTime(local),
+	() => "OffsetMismatch"
+);
+
 function parseLocalLoose(local: string): ZonedDateTime {
-	try {
-		return parseZonedDateTime(local);
-	} catch {
-		return parseZonedDateTime(
-			local.replace(/[+-]\d{2}:\d{2}(?=\[)/, ""),
-			"compatible"
-		);
-	}
+	const strict = parseStrict(local);
+	return strict.isOk()
+		? strict.value
+		: parseZonedDateTime(
+				local.replace(/[+-]\d{2}:\d{2}(?=\[)/, ""),
+				"compatible"
+			);
 }
 
 // --- Zoned instants -------------------------------------------------------

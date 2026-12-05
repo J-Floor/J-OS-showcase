@@ -1,4 +1,7 @@
+import { err, ok, type Result } from "neverthrow";
+
 import type { ChatSuggestion } from "../contract.ts";
+import type { ModelError } from "../models/errors.ts";
 import type { Question } from "../models/systemOne.ts";
 import type { StoredMessage } from "../store.ts";
 
@@ -41,12 +44,13 @@ function renderThread(thread: StoredMessage[]): string {
 export async function extractOpinions(
 	messages: StoredMessage[],
 	deps: { systemOne: SystemOne }
-): Promise<ChatSuggestion[]> {
+): Promise<Result<ChatSuggestion[], ModelError>> {
 	const suggestions: ChatSuggestion[] = [];
 	const threads = prefilterThreads(buildThreads(messages));
 	for (const thread of threads) {
-		const answers = await deps.systemOne(renderThread(thread), QUALITY);
-		const answer = answers.quality;
+		const asked = await deps.systemOne(renderThread(thread), QUALITY);
+		if (asked.isErr()) return err(asked.error);
+		const answer = asked.value.quality;
 		const first = thread[0];
 		if (answer?.type !== "score" || !first) continue;
 		suggestions.push({
@@ -59,5 +63,5 @@ export async function extractOpinions(
 			},
 		});
 	}
-	return suggestions;
+	return ok(suggestions);
 }

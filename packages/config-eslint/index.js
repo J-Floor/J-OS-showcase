@@ -12,6 +12,8 @@ import eslintPluginUnusedImports from "eslint-plugin-unused-imports";
 import { globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+import { HANDLE_RESULT, mustUseResult } from "./rules/mustUseResult.js";
+
 const MAX_PARENT_DEPTH = 8;
 // minimatch's `**` never matches `.`/`..` segments, so each relative prefix is
 // spelled out.
@@ -48,6 +50,88 @@ export const INLINE_STYLE_RESTRICTIONS = [
 	`${STYLE_ATTRIBUTE} > JSXExpressionContainer > ConditionalExpression > ${NON_OBJECT}:matches(.consequent, .alternate)${NOT_UNDEFINED}`,
 	`${STYLE_ATTRIBUTE} > JSXExpressionContainer > LogicalExpression > ${NON_OBJECT}.right${NOT_UNDEFINED}`,
 ].map((selector) => ({ selector, message: INLINE_STYLE_MESSAGE }));
+
+/** How to fail without `try` or `throw`. */
+const FAIL_WITH_RESULT =
+	"Wrap a throwing call with Result.fromThrowable or ResultAsync.fromPromise, return err(...) for an expected failure, or call invariant(...) from @j-os/result for a bug.";
+
+/** Bans `try`. Exported, like NO_THROW and NO_PROMISE_REJECT, so a package
+ *  that sets its own `no-restricted-syntax` list can keep it. */
+export const NO_TRY = {
+	selector: "TryStatement",
+	message: `Don't try/catch. ${FAIL_WITH_RESULT}`,
+};
+
+/** Bans `throw`. */
+export const NO_THROW = {
+	selector: "ThrowStatement",
+	message: `Don't throw. ${FAIL_WITH_RESULT}`,
+};
+
+/** Bans `Promise.reject`, a throw in another form. */
+export const NO_PROMISE_REJECT = {
+	selector:
+		"CallExpression[callee.object.name='Promise'][callee.property.name='reject']",
+	message: `Don't reject. ${FAIL_WITH_RESULT}`,
+};
+
+/** Bans the Result accessors that throw on the wrong variant. */
+export const UNSAFE_UNWRAP_RESTRICTIONS = [
+	"_unsafeUnwrap",
+	"_unsafeUnwrapErr",
+].map((property) => ({
+	property,
+	message: `Handle the Result instead. ${HANDLE_RESULT}`,
+}));
+
+/** Tests and their support code, where try, throw and unsafe unwraps are
+ *  allowed: asserting on the outcome is their handling. */
+export const TEST_FILES = [
+	"**/*.test.*",
+	"**/test-stubs/**",
+	"**/src/test/**",
+	"**/test-helpers.ts",
+];
+
+const RESTRICTED_SYNTAX = [
+	{
+		selector: "CallExpression[callee.property.name='toUpperCase']",
+		message:
+			"Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (eslint-disable-next-line no-restricted-syntax).",
+	},
+	{
+		selector: "CallExpression[callee.property.name='toLowerCase']",
+		message:
+			"Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (eslint-disable-next-line no-restricted-syntax).",
+	},
+	...INLINE_STYLE_RESTRICTIONS,
+	{
+		selector: "TSAsExpression > TSObjectKeyword",
+		message:
+			"Don't cast to `object` to silence a prop mismatch. Pass Ark asChild props to the component built for them (Button's `triggerProps`, Tooltip.Anchor) or fix the type.",
+	},
+	{
+		selector: "JSXAttribute[name.name='unmountOnExit']",
+		message:
+			"Don't unmount on exit: it kills the close animation. Keep the part mounted and drive visibility from `data-state` in CSS (lazyMount is fine).",
+	},
+];
+
+// The design system's viewTransition.ts is the one caller (exempted in its
+// eslint config): it caps every wait, joins concurrent transitions and falls
+// back on browsers without the API.
+export const RESTRICTED_PROPERTIES = [
+	{
+		object: "document",
+		property: "startViewTransition",
+		message:
+			"Use viewTransition (or morph) from @j-os/design-system instead of calling the View Transitions API directly.",
+	},
+];
+
+// One plugin object: a package config that sets the rule's options must not
+// register the plugin again.
+const neverthrowPlugin = { rules: { "must-use-result": mustUseResult } };
 
 export default tseslint.config(
 	globalIgnores([
@@ -141,7 +225,11 @@ export default tseslint.config(
 			],
 			// The extensions fix turns a folder import (`./routing`) into
 			// `./routing.tsx` instead of `./routing/index.tsx`; this catches it.
-			"import-x/no-unresolved": ["error", { ignore: ["^virtual:"] }],
+			// Bun's built-in modules (bun:test) have types but no file.
+			"import-x/no-unresolved": [
+				"error",
+				{ ignore: ["^virtual:", "^bun:"] },
+			],
 			"import-x/order": [
 				"warn",
 				{
@@ -162,29 +250,10 @@ export default tseslint.config(
 			],
 			"no-restricted-syntax": [
 				"error",
-				{
-					selector:
-						"CallExpression[callee.property.name='toUpperCase']",
-					message:
-						"Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (eslint-disable-next-line no-restricted-syntax).",
-				},
-				{
-					selector:
-						"CallExpression[callee.property.name='toLowerCase']",
-					message:
-						"Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (eslint-disable-next-line no-restricted-syntax).",
-				},
-				...INLINE_STYLE_RESTRICTIONS,
-				{
-					selector: "TSAsExpression > TSObjectKeyword",
-					message:
-						"Don't cast to `object` to silence a prop mismatch. Pass Ark asChild props to the component built for them (Button's `triggerProps`, Tooltip.Anchor) or fix the type.",
-				},
-				{
-					selector: "JSXAttribute[name.name='unmountOnExit']",
-					message:
-						"Don't unmount on exit: it kills the close animation. Keep the part mounted and drive visibility from `data-state` in CSS (lazyMount is fine).",
-				},
+				...RESTRICTED_SYNTAX,
+				NO_TRY,
+				NO_THROW,
+				NO_PROMISE_REJECT,
 			],
 			"no-restricted-imports": [
 				"error",
@@ -198,17 +267,10 @@ export default tseslint.config(
 					],
 				},
 			],
-			// The design system's viewTransition.ts is the one caller (exempted in
-			// its eslint config): it caps every wait, joins concurrent transitions
-			// and falls back on browsers without the API.
 			"no-restricted-properties": [
 				"error",
-				{
-					object: "document",
-					property: "startViewTransition",
-					message:
-						"Use viewTransition (or morph) from @j-os/design-system instead of calling the View Transitions API directly.",
-				},
+				...RESTRICTED_PROPERTIES,
+				...UNSAFE_UNWRAP_RESTRICTIONS,
 			],
 			"no-implicit-coercion": ["warn", { allow: ["!!"] }],
 		},
@@ -429,6 +491,24 @@ export default tseslint.config(
 					},
 				},
 			],
+		},
+	},
+
+	{
+		// A dropped Result. A package that hands Results to its own consumers
+		// passes them as options (see rules/mustUseResult.js).
+		plugins: { neverthrow: neverthrowPlugin },
+		rules: { "neverthrow/must-use-result": "error" },
+	},
+	{
+		// Tests build Results for mocks and await code under test for its side
+		// effects; asserting on the outcome is their handling. Placed before the
+		// block below, which turns no-restricted-properties off for most tests.
+		files: TEST_FILES,
+		rules: {
+			"neverthrow/must-use-result": "off",
+			"no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX],
+			"no-restricted-properties": ["error", ...RESTRICTED_PROPERTIES],
 		},
 	},
 

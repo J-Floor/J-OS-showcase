@@ -1,5 +1,11 @@
-import { pollPairing, startPairing, type PairingStart } from "./api.ts";
+import {
+	pollPairing,
+	startPairing,
+	type PairingPoll,
+	type PairingStart,
+} from "./api.ts";
 import { appBase } from "./config.ts";
+import { orFallback } from "./orFallback.ts";
 import { renderQr } from "./qr.ts";
 import { storage } from "./storage.ts";
 
@@ -75,6 +81,19 @@ function later(state: State, ms: number, step: () => Promise<void>): void {
 export function runPairing(options: PairingOptions): Pairing {
 	const state = newState();
 
+	/** Acts on a poll answer; true when the pairing is over or restarted, false while it is pending. */
+	async function settle(result: PairingPoll): Promise<boolean> {
+		if (result.status === "paired") {
+			state.isStopped = true;
+			storage.setToken(result.token);
+			options.onPaired(result.token);
+			return true;
+		}
+		if (result.status === "pending") return false;
+		await begin();
+		return true;
+	}
+
 	async function poll(
 		started: PairingStart,
 		deadline: number
@@ -84,39 +103,30 @@ export function runPairing(options: PairingOptions): Pairing {
 			await begin();
 			return;
 		}
-		try {
-			const result = await pollPairing(started.pollSecret);
-			if (hasStopped(state)) return;
-			if (result.status === "paired") {
-				state.isStopped = true;
-				storage.setToken(result.token);
-				options.onPaired(result.token);
-				return;
-			}
-			if (result.status !== "pending") {
-				await begin();
-				return;
-			}
-		} catch {
-			// Network trouble or a rate limit: the next tick tries again.
-		}
+		const polled = await pollPairing(started.pollSecret);
+		if (hasStopped(state)) return;
+		// An error is network trouble or a rate limit: the next tick tries again.
+		// So is a throw from `onPaired` or from showing the next code.
+		if (
+			polled.isOk() &&
+			(await orFallback(() => settle(polled.value), false))
+		)
+			return;
 		later(state, POLL_MS, () => poll(started, deadline));
 	}
 
 	async function begin(): Promise<void> {
 		if (state.isStopped) return;
-		let started: PairingStart;
-		try {
-			started = await startPairing();
-		} catch {
+		const started = await startPairing();
+		if (started.isErr()) {
 			showMessage(options.root, "Connecting…");
 			later(state, START_RETRY_MS, begin);
 			return;
 		}
 		if (hasStopped(state)) return;
 		const deadline = Date.now() + PAIRING_TTL_MS;
-		showCode(options.root, started.code);
-		later(state, POLL_MS, () => poll(started, deadline));
+		showCode(options.root, started.value.code);
+		later(state, POLL_MS, () => poll(started.value, deadline));
 	}
 
 	void begin();

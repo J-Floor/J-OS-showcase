@@ -1,10 +1,10 @@
 // apps/web/convex/agreements/pdf.ts
+import { invariant } from "@j-os/result";
 import fontkit from "@pdf-lib/fontkit";
 import { err, ok, type Result } from "neverthrow";
 import { PDFDocument, rgb } from "pdf-lib";
 
 import type { AgreementsError } from "../lib/errors/agreements.ts";
-import { invariant } from "../lib/result.ts";
 
 import { FIELD_COORDS, type Variant } from "./coords.ts";
 import { MANROPE_REGULAR_BASE64 } from "./generated/fonts.ts";

@@ -1,6 +1,10 @@
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { err, ok, okAsync, type Result, type ResultAsync } from "neverthrow";
+
+import { attempt, guarded, settle } from "../result.ts";
+
 export type PublishOptions = {
   tree: string;
   remote: string;
@@ -22,70 +26,59 @@ const MIRROR_NAME = "J-OS mirror";
 const MIRROR_EMAIL = "mirror@thejfloor.com";
 const EMPTY_REPOSITORY = "empty repository";
 const DATE_LENGTH = 10;
+const HTTP_OK = 200;
 
-async function runGit(
+function runGit(
   args: string[],
   secret: string,
   step: string,
-): Promise<string> {
-  const proc = Bun.spawn(["git", ...args], {
-    stdout: "pipe",
-    stderr: "pipe",
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    const detail = stderr.split(secret).join("<remote>").trim();
-    throw new Error(`git ${step} failed (exit ${code}): ${detail}`);
-  }
-  return stdout;
+): ResultAsync<string, Error> {
+  return attempt(() => {
+    const child = Bun.spawn(["git", ...args], {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+    return Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+  })
+    .asyncAndThen((outputs) => settle(outputs))
+    .andThen(([stdout, stderr, code]) => {
+      if (code === 0) return ok(stdout);
+      const detail = stderr.split(secret).join("<remote>").trim();
+      return err(new Error(`git ${step} failed (exit ${code}): ${detail}`));
+    });
 }
 
-export async function publish(opts: PublishOptions): Promise<PublishResult> {
-  if (!(await opts.actionsDisabled())) {
-    throw new Error(
-      "Refusing to publish: Actions are not confirmed disabled on the showcase repository",
-    );
-  }
-  const run = (args: string[], step: string) =>
-    runGit(["-C", opts.workDir, ...args], opts.remote, step);
+/** Replaces everything in the clone but `.git` with the tree. */
+function replaceContents(
+  tree: string,
+  workDirectory: string,
+): Result<void, Error> {
+  return attempt(() => {
+    for (const entry of readdirSync(workDirectory)) {
+      if (entry === ".git") continue;
+      rmSync(join(workDirectory, entry), { recursive: true, force: true });
+    }
+    for (const entry of readdirSync(tree)) {
+      cpSync(join(tree, entry), join(workDirectory, entry), {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+    }
+  });
+}
 
-  await runGit(
-    ["clone", "--quiet", opts.remote, opts.workDir],
-    opts.remote,
-    "clone",
-  );
-
-  for (const entry of readdirSync(opts.workDir)) {
-    if (entry === ".git") continue;
-    rmSync(join(opts.workDir, entry), { recursive: true, force: true });
-  }
-  for (const entry of readdirSync(opts.tree)) {
-    cpSync(join(opts.tree, entry), join(opts.workDir, entry), {
-      recursive: true,
-      verbatimSymlinks: true,
-    });
-  }
-
-  await run(["add", "-A"], "add");
-  const countFiles = async () =>
-    (await run(["ls-files"], "ls-files")).split("\n").filter(Boolean).length;
-  const status = await run(["status", "--porcelain"], "status");
-  if (status.trim() === "") {
-    return {
-      pushed: false,
-      changed: false,
-      files: await countFiles(),
-      diffStat: "",
-    };
-  }
-
-  const date = opts.now.toISOString().slice(0, DATE_LENGTH);
-  await run(
+function commitAndPush(
+  options: PublishOptions,
+  git: (args: string[], step: string) => ResultAsync<string, Error>,
+  countFiles: () => ResultAsync<number, Error>,
+): ResultAsync<PublishResult, Error> {
+  const date = options.now.toISOString().slice(0, DATE_LENGTH);
+  return git(
     [
       "-c",
       `user.name=${MIRROR_NAME}`,
@@ -100,44 +93,99 @@ export async function publish(opts: PublishOptions): Promise<PublishResult> {
       `Sync from main, ${date}`,
     ],
     "commit",
-  );
-
-  const commitCount = Number(
-    (await run(["rev-list", "--count", "HEAD"], "rev-list")).trim(),
-  );
-  const diffStat =
-    commitCount > 1
-      ? (await run(["diff", "--stat", "HEAD~1"], "diff")).trim()
-      : EMPTY_REPOSITORY;
-  const files = await countFiles();
-
-  if (opts.dryRun) return { pushed: false, changed: true, files, diffStat };
-
-  await run(["push", "--quiet", "origin", "HEAD:main"], "push");
-  return { pushed: true, changed: true, files, diffStat };
+  )
+    .andThen(() => git(["rev-list", "--count", "HEAD"], "rev-list"))
+    .andThen((count) =>
+      Number(count.trim()) > 1
+        ? git(["diff", "--stat", "HEAD~1"], "diff").map((stat) => stat.trim())
+        : okAsync(EMPTY_REPOSITORY),
+    )
+    .andThen((diffStat) => countFiles().map((files) => ({ files, diffStat })))
+    .andThen(({ files, diffStat }) =>
+      options.dryRun
+        ? okAsync({ pushed: false, changed: true, files, diffStat })
+        : git(["push", "--quiet", "origin", "HEAD:main"], "push").map(() => ({
+            pushed: true,
+            changed: true,
+            files,
+            diffStat,
+          })),
+    );
 }
 
+export function publish(
+  options: PublishOptions,
+): ResultAsync<PublishResult, Error> {
+  function git(args: string[], step: string) {
+    return runGit(["-C", options.workDir, ...args], options.remote, step);
+  }
+  function countFiles() {
+    return git(["ls-files"], "ls-files").map(
+      (listing) => listing.split("\n").filter(Boolean).length,
+    );
+  }
+  return guarded(() =>
+    options.actionsDisabled().then((disabled) => ok(disabled)),
+  )
+    .andThen((disabled) =>
+      disabled
+        ? ok(undefined)
+        : err(
+            new Error(
+              "Refusing to publish: Actions are not confirmed disabled on the showcase repository",
+            ),
+          ),
+    )
+    .andThen(() =>
+      runGit(
+        ["clone", "--quiet", options.remote, options.workDir],
+        options.remote,
+        "clone",
+      ),
+    )
+    .andThen(() => replaceContents(options.tree, options.workDir))
+    .andThen(() => git(["add", "-A"], "add"))
+    .andThen(() => git(["status", "--porcelain"], "status"))
+    .andThen((status) =>
+      status.trim() === ""
+        ? countFiles().map((files) => ({
+            pushed: false,
+            changed: false,
+            files,
+            diffStat: "",
+          }))
+        : commitAndPush(options, git, countFiles),
+    );
+}
+
+/** Whether Actions are confirmed off on `repository`; any failure counts as on. */
 export function actionsDisabled(
-  repo: string,
+  repository: string,
   token: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImplementation: typeof fetch = fetch,
 ): () => Promise<boolean> {
-  return async () => {
-    try {
-      const res = await fetchImpl(
-        `${GITHUB_REPOS_URL}/${repo}/actions/permissions`,
+  return () =>
+    guarded(() =>
+      fetchImplementation(
+        `${GITHUB_REPOS_URL}/${repository}/actions/permissions`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
             Accept: "application/vnd.github+json",
           },
         },
-      );
-      if (res.status !== 200) return false;
-      const body = (await res.json()) as { enabled?: unknown };
-      return body.enabled === false;
-    } catch {
-      return false;
-    }
-  };
+      ).then((response) => ok(response)),
+    )
+      .andThen((response) =>
+        response.status === HTTP_OK
+          ? settle(response.json()).map(
+              (body) =>
+                typeof body === "object" &&
+                body !== null &&
+                "enabled" in body &&
+                body.enabled === false,
+            )
+          : okAsync(false),
+      )
+      .unwrapOr(false);
 }

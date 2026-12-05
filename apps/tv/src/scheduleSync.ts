@@ -1,3 +1,6 @@
+import { ignore } from "@j-os/result";
+import { Result } from "neverthrow";
+
 import { fetchSchedule } from "./api.ts";
 import { createBackoff } from "./backoff.ts";
 import { parseSchedule, type Schedule } from "./schedule.ts";
@@ -31,11 +34,15 @@ export function createScheduleSync(options: {
 
 	/** The callback is the caller's: a throw from it must not break the sync. */
 	function report(schedule: Schedule | undefined): void {
-		try {
-			options.onSchedule(schedule);
-		} catch {
-			// Ignored: the schedule is stored; the next change is reported again.
-		}
+		// Ignored on failure: the schedule is stored; the next change is reported again.
+		ignore(
+			Result.fromThrowable(
+				() => {
+					options.onSchedule(schedule);
+				},
+				(): null => null
+			)()
+		);
 	}
 
 	const stored = storage.getSchedule();
@@ -54,26 +61,25 @@ export function createScheduleSync(options: {
 		token: string,
 		stop: AbortSignal
 	): Promise<boolean> {
-		try {
-			const result = await fetchSchedule(token, stop);
-			if (result === "unauthorized") return false;
+		const fetched = await fetchSchedule(token, stop);
+		if (fetched.isErr()) {
+			if (fetched.error.kind === "unauthorized") return false;
 			if (stop.aborted) return true;
-			if (result === "missing") {
-				clear(version);
-				return true;
-			}
-			const schedule = parseSchedule(result.xml);
-			if (schedule === undefined) {
-				backoff.recordFailure(version);
-				return true;
-			}
-			storage.setSchedule(result.xml);
-			report(schedule);
-			applied = result.version ?? version;
-			backoff.clear();
-		} catch {
-			if (!stop.aborted) backoff.recordFailure(version);
+			if (fetched.error.kind === "missing") clear(version);
+			else backoff.recordFailure(version);
+			return true;
 		}
+		if (stop.aborted) return true;
+		const result = fetched.value;
+		const schedule = parseSchedule(result.xml);
+		if (schedule === undefined) {
+			backoff.recordFailure(version);
+			return true;
+		}
+		storage.setSchedule(result.xml);
+		report(schedule);
+		applied = result.version ?? version;
+		backoff.clear();
 		return true;
 	}
 

@@ -1,3 +1,4 @@
+import { parseUrl } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -38,13 +39,9 @@ function checkSubscription(args: {
 		auth.length > MAX_AUTH_LENGTH
 	)
 		return err({ type: "InvalidPushEndpoint" });
-	let url: URL;
-	try {
-		url = new URL(endpoint);
-	} catch {
-		return err({ type: "InvalidPushEndpoint" });
-	}
-	return url.protocol === "https:" && isAllowedHost(url.hostname)
+	const url = parseUrl(endpoint);
+	if (url.isErr()) return err({ type: "InvalidPushEndpoint" });
+	return url.value.protocol === "https:" && isAllowedHost(url.value.hostname)
 		? ok()
 		: err({ type: "InvalidPushEndpoint" });
 }

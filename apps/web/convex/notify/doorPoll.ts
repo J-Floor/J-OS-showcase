@@ -52,13 +52,17 @@ export const poll = internalAction({
 			.filter((lock) => !lock.online)
 			// eslint-disable-next-line id-length -- conventional comparator parameter names
 			.sort((a, b) => a.lockId.localeCompare(b.lockId));
-		await alertOnChange(context, {
-			key: DOOR_ONLINE_ALERT_KEY,
-			fingerprint: offline.map((lock) => lock.lockId).join(","),
-			kind: "doorAlert",
-			payloadFor: (decision) =>
-				decision === "resolved" ? BACK_ONLINE : offlineAlert(offline),
-		});
+		unwrap(
+			await alertOnChange(context, {
+				key: DOOR_ONLINE_ALERT_KEY,
+				fingerprint: offline.map((lock) => lock.lockId).join(","),
+				kind: "doorAlert",
+				payloadFor: (decision) =>
+					decision === "resolved"
+						? BACK_ONLINE
+						: offlineAlert(offline),
+			})
+		);
 		return null;
 	},
 });

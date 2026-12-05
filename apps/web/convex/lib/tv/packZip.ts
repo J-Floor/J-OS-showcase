@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import {
 	Inflate,
 	unzipSync,
@@ -7,8 +8,6 @@ import {
 	type Zippable,
 } from "fflate";
 import { err, fromThrowable, ok, type Result } from "neverthrow";
-
-import { invariant } from "../result.ts";
 
 import { isEventSlide, missingFromPack } from "./configEdits.ts";
 import { describeProblem, parseConfigXml, type TvConfig } from "./configXml.ts";
@@ -129,19 +128,20 @@ function inflateExactly(
 		if (filled + chunk.length <= size) out.set(chunk, filled);
 		filled += chunk.length;
 	});
-	try {
-		for (
-			let at = 0;
-			at < data.length && filled <= size;
-			at += INFLATE_CHUNK
-		) {
-			const next = at + INFLATE_CHUNK;
-			inflater.push(data.subarray(at, next), next >= data.length);
-		}
-	} catch {
-		return undefined;
-	}
-	return filled === size ? out : undefined;
+	const pushed = fromThrowable(
+		() => {
+			for (
+				let at = 0;
+				at < data.length && filled <= size;
+				at += INFLATE_CHUNK
+			) {
+				const next = at + INFLATE_CHUNK;
+				inflater.push(data.subarray(at, next), next >= data.length);
+			}
+		},
+		() => "BadStream"
+	)();
+	return pushed.isOk() && filled === size ? out : undefined;
 }
 
 function entryBytes(

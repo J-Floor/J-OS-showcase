@@ -1,24 +1,52 @@
-import baseConfig, { INLINE_STYLE_RESTRICTIONS } from "@j-os/config-eslint";
+import { existsSync } from "node:fs";
+
+import baseConfig, {
+	INLINE_STYLE_RESTRICTIONS,
+	TEST_FILES,
+} from "@j-os/config-eslint";
 import boundaries from "eslint-plugin-boundaries";
 import solid from "eslint-plugin-solid";
 
 import { ambientInDts } from "./eslint/ambientInDts.js";
-import { HANDLE_RESULT, mustUseResult } from "./eslint/mustUseResult.js";
 import { noCollectInMutation } from "./eslint/noCollectInMutation.js";
 
-const neverthrowRules = { rules: { "must-use-result": mustUseResult } };
 const convexRules = {
 	rules: { "no-collect-in-mutation": noCollectInMutation },
 };
 const typeRules = { rules: { "ambient-in-dts": ambientInDts } };
 
-const UNSAFE_UNWRAP_MESSAGE = `Handle the Result instead. ${HANDLE_RESULT}`;
-
-const NO_THROW = {
-	selector: "ThrowStatement",
-	message:
-		"Don't throw. Return err(...) for a failure a user can cause, or invariant(...) for a bug (convex/lib/result.ts).",
+// The functions that really consume a Result handed to them, by file, and
+// the one file whose Promise resolver may take a Result (neverthrow/
+// must-use-result's options).
+// unwrap: the handler-edge unwrap (throws the Err).
+// unwrapLogged: logs a refusal's internal detail, then unwraps.
+// trackResult: shows the Err in the area of the action and hands the Result
+// back; called bare or as a method (saveError.trackResult(...)). Its own
+// returned Result may be dropped: the Err is already shown.
+// settleRosterAction: shows the Err in the roster tab's error area.
+// withTimeout's race resolves its Promise with the work's Result.
+const RESULT_CONSUMERS = {
+	consumers: {
+		"convex/lib/result.ts": ["unwrap", "unwrapLogged"],
+		"src/shared/createActionError.ts": ["trackResult"],
+		"src/modules/community/actions/RosterActionError.tsx": [
+			"settleRosterAction",
+		],
+	},
+	resolverFile: "src/lib/withTimeout.ts",
 };
+// A moved or renamed consumer would silently turn its uses into reported
+// drops, so a path that no longer exists stops the config from loading.
+const missingConsumer = [
+	...Object.keys(RESULT_CONSUMERS.consumers),
+	RESULT_CONSUMERS.resolverFile,
+].find((file) => !existsSync(new URL(file, import.meta.url)));
+if (missingConsumer) {
+	// eslint-disable-next-line no-restricted-syntax -- config load has no caller to hand a Result to; failing loudly is the point
+	throw new Error(
+		`Result consumer ${missingConsumer} is gone: update RESULT_CONSUMERS.`
+	);
+}
 
 const NO_MORPH_ATTRIBUTE = {
 	selector: "JSXAttribute[name.name=/^data-morph-/]",
@@ -34,10 +62,6 @@ const baseRestrictedSyntax = baseConfig
 const baseRestrictedImports = baseConfig
 	.map((entry) => entry.rules?.["no-restricted-imports"])
 	.find(Boolean)[1];
-const baseRestrictedProperties = baseConfig
-	.map((entry) => entry.rules?.["no-restricted-properties"])
-	.find(Boolean)
-	.slice(1);
 
 // Import layers for apps/web. src/AGENTS.md ("Layers") explains them.
 const BOUNDARY_ELEMENTS = [
@@ -179,7 +203,7 @@ export default [
 	{
 		languageOptions: {
 			parserOptions: {
-				projectService: { allowDefaultProject: ["eslint/*.js"] },
+				projectService: { allowDefaultProject: ["eslint/*.js", "scripts/*.mjs"] },
 				tsconfigRootDir: import.meta.dirname,
 			},
 		},
@@ -223,23 +247,14 @@ export default [
 			"emails/**/*.{ts,tsx}",
 			"agreements/**/*.ts",
 		],
-		plugins: { neverthrow: neverthrowRules },
+		// Tests keep the base config's exemptions.
+		ignores: TEST_FILES,
 		rules: {
-			"neverthrow/must-use-result": "error",
+			"neverthrow/must-use-result": ["error", RESULT_CONSUMERS],
 			"no-restricted-syntax": [
 				"error",
 				...baseRestrictedSyntax,
-				NO_THROW,
 				NO_MORPH_ATTRIBUTE,
-			],
-			"no-restricted-properties": [
-				"error",
-				...baseRestrictedProperties,
-				{ property: "_unsafeUnwrap", message: UNSAFE_UNWRAP_MESSAGE },
-				{
-					property: "_unsafeUnwrapErr",
-					message: UNSAFE_UNWRAP_MESSAGE,
-				},
 			],
 		},
 	},
@@ -298,24 +313,14 @@ export default [
 	{
 		// Email clients read no stylesheet: jsx-email templates style inline.
 		files: ["emails/**/*.{ts,tsx}"],
+		ignores: TEST_FILES,
 		rules: {
 			"no-restricted-syntax": [
 				"error",
 				...baseRestrictedSyntax.filter(
 					(entry) => !INLINE_STYLE_RESTRICTIONS.includes(entry)
 				),
-				NO_THROW,
 			],
-		},
-	},
-	{
-		files: ["convex/lib/result.ts", "**/*.test.{ts,tsx}", "test-stubs/**"],
-		// Tests build Results for mocks and await code under test for its side
-		// effects; asserting on the outcome is their handling.
-		rules: {
-			"neverthrow/must-use-result": "off",
-			"no-restricted-syntax": ["error", ...baseRestrictedSyntax],
-			"no-restricted-properties": "off",
 		},
 	},
 ];

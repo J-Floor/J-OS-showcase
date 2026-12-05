@@ -3,6 +3,7 @@ import { ErrorBoundary } from "@j-os/design-system";
 import type { Demo } from "../../../demo/types.ts";
 
 function boom(): never {
+	// eslint-disable-next-line no-restricted-syntax -- the demo's point: the boundary needs a render error to catch
 	throw new Error("Demo error: the component exploded.");
 }
 

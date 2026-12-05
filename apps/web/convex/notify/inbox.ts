@@ -1,3 +1,4 @@
+import { parseUrl } from "@j-os/result";
 import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v } from "convex/values";
 
@@ -50,12 +51,9 @@ function toInboxRow(row: Doc<"notifications">): InboxRow {
  * directly. A URL that does not parse lands on `/`.
  */
 export function appPath(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-	} catch {
-		return "/";
-	}
+	return parseUrl(url)
+		.map((parsed) => `${parsed.pathname}${parsed.search}${parsed.hash}`)
+		.unwrapOr("/");
 }
 
 const historyRow = v.object({

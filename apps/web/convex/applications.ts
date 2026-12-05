@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -38,7 +39,7 @@ import {
 import type { ReapplyDecision } from "./lib/reapply.ts";
 import { reapplyDecision } from "./lib/reapply.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 import { parseSafeLinks } from "./lib/safeUrl.ts";
 import {
 	EMAIL_MAX,

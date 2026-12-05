@@ -24,6 +24,7 @@ import {
 	occupancyEnabled,
 	occupancyProvider,
 } from "./lib/occupancyProviderEnv.ts";
+import { unwrap } from "./lib/result.ts";
 import {
 	SITE_TIMEZONE,
 	formatZoned,
@@ -299,23 +300,25 @@ async function checkSilence(
 		internal.occupancy.recordSilence,
 		{ maxSilenceMs: provider.maxSilenceMs }
 	);
-	await alertOnChange(context, {
-		key: OCCUPANCY_ONLINE_ALERT_KEY,
-		fingerprint: isOffline ? "offline" : "",
-		kind: "occupancyAlert",
-		payloadFor: (decision) =>
-			decision === "resolved"
-				? {
-						title: "Occupancy counter back online",
-						body: "Reports are coming in again. Nothing to do.",
-						tag: OCCUPANCY_ONLINE_ALERT_KEY,
-					}
-				: {
-						title: "Occupancy counter offline",
-						body: `${lastSeen(reportedAt, Date.now())} Attendance hours are paused until it reports again. Check its power and Wi-Fi.`,
-						tag: OCCUPANCY_ONLINE_ALERT_KEY,
-					},
-	});
+	unwrap(
+		await alertOnChange(context, {
+			key: OCCUPANCY_ONLINE_ALERT_KEY,
+			fingerprint: isOffline ? "offline" : "",
+			kind: "occupancyAlert",
+			payloadFor: (decision) =>
+				decision === "resolved"
+					? {
+							title: "Occupancy counter back online",
+							body: "Reports are coming in again. Nothing to do.",
+							tag: OCCUPANCY_ONLINE_ALERT_KEY,
+						}
+					: {
+							title: "Occupancy counter offline",
+							body: `${lastSeen(reportedAt, Date.now())} Attendance hours are paused until it reports again. Check its power and Wi-Fi.`,
+							tag: OCCUPANCY_ONLINE_ALERT_KEY,
+						},
+		})
+	);
 }
 
 /**

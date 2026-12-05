@@ -49,6 +49,7 @@ export const ALLOWED_URLS: readonly string[] = [
   "https://chat.whatsapp.com/EXAMPLEINVITE",
 ];
 
+/* eslint-disable sonarjs/no-hardcoded-ip -- reserved ranges the gate lets through, never hosts to reach */
 export const ALLOWED_IPV4: readonly string[] = [
   "192.0.2.0/24",
   "198.51.100.0/24",
@@ -58,6 +59,7 @@ export const ALLOWED_IPV4: readonly string[] = [
   "172.16.0.0/12",
   "192.168.0.0/16",
 ];
+/* eslint-enable sonarjs/no-hardcoded-ip -- end of the reserved ranges */
 
 export const ALLOWED_IPV6: readonly string[] = ["2001:db8::/32"];
 

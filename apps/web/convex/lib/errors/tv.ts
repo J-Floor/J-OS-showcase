@@ -29,7 +29,9 @@ export type TvError =
 	| { type: "TvConfigStale" }
 	| { type: "TvConfigNotMigrated" }
 	| { type: "TvLegacyEditsClosed" }
-	| { type: "TvEventSlideLocked" };
+	| { type: "TvEventSlideLocked" }
+	| { type: "TvImportFailed" }
+	| { type: "TvEventSlideRenderFailed" };
 
 export const tvMessages: Record<TvError["type"], string> = {
 	TvSlideNotFound: "That slide no longer exists.",
@@ -54,4 +56,6 @@ export const tvMessages: Record<TvError["type"], string> = {
 		"Slides are now edited through the TV config. Reload the page.",
 	TvEventSlideLocked:
 		"This slide comes from an event. Change it in the event.",
+	TvImportFailed: "Could not use that pack. Try again.",
+	TvEventSlideRenderFailed: "The event slide could not be rendered.",
 };

@@ -19,14 +19,14 @@ export const solidTestInline = [
 	/[\\/]node_modules[\\/](solid-js|@solidjs[\\/]|@solid-primitives[\\/]|@tanstack[\\/]solid-|@ark-ui[\\/]solid)/,
 ];
 
-const codeHealthRuns = process.env.CODE_HEALTH === "1";
+const isCodeHealthRun = process.env.CODE_HEALTH === "1";
 
 /**
  * Test reporters for the sharded PR run that feeds the Code health job. Use
  * it as `test.reporters`. It is unset outside that run (`CODE_HEALTH=1`), so
  * Vitest keeps its own default reporters.
  */
-export const codeHealthReporters = codeHealthRuns
+export const codeHealthReporters = isCodeHealthRun
 	? [
 			"default",
 			...(process.env.GITHUB_ACTIONS === "true"
@@ -40,12 +40,13 @@ export const codeHealthReporters = codeHealthRuns
  * The `test.coverage` block for a package. A Code health shard turns coverage
  * on without a reporter and only writes blobs; the Code health job merges them
  * into the report. Any other run writes lcov. Test files are always excluded.
+ * @param {{ include: string[], exclude?: string[] }} options
  */
 export function codeHealthCoverage({ include, exclude = [] }) {
 	return {
 		provider: "v8",
-		enabled: codeHealthRuns,
-		reporter: codeHealthRuns ? [] : ["lcov"],
+		enabled: isCodeHealthRun,
+		reporter: isCodeHealthRun ? [] : ["lcov"],
 		reportOnFailure: true,
 		include,
 		exclude: ["**/*.test.*", ...exclude],

@@ -4,6 +4,7 @@ import {
 	type GenericCtx,
 } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
+import { invariant } from "@j-os/result";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 
@@ -17,7 +18,6 @@ import { emailUrls } from "./emails/urls.ts";
 import { authUserById, linkLogin } from "./lib/authRecords.ts";
 import { sendEmail } from "./lib/email.ts";
 import { magicLinkDecision } from "./lib/rateLimit.ts";
-import { invariant } from "./lib/result.ts";
 
 const siteUrl = process.env.SITE_URL!;
 

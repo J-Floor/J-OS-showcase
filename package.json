@@ -71,6 +71,8 @@
 		"build": "turbo build",
 		"lint": "turbo lint",
 		"lint:logic": "turbo lint:logic",
+		"lint:scripts": "eslint \"scripts/**/*.ts\" --cache --cache-location .eslintcache-scripts --max-warnings 0",
+		"typecheck:scripts": "tsc --noEmit -p scripts",
 		"lint:style": "turbo lint:style",
 		"typecheck": "turbo typecheck",
 		"test": "turbo test && bun test scripts",
@@ -81,10 +83,16 @@
 		"demo": "bun run --filter @j-os/design-system demo"
 	},
 	"devDependencies": {
+		"@j-os/config-eslint": "workspace:*",
+		"@j-os/result": "workspace:*",
+		"@types/bun": "1.4.2",
+		"eslint": "catalog:",
 		"fallow": "catalog:",
+		"neverthrow": "catalog:",
 		"oxfmt": "catalog:",
 		"turbo": "^2.11.11",
-		"typescript": "catalog:"
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:"
 	},
 	"overrides": {
 		"convex": "catalog:",

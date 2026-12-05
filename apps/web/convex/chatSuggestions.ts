@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -6,7 +7,7 @@ import { requireRole } from "./lib/authGuard.ts";
 import { suggestionStatus } from "./lib/chat/suggestion.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { mutation, query } from "./lib/functions.ts";
-import { getOrRefuse, invariant, refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "./lib/validate.ts";
 import { currentActorId } from "./lifecycle.ts";

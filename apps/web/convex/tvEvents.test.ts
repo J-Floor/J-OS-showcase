@@ -429,6 +429,27 @@ describe("commitEventSlide against a changed event", () => {
 		expect(after.owned).toEqual([]);
 		expect(after.blobCount).toBe(before.blobCount);
 	});
+
+	it("deletes what it stored and refuses when the render throws", async () => {
+		const backend = makeBackend();
+		await seedConfig(backend);
+		const eventId = await seedEvent(backend);
+		const before = await readState(backend, eventId);
+		betweenPlanAndCommit.run = () => {
+			throw new Error("storage down");
+		};
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		await expect(render(backend, eventId)).rejects.toThrow(
+			/TvEventSlideRenderFailed/
+		);
+		expect(logged).toHaveBeenCalledWith(
+			`tvEvents: render of event ${eventId} failed: Error: storage down`
+		);
+		logged.mockRestore();
+		const after = await readState(backend, eventId);
+		expect(after.version).toBe(before.version);
+		expect(after.blobCount).toBe(before.blobCount);
+	});
 });
 
 describe("syncEventSlide", () => {

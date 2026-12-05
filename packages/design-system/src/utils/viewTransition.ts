@@ -13,7 +13,7 @@
  * Without the API, or under reduced motion, the update runs synchronously and
  * nothing animates.
  */
-import { Result } from "neverthrow";
+import { Result, ResultAsync } from "neverthrow";
 
 export const SETTLE_CAP_MS = 50;
 
@@ -252,30 +252,31 @@ function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Waits for `promise`, at most `ms`; the timer never outlives the wait. */
+/** Waits for `promise`, at most `ms`; the timer never outlives the wait. A
+ *  rejection (runQueued's promise never rejects) is surfaced, not thrown. */
 async function waitAtMost(
 	promise: Promise<unknown>,
 	ms: number
 ): Promise<void> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	try {
-		await Promise.race([
+	const waited = await ResultAsync.fromPromise(
+		Promise.race([
 			promise,
 			new Promise((resolve) => {
 				timer = setTimeout(resolve, ms);
 			}),
-		]);
-	} finally {
-		clearTimeout(timer);
-	}
+		]),
+		(error) => error
+	);
+	clearTimeout(timer);
+	if (waited.isErr()) surfaceError(waited.error);
 }
 
 /** An update's own error (or a morph cleanup's) must not vanish into the
- *  transition: it is thrown on its own, where the console reports it. */
+ *  transition: it is reported on its own, as an uncaught error, so the
+ *  console and `window.onerror` see it. */
 export function surfaceError(error: unknown): void {
-	queueMicrotask(() => {
-		throw error;
-	});
+	reportError(error);
 }
 
 function writeKinds(session: Session): void {
@@ -488,11 +489,12 @@ export function viewTransition(
 		session.settle();
 	}
 	const started = startTransition(async () => {
-		try {
-			await drain(session);
-		} finally {
-			if (updating === session) updating = undefined;
-		}
+		const drained = await ResultAsync.fromPromise(
+			drain(session),
+			(error) => error
+		);
+		if (updating === session) updating = undefined;
+		if (drained.isErr()) surfaceError(drained.error);
 	});
 	if (started.isErr()) {
 		// E.g. a hidden document: no animation, but the update still runs.

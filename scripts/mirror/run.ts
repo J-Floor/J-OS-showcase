@@ -1,6 +1,17 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+import {
+  err,
+  errAsync,
+  ok,
+  okAsync,
+  type Result,
+  type ResultAsync,
+} from "neverthrow";
+
+import { attempt, withTemporaryDirectory } from "../result.ts";
+
 import { type Finding, gate, parseDenylist, runGitleaks } from "./gate.ts";
 import { actionsDisabled, publish } from "./publish.ts";
 import { snapshot } from "./snapshot.ts";
@@ -9,7 +20,9 @@ const DEFAULT_REF = "origin/main";
 const SHOWCASE_REPOSITORY = "J-Floor/J-OS-showcase";
 const REDACTED_PATH = "<path redacted>";
 
-type RunDeps = { gitleaks?: (dir: string) => Promise<Finding[]> };
+type RunDeps = {
+  gitleaks?: (directory: string) => ResultAsync<Finding[], Error>;
+};
 
 type Args = {
   dryRun: boolean;
@@ -18,105 +31,149 @@ type Args = {
   repoDir: string;
 };
 
-function valueOf(argv: string[], index: number, flag: string): string {
+function valueOf(
+  argv: string[],
+  index: number,
+  flag: string,
+): Result<string, Error> {
   const value = argv[index] ?? "";
-  if (value === "") throw new Error(`${flag} needs a value`);
-  return value;
+  return value === "" ? err(new Error(`${flag} needs a value`)) : ok(value);
 }
 
-function parseArgs(argv: string[]): Args {
+function parseArgs(argv: string[]): Result<Args, Error> {
   const args: Args = {
     dryRun: false,
     ref: DEFAULT_REF,
     denylistFile: undefined,
     repoDir: process.cwd(),
   };
-  for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
-    if (flag === "--dry-run") args.dryRun = true;
-    else if (flag === "--ref") args.ref = valueOf(argv, ++i, flag);
-    else if (flag === "--denylist-file") {
-      args.denylistFile = valueOf(argv, ++i, flag);
-    } else if (flag === "--repo") args.repoDir = valueOf(argv, ++i, flag);
-    else throw new Error(`Unknown argument: ${flag}`);
+  for (let index = 0; index < argv.length; index++) {
+    const flag = argv[index];
+    if (flag === "--dry-run") {
+      args.dryRun = true;
+      continue;
+    }
+    if (flag !== "--ref" && flag !== "--denylist-file" && flag !== "--repo") {
+      return err(new Error(`Unknown argument: ${flag}`));
+    }
+    index += 1;
+    const value = valueOf(argv, index, flag);
+    if (value.isErr()) return err(value.error);
+    if (flag === "--ref") args.ref = value.value;
+    else if (flag === "--denylist-file") args.denylistFile = value.value;
+    else args.repoDir = value.value;
   }
-  return args;
+  return ok(args);
 }
 
 function report(findings: Finding[]): void {
   const deniedPaths = new Set(
     findings
-      .filter((f) => f.layer === "denylist" && f.line === 0)
-      .map((f) => f.file),
+      .filter((finding) => finding.layer === "denylist" && finding.line === 0)
+      .map((finding) => finding.file),
   );
-  for (const f of findings) {
-    if (f.layer === "self-test") {
-      console.log(`Self-test missed: ${f.file}`);
+  for (const finding of findings) {
+    if (finding.layer === "self-test") {
+      console.log(`Self-test missed: ${finding.file}`);
       continue;
     }
-    const file = deniedPaths.has(f.file) ? REDACTED_PATH : f.file;
-    console.log(`${f.layer} ${file}:${f.line}`);
+    const file = deniedPaths.has(finding.file) ? REDACTED_PATH : finding.file;
+    console.log(`${finding.layer} ${file}:${finding.line}`);
   }
   console.log(`Gate failed with ${findings.length} finding(s).`);
 }
 
+function readDenylist(
+  args: Args,
+  environment: Record<string, string | undefined>,
+): Result<Set<string>, Error> {
+  const file = args.denylistFile;
+  const raw: Result<string | undefined, Error> =
+    file === undefined
+      ? ok(environment.MIRROR_DENYLIST)
+      : attempt(() => readFileSync(file, "utf8"));
+  return raw.andThen((text) => parseDenylist(text));
+}
+
+function printPublished(result: {
+  files: number;
+  changed: boolean;
+  diffStat: string;
+  pushed: boolean;
+}): number {
+  console.log(`Files: ${result.files}`);
+  console.log(`Changed: ${String(result.changed)}`);
+  console.log(`Diff stat: ${result.diffStat || "none"}`);
+  console.log(`Pushed: ${String(result.pushed)}`);
+  return 0;
+}
+
+/** The whole run in `work`: the exit code, or the error that stopped it. */
+function mirror(
+  argv: string[],
+  environment: Record<string, string | undefined>,
+  dependencies: RunDeps,
+  work: string,
+): ResultAsync<number, Error> {
+  const token = environment.MIRROR_TOKEN ?? "";
+  const tree = join(work, "tree");
+  return parseArgs(argv)
+    .andThen((args) =>
+      readDenylist(args, environment).map((denylist) => ({ args, denylist })),
+    )
+    .asyncAndThen(({ args, denylist }) =>
+      snapshot({ repoDir: args.repoDir, ref: args.ref, outDir: tree })
+        .andThen(({ removed }) =>
+          gate(tree, {
+            denylist,
+            gitleaks: dependencies.gitleaks ?? runGitleaks(),
+          }).map((findings) => ({ findings, removed })),
+        )
+        .andThen(({ findings, removed }): ResultAsync<number, Error> => {
+          if (findings.length > 0) {
+            report(findings);
+            return okAsync(1);
+          }
+          console.log(`Removed paths: ${removed.join(", ") || "none"}`);
+          console.log("Gate: clean");
+          if (token === "") {
+            if (!args.dryRun)
+              return errAsync(new Error("MIRROR_TOKEN is empty."));
+            console.log("Dry run without MIRROR_TOKEN: publish skipped.");
+            return okAsync(0);
+          }
+          return publish({
+            tree,
+            remote: `https://x-access-token:${token}@github.com/${SHOWCASE_REPOSITORY}.git`,
+            workDir: join(work, "publish"),
+            dryRun: args.dryRun,
+            now: new Date(),
+            actionsDisabled: actionsDisabled(SHOWCASE_REPOSITORY, token),
+          }).map((result) => printPublished(result));
+        }),
+    );
+}
+
 export async function main(
   argv: string[],
-  env: Record<string, string | undefined>,
-  deps: RunDeps = {},
+  environment: Record<string, string | undefined>,
+  dependencies: RunDeps = {},
 ): Promise<number> {
-  const token = env.MIRROR_TOKEN ?? "";
-  const work = mkdtempSync(join(tmpdir(), "mirror-run-"));
-  try {
-    const args = parseArgs(argv);
-    const denylist = parseDenylist(
-      args.denylistFile
-        ? readFileSync(args.denylistFile, "utf8")
-        : env.MIRROR_DENYLIST,
-    );
-    const tree = join(work, "tree");
-    const { removed } = await snapshot({
-      repoDir: args.repoDir,
-      ref: args.ref,
-      outDir: tree,
-    });
-    const findings = await gate(tree, {
-      denylist,
-      gitleaks: deps.gitleaks ?? runGitleaks(),
-    });
-    if (findings.length > 0) {
-      report(findings);
+  const token = environment.MIRROR_TOKEN ?? "";
+  const outcome = await withTemporaryDirectory("mirror-run-", (work) =>
+    mirror(argv, environment, dependencies, work),
+  );
+  return outcome.match(
+    (code) => code,
+    (error) => {
+      console.error(
+        token === ""
+          ? error.message
+          : error.message.split(token).join("<token>"),
+      );
       return 1;
-    }
-    console.log(`Removed paths: ${removed.join(", ") || "none"}`);
-    console.log("Gate: clean");
-    if (token === "") {
-      if (!args.dryRun) throw new Error("MIRROR_TOKEN is empty.");
-      console.log("Dry run without MIRROR_TOKEN: publish skipped.");
-      return 0;
-    }
-    const result = await publish({
-      tree,
-      remote: `https://x-access-token:${token}@github.com/${SHOWCASE_REPOSITORY}.git`,
-      workDir: join(work, "publish"),
-      dryRun: args.dryRun,
-      now: new Date(),
-      actionsDisabled: actionsDisabled(SHOWCASE_REPOSITORY, token),
-    });
-    console.log(`Files: ${result.files}`);
-    console.log(`Changed: ${result.changed}`);
-    console.log(`Diff stat: ${result.diffStat || "none"}`);
-    console.log(`Pushed: ${result.pushed}`);
-    return 0;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(
-      token === "" ? message : message.split(token).join("<token>"),
-    );
-    return 1;
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
+    },
+  );
 }
 
 if (import.meta.main) {

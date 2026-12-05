@@ -1,3 +1,4 @@
+import { parseUrl } from "@j-os/result";
 import { err, ok, type Result } from "neverthrow";
 
 import type { InputError } from "./errors/input.ts";
@@ -18,15 +19,13 @@ export function normalizeHttpUrl(url: string): string | null {
 	const withScheme = URL_SCHEME.test(trimmed)
 		? trimmed
 		: `https://${trimmed}`;
-	let parsed: URL;
-	try {
-		parsed = new URL(withScheme);
-	} catch {
-		return null;
-	}
-	return parsed.protocol === "http:" || parsed.protocol === "https:"
-		? parsed.href
-		: null;
+	return parseUrl(withScheme)
+		.map((parsed) =>
+			parsed.protocol === "http:" || parsed.protocol === "https:"
+				? parsed.href
+				: null
+		)
+		.unwrapOr(null);
 }
 
 /**

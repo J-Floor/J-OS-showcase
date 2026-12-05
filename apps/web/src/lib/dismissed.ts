@@ -1,4 +1,5 @@
 import { readStored, writeStored } from "@j-os/design-system";
+import { ignore } from "@j-os/result";
 import { createSignal } from "solid-js";
 
 /**
@@ -16,7 +17,7 @@ export function createDismissed(key: string): [() => boolean, () => void] {
 		dismissed,
 		() => {
 			setDismissed(true);
-			writeStored("local", key, "1").unwrapOr(undefined);
+			ignore(writeStored("local", key, "1"));
 		},
 	];
 }

@@ -5,11 +5,16 @@
 	"type": "module",
 	"main": "index.js",
 	"scripts": {
-		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
+		"test": "bun test --timeout 60000 ./rules/mustUseResult.test.js",
+		"lint": "bun run lint:logic",
+		"lint:logic": "eslint \"rules/**/*.js\" --cache --max-warnings 0",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\" \"rules/**/*.{js,ts,tsx}\""
 	},
 	"devDependencies": {
 		"@eslint-community/eslint-plugin-eslint-comments": "catalog:",
 		"@eslint/js": "catalog:",
+		"@ninoseki/eslint-plugin-neverthrow": "0.4.0",
+		"@types/node": "^26.6.6",
 		"eslint": "catalog:",
 		"eslint-config-prettier": "catalog:",
 		"eslint-import-resolver-typescript": "catalog:",
@@ -19,6 +24,9 @@
 		"eslint-plugin-sonarjs": "catalog:",
 		"eslint-plugin-unicorn": "catalog:",
 		"eslint-plugin-unused-imports": "catalog:",
+		"neverthrow": "catalog:",
+		"solid-js": "catalog:",
+		"typescript": "catalog:",
 		"typescript-eslint": "catalog:"
 	}
 }

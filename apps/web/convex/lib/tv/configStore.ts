@@ -1,7 +1,9 @@
+import { invariant } from "@j-os/result";
+
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { invariant, refuse } from "../result.ts";
+import { refuse } from "../result.ts";
 
 import { deleteIfUnheld } from "./boardUpload.ts";
 import { parseConfigXml, serializeConfig, type TvConfig } from "./configXml.ts";

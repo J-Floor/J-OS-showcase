@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { compareCodeUnits } from "../sort.ts";
+
 import {
   buildDenylist as build,
   checkSecretSize,
@@ -11,25 +14,29 @@ import {
 } from "./build-denylist.ts";
 import { HASH_HEX_LENGTH, hashKey, type HashKind, isHash } from "./denyHash.ts";
 
-let dir: string;
+let directory: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "mirror-denylist-test-"));
+  directory = mkdtempSync(join(tmpdir(), "mirror-denylist-test-"));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(directory, { recursive: true, force: true });
+});
 
 function jsonl(name: string, rows: object[]): string {
-  const path = join(dir, name);
-  writeFileSync(path, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const path = join(directory, name);
+  writeFileSync(path, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
   return path;
 }
 
 function buildDenylist(...args: Parameters<typeof build>): string[] {
-  return build(...args).list;
+  return build(...args)._unsafeUnwrap().list;
 }
 
 function hashes(...entries: [HashKind, string][]): string[] {
-  return [...new Set(entries.map(([kind, key]) => hashKey(kind, key)))].sort();
+  return [...new Set(entries.map(([kind, key]) => hashKey(kind, key)))].sort(
+    compareCodeUnits,
+  );
 }
 
 function name(key: string): [HashKind, string] {
@@ -47,7 +54,7 @@ test("emits only sorted, de-duplicated truncated hashes", () => {
   const list = buildDenylist([people, people]);
   expect(list.every(isHash)).toBe(true);
   expect(list.every((line) => line.length === HASH_HEX_LENGTH)).toBe(true);
-  expect(list).toEqual([...new Set(list)].sort());
+  expect(list).toEqual([...new Set(list)].sort(compareCodeUnits));
   expect(list.join("\n").toLowerCase()).not.toContain("example");
 });
 
@@ -122,7 +129,7 @@ test("an exact full-name skip drops every variant of that name but keeps the ema
 });
 
 test("reads the committed skip list by default", () => {
-  const skip = readSkipList();
+  const skip = readSkipList()._unsafeUnwrap();
   expect(skip.has("member")).toBe(true);
   expect([...skip].some((word) => word.startsWith("#"))).toBe(false);
   const people = jsonl("people.jsonl", [{ name: "Ann Member" }]);
@@ -143,7 +150,9 @@ test("drops name forms shorter than 6 characters but keeps every email", () => {
 test("a raw line hashes as raw and as its name form, plus email when it has that shape", () => {
   const secret = ["Pa$$", "w0rd!", "#9"].join("");
   const allowed = ["board", "thejfloor.com"].join("@");
-  expect(rawHashes([secret, "", allowed, "Build in Zurich"])).toEqual({
+  expect(
+    rawHashes([secret, "", allowed, "Build in Zurich"])._unsafeUnwrap(),
+  ).toEqual({
     hashes: [
       hashKey("raw", secret),
       hashKey("name", "pa w0rd 9"),
@@ -167,7 +176,7 @@ test("raw lines a shape layer already catches are skipped and counted", () => {
     ["ann", "gmail.com"].join("@"),
     `https://${["happy", "otter", "123"].join("-")}.convex.cloud`,
   ];
-  expect(rawHashes([...covered, secret])).toEqual({
+  expect(rawHashes([...covered, secret])._unsafeUnwrap()).toEqual({
     hashes: [hashKey("raw", secret), hashKey("name", "k3y zz9")],
     skipped: covered.length,
   });
@@ -175,15 +184,21 @@ test("raw lines a shape layer already catches are skipped and counted", () => {
 
 test("a raw line no layer could match fails without echoing it", () => {
   const line = "a b c d e!";
-  expect(() => rawHashes(["ok-token", line])).toThrow("Raw line 2");
-  expect(() => rawHashes([line])).not.toThrow(line);
+  expect(rawHashes(["ok-token", line])._unsafeUnwrapErr().message).toContain(
+    "Raw line 2",
+  );
+  expect(rawHashes([line])._unsafeUnwrapErr().message).not.toContain(line);
 });
 
 test("a raw line with surrounding whitespace or too many delimiters fails closed", () => {
   const padded = ` ${["k3y", "Zz9"].join("-")}`;
-  expect(() => rawHashes([padded])).toThrow("Raw line 1 has leading");
-  const split = Array.from({ length: 9 }, (_, i) => `p${i}`).join("/");
-  expect(() => rawHashes(["", split])).toThrow("Raw line 2 has 8 or more");
+  expect(rawHashes([padded])._unsafeUnwrapErr().message).toContain(
+    "Raw line 1 has leading",
+  );
+  const split = Array.from({ length: 9 }, (_, index) => `p${index}`).join("/");
+  expect(rawHashes(["", split])._unsafeUnwrapErr().message).toContain(
+    "Raw line 2 has 8 or more",
+  );
 });
 
 test("a stored email also hashes every address the gate would extract from it", () => {
@@ -197,12 +212,14 @@ test("a stored email also hashes every address the gate would extract from it", 
 
 test("an export with rows but no name or email field fails; an empty one is fine", () => {
   const renamed = jsonl("renamed.jsonl", [{ fullName: "Ann Example" }]);
-  expect(() => buildDenylist([renamed])).toThrow("none with an email or name");
+  expect(build([renamed])._unsafeUnwrapErr().message).toContain(
+    "none with an email or name",
+  );
   const people = jsonl("people.jsonl", [{ name: "Ann Example" }]);
-  const empty = join(dir, "empty.jsonl");
+  const empty = join(directory, "empty.jsonl");
   writeFileSync(empty, "");
   expect(buildDenylist([people, empty]).length).toBeGreaterThan(0);
-  expect(() => buildDenylist([empty])).toThrow("would be empty");
+  expect(build([empty])._unsafeUnwrapErr().message).toContain("would be empty");
 });
 
 test("raw lines join the person hashes", () => {
@@ -217,14 +234,16 @@ test("a list over the GitHub secret limit fails instead of being cut", () => {
   const line = "0".repeat(HASH_HEX_LENGTH);
   const lines = Math.floor(MAX_SECRET_BYTES / (HASH_HEX_LENGTH + 1));
   const fits = Array.from({ length: lines }, () => line).join("\n");
-  expect(checkSecretSize(fits)).toBeLessThanOrEqual(MAX_SECRET_BYTES);
-  expect(() => checkSecretSize(`${fits}\n${line}\n${line}`)).toThrow(
-    "over the",
+  expect(checkSecretSize(fits)._unsafeUnwrap()).toBeLessThanOrEqual(
+    MAX_SECRET_BYTES,
   );
+  expect(
+    checkSecretSize(`${fits}\n${line}\n${line}`)._unsafeUnwrapErr().message,
+  ).toContain("over the");
 });
 
 test("the CLI reports skipped raw lines by count only", () => {
-  const raw = join(dir, "raw.txt");
+  const raw = join(directory, "raw.txt");
   const ip = [8, 8, 4, 4].join(".");
   writeFileSync(raw, `${ip}\n${["k3y", "Zz9"].join("-")}\n`);
   const script = join(import.meta.dir, "build-denylist.ts");
@@ -239,11 +258,11 @@ test("the CLI reports skipped raw lines by count only", () => {
 });
 
 test("the CLI prints the size and exits non-zero over the limit", () => {
-  const raw = join(dir, "raw.txt");
+  const raw = join(directory, "raw.txt");
   const count = Math.ceil(MAX_SECRET_BYTES / (HASH_HEX_LENGTH + 1)) + 1;
   writeFileSync(
     raw,
-    Array.from({ length: count }, (_, i) => `tok-${i}-x`).join("\n"),
+    Array.from({ length: count }, (_, index) => `tok-${index}-x`).join("\n"),
   );
   const script = join(import.meta.dir, "build-denylist.ts");
   const result = Bun.spawnSync(["bun", script, "--raw", raw]);

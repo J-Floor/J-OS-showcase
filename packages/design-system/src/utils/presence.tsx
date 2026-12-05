@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import {
 	createContext,
 	createSignal,
@@ -73,8 +74,11 @@ export function createSlotPart(
 		const registry: Registry = {
 			content,
 			register(next) {
-				if (import.meta.env.DEV && options.unique && untrack(content)) {
-					throw new Error(`A ${owner} takes one ${name}.`);
+				if (import.meta.env.DEV && options.unique) {
+					invariant(
+						!untrack(content),
+						`A ${owner} takes one ${name}.`
+					);
 				}
 				setContent(() => next);
 				onCleanup(() => {

@@ -1,3 +1,4 @@
+import { err, ok } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -30,7 +31,7 @@ describe("api", () => {
 	it("starts a pairing with a POST to the base URL", async () => {
 		const body = { code: "abcd", pollSecret: "s", expiresAt: 5 };
 		fetchMock.mockResolvedValue(jsonResponse(body));
-		expect(await startPairing()).toEqual(body);
+		expect(await startPairing()).toEqual(ok(body));
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe(`${BASE}/tv/pair/start`);
 		expect(init?.method).toBe("POST");
@@ -50,24 +51,26 @@ describe("api", () => {
 		fetchMock.mockResolvedValueOnce(
 			jsonResponse({ status: "expired" }, 410)
 		);
-		expect(await pollPairing("a")).toEqual({ status: "expired" });
+		expect(await pollPairing("a")).toEqual(ok({ status: "expired" }));
 		fetchMock.mockResolvedValueOnce(
 			jsonResponse({ status: "unknown" }, 404)
 		);
-		expect(await pollPairing("a")).toEqual({ status: "unknown" });
+		expect(await pollPairing("a")).toEqual(ok({ status: "unknown" }));
 	});
 
-	it("throws on a rate-limited poll", async () => {
+	it("fails a rate-limited poll with its status", async () => {
 		fetchMock.mockResolvedValue(
 			jsonResponse({ error: "rate-limited" }, 429)
 		);
-		await expect(pollPairing("a")).rejects.toThrow();
+		expect(await pollPairing("a")).toEqual(
+			err({ kind: "http", status: 429 })
+		);
 	});
 
 	it("sends the Bearer header with the manifest request", async () => {
 		const manifest = { version: 1, transition: "fade", slides: [] };
 		fetchMock.mockResolvedValue(jsonResponse(manifest));
-		expect(await fetchManifest("tok-1")).toEqual(manifest);
+		expect(await fetchManifest("tok-1")).toEqual(ok(manifest));
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe(`${BASE}/tv/manifest`);
 		expect(new Headers(init?.headers).get("Authorization")).toBe(
@@ -77,9 +80,10 @@ describe("api", () => {
 
 	it("sends the Bearer header with the slide request and returns the blob", async () => {
 		fetchMock.mockResolvedValue(new Response("<p>hi</p>"));
-		const blob = await fetchSlide("tok-2", "/tv/slide?id=abc");
+		const fetched = await fetchSlide("tok-2", "/tv/slide?id=abc");
+		const blob = fetched._unsafeUnwrap();
 		expect(blob).toBeInstanceOf(Blob);
-		expect(await (blob as Blob).text()).toBe("<p>hi</p>");
+		expect(await blob.text()).toBe("<p>hi</p>");
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe(`${BASE}/tv/slide?id=abc`);
 		expect(new Headers(init?.headers).get("Authorization")).toBe(
@@ -91,21 +95,29 @@ describe("api", () => {
 		fetchMock.mockImplementation(() =>
 			Promise.resolve(new Response(null, { status: 401 }))
 		);
-		expect(await fetchManifest("x")).toBe("unauthorized");
-		expect(await fetchSlide("x", "/tv/slide?id=a")).toBe("unauthorized");
+		expect(await fetchManifest("x")).toEqual(err({ kind: "unauthorized" }));
+		expect(await fetchSlide("x", "/tv/slide?id=a")).toEqual(
+			err({ kind: "unauthorized" })
+		);
 	});
 
-	it("throws on other failures so callers keep the last good slides", async () => {
+	it("fails other statuses so callers keep the last good slides", async () => {
 		fetchMock.mockImplementation(() =>
 			Promise.resolve(new Response(null, { status: 429 }))
 		);
-		await expect(fetchManifest("x")).rejects.toThrow();
-		await expect(fetchSlide("x", "/tv/slide?id=a")).rejects.toThrow();
+		expect(await fetchManifest("x")).toEqual(
+			err({ kind: "http", status: 429 })
+		);
+		expect(await fetchSlide("x", "/tv/slide?id=a")).toEqual(
+			err({ kind: "http", status: 429 })
+		);
 	});
 
 	it("maps a 404 slide to missing", async () => {
 		fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
-		expect(await fetchSlide("x", "/tv/slide?id=a")).toBe("missing");
+		expect(await fetchSlide("x", "/tv/slide?id=a")).toEqual(
+			err({ kind: "missing" })
+		);
 	});
 
 	it.each([
@@ -116,7 +128,9 @@ describe("api", () => {
 	])(
 		"never sends the token for the foreign or non-slide source %s",
 		async (source) => {
-			expect(await fetchSlide("tok", source)).toBe("missing");
+			expect(await fetchSlide("tok", source)).toEqual(
+				err({ kind: "missing" })
+			);
 			expect(fetchMock).not.toHaveBeenCalled();
 		}
 	);
@@ -134,10 +148,9 @@ describe("api", () => {
 				headers: { "X-Tv-Pack-Version": "7" },
 			})
 		);
-		expect(await fetchPack("tok-1")).toEqual({
-			zip: new Uint8Array([80, 75]),
-			version: 7,
-		});
+		expect(await fetchPack("tok-1")).toEqual(
+			ok({ zip: new Uint8Array([80, 75]), version: 7 })
+		);
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe(`${BASE}/tv/pack`);
 		expect(new Headers(init?.headers).get("Authorization")).toBe(
@@ -150,9 +163,8 @@ describe("api", () => {
 		const sent = stallingFetch();
 		const controller = new AbortController();
 		const result = fetchPack("t", controller.signal);
-		const failure = expect(result).rejects.toThrow();
 		controller.abort();
-		await failure;
+		expect(await result).toEqual(err({ kind: "network" }));
 		expect(sent.signal?.aborted).toBe(true);
 		expect(vi.getTimerCount()).toBe(0);
 	});
@@ -161,29 +173,29 @@ describe("api", () => {
 		fetchMock.mockResolvedValueOnce(
 			new Response(new Uint8Array([1]), { status: 200 })
 		);
-		expect(await fetchPack("t")).toEqual({
-			zip: new Uint8Array([1]),
-			version: undefined,
-		});
+		expect(await fetchPack("t")).toEqual(
+			ok({ zip: new Uint8Array([1]), version: undefined })
+		);
 		fetchMock.mockResolvedValueOnce(
 			new Response(new Uint8Array([1]), {
 				status: 200,
 				headers: { "X-Tv-Pack-Version": "abc" },
 			})
 		);
-		expect(await fetchPack("t")).toEqual({
-			zip: new Uint8Array([1]),
-			version: undefined,
-		});
+		expect(await fetchPack("t")).toEqual(
+			ok({ zip: new Uint8Array([1]), version: undefined })
+		);
 	});
 
-	it("maps pack 401 and 404, and throws on 429", async () => {
+	it("maps pack 401 and 404, and fails 429", async () => {
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
-		expect(await fetchPack("t")).toBe("unauthorized");
+		expect(await fetchPack("t")).toEqual(err({ kind: "unauthorized" }));
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
-		expect(await fetchPack("t")).toBe("missing");
+		expect(await fetchPack("t")).toEqual(err({ kind: "missing" }));
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
-		await expect(fetchPack("t")).rejects.toThrow();
+		expect(await fetchPack("t")).toEqual(
+			err({ kind: "http", status: 429 })
+		);
 	});
 });
 
@@ -195,10 +207,9 @@ describe("fetchSchedule", () => {
 				headers: { "X-Tv-Schedule-Version": "4" },
 			})
 		);
-		expect(await fetchSchedule("tok-1")).toEqual({
-			xml: "<s/>",
-			version: 4,
-		});
+		expect(await fetchSchedule("tok-1")).toEqual(
+			ok({ xml: "<s/>", version: 4 })
+		);
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe(`${BASE}/tv/schedule`);
 		expect(new Headers(init?.headers).get("Authorization")).toBe(
@@ -208,19 +219,20 @@ describe("fetchSchedule", () => {
 
 	it("reports no version when the header is missing", async () => {
 		fetchMock.mockResolvedValue(new Response("<s/>", { status: 200 }));
-		expect(await fetchSchedule("t")).toEqual({
-			xml: "<s/>",
-			version: undefined,
-		});
+		expect(await fetchSchedule("t")).toEqual(
+			ok({ xml: "<s/>", version: undefined })
+		);
 	});
 
-	it("maps 404 and 401, and throws on 500", async () => {
+	it("maps 404 and 401, and fails 500", async () => {
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
-		expect(await fetchSchedule("t")).toBe("missing");
+		expect(await fetchSchedule("t")).toEqual(err({ kind: "missing" }));
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
-		expect(await fetchSchedule("t")).toBe("unauthorized");
+		expect(await fetchSchedule("t")).toEqual(err({ kind: "unauthorized" }));
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
-		await expect(fetchSchedule("t")).rejects.toThrow();
+		expect(await fetchSchedule("t")).toEqual(
+			err({ kind: "http", status: 500 })
+		);
 	});
 });
 
@@ -256,22 +268,23 @@ describe("api timeouts", () => {
 		];
 		for (const call of calls) {
 			stallingFetch();
-			const failure = expect(call()).rejects.toThrow();
+			const failure = call();
 			await vi.advanceTimersByTimeAsync(29_999);
 			expect(vi.getTimerCount()).toBe(1);
 			await vi.advanceTimersByTimeAsync(1);
-			await failure;
+			const settled = await failure;
+			expect(settled.isErr()).toBe(true);
 			expect(vi.getTimerCount()).toBe(0);
 		}
 	});
 
 	it("gives a pack download minutes, not 30 seconds", async () => {
 		stallingFetch();
-		const failure = expect(fetchPack("t")).rejects.toThrow();
+		const failure = fetchPack("t");
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(vi.getTimerCount()).toBe(1);
 		await vi.advanceTimersByTimeAsync(270_000);
-		await failure;
+		expect(await failure).toEqual(err({ kind: "network" }));
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
@@ -289,29 +302,28 @@ describe("api timeouts", () => {
 					}),
 			} as unknown as Response)
 		);
-		const failure = expect(
-			fetchSlide("t", "/tv/slide?id=a")
-		).rejects.toThrow();
+		const failure = fetchSlide("t", "/tv/slide?id=a");
 		await vi.advanceTimersByTimeAsync(30_000);
-		await failure;
+		expect(await failure).toEqual(err({ kind: "network" }));
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it("aborts a manifest or slide request when the caller's signal aborts, and clears the timer on success", async () => {
 		const sent = stallingFetch();
 		const controller = new AbortController();
-		const failure = expect(
-			fetchManifest("t", controller.signal)
-		).rejects.toThrow();
+		const failure = fetchManifest("t", controller.signal);
 		controller.abort();
-		await failure;
+		expect(await failure).toEqual(err({ kind: "network" }));
 		expect(sent.signal?.aborted).toBe(true);
 		expect(vi.getTimerCount()).toBe(0);
 		fetchMock.mockReset();
 		fetchMock.mockResolvedValue(new Response("<p/>"));
-		await fetchSlide("t", "/tv/slide?id=a", controller.signal).catch(
-			() => {}
+		const refetched = await fetchSlide(
+			"t",
+			"/tv/slide?id=a",
+			controller.signal
 		);
+		expect(refetched.isOk()).toBe(true);
 		fetchMock.mockResolvedValue(jsonResponse({ version: 1 }));
 		await fetchManifest("t");
 		expect(vi.getTimerCount()).toBe(0);

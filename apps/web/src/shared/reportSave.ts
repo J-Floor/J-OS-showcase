@@ -39,7 +39,10 @@ export function reportSave(
 	// The tracker hears a failure as a rejection.
 	field?.settle(
 		failure.then((error) =>
-			error === null ? null : Promise.reject(new Error(error.message))
+			error === null
+				? null
+				: // eslint-disable-next-line no-restricted-syntax -- the field tracker's contract: a failed save is a rejected promise
+					Promise.reject(new Error(error.message))
 		),
 		() => {
 			reportSave(field, write, isShown);

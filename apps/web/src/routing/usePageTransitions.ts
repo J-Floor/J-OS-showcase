@@ -4,6 +4,7 @@ import {
 	useBeforeLeave,
 	useLocation,
 } from "@solidjs/router";
+import { Result } from "neverthrow";
 import { createEffect, on } from "solid-js";
 
 import "./pageTransition.scss";
@@ -86,7 +87,7 @@ export function usePageTransitions(page: () => HTMLElement | undefined): void {
 		target = to;
 		void viewTransition(
 			() =>
-				new Promise<void>((resolve) => {
+				new Promise<void>((resolve, reject) => {
 					committed = () => {
 						shouldSkipDelta = false;
 						resolve();
@@ -97,11 +98,19 @@ export function usePageTransitions(page: () => HTMLElement | undefined): void {
 					}
 					isReplaying = true;
 					shouldSkipDelta = typeof event.to === "number";
-					try {
-						event.retry();
-					} finally {
-						isReplaying = false;
-					}
+					const retried = Result.fromThrowable(
+						() => {
+							event.retry();
+						},
+						(error) => error
+					)();
+					isReplaying = false;
+					if (retried.isErr())
+						reject(
+							retried.error instanceof Error
+								? retried.error
+								: new Error(String(retried.error))
+						);
 				}),
 			{ kind: "app-page", names: [[element, "app-page"]] }
 		);

@@ -1,6 +1,9 @@
 /* eslint-disable import-x/no-unresolved -- node:sqlite is a built-in the resolver does not know */
-
 import { DatabaseSync } from "node:sqlite";
+
+import { err, Result } from "neverthrow";
+
+import { messageOf } from "./errors.ts";
 
 /** The meta keys the listener and the extractor share. */
 export const META_KEYS = {
@@ -41,6 +44,13 @@ function fromRow(row: Row): StoredMessage {
 		quotedId: row.quoted_id,
 		mentions: JSON.parse(row.mentions) as string[],
 	};
+}
+
+/** A write that failed and was rolled back; the message is the database's own. */
+export type StoreError = { kind: "write-failed"; message: string };
+
+export function storeError(cause: unknown): StoreError {
+	return { kind: "write-failed", message: messageOf(cause) };
 }
 
 /** The raw chat, on the bot's server only. Deleted after 30 days by the extractor. */
@@ -109,18 +119,26 @@ export class MessageStore {
 	}
 
 	/** All or nothing: a crash midway leaves every message unprocessed. */
-	markProcessed(ids: string[]): void {
-		const statement = this.db.prepare(
-			"update messages set processed = 1 where id = ?"
-		);
-		this.db.exec("begin");
-		try {
+	markProcessed(ids: string[]): Result<void, StoreError> {
+		const prepared = Result.fromThrowable(
+			() =>
+				this.db.prepare(
+					"update messages set processed = 1 where id = ?"
+				),
+			storeError
+		)();
+		if (prepared.isErr()) return err(prepared.error);
+		const statement = prepared.value;
+		const began = Result.fromThrowable(() => {
+			this.db.exec("begin");
+		}, storeError)();
+		if (began.isErr()) return err(began.error);
+		const written = Result.fromThrowable(() => {
 			for (const id of ids) statement.run(id);
 			this.db.exec("commit");
-		} catch (error) {
-			this.db.exec("rollback");
-			throw error;
-		}
+		}, storeError)();
+		if (written.isErr()) this.db.exec("rollback");
+		return written;
 	}
 
 	purgeOlderThan(sentAt: number): number {

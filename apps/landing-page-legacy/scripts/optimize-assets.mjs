@@ -7,22 +7,24 @@
 // self-host and shrink the images pulled off Framer's CDN into public/assets,
 // so the site has no runtime dependency on framerusercontent.
 import { basename, dirname, extname, join } from "node:path";
+
 import sharp from "sharp";
 
 const inputs = process.argv.slice(2);
 if (inputs.length === 0) {
-	console.error("usage: optimize-assets <image...>");
+	process.stderr.write("usage: optimize-assets <image...>\n");
 	process.exit(1);
 }
 
 for (const input of inputs) {
-	const ext = extname(input).toLowerCase();
-	const out = join(dirname(input), `${basename(input, ext)}.webp`);
+	// eslint-disable-next-line no-restricted-syntax -- file extension matching, not UI text
+	const extension = extname(input).toLowerCase();
+	const out = join(dirname(input), `${basename(input, extension)}.webp`);
 	const pipe = sharp(input).resize({ width: 2560, withoutEnlargement: true });
 	const encoded =
-		ext === ".png"
+		extension === ".png"
 			? pipe.webp({ lossless: true, effort: 5 })
 			: pipe.webp({ quality: 80, effort: 5 });
 	await encoded.toFile(out);
-	console.log(`${input} -> ${out}`);
+	process.stdout.write(`${input} -> ${out}\n`);
 }

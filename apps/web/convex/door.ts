@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -5,7 +6,6 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { DoorOverride } from "./lib/derive.ts";
 import { forBoard } from "./lib/functions.ts";
-import { invariant } from "./lib/result.ts";
 import { currentActorId } from "./lifecycle.ts";
 import { doorOverride } from "./schema.ts";
 

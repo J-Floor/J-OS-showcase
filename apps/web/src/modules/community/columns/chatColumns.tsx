@@ -90,11 +90,9 @@ function ChatRowActions(props: {
 	}
 	async function track(action: Promise<boolean>): Promise<void> {
 		props.busy.add(props.row._id);
-		try {
-			await action;
-		} finally {
-			props.busy.remove(props.row._id);
-		}
+		// `action` settles with whether it went through; it never rejects.
+		await action;
+		props.busy.remove(props.row._id);
 	}
 	const confirm = useConfirm();
 	async function remove(): Promise<void> {

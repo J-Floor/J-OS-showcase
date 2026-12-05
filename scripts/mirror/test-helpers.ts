@@ -1,20 +1,24 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+import { okAsync, type Result, type ResultAsync } from "neverthrow";
+
 import { rawEntryHashes } from "./denyHash.ts";
 import type { Finding } from "./gate.ts";
 
-const AWS_KEY_PATTERN = new RegExp(`AKI${"A"}[A-Z2-7]{16}`);
+const AWS_KEY_PATTERN = new RegExp(`${["AKI", "A"].join("")}[A-Z2-7]{16}`);
 const ALL_FILES = new Bun.Glob("**");
 
 /** The hashed denylist for plaintext test entries, built as `--raw` lines are. */
 export function hashedDenylist(...entries: string[]): Set<string> {
-  return new Set(entries.flatMap(rawEntryHashes));
+  return new Set(entries.flatMap((entry) => rawEntryHashes(entry)));
 }
 
-export async function fakeGitleaks(dir: string): Promise<Finding[]> {
+export function fakeGitleaks(directory: string): ResultAsync<Finding[], Error> {
   const findings: Finding[] = [];
-  for (const file of ALL_FILES.scanSync({ cwd: dir, dot: true })) {
-    const full = join(dir, file);
+  const files = ALL_FILES.scanSync({ cwd: directory, dot: true });
+  for (const file of files) {
+    const full = join(directory, file);
     if (!lstatSync(full).isFile()) continue;
     readFileSync(full, "utf8")
       .split("\n")
@@ -24,7 +28,7 @@ export async function fakeGitleaks(dir: string): Promise<Finding[]> {
         }
       });
   }
-  return findings;
+  return okAsync(findings);
 }
 
 export function git(cwd: string, ...args: string[]): string {
@@ -45,11 +49,11 @@ export function git(cwd: string, ...args: string[]): string {
 }
 
 export function writeTree(
-  dir: string,
+  directory: string,
   files: Record<string, string | Uint8Array>,
 ): void {
   for (const [path, content] of Object.entries(files)) {
-    const full = join(dir, path);
+    const full = join(directory, path);
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, content);
   }
@@ -62,4 +66,20 @@ export function commitAll(
   writeTree(cwd, files);
   git(cwd, "add", "-A");
   git(cwd, "commit", "-q", "-m", "init");
+}
+
+/** The value of a Result expected to be `Ok`; an `Err` fails the test. */
+export async function unwrapped<T>(
+  pending: PromiseLike<Result<T, Error>>,
+): Promise<T> {
+  const result = await pending;
+  return result._unsafeUnwrap();
+}
+
+/** The error of a Result expected to be `Err`; an `Ok` fails the test. */
+export async function failed<T>(
+  pending: PromiseLike<Result<T, Error>>,
+): Promise<Error> {
+  const result = await pending;
+  return result._unsafeUnwrapErr();
 }

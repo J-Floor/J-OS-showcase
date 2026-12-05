@@ -1,5 +1,7 @@
 import compat from "eslint-plugin-compat";
 
+import { RESTRICTED_PROPERTIES, UNSAFE_UNWRAP_RESTRICTIONS } from "./index.js";
+
 const CHROME_76 = "The Tizen TV runs Chrome 76, which lacks this API.";
 
 /**
@@ -110,7 +112,13 @@ export const chrome76Config = [
 		settings: { polyfills: chrome76Polyfills },
 		rules: {
 			"compat/compat": "error",
-			"no-restricted-properties": ["error", ...chrome76Properties],
+			// This list replaces the shared one for these files, so it repeats it.
+			"no-restricted-properties": [
+				"error",
+				...RESTRICTED_PROPERTIES,
+				...UNSAFE_UNWRAP_RESTRICTIONS,
+				...chrome76Properties,
+			],
 		},
 	},
 ];

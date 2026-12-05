@@ -1,3 +1,4 @@
+import { ignore, invariant } from "@j-os/result";
 import {
 	type Accessor,
 	type JSX,
@@ -36,8 +37,7 @@ const ThemeContext = createContext<ThemeContextValue>();
 /** Read/change the theme preference. Works only inside a {@link JFloorProvider}. */
 export function useTheme(): ThemeContextValue {
 	const context = useContext(ThemeContext);
-	if (!context)
-		throw new Error("useTheme must be used within a <JFloorProvider>");
+	invariant(context, "useTheme must be used within a <JFloorProvider>");
 	return context;
 }
 
@@ -99,7 +99,7 @@ export function JFloorProvider(props: JFloorProviderProps): JSX.Element {
 		if (props.theme !== undefined) return; // controlled: ignore
 		setPreferenceSignal(next);
 		// A blocked or full store: the preference just does not persist.
-		writeStored("local", PREFERENCE_STORAGE_KEY, next);
+		ignore(writeStored("local", PREFERENCE_STORAGE_KEY, next));
 	}
 	function cycle() {
 		setPreference(nextThemePreference(preference()));

@@ -5,16 +5,24 @@
     "": {
       "name": "j-os",
       "devDependencies": {
+        "@j-os/config-eslint": "workspace:*",
+        "@j-os/result": "workspace:*",
+        "@types/bun": "1.4.2",
+        "eslint": "catalog:",
         "fallow": "catalog:",
+        "neverthrow": "catalog:",
         "oxfmt": "catalog:",
         "turbo": "^2.11.11",
         "typescript": "catalog:",
+        "typescript-eslint": "catalog:",
       },
     },
     "apps/chat-ingest": {
       "name": "@j-os/chat-ingest",
       "dependencies": {
+        "@j-os/result": "workspace:*",
         "@whiskeysockets/baileys": "7.0.0-rc14",
+        "neverthrow": "catalog:",
       },
       "devDependencies": {
         "@j-os/config-eslint": "workspace:*",
@@ -33,6 +41,8 @@
       "name": "@j-os/landing-page",
       "version": "0.0.1",
       "dependencies": {
+        "@j-os/result": "workspace:*",
+        "neverthrow": "catalog:",
         "solid-js": "catalog:",
       },
       "devDependencies": {
@@ -59,7 +69,9 @@
       "version": "0.0.1",
       "dependencies": {
         "@j-os/design-system": "workspace:*",
+        "@j-os/result": "workspace:*",
         "@solidjs/router": "catalog:",
+        "neverthrow": "catalog:",
         "solid-js": "catalog:",
       },
       "devDependencies": {
@@ -87,8 +99,10 @@
       "name": "@j-os/tv",
       "version": "0.0.1",
       "dependencies": {
+        "@j-os/result": "workspace:*",
         "@j-os/tv-player": "workspace:*",
         "fflate": "0.8.3",
+        "neverthrow": "catalog:",
         "qrcode-generator": "2.0.4",
       },
       "devDependencies": {
@@ -120,6 +134,7 @@
         "@convex-dev/rate-limiter": "^0.4.3",
         "@internationalized/date": "^3.12.4",
         "@j-os/design-system": "workspace:*",
+        "@j-os/result": "workspace:*",
         "@j-os/tv-player": "workspace:*",
         "@pdf-lib/fontkit": "^1.1.1",
         "@signpdf/placeholder-plain": "^4.0.0",
@@ -151,7 +166,6 @@
         "@j-os/config-eslint": "workspace:*",
         "@j-os/config-stylelint": "workspace:*",
         "@j-os/config-vite": "workspace:*",
-        "@ninoseki/eslint-plugin-neverthrow": "0.4.0",
         "@solidjs/testing-library": "catalog:",
         "@stryker-mutator/core": "catalog:",
         "@stryker-mutator/vitest-runner": "catalog:",
@@ -195,6 +209,8 @@
       "devDependencies": {
         "@eslint-community/eslint-plugin-eslint-comments": "catalog:",
         "@eslint/js": "catalog:",
+        "@ninoseki/eslint-plugin-neverthrow": "0.4.0",
+        "@types/node": "^26.6.6",
         "eslint": "catalog:",
         "eslint-config-prettier": "catalog:",
         "eslint-import-resolver-typescript": "catalog:",
@@ -204,6 +220,9 @@
         "eslint-plugin-sonarjs": "catalog:",
         "eslint-plugin-unicorn": "catalog:",
         "eslint-plugin-unused-imports": "catalog:",
+        "neverthrow": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
         "typescript-eslint": "catalog:",
       },
     },
@@ -234,6 +253,10 @@
       "name": "@j-os/config-vite",
       "version": "0.0.1",
       "devDependencies": {
+        "@j-os/config-eslint": "workspace:*",
+        "eslint": "catalog:",
+        "typescript": "catalog:",
+        "typescript-eslint": "catalog:",
         "vite": "catalog:",
         "vite-plugin-solid": "catalog:",
       },
@@ -250,6 +273,7 @@
         "@fontsource-variable/inter": "^5.3.0",
         "@fontsource-variable/manrope": "^5.3.0",
         "@internationalized/date": "^3.12.4",
+        "@j-os/result": "workspace:*",
         "@solid-primitives/event-listener": "catalog:",
         "@solid-primitives/keyed": "catalog:",
         "@solid-primitives/refs": "catalog:",
@@ -288,6 +312,22 @@
       },
       "peerDependencies": {
         "solid-js": "catalog:",
+      },
+    },
+    "packages/result": {
+      "name": "@j-os/result",
+      "version": "0.0.1",
+      "dependencies": {
+        "neverthrow": "catalog:",
+      },
+      "devDependencies": {
+        "@j-os/config-eslint": "workspace:*",
+        "@j-os/config-typescript": "workspace:*",
+        "@types/bun": "1.4.2",
+        "eslint": "catalog:",
+        "typescript": "catalog:",
+        "typescript-eslint": "catalog:",
+        "typescript7": "catalog:",
       },
     },
     "packages/tv-player": {
@@ -898,6 +938,8 @@
 
     "@j-os/landing-page-legacy": ["@j-os/landing-page-legacy@workspace:apps/landing-page-legacy"],
 
+    "@j-os/result": ["@j-os/result@workspace:packages/result"],
+
     "@j-os/tv": ["@j-os/tv@workspace:apps/tv"],
 
     "@j-os/tv-player": ["@j-os/tv-player@workspace:packages/tv-player"],
@@ -1378,6 +1420,8 @@
 
     "@types/babel__traverse": ["@types/babel__traverse@7.28.0", "", { "dependencies": { "@babel/types": "7.29.0" } }, "sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q=="],
 
+    "@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
+
     "@types/canvas-confetti": ["@types/canvas-confetti@1.9.0", "", {}, "sha512-aBGj/dULrimR1XDZLtG9JwxX1b4HPRF6CX9Yfwh3NvstZEm1ZL7RBnel4keCPSqs1ANRu1u2Aoz9R+VmtjYuTg=="],
 
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "4.0.2", "assertion-error": "2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
@@ -1837,6 +1881,8 @@
     "buffer-image-size": ["buffer-image-size@0.6.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ=="],
 
     "builtin-modules": ["builtin-modules@3.3.0", "", {}, "sha512-zhaCDicdLuWN5UbN5IMnFqNMhNfo919sH85y2/ea+5Yg9TsTkeZxpL+JLbp6cgYFS4sRLp3YV4S6yDuqVWHYOw=="],
+
+    "bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
     "bwip-js": ["bwip-js@4.11.1", "", { "bin": { "bwip-js": "bin/bwip-js.js" } }, "sha512-9KCjsJF/VSETOS6jPgNxd6X9yCHTbqcm2zccDceX7bOmxDDjQ92V9S+iFf+UD5+hijUZDw7SFsYT7vL2rW7qcQ=="],
 

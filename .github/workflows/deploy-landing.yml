@@ -10,6 +10,7 @@ on:
     paths:
       - "apps/landing-page/**"
       - "packages/design-system/**"
+      - "packages/result/**"
       - "bun.lock"
       - ".github/workflows/deploy-landing.yml"
 

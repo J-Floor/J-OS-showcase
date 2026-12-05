@@ -1,4 +1,4 @@
-import baseConfig from "@j-os/config-eslint";
+import baseConfig, { TEST_FILES } from "@j-os/config-eslint";
 import tseslint from "typescript-eslint";
 
 // A rule's options replace the base config's, so keep its selectors.
@@ -20,6 +20,8 @@ export default tseslint.config(
 	},
 	{
 		files: ["src/**/*.{ts,tsx}"],
+		// Tests keep the base config's exemptions.
+		ignores: TEST_FILES,
 		rules: {
 			"no-restricted-syntax": [
 				"error",

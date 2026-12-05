@@ -163,10 +163,3 @@ export function setDoorProviderForTests(
 export function injectedDoorProvider(): DoorProvider | undefined {
 	return injectedProvider;
 }
-
-/** `error instanceof Error ? error.message : String(error)` — shared so a caught provider
- *  failure reads the same wherever it is logged or reported (the app
- *  door action's audit row). */
-export function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}

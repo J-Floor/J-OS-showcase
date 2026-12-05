@@ -2,6 +2,9 @@
 // network. Pure — no Convex, no env reads — so the `/door/presence` oracle and
 // the `unlockDoor` action share one implementation. Web Crypto only
 // (`crypto.subtle`), which both the default and the Node runtime provide.
+import { parseJson } from "@j-os/result";
+import { Result } from "neverthrow";
+
 import { HEX_RADIX } from "./constants.ts";
 import { parseCsv } from "./csv.ts";
 
@@ -141,17 +144,21 @@ function toB64url(bytes: Uint8Array): string {
 		.replace(/={1,2}$/, "");
 }
 
+const decodeBase64 = Result.fromThrowable(
+	(encoded: string) => atob(encoded),
+	() => "InvalidBase64"
+);
+
 function fromB64url(encoded: string): Uint8Array<ArrayBuffer> | undefined {
 	if (!/^[A-Za-z0-9_-]+$/.test(encoded)) return undefined;
 	// A base64 string one char past a 4-char group (length % 4 === 1) is not
 	// decodable, and `atob` throws on it. A garbage token must read as
 	// "invalid", never escape as an internal error.
-	let bin: string;
-	try {
-		bin = atob(encoded.replaceAll("-", "+").replaceAll("_", "/"));
-	} catch {
-		return undefined;
-	}
+	const decoded = decodeBase64(
+		encoded.replaceAll("-", "+").replaceAll("_", "/")
+	);
+	if (decoded.isErr()) return undefined;
+	const bin = decoded.value;
 	const out = new Uint8Array(bin.length);
 	for (let index = 0; index < bin.length; index++)
 		out[index] = bin.charCodeAt(index);
@@ -203,14 +210,10 @@ export async function verifyPresenceToken(
 		payload
 	);
 	if (!isValid) return false;
-	let exp: unknown;
-	try {
-		exp = (
-			JSON.parse(new TextDecoder().decode(payload)) as { exp?: unknown }
-		).exp;
-	} catch {
-		return false;
-	}
+	const parsed = parseJson(new TextDecoder().decode(payload));
+	if (parsed.isErr()) return false;
+	// A payload of `null` has no `exp` and reads as invalid.
+	const exp = (parsed.value as { exp?: unknown } | null)?.exp;
 	return typeof exp === "number" && nowMs < exp;
 }
 

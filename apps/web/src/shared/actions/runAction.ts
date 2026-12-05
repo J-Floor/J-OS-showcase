@@ -1,4 +1,5 @@
 import { useOverlayCovered } from "@j-os/design-system";
+import { ResultAsync } from "neverthrow";
 import { createSignal } from "solid-js";
 
 import { useConfirmAsking } from "../confirm.tsx";
@@ -81,9 +82,16 @@ export async function runAction<Target>(
 	if (pending === undefined) return undefined;
 	const key: RunKey = { action, target: identity(target) };
 	setRunning((current) => [...current, key]);
-	try {
-		return await pending;
-	} finally {
-		setRunning((current) => current.filter((other) => other !== key));
-	}
+	const settled = await ResultAsync.fromPromise(pending, (error) => error);
+	setRunning((current) => current.filter((other) => other !== key));
+	// An action reports a refusal in its outcome. A rejection (a denied
+	// clipboard write, say) still reaches the caller, after the key is freed.
+	if (settled.isErr())
+		// eslint-disable-next-line no-restricted-syntax -- runAction's callers are promised the action's own rejection, after the key is freed
+		return Promise.reject(
+			settled.error instanceof Error
+				? settled.error
+				: new Error("An action rejected", { cause: settled.error })
+		);
+	return settled.value;
 }

@@ -1,3 +1,5 @@
+import { parseUrl } from "@j-os/result";
+
 export const metrics = [
 	{ value: 150, prefix: "", suffix: "+", label: "founders" },
 	{ value: 60, prefix: "", suffix: "", label: "companies" },
@@ -49,14 +51,13 @@ export type WebsiteEvent = {
 };
 /** The normalised URL when `link` is an absolute http(s) URL, else `undefined`. */
 export function httpLink(link: string | undefined) {
-	try {
-		const url = new URL(link ?? "");
-		return url.protocol === "http:" || url.protocol === "https:"
-			? url.href
-			: undefined;
-	} catch {
-		return;
-	}
+	return parseUrl(link ?? "")
+		.map((url) =>
+			url.protocol === "http:" || url.protocol === "https:"
+				? url.href
+				: undefined
+		)
+		.unwrapOr(undefined);
 }
 export function toHouseEvent(item: WebsiteEvent): HouseEvent {
 	return {

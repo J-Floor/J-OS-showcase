@@ -1,4 +1,5 @@
-import { invariant } from "../result.ts";
+import { invariant } from "@j-os/result";
+
 import { NAME_MAX } from "../validate.ts";
 
 import type { EventSlide } from "./configEdits.ts";

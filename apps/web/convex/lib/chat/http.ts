@@ -1,3 +1,6 @@
+import { parseJson } from "@j-os/result";
+import { ResultAsync } from "neverthrow";
+
 import { secretMatches } from "../occupancy/webhook.ts";
 
 const BEARER = "Bearer ";
@@ -36,17 +39,15 @@ export async function handleChatPost<T>(
 	if (!(await deps.limit())) return status(HTTP_TOO_MANY);
 	const text = await request.text();
 	if (text.length > BODY_MAX_CHARS) return status(HTTP_TOO_LARGE);
-	let value: unknown;
-	try {
-		value = JSON.parse(text);
-	} catch {
-		return status(HTTP_BAD_REQUEST);
-	}
-	const parsed = deps.parse(value);
+	const value = parseJson(text);
+	if (value.isErr()) return status(HTTP_BAD_REQUEST);
+	const parsed = deps.parse(value.value);
 	if (!parsed) return status(HTTP_BAD_REQUEST);
-	try {
-		await deps.apply(parsed);
-	} catch {
+	const applied = await ResultAsync.fromThrowable(
+		deps.apply,
+		() => "ApplyFailed"
+	)(parsed);
+	if (applied.isErr()) {
 		// A fixed line only: the error may quote the chat text. 500 so the
 		// bot retries.
 		// eslint-disable-next-line no-console -- the operator reads a failed batch in the Convex logs

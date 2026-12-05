@@ -5,13 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import schema from "../schema.ts";
 
-import {
-	invariant,
-	refuse,
-	refuseLogged,
-	unwrap,
-	unwrapLogged,
-} from "./result.ts";
+import { refuse, refuseLogged, unwrap, unwrapLogged } from "./result.ts";
 
 const modules = import.meta.glob("../**/*.*s");
 
@@ -161,19 +155,5 @@ describe("refuseLogged", () => {
 		} finally {
 			warn.mockRestore();
 		}
-	});
-});
-
-describe("invariant", () => {
-	it("throws a plain Error with the message when the condition is falsy", () => {
-		expect(() => {
-			invariant(null, "Person not found");
-		}).toThrow(new Error("Person not found"));
-	});
-
-	it("passes when the condition is truthy", () => {
-		expect(() => {
-			invariant({}, "unused");
-		}).not.toThrow();
 	});
 });

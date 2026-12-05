@@ -10,7 +10,8 @@
 		"skipLibCheck": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
+		"allowJs": true,
 		"types": ["vite/client", "node"]
 	},
-	"include": ["src", "functions", "vite.config.ts"]
+	"include": ["src", "functions", "scripts", "vite.config.ts"]
 }

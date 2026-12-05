@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { imageExtension, packContentType } from "../convex/lib/tv/packPaths.ts";
+import { err, ok, type Result } from "neverthrow";
+
 import { utcFromLocal } from "../convex/lib/time.ts";
 import { eventSlideHtml, pastFrom } from "../convex/lib/tv/eventSlide.ts";
 import {
@@ -16,9 +17,8 @@ import {
 	eventSlidePaths,
 	fontBytes,
 } from "../convex/lib/tv/eventSlideFiles.ts";
+import { imageExtension, packContentType } from "../convex/lib/tv/packPaths.ts";
 
-const SAMPLE_EVENT = "sampleevent00000000000000000000";
-const SAMPLE_PICTURE = "samplepicture000000000000000000";
 const STARTS_LOCAL = "2026-12-03T18:30:00+01:00[Europe/Zurich]";
 const SAME_DAY_ENDS_LOCAL = "2026-12-03T21:00:00+01:00[Europe/Zurich]";
 const TWO_DAY_ENDS_LOCAL = "2026-12-04T02:00:00+01:00[Europe/Zurich]";
@@ -42,15 +42,16 @@ const MOMENTS: Record<string, number> = {
 	live: STARTS_AT + 1,
 	past: pastFrom(ENDS_AT),
 };
-const phase = values.phase ?? "soon";
+const phase = values.phase;
 const now = Object.hasOwn(MOMENTS, phase) ? MOMENTS[phase] : undefined;
-if (now === undefined) throw new Error("--phase is soon, live or past");
 const out = resolve(values.out ?? join(tmpdir(), "event-slide"));
 const extension = values.picture
-	? imageExtension(packContentType(values.picture.toLowerCase()))
+	? // eslint-disable-next-line no-restricted-syntax -- file extension matching, not UI text
+		imageExtension(packContentType(values.picture.toLowerCase()))
 	: undefined;
-if (values.picture && extension === undefined)
-	throw new Error("--picture must be a png, jpg, webp or gif image");
+const SAMPLE_EVENT = "sampleevent00000000000000000000";
+const SAMPLE_PICTURE = "samplepicture000000000000000000";
+const LONG_DESCRIPTION_REPEATS = 6;
 const paths = eventSlidePaths(
 	SAMPLE_EVENT,
 	extension === undefined
@@ -58,41 +59,61 @@ const paths = eventSlidePaths(
 		: { pictureId: SAMPLE_PICTURE, extension }
 );
 
+const NAME =
+	values.name ??
+	(values.long
+		? "Founders breakfast with the climate tech investors of Zurich and Basel"
+		: "Demo night");
+const DESCRIPTION = values.long
+	? "Ten teams show what they built this autumn, five minutes each, then questions from the room. ".repeat(
+			LONG_DESCRIPTION_REPEATS
+		)
+	: "Ten teams show what they built.\nDrinks after.";
+const SIGN_UP_URL = values["no-qr"]
+	? undefined
+	: `https://example.com/events/${SAMPLE_EVENT}`;
+
 function put(path: string, bytes: string | Uint8Array): void {
 	const target = join(out, path);
 	mkdirSync(dirname(target), { recursive: true });
 	writeFileSync(target, bytes);
 }
 
-put(
-	"index.html",
-	eventSlideHtml(
-		{
-			name:
-				values.name ??
-				(values.long
-					? "Founders breakfast with the climate tech investors of Zurich and Basel"
-					: "Demo night"),
-			description: values.long
-				? "Ten teams show what they built this autumn, five minutes each, then questions from the room. ".repeat(
-						6
-					)
-				: "Ten teams show what they built.\nDrinks after.",
-			startsAt: STARTS_AT,
-			endsAt: ENDS_AT,
-			startsAtLocal: STARTS_LOCAL,
-			endsAtLocal: ENDS_LOCAL,
-			paths,
-			signUpUrl: values["no-qr"]
-				? undefined
-				: `https://example.com/events/${SAMPLE_EVENT}`,
-		},
-		now
-	)
-);
-for (const key of EVENT_FONT_KEYS) put(paths.fonts[key], fontBytes(key));
-if (values.picture && paths.picture) {
-	mkdirSync(dirname(join(out, paths.picture)), { recursive: true });
-	copyFileSync(values.picture, join(out, paths.picture));
+/** Writes the sample slide and returns the path of its page. */
+function main(): Result<string, string> {
+	if (now === undefined) return err("--phase is soon, live or past");
+	if (values.picture && extension === undefined)
+		return err("--picture must be a png, jpg, webp or gif image");
+	put(
+		"index.html",
+		eventSlideHtml(
+			{
+				name: NAME,
+				description: DESCRIPTION,
+				startsAt: STARTS_AT,
+				endsAt: ENDS_AT,
+				startsAtLocal: STARTS_LOCAL,
+				endsAtLocal: ENDS_LOCAL,
+				paths,
+				signUpUrl: SIGN_UP_URL,
+			},
+			now
+		)
+	);
+	for (const key of EVENT_FONT_KEYS) put(paths.fonts[key], fontBytes(key));
+	if (values.picture && paths.picture) {
+		mkdirSync(dirname(join(out, paths.picture)), { recursive: true });
+		copyFileSync(values.picture, join(out, paths.picture));
+	}
+	return ok(join(out, "index.html"));
 }
-console.log(join(out, "index.html"));
+
+main().match(
+	(page) => {
+		process.stdout.write(`${page}\n`);
+	},
+	(message) => {
+		process.stderr.write(`${message}\n`);
+		process.exitCode = 1;
+	}
+);

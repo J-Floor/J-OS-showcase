@@ -1,25 +1,29 @@
-// @vitest-environment node
+import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { RuleTester } from "eslint";
+import { ESLint, RuleTester } from "eslint";
 import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
+
+import baseConfig from "../index.js";
 
 import { mustUseResult } from "./mustUseResult.js";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
-RuleTester.itOnly = it.only;
 
 const fixtures = fileURLToPath(new URL("fixtures", import.meta.url));
 // Each case is linted as this file, which the fixture project includes. The
-// cases import the real consumer modules, so the test also breaks if one
-// moves without the rule.
+// cases import the fixture consumer modules that OPTIONS names.
 const CASE_FILE = `${fixtures}/case.tsx`;
-const WITH_TIMEOUT_FILE = fileURLToPath(
-	new URL("../src/lib/withTimeout.ts", import.meta.url)
-);
+const WITH_TIMEOUT_FILE = `${fixtures}/withTimeout.ts`;
+const OPTIONS = {
+	consumers: {
+		"fixtures/result.ts": ["unwrap", "unwrapLogged"],
+		"fixtures/actions.ts": ["trackResult", "settleRosterAction"],
+	},
+	resolverFile: "fixtures/withTimeout.ts",
+};
 
 const ruleTester = new RuleTester({
 	languageOptions: {
@@ -39,7 +43,7 @@ const ruleTester = new RuleTester({
 
 const HELPERS = `
 import { err, errAsync, ok, type Result, ResultAsync } from "neverthrow";
-import type { AppError } from "../../convex/lib/errors/index.ts";
+import type { Refusal } from "./result.ts";
 
 async function asyncResult(): Promise<Result<number, string>> {
   return Promise.resolve(ok(1));
@@ -50,14 +54,19 @@ function plainResult(value: number): Result<number, string> {
 function resultAsync(): ResultAsync<number, string> {
   return ResultAsync.fromSafePromise(Promise.resolve(1));
 }
-function refusal(): Result<number, AppError> {
+function refusal(): Result<number, Refusal> {
   return err({ type: "Forbidden" });
 }
 void [asyncResult, plainResult, resultAsync, refusal, errAsync];
 `;
 
 function valid(name, body) {
-	return { name, filename: CASE_FILE, code: `${HELPERS}\n${body}` };
+	return {
+		name,
+		filename: CASE_FILE,
+		code: `${HELPERS}\n${body}`,
+		options: [OPTIONS],
+	};
 }
 function invalid(name, body) {
 	return {
@@ -98,22 +107,38 @@ ruleTester.run("must-use-result", mustUseResult, {
 		// C1: only the real consumers exempt a Result handed to them.
 		valid(
 			"hands a Result to the real unwrap",
-			`import { unwrap } from "../../convex/lib/result.ts";
+			`import { unwrap } from "./result.ts";
       export function f(): void {
         unwrap(refusal());
       }`
 		),
 		valid(
 			"hands a Result to the real unwrapLogged",
-			`import { unwrapLogged } from "../../convex/lib/result.ts";
+			`import { unwrapLogged } from "./result.ts";
       export function f(): void {
         unwrapLogged(refusal(), "Merge");
       }`
 		),
 		valid(
+			"hands a Result to the built-in ignore, with no option naming it",
+			`import { ignore } from "./packages/result/index.ts";
+      export function f(): void {
+        ignore(plainResult(1));
+      }`
+		),
+		{
+			...valid(
+				"hands a Result to the built-in ignore when no consumers are configured",
+				`import { ignore } from "./packages/result/index.ts";
+      export function f(): void {
+        ignore(plainResult(1));
+      }`
+			),
+			options: [],
+		},
+		valid(
 			"hands a Result to trackResult, destructured",
-			`import { call } from "../../src/lib/call.ts";
-      import { createActionError } from "../../src/shared/createActionError.ts";
+			`import { call, createActionError } from "./actions.ts";
       export async function f() {
         const { trackResult } = createActionError();
         await trackResult(call(Promise.resolve(1), "Could not save."));
@@ -121,8 +146,7 @@ ruleTester.run("must-use-result", mustUseResult, {
 		),
 		valid(
 			"hands a Result to trackResult as a method, and drops what it returns",
-			`import { call } from "../../src/lib/call.ts";
-      import { createActionError } from "../../src/shared/createActionError.ts";
+			`import { call, createActionError } from "./actions.ts";
       export function f() {
         const saveError = createActionError();
         void saveError.trackResult(call(Promise.resolve(1), "Could not save."));
@@ -130,7 +154,7 @@ ruleTester.run("must-use-result", mustUseResult, {
 		),
 		valid(
 			"hands a Result to settleRosterAction",
-			`import { settleRosterAction } from "../../src/modules/community/actions/RosterActionError.tsx";
+			`import { settleRosterAction } from "./actions.ts";
       export async function f() {
         await settleRosterAction("members", undefined, errAsync({ code: "Forbidden", message: "No." }));
       }`
@@ -139,6 +163,7 @@ ruleTester.run("must-use-result", mustUseResult, {
 			name: "withTimeout's resolver hands the Result on",
 			filename: WITH_TIMEOUT_FILE,
 			code: readFileSync(WITH_TIMEOUT_FILE, "utf8"),
+			options: [OPTIONS],
 		},
 		// C2: the counterparts of the invalid cases below.
 		valid(
@@ -230,6 +255,13 @@ ruleTester.run("must-use-result", mustUseResult, {
       }`
 		),
 		invalid(
+			"hands a Result to an ignore declared elsewhere",
+			`import { ignore } from "./lookalikes.ts";
+      export function f(): void {
+        ignore(plainResult(1));
+      }`
+		),
+		invalid(
 			"hands a Result to a trackResult declared elsewhere",
 			`import { trackResult } from "./lookalikes.ts";
       export function f(): void {
@@ -254,6 +286,17 @@ ruleTester.run("must-use-result", mustUseResult, {
         onCommit(() => asyncResult());
       }`
 		),
+		// Without options, no function consumes a Result.
+		{
+			...invalid(
+				"hands a Result to unwrap when no consumers are configured",
+				`import { unwrap } from "./result.ts";
+      export function f(): void {
+        unwrap(refusal());
+      }`
+			),
+			options: [],
+		},
 		// C2: a named .then handler that takes nothing drops the Result.
 		invalid(
 			".then with a named handler that takes no parameter",
@@ -265,4 +308,89 @@ ruleTester.run("must-use-result", mustUseResult, {
       }`
 		),
 	],
+});
+
+// The shared config's bans, linted as a package would: real fixture files
+// under fixtures/syntax/, every rule of the shared config.
+const syntaxFixtures = `${fixtures}/syntax`;
+const WATCHED_RULES = new Set([
+	"no-restricted-syntax",
+	"no-restricted-properties",
+	"eslint-comments/require-description",
+]);
+const LINT_TIMEOUT_MS = 60_000;
+
+const eslint = new ESLint({
+	cwd: fixtures,
+	overrideConfigFile: true,
+	overrideConfig: [
+		...baseConfig,
+		{
+			languageOptions: {
+				parserOptions: {
+					projectService: true,
+					tsconfigRootDir: fixtures,
+				},
+			},
+		},
+	],
+});
+
+async function reportsIn(file) {
+	const [result] = await eslint.lintFiles([`${syntaxFixtures}/${file}`]);
+	return result.messages
+		.filter((message) => WATCHED_RULES.has(message.ruleId))
+		.map((message) => `${message.line} ${message.ruleId}`);
+}
+
+describe("the shared try, throw, reject and unsafe-unwrap bans", () => {
+	it(
+		"reports try, throw, _unsafeUnwrap and _unsafeUnwrapErr",
+		async () => {
+			expect(await reportsIn("tryThrow.ts")).toEqual([
+				"6 no-restricted-syntax",
+				"9 no-restricted-syntax",
+				"14 no-restricted-properties",
+				"14 no-restricted-properties",
+			]);
+		},
+		LINT_TIMEOUT_MS
+	);
+
+	it(
+		"reports Promise.reject",
+		async () => {
+			expect(await reportsIn("promiseReject.ts")).toEqual([
+				"5 no-restricted-syntax",
+				"10 no-restricted-syntax",
+			]);
+		},
+		LINT_TIMEOUT_MS
+	);
+
+	it(
+		"allows them in a test file",
+		async () => {
+			expect(await reportsIn("tryThrow.test.ts")).toEqual([]);
+		},
+		LINT_TIMEOUT_MS
+	);
+
+	it(
+		"allows them in test support",
+		async () => {
+			expect(await reportsIn("test-stubs/tryThrow.ts")).toEqual([]);
+		},
+		LINT_TIMEOUT_MS
+	);
+
+	it(
+		"accepts an inline disable with a reason and flags one without",
+		async () => {
+			expect(await reportsIn("disabled.ts")).toEqual([
+				"9 eslint-comments/require-description",
+			]);
+		},
+		LINT_TIMEOUT_MS
+	);
 });

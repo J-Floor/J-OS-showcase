@@ -16,6 +16,38 @@ import { TV_LIMITS, TV_PACK_LIMITS } from "./lib/tv/constants.ts";
 import { shouldDeleteNewPack } from "./lib/tv/packBuild.ts";
 import schema from "./schema.ts";
 
+// When armed (the import is about to commit), the next `unwrap` refuses, as a
+// role check inside the commit would.
+const refuseNext = vi.hoisted(() => ({ isArmed: false, isArmedBy: false }));
+
+vi.mock("./lib/tv/configXml.ts", async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import("./lib/tv/configXml.ts")>();
+	return {
+		...original,
+		serializeConfig: (
+			...args: Parameters<typeof original.serializeConfig>
+		) => {
+			refuseNext.isArmed = refuseNext.isArmedBy;
+			return original.serializeConfig(...args);
+		},
+	};
+});
+
+vi.mock("./lib/result.ts", async (importOriginal) => {
+	const original = await importOriginal<typeof import("./lib/result.ts")>();
+	return {
+		...original,
+		unwrap: ((...args: Parameters<typeof original.unwrap>) => {
+			if (refuseNext.isArmed) {
+				refuseNext.isArmed = false;
+				return original.refuse({ type: "TvEventSlideLocked" });
+			}
+			return original.unwrap(...args);
+		}) as typeof original.unwrap,
+	};
+});
+
 const modules = import.meta.glob("./**/*.*s");
 
 const CONFIG: TvConfig = {
@@ -1238,6 +1270,26 @@ describe("importPack", () => {
 		});
 	});
 
+	it("passes a refusal from the commit on unchanged, and cleans up", async () => {
+		const backend = newBackend();
+		const { asBoard } = await boardAndMember(backend);
+		const upload = await uploadZip(
+			backend,
+			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
+		);
+		refuseNext.isArmedBy = true;
+		try {
+			await expect(
+				asBoard.action(api.tvPack.importPack, { storageId: upload })
+			).rejects.toThrow(/TvEventSlideLocked/);
+		} finally {
+			refuseNext.isArmedBy = false;
+			refuseNext.isArmed = false;
+		}
+		expect(await isBlobStored(backend, upload)).toBe(false);
+		expect(await countBlobs(backend)).toBe(0);
+	});
+
 	it("discards stored files and the upload when the swap throws", async () => {
 		const backend = newBackend();
 		const { asBoard } = await boardAndMember(backend);
@@ -1253,9 +1305,14 @@ describe("importPack", () => {
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
 		);
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(
 			asBoard.action(api.tvPack.importPack, { storageId: upload })
-		).rejects.toThrow();
+		).rejects.toThrow(/TvImportFailed/);
+		expect(logged).toHaveBeenCalledWith(
+			"tvPack: import failed: Error: stored tvConfig.xml does not parse"
+		);
+		logged.mockRestore();
 		expect(await isBlobStored(backend, upload)).toBe(false);
 		expect(await countBlobs(backend)).toBe(0);
 	});

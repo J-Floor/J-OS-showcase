@@ -1,3 +1,6 @@
+import { guarded, parseJson } from "@j-os/result";
+import { ok, Result } from "neverthrow";
+
 import {
 	BATCH_MAX,
 	CHAT_PATHS,
@@ -5,6 +8,8 @@ import {
 	type ChatHeartbeat,
 	type ChatSuggestion,
 } from "../contract.ts";
+import { unexpected, type UnexpectedError } from "../errors.ts";
+import { describeModelError, type ModelError } from "../models/errors.ts";
 import { withinCaps } from "../pipeline/caps.ts";
 import { extractCongrats } from "../pipeline/congrats.ts";
 import { extractEvents, type KnownEvent } from "../pipeline/events.ts";
@@ -16,7 +21,14 @@ import {
 	type SystemOne,
 } from "../pipeline/shared.ts";
 import { buildThreads } from "../pipeline/threads.ts";
-import { META_KEYS, type MessageStore, type StoredMessage } from "../store.ts";
+import { describePostError, type PostError } from "../post.ts";
+import {
+	META_KEYS,
+	storeError,
+	type MessageStore,
+	type StoredMessage,
+	type StoreError,
+} from "../store.ts";
 
 const OPINION_WINDOW_DAYS = 3;
 const RETENTION_DAYS = 30;
@@ -35,10 +47,19 @@ type Deps = {
 	systemOne: SystemOne;
 	chat: Chat;
 	sidecar: Sidecar;
-	post: (path: string, body: unknown) => Promise<void>;
+	post: (path: string, body: unknown) => Promise<Result<void, PostError>>;
 	log: (message: string) => void;
 	now: number;
 };
+
+/** Why a night's run failed: a POST that did not go through, or a database write that did not. */
+export type RunError = PostError | StoreError | UnexpectedError;
+
+export function describeRunError(error: RunError): string {
+	return error.kind === "write-failed" || error.kind === "unexpected"
+		? error.message
+		: describePostError(error);
+}
 
 const EVENT_KIND_SET = new Set<unknown>(EVENT_KINDS);
 
@@ -73,14 +94,11 @@ function isKnownEvent(value: unknown): value is KnownEvent {
 
 /** The events posted in the last 30 days; an entry that does not fit the shape is dropped. */
 function readKnown(store: MessageStore): KnownEvent[] {
-	try {
-		const parsed: unknown = JSON.parse(
-			store.getMeta(META_KEYS.knownEvents) ?? "[]"
-		);
-		return Array.isArray(parsed) ? parsed.filter(isKnownEvent) : [];
-	} catch {
-		return [];
-	}
+	return parseJson(store.getMeta(META_KEYS.knownEvents) ?? "[]")
+		.map((parsed) =>
+			Array.isArray(parsed) ? parsed.filter(isKnownEvent) : []
+		)
+		.unwrapOr([]);
 }
 
 function saveKnown(
@@ -119,16 +137,14 @@ function countOf(suggestions: ChatSuggestion[], kind: string): number {
 async function stage(
 	name: string,
 	log: Deps["log"],
-	run: () => Promise<ChatSuggestion[]>
+	run: () => Promise<Result<ChatSuggestion[], ModelError>>
 ): Promise<{ suggestions: ChatSuggestion[]; failed: boolean }> {
-	try {
-		return { suggestions: await run(), failed: false };
-	} catch (error) {
-		log(
-			`${name} stage failed: ${error instanceof Error ? error.message : "unknown error"}`
-		);
+	const result = await guarded(run, unexpected);
+	if (result.isErr()) {
+		log(`${name} stage failed: ${describeModelError(result.error)}`);
 		return { suggestions: [], failed: true };
 	}
+	return { suggestions: result.value, failed: false };
 }
 
 /**
@@ -165,9 +181,27 @@ export function chunkBySize(suggestions: ChatSuggestion[]): {
 async function postInChunks(
 	post: Deps["post"],
 	chunks: ChatSuggestion[][]
-): Promise<void> {
-	for (const chunk of chunks)
-		await post(CHAT_PATHS.suggestions, { suggestions: chunk });
+): Promise<Result<void, PostError>> {
+	for (const chunk of chunks) {
+		const posted = await post(CHAT_PATHS.suggestions, {
+			suggestions: chunk,
+		});
+		if (posted.isErr()) return posted;
+	}
+	return ok();
+}
+
+/** Posts the chunks, then marks the messages processed when every stage ran. */
+async function sendBatch(
+	deps: Deps,
+	chunks: ChatSuggestion[][],
+	messages: StoredMessage[],
+	hasFailedStage: boolean
+): Promise<Result<void, RunError>> {
+	const posted = await postInChunks(deps.post, chunks);
+	return posted.isErr() || hasFailedStage
+		? posted
+		: deps.store.markProcessed(messages.map((message) => message.id));
 }
 
 /** Connected while the socket is open, and through a drop shorter than the grace period. */
@@ -196,8 +230,24 @@ function heartbeatOf(
 	};
 }
 
-function asError(error: unknown): Error {
-	return error instanceof Error ? error : new Error("unknown error");
+/** Saves the known events that went out and purges old messages, whatever the POST did. */
+function saveAndPurge(
+	store: MessageStore,
+	knownEvents: KnownEvent[],
+	suggestions: ChatSuggestion[],
+	now: number
+): Result<void, StoreError> {
+	const posted = new Set(
+		suggestions.map((suggestion) => suggestion.sourceKey)
+	);
+	return Result.fromThrowable(() => {
+		saveKnown(
+			store,
+			knownEvents.filter((event) => posted.has(event.sourceKey)),
+			now
+		);
+		store.purgeOlderThan(now - RETENTION_MS);
+	}, storeError)();
 }
 
 /**
@@ -206,9 +256,9 @@ function asError(error: unknown): Error {
  * the POST succeeded and only when every stage ran; a stage that throws leaves
  * them for tomorrow. The known events that went out are saved and old messages purged
  * whatever the POST did. The heartbeat is posted even when the batch fails;
- * the batch's error is thrown before the heartbeat's.
+ * the batch's error is returned before the heartbeat's.
  */
-export async function runNight(deps: Deps): Promise<Counts> {
+export async function runNight(deps: Deps): Promise<Result<Counts, RunError>> {
 	const { store, now } = deps;
 	const messages = store.unprocessed(BATCH_LIMIT);
 	const pending = new Set(messages.map((message) => message.id));
@@ -222,8 +272,10 @@ export async function runNight(deps: Deps): Promise<Counts> {
 			lookup: (ids) => store.byIds(ids),
 			now,
 		});
-		knownEvents = found.known;
-		return found.suggestions;
+		return found.map((extracted) => {
+			knownEvents = extracted.known;
+			return extracted.suggestions;
+		});
 	});
 	const congrats = await stage("congrats", deps.log, () =>
 		extractCongrats(messages, deps)
@@ -233,10 +285,12 @@ export async function runNight(deps: Deps): Promise<Counts> {
 			opinionMessages(store, pending, now),
 			deps
 		);
-		return found.filter((suggestion) => {
-			const last = suggestion.citedMessages.at(-1);
-			return last !== undefined && pending.has(last.messageId);
-		});
+		return found.map((suggestions) =>
+			suggestions.filter((suggestion) => {
+				const last = suggestion.citedMessages.at(-1);
+				return last !== undefined && pending.has(last.messageId);
+			})
+		);
 	});
 	const { chunks, tooBig } = chunkBySize(
 		withinCaps([
@@ -253,34 +307,28 @@ export async function runNight(deps: Deps): Promise<Counts> {
 		congrats: countOf(suggestions, "congrats"),
 		opinion: countOf(suggestions, "opinion"),
 	};
-	let failure: Error | undefined;
-	try {
-		try {
-			await postInChunks(deps.post, chunks);
-			if (!events.failed && !congrats.failed && !opinions.failed)
-				store.markProcessed(messages.map((message) => message.id));
-		} finally {
-			const posted = new Set(
-				suggestions.map((suggestion) => suggestion.sourceKey)
-			);
-			saveKnown(
-				store,
-				knownEvents.filter((event) => posted.has(event.sourceKey)),
-				now
-			);
-			store.purgeOlderThan(now - RETENTION_MS);
-		}
-	} catch (error) {
-		failure = asError(error);
-	}
-	const sent = failure ? { event: 0, congrats: 0, opinion: 0 } : counts;
-	try {
-		await deps.post(CHAT_PATHS.heartbeat, heartbeatOf(store, now, sent));
-	} catch (error) {
-		const heartbeatFailure = asError(error);
-		deps.log(`heartbeat failed: ${heartbeatFailure.message}`);
-		failure ??= heartbeatFailure;
-	}
-	if (failure) throw failure;
-	return counts;
+	const batch = await guarded(
+		() =>
+			sendBatch(
+				deps,
+				chunks,
+				messages,
+				events.failed || congrats.failed || opinions.failed
+			),
+		unexpected
+	);
+	const cleanup = saveAndPurge(store, knownEvents, suggestions, now);
+	const outcome: Result<void, RunError> = cleanup.isErr() ? cleanup : batch;
+	const sent = outcome.isErr()
+		? { event: 0, congrats: 0, opinion: 0 }
+		: counts;
+	const heartbeat = await guarded(
+		() => deps.post(CHAT_PATHS.heartbeat, heartbeatOf(store, now, sent)),
+		unexpected
+	);
+	if (heartbeat.isErr())
+		deps.log(`heartbeat failed: ${describeRunError(heartbeat.error)}`);
+	const final: Result<void, RunError> =
+		outcome.isOk() && heartbeat.isErr() ? heartbeat : outcome;
+	return final.map(() => counts);
 }

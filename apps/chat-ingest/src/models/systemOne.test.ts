@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { describeModelError } from "./errors.ts";
 import { createSystemOne, type Question } from "./systemOne.ts";
 
 const questions: Record<string, Question> = {
@@ -29,7 +30,9 @@ describe("createSystemOne", () => {
 			"d1-2b-text",
 			fetcher
 		)("a message", questions);
-		expect(answers).toEqual({ gathering: { type: "noul", noul: 0.93 } });
+		expect(answers._unsafeUnwrap()).toEqual({
+			gathering: { type: "noul", noul: 0.93 },
+		});
 		expect(calls[0]?.url).toBe("http://127.0.0.1:11434/v1/systemone");
 		expect(calls[0]?.init.method).toBe("POST");
 		expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
@@ -40,31 +43,48 @@ describe("createSystemOne", () => {
 		});
 	});
 
-	it("rejects with the status and server error, not the state text", async () => {
+	it("fails with the status and server error, not the state text", async () => {
 		const { fetcher } = fakeFetch(400, { error: "bad question" });
-		const error = await createSystemOne(
+		const result = await createSystemOne(
 			"http://127.0.0.1:11434",
 			"m",
 			fetcher
-		)("secret chat text", questions).catch(
-			(caught: unknown) => caught as Error
-		);
-		expect(error).toBeInstanceOf(Error);
-		expect(error.message).toContain("400");
-		expect(error.message).toContain("bad question");
-		expect(error.message).not.toContain("secret chat text");
+		)("secret chat text", questions);
+		const message = describeModelError(result._unsafeUnwrapErr());
+		expect(message).toContain("400");
+		expect(message).toContain("bad question");
+		expect(message).not.toContain("secret chat text");
 	});
 
-	it("still rejects with the status when the error body is not JSON", async () => {
+	it("maps a rejected fetch to a request error with its message", async () => {
+		const fetcher = (() =>
+			Promise.reject(
+				new Error("fetch failed")
+			)) as unknown as typeof fetch;
+		const result = await createSystemOne(
+			"http://127.0.0.1:11434",
+			"m",
+			fetcher
+		)("s", questions);
+		expect(result._unsafeUnwrapErr()).toEqual({
+			kind: "request",
+			service: "systemone",
+			message: "fetch failed",
+		});
+	});
+
+	it("still fails with the status when the error body is not JSON", async () => {
 		const fetcher = (() =>
 			Promise.resolve(
 				new Response("<html>bad gateway</html>", { status: 502 })
 			)) as unknown as typeof fetch;
-		const error = await createSystemOne(
+		const result = await createSystemOne(
 			"http://127.0.0.1:11434",
 			"m",
 			fetcher
-		)("s", questions).catch((caught: unknown) => caught as Error);
-		expect(error.message).toBe("systemone 502: no answers");
+		)("s", questions);
+		expect(describeModelError(result._unsafeUnwrapErr())).toBe(
+			"systemone 502: no answers"
+		);
 	});
 });

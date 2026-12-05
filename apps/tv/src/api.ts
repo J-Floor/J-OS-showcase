@@ -1,3 +1,5 @@
+import { err, ok, Result, ResultAsync } from "neverthrow";
+
 import { apiBase } from "./config.ts";
 
 export type Manifest = {
@@ -28,6 +30,22 @@ export type PairingStart = {
 	expiresAt: number;
 };
 
+/**
+ * Why a request gave no answer. `unauthorized` (401) drops the token and
+ * re-pairs; `missing` (404) is a slide or pack that is not there; `http` is any
+ * other non-2xx (429, 5xx); `network` is a fetch, body, timeout or abort
+ * failure. The callers retry the last two on the next tick.
+ */
+export type ApiError =
+	| { kind: "unauthorized" }
+	| { kind: "missing" }
+	| { kind: "http"; status: number }
+	| { kind: "network" };
+
+export type ApiResult<T> = Result<T, ApiError>;
+
+const NETWORK: ApiError = { kind: "network" };
+
 export type PairingPoll =
 	| { status: "pending" }
 	| { status: "paired"; token: string }
@@ -46,15 +64,16 @@ function url(path: string): string {
 /** A manifest `src` is data from the network: only a slide path on the API's own origin may carry the token. */
 function slideUrl(source: string): string | undefined {
 	const base = new URL(apiBase());
-	try {
-		const resolved = new URL(source, base);
-		const isOwn =
-			resolved.origin === base.origin &&
-			resolved.pathname.startsWith(SLIDE_PATH);
-		return isOwn ? resolved.href : undefined;
-	} catch {
-		return undefined;
-	}
+	const resolve = Result.fromThrowable(
+		(path: string) => new URL(path, base),
+		() => {}
+	);
+	const resolved = resolve(source);
+	if (resolved.isErr()) return undefined;
+	const isOwn =
+		resolved.value.origin === base.origin &&
+		resolved.value.pathname.startsWith(SLIDE_PATH);
+	return isOwn ? resolved.value.href : undefined;
 }
 
 /** A manifest, slide or pairing request that has not finished by now is a network error: a half-open connection never fails on its own. */
@@ -68,13 +87,14 @@ const PACK_TIMEOUT_MS = PACK_TIMEOUT_MINUTES * MS_PER_MINUTE;
  * Runs `run` with a signal that aborts after `ms` or when `outer` (the
  * caller's stop signal) aborts. The timer covers reading the body too, since
  * `run` does that. Not AbortSignal.timeout (Chrome 103; the TV runs 76). The
- * timer and listener are released on every path.
+ * timer and listener are released on every path. A fetch, body or abort
+ * failure inside `run` becomes `network`.
  */
 async function withTimeout<T>(
 	ms: number,
 	outer: AbortSignal | undefined,
-	run: (signal: AbortSignal) => Promise<T>
-): Promise<T> {
+	run: (signal: AbortSignal) => Promise<ApiResult<T>>
+): Promise<ApiResult<T>> {
 	const controller = new AbortController();
 	function abort(): void {
 		controller.abort();
@@ -82,32 +102,36 @@ async function withTimeout<T>(
 	if (outer?.aborted) abort();
 	outer?.addEventListener("abort", abort);
 	const timer = setTimeout(abort, ms);
-	try {
-		return await run(controller.signal);
-	} finally {
-		clearTimeout(timer);
-		outer?.removeEventListener("abort", abort);
-	}
+	const settled = await ResultAsync.fromPromise(
+		run(controller.signal),
+		() => NETWORK
+	);
+	clearTimeout(timer);
+	outer?.removeEventListener("abort", abort);
+	return settled.andThen((result) => result);
 }
 
 function bearer(token: string): HeadersInit {
 	return { Authorization: `Bearer ${token}` };
 }
 
-export async function startPairing(): Promise<PairingStart> {
+/** Starts a pairing; an `http` error carries the non-2xx status. */
+export async function startPairing(): Promise<ApiResult<PairingStart>> {
 	return withTimeout(REQUEST_TIMEOUT_MS, undefined, async (signal) => {
 		const response = await fetch(url("/tv/pair/start"), {
 			method: "POST",
 			signal,
 		});
-		if (!response.ok)
-			throw new Error(`pair start failed: ${response.status}`);
-		return (await response.json()) as PairingStart;
+		return response.ok
+			? ok((await response.json()) as PairingStart)
+			: err({ kind: "http", status: response.status });
 	});
 }
 
-/** `expired` and `unknown` come back as 410 and 404 with a status body; anything else non-2xx throws. */
-export async function pollPairing(pollSecret: string): Promise<PairingPoll> {
+/** `expired` and `unknown` come back as 410 and 404 with a status body; anything else non-2xx is an `http` error. */
+export async function pollPairing(
+	pollSecret: string
+): Promise<ApiResult<PairingPoll>> {
 	return withTimeout(REQUEST_TIMEOUT_MS, undefined, async (signal) => {
 		const response = await fetch(url("/tv/pair/poll"), {
 			method: "POST",
@@ -115,14 +139,11 @@ export async function pollPairing(pollSecret: string): Promise<PairingPoll> {
 			body: JSON.stringify({ pollSecret }),
 			signal,
 		});
-		if (
-			response.ok ||
+		return response.ok ||
 			response.status === HTTP_GONE ||
 			response.status === HTTP_NOT_FOUND
-		) {
-			return (await response.json()) as PairingPoll;
-		}
-		throw new Error(`pair poll failed: ${response.status}`);
+			? ok((await response.json()) as PairingPoll)
+			: err({ kind: "http", status: response.status });
 	});
 }
 
@@ -130,16 +151,36 @@ export async function pollPairing(pollSecret: string): Promise<PairingPoll> {
 export async function fetchManifest(
 	token: string,
 	stop?: AbortSignal
-): Promise<Manifest | "unauthorized"> {
+): Promise<ApiResult<Manifest>> {
 	return withTimeout(REQUEST_TIMEOUT_MS, stop, async (signal) => {
 		const response = await fetch(url("/tv/manifest"), {
 			headers: bearer(token),
 			signal,
 		});
-		if (response.status === HTTP_UNAUTHORIZED) return "unauthorized";
-		if (!response.ok)
-			throw new Error(`manifest failed: ${response.status}`);
-		return (await response.json()) as Manifest;
+		if (response.status === HTTP_UNAUTHORIZED)
+			return err({ kind: "unauthorized" });
+		if (!response.ok) return err({ kind: "http", status: response.status });
+		return ok((await response.json()) as Manifest);
+	});
+}
+
+/** A bearer GET of a resource that may be gone: 401 and 404 mapped, any other non-2xx an `http` error, else `read` takes the response. */
+async function getResource<T>(
+	request: { target: string; token: string; timeoutMs: number },
+	stop: AbortSignal | undefined,
+	read: (response: Response) => Promise<T>
+): Promise<ApiResult<T>> {
+	const { target, token, timeoutMs } = request;
+	return withTimeout(timeoutMs, stop, async (signal) => {
+		const response = await fetch(target, {
+			headers: bearer(token),
+			signal,
+		});
+		if (response.status === HTTP_UNAUTHORIZED)
+			return err({ kind: "unauthorized" });
+		if (response.status === HTTP_NOT_FOUND) return err({ kind: "missing" });
+		if (!response.ok) return err({ kind: "http", status: response.status });
+		return ok(await read(response));
 	});
 }
 
@@ -148,19 +189,15 @@ export async function fetchSlide(
 	token: string,
 	source: string,
 	stop?: AbortSignal
-): Promise<Blob | "unauthorized" | "missing"> {
+): Promise<ApiResult<Blob>> {
 	const target = slideUrl(source);
-	if (target === undefined) return "missing";
-	return withTimeout(REQUEST_TIMEOUT_MS, stop, async (signal) => {
-		const response = await fetch(target, {
-			headers: bearer(token),
-			signal,
-		});
-		if (response.status === HTTP_UNAUTHORIZED) return "unauthorized";
-		if (response.status === HTTP_NOT_FOUND) return "missing";
-		if (!response.ok) throw new Error(`slide failed: ${response.status}`);
-		return response.blob();
-	});
+	return target === undefined
+		? err({ kind: "missing" })
+		: getResource(
+				{ target, token, timeoutMs: REQUEST_TIMEOUT_MS },
+				stop,
+				(response) => response.blob()
+			);
 }
 
 const PACK_PATH = "/tv/pack";
@@ -170,35 +207,28 @@ const PACK_VERSION_HEADER = "X-Tv-Pack-Version";
 async function fetchVersioned<Body>(
 	options: {
 		path: string;
-		label: string;
 		versionHeader: string;
 		timeoutMs: number;
 	},
 	token: string,
 	stop: AbortSignal | undefined,
 	read: (response: Response) => Promise<Body>
-): Promise<
-	{ body: Body; version: number | undefined } | "unauthorized" | "missing"
-> {
-	return withTimeout(options.timeoutMs, stop, async (signal) => {
-		const response = await fetch(url(options.path), {
-			headers: bearer(token),
-			signal,
-		});
-		if (response.status === HTTP_UNAUTHORIZED) return "unauthorized";
-		if (response.status === HTTP_NOT_FOUND) return "missing";
-		if (!response.ok)
-			throw new Error(`${options.label} failed: ${response.status}`);
-		const header = response.headers.get(options.versionHeader);
-		const version =
-			header === null || header.trim() === ""
-				? Number.NaN
-				: Number(header);
-		return {
-			body: await read(response),
-			version: Number.isInteger(version) ? version : undefined,
-		};
-	});
+): Promise<ApiResult<{ body: Body; version: number | undefined }>> {
+	return getResource(
+		{ target: url(options.path), token, timeoutMs: options.timeoutMs },
+		stop,
+		async (response) => {
+			const header = response.headers.get(options.versionHeader);
+			const version =
+				header === null || header.trim() === ""
+					? Number.NaN
+					: Number(header);
+			return {
+				body: await read(response),
+				version: Number.isInteger(version) ? version : undefined,
+			};
+		}
+	);
 }
 
 /**
@@ -210,11 +240,10 @@ async function fetchVersioned<Body>(
 export async function fetchPack(
 	token: string,
 	stop?: AbortSignal
-): Promise<PackDownload | "unauthorized" | "missing"> {
+): Promise<ApiResult<PackDownload>> {
 	const result = await fetchVersioned(
 		{
 			path: PACK_PATH,
-			label: "pack",
 			versionHeader: PACK_VERSION_HEADER,
 			timeoutMs: PACK_TIMEOUT_MS,
 		},
@@ -222,9 +251,7 @@ export async function fetchPack(
 		stop,
 		async (response) => new Uint8Array(await response.arrayBuffer())
 	);
-	return typeof result === "string"
-		? result
-		: { zip: result.body, version: result.version };
+	return result.map(({ body, version }) => ({ zip: body, version }));
 }
 
 const SCHEDULE_PATH = "/tv/schedule";
@@ -234,13 +261,10 @@ const SCHEDULE_VERSION_HEADER = "X-Tv-Schedule-Version";
 export async function fetchSchedule(
 	token: string,
 	stop?: AbortSignal
-): Promise<
-	{ xml: string; version: number | undefined } | "unauthorized" | "missing"
-> {
+): Promise<ApiResult<{ xml: string; version: number | undefined }>> {
 	const result = await fetchVersioned(
 		{
 			path: SCHEDULE_PATH,
-			label: "schedule",
 			versionHeader: SCHEDULE_VERSION_HEADER,
 			timeoutMs: REQUEST_TIMEOUT_MS,
 		},
@@ -248,7 +272,5 @@ export async function fetchSchedule(
 		stop,
 		(response) => response.text()
 	);
-	return typeof result === "string"
-		? result
-		: { xml: result.body, version: result.version };
+	return result.map(({ body, version }) => ({ xml: body, version }));
 }

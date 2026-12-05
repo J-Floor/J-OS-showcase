@@ -22,7 +22,13 @@ import {
 	replacePersonId,
 } from "./lib/peopleRefs.ts";
 import { personStateOf } from "./lib/personState.ts";
-import { refuse, refuseLogged, unwrap, unwrapLogged } from "./lib/result.ts";
+import {
+	refuse,
+	refuseLogged,
+	rethrow,
+	unwrap,
+	unwrapLogged,
+} from "./lib/result.ts";
 import { syncSignedVariants } from "./lib/signatures.ts";
 import { withoutSystemFields } from "./people.ts";
 
@@ -304,10 +310,7 @@ export const run = internalAction({
 		await context
 			.runMutation(internal.merge.apply, { ...args, dryRun: true })
 			.catch((error: unknown) =>
-				isDryRunRollback(error)
-					? undefined
-					: // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- passes the mutation's own ConvexError on unchanged
-						Promise.reject(error)
+				isDryRunRollback(error) ? undefined : rethrow(error)
 			);
 		async function revoke(personId: Id<"people">, spareEmail?: string) {
 			await context.runAction(

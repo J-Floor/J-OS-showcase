@@ -1,9 +1,9 @@
 import { fieldColumn, type JfColumnDefinition } from "@j-os/design-system";
+import { invariant } from "@j-os/result";
 import { ok } from "neverthrow";
 import { For, createSignal } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { invariant } from "../../../../convex/lib/result.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import { actionsColumn } from "../../../shared/actions/actionsColumn.ts";
 import {

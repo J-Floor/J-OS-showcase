@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-	errorMessage,
-	lockNamesFromModel,
-	matchesStrictly,
-} from "./doorProvider.ts";
+import { lockNamesFromModel, matchesStrictly } from "./doorProvider.ts";
 
 describe("email comparison is case-insensitive", () => {
 	const identity = {
@@ -34,13 +30,5 @@ describe("lockNamesFromModel", () => {
 			"Bottom",
 			"unknown lock L2",
 		]);
-	});
-});
-
-describe("errorMessage", () => {
-	it("reads an Error's message and stringifies anything else", () => {
-		expect(errorMessage(new Error("boom"))).toBe("boom");
-		expect(errorMessage("plain")).toBe("plain");
-		expect(errorMessage(42)).toBe("42");
 	});
 });

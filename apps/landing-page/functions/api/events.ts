@@ -1,3 +1,5 @@
+import { ResultAsync } from "neverthrow";
+
 type Environment = { CONVEX_SITE_URL?: string };
 type Context = {
 	request: Request;
@@ -17,6 +19,28 @@ function unavailable(): Response {
 	});
 }
 
+/** The upstream answer as a cacheable response; `undefined` when upstream says no. */
+const fetchUpstream = ResultAsync.fromThrowable(
+	async (
+		context: Context,
+		cache: Cache,
+		key: Request,
+		url: string
+	): Promise<Response | undefined> => {
+		const upstream = await fetch(url);
+		if (!upstream.ok) return undefined;
+		const response = new Response(await upstream.text(), {
+			headers: {
+				"Content-Type": "application/json",
+				"Cache-Control": `public, max-age=${TTL}`,
+			},
+		});
+		context.waitUntil(cache.put(key, response.clone()));
+		return response;
+	},
+	(cause) => cause
+);
+
 /**
  * Same-origin view of the app's published events, cached with the Cache API
  * in the site's own zone under one fixed key, so the upstream is called about
@@ -32,18 +56,11 @@ export async function onRequestGet(context: Context): Promise<Response> {
 	if (hit) return hit;
 	const base = context.env.CONVEX_SITE_URL;
 	if (!base) return unavailable();
-	try {
-		const upstream = await fetch(`${base}${UPSTREAM_PATH}`);
-		if (!upstream.ok) return unavailable();
-		const response = new Response(await upstream.text(), {
-			headers: {
-				"Content-Type": "application/json",
-				"Cache-Control": `public, max-age=${TTL}`,
-			},
-		});
-		context.waitUntil(cache.put(key, response.clone()));
-		return response;
-	} catch {
-		return unavailable();
-	}
+	const result = await fetchUpstream(
+		context,
+		cache,
+		key,
+		`${base}${UPSTREAM_PATH}`
+	);
+	return result.unwrapOr(undefined) ?? unavailable();
 }

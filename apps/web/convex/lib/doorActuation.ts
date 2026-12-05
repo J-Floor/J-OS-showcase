@@ -3,12 +3,12 @@
 // the attempt mutations in `doorLog.ts` advance it from the row they store,
 // and `TABLE` is the only place that decides what a provider answer, a poll
 // reading or the timeout does to an attempt.
+import { invariant } from "@j-os/result";
 import type { Infer } from "convex/values";
 
 import type { doorActuation } from "../schema.ts";
 
 import type { DoorAction, DoorPosition } from "./doorProvider.ts";
-import { invariant } from "./result.ts";
 
 export const CONFIRM_POLL_MS = 500;
 export const CONFIRM_WINDOW_MS = 20_000;

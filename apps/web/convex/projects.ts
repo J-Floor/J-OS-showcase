@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -7,7 +8,7 @@ import type { MutationCtx } from "./_generated/server";
 import { authorizeEdit } from "./lib/authGuard.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import { forCoreAndBoard, internalMutation } from "./lib/functions.ts";
-import { invariant, unwrap } from "./lib/result.ts";
+import { unwrap } from "./lib/result.ts";
 import { checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { projectFields } from "./schema.ts";

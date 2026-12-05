@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { useContext, type Context } from "solid-js";
 
 /** A compound part's context, or a throw naming `part` and the `root` it
@@ -8,7 +9,6 @@ export function useRequiredContext<T>(
 	root: string
 ): T {
 	const value = useContext(context);
-	if (value === undefined)
-		throw new Error(`${part} must sit inside ${root}.`);
+	invariant(value !== undefined, `${part} must sit inside ${root}.`);
 	return value;
 }

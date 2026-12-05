@@ -1,9 +1,8 @@
+import { invariant } from "@j-os/result";
 import type { WithoutSystemFields } from "convex/server";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-
-import { invariant } from "./result.ts";
 
 /**
  * Insert a signature and add its variant to the person's `signedVariants`.

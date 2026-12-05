@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { ResultAsync } from "neverthrow";
 
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -15,6 +16,7 @@ import { emailUrls, manageNotificationsUrl } from "../emails/urls.ts";
 import { DAY_MS } from "../lib/constants.ts";
 import { entitled } from "../lib/derive.ts";
 import { sendEmail } from "../lib/email.ts";
+import { errorName } from "../lib/errors/caught.ts";
 import { internalMutation } from "../lib/functions.ts";
 import { COMMUNITY_TIERS, isBoardLevel } from "../lib/roles.ts";
 import { peopleByTiers } from "../people.ts";
@@ -191,25 +193,26 @@ export const send = internalAction({
 		let held = 0;
 		let failures = 0;
 		for (const personId of ids) {
-			try {
-				const outcome = await sendOne(context, personId);
+			const outcome = await ResultAsync.fromPromise(
+				sendOne(context, personId),
+				errorName
+			);
+			if (outcome.isOk()) {
 				failures = 0;
-				if (outcome === "sent") sent += 1;
-				else if (outcome === "held") held += 1;
-			} catch (error) {
-				held += 1;
-				failures += 1;
-				// eslint-disable-next-line no-console -- one failed person never stops the run; class only, no address or content
+				if (outcome.value === "sent") sent += 1;
+				else if (outcome.value === "held") held += 1;
+				continue;
+			}
+			held += 1;
+			failures += 1;
+			// eslint-disable-next-line no-console -- one failed person never stops the run; class only, no address or content
+			console.error(`[digest] one person failed: ${outcome.error}`);
+			if (failures >= MAX_CONSECUTIVE_FAILURES) {
+				// eslint-disable-next-line no-console -- counts only
 				console.error(
-					`[digest] one person failed: ${error instanceof Error ? error.name : "unknown"}`
+					`[digest] stopped after ${String(failures)} failures in a row`
 				);
-				if (failures >= MAX_CONSECUTIVE_FAILURES) {
-					// eslint-disable-next-line no-console -- counts only
-					console.error(
-						`[digest] stopped after ${String(failures)} failures in a row`
-					);
-					break;
-				}
+				break;
 			}
 		}
 		// eslint-disable-next-line no-console -- one summary line per run, counts only

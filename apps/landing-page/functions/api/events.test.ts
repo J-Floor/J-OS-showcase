@@ -114,6 +114,32 @@ describe("GET /api/events", () => {
 		expect(cache.put).not.toHaveBeenCalled();
 	});
 
+	it("answers 503 when reading the upstream body fails", async () => {
+		const upstream = new Response("[]");
+		vi.spyOn(upstream, "text").mockRejectedValue(new Error("cut off"));
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstream));
+		const response = await get();
+		await Promise.all(pending);
+		expect(response.status).toBe(503);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
+		expect(cache.put).not.toHaveBeenCalled();
+	});
+
+	it("answers 503 when the cache write throws", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response('[{"id":"a"}]'))
+		);
+		cache.put.mockImplementation(() => {
+			throw new Error("cache unavailable");
+		});
+		const response = await get();
+		await Promise.all(pending);
+		expect(response.status).toBe(503);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
+		expect(stored.size).toBe(0);
+	});
+
 	it("answers 503 when the upstream URL is not configured", async () => {
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);

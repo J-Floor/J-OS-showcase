@@ -1,4 +1,5 @@
 import { ShortcutPeekProvider } from "@j-os/design-system";
+import { invariant } from "@j-os/result";
 import {
 	MemoryRouter,
 	Route,
@@ -8,7 +9,6 @@ import {
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { Show, type JSX } from "solid-js";
 
-import { invariant } from "../../../../convex/lib/result.ts";
 import { AbilityProvider } from "../../../lib/ability.tsx";
 import { OPEN_DIALOG_CONTENT } from "../../../shared/dialogSelectors.ts";
 import { createEntitySelection } from "../../../shared/entity/createEntitySelection.ts";

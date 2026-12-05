@@ -25,3 +25,8 @@ if (typeof OffscreenCanvas !== "undefined") {
 	OffscreenCanvas.prototype.getContext = (() =>
 		null) as typeof OffscreenCanvas.prototype.getContext;
 }
+
+// jsdom under Node has no reportError (Bun provides it); surfaceError uses it.
+globalThis.reportError ??= (error: unknown) => {
+	window.dispatchEvent(new ErrorEvent("error", { error }));
+};

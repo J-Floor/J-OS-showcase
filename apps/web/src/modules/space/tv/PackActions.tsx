@@ -1,5 +1,6 @@
 import { Button } from "@j-os/design-system";
 import { useAction, useMutation } from "convex-solidjs";
+import { errAsync, Result, ResultAsync } from "neverthrow";
 import { createSignal, For, Show, type Accessor, type JSX } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
@@ -43,11 +44,17 @@ function asZipUpload(file: File): File | null {
 	return new File([file], file.name, { type: ZIP_TYPE });
 }
 
-function fetchBlob(url: string): Promise<Blob> {
-	return fetch(url).then((response) =>
-		response.ok
-			? response.blob()
-			: Promise.reject(new Error("download failed"))
+const DOWNLOAD_FAILED = "download failed";
+
+function fetchBlob(url: string): ResultAsync<Blob, string> {
+	return ResultAsync.fromPromise(fetch(url), () => DOWNLOAD_FAILED).andThen(
+		(response) =>
+			response.ok
+				? ResultAsync.fromPromise(
+						response.blob(),
+						() => DOWNLOAD_FAILED
+					)
+				: errAsync(DOWNLOAD_FAILED)
 	);
 }
 
@@ -55,11 +62,15 @@ function fetchBlob(url: string): Promise<Blob> {
  *  will not let the page read it (a cross-origin storage URL without CORS) the
  *  plain link takes over and the browser downloads it itself. */
 async function savePack(url: string): Promise<void> {
-	try {
-		downloadBlob(await fetchBlob(url), PACK_NAME);
-	} catch {
-		downloadHref(url, PACK_NAME);
-	}
+	const saved = await fetchBlob(url).andThen((blob) =>
+		Result.fromThrowable(
+			() => {
+				downloadBlob(blob, PACK_NAME);
+			},
+			() => DOWNLOAD_FAILED
+		)()
+	);
+	if (saved.isErr()) downloadHref(url, PACK_NAME);
 }
 
 /** Uploads a pack zip and imports it, showing the problems the server found. */

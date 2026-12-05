@@ -1,3 +1,5 @@
+import { err, ok, Result } from "neverthrow";
+
 export type Config = {
 	/** Empty only in discovery mode. */
 	groupId: string;
@@ -22,26 +24,39 @@ function optional(environment: Environment, name: string): string | undefined {
 	return value === "" ? undefined : value;
 }
 
-function required(environment: Environment, name: string): string {
-	const value = optional(environment, name);
-	if (!value)
-		throw new Error(`Missing required environment variable ${name}`);
-	return value;
+/** A required variable that is unset or empty. */
+export type ConfigError = { kind: "missing"; name: string };
+
+export function describeConfigError(error: ConfigError): string {
+	return `Missing required environment variable ${error.name}`;
 }
 
-export function loadConfig(environment: Environment): Config {
+function required(
+	environment: Environment,
+	name: string
+): Result<string, ConfigError> {
+	const value = optional(environment, name);
+	return value ? ok(value) : err({ kind: "missing", name });
+}
+
+export function loadConfig(
+	environment: Environment
+): Result<Config, ConfigError> {
 	const isDiscovery = environment.CHAT_DISCOVER === "1";
-	return {
+	const groupId = isDiscovery
+		? ok(optional(environment, "CHAT_GROUP_ID") ?? "")
+		: required(environment, "CHAT_GROUP_ID");
+	return Result.combine([
+		groupId,
+		required(environment, "CHAT_CONVEX_SITE_URL"),
+		required(environment, "CHAT_INGEST_SECRET"),
+		required(environment, "CHAT_SENDER_SALT"),
+	]).map(([group, convexSiteUrl, ingestSecret, senderSalt]) => ({
 		isDiscovery,
-		groupId: isDiscovery
-			? (optional(environment, "CHAT_GROUP_ID") ?? "")
-			: required(environment, "CHAT_GROUP_ID"),
-		convexSiteUrl: required(environment, "CHAT_CONVEX_SITE_URL").replace(
-			/\/$/,
-			""
-		),
-		ingestSecret: required(environment, "CHAT_INGEST_SECRET"),
-		senderSalt: required(environment, "CHAT_SENDER_SALT"),
+		groupId: group,
+		convexSiteUrl: convexSiteUrl.replace(/\/$/, ""),
+		ingestSecret,
+		senderSalt,
 		dbPath:
 			optional(environment, "CHAT_DB_PATH") ??
 			"/var/lib/chat-ingest/messages.db",
@@ -61,5 +76,5 @@ export function loadConfig(environment: Environment): Config {
 				optional(environment, "CHAT_SIDECAR") ??
 				"uv run --project sidecar python sidecar/extract.py"
 			).split(" "),
-	};
+	}));
 }

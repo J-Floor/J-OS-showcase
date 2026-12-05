@@ -10,7 +10,7 @@
 		"typecheck": "node node_modules/typescript7/bin/tsc -b --noEmit",
 		"test": "vitest run",
 		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "eslint \"src/**/*.{ts,tsx}\" --cache --max-warnings 0",
+		"lint:logic": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" --cache --max-warnings 0",
 		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,tsx,css,scss}\"",
@@ -18,7 +18,9 @@
 	},
 	"dependencies": {
 		"@j-os/design-system": "workspace:*",
+		"@j-os/result": "workspace:*",
 		"@solidjs/router": "catalog:",
+		"neverthrow": "catalog:",
 		"solid-js": "catalog:"
 	},
 	"devDependencies": {

@@ -24,6 +24,7 @@ import {
 	internalMutation,
 	internalQuery,
 } from "./lib/functions.ts";
+import { unwrap } from "./lib/result.ts";
 import { alertOnChange } from "./notify/alertOnChange.ts";
 import { notify } from "./notify/notify.ts";
 import { CHAT_INGEST_ONLINE_ALERT_KEY } from "./opsAlerts.ts";
@@ -271,19 +272,21 @@ export const checkHeartbeat = internalAction({
 			internal.chatIngest.heartbeatState,
 			{ now: Date.now() }
 		);
-		await alertOnChange(context, {
-			key: CHAT_INGEST_ONLINE_ALERT_KEY,
-			fingerprint: problem ?? "",
-			kind: "chatIngestAlert",
-			// "resolved" comes exactly when the fingerprint is "": no problem.
-			payloadFor: () => ({
-				...(problem === null
-					? BACK_ONLINE_COPY
-					: PROBLEM_COPY[problem]),
-				resolved: problem === null,
-				tag: CHAT_INGEST_ONLINE_ALERT_KEY,
-			}),
-		});
+		unwrap(
+			await alertOnChange(context, {
+				key: CHAT_INGEST_ONLINE_ALERT_KEY,
+				fingerprint: problem ?? "",
+				kind: "chatIngestAlert",
+				// "resolved" comes exactly when the fingerprint is "": no problem.
+				payloadFor: () => ({
+					...(problem === null
+						? BACK_ONLINE_COPY
+						: PROBLEM_COPY[problem]),
+					resolved: problem === null,
+					tag: CHAT_INGEST_ONLINE_ALERT_KEY,
+				}),
+			})
+		);
 		return null;
 	},
 });

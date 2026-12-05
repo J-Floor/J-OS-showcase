@@ -1,11 +1,11 @@
-import { JFloorProvider, ThemeSwitch } from "@j-os/design-system";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
-import { ControlsPanel } from "./ControlsPanel.tsx";
-import type { Demo } from "./types.ts";
+import { JFloorProvider, ThemeSwitch } from "@j-os/design-system";
 
+import { ControlsPanel } from "./ControlsPanel.tsx";
 import styles from "./playground.module.scss";
+import type { Demo } from "./types.ts";
 
 type ControlValue = string | number | boolean;
 
@@ -15,7 +15,7 @@ const modules = import.meta.glob("../src/components/**/*.demo.tsx", {
 
 const demos: Demo[] = Object.values(modules)
 	.map((module) => (module as { default: Demo }).default)
-	.sort((a, b) => a.title.localeCompare(b.title));
+	.sort((left, right) => left.title.localeCompare(right.title));
 
 /** Bare control defaults for a demo. */
 function defaultsOf(story: Demo): Record<string, ControlValue> {
@@ -74,7 +74,9 @@ export function Playground(): JSX.Element {
 										[styles.railItem]: true,
 										[styles.active]: story === selected(),
 									}}
-									onClick={() => pick(story)}
+									onClick={() => {
+										pick(story);
+									}}
 								>
 									{story.title}
 								</button>
@@ -94,9 +96,13 @@ export function Playground(): JSX.Element {
 								<ControlsPanel
 									story={story}
 									state={state}
-									set={(key, value) => setState(key, value)}
+									set={(key, value) => {
+										setState(key, value);
+									}}
 									presetNames={presetNamesOf(story)}
-									onPreset={(name) => applyPreset(story, name)}
+									onPreset={(name) => {
+										applyPreset(story, name);
+									}}
 								/>
 							)}
 						</Show>

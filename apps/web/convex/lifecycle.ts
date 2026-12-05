@@ -1,4 +1,5 @@
 // apps/web/convex/lifecycle.ts
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -24,7 +25,7 @@ import {
 	type Tier,
 } from "./lib/lifecycleTypes.ts";
 import { displayName } from "./lib/names.ts";
-import { invariant, unwrap } from "./lib/result.ts";
+import { unwrap } from "./lib/result.ts";
 import { formerOfTier, ROLE_TIERS } from "./lib/roles.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import {

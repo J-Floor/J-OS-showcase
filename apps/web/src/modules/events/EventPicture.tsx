@@ -72,16 +72,13 @@ function createPictureUpload(patchPicture: PatchPicture) {
 			return;
 		}
 		setBusy(true);
-		try {
-			const uploaded = await call(
-				generateUploadUrl.mutateAsync({}),
-				UPLOAD_FAILED
-			).andThen((target) => postFile(target, file));
-			if (uploaded.isErr()) setProblem(uploaded.error.message);
-			else await save(uploaded.value);
-		} finally {
-			setBusy(false);
-		}
+		const uploaded = await call(
+			generateUploadUrl.mutateAsync({}),
+			UPLOAD_FAILED
+		).andThen((target) => postFile(target, file));
+		if (uploaded.isErr()) setProblem(uploaded.error.message);
+		else await save(uploaded.value);
+		setBusy(false);
 	}
 
 	function remove() {

@@ -1,5 +1,6 @@
 // apps/web/convex/agreements.ts
 "use node";
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 
@@ -20,7 +21,7 @@ import { signedAgreement } from "./emails/generated/signedAgreement.ts";
 import { emailUrls } from "./emails/urls.ts";
 import { boardSignatories } from "./lib/boardSignatories.ts";
 import { sendEmail } from "./lib/email.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 
 /**
  * Decode the template from base64 (stored in templates.ts as bytesBase64).

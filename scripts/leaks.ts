@@ -1,4 +1,4 @@
-import { checkLeaks } from "./mirror/leakCheck";
+import { checkLeaks } from "./mirror/leakCheck.ts";
 
 const LEAKS_TIMEOUT_MS = 600_000;
 const LEAK_EXIT = 1;

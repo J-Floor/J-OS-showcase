@@ -1,0 +1,28 @@
+{
+	"name": "@j-os/result",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.ts\"",
+		"lint": "bun run lint:logic",
+		"lint:logic": "eslint \"*.ts\" --cache --max-warnings 0",
+		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit"
+	},
+	"dependencies": {
+		"neverthrow": "catalog:"
+	},
+	"devDependencies": {
+		"@j-os/config-eslint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@types/bun": "1.4.2",
+		"eslint": "catalog:",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:",
+		"typescript7": "catalog:"
+	}
+}

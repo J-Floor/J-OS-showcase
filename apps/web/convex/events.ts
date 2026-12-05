@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 import { err, ok, type Result } from "neverthrow";
@@ -15,7 +16,7 @@ import {
 	mutation,
 } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
-import { getOrRefuse, invariant, refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import { utcFromLocal } from "./lib/time.ts";

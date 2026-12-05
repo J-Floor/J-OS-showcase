@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { Result, ResultAsync } from "neverthrow";
 
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -56,17 +57,19 @@ function buildOutgoing(
 	{ kind, definition, payload }: DeliveryTarget,
 	recipients: readonly ResolvedRecipient[]
 ): Outgoing[] {
+	const build = Result.fromThrowable(
+		(recipient: ResolvedRecipient) => definition.push(payload, recipient),
+		(error) => error
+	);
 	return recipients.map((recipient) => {
-		try {
-			return { recipient, message: definition.push(payload, recipient) };
-		} catch (err) {
-			// eslint-disable-next-line no-console -- surface the isolated push builder failure in the Convex logs
-			console.error(
-				`[notify:${kind}] push message for ${recipient.email} failed`,
-				err
-			);
-			return { recipient, message: undefined };
-		}
+		const message = build(recipient);
+		if (message.isOk()) return { recipient, message: message.value };
+		// eslint-disable-next-line no-console -- surface the isolated push builder failure in the Convex logs
+		console.error(
+			`[notify:${kind}] push message for ${recipient.email} failed`,
+			message.error
+		);
+		return { recipient, message: undefined };
 	});
 }
 
@@ -93,16 +96,17 @@ async function recordHistory(
 ): Promise<void> {
 	const rows = toHistoryRows(outgoing);
 	if (rows.length === 0) return;
-	try {
-		await context.runMutation(internal.notify.inbox.record, {
+	const recorded = await ResultAsync.fromPromise(
+		context.runMutation(internal.notify.inbox.record, {
 			kind,
 			rows,
 			requestId,
-		});
-	} catch (err) {
+		}),
+		(error) => error
+	);
+	if (recorded.isErr())
 		// eslint-disable-next-line no-console -- surface the failed history write in the Convex logs; delivery goes on
-		console.error(`[notify:${kind}] history write failed`, err);
-	}
+		console.error(`[notify:${kind}] history write failed`, recorded.error);
 }
 
 async function deliverPush(
@@ -115,21 +119,24 @@ async function deliverPush(
 		tally.failed += 1;
 		return tally;
 	}
-	try {
-		const sent: PushSendResult = await context.runAction(
-			internal.notify.channels.push.send,
-			{ subscriptions: recipient.subscriptions, message }
-		);
-		tally.delivered += sent.delivered;
-		tally.failed += sent.failed;
-	} catch (err) {
-		tally.failed += 1;
-		// eslint-disable-next-line no-console -- surface the isolated push failure in the Convex logs
-		console.error(
-			`[notify:${kind}] push to ${recipient.email} failed`,
-			err
-		);
+	const sent = await ResultAsync.fromPromise<PushSendResult, unknown>(
+		context.runAction(internal.notify.channels.push.send, {
+			subscriptions: recipient.subscriptions,
+			message,
+		}),
+		(error) => error
+	);
+	if (sent.isOk()) {
+		tally.delivered += sent.value.delivered;
+		tally.failed += sent.value.failed;
+		return tally;
 	}
+	tally.failed += 1;
+	// eslint-disable-next-line no-console -- surface the isolated push failure in the Convex logs
+	console.error(
+		`[notify:${kind}] push to ${recipient.email} failed`,
+		sent.error
+	);
 	return tally;
 }
 
@@ -139,10 +146,11 @@ async function deliverEmail(
 	recipient: ResolvedRecipient
 ): Promise<Tally> {
 	const tally: Tally = { delivered: 0, failed: 0 };
-	try {
-		const email = definition.email?.(payload, recipient);
-		if (email) {
-			const sent = await sendNotificationEmail(context, {
+	const attempt = await ResultAsync.fromThrowable(
+		async () => {
+			const email = definition.email?.(payload, recipient);
+			if (!email) return;
+			return await sendNotificationEmail(context, {
 				to: recipient.email,
 				kind,
 				message: email,
@@ -151,23 +159,23 @@ async function deliverEmail(
 						? "critical"
 						: "notification",
 			});
-			if (sent.isErr()) {
-				tally.failed += 1;
-				// eslint-disable-next-line no-console -- surface the isolated email failure in the Convex logs
-				console.error(
-					`[notify:${kind}] email to ${recipient.email} failed`,
-					sent.error.type
-				);
-			} else tally.delivered += 1;
-		}
-	} catch (err) {
+		},
+		(error) => error
+	)();
+	function failed(detail: unknown): Tally {
 		tally.failed += 1;
 		// eslint-disable-next-line no-console -- surface the isolated email failure in the Convex logs
 		console.error(
 			`[notify:${kind}] email to ${recipient.email} failed`,
-			err
+			detail
 		);
+		return tally;
 	}
+	if (attempt.isErr()) return failed(attempt.error);
+	const sent = attempt.value;
+	if (sent === undefined) return tally;
+	if (sent.isErr()) return failed(sent.error.type);
+	tally.delivered += 1;
 	return tally;
 }
 

@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -12,7 +13,7 @@ import { forSignedIn, mutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { requiredSelfStepIds } from "./lib/onboardingSteps.ts";
 import { selfView } from "./lib/personViews.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { refuse, unwrap } from "./lib/result.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
 
 /**

@@ -12,7 +12,9 @@
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\""
 	},
 	"dependencies": {
-		"@whiskeysockets/baileys": "7.0.0-rc14"
+		"@j-os/result": "workspace:*",
+		"@whiskeysockets/baileys": "7.0.0-rc14",
+		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
 		"@j-os/config-eslint": "workspace:*",

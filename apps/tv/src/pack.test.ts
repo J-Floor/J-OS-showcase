@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadPack } from "./pack.ts";
+import { loadPack as loadPackResult, type ImageCache } from "./pack.ts";
 
 const PNG = new Uint8Array([137, 80, 78, 71]);
 const createUrl = vi.fn<(blob: Blob) => string>();
@@ -36,6 +36,11 @@ const CONFIG = `<?xml version="1.0" encoding="UTF-8"?>
   <slide id="gone" type="image" src="slides/gone.png" duration="20" enabled="true"/>
 </tv>
 `;
+
+/** A pack that loads: the Result unwrapped (a test asserts on what it holds). */
+function loadPack(zip: Uint8Array, reuse?: ImageCache) {
+	return loadPackResult(zip, reuse)._unsafeUnwrap();
+}
 
 function one(attributes: string): ReturnType<typeof loadPack> {
 	const config = `<tv version="1"><slide id="a" type="image" src="slides/a.png" ${attributes}/><slide id="ok" type="image" src="slides/a.png" duration="9" enabled="true"/></tv>`;
@@ -72,19 +77,34 @@ describe("loadPack", () => {
 		expect(createUrl.mock.calls[0]?.[0].type).toBe("image/png");
 	});
 
-	it("throws on a pack without config.xml or with a broken one", () => {
-		expect(() => loadPack(zipSync({ "slides/a.png": PNG }))).toThrow();
-		expect(() => loadPack(pack("<tv"))).toThrow();
-		expect(() => loadPack(pack("<show/>"))).toThrow();
+	it("fails a pack without config.xml or with a broken one", () => {
+		expect(
+			loadPackResult(zipSync({ "slides/a.png": PNG }))._unsafeUnwrapErr()
+		).toEqual({
+			kind: "noConfig",
+		});
+		expect(loadPackResult(pack("<tv"))._unsafeUnwrapErr()).toEqual({
+			kind: "notTvConfig",
+		});
+		expect(loadPackResult(pack("<show/>"))._unsafeUnwrapErr()).toEqual({
+			kind: "notTvConfig",
+		});
+		expect(loadPackResult(strToU8("not a zip"))._unsafeUnwrapErr()).toEqual(
+			{
+				kind: "unreadable",
+			}
+		);
 	});
 
 	it("refuses an entry over the size cap and revokes nothing it did not create", () => {
 		const big = new Uint8Array(8 * 1024 * 1024 + 1);
 		const config =
 			'<tv version="1" transition="fade"><slide id="a" type="image" src="slides/a.png" duration="5" enabled="true"/></tv>';
-		expect(() => loadPack(pack(config, { "slides/a.png": big }))).toThrow(
-			/too large/
-		);
+		expect(
+			loadPackResult(
+				pack(config, { "slides/a.png": big })
+			)._unsafeUnwrapErr()
+		).toEqual({ kind: "entryTooLarge", path: "slides/a.png" });
 		expect(createUrl).not.toHaveBeenCalled();
 	});
 
@@ -100,9 +120,11 @@ describe("loadPack", () => {
 		const big = new Uint8Array(8 * 1024 * 1024 + 1);
 		const config =
 			'<tv version="1"><slide id="a" type="image" src="slides/a.png" duration="5" enabled="true"/><slide id="b" type="image" src="slides/b.png" duration="5" enabled="true"/></tv>';
-		expect(() =>
-			loadPack(pack(config, { "slides/a.png": PNG, "slides/b.png": big }))
-		).toThrow();
+		expect(
+			loadPackResult(
+				pack(config, { "slides/a.png": PNG, "slides/b.png": big })
+			).isErr()
+		).toBe(true);
 		expect(revoke).toHaveBeenCalledWith("blob:fake-1");
 	});
 
@@ -181,6 +203,25 @@ describe("loadPack", () => {
 		expect(loaded.slides.map((slide) => slide.html)).toEqual([html, html]);
 	});
 
+	it("fails the pack when an HTML slide's asset is over the size cap, and stops reading its other assets", () => {
+		const big = new Uint8Array(8 * 1024 * 1024 + 1);
+		const config =
+			'<tv version="1"><slide id="a" type="html" src="slides/a.html" duration="9"/></tv>';
+		const result = loadPackResult(
+			pack(config, {
+				"slides/a.html": strToU8(
+					'<img src="assets/x.png"><img src="assets/y.png">'
+				),
+				"assets/x.png": big,
+				"assets/y.png": PNG,
+			})
+		);
+		expect(result._unsafeUnwrapErr()).toEqual({
+			kind: "entryTooLarge",
+			path: "assets/x.png",
+		});
+	});
+
 	it("inflates a shared asset once however many slides use it", () => {
 		const asset = new Uint8Array(5 * 1024 * 1024);
 		const slides = Array.from(
@@ -229,9 +270,11 @@ describe("loadPack", () => {
 				'<img src="assets/big.png">'
 			);
 		}
-		expect(() =>
-			loadPack(pack(`<tv version="1">${slides}</tv>`, files))
-		).toThrow(/too large/);
+		expect(
+			loadPackResult(
+				pack(`<tv version="1">${slides}</tv>`, files)
+			)._unsafeUnwrapErr()
+		).toEqual({ kind: "htmlTooLarge" });
 	});
 
 	describe("reusing image blob URLs", () => {
@@ -266,12 +309,12 @@ describe("loadPack", () => {
 				pack(IMG, { "slides/a.png": PNG, "slides/b.png": PNG })
 			);
 			const big = new Uint8Array(8 * 1024 * 1024 + 1);
-			expect(() =>
-				loadPack(
+			expect(
+				loadPackResult(
 					pack(IMG, { "slides/a.png": PNG, "slides/b.png": big }),
 					first.images
-				)
-			).toThrow();
+				).isErr()
+			).toBe(true);
 			expect(revoke).not.toHaveBeenCalledWith(first.slides[0]?.imageUrl);
 		});
 	});

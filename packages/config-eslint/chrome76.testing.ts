@@ -72,6 +72,19 @@ export function describeChrome76Eslint(root: string, entry: string): void {
 			TIMEOUT_MS
 		);
 
+		// This package's no-restricted-properties list replaces the shared one, so
+		// it must repeat the shared bans.
+		it.each(["_unsafeUnwrap", "_unsafeUnwrapErr"])(
+			"keeps the shared ban on %s",
+			async (method) => {
+				const code = `declare const result: { ${method}(): number };\nresult.${method}();\n`;
+				expect(
+					fires(await lintTs(code), "no-restricted-properties")
+				).toBe(true);
+			},
+			TIMEOUT_MS
+		);
+
 		it.each(
 			chrome76DomApis.flatMap(({ owners, property }) =>
 				owners.map((owner) => [owner, property] as const)

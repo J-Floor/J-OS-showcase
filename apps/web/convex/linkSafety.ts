@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { ResultAsync } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import {
@@ -6,6 +7,7 @@ import {
 	internalQuery,
 	type ActionCtx,
 } from "./_generated/server";
+import { errorName } from "./lib/errors/caught.ts";
 import { forSignedIn, internalMutation } from "./lib/functions.ts";
 import { verdictFor } from "./lib/linkVerdicts.ts";
 import { refuse } from "./lib/result.ts";
@@ -73,39 +75,45 @@ async function fetchThreatMatches(
 	urls: string[],
 	key: string
 ): Promise<SafeBrowsingResponse | null> {
-	try {
-		const response = await fetch(SAFE_BROWSING_ENDPOINT, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"X-Goog-Api-Key": key,
-			},
-			body: JSON.stringify({
-				client: { clientId: "j-os", clientVersion: "1" },
-				threatInfo: {
-					threatTypes: THREAT_TYPES,
-					platformTypes: ["ANY_PLATFORM"],
-					threatEntryTypes: ["URL"],
-					threatEntries: urls.map((url) => ({ url })),
+	const response = await ResultAsync.fromThrowable(
+		() =>
+			fetch(SAFE_BROWSING_ENDPOINT, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"X-Goog-Api-Key": key,
 				},
+				body: JSON.stringify({
+					client: { clientId: "j-os", clientVersion: "1" },
+					threatInfo: {
+						threatTypes: THREAT_TYPES,
+						platformTypes: ["ANY_PLATFORM"],
+						threatEntryTypes: ["URL"],
+						threatEntries: urls.map((url) => ({ url })),
+					},
+				}),
 			}),
-		});
-		if (!response.ok) {
-			// eslint-disable-next-line no-console -- surface API failures in the Convex logs
-			console.error(
-				`[linkSafety] Safe Browsing returned ${String(response.status)}`
-			);
-			return null;
-		}
-		return (await response.json()) as SafeBrowsingResponse;
-	} catch (error) {
-		// The error message can carry the request URL; log the name only.
+		errorName
+	)();
+	if (response.isErr()) return logRequestFailed(response.error);
+	if (!response.value.ok) {
 		// eslint-disable-next-line no-console -- surface API failures in the Convex logs
 		console.error(
-			`[linkSafety] Safe Browsing request failed: ${error instanceof Error ? error.name : "unknown"}`
+			`[linkSafety] Safe Browsing returned ${String(response.value.status)}`
 		);
 		return null;
 	}
+	const data = await ResultAsync.fromPromise(
+		response.value.json() as Promise<SafeBrowsingResponse>,
+		errorName
+	);
+	return data.isErr() ? logRequestFailed(data.error) : data.value;
+}
+
+function logRequestFailed(name: string): null {
+	// eslint-disable-next-line no-console -- surface API failures in the Convex logs
+	console.error(`[linkSafety] Safe Browsing request failed: ${name}`);
+	return null;
 }
 
 function threatsByUrl(data: SafeBrowsingResponse): Map<string, string> {

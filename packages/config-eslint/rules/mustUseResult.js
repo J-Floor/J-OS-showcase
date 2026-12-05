@@ -2,36 +2,47 @@
 // reports (a Result handed to a function that really consumes it) and more
 // real ones (a Promise of a Result, or a Result returned where nobody reads
 // it). Tested by mustUseResult.test.js.
+//
+// Options: `consumers` maps a file (matched by the end of its path) to the
+// functions declared there that consume a Result, and `resolverFile` names
+// the one file whose Promise resolvers may take a Result. Both default to
+// none. `ignore` from @j-os/result, the deliberate drop, is a consumer in
+// every package without being named.
 import neverthrow from "@ninoseki/eslint-plugin-neverthrow";
 import ts from "typescript";
 
 /** How to handle a Result. Used by this rule's message and by the
- *  `_unsafeUnwrap` bans in eslint.config.js. */
+ *  `_unsafeUnwrap` bans in the shared config. */
 export const HANDLE_RESULT =
 	"Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap.";
 
 // The plugin doesn't count handing a Result to a function as a use, so
-// unwrap(await requireRole(...)) is reported. Only these functions really
-// consume a Result, and a call counts only when the type checker resolves it
-// to the declaration in that file: a lookalike of the same name elsewhere is
-// still a drop.
-// unwrap: the handler-edge unwrap (throws the Err).
-// unwrapLogged: logs a refusal's internal detail, then unwraps.
-// trackResult: shows the Err in the area of the action and hands the Result
-// back; called bare or as a method (saveError.trackResult(...)). Its own
-// returned Result may be dropped: the Err is already shown.
-// settleRosterAction: shows the Err in the roster tab's error area.
-const RESULT_CONSUMERS = {
-	"convex/lib/result.ts": ["unwrap", "unwrapLogged"],
-	"src/shared/createActionError.ts": ["trackResult"],
-	"src/modules/community/actions/RosterActionError.tsx": [
-		"settleRosterAction",
-	],
-};
+// unwrap(await requireRole(...)) is reported. Only the functions in the
+// `consumers` option really consume a Result, and a call counts only when the
+// type checker resolves it to the declaration in that file: a lookalike of
+// the same name elsewhere is still a drop.
 // A Promise resolver hands the Result on to whoever awaits the Promise. Its
 // signature is declared in TypeScript's lib, so it is recognised by where its
-// parameter is declared instead: only in withTimeout's race.
-const RESOLVER_FILE = "/src/lib/withTimeout.ts";
+// parameter is declared instead: only in the `resolverFile` option's file.
+const OPTIONS_SCHEMA = [
+	{
+		type: "object",
+		properties: {
+			consumers: {
+				type: "object",
+				additionalProperties: {
+					type: "array",
+					items: { type: "string" },
+				},
+			},
+			resolverFile: { type: "string" },
+		},
+		additionalProperties: false,
+	},
+];
+
+/** The consumers every package shares, added to the `consumers` option. */
+const BUILT_IN_CONSUMERS = { "packages/result/index.ts": ["ignore"] };
 
 const RESULT_METHODS = [
 	"mapErr",
@@ -96,17 +107,22 @@ function resultTypeTools(checker) {
 	return { isResultType, carriesResult, returnsNothing };
 }
 
-/** Which calls really consume a Result, per RESULT_CONSUMERS. */
-function consumerTools(checker, toTs) {
+/** Which calls really consume a Result, per the rule's options. */
+function consumerTools(checker, toTs, { consumers = {}, resolverFile }) {
+	const allConsumers = [
+		...Object.entries(BUILT_IN_CONSUMERS),
+		...Object.entries(consumers),
+	];
 	function isResolver(callee) {
 		if (callee.type !== "Identifier") return false;
 		const declaration = checker.getSymbolAtLocation(
 			toTs(callee)
 		)?.valueDeclaration;
 		return (
+			resolverFile !== undefined &&
 			declaration !== undefined &&
 			ts.isParameter(declaration) &&
-			declaration.getSourceFile().fileName.endsWith(RESOLVER_FILE)
+			declaration.getSourceFile().fileName.endsWith(`/${resolverFile}`)
 		);
 	}
 	function isConsumer(callNode) {
@@ -117,7 +133,7 @@ function consumerTools(checker, toTs) {
 		const name = declaration?.name?.getText();
 		if (name === undefined) return false;
 		const fileName = declaration.getSourceFile().fileName;
-		return Object.entries(RESULT_CONSUMERS).some(
+		return allConsumers.some(
 			([file, names]) =>
 				fileName.endsWith(`/${file}`) && names.includes(name)
 		);
@@ -205,7 +221,7 @@ function typeTools(context) {
 		isResultType,
 		carriesResult,
 		returnIsDiscarded,
-		...consumerTools(checker, toTs),
+		...consumerTools(checker, toTs, context.options[0] ?? {}),
 		isThenned,
 	};
 }
@@ -277,6 +293,7 @@ export const mustUseResult = {
 	...pluginRule,
 	meta: {
 		...pluginRule.meta,
+		schema: OPTIONS_SCHEMA,
 		messages: { mustUseResult: `This Result is dropped. ${HANDLE_RESULT}` },
 	},
 	create: (context) => {

@@ -41,16 +41,18 @@ async function press(selector) {
 	})()`);
 }
 
-/** Waits for `selector` by polling (`page.wait(selector)` is unreliable). */
+/** Waits for `selector` by polling (`page.wait(selector)` is unreliable).
+ *  Returns `{ ok: true }`, or `{ ok: false, message }` when it never
+ *  appeared. */
 async function waitFor(selector) {
 	for (let tries = 0; tries < POLL_TRIES; tries += 1) {
 		const found = await page.eval(
 			`document.querySelector(${JSON.stringify(selector)}) !== null`
 		);
-		if (found) return;
+		if (found) return { ok: true };
 		await pause(POLL_MS);
 	}
-	throw new Error(`morph-probe: ${selector} never appeared`);
+	return { ok: false, message: `morph-probe: ${selector} never appeared` };
 }
 
 /** Runs in the page: wraps `startViewTransition` so each call records its
@@ -141,27 +143,33 @@ await page.eval(() => {
 	const rail = [...document.querySelectorAll("aside button")];
 	rail.find((button) => button.textContent?.trim() === "Morph")?.click();
 });
-await waitFor(SOURCE);
-await page.eval(install);
-// Twice: a sheet's first open builds its body inside the morph, so only a
-// later open pairs the values.
-for (const round of [1, 2]) {
-	await press(SOURCE);
-	await settle();
-	await page.press("Escape");
-	await settle();
-	console.log(`round ${round} done`);
+const appeared = await waitFor(SOURCE);
+if (!appeared.ok) {
+	process.stderr.write(`${appeared.message}\n`);
+	process.exitCode = 1;
+} else {
+	await page.eval(install);
+	// Twice: a sheet's first open builds its body inside the morph, so only a
+	// later open pairs the values.
+	for (const round of [1, 2]) {
+		await press(SOURCE);
+		await settle();
+		await page.press("Escape");
+		await settle();
+		console.log(`round ${round} done`);
+	}
+	const result = await page.eval(summary);
+	const morphMs = await page.eval(morphDuration);
+	console.log(`morph duration ${morphMs} ms`);
+	for (const [index, transition] of result.entries()) {
+		let skipped = "";
+		if (transition.gap === 0) skipped = " (SKIPPED)";
+		else if (transition.gap < morphMs / 2)
+			skipped = " (LIKELY SKIPPED: short)";
+		console.log(
+			`#${index} ${transition.kinds}: ready ${transition.ready} ms, finished ${transition.finished} ms, gap ${transition.gap} ms${skipped}, ${transition.frames} frames`
+		);
+		console.log(`   animated: ${transition.names.join(", ")}`);
+	}
+	console.log(JSON.stringify(result, null, "\t"));
 }
-const result = await page.eval(summary);
-const morphMs = await page.eval(morphDuration);
-console.log(`morph duration ${morphMs} ms`);
-for (const [index, transition] of result.entries()) {
-	let skipped = "";
-	if (transition.gap === 0) skipped = " (SKIPPED)";
-	else if (transition.gap < morphMs / 2) skipped = " (LIKELY SKIPPED: short)";
-	console.log(
-		`#${index} ${transition.kinds}: ready ${transition.ready} ms, finished ${transition.finished} ms, gap ${transition.gap} ms${skipped}, ${transition.frames} frames`
-	);
-	console.log(`   animated: ${transition.names.join(", ")}`);
-}
-console.log(JSON.stringify(result, null, "\t"));

@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/fallow/schema.json",
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
-		"apps/web/eslint/fixtures/*.{ts,tsx}",
+		"packages/config-eslint/rules/fixtures/**/*.{ts,tsx}",
 		"apps/web/vitest.stryker.config.ts",
 		"apps/landing-page-legacy/src/entry-server.tsx",
 		"apps/landing-page/src/entry-server.tsx",

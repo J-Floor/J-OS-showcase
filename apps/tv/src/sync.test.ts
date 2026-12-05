@@ -1,6 +1,8 @@
+import { err, ok, type Result } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Manifest, PackDownload } from "./api.ts";
+import type { ApiResult, Manifest, PackDownload } from "./api.ts";
+import type { PackError } from "./pack.ts";
 
 const api = vi.hoisted(() => ({
 	fetchManifest:
@@ -8,7 +10,7 @@ const api = vi.hoisted(() => ({
 			(
 				token: string,
 				signal?: AbortSignal
-			) => Promise<Manifest | "unauthorized">
+			) => Promise<ApiResult<Manifest>>
 		>(),
 	fetchSlide:
 		vi.fn<
@@ -16,14 +18,14 @@ const api = vi.hoisted(() => ({
 				token: string,
 				source: string,
 				signal?: AbortSignal
-			) => Promise<Blob | "unauthorized" | "missing">
+			) => Promise<ApiResult<Blob>>
 		>(),
 	fetchPack:
 		vi.fn<
 			(
 				token: string,
 				signal?: AbortSignal
-			) => Promise<PackDownload | "unauthorized" | "missing">
+			) => Promise<ApiResult<PackDownload>>
 		>(),
 	fetchSchedule:
 		vi.fn<
@@ -31,9 +33,7 @@ const api = vi.hoisted(() => ({
 				token: string,
 				signal?: AbortSignal
 			) => Promise<
-				| { xml: string; version: number | undefined }
-				| "unauthorized"
-				| "missing"
+				ApiResult<{ xml: string; version: number | undefined }>
 			>
 		>(),
 }));
@@ -44,12 +44,15 @@ const packMock = vi.hoisted(() => ({
 		(
 			zip: Uint8Array,
 			reuse?: ReadonlyMap<string, { key: string; url: string }>
-		) => {
-			transition: "fade" | "slide" | "none";
-			slides: unknown[];
-			objectUrls: string[];
-			images?: ReadonlyMap<string, { key: string; url: string }>;
-		}
+		) => Result<
+			{
+				transition: "fade" | "slide" | "none";
+				slides: unknown[];
+				objectUrls: string[];
+				images?: ReadonlyMap<string, { key: string; url: string }>;
+			},
+			PackError
+		>
 	>(),
 }));
 vi.mock("./pack.ts", () => packMock);
@@ -99,7 +102,7 @@ beforeEach(() => {
 			new URL(source, "https://x.example.com").searchParams.get("id") ??
 			"";
 		const rev = revs.get(id) ?? 1;
-		return Promise.resolve(body(id, rev));
+		return Promise.resolve(ok(body(id, rev)));
 	});
 });
 
@@ -112,17 +115,17 @@ afterEach(() => {
 	revs.clear();
 });
 
-function start(onUnauthorized = vi.fn()) {
+function start(onUnauthorized = vi.fn(), onTick?: () => void) {
 	return {
 		onUnauthorized,
-		sync: runSync({ token: "tok", root, player, onUnauthorized }),
+		sync: runSync({ token: "tok", root, player, onUnauthorized, onTick }),
 	};
 }
 
 describe("runSync", () => {
 	it("builds html and image slides and hands them to the player", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html"), slide("img1", "image")])
+			ok(manifest(1, [slide("htm1", "html"), slide("img1", "image")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
@@ -141,7 +144,7 @@ describe("runSync", () => {
 
 	it("polls the manifest every 60 seconds and skips slides when the version is unchanged", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
@@ -158,23 +161,27 @@ describe("runSync", () => {
 
 	it("refetches only slides whose rev changed or that are new", async () => {
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(1, [
-				slide("htm1", "html"),
-				slide("htm2", "html"),
-				slide("img1", "image"),
-			])
+			ok(
+				manifest(1, [
+					slide("htm1", "html"),
+					slide("htm2", "html"),
+					slide("img1", "image"),
+				])
+			)
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(api.fetchSlide).toHaveBeenCalledTimes(3);
 		revs.set("htm2", 2);
 		api.fetchManifest.mockResolvedValue(
-			manifest(2, [
-				slide("htm1", "html"),
-				slide("htm2", "html", 2),
-				slide("img1", "image"),
-				slide("htm3", "html"),
-			])
+			ok(
+				manifest(2, [
+					slide("htm1", "html"),
+					slide("htm2", "html", 2),
+					slide("img1", "image"),
+					slide("htm3", "html"),
+				])
+			)
 		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		const refetched = api.fetchSlide.mock.calls
@@ -197,13 +204,13 @@ describe("runSync", () => {
 
 	it("revokes object URLs of replaced and removed images, not kept ones", async () => {
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(1, [slide("img1", "image"), slide("img2", "image")])
+			ok(manifest(1, [slide("img1", "image"), slide("img2", "image")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		revs.set("img1", 2);
 		api.fetchManifest.mockResolvedValue(
-			manifest(2, [slide("img1", "image", 2)])
+			ok(manifest(2, [slide("img1", "image", 2)]))
 		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(revokeUrl).toHaveBeenCalledTimes(2);
@@ -214,15 +221,15 @@ describe("runSync", () => {
 
 	it("keeps the previous slides when the network fails, then recovers", async () => {
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockRejectedValueOnce(new Error("offline"));
+		api.fetchManifest.mockResolvedValueOnce(err({ kind: "network" }));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).toHaveBeenCalledTimes(1);
 		api.fetchManifest.mockResolvedValue(
-			manifest(2, [slide("htm1", "html"), slide("htm2", "html")])
+			ok(manifest(2, [slide("htm1", "html"), slide("htm2", "html")]))
 		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).toHaveBeenCalledTimes(2);
@@ -231,7 +238,7 @@ describe("runSync", () => {
 
 	it("keeps the previous slides when a slide fetch fails, without refetching the ones that worked", async () => {
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
@@ -240,11 +247,11 @@ describe("runSync", () => {
 			slide("htm2", "html"),
 			slide("htm3", "html"),
 		]);
-		api.fetchManifest.mockResolvedValue(next);
+		api.fetchManifest.mockResolvedValue(ok(next));
 		api.fetchSlide.mockImplementationOnce((_token, source) =>
-			Promise.resolve(body(source.slice(-4), 1))
+			Promise.resolve(ok(body(source.slice(-4), 1)))
 		);
-		api.fetchSlide.mockRejectedValueOnce(new Error("429"));
+		api.fetchSlide.mockResolvedValueOnce(err({ kind: "network" }));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(60_000);
@@ -262,7 +269,7 @@ describe("runSync", () => {
 
 	it("clears the token and re-enters pairing on unauthorized", async () => {
 		storage.setToken("tok");
-		api.fetchManifest.mockResolvedValue("unauthorized");
+		api.fetchManifest.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(storage.getToken()).toBeNull();
@@ -273,14 +280,18 @@ describe("runSync", () => {
 	});
 
 	it("fetches the schedule once when the manifest advertises a new version", async () => {
-		api.fetchManifest.mockResolvedValue({
-			...manifest(1, [slide("htm1", "html")]),
-			scheduleVersion: 2,
-		});
-		api.fetchSchedule.mockResolvedValue({
-			xml: '<schedule><day name="mon" off="all"/></schedule>',
-			version: 2,
-		});
+		api.fetchManifest.mockResolvedValue(
+			ok({
+				...manifest(1, [slide("htm1", "html")]),
+				scheduleVersion: 2,
+			})
+		);
+		api.fetchSchedule.mockResolvedValue(
+			ok({
+				xml: '<schedule><day name="mon" off="all"/></schedule>',
+				version: 2,
+			})
+		);
 		const onSchedule = vi.fn();
 		const sync = runSync({
 			token: "tok",
@@ -298,11 +309,13 @@ describe("runSync", () => {
 	});
 
 	it("keeps playing slides when the schedule fetch fails", async () => {
-		api.fetchManifest.mockResolvedValue({
-			...manifest(1, [slide("htm1", "html")]),
-			scheduleVersion: 2,
-		});
-		api.fetchSchedule.mockRejectedValue(new Error("down"));
+		api.fetchManifest.mockResolvedValue(
+			ok({
+				...manifest(1, [slide("htm1", "html")]),
+				scheduleVersion: 2,
+			})
+		);
+		api.fetchSchedule.mockResolvedValue(err({ kind: "network" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).not.toHaveBeenCalled();
@@ -313,7 +326,7 @@ describe("runSync", () => {
 	it("clears the stored schedule with the token on unauthorized", async () => {
 		storage.setToken("tok");
 		storage.setSchedule('<schedule><day name="mon" off="all"/></schedule>');
-		api.fetchManifest.mockResolvedValue("unauthorized");
+		api.fetchManifest.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(storage.getSchedule()).toBeNull();
@@ -332,7 +345,7 @@ describe("runSync", () => {
 
 	it("calls onTick after each successful manifest, not after a 401", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const onTick = vi.fn();
 		const sync = runSync({
@@ -347,7 +360,7 @@ describe("runSync", () => {
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(onTick).toHaveBeenCalledTimes(2);
 		sync.stop();
-		api.fetchManifest.mockResolvedValue("unauthorized");
+		api.fetchManifest.mockResolvedValue(err({ kind: "unauthorized" }));
 		const denied = vi.fn();
 		const second = runSync({
 			token: "tok",
@@ -363,11 +376,13 @@ describe("runSync", () => {
 
 	it("treats an unauthorized schedule like an unauthorized manifest", async () => {
 		storage.setToken("tok");
-		api.fetchManifest.mockResolvedValue({
-			...manifest(1, [slide("htm1", "html")]),
-			scheduleVersion: 2,
-		});
-		api.fetchSchedule.mockResolvedValue("unauthorized");
+		api.fetchManifest.mockResolvedValue(
+			ok({
+				...manifest(1, [slide("htm1", "html")]),
+				scheduleVersion: 2,
+			})
+		);
+		api.fetchSchedule.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -380,20 +395,26 @@ describe("runSync", () => {
 	it("expires on a schedule 401 after an earlier successful schedule", async () => {
 		storage.setToken("tok");
 		api.fetchManifest
-			.mockResolvedValueOnce({
-				...manifest(1, [slide("htm1", "html")]),
-				scheduleVersion: 1,
-			})
-			.mockResolvedValue({
-				...manifest(1, [slide("htm1", "html")]),
-				scheduleVersion: 2,
-			});
+			.mockResolvedValueOnce(
+				ok({
+					...manifest(1, [slide("htm1", "html")]),
+					scheduleVersion: 1,
+				})
+			)
+			.mockResolvedValue(
+				ok({
+					...manifest(1, [slide("htm1", "html")]),
+					scheduleVersion: 2,
+				})
+			);
 		api.fetchSchedule
-			.mockResolvedValueOnce({
-				xml: '<schedule><day name="mon" off="all"/></schedule>',
-				version: 1,
-			})
-			.mockResolvedValue("unauthorized");
+			.mockResolvedValueOnce(
+				ok({
+					xml: '<schedule><day name="mon" off="all"/></schedule>',
+					version: 1,
+				})
+			)
+			.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).not.toHaveBeenCalled();
@@ -407,14 +428,18 @@ describe("runSync", () => {
 
 	it("keeps slides playing and the timer armed when onSchedule throws", async () => {
 		storage.clearSchedule();
-		api.fetchManifest.mockResolvedValue({
-			...manifest(1, [slide("htm1", "html")]),
-			scheduleVersion: 2,
-		});
-		api.fetchSchedule.mockResolvedValue({
-			xml: '<schedule><day name="mon" off="all"/></schedule>',
-			version: 2,
-		});
+		api.fetchManifest.mockResolvedValue(
+			ok({
+				...manifest(1, [slide("htm1", "html")]),
+				scheduleVersion: 2,
+			})
+		);
+		api.fetchSchedule.mockResolvedValue(
+			ok({
+				xml: '<schedule><day name="mon" off="all"/></schedule>',
+				version: 2,
+			})
+		);
 		const onSchedule = vi.fn(() => {
 			throw new Error("controller broke");
 		});
@@ -437,10 +462,12 @@ describe("runSync", () => {
 	});
 
 	it("applies a new manifest while the schedule fetch is still pending", async () => {
-		api.fetchManifest.mockResolvedValue({
-			...manifest(1, [slide("htm1", "html")]),
-			scheduleVersion: 2,
-		});
+		api.fetchManifest.mockResolvedValue(
+			ok({
+				...manifest(1, [slide("htm1", "html")]),
+				scheduleVersion: 2,
+			})
+		);
 		api.fetchSchedule.mockImplementation(
 			() =>
 				new Promise<never>(() => {
@@ -457,9 +484,9 @@ describe("runSync", () => {
 	it("treats an unauthorized slide like an unauthorized manifest", async () => {
 		storage.setToken("tok");
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
-		api.fetchSlide.mockResolvedValue("unauthorized");
+		api.fetchSlide.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -469,7 +496,7 @@ describe("runSync", () => {
 	});
 
 	it("shows the idle screen for an empty manifest and hides it once slides arrive", async () => {
-		api.fetchManifest.mockResolvedValueOnce(manifest(1, []));
+		api.fetchManifest.mockResolvedValueOnce(ok(manifest(1, [])));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		const idle = root.querySelector<HTMLElement>(".idle");
@@ -477,7 +504,7 @@ describe("runSync", () => {
 		expect(idle?.hidden).toBe(false);
 		expect(player.setSlides).toHaveBeenCalledWith([]);
 		api.fetchManifest.mockResolvedValue(
-			manifest(2, [slide("htm1", "html")])
+			ok(manifest(2, [slide("htm1", "html")]))
 		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(idle?.hidden).toBe(true);
@@ -485,7 +512,7 @@ describe("runSync", () => {
 	});
 
 	it("stops polling after stop()", async () => {
-		api.fetchManifest.mockResolvedValue(manifest(1, []));
+		api.fetchManifest.mockResolvedValue(ok(manifest(1, [])));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		sync.stop();
@@ -495,11 +522,13 @@ describe("runSync", () => {
 
 	it("skips a slide that returns 404 and still updates the rest", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html"), slide("htm2", "html")])
+			ok(manifest(1, [slide("htm1", "html"), slide("htm2", "html")]))
 		);
 		api.fetchSlide.mockImplementation((_token, source) =>
 			Promise.resolve(
-				source.endsWith("htm1") ? "missing" : body("htm2", 1)
+				source.endsWith("htm1")
+					? err({ kind: "missing" })
+					: ok(body("htm2", 1))
 			)
 		);
 		const { sync } = start();
@@ -512,21 +541,21 @@ describe("runSync", () => {
 
 	it("revokes a fetched image that a retry replaces at a newer rev", async () => {
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		api.fetchManifest.mockResolvedValueOnce(
-			manifest(2, [slide("img1", "image"), slide("htm2", "html")])
+			ok(manifest(2, [slide("img1", "image"), slide("htm2", "html")]))
 		);
 		api.fetchSlide.mockImplementationOnce(() =>
-			Promise.resolve(body("img1", 1))
+			Promise.resolve(ok(body("img1", 1)))
 		);
-		api.fetchSlide.mockRejectedValueOnce(new Error("503"));
+		api.fetchSlide.mockResolvedValueOnce(err({ kind: "network" }));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(revokeUrl).not.toHaveBeenCalled();
 		api.fetchManifest.mockResolvedValue(
-			manifest(3, [slide("img1", "image", 2), slide("htm2", "html")])
+			ok(manifest(3, [slide("img1", "image", 2), slide("htm2", "html")]))
 		);
 		revs.set("img1", 2);
 		await vi.advanceTimersByTimeAsync(60_000);
@@ -536,14 +565,14 @@ describe("runSync", () => {
 
 	it("revokes a download that finishes after stop() instead of keeping it", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("img1", "image")])
+			ok(manifest(1, [slide("img1", "image")]))
 		);
-		const pending = Promise.withResolvers<Blob>();
+		const pending = Promise.withResolvers<ApiResult<Blob>>();
 		api.fetchSlide.mockImplementation(() => pending.promise);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		sync.stop();
-		pending.resolve(body("img1", 1));
+		pending.resolve(ok(body("img1", 1)));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(revokeUrl).toHaveBeenCalledWith("blob:fake-1");
 		expect(player.setSlides).not.toHaveBeenCalled();
@@ -560,9 +589,7 @@ function packManifest(version: number, packVersion: number | null): Manifest {
 }
 
 function breakPack(): void {
-	packMock.loadPack.mockImplementation(() => {
-		throw new Error("broken");
-	});
+	packMock.loadPack.mockImplementation(() => err({ kind: "unreadable" }));
 }
 
 describe("runSync with packs", () => {
@@ -572,13 +599,15 @@ describe("runSync with packs", () => {
 	}
 
 	it("downloads the pack when packVersion changes and plays it, not the slide list", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValue({
-			transition: "none",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:p1"],
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "none",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:p1"],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(packMock.loadPack).toHaveBeenCalledWith(ZIP, undefined);
@@ -592,32 +621,36 @@ describe("runSync with packs", () => {
 	});
 
 	it("stores the version from the download, so a rebuild between manifest and download is not re-downloaded", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [],
-			objectUrls: [],
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [],
+				objectUrls: [],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(api.fetchPack).toHaveBeenCalledTimes(1);
-		api.fetchManifest.mockResolvedValue(packManifest(3, 6));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
 		sync.stop();
 	});
 
 	it("falls back to the manifest's number when the download carries no version", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(undefined));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [],
-			objectUrls: [],
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(undefined)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [],
+				objectUrls: [],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(api.fetchPack).toHaveBeenCalledTimes(1);
@@ -625,22 +658,26 @@ describe("runSync with packs", () => {
 	});
 
 	it("replaces the pack on a new packVersion and revokes the old URLs", async () => {
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValueOnce(download(4));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [],
-			objectUrls: ["blob:p1"],
-		});
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValueOnce(ok(download(4)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [],
+				objectUrls: ["blob:p1"],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [{ id: "p2" }],
-			objectUrls: ["blob:p2"],
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p2" }],
+				objectUrls: ["blob:p2"],
+			})
+		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(revokeUrl).toHaveBeenCalledWith("blob:p1");
 		expect(revokeUrl).not.toHaveBeenCalledWith("blob:p2");
@@ -655,17 +692,17 @@ describe("runSync with packs", () => {
 	const MIN = 60_000;
 
 	function startWithGoodPack4(): ReturnType<typeof start> {
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValueOnce(GOOD);
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValueOnce(ok(GOOD));
 		return start();
 	}
 
 	it("keeps the last good pack when the new one is broken, and does not refetch that version on the next polls", async () => {
 		const { sync } = startWithGoodPack4();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
 		breakPack();
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
@@ -678,8 +715,8 @@ describe("runSync with packs", () => {
 	it("retries the failed version after 5 minutes, then 10, doubling up to an hour", async () => {
 		const { sync } = startWithGoodPack4();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
 		breakPack();
 		const fetchedAt: number[] = [];
 		let seen = api.fetchPack.mock.calls.length;
@@ -698,17 +735,19 @@ describe("runSync with packs", () => {
 	it("fetches a new version at once, even inside the backoff of the failed one", async () => {
 		const { sync } = startWithGoodPack4();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
 		breakPack();
 		await vi.advanceTimersByTimeAsync(MIN);
-		api.fetchManifest.mockResolvedValue(packManifest(3, 6));
-		api.fetchPack.mockResolvedValue(download(6));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
+		api.fetchPack.mockResolvedValue(ok(download(6)));
 		packMock.loadPack.mockReset();
-		packMock.loadPack.mockReturnValueOnce({
-			...GOOD,
-			slides: [{ id: "p6" }],
-		});
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				...GOOD,
+				slides: [{ id: "p6" }],
+			})
+		);
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(player.setSlides).toHaveBeenLastCalledWith([{ id: "p6" }]);
 		sync.stop();
@@ -717,23 +756,23 @@ describe("runSync with packs", () => {
 	it("resets the backoff after a success", async () => {
 		const { sync } = startWithGoodPack4();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
 		breakPack();
 		await vi.advanceTimersByTimeAsync(MIN);
 		await vi.advanceTimersByTimeAsync(5 * MIN);
 		await vi.advanceTimersByTimeAsync(11 * MIN);
 		// Failures of version 5 so far: 3, the next wait would be 20 minutes.
 		expect(api.fetchPack).toHaveBeenCalledTimes(4);
-		api.fetchManifest.mockResolvedValue(packManifest(3, 6));
-		api.fetchPack.mockResolvedValue(download(6));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
+		api.fetchPack.mockResolvedValue(ok(download(6)));
 		packMock.loadPack.mockReset();
-		packMock.loadPack.mockReturnValueOnce(GOOD);
+		packMock.loadPack.mockReturnValueOnce(ok(GOOD));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(5);
 		// Version 7 breaks: its first wait is 5 minutes again, not 40.
-		api.fetchManifest.mockResolvedValue(packManifest(4, 7));
-		api.fetchPack.mockResolvedValue(download(7));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(4, 7)));
+		api.fetchPack.mockResolvedValue(ok(download(7)));
 		breakPack();
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(6);
@@ -743,18 +782,20 @@ describe("runSync with packs", () => {
 	});
 
 	it("keeps the last pack on a network error or a 429 on the download", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
 		api.fetchPack
-			.mockResolvedValueOnce(download(4))
-			.mockRejectedValueOnce(new Error("429"));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:p1"],
-		});
+			.mockResolvedValueOnce(ok(download(4)))
+			.mockResolvedValueOnce(err({ kind: "network" }));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:p1"],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).toHaveBeenCalledTimes(1);
 		expect(revokeUrl).not.toHaveBeenCalled();
@@ -762,8 +803,8 @@ describe("runSync with packs", () => {
 	});
 
 	it("waits while the pack is not built yet (404)", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue("missing");
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(err({ kind: "missing" }));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).not.toHaveBeenCalled();
@@ -773,8 +814,8 @@ describe("runSync with packs", () => {
 
 	it("re-enters pairing on an unauthorized pack", async () => {
 		storage.setToken("tok");
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue("unauthorized");
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(err({ kind: "unauthorized" }));
 		const { sync, onUnauthorized } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -783,35 +824,39 @@ describe("runSync with packs", () => {
 	});
 
 	it("revokes the pack's URLs when the server falls back to the slide list", async () => {
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:p1"],
-		});
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:p1"],
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, null));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, null)));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(revokeUrl).toHaveBeenCalledWith("blob:p1");
 		sync.stop();
 	});
 
 	it("leaves the pack for the slide list even at the legacy version it showed before the pack", async () => {
-		api.fetchManifest.mockResolvedValueOnce(packManifest(3, null));
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(3, null)));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValueOnce(packManifest(3, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:p1"],
-		});
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(3, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:p1"],
+			})
+		);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(player.setSlides).toHaveBeenLastCalledWith([{ id: "p1" }]);
-		api.fetchManifest.mockResolvedValue(packManifest(3, null));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, null)));
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(revokeUrl).toHaveBeenCalledWith("blob:p1");
 		expect(player.setSlides).toHaveBeenCalledTimes(3);
@@ -819,7 +864,7 @@ describe("runSync with packs", () => {
 	});
 
 	it("aborts a pack download in flight when stopped", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, 4));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, 4)));
 		let signal: AbortSignal | undefined;
 		api.fetchPack.mockImplementation((_token, given) => {
 			signal = given;
@@ -833,7 +878,7 @@ describe("runSync with packs", () => {
 	});
 
 	it("still plays the slide list when the server has no pack yet (packVersion null)", async () => {
-		api.fetchManifest.mockResolvedValue(packManifest(1, null));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(1, null)));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(api.fetchPack).not.toHaveBeenCalled();
@@ -854,9 +899,9 @@ describe("runSync failure handling", () => {
 		return { zip: ZIP, version };
 	}
 	async function startWithPack4(): Promise<ReturnType<typeof start>> {
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValueOnce(download(4));
-		packMock.loadPack.mockReturnValueOnce(GOOD);
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValueOnce(ok(download(4)));
+		packMock.loadPack.mockReturnValueOnce(ok(GOOD));
 		const started = start();
 		await vi.advanceTimersByTimeAsync(0);
 		return started;
@@ -864,13 +909,15 @@ describe("runSync failure handling", () => {
 
 	it("revokes the new pack's URLs and backs off when the player throws, and keeps the old pack's URLs", async () => {
 		const { sync } = await startWithPack4();
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValue({
-			transition: "fade",
-			slides: [{ id: "p2" }],
-			objectUrls: ["blob:p2a", "blob:p2b"],
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValue(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p2" }],
+				objectUrls: ["blob:p2a", "blob:p2b"],
+			})
+		);
 		player.setSlides.mockImplementationOnce(() => {
 			throw new TypeError("replaceChildren is not a function");
 		});
@@ -888,15 +935,15 @@ describe("runSync failure handling", () => {
 
 	it("keeps polling after a player throw, and a later good pack plays", async () => {
 		const { sync } = await startWithPack4();
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValue(GOOD);
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValue(ok(GOOD));
 		player.setTransition.mockImplementationOnce(() => {
 			throw new Error("boom");
 		});
 		await vi.advanceTimersByTimeAsync(MIN);
-		api.fetchManifest.mockResolvedValue(packManifest(3, 6));
-		api.fetchPack.mockResolvedValue(download(6));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
+		api.fetchPack.mockResolvedValue(ok(download(6)));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(player.setSlides).toHaveBeenCalledTimes(2);
 		sync.stop();
@@ -904,8 +951,8 @@ describe("runSync failure handling", () => {
 
 	it("backs off after a network error or a 5xx on the pack download", async () => {
 		const { sync } = await startWithPack4();
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockRejectedValue(new Error("pack failed: 503"));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(err({ kind: "network" }));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
 		await vi.advanceTimersByTimeAsync(4 * MIN);
@@ -921,15 +968,13 @@ describe("runSync failure handling", () => {
 
 	it("records a broken pack under the version it was downloaded at, not the one advertised", async () => {
 		const { sync } = await startWithPack4();
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(6));
-		packMock.loadPack.mockImplementation(() => {
-			throw new Error("broken");
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(6)));
+		packMock.loadPack.mockImplementation(() => err({ kind: "unreadable" }));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
 		// The next manifest advertises 6, the version that was broken: no download.
-		api.fetchManifest.mockResolvedValue(packManifest(3, 6));
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
 		sync.stop();
@@ -938,11 +983,9 @@ describe("runSync failure handling", () => {
 	it("treats a backoff that lies further ahead than its maximum as expired (the clock jumped back)", async () => {
 		vi.setSystemTime(new Date("2030-01-01T12:00:00Z"));
 		const { sync } = await startWithPack4();
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockImplementation(() => {
-			throw new Error("broken");
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockImplementation(() => err({ kind: "unreadable" }));
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(2);
 		vi.setSystemTime(new Date("2030-01-01T08:00:00Z"));
@@ -953,7 +996,7 @@ describe("runSync failure handling", () => {
 
 	it("hands the stop signal to the manifest and slide requests", async () => {
 		api.fetchManifest.mockResolvedValue(
-			manifest(1, [slide("htm1", "html")])
+			ok(manifest(1, [slide("htm1", "html")]))
 		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
@@ -965,10 +1008,29 @@ describe("runSync failure handling", () => {
 		expect(manifestSignal?.aborted).toBe(true);
 	});
 
-	it("treats a timed-out manifest as a network error and polls again", async () => {
+	it("polls again after a step throws (here the onTick callback)", async () => {
+		api.fetchManifest.mockResolvedValue(
+			ok(manifest(1, [slide("htm1", "html")]))
+		);
+		const onTick = vi
+			.fn<() => void>()
+			.mockImplementationOnce(() => {
+				throw new Error("callback broke");
+			})
+			.mockImplementation(() => {});
+		const { sync } = start(vi.fn(), onTick);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(onTick).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(MIN);
+		expect(api.fetchManifest).toHaveBeenCalledTimes(2);
+		expect(onTick).toHaveBeenCalledTimes(2);
+		sync.stop();
+	});
+
+	it("treats a timed-out manifest (a network error) as a retry on the next tick", async () => {
 		api.fetchManifest
-			.mockRejectedValueOnce(new DOMException("aborted", "AbortError"))
-			.mockResolvedValue(manifest(1, [slide("htm1", "html")]));
+			.mockResolvedValueOnce(err({ kind: "network" }))
+			.mockResolvedValue(ok(manifest(1, [slide("htm1", "html")])));
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(player.setSlides).not.toHaveBeenCalled();
@@ -981,24 +1043,28 @@ describe("runSync failure handling", () => {
 		const images = new Map([
 			["slides/a.png", { key: "1:1", url: "blob:keep" }],
 		]);
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:keep", "blob:drop"],
-			images,
-		});
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:keep", "blob:drop"],
+				images,
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [{ id: "p2" }],
-			objectUrls: ["blob:keep", "blob:new"],
-			images,
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p2" }],
+				objectUrls: ["blob:keep", "blob:new"],
+				images,
+			})
+		);
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(packMock.loadPack).toHaveBeenLastCalledWith(ZIP, images);
 		expect(revokeUrl).toHaveBeenCalledWith("blob:drop");
@@ -1011,24 +1077,28 @@ describe("runSync failure handling", () => {
 		const images = new Map([
 			["slides/a.png", { key: "1:1", url: "blob:keep" }],
 		]);
-		api.fetchManifest.mockResolvedValueOnce(packManifest(1, 4));
-		api.fetchPack.mockResolvedValue(download(4));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [{ id: "p1" }],
-			objectUrls: ["blob:keep"],
-			images,
-		});
+		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
+		api.fetchPack.mockResolvedValue(ok(download(4)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p1" }],
+				objectUrls: ["blob:keep"],
+				images,
+			})
+		);
 		const { sync } = start();
 		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(packManifest(2, 5));
-		api.fetchPack.mockResolvedValue(download(5));
-		packMock.loadPack.mockReturnValueOnce({
-			transition: "fade",
-			slides: [{ id: "p2" }],
-			objectUrls: ["blob:keep", "blob:new"],
-			images,
-		});
+		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
+		api.fetchPack.mockResolvedValue(ok(download(5)));
+		packMock.loadPack.mockReturnValueOnce(
+			ok({
+				transition: "fade",
+				slides: [{ id: "p2" }],
+				objectUrls: ["blob:keep", "blob:new"],
+				images,
+			})
+		);
 		player.setSlides.mockImplementationOnce(() => {
 			throw new Error("boom");
 		});

@@ -2,6 +2,7 @@
  * Helpers for the app's compound components (`{ Root, …parts }`, the design
  * system's form): a part's context, and a slot a part fills for its root.
  */
+import { invariant } from "@j-os/result";
 import {
 	createRenderEffect,
 	createSignal,
@@ -11,8 +12,6 @@ import {
 	type Accessor,
 	type Context,
 } from "solid-js";
-
-import { invariant } from "../../convex/lib/result.ts";
 
 /** A compound part's context, or a throw naming `part` and the `root` it
  *  must sit inside. */

@@ -1,3 +1,5 @@
+import { ResultAsync } from "neverthrow";
+
 import type { WebsiteEvent } from "../events.ts";
 
 export const WEBSITE_EVENTS_PATH = "/website/events";
@@ -11,21 +13,23 @@ const CACHE = "public, max-age=300, stale-while-revalidate=3600";
 export async function websiteEventsResponse(
 	load: () => Promise<WebsiteEvent[]>
 ): Promise<Response> {
-	try {
-		return new Response(JSON.stringify(await load()), {
-			status: HTTP_OK,
-			headers: {
-				"Content-Type": "application/json",
-				"Cache-Control": CACHE,
-			},
-		});
-	} catch {
-		return new Response(JSON.stringify({ error: "unavailable" }), {
+	const body = await ResultAsync.fromThrowable(
+		async () => JSON.stringify(await load()),
+		() => "unavailable"
+	)();
+	if (body.isErr())
+		return new Response(JSON.stringify({ error: body.error }), {
 			status: HTTP_SERVICE_UNAVAILABLE,
 			headers: {
 				"Content-Type": "application/json",
 				"Cache-Control": "no-store",
 			},
 		});
-	}
+	return new Response(body.value, {
+		status: HTTP_OK,
+		headers: {
+			"Content-Type": "application/json",
+			"Cache-Control": CACHE,
+		},
+	});
 }

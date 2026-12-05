@@ -98,6 +98,7 @@ import type * as lib_emailProviderEnv from "../lib/emailProviderEnv.js";
 import type * as lib_erasure from "../lib/erasure.js";
 import type * as lib_errors_agreements from "../lib/errors/agreements.js";
 import type * as lib_errors_auth from "../lib/errors/auth.js";
+import type * as lib_errors_caught from "../lib/errors/caught.js";
 import type * as lib_errors_chat from "../lib/errors/chat.js";
 import type * as lib_errors_door from "../lib/errors/door.js";
 import type * as lib_errors_events from "../lib/errors/events.js";
@@ -346,6 +347,7 @@ declare const fullApi: ApiFromModules<{
   "lib/erasure": typeof lib_erasure;
   "lib/errors/agreements": typeof lib_errors_agreements;
   "lib/errors/auth": typeof lib_errors_auth;
+  "lib/errors/caught": typeof lib_errors_caught;
   "lib/errors/chat": typeof lib_errors_chat;
   "lib/errors/door": typeof lib_errors_door;
   "lib/errors/events": typeof lib_errors_events;

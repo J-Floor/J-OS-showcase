@@ -1,3 +1,4 @@
+import { invariant } from "@j-os/result";
 import { createContext, useContext, type Accessor, type JSX } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
@@ -17,9 +18,7 @@ const StatusContext = createContext<Accessor<string>>();
 /** Reactive accessor for the current status's icon name. Use within <Status>. */
 export function useStatusIcon(): Accessor<string> {
 	const context = useContext(StatusContext);
-	if (!context) {
-		throw new Error("useStatusIcon must be used within a <Status>");
-	}
+	invariant(context, "useStatusIcon must be used within a <Status>");
 	return context;
 }
 

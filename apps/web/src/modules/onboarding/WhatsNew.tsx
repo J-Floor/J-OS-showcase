@@ -1,4 +1,5 @@
 import { Button, Dialog, readStored, writeStored } from "@j-os/design-system";
+import { ignore } from "@j-os/result";
 import { For, createEffect, createSignal } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
@@ -25,7 +26,7 @@ function readSeen(): string | null {
 
 function writeSeen(version: string): void {
 	// Storage denied: the dialog just shows again next load, harmless.
-	writeStored("local", STORAGE_KEY, version).unwrapOr(undefined);
+	ignore(writeStored("local", STORAGE_KEY, version));
 }
 
 /**

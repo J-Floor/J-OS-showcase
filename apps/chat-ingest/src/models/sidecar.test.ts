@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { describeModelError } from "./errors.ts";
 import { createSidecar } from "./sidecar.ts";
 
 function fakeSpawner(stdout: string, code: number) {
@@ -49,7 +50,7 @@ describe("createSidecar", () => {
 		const dates = await createSidecar(["python", "x.py"], spawner).dates([
 			{ id: "a", phrase: "Thursday", base: "2026-11-27T10:00:00" },
 		]);
-		expect(dates).toEqual({ a: "2026-12-03" });
+		expect(dates._unsafeUnwrap()).toEqual({ a: "2026-12-03" });
 		expect(JSON.parse(sent.join(""))).toEqual({
 			op: "dates",
 			items: [
@@ -58,64 +59,84 @@ describe("createSidecar", () => {
 		});
 	});
 
-	it("rejects with the exit code only", async () => {
+	it("fails with the exit code only", async () => {
 		const { spawner } = fakeSpawner("secret chat text", 3);
-		const error = await createSidecar(["python", "x.py"], spawner)
-			.spans([{ id: "a", text: "t", labels: {} }])
-			.catch((caught: unknown) => caught as Error);
-		expect(error.message).toBe("sidecar spans exited 3");
+		const error = await createSidecar(["python", "x.py"], spawner).spans([
+			{ id: "a", text: "t", labels: {} },
+		]);
+		expect(describeModelError(error._unsafeUnwrapErr())).toBe(
+			"sidecar spans exited 3"
+		);
 	});
 
-	it("rejects an empty command", async () => {
+	it("reports a throwing spawner as an unexpected error", async () => {
+		const spawner = (() => {
+			throw new Error("spawn exploded");
+		}) as unknown as typeof spawn;
+		const result = await createSidecar(["python", "x.py"], spawner).dates(
+			[]
+		);
+		expect(result._unsafeUnwrapErr()).toEqual({
+			kind: "unexpected",
+			message: "spawn exploded",
+		});
+	});
+
+	it("fails an empty command", async () => {
 		const { spawner } = fakeSpawner("{}", 0);
-		await expect(createSidecar([], spawner).dates([])).rejects.toThrow(
+		const result = await createSidecar([], spawner).dates([]);
+		expect(describeModelError(result._unsafeUnwrapErr())).toContain(
 			"empty"
 		);
 	});
 
-	it("rejects with the error code when the child fails to start", async () => {
+	it("fails with the error code when the child fails to start", async () => {
 		const { spawner, child } = idleSpawner();
-		const pending = createSidecar(["python", "x.py"], spawner)
-			.dates([])
-			.catch((caught: unknown) => caught as Error);
+		const pending = createSidecar(["python", "x.py"], spawner).dates([]);
 		child.emit(
 			"error",
 			Object.assign(new Error("secret path"), { code: "ENOENT" })
 		);
 		const error = await pending;
-		expect(error.message).toBe("sidecar dates failed: ENOENT");
+		expect(describeModelError(error._unsafeUnwrapErr())).toBe(
+			"sidecar dates failed: ENOENT"
+		);
 	});
 
-	it("rejects with the error code when stdin breaks", async () => {
+	it("fails with the error code when stdin breaks", async () => {
 		const { spawner, child } = idleSpawner();
-		const pending = createSidecar(["python", "x.py"], spawner)
-			.dates([])
-			.catch((caught: unknown) => caught as Error);
+		const pending = createSidecar(["python", "x.py"], spawner).dates([]);
 		child.stdin.emit(
 			"error",
 			Object.assign(new Error("secret"), { code: "EPIPE" })
 		);
 		const error = await pending;
-		expect(error.message).toBe("sidecar dates failed: EPIPE");
+		expect(describeModelError(error._unsafeUnwrapErr())).toBe(
+			"sidecar dates failed: EPIPE"
+		);
 	});
 
-	it("rejects with a fixed message on invalid JSON, without a snippet", async () => {
+	it("fails with a fixed message on invalid JSON, without a snippet", async () => {
 		const { spawner } = fakeSpawner("secret chat text", 0);
-		const error = await createSidecar(["python", "x.py"], spawner)
-			.dates([])
-			.catch((caught: unknown) => caught as Error);
-		expect(error.message).toBe("sidecar dates returned invalid JSON");
+		const error = await createSidecar(["python", "x.py"], spawner).dates(
+			[]
+		);
+		expect(describeModelError(error._unsafeUnwrapErr())).toBe(
+			"sidecar dates returned invalid JSON"
+		);
 	});
 
-	it("kills the child and rejects when it runs past the timeout", async () => {
+	it("kills the child and fails when it runs past the timeout", async () => {
 		vi.useFakeTimers();
 		const { spawner, child } = idleSpawner();
-		const pending = createSidecar(["python", "x.py"], spawner, 1000)
-			.spans([])
-			.catch((caught: unknown) => caught as Error);
+		const pending = createSidecar(["python", "x.py"], spawner, 1000).spans(
+			[]
+		);
 		await vi.advanceTimersByTimeAsync(1000);
 		const error = await pending;
-		expect(error.message).toBe("sidecar spans timed out");
+		expect(describeModelError(error._unsafeUnwrapErr())).toBe(
+			"sidecar spans timed out"
+		);
 		expect(child.kill).toHaveBeenCalledOnce();
 	});
 });

@@ -1,4 +1,7 @@
+import { err, ok, type Result } from "neverthrow";
+
 import type { ChatSuggestion, EventPayload } from "../contract.ts";
+import type { ModelError } from "../models/errors.ts";
 import type { DateRequest } from "../models/sidecar.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
 import type { StoredMessage } from "../store.ts";
@@ -132,9 +135,9 @@ async function matchKnown(
 	message: StoredMessage,
 	candidates: KnownEvent[],
 	systemOne: SystemOne
-): Promise<KnownEvent | undefined> {
-	if (candidates.length === 0) return undefined;
-	const answers = await systemOne(messageState(message), {
+): Promise<Result<KnownEvent | undefined, ModelError>> {
+	if (candidates.length === 0) return ok(undefined);
+	const asked = await systemOne(messageState(message), {
 		match: {
 			type: "choice",
 			instructions:
@@ -142,23 +145,28 @@ async function matchKnown(
 			criteria: knownCriteria(candidates),
 		},
 	});
-	const answer = answers.match;
-	if (answer?.type !== "choice") return undefined;
+	if (asked.isErr()) return err(asked.error);
+	const answer = asked.value.match;
+	if (answer?.type !== "choice") return ok(undefined);
 	const index = /^k(\d+)$/.exec(answer.choice)?.[1];
 	const isConfident =
 		(answer.probabilities[answer.choice] ?? 0) >= MATCH_THRESHOLD;
-	return index !== undefined && isConfident
-		? candidates[Number(index)]
-		: undefined;
+	return ok(
+		index !== undefined && isConfident
+			? candidates[Number(index)]
+			: undefined
+	);
 }
 
 async function detect(
 	messages: StoredMessage[],
 	systemOne: SystemOne
-): Promise<Flagged[]> {
+): Promise<Result<Flagged[], ModelError>> {
 	const flagged: Flagged[] = [];
 	for (const message of messages) {
-		const answers = await systemOne(messageState(message), DETECT);
+		const asked = await systemOne(messageState(message), DETECT);
+		if (asked.isErr()) return err(asked.error);
+		const answers = asked.value;
 		const confidence = noulOf(answers.gathering);
 		if (confidence >= GATHERING_THRESHOLD)
 			flagged.push({
@@ -168,7 +176,7 @@ async function detect(
 				eventKind: eventKindOf(answers.kind),
 			});
 	}
-	return flagged;
+	return ok(flagged);
 }
 
 function dateRequests(flagged: Flagged[], signals: Signals): DateRequest[] {
@@ -206,7 +214,7 @@ function dateRequests(flagged: Flagged[], signals: Signals): DateRequest[] {
 async function gather(
 	flagged: Flagged[],
 	deps: { chat: Chat; sidecar: Sidecar }
-): Promise<Signals> {
+): Promise<Result<Signals, ModelError>> {
 	const spans = await deps.sidecar.spans(
 		flagged.map(({ message }) => ({
 			id: message.id,
@@ -214,16 +222,25 @@ async function gather(
 			labels: EVENT_LABELS,
 		}))
 	);
+	if (spans.isErr()) return err(spans.error);
 	const llm = new Map<string, unknown>();
-	for (const { message } of flagged)
-		llm.set(
-			message.id,
-			await deps.chat<unknown>(LLM_SYSTEM, message.text, LLM_SCHEMA)
+	for (const { message } of flagged) {
+		const extracted = await deps.chat<unknown>(
+			LLM_SYSTEM,
+			message.text,
+			LLM_SCHEMA
 		);
-	const signals: Signals = { spans, llm, dates: {} };
+		if (extracted.isErr()) return err(extracted.error);
+		llm.set(message.id, extracted.value);
+	}
+	const signals: Signals = { spans: spans.value, llm, dates: {} };
 	const requests = dateRequests(flagged, signals);
-	if (requests.length > 0) signals.dates = await deps.sidecar.dates(requests);
-	return signals;
+	if (requests.length > 0) {
+		const dates = await deps.sidecar.dates(requests);
+		if (dates.isErr()) return err(dates.error);
+		signals.dates = dates.value;
+	}
+	return ok(signals);
 }
 
 function pickDraft(
@@ -350,10 +367,16 @@ export async function extractEvents(
 		lookup: (ids: string[]) => StoredMessage[];
 		now: number;
 	}
-): Promise<{ suggestions: ChatSuggestion[]; known: KnownEvent[] }> {
-	const flagged = await detect(messages, deps.systemOne);
-	if (flagged.length === 0) return { suggestions: [], known: [] };
-	const signals = await gather(flagged, deps);
+): Promise<
+	Result<{ suggestions: ChatSuggestion[]; known: KnownEvent[] }, ModelError>
+> {
+	const detected = await detect(messages, deps.systemOne);
+	if (detected.isErr()) return err(detected.error);
+	const flagged = detected.value;
+	if (flagged.length === 0) return ok({ suggestions: [], known: [] });
+	const gathered = await gather(flagged, deps);
+	if (gathered.isErr()) return err(gathered.error);
+	const signals = gathered.value;
 	let candidates = deps.known
 		.filter((event) => event.postedAt >= deps.now - KNOWN_WINDOW_MS)
 		.toSorted((left, right) => right.postedAt - left.postedAt)
@@ -363,11 +386,13 @@ export async function extractEvents(
 		{ suggestion: EventSuggestion; known: KnownEvent }
 	>();
 	for (const item of flagged) {
-		const matched = await matchKnown(
+		const matchedResult = await matchKnown(
 			item.message,
 			candidates,
 			deps.systemOne
 		);
+		if (matchedResult.isErr()) return err(matchedResult.error);
+		const matched = matchedResult.value;
 		const suggestion = buildEvent(item, signals, matched, deps.lookup);
 		const known = knownEventOf(
 			suggestion,
@@ -383,8 +408,8 @@ export async function extractEvents(
 		].slice(0, MAX_KNOWN);
 	}
 	const entries = [...emitted.values()];
-	return {
+	return ok({
 		suggestions: entries.map((entry) => entry.suggestion),
 		known: entries.map((entry) => entry.known),
-	};
+	});
 }

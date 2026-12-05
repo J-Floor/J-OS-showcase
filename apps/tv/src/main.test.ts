@@ -1,3 +1,4 @@
+import { ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -19,12 +20,14 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.resetModules();
 	document.body.innerHTML = '<div id="app"><p>stale</p></div>';
-	api.startPairing.mockResolvedValue({
-		code: "abcdef",
-		pollSecret: "s",
-		expiresAt: 0,
-	});
-	api.pollPairing.mockResolvedValue({ status: "pending" });
+	api.startPairing.mockResolvedValue(
+		ok({
+			code: "abcdef",
+			pollSecret: "s",
+			expiresAt: 0,
+		})
+	);
+	api.pollPairing.mockResolvedValue(ok({ status: "pending" }));
 	syncMock.runSync.mockReturnValue({ stop: syncMock.stop });
 });
 

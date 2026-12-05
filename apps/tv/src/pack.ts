@@ -4,6 +4,7 @@ import {
 	type Transition,
 } from "@j-os/tv-player";
 import { strFromU8, unzipSync } from "fflate";
+import { err, ok, Result } from "neverthrow";
 
 /** An image slide's blob: URL and what it was made from (byte length and hash), by pack path. */
 export type ImageCache = ReadonlyMap<string, { key: string; url: string }>;
@@ -19,6 +20,15 @@ export type LoadedPack = {
 	objectUrls: string[];
 	images: ImageCache;
 };
+
+/** Why a pack cannot be played; the sync keeps the last good pack and backs off. */
+export type PackError =
+	| { kind: "noConfig" }
+	| { kind: "notTvConfig" }
+	| { kind: "entryTooLarge"; path: string }
+	| { kind: "htmlTooLarge" }
+	/** The zip, or a slide in it, could not be read (a corrupt archive, a runtime that refused an API). */
+	| { kind: "unreadable" };
 
 const TYPES: Record<string, string> = {
 	png: "image/png",
@@ -95,15 +105,13 @@ function base64(bytes: Uint8Array): string {
 	return pieces.join("");
 }
 
-function readRoot(text: string): Element {
+function readRoot(text: string): Result<Element, PackError> {
 	const document = new DOMParser().parseFromString(text, "application/xml");
 	const root = document.documentElement;
-	if (
-		document.getElementsByTagName("parsererror").length > 0 ||
+	return document.getElementsByTagName("parsererror").length > 0 ||
 		root.nodeName !== "tv"
-	)
-		throw new Error("config.xml is not a TV config");
-	return root;
+		? err({ kind: "notTvConfig" })
+		: ok(root);
 }
 
 function toTransition(value: string | null): Transition {
@@ -112,8 +120,12 @@ function toTransition(value: string | null): Transition {
 
 type Reader = {
 	/** One entry's bytes, inflated on demand (the rest of the zip stays compressed), or undefined when absent. */
-	read: (path: string) => Uint8Array | undefined;
+	read: (path: string) => Result<Uint8Array | undefined, PackError>;
 };
+
+const unzip = Result.fromThrowable(unzipSync, (): PackError => ({
+	kind: "unreadable",
+}));
 
 function openZip(zip: Uint8Array): Reader {
 	let total = 0;
@@ -121,16 +133,23 @@ function openZip(zip: Uint8Array): Reader {
 		read: (path) => {
 			const limit =
 				path === CONFIG_PATH ? CONFIG_MAX_BYTES : ENTRY_MAX_BYTES;
-			const files = unzipSync(zip, {
+			// The filter skips an entry that is too large (it is never inflated) and
+			// records it: fflate reports a refusal only by throwing from the callback.
+			const skipped = { isTooLarge: false };
+			const files = unzip(zip, {
 				filter: (file) => {
 					if (file.name !== path) return false;
 					total += file.originalSize;
-					if (file.originalSize > limit || total > TOTAL_MAX_BYTES)
-						throw new Error(`${path} is too large`);
+					if (file.originalSize > limit || total > TOTAL_MAX_BYTES) {
+						skipped.isTooLarge = true;
+						return false;
+					}
 					return true;
 				},
 			});
-			return files[path];
+			return skipped.isTooLarge
+				? err({ kind: "entryTooLarge", path })
+				: files.map((entries) => entries[path]);
 		},
 	};
 }
@@ -143,6 +162,8 @@ type Build = {
 	reuse: ImageCache;
 	images: Map<string, { key: string; url: string }>;
 	htmlChars: { total: number };
+	/** The first failure `resolve` met: its callers (the asset rewriter) cannot take a Result. */
+	problem: { error: PackError | undefined };
 	resolve: (path: string) => string | undefined;
 };
 
@@ -179,23 +200,29 @@ function declared(element: Element): Declared | undefined {
 		: undefined;
 }
 
-function toSlide(element: Element, build: Build): PlayerSlide | undefined {
+function toSlide(
+	element: Element,
+	build: Build
+): Result<PlayerSlide | undefined, PackError> {
 	const slide = declared(element);
-	return slide === undefined ? undefined : buildSlide(slide, build);
+	return slide === undefined ? ok(undefined) : buildSlide(slide, build);
 }
 
 function buildSlide(
 	{ id, source, type, durationSec }: Declared,
 	build: Build
-): PlayerSlide | undefined {
-	const bytes = build.reader.read(source);
-	if (bytes === undefined) return undefined;
+): Result<PlayerSlide | undefined, PackError> {
+	const read = build.reader.read(source);
+	if (read.isErr()) return err(read.error);
+	const bytes = read.value;
+	if (bytes === undefined) return ok(undefined);
 	if (type === "html") {
 		const html = rewriteAssetRefs(strFromU8(bytes), build.resolve);
+		if (build.problem.error !== undefined) return err(build.problem.error);
 		build.htmlChars.total += html.length;
-		if (build.htmlChars.total > HTML_TOTAL_MAX_CHARS)
-			throw new Error("the HTML slides are too large together");
-		return { id, kind: "html", durationSec, html };
+		return build.htmlChars.total > HTML_TOTAL_MAX_CHARS
+			? err({ kind: "htmlTooLarge" })
+			: ok({ id, kind: "html", durationSec, html });
 	}
 	const key = imageKey(bytes);
 	const known = build.reuse.get(source);
@@ -212,7 +239,7 @@ function buildSlide(
 	if (imageUrl !== known?.url) build.created.push(imageUrl);
 	build.objectUrls.push(imageUrl);
 	build.images.set(source, { key, url: imageUrl });
-	return { id, kind: "image", durationSec, imageUrl };
+	return ok({ id, kind: "image", durationSec, imageUrl });
 }
 
 /**
@@ -223,19 +250,18 @@ function buildSlide(
  * data: URIs (a sandboxed srcdoc frame can load those); image slides get
  * blob: URLs (drawn by a top-level <img>).
  * Image slides whose path and bytes match `reuse` (the pack now on screen)
- * keep that pack's blob URL. Throws on a broken pack, after revoking any URL
- * it made (never a reused one): the caller keeps the last good one.
+ * keep that pack's blob URL. An error comes back for a broken pack, after
+ * revoking any URL it made (never a reused one): the caller keeps the last good
+ * one. A library or runtime throw while reading counts as `unreadable`.
  */
 export function loadPack(
 	zip: Uint8Array,
 	reuse: ImageCache = new Map()
-): LoadedPack {
-	const reader = openZip(zip);
-	const config = reader.read(CONFIG_PATH);
-	if (config === undefined) throw new Error("the pack has no config.xml");
-	const root = readRoot(strFromU8(config));
-	const dataUris = new Map<string, string>();
+): Result<LoadedPack, PackError> {
 	const objectUrls: string[] = [];
+	const problem: Build["problem"] = { error: undefined };
+	const reader = openZip(zip);
+	const dataUris = new Map<string, string>();
 	const build: Build = {
 		reader,
 		objectUrls,
@@ -243,10 +269,17 @@ export function loadPack(
 		reuse,
 		images: new Map(),
 		htmlChars: { total: 0 },
+		problem,
 		resolve: (path) => {
 			const cached = dataUris.get(path);
 			if (cached !== undefined) return cached;
-			const bytes = reader.read(path);
+			if (problem.error) return;
+			const read = reader.read(path);
+			if (read.isErr()) {
+				problem.error ??= read.error;
+				return;
+			}
+			const bytes = read.value;
 			const uri =
 				bytes === undefined
 					? undefined
@@ -255,21 +288,32 @@ export function loadPack(
 			return uri;
 		},
 	};
-	try {
-		const slides: PlayerSlide[] = [];
-		const elements = Array.from(root.getElementsByTagName("slide"));
-		for (const element of elements) {
-			const slide = toSlide(element, build);
-			if (slide !== undefined) slides.push(slide);
-		}
-		return {
-			transition: toTransition(root.getAttribute("transition")),
-			slides,
-			objectUrls,
-			images: build.images,
-		};
-	} catch (error) {
+	const loaded = Result.fromThrowable(
+		() => buildPack(build),
+		(): PackError => ({ kind: "unreadable" })
+	)().andThen((result) => result);
+	if (loaded.isErr())
 		for (const url of build.created) URL.revokeObjectURL(url);
-		throw error;
+	return loaded;
+}
+
+function buildPack(build: Build): Result<LoadedPack, PackError> {
+	const config = build.reader.read(CONFIG_PATH);
+	if (config.isErr()) return err(config.error);
+	if (config.value === undefined) return err({ kind: "noConfig" });
+	const root = readRoot(strFromU8(config.value));
+	if (root.isErr()) return err(root.error);
+	const slides: PlayerSlide[] = [];
+	const elements = Array.from(root.value.getElementsByTagName("slide"));
+	for (const element of elements) {
+		const slide = toSlide(element, build);
+		if (slide.isErr()) return err(slide.error);
+		if (slide.value !== undefined) slides.push(slide.value);
 	}
+	return ok({
+		transition: toTransition(root.value.getAttribute("transition")),
+		slides,
+		objectUrls: build.objectUrls,
+		images: build.images,
+	});
 }

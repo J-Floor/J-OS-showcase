@@ -52,4 +52,4 @@ const text = [
 ].join("\n");
 
 writeFileSync(TARGET, text);
-console.log(`wrote ${TARGET.pathname}`);
+process.stdout.write(`wrote ${TARGET.pathname}\n`);
