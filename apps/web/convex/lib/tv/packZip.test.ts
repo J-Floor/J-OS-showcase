@@ -1,6 +1,6 @@
 import {
 	deflateSync,
-	inflateSync,
+	Inflate,
 	strToU8,
 	unzipSync,
 	zipSync,
@@ -15,6 +15,8 @@ const CONFIG = `<tv version="1">
 <slide id="a" type="image" src="slides/a.png"/>
 <slide id="b" type="html" src="slides/b.html"/>
 </tv>`;
+const BOMB_BYTES = 20_000_000;
+const INFLATE_CHUNK_BYTES = 4096;
 const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 const HTML = '<p style="font-family:x">Hi</p><img src="assets/logo.png">';
 
@@ -484,7 +486,7 @@ describe("readPackZip on a damaged directory", () => {
 	});
 
 	it("refuses an overrunning deflate stream without inflating it", () => {
-		const stream = deflateSync(new Uint8Array(100_000_000), { level: 9 });
+		const stream = deflateSync(new Uint8Array(BOMB_BYTES));
 		// The bomb entry is first, so it is the one that is read.
 		const bytes = rawZip([
 			{
@@ -495,18 +497,17 @@ describe("readPackZip on a damaged directory", () => {
 			},
 			{ name: "config.xml", data: strToU8(CONFIG) },
 		]);
-		// Time the full inflate of the same stream in the same run, so the
-		// budget follows how busy the machine is instead of a fixed number.
-		const fullStarted = performance.now();
-		inflateSync(stream);
-		const fullElapsed = performance.now() - fullStarted;
-		const started = performance.now();
+		// Count the input chunks fed to the inflater rather than timing it:
+		// the full inflate it was timed against ran past the test timeout under
+		// coverage. The stream spans several chunks; reading stops after one.
+		const push = vi.spyOn(Inflate.prototype, "push");
 		const result = readPackZip(bytes);
-		const elapsed = performance.now() - started;
 		expect(result.isErr() && result.error).toEqual([
 			"assets/bomb.png is damaged.",
 		]);
-		expect(elapsed).toBeLessThan(fullElapsed / 2);
+		expect(stream.length).toBeGreaterThan(INFLATE_CHUNK_BYTES * 2);
+		expect(push).toHaveBeenCalledOnce();
+		push.mockRestore();
 	});
 });
 

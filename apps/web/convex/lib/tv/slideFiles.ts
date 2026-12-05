@@ -1,3 +1,5 @@
+import { getOneFrom } from "convex-helpers/server/relationships";
+
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { refuse } from "../result.ts";
@@ -67,10 +69,7 @@ function checkHtmlTotal(
 }
 
 export async function assetAt(context: QueryCtx, path: string) {
-	return context.db
-		.query("tvAssets")
-		.withIndex("by_path", (range) => range.eq("path", path))
-		.first();
+	return getOneFrom(context.db, "tvAssets", "by_path", path, "path");
 }
 
 /**

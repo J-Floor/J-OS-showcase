@@ -1,6 +1,9 @@
 import { ConvexError } from "convex/values";
 import type { Result } from "neverthrow";
 
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
+import type { DatabaseReader } from "../_generated/server";
+
 import { type AppError, messageFor } from "./errors/index.ts";
 
 // The only module allowed to throw (lint enforces it). Results stop at the
@@ -22,6 +25,18 @@ export function refuse(error: AppError): never {
 		code: error.type,
 		message: messageFor(error),
 	});
+}
+
+/** Handler edge: the document `id` names, or a refusal with `notFound`
+ *  when it is gone. */
+export async function getOrRefuse<Table extends TableNames>(
+	database: DatabaseReader,
+	id: Id<Table>,
+	notFound: AppError
+): Promise<Doc<Table>> {
+	const document = await database.get(id);
+	if (document === null) refuse(notFound);
+	return document;
 }
 
 /** {@link refuse} for a refusal whose fields (the table that ran over

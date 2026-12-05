@@ -10,7 +10,7 @@ import {
 	UNREAD_COUNT_CAP,
 } from "../lib/constants.ts";
 import { forCommunity, internalMutation } from "../lib/functions.ts";
-import { refuse } from "../lib/result.ts";
+import { getOrRefuse, refuse } from "../lib/result.ts";
 
 /**
  * Notification history: every notification a person is sent, kept in the
@@ -168,8 +168,9 @@ export const unreadCount = forCommunity.query({
 export const markRead = forCommunity.mutation({
 	args: { id: v.id("notifications") },
 	handler: async (context, { id }): Promise<null> => {
-		const row = await context.db.get(id);
-		if (!row) return refuse({ type: "NotificationNotFound" });
+		const row = await getOrRefuse(context.db, id, {
+			type: "NotificationNotFound",
+		});
 		if (row.personId !== context.viewer._id) refuse({ type: "Forbidden" });
 		if (row.readAt === undefined)
 			await context.db.patch(id, { readAt: Date.now() });

@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireRole } from "./lib/authGuard.ts";
 import { forBoard, mutation } from "./lib/functions.ts";
-import { refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import { boardUploadUrl, discardUnheldUpload } from "./lib/tv/boardUpload.ts";
@@ -128,8 +128,9 @@ async function slideOrRefuse(
 	context: QueryCtx,
 	id: Id<"tvSlides">
 ): Promise<Doc<"tvSlides">> {
-	const slide = await context.db.get(id);
-	if (!slide) refuse({ type: "TvSlideNotFound" });
+	const slide = await getOrRefuse(context.db, id, {
+		type: "TvSlideNotFound",
+	});
 	return slide;
 }
 
@@ -416,8 +417,9 @@ async function boardDevice(
 	id: Id<"tvDevices">
 ): Promise<Doc<"tvDevices">> {
 	unwrap(await requireRole(context, BOARD_LEVEL));
-	const device = await context.db.get(id);
-	if (!device) refuse({ type: "TvDeviceNotFound" });
+	const device = await getOrRefuse(context.db, id, {
+		type: "TvDeviceNotFound",
+	});
 	return device;
 }
 

@@ -112,19 +112,24 @@ export function eventState(event: HouseEvent, now: number) {
 	if (Date.parse(event.end) <= now) return "Past event";
 	return event.registration ? "Registration open" : "Upcoming";
 }
-export function eventDate(value: string) {
+function zurichFormat(value: string, options: Intl.DateTimeFormatOptions) {
 	return new Intl.DateTimeFormat("en-GB", {
 		timeZone: "Europe/Zurich",
+		...options,
+	}).format(new Date(value));
+}
+export function eventDate(value: string) {
+	return zurichFormat(value, {
 		day: "numeric",
 		month: "short",
 		year: "numeric",
-	}).format(new Date(value));
+	});
 }
+// dry-ignore -- eventDate and eventTime are the two named formats over zurichFormat; only their options differ
 export function eventTime(value: string) {
-	return new Intl.DateTimeFormat("en-GB", {
-		timeZone: "Europe/Zurich",
+	return zurichFormat(value, {
 		hour: "2-digit",
 		minute: "2-digit",
 		hour12: false,
-	}).format(new Date(value));
+	});
 }

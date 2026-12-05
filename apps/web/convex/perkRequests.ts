@@ -17,7 +17,7 @@ import {
 	type PerkRequestStatus,
 } from "./lib/perks.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
-import { refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { optionalCappedText, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { perkRequestStatus } from "./schema.ts";
@@ -160,8 +160,9 @@ async function openRequestFor(
 export const requestPerk = forCommunity.mutation({
 	args: { perkId: v.id("perks"), note: v.optional(v.string()) },
 	handler: async (context, { perkId, note }): Promise<Id<"perkRequests">> => {
-		const perk = await context.db.get(perkId);
-		if (!perk) return refuse({ type: "PerkNotFound" });
+		const perk = await getOrRefuse(context.db, perkId, {
+			type: "PerkNotFound",
+		});
 		const openRequest = await openRequestFor(
 			context,
 			context.viewer._id,
@@ -292,6 +293,38 @@ export const perkRequestHistory = forBoard.query({
 	},
 });
 
+/** Moves `request` to `status`: stamps who moved it, logs the event, and
+ *  tells the requester when it lands on an answer. */
+async function moveRequest(
+	context: MutationCtx,
+	request: Doc<"perkRequests">,
+	status: PerkRequestStatus,
+	actorId: Id<"people">
+): Promise<void> {
+	const now = Date.now();
+	await appendPerkEvent(context, request, {
+		event: status,
+		at: now,
+		actorId,
+	});
+	await context.db.patch(request._id, {
+		status,
+		statusAt: now,
+		statusById: actorId,
+	});
+	const perk = await context.db.get(request.perkId);
+	if (perk && isAnswer(status)) {
+		await notify(context, "perkRequestOutcome", {
+			requestId: request._id,
+			perkId: perk._id,
+			personId: request.personId,
+			partner: perk.partner,
+			perkTitle: perk.title,
+			outcome: status,
+		});
+	}
+}
+
 /** Any board member moves a request to any status. The stamp records who
  *  moved it and when. Landing on an answer (Granted or Declined) that differs
  *  from the request's status tells the requester; nothing else does. The
@@ -299,33 +332,13 @@ export const perkRequestHistory = forBoard.query({
 export const setPerkRequestStatus = forBoard.mutation({
 	args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
 	handler: async (context, { requestId, status }): Promise<null> => {
-		const request = await context.db.get(requestId);
-		if (!request) return refuse({ type: "PerkRequestNotFound" });
+		const request = await getOrRefuse(context.db, requestId, {
+			type: "PerkRequestNotFound",
+		});
 		// Moving to where it already is changes nothing: no stamp, no event,
 		// no notification.
-		if (status === request.status) return null;
-		const now = Date.now();
-		await appendPerkEvent(context, request, {
-			event: status,
-			at: now,
-			actorId: context.viewer._id,
-		});
-		await context.db.patch(requestId, {
-			status,
-			statusAt: now,
-			statusById: context.viewer._id,
-		});
-		const perk = await context.db.get(request.perkId);
-		if (perk && isAnswer(status)) {
-			await notify(context, "perkRequestOutcome", {
-				requestId,
-				perkId: perk._id,
-				personId: request.personId,
-				partner: perk.partner,
-				perkTitle: perk.title,
-				outcome: status,
-			});
-		}
+		if (status !== request.status)
+			await moveRequest(context, request, status, context.viewer._id);
 		return null;
 	},
 });

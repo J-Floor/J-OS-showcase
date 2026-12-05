@@ -6,7 +6,7 @@ import { requireRole } from "./lib/authGuard.ts";
 import { suggestionStatus } from "./lib/chat/suggestion.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { mutation, query } from "./lib/functions.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, invariant, refuse, unwrap } from "./lib/result.ts";
 import { BOARD_LEVEL } from "./lib/roles.ts";
 import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "./lib/validate.ts";
 import { currentActorId } from "./lifecycle.ts";
@@ -17,8 +17,9 @@ async function pendingRow(
 	context: MutationCtx,
 	id: Id<"chatSuggestions">
 ): Promise<Doc<"chatSuggestions">> {
-	const row = await context.db.get(id);
-	if (!row) refuse({ type: "SuggestionNotFound" });
+	const row = await getOrRefuse(context.db, id, {
+		type: "SuggestionNotFound",
+	});
 	if (row.status !== "pending") refuse({ type: "SuggestionAlreadyDecided" });
 	return row;
 }
@@ -180,8 +181,9 @@ export const remove = mutation({
 	args: { id: v.id("chatSuggestions") },
 	handler: async (context, { id }): Promise<null> => {
 		await decider(context);
-		const row = await context.db.get(id);
-		if (!row) refuse({ type: "SuggestionNotFound" });
+		const row = await getOrRefuse(context.db, id, {
+			type: "SuggestionNotFound",
+		});
 		if (row.status !== "approved" || row.kind === "event")
 			refuse({ type: "SuggestionWrongKind" });
 		await context.db.delete(id);

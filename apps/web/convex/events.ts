@@ -15,7 +15,7 @@ import {
 	mutation,
 } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
-import { invariant, refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, invariant, refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import { utcFromLocal } from "./lib/time.ts";
@@ -290,8 +290,9 @@ export const updateEvent = forBoard.mutation({
 		} = changes;
 		unwrap(checkLength(fields.name, NAME_MAX));
 		unwrap(checkLength(description, DESCRIPTION_MAX));
-		const existing = await context.db.get(eventId);
-		if (!existing) return refuse({ type: "EventNotFound" });
+		const existing = await getOrRefuse(context.db, eventId, {
+			type: "EventNotFound",
+		});
 		// Each sheet field commits on its own, so merge the supplied field(s)
 		// over the current row and validate the RESULT — a lone Starts edit must
 		// not be allowed to invert the interval, and the name must not go blank.

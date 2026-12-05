@@ -1,27 +1,20 @@
+import { getOneFrom } from "convex-helpers/server/relationships";
+
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-
-/** True when an event holds the blob as its picture. */
-export async function eventHoldsBlob(
-	context: QueryCtx,
-	fileId: Id<"_storage">
-): Promise<boolean> {
-	const event = await context.db
-		.query("events")
-		.withIndex("by_picture", (range) => range.eq("pictureId", fileId))
-		.first();
-	return event !== null;
-}
 
 /** True when a pack file (`tvAssets` row) holds the blob. */
 export async function assetHoldsBlob(
 	context: QueryCtx,
 	fileId: Id<"_storage">
 ): Promise<boolean> {
-	const asset = await context.db
-		.query("tvAssets")
-		.withIndex("by_fileId", (range) => range.eq("fileId", fileId))
-		.first();
+	const asset = await getOneFrom(
+		context.db,
+		"tvAssets",
+		"by_fileId",
+		fileId,
+		"fileId"
+	);
 	return asset !== null;
 }
 
@@ -37,9 +30,20 @@ export async function isBlobHeld(
 	const config = await context.db.query("tvConfig").first();
 	if (config?.packFileId === fileId) return true;
 	// An index lookup: the legacy table can hold megabytes of HTML, and this runs once per row in loops.
-	const legacy = await context.db
-		.query("tvSlides")
-		.withIndex("by_fileId", (range) => range.eq("fileId", fileId))
-		.first();
-	return legacy !== null || (await eventHoldsBlob(context, fileId));
+	const legacy = await getOneFrom(
+		context.db,
+		"tvSlides",
+		"by_fileId",
+		fileId,
+		"fileId"
+	);
+	if (legacy !== null) return true;
+	const event = await getOneFrom(
+		context.db,
+		"events",
+		"by_picture",
+		fileId,
+		"pictureId"
+	);
+	return event !== null;
 }

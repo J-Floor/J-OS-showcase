@@ -17,7 +17,7 @@ import {
 	parsePerkDate,
 } from "./lib/perks.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
-import { refuse, unwrap } from "./lib/result.ts";
+import { getOrRefuse, unwrap } from "./lib/result.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import {
 	checkLength,
@@ -246,8 +246,9 @@ export const updatePerk = forBoard.mutation({
 		context,
 		{ perkId, category, contactId, ...update }
 	): Promise<null> => {
-		const existing = await context.db.get(perkId);
-		if (!existing) return refuse({ type: "PerkNotFound" });
+		const existing = await getOrRefuse(context.db, perkId, {
+			type: "PerkNotFound",
+		});
 		// Only a newly chosen contact is checked: an edit to the terms must
 		// still save after the current contact has stepped down.
 		if (contactId !== undefined)

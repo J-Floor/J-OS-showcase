@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { getOneFrom } from "convex-helpers/server/relationships";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -43,10 +44,13 @@ function storedPayloadFor(
 }
 
 function bySourceKey(context: MutationCtx, sourceKey: string) {
-	return context.db
-		.query("chatSuggestions")
-		.withIndex("by_sourceKey", (range) => range.eq("sourceKey", sourceKey))
-		.first();
+	return getOneFrom(
+		context.db,
+		"chatSuggestions",
+		"by_sourceKey",
+		sourceKey,
+		"sourceKey"
+	);
 }
 
 type Cited = ChatSuggestionInput["citedMessages"][number];

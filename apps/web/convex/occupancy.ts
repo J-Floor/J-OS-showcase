@@ -1,5 +1,6 @@
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
+import { getOneFrom } from "convex-helpers/server/relationships";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -109,10 +110,13 @@ async function accrue(
 }
 
 async function seen(context: MutationCtx, eventId: string): Promise<boolean> {
-	const row = await context.db
-		.query("occupancyEvents")
-		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
-		.first();
+	const row = await getOneFrom(
+		context.db,
+		"occupancyEvents",
+		"by_eventId",
+		eventId,
+		"eventId"
+	);
 	return row !== null;
 }
 

@@ -5,7 +5,7 @@ import { action } from "./_generated/server";
 import { eventLive, insertAttendanceOnce } from "./lib/attendance.ts";
 import { redeemToken, type ConfirmStatus } from "./lib/confirmToken.ts";
 import { forCommunity, internalMutation } from "./lib/functions.ts";
-import { refuse } from "./lib/result.ts";
+import { getOrRefuse, refuse } from "./lib/result.ts";
 import type { Wifi } from "./lib/wifi.ts";
 
 type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
@@ -25,8 +25,9 @@ type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
 export const checkInToEvent = forCommunity.mutation({
 	args: { eventId: v.id("events") },
 	handler: async (context, { eventId }): Promise<{ ok: boolean }> => {
-		const event = await context.db.get(eventId);
-		if (event === null) return refuse({ type: "EventNotFound" });
+		const event = await getOrRefuse(context.db, eventId, {
+			type: "EventNotFound",
+		});
 		// Hard stop, no grace.
 		if (!eventLive(event, Date.now()))
 			return refuse({ type: "EventEnded" });

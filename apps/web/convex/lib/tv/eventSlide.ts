@@ -143,6 +143,7 @@ function visual(paths: EventSlidePaths): string {
 		: `<div class="visual"><img src="${escapeHtml(paths.picture)}" alt=""></div>`;
 }
 
+// dry-ignore -- same undefined-or-markup ternary as refreshedLabel in the analytics view, but one renders the slide QR and the other words a refresh time
 function signUp(url: string | undefined): string {
 	return url === undefined
 		? ""
