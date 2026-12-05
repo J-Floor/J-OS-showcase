@@ -3,10 +3,16 @@
 	"version": "0.1.0",
 	"private": true,
 	"files": [
-		"stylelint.config.js"
+		"stylelint.config.js",
+		"chrome76.js"
 	],
 	"type": "module",
 	"main": "stylelint.config.js",
+	"exports": {
+		".": "./stylelint.config.js",
+		"./chrome76.js": "./chrome76.js",
+		"./chrome76.testing.ts": "./chrome76.testing.ts"
+	},
 	"scripts": {
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
 	},
@@ -16,6 +22,7 @@
 		"stylelint-declaration-block-no-ignored-properties": "catalog:",
 		"stylelint-declaration-strict-value": "catalog:",
 		"stylelint-high-performance-animation": "catalog:",
+		"stylelint-no-unsupported-browser-features": "catalog:",
 		"stylelint-plugin-defensive-css": "catalog:",
 		"stylelint-plugin-logical-css": "catalog:",
 		"stylelint-scss": "catalog:",

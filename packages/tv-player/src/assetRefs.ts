@@ -62,8 +62,8 @@ function swap(
  */
 // eslint-disable-next-line unicorn/name-replacements -- the name is the package contract the TV and the web preview import
 export function rewriteAssetRefs(html: string, resolve: Resolve): string {
-	// replaceAll needs Chrome 85; the Tizen 6 TV runs Chrome 76 (lint bans it).
-	const withSrcset = html.replace(
+	// replaceAll needs Chrome 85; the TV build polyfills it (core-js).
+	const withSrcset = html.replaceAll(
 		SRCSET,
 		(_match, prefix: string, quote: string, value: string) =>
 			`${prefix}${quote}${value.replace(

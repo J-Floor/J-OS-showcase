@@ -29,5 +29,8 @@
 		"typescript-eslint": "catalog:",
 		"typescript7": "catalog:",
 		"vitest": "catalog:"
-	}
+	},
+	"browserslist": [
+		"chrome 76"
+	]
 }

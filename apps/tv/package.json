@@ -26,14 +26,19 @@
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@types/node": "^26.6.6",
+		"@vitejs/plugin-legacy": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
 		"eslint": "catalog:",
 		"happy-dom": "catalog:",
 		"stylelint": "catalog:",
+		"terser": "catalog:",
 		"typescript": "catalog:",
 		"typescript-eslint": "catalog:",
 		"typescript7": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"
-	}
+	},
+	"browserslist": [
+		"chrome 76"
+	]
 }

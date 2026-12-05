@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
+import legacy from "@vitejs/plugin-legacy";
 import { loadEnv, defineConfig, type Plugin } from "vite";
 
 const REQUIRED = ["VITE_TV_API_URL", "VITE_TV_APP_URL"] as const;
@@ -49,9 +50,16 @@ export default defineConfig(({ command, mode }) => {
 	}
 	return {
 		base: "./",
-		plugins: [tizenPackaging()],
+		plugins: [
+			// Chrome 76: modernTargets sets the esbuild and CSS (LightningCSS) targets; modernPolyfills adds core-js for the ES APIs the code uses. Chrome 76 runs ES modules, so no legacy bundle. The polyfill chunk is a classic, sloppy-mode `<script defer>` (Tizen packaging) whose top-level vars become window globals, so no other code may rely on those names.
+			legacy({
+				modernTargets: "chrome >= 76",
+				modernPolyfills: true,
+				renderLegacyChunks: false,
+			}),
+			tizenPackaging(),
+		],
 		build: {
-			target: "chrome76",
 			modulePreload: false,
 			rollupOptions: { output: { format: "iife" } },
 		},
