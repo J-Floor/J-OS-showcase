@@ -81,7 +81,7 @@ jobs:
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
       - name: Turborepo remote cache
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
