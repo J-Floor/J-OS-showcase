@@ -37,7 +37,7 @@ type SlotProps = {
 };
 
 /** The three pieces of a component's slot part (its `.Empty`, say). */
-export type SlotPart = {
+type SlotPart = {
 	/** The part itself: hands its children to the slot and renders nothing
 	 *  where it is placed. */
 	Part: (props: { children: JSX.Element }) => JSX.Element;

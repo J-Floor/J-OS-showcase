@@ -3,7 +3,7 @@ import type { JSX } from "solid-js";
 import { Button } from "../Button/Button.tsx";
 import { Dialog } from "../Dialog/Dialog.tsx";
 
-export type DiscardDialogProps = {
+type DiscardDialogProps = {
 	open: boolean;
 	/** What would be thrown away: "new event" asks "Discard new event?". */
 	label?: string;

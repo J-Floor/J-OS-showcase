@@ -7,7 +7,7 @@ import type { ShortcutScope } from "./shortcuts.ts";
 import type { TriageResult } from "./triage.ts";
 
 /** Runs one triage decision over checked rows; see `useTriageBatch`. */
-export type TriageBatch = (
+type TriageBatch = (
 	rows: readonly { _id: Id<"people"> }[],
 	act: (id: Id<"people">) => TriageResult,
 	prompt?: ConfirmOptions

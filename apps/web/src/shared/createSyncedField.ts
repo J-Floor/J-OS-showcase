@@ -25,7 +25,7 @@ export type SyncedField<T> = {
 
 const DEFAULT_DEBOUNCE_MS = 400;
 
-export type SyncedFieldOptions<T> = {
+type SyncedFieldOptions<T> = {
 	/** The authoritative value from the backend (e.g. a query accessor). */
 	remote: Accessor<T>;
 	/** Identity of the record being edited. When it changes the draft hard-resets

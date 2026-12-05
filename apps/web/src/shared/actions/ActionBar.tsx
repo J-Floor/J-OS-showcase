@@ -6,7 +6,7 @@ import { ActionButton } from "./ActionButton.tsx";
 import type { ActionDescriptor } from "./shortcuts.ts";
 
 /** What `ActionBar` takes: the descriptors, and the target they act on. */
-export type ActionBarProps<Target> = {
+type ActionBarProps<Target> = {
 	/** The SAME descriptors that drive the row buttons and the keys
 	 *  (`createActionKeys`), not a second copy. */
 	actions: readonly ActionDescriptor<Target>[];

@@ -18,7 +18,7 @@ import { storage } from "./storage.ts";
 
 const MANIFEST_MS = 60_000;
 
-export type SyncOptions = {
+type SyncOptions = {
 	token: string;
 	root: HTMLElement;
 	player: Pick<Player, "setSlides" | "setTransition">;

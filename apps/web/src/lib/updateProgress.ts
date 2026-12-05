@@ -7,7 +7,7 @@ const PRECACHE_PROGRESS = "precache-progress";
 
 export type UpdateProgress = { done: number; total: number };
 
-export type PrecacheProgressMessage = {
+type PrecacheProgressMessage = {
 	type: typeof PRECACHE_PROGRESS;
 } & UpdateProgress;
 

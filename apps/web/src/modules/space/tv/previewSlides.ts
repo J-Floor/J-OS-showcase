@@ -4,7 +4,7 @@ import { ResultAsync } from "neverthrow";
 
 import type { api } from "../../../../convex/_generated/api";
 
-export type PreviewData = FunctionReturnType<typeof api.tvContent.previewPack>;
+type PreviewData = FunctionReturnType<typeof api.tvContent.previewPack>;
 
 /** The player's slides for the preview: HTML is fetched from its file URL and its `assets/...` point at their URLs.
  *  A slide whose file cannot be fetched is left out; the others still show. */

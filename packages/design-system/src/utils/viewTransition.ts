@@ -44,7 +44,7 @@ const STACKED_PREFIX = "jf-morph-stacked-";
 export const STACKED_CLASS = "jf-morph-stacked";
 
 /** An overlay under the morphing one: `jf-morph-stacked-` and its place. */
-export type StackedName = `${typeof STACKED_PREFIX}${number}`;
+type StackedName = `${typeof STACKED_PREFIX}${number}`;
 
 /** The name of the `index`th overlay under the morphing one, from the
  *  bottom. */
@@ -67,10 +67,10 @@ export const TABLE_ROW_CLASS = "jf-table-row";
 export const TABLE_GROUP_CLASS = "jf-table-group";
 
 /** A table row's name for a group's motion: `jf-table-row-` and its id. */
-export type TableRowName = `${typeof TABLE_ROW_PREFIX}${string}`;
+type TableRowName = `${typeof TABLE_ROW_PREFIX}${string}`;
 
 /** A group header's name: `jf-table-group-` and its group's key. */
-export type TableGroupName = `${typeof TABLE_GROUP_PREFIX}${string}`;
+type TableGroupName = `${typeof TABLE_GROUP_PREFIX}${string}`;
 
 /** The name of the row with id `id`, escaped into a valid CSS ident. */
 export function tableRowName(id: string): TableRowName {

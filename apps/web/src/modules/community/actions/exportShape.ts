@@ -3,7 +3,7 @@ import type { PersonRow } from "../../../../convex/people.ts";
 import { guestStatus } from "../columns/guestColumns.tsx";
 import { memberGroup } from "../columns/memberColumns.tsx";
 
-export type Rosters = {
+type Rosters = {
 	applications: readonly PersonRow[];
 	members: readonly PersonRow[];
 	guests: readonly PersonRow[];
@@ -24,7 +24,7 @@ type ExportedPersonFields = Pick<
 	| "hostedBy"
 >;
 
-export type ExportRow = ExportedPersonFields & {
+type ExportRow = ExportedPersonFields & {
 	/** The access window and submission time, as ISO strings. */
 	accessFrom?: string;
 	accessUntil?: string;

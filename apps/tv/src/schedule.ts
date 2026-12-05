@@ -1,4 +1,4 @@
-export type DaySchedule = {
+type DaySchedule = {
 	closed: boolean;
 	onMinute?: number;
 	offMinute?: number;

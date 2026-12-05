@@ -68,6 +68,7 @@ const parser = new XMLParser({
 	ignorePiTags: true,
 	trimValues: true,
 	isArray: (name) => name === "slide",
+	// eslint-disable-next-line @typescript-eslint/no-deprecated -- entityDecoder takes a hand-built decoder that would have to copy the parser's own expansion limits and unsafe-entity check; htmlEntities keeps them and decodes numeric and HTML named entities
 	htmlEntities: true,
 });
 

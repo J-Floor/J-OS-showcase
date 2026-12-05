@@ -10,7 +10,7 @@ export function unreadBadge(count: number | undefined): string | undefined {
 		: String(count);
 }
 
-export type UnreadBadge = {
+type UnreadBadge = {
 	count: () => number;
 	badge: () => string | undefined;
 	label: () => string | undefined;

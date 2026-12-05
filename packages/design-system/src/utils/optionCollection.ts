@@ -75,7 +75,7 @@ type HoistedKind = "selectedOptions" | "empty" | "groupLabel";
 
 export type HoistedPart = PartBase<HoistedKind>;
 
-export type SelectionPart = OptionPart | GroupPart | HoistedPart;
+type SelectionPart = OptionPart | GroupPart | HoistedPart;
 
 type PartKind = SelectionPart["kind"];
 

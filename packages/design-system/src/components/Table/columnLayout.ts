@@ -65,7 +65,7 @@ function columnWidthProperty(index: number): CustomProperty {
  * read (`var(--jf-col-<i>)`). A data change moves only the properties, which
  * the table transitions, so every row reads one interpolated value per frame.
  */
-export type ColumnLayout = TrackLayout & {
+type ColumnLayout = TrackLayout & {
 	widths: Readonly<Record<CustomProperty, string>>;
 };
 

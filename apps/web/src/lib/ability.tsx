@@ -136,7 +136,7 @@ export function useAbility(): Accessor<AppAbility> {
 }
 
 /** A permission check that reads as a question: `can.I("manage").the("Space")`. */
-export type CanSentence = {
+type CanSentence = {
 	I(action: Action): {
 		a(subject: Subject): boolean;
 		an(subject: Subject): boolean;

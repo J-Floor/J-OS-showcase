@@ -16,7 +16,7 @@ const CHECK_CODE_LENGTH = 4;
 /** The server's pairing lifetime, counted on this TV's own clock: the server's `expiresAt` is on another clock. */
 const PAIRING_TTL_MS = 600_000; // ten minutes, as the server
 
-export type PairingOptions = {
+type PairingOptions = {
 	root: HTMLElement;
 	onPaired: (token: string) => void;
 };

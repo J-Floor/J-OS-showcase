@@ -16,7 +16,7 @@ type PwaUpdatesDocument = Pick<
 	visibilityState: DocumentVisibilityState;
 };
 
-export type StartPwaUpdateChecksDeps = {
+type StartPwaUpdateChecksDeps = {
 	doc?: PwaUpdatesDocument;
 	isOnline?: () => boolean;
 };
@@ -128,7 +128,7 @@ type ServiceWorkerContainerLike = Pick<EventTarget, "addEventListener"> & {
 	controller: unknown;
 };
 
-export type ReloadOnUpdateDeps = {
+type ReloadOnUpdateDeps = {
 	/** `null` means no service-worker support. */
 	container?: ServiceWorkerContainerLike | null;
 	reload?: () => void;

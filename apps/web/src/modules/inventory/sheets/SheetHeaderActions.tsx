@@ -39,7 +39,7 @@ export function createInventorySheetActions<Row extends { _id: string }>(
 	};
 }
 
-export type InventorySheetActions<Row extends { _id: string }> = ReturnType<
+type InventorySheetActions<Row extends { _id: string }> = ReturnType<
 	typeof createInventorySheetActions<Row>
 >;
 

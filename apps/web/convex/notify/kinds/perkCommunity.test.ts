@@ -20,7 +20,7 @@ type Seed = {
 	email: string;
 	tier: Doc<"people">["tier"];
 	accessUntil?: number;
-	notificationPrefs?: Doc<"people">["notificationPrefs"];
+	notificationPrefs?: NonNullable<Doc<"people">["notificationPrefs"]>;
 };
 
 async function seed(backend: Backend, person: Seed): Promise<Id<"people">> {

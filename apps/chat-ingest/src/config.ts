@@ -25,7 +25,7 @@ function optional(environment: Environment, name: string): string | undefined {
 }
 
 /** A required variable that is unset or empty. */
-export type ConfigError = { kind: "missing"; name: string };
+type ConfigError = { kind: "missing"; name: string };
 
 export function describeConfigError(error: ConfigError): string {
 	return `Missing required environment variable ${error.name}`;

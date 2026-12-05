@@ -47,7 +47,7 @@ function isMember(person: PersonRow): boolean {
 	return MEMBER_TIERS.has(person.tier);
 }
 
-export type Headline = {
+type Headline = {
 	id: string;
 	label: string;
 	value: number;

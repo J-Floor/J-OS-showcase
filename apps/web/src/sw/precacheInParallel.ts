@@ -2,7 +2,7 @@ import type { UpdateProgress } from "../lib/updateProgress.ts";
 
 export const PRECACHE_CONCURRENCY = 6;
 
-export type PrecacheInParallelOptions<T> = {
+type PrecacheInParallelOptions<T> = {
 	entries: readonly T[];
 	isCached: (entry: T) => Promise<boolean>;
 	fetchOne: (entry: T) => Promise<void>;

@@ -85,7 +85,7 @@ function isClaimed(
 }
 
 /** What `createActionKeys` binds. */
-export type ActionKeysOptions<Target> = {
+type ActionKeysOptions<Target> = {
 	/** Where the keys are live; see `claimKeys`. */
 	scope: string;
 	actions: () => ActionDescriptor<Target>[];

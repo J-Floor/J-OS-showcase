@@ -6,7 +6,7 @@ import { createBackoff } from "./backoff.ts";
 import { parseSchedule, type Schedule } from "./schedule.ts";
 import { storage } from "./storage.ts";
 
-export type ScheduleSync = {
+type ScheduleSync = {
 	/** Called each tick with the manifest's version; fetches only on change. Returns false on 401. */
 	onManifest(
 		version: number | null | undefined,

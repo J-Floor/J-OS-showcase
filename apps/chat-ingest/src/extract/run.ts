@@ -53,7 +53,7 @@ type Deps = {
 };
 
 /** Why a night's run failed: a POST that did not go through, or a database write that did not. */
-export type RunError = PostError | StoreError | UnexpectedError;
+type RunError = PostError | StoreError | UnexpectedError;
 
 export function describeRunError(error: RunError): string {
 	return error.kind === "write-failed" || error.kind === "unexpected"

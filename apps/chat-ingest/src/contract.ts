@@ -42,14 +42,14 @@ export type EventPayload = {
 	atJfloorScore: number;
 };
 
-export type CongratsPayload = {
+type CongratsPayload = {
 	founderName: string;
 	quote: string;
 	ask?: string;
 	milestoneType: string;
 };
 
-export type OpinionPayload = { title: string };
+type OpinionPayload = { title: string };
 
 type Base = {
 	sourceKey: string;

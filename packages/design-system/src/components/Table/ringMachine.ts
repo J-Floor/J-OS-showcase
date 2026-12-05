@@ -39,7 +39,7 @@ export type RingContext = {
 	autofocusFirstRow: boolean;
 };
 
-export type RingStep = { state: RingState; takeFocus: boolean };
+type RingStep = { state: RingState; takeFocus: boolean };
 
 export const INITIAL_RING: RingState = { kind: "inert" };
 

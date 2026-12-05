@@ -12,7 +12,7 @@ export const PRIVACY_META = {
 	updated: "November 2026",
 };
 
-export type PrivacyBlock =
+type PrivacyBlock =
 	| { kind: "p"; lead?: string; text: string }
 	| { kind: "list"; items: string[] };
 

@@ -27,7 +27,7 @@
 		"@j-os/config-vite": "workspace:*",
 		"@solidjs/testing-library": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.11",
 		"@vitest/coverage-v8": "catalog:",
 		"eslint": "catalog:",
 		"jsdom": "catalog:",

@@ -8,7 +8,7 @@ import { htmlBytes } from "../../../../convex/lib/tv/htmlBytes.ts";
 import { tvImageProblem } from "../../../shared/tvImageProblem.ts";
 
 /** What a chosen or dropped file turns into, or why it cannot be a slide. */
-export type SlideFile =
+type SlideFile =
 	| { kind: "html"; htmlText: string }
 	| { kind: "image"; file: File }
 	| { kind: "error"; message: string };

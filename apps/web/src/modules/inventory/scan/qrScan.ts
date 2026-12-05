@@ -3,9 +3,9 @@ import { err, ok, Result, ResultAsync } from "neverthrow";
 export type QrScanCode = "unsupported" | "permission" | "unavailable";
 
 /** Why the camera scan could not start. */
-export type QrScanFailure = { code: QrScanCode };
+type QrScanFailure = { code: QrScanCode };
 
-export type QrVideo = {
+type QrVideo = {
 	srcObject: HTMLVideoElement["srcObject"];
 	play: () => Promise<void>;
 };

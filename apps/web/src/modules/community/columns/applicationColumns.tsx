@@ -41,7 +41,7 @@ import { ventureColumns } from "./ventureColumns.tsx";
  * every table re-render (e.g. after saving a score) remounts all cells, each
  * spawning a fresh query that suspends, flickering the whole table.
  */
-export type CurrentPerson =
+type CurrentPerson =
 	| FunctionReturnType<typeof api.people.getCurrentPerson>
 	| undefined;
 function noCurrentPerson(): CurrentPerson {

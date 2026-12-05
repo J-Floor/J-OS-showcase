@@ -22,7 +22,7 @@ export type SigninEmailProps = {
 	logoUrl: string;
 };
 
-export type LayoutProps = {
+type LayoutProps = {
 	/** Inbox preview snippet (hidden in the body). */
 	preview: string;
 	/** Absolute logo URL — injected at runtime from SITE_URL. */

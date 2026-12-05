@@ -5,7 +5,7 @@ import { ICONS } from "../icons.ts";
  *  renders identically: `label` is the short status-copy form ("Upstairs"),
  *  `buttonLabel` the long form used on the door buttons and door list
  *  ("Upstairs (4th floor)"), and `icon` the design-system icon name. */
-export type SlotInfo = {
+type SlotInfo = {
 	label: string;
 	buttonLabel: string;
 	icon: string;

@@ -215,7 +215,7 @@ function warnMisplacedActionsColumn(columns: readonly { id?: string }[]): void {
 
 /** `Table.Root`'s table config, with `data` as a getter (loading is
  *  `Table.Root`'s business). */
-export type CreateTableOptions<Data extends Record<string, unknown>> = Pick<
+type CreateTableOptions<Data extends Record<string, unknown>> = Pick<
 	TableRootProps<Data>,
 	| "columns"
 	| "initialColumnSorting"

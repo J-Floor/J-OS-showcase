@@ -8,7 +8,7 @@ export type Control =
 	| { type: "select"; options: string[]; default: string };
 
 /** Map of prop name -> control declaration. */
-export type Controls = Record<string, Control>;
+type Controls = Record<string, Control>;
 
 /** The validation and interactivity toggles every text-entry field demo offers. */
 export const FIELD_STATE_CONTROLS = {

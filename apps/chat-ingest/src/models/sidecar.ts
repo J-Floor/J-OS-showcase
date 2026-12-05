@@ -7,7 +7,7 @@ import { unexpected } from "../errors.ts";
 
 import type { ModelError } from "./errors.ts";
 
-export type SpanRequest = {
+type SpanRequest = {
 	id: string;
 	text: string;
 	labels: Record<string, string>;

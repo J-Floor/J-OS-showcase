@@ -426,12 +426,11 @@ function Root(props: ComboboxRootProps): JSX.Element {
 					positioning={{
 						sameWidth: true,
 						placement: "bottom-start",
-						// Read the box off the control directly rather than the
-						// element zag passes: zag already anchors a combobox to its
-						// control, but doing it explicitly here means there is no
-						// render where the rect silently falls back to something else.
-						getAnchorRect: () =>
-							controlElement?.getBoundingClientRect() ?? null,
+						// Anchor to the control explicitly: zag already anchors a
+						// combobox to its control, but naming it here means there is
+						// no render where the anchor silently falls back to
+						// something else.
+						getAnchorElement: () => controlElement ?? null,
 						...arkRest.positioning,
 					}}
 					onPointerDownOutside={keepOpenOnPressIn(

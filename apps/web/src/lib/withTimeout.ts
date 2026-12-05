@@ -1,6 +1,6 @@
 import { err, type Result, ResultAsync } from "neverthrow";
 
-export type TimeoutError = { code: "Timeout" };
+type TimeoutError = { code: "Timeout" };
 
 /** True for the `Timeout` that {@link withTimeout} settles with, not for the
  *  work's own error (which may carry a `Timeout` code of its own, with a

@@ -37,7 +37,7 @@ const OWN_GESTURE_SELECTOR = [
 const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);
 
 /** The axis a swipe runs along. */
-export type SwipeAxis = "horizontal" | "vertical";
+type SwipeAxis = "horizontal" | "vertical";
 
 function scrollsAlong(element: Element, axis: SwipeAxis): boolean {
 	const style = getComputedStyle(element);
@@ -74,7 +74,7 @@ export function ownsGesture(
 export type SwipeDirection = "left" | "right";
 
 /** The way the finger went, in a vertical swipe. */
-export type VerticalSwipeDirection = "up" | "down";
+type VerticalSwipeDirection = "up" | "down";
 
 function isAlongAxis(along: number, across: number): boolean {
 	return (
@@ -100,7 +100,7 @@ export function verticalSwipeDirection(
 	return dy < 0 ? "up" : "down";
 }
 
-export type SwipeOptions<Direction = SwipeDirection> = {
+type SwipeOptions<Direction = SwipeDirection> = {
 	/** Whether a gesture may start at this target (e.g. only on panels). */
 	startsHere: (target: Element) => boolean;
 	onSwipe: (direction: Direction) => void;

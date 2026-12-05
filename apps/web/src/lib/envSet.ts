@@ -8,7 +8,7 @@ const TARGETS = {
 	staging: ["--deployment", "j-os-staging:prod"],
 } as const;
 
-export type TargetName = keyof typeof TARGETS;
+type TargetName = keyof typeof TARGETS;
 
 const TARGET_ORDER: readonly TargetName[] = ["dev", "prod", "staging"];
 
@@ -16,7 +16,7 @@ const NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 export const USAGE = "usage: bun run env:set <NAME> [--only dev,prod,staging]";
 
-export type ParsedArgs = { name: string; targets: TargetName[] };
+type ParsedArgs = { name: string; targets: TargetName[] };
 
 function isTargetName(value: string): value is TargetName {
 	return TARGET_ORDER.some((target) => target === value);

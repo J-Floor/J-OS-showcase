@@ -7,7 +7,7 @@ import manropeRegularUrl from "../../../../agreements/static-fonts/Manrope-Regul
 import type { InventoryPdfAssets } from "./inventoryListPdf.ts";
 import letterheadUrl from "./letterhead.pdf?url";
 
-export type AssetLoadFailure = { url: string; status?: number };
+type AssetLoadFailure = { url: string; status?: number };
 
 async function fetchBytes(
 	url: string

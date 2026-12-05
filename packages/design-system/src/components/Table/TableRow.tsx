@@ -228,7 +228,7 @@ function renderCell<Data extends Record<string, unknown>>(
 
 /** What the virtual body hands a row: its index, and the ref through which
  *  it reports its height. */
-export type MeasuredRow = {
+type MeasuredRow = {
 	index: number;
 	ref: (element: HTMLTableRowElement) => void;
 };

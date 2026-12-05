@@ -6,9 +6,9 @@ import { createContext, onCleanup, useContext } from "solid-js";
  * Back): true holds the leave, and `proceed` goes ahead with it later, once
  * the person has agreed.
  */
-export type LeaveGuard = (proceed: () => void) => boolean;
+type LeaveGuard = (proceed: () => void) => boolean;
 
-export type LeaveGuardRegistry = {
+type LeaveGuardRegistry = {
 	/** Asks `shouldHold` until the caller's owner is disposed. */
 	add: (shouldHold: LeaveGuard) => void;
 };

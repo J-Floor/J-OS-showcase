@@ -19,7 +19,7 @@
 	"devDependencies": {
 		"@j-os/config-eslint": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.11",
 		"@vitest/coverage-v8": "catalog:",
 		"eslint": "catalog:",
 		"oxfmt": "catalog:",

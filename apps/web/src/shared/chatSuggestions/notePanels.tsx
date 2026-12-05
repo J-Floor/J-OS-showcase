@@ -12,12 +12,12 @@ import {
 import { quoteIsVerbatim } from "./suggestionFields.ts";
 import styles from "./SuggestionSheet.module.scss";
 
-export type CongratsPayload = Extract<
+type CongratsPayload = Extract<
 	Suggestion["payload"],
 	{ kind: "congrats" }
 >["congrats"];
 
-export type OpinionPayload = Extract<
+type OpinionPayload = Extract<
 	Suggestion["payload"],
 	{ kind: "opinion" }
 >["opinion"];

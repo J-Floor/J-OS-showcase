@@ -89,15 +89,6 @@ export type SelectRootProps = PropsWithDisabling<
 		>
 >;
 
-/** Lines the list up with the painted control rather than the trigger inside
- *  it, so `sameWidth` matches the whole field. */
-function anchorToControl(element: unknown): DOMRect | null {
-	if (!(element instanceof HTMLElement)) return null;
-	const box =
-		element.closest<HTMLElement>('[data-part="control"]') ?? element;
-	return box.getBoundingClientRect();
-}
-
 /** The selection as removable chips. */
 function SelectedOptionsRow(props: SelectSelectedOptionsProps): JSX.Element {
 	const root = useSelectRoot("SelectedOptions");
@@ -277,7 +268,9 @@ function Root(props: SelectRootProps): JSX.Element {
 					required={makeFieldProps.required}
 					collection={collection()}
 					positioning={{
-						getAnchorRect: anchorToControl,
+						// Anchor to the painted control rather than the trigger
+						// inside it, so `sameWidth` matches the whole field.
+						getAnchorElement: () => controlElement ?? null,
 						...arkRest.positioning,
 					}}
 					onPointerDownOutside={keepOpenOnPressIn(

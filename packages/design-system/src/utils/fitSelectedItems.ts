@@ -5,7 +5,7 @@
  */
 
 /** What `fitSelectedItems` resolved for one measurement pass. */
-export type FitSelectedItemsResult = {
+type FitSelectedItemsResult = {
 	/**
 	 * How many of the trailing items are rendered. The items that do not fit
 	 * are the earlier ones, which collapse into the overflow badge.
