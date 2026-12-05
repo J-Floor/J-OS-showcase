@@ -191,14 +191,16 @@ function ignoreBook(sources: Source[], marker: string) {
 export function checkCrap(
 	entries: CrapEntry[],
 	sources: Source[],
-	threshold: number
+	threshold: number,
+	only?: ReadonlySet<string>
 ): string[] {
 	const byNamespace = new Map<string, Source[]>();
 	for (const source of sources) {
 		const namespace = namespaceOf(source.path);
 		byNamespace.set(namespace, [...(byNamespace.get(namespace) ?? []), source]);
 	}
-	const { ignores, used, missingReasons, stale } = ignoreBook(sources, "crap-ignore");
+	const scored = only ? sources.filter((source) => only.has(source.path)) : sources;
+	const { ignores, used, missingReasons, stale } = ignoreBook(scored, "crap-ignore");
 	const problems = [...missingReasons];
 
 	for (const entry of entries) {
@@ -208,6 +210,7 @@ export function checkCrap(
 			continue;
 		}
 		const { source, owner } = resolved;
+		if (only && !only.has(source.path)) continue;
 		if (entry.crap === null || entry.crap <= threshold || isGeneratedOrDemo(source.path)) {
 			continue;
 		}
@@ -282,7 +285,7 @@ function report(problems: string[]): void {
 	if (problems.length > 0) process.exit(1);
 }
 
-function runCrap(argument: string): void {
+function runCrap(argument: string, changedList: string | undefined): void {
 	const packageDir = argument.replace(/\/+$/, "");
 	const prefix = `${packageDir}/`;
 	const sources = trackedFiles(packageDir)
@@ -292,7 +295,17 @@ function runCrap(argument: string): void {
 			text: readFileSync(path, "utf8"),
 		}));
 	const edn = readFileSync(join(packageDir, ".metrics/crap.edn"), "utf8");
-	report(checkCrap(parseCrapEdn(edn), sources, CRAP_THRESHOLD));
+	const only = changedList === undefined ? undefined : changedIn(changedList, prefix);
+	report(checkCrap(parseCrapEdn(edn), sources, CRAP_THRESHOLD, only));
+}
+
+function changedIn(listFile: string, prefix: string): Set<string> {
+	return new Set(
+		readFileSync(listFile, "utf8")
+			.split("\n")
+			.filter((path) => path.startsWith(prefix))
+			.map((path) => path.slice(prefix.length))
+	);
 }
 
 function runDry(): void {
@@ -303,12 +316,12 @@ function runDry(): void {
 }
 
 if (import.meta.main) {
-	const [command, argument] = process.argv.slice(2);
-	if (command === "crap" && argument) runCrap(argument);
+	const [command, argument, changedList] = process.argv.slice(2);
+	if (command === "crap" && argument) runCrap(argument, changedList);
 	else if (command === "dry") runDry();
 	else if (command === "dry-files") console.log(trackedFiles(".").filter(isDryFile).join("\n"));
 	else {
-		console.error("Usage: gate.ts crap <packageDir> | dry | dry-files");
+		console.error("Usage: gate.ts crap <packageDir> [changedListFile] | dry | dry-files");
 		process.exit(2);
 	}
 }

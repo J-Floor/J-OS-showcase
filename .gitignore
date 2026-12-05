@@ -16,6 +16,7 @@ apps/web/agreements/*.pdf
 .claude/settings.local.json
 
 coverage/
+.vitest/
 .metrics/
 .stryker-tmp/
 **/reports/mutation/

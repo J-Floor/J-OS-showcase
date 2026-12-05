@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-import { solidPlugin, solidTestInline } from '@j-os/config-vite'
+import { codeHealthCoverage, codeHealthReporters, solidPlugin, solidTestInline } from '@j-os/config-vite'
 import devtools from 'solid-devtools/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { APP_NAME } from './src/lib/constants.ts'
@@ -110,9 +110,10 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     environment: 'edge-runtime',
+    reporters: codeHealthReporters,
     coverage: {
+      ...codeHealthCoverage,
       provider: 'v8',
-      reporter: ['lcov'],
       reportOnFailure: true,
       include: ['convex/**/*.ts', 'src/**/*.{ts,tsx}'],
       exclude: ['**/_generated/**', '**/emails/generated/**', '**/*.test.*'],

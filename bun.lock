@@ -254,6 +254,7 @@
         "@fontsource-variable/material-symbols-sharp": "^5.3.9",
         "@j-os/config-eslint": "workspace:*",
         "@j-os/config-stylelint": "workspace:*",
+        "@j-os/config-vite": "workspace:*",
         "@solidjs/testing-library": "catalog:",
         "@testing-library/jest-dom": "catalog:",
         "@types/canvas-confetti": "^1.9.0",

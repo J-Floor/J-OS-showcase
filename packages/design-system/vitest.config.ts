@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
 import solid from "vite-plugin-solid";
 
 // A bare specifier: Vite's config loader cannot run `import.meta.resolve` under
@@ -18,11 +19,12 @@ export default defineConfig({
   resolve: { conditions: ["development", "browser"] },
   test: {
     environment: "jsdom",
+    reporters: codeHealthReporters,
     maxWorkers: "100%",
     globals: true,
     coverage: {
+      ...codeHealthCoverage,
       provider: "v8",
-      reporter: ["lcov"],
       reportOnFailure: true,
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["**/*.test.*"],

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "outputs": [".vitest/blob/**"],
+      "env": ["CODE_HEALTH"],
+      "passThroughEnv": ["GITHUB_ACTIONS"]
+    }
+  }
+}

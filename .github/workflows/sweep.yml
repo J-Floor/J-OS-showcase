@@ -20,21 +20,8 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
-
-      - name: Install crapper and dryer
-        run: bash scripts/quality/install-tools.sh crapper dryer
-
-      # The tools download their tree-sitter parsers on first run. The key follows
-      # the pins in install-tools.sh.
-      - name: Cache tree-sitter parsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/tree-sitter-language-pack
-          key: tree-sitter-language-pack-${{ runner.os }}-${{ hashFiles('scripts/quality/install-tools.sh') }}
+      - name: Install quality tools
+        uses: ./.github/actions/quality-tools
 
       - name: Structural duplication (dryer)
         if: ${{ !cancelled() }}

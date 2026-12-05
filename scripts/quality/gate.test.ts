@@ -211,6 +211,40 @@ export const Frag = () => <></>;
 		const problems = checkCrap([entry("drag", "m.a", 2)], sources, THRESHOLD);
 		expect(problems[0]).toContain("stale");
 	});
+
+	describe("with a changed-files list", () => {
+		const sources = [
+			{ path: "src/m/a.ts", text: "export function a() {}\n" },
+			{ path: "src/m/b.ts", text: "// crap-ignore -- stale\nexport function b() {}\n" },
+		];
+
+		test("reports a finding in a listed file", () => {
+			const problems = checkCrap([entry("a", "m.a", 99)], sources, THRESHOLD, new Set(["src/m/a.ts"]));
+			expect(problems).toHaveLength(1);
+			expect(problems[0]).toContain("src/m/a.ts");
+		});
+
+		test("skips a finding and a stale ignore outside the list", () => {
+			expect(
+				checkCrap([entry("a", "m.a", 99)], sources, THRESHOLD, new Set(["src/m/other.ts"]))
+			).toEqual([]);
+		});
+
+		test("still reports a stale ignore inside the list", () => {
+			const problems = checkCrap([entry("a", "m.a", 1)], sources, THRESHOLD, new Set(["src/m/b.ts"]));
+			expect(problems).toEqual(["src/m/b.ts:1: stale crap-ignore, remove it"]);
+		});
+
+		test("still reports a namespace it cannot resolve", () => {
+			const problems = checkCrap([entry("x", "m.gone", 99)], sources, THRESHOLD, new Set());
+			expect(problems[0]).toContain("cannot resolve");
+		});
+
+		test("without a list, checks every file as before", () => {
+			const problems = checkCrap([entry("a", "m.a", 99)], sources, THRESHOLD);
+			expect(problems).toHaveLength(2);
+		});
+	});
 });
 
 describe("checkDry", () => {
