@@ -1,18 +1,22 @@
-import { defineConfig } from "vitest/config";
+/// <reference types="vitest/config" />
+import { defineConfig } from "vite";
 import {
 	codeHealthCoverage,
 	codeHealthReporters,
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
+
 export default defineConfig(({ mode }) => ({
-	plugins: [solidPlugin(mode, { ssr: true })],
-	resolve: { conditions: ["browser"] },
+	// `ssr: true` compiles hydratable output: pages are prerendered at build
+	// time (scripts/prerender.mjs).
+	plugins: [solidPlugin(mode, { ssr: mode !== "test" })],
 	test: {
 		environment: "jsdom",
 		reporters: codeHealthReporters,
 		coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
+		maxWorkers: "100%",
+		setupFiles: ["./src/test-setup.ts"],
 		server: { deps: { inline: solidTestInline } },
 	},
-	build: { target: "es2022" },
 }));

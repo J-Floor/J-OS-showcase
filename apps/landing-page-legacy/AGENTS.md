@@ -1,4 +1,4 @@
-# Working in apps/landing-page
+# Working in apps/landing-page-legacy
 
 thejfloor.com: a static Solid site, prerendered at build time and served by
 Cloudflare Pages (project `jfloor-landing`). No backend, no auth. It does not

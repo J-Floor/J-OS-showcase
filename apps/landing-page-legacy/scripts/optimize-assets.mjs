@@ -1,6 +1,6 @@
 // Optimize raster images to WebP for the landing page.
 //
-//   bun run --filter @j-os/landing-page optimize:assets <image...>
+//   bun run --filter @j-os/landing-page-legacy optimize:assets <image...>
 //
 // Each input is written to a `.webp` sibling, capped at 2560px wide (never
 // upscaled). Line-art PNGs are encoded lossless; photos lossy (q80). Used to

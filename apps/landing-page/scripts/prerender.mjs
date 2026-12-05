@@ -1,67 +1,38 @@
-// Prerender every route into static HTML after `vite build` (client) and
-// `vite build --ssr` (server). Each page ships its markup plus the per-route
-// head the live Framer site had; the client entry then hydrates it.
-//
-//   dist/index.html          /
-//   dist/contact.html        /contact (Pages serves it without a trailing slash)
-//   dist/404.html            anything else (Cloudflare Pages serves it with 404)
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-
-const SITE = "https://thejfloor.com";
-const DESCRIPTION =
-	"The J floor is a private founder community in Zürich. With 150+ builders across industries, it’s a space to connect, grow, and ship, grounded in trust, momentum, and support through every stage of the startup journey.";
-
-// Per-route head, copied from the live Framer pages: /contact had no
-// description, the 404 page was noindex.
-const ROUTES = [
-	{ url: "/", file: "index.html", description: DESCRIPTION },
-	{ url: "/contact", file: "contact.html" },
-	{
-		url: "/404",
-		file: "404.html",
-		description: DESCRIPTION,
-		noindex: true,
-	},
-];
-
-function routeHead({ url, description, noindex }) {
-	const tags = [
-		`<link rel="canonical" href="${SITE}${url}" />`,
-		`<meta property="og:url" content="${SITE}${url}" />`,
-	];
-	if (description) {
-		tags.push(
-			`<meta name="description" content="${description}" />`,
-			`<meta property="og:description" content="${description}" />`,
-			`<meta name="twitter:description" content="${description}" />`
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { render } from "../dist-ssr/entry-server.js";
+import { httpLink } from "../src/content.ts";
+import { assemblePage } from "../src/prerenderPage.ts";
+const template = await readFile("dist/index.html", "utf8");
+const now = Date.now();
+async function loadEvents() {
+	// Only an absolute http(s) URL; anything else (unset, relative) means no events.
+	const url = httpLink(process.env.WEBSITE_EVENTS_URL);
+	if (!url) return [];
+	try {
+		const res = await fetch(url);
+		if (!res.ok) return [];
+		const parsed = await res.json();
+		return Array.isArray(parsed) ? parsed : [];
+	} catch {
+		return [];
+	}
+}
+const events = await loadEvents();
+for (const path of ["/", "/contact", "/window", "/404"]) {
+	const { html, head } = render(path, now, events);
+	const page = assemblePage(template, {
+		head,
+		html,
+		renderedAt: now,
+		events,
+	});
+	if (path === "/contact" || path === "/window") {
+		await mkdir(`dist${path}`, { recursive: true });
+		await writeFile(`dist${path}/index.html`, page);
+	} else
+		await writeFile(
+			path === "/" ? "dist/index.html" : "dist/404.html",
+			page
 		);
-	}
-	if (noindex) tags.push(`<meta name="robots" content="noindex" />`);
-	return tags.join("\n\t\t");
 }
-
-const dist = new URL("../dist/", import.meta.url);
-const serverDir = new URL("../dist-ssr/", import.meta.url);
-const { renderRoute } = await import(
-	new URL("entry-server.js", serverDir).href
-);
-const template = await readFile(new URL("index.html", dist), "utf8");
-
-for (const route of ROUTES) {
-	const { html, head } = renderRoute(route.url);
-	const page = template
-		.replace("<!--route-head-->", `${routeHead(route)}\n\t\t${head}`)
-		.replace("<!--app-html-->", html);
-	if (
-		page.includes("<!--app-html-->") ||
-		page.includes("<!--route-head-->")
-	) {
-		throw new Error(`prerender: placeholder left in ${route.file}`);
-	}
-	const out = new URL(route.file, dist);
-	await mkdir(new URL(".", out), { recursive: true });
-	await writeFile(out, page);
-	console.log(`prerendered ${route.url} -> dist/${route.file}`);
-}
-
-await rm(serverDir, { recursive: true, force: true });
+await rm("dist-ssr", { recursive: true });

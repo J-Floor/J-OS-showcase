@@ -1,8 +1,6 @@
-import baseConfig from "@j-os/config-eslint";
-
+import base from "@j-os/config-eslint";
 export default [
-	{ ignores: ["dist/**"] },
-	...baseConfig,
+	...base,
 	{
 		languageOptions: {
 			parserOptions: {
@@ -10,5 +8,15 @@ export default [
 				tsconfigRootDir: import.meta.dirname,
 			},
 		},
+	},
+	{
+		files: [
+			"src/content.ts",
+			"src/motion.ts",
+			"src/introTimeline.ts",
+			"src/introPlayback.ts",
+			"src/introMotion.ts",
+		],
+		rules: { "@typescript-eslint/no-magic-numbers": "off" },
 	},
 ];

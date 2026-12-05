@@ -21,7 +21,7 @@ const SCAN_ROOTS = [
 	join(PACKAGE_ROOT, "demo"),
 	join(REPO_ROOT, "apps/web/src"),
 	join(REPO_ROOT, "apps/web/convex"),
-	join(REPO_ROOT, "apps/landing-page/src"),
+	join(REPO_ROOT, "apps/landing-page-legacy/src"),
 ];
 const SKIPPED_DIRS = new Set([
 	"node_modules",

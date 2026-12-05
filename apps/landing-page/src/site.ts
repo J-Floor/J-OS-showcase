@@ -1,10 +1,36 @@
-/** Canonical contact and social links for the J floor site, verified against
- * the live thejfloor.com footer. Single source of truth so pages cannot drift
- * apart (the contact email is the site's only conversion path). */
-export const SITE_EMAIL = "contact@thejfloor.com";
-export const SITE_LINKEDIN = "https://www.linkedin.com/company/j-floor/";
-/** Where "Apply to join" and "Apply to Community" send people (the J floor app
- * sign-up), verified against the live site. */
-export const SITE_APPLY_URL = "https://app.thejfloor.com/sign-up";
-/** The J floor privacy notice, public on the app (nDSG art. 19). */
-export const SITE_PRIVACY_URL = "https://app.thejfloor.com/privacy";
+export const site = {
+	name: "J floor",
+	origin: "https://thejfloor.com",
+	apply: "https://app.thejfloor.com/sign-up",
+	email: "contact@thejfloor.com",
+	linkedin: "https://www.linkedin.com/company/j-floor/",
+	privacy: "https://app.thejfloor.com/privacy",
+	contact: "/contact",
+	luma: "https://luma.com/user/jfloor",
+	street: "Josefstrasse 206",
+	locality: "8005 Zürich, Switzerland",
+	registration: "CHE-319.745.061",
+};
+export function pageMeta(path: string) {
+	if (path === "/")
+		return {
+			title: "J floor — A builders house. Rooted in Zurich.",
+			description:
+				"A private community of builders, researchers, and founders sharing ambition, ideas, and a physical home in Zurich.",
+		};
+	if (path === "/window")
+		return {
+			title: "J floor — Zurich builders community",
+			description: "Taking you to the J floor homepage.",
+		};
+	return path === "/contact"
+		? {
+				title: "Contact — J floor",
+				description:
+					"Get in touch with J floor, a private builders community in Zurich.",
+			}
+		: {
+				title: "Page not found — J floor",
+				description: "Find your way back to the J floor community.",
+			};
+}

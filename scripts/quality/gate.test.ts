@@ -305,7 +305,7 @@ describe("isDryFile", () => {
 		expect(dry("apps/web/src/types.d.ts")).toBe(false);
 		expect(dry("apps/web/src/view.tsx")).toBe(false);
 		expect(dry("scripts/leaks.ts")).toBe(false);
-		expect(dry("apps/landing-page/src/lib/format.ts")).toBe(true);
+		expect(dry("apps/landing-page-legacy/src/lib/format.ts")).toBe(true);
 		expect(dry("scripts/quality/gate.ts")).toBe(false);
 	});
 

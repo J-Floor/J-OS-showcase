@@ -4,7 +4,7 @@ export const WEBSITE_EVENTS_PATH = "/website/events";
 const HTTP_OK = 200;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 // Applies only to callers of this route directly; the website's Pages Function
-// (apps/website/functions/api/events.ts) owns the cache the site relies on.
+// (apps/landing-page/functions/api/events.ts) owns the cache the site relies on.
 const CACHE = "public, max-age=300, stale-while-revalidate=3600";
 
 /** The published events as JSON. Read-only. */
