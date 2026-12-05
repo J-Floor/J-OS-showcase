@@ -23,7 +23,7 @@ export type PlayerOptions = {
 	timers?: PlayerTimers;
 };
 
-const TRANSITION_MS = 600;
+export const TRANSITION_MS = 600;
 /** How long an incoming slide may take to load before it is shown anyway. */
 const LOAD_TIMEOUT_MS = 3000;
 /** HTML slides are laid out at this size (the J floor slide size) and scaled to the stage. */

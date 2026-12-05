@@ -9,12 +9,15 @@
 	},
 	"scripts": {
 		"test": "vitest run",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
 		"lint:logic": "eslint \"src/**/*.ts\" --cache --max-warnings 0",
 		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
 		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit"
 	},
 	"devDependencies": {
+		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-eslint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-vite": "workspace:*",

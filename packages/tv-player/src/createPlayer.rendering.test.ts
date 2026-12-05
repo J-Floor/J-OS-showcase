@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createPlayer, type PlayerSlide } from "./createPlayer.ts";
-import {
-	setup,
-	slideA,
-	state,
-	teardown,
-} from "./testSupport.ts";
+import { setup, slideA, state, teardown } from "./testSupport.ts";
 
 beforeEach(setup);
 afterEach(teardown);

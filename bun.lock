@@ -92,6 +92,7 @@
         "qrcode-generator": "1.4.4",
       },
       "devDependencies": {
+        "@csstools/stylelint-formatter-github": "^2.0.0",
         "@j-os/config-eslint": "workspace:*",
         "@j-os/config-stylelint": "workspace:*",
         "@j-os/config-vite": "workspace:*",
@@ -289,6 +290,7 @@
       "name": "@j-os/tv-player",
       "version": "0.0.1",
       "devDependencies": {
+        "@csstools/stylelint-formatter-github": "^2.0.0",
         "@j-os/config-eslint": "workspace:*",
         "@j-os/config-stylelint": "workspace:*",
         "@j-os/config-vite": "workspace:*",

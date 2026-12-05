@@ -1,12 +1,19 @@
 import { vi } from "vitest";
 
-import { type PlayerSlide, type Player } from "./createPlayer.ts";
+import {
+	type PlayerSlide,
+	type Player,
+	TRANSITION_MS,
+} from "./createPlayer.ts";
+
+const SLIDE_A_SECONDS = 5;
+const SLIDE_B_SECONDS = 10;
 
 export function html(id: string, durationSec: number): PlayerSlide {
 	return { id, kind: "html", durationSec, html: `<p>${id}</p>` };
 }
-export const slideA = html("a", 5) /* eslint-disable-line @typescript-eslint/no-magic-numbers -- fixture */;
-export const slideB = html("b", 10) /* eslint-disable-line @typescript-eslint/no-magic-numbers -- fixture */;
+export const slideA = html("a", SLIDE_A_SECONDS);
+export const slideB = html("b", SLIDE_B_SECONDS);
 // happy-dom's iframe schedules a timer of its own, so timer-count assertions use images.
 export function image(id: string, durationSec = 5): PlayerSlide {
 	return {
@@ -32,10 +39,7 @@ export function settle() {
 	// A pending slide has not loaded: happy-dom fires no load event, so say it did.
 	for (const content of state.stage.querySelectorAll(".tvp-pending > *"))
 		content.dispatchEvent(new Event("load"));
-	// A pending slide has not loaded: happy-dom fires no load event, so say it did.
-	for (const content of state.stage.querySelectorAll(".tvp-pending > *"))
-		content.dispatchEvent(new Event("load"));
-	vi.advanceTimersByTime(600) /* eslint-disable-line @typescript-eslint/no-magic-numbers -- past the transition */;
+	vi.advanceTimersByTime(TRANSITION_MS);
 }
 export function setup() {
 	vi.useFakeTimers();

@@ -88,12 +88,16 @@ export function initMenu(options: { onExit?: () => void } = {}): Menu {
 		}
 		event.preventDefault();
 		armIdle();
-		const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+		const index = buttons.indexOf(
+			document.activeElement as HTMLButtonElement
+		);
 		if (event.keyCode === KEY_BACK) close();
 		else if (event.keyCode === KEY_DOWN)
 			buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
-		else if (event.keyCode === KEY_UP) buttons[Math.max(index - 1, 0)]?.focus();
-		else if (event.keyCode === KEY_ENTER) buttons[Math.max(index, 0)]?.click();
+		else if (event.keyCode === KEY_UP)
+			buttons[Math.max(index - 1, 0)]?.focus();
+		else if (event.keyCode === KEY_ENTER)
+			buttons[Math.max(index, 0)]?.click();
 	}
 
 	document.addEventListener("keydown", onKeyDown);

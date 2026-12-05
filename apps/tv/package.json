@@ -9,9 +9,11 @@
 		"build:release": "node node_modules/typescript7/bin/tsc --noEmit && vite build",
 		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
 		"test": "vitest run",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
 		"lint:logic": "eslint \"src/**/*.ts\" --cache --max-warnings 0",
-		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0"
+		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github"
 	},
 	"dependencies": {
 		"@j-os/tv-player": "workspace:*",
@@ -19,6 +21,7 @@
 		"qrcode-generator": "1.4.4"
 	},
 	"devDependencies": {
+		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-eslint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
