@@ -4,9 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # A Markdown-only merge changes nothing that ships.
-    # Same rule as .github/actions/docs-only.
-    paths-ignore: ["**.md"]
 
 # Never run two production deploys at once; let an in-flight deploy finish.
 concurrency:
@@ -15,6 +12,8 @@ concurrency:
 
 permissions:
   contents: read
+  # The affected check reads the last successful run of this workflow.
+  actions: read
 
 jobs:
   deploy:
@@ -23,13 +22,28 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The affected check compares against main before this push.
+          fetch-depth: 0
+          filter: blob:none
+
+      # Skips the deploy when the push changed nothing @j-os/web ships from:
+      # its own code, the design system and every other workspace dependency.
+      - name: Check whether the app changed
+        id: scope
+        uses: ./.github/actions/affected
+        with:
+          package: "@j-os/web"
+          workflow: .github/workflows/deploy.yml
 
       - name: Install dependencies
+        if: steps.scope.outputs.affected == 'true'
         uses: ./.github/actions/install
 
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
       - name: Turborepo remote cache
+        if: steps.scope.outputs.affected == 'true'
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
@@ -40,6 +54,7 @@ jobs:
       # VITE_CONVEX_SITE_URL, VITE_RECAPTCHA_SITE_KEY and VITE_VAPID_PUBLIC_KEY
       # from this step's env.
       - name: Deploy Convex backend and build SPA
+        if: steps.scope.outputs.affected == 'true'
         working-directory: apps/web
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
@@ -54,6 +69,7 @@ jobs:
       # The inline import map needs its hash in the CSP header, which Caddy reads
       # from this file. Never ship a build without it.
       - name: Check import map hash
+        if: steps.scope.outputs.affected == 'true'
         uses: ./.github/actions/check-importmap-csp
         with:
           dist: apps/web/dist
@@ -62,6 +78,7 @@ jobs:
       # /srv/jfloor/apps/web/dist. The deploy key is locked (rrsync, write-only,
       # no shell) to that directory, so the rsync target "." maps to it.
       - name: Ship SPA build to VPS
+        if: steps.scope.outputs.affected == 'true'
         uses: ./.github/actions/ship-dist
         with:
           source: apps/web/dist
@@ -75,12 +92,14 @@ jobs:
       # unchanged it's a FULL TURBO cache hit that restores demo/dist without
       # rebuilding — so Turbo IS the change detection; no git diff needed.
       - name: Build design playground
+        if: steps.scope.outputs.affected == 'true'
         run: bunx --bun turbo build:demo --filter=@j-os/design-system
 
       # Uses a SEPARATE deploy key locked (rrsync, write-only) to the playground
       # dist dir — it cannot touch apps/web/dist or anything else on the box.
       # rsync only transfers changed files, so an unchanged playground is a no-op.
       - name: Ship design playground to VPS
+        if: steps.scope.outputs.affected == 'true'
         uses: ./.github/actions/ship-dist
         with:
           source: packages/design-system/demo/dist

@@ -1,0 +1,65 @@
+# Decides whether a push to main changed a workspace package, through the
+# workspace dependency graph, so a deploy is skipped only when nothing it ships
+# from moved since the workflow's last successful run. Runs before the
+# dependency install: turbo needs the git history and the lockfile only. Needs a
+# full-history checkout (fetch-depth: 0) and `actions: read` permission.
+name: "Affected"
+description: "Outputs affected=true when the package, its dependencies, the calling workflow or the shared actions changed since the last successful run."
+
+inputs:
+  package:
+    description: "Workspace package name, for example @j-os/web."
+    required: true
+  workflow:
+    description: "Path of the calling workflow file, for example .github/workflows/deploy.yml."
+    required: true
+
+outputs:
+  affected:
+    description: "true to deploy, false when nothing the deploy ships changed."
+    value: ${{ steps.check.outputs.affected }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version-file: package.json
+
+    # Every doubt deploys: a manual run, a re-run, no earlier successful run, a
+    # base the clone lacks, an unknown package, a turbo error. Only a confirmed
+    # "nothing changed" skips. The base is the successful run that finished
+    # last (what is live), not the previous commit, so a deploy that failed or
+    # was replaced by a newer queued run is still shipped by the next one, and
+    # a re-run of an old run does not hide newer code.
+    - name: Check whether the push changed the package
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        ATTEMPT: ${{ github.run_attempt }}
+        HEAD_SHA: ${{ github.sha }}
+        REPOSITORY: ${{ github.repository }}
+        PACKAGE: ${{ inputs.package }}
+        WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        set -euo pipefail
+        affected=true
+        base=""
+        if [ "$EVENT" = "push" ] && [ "$ATTEMPT" = "1" ]; then
+          base=$(gh api "repos/$REPOSITORY/actions/workflows/$(basename "$WORKFLOW")/runs?branch=main&status=success&per_page=30" \
+            --jq '[.workflow_runs[]] | max_by(.updated_at) | .head_sha // ""' || true)
+        fi
+        turbo_version=$(grep -m1 -oE '"turbo": \["turbo@[0-9.]+' bun.lock | cut -d@ -f2 || true)
+        if [ -n "$base" ] && [ -n "$turbo_version" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+          known=$(bunx "turbo@$turbo_version" ls --output=json 2>/dev/null | jq --arg p "$PACKAGE" '[.packages.items[].name] | index($p) != null' || echo false)
+          changed=$(bunx "turbo@$turbo_version" query affected --packages "$PACKAGE" --base "$base" --head "$HEAD_SHA" 2>/dev/null | jq '.data.affectedPackages.length' || echo error)
+          if [ "$known" = "true" ] && [ "$changed" = "0" ] \
+            && git diff --quiet "$base" "$HEAD_SHA" -- "$WORKFLOW" .github/actions; then
+            affected=false
+            echo "Nothing $PACKAGE ships changed since ${base:0:8}; nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
+          fi
+        fi
+        echo "affected=$affected" >> "$GITHUB_OUTPUT"
