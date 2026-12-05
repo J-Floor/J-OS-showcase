@@ -2,11 +2,6 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
-    "test": {
-      "outputs": [".vitest/blob/**"],
-      "env": ["CODE_HEALTH"],
-      "passThroughEnv": ["GITHUB_ACTIONS"]
-    },
     "lint:logic": {
       "dependsOn": ["lint:logic:convex", "lint:logic:app"]
     },

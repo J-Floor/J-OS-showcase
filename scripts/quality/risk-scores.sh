@@ -5,14 +5,9 @@ set -euo pipefail
 
 package="$1"
 changed_list="${2:-}"
-case "$package" in
-	apps/web) roots=(convex src) ;;
-	packages/design-system) roots=(src) ;;
-	*)
-		echo "Unknown package: $package" >&2
-		exit 2
-		;;
-esac
+# A plain assignment fails the script when the package is unknown.
+roots=$(bun scripts/quality/gate.ts roots "$package")
+read -ra roots_list <<<"$roots"
 
-(cd "$package" && crapper --use-existing-coverage "${roots[@]}" >/dev/null)
+(cd "$package" && crapper --use-existing-coverage "${roots_list[@]}" >/dev/null)
 bun scripts/quality/gate.ts crap "$package" ${changed_list:+"$changed_list"}

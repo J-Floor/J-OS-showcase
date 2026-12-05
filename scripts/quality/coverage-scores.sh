@@ -4,7 +4,10 @@
 set -euo pipefail
 
 status=0
-for package in apps/web packages/design-system; do
+# A plain assignment fails the script when the listing fails.
+listing=$(bun scripts/quality/gate.ts packages)
+mapfile -t packages <<<"$listing"
+for package in "${packages[@]}"; do
 	if (cd "$package" && bunx vitest run --coverage --reporter=dot --maxWorkers=2); then
 		bash scripts/quality/risk-scores.sh "$package" || status=1
 	else

@@ -1,48 +1,44 @@
 const TOKEN_KEY = "jfloor-tv-token";
 const SCHEDULE_KEY = "jfloor-tv-schedule";
 
+function read(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function write(key: string, value: string): void {
+	try {
+		localStorage.setItem(key, value);
+	} catch {
+		// Unavailable storage: the TV pairs or syncs again after a restart.
+	}
+}
+
+function remove(key: string): void {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		// Nothing to clear.
+	}
+}
+
 /** The device token and the cached power schedule live only here; storage can be unavailable, so every call is guarded. */
 export const storage = {
-	getToken(): string | null {
-		try {
-			return localStorage.getItem(TOKEN_KEY);
-		} catch {
-			return null;
-		}
+	getToken: () => read(TOKEN_KEY),
+	setToken: (token: string) => {
+		write(TOKEN_KEY, token);
 	},
-	setToken(token: string): void {
-		try {
-			localStorage.setItem(TOKEN_KEY, token);
-		} catch {
-			// Unavailable storage: the TV pairs again after a restart.
-		}
+	clearToken: () => {
+		remove(TOKEN_KEY);
 	},
-	clearToken(): void {
-		try {
-			localStorage.removeItem(TOKEN_KEY);
-		} catch {
-			// Nothing to clear.
-		}
+	getSchedule: () => read(SCHEDULE_KEY),
+	setSchedule: (xml: string) => {
+		write(SCHEDULE_KEY, xml);
 	},
-	getSchedule(): string | null {
-		try {
-			return localStorage.getItem(SCHEDULE_KEY);
-		} catch {
-			return null;
-		}
-	},
-	setSchedule(xml: string): void {
-		try {
-			localStorage.setItem(SCHEDULE_KEY, xml);
-		} catch {
-			// Unavailable storage: the schedule is fetched again on the next sync.
-		}
-	},
-	clearSchedule(): void {
-		try {
-			localStorage.removeItem(SCHEDULE_KEY);
-		} catch {
-			// Nothing to clear.
-		}
+	clearSchedule: () => {
+		remove(SCHEDULE_KEY);
 	},
 };

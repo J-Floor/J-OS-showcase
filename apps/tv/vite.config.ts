@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
 import { loadEnv, defineConfig, type Plugin } from "vite";
 
 const REQUIRED = ["VITE_TV_API_URL", "VITE_TV_APP_URL"] as const;
@@ -56,6 +57,8 @@ export default defineConfig(({ command, mode }) => {
 		},
 		test: {
 			environment: "happy-dom",
+			reporters: codeHealthReporters,
+			coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
 			setupFiles: ["src/chrome76.setup.ts"],
 			globals: true,
 			env: {

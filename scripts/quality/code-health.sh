@@ -18,7 +18,10 @@ if [[ "$score" == true ]]; then
 		trap 'rm -f "$changed_list"' EXIT
 		git -c core.quotePath=off diff --name-only --diff-filter=d "$base...HEAD" >"$changed_list"
 	fi
-	for package in apps/web packages/design-system; do
+	# A plain assignment fails the script when the listing fails.
+	listing=$(bun scripts/quality/gate.ts packages)
+	mapfile -t packages <<<"$listing"
+	for package in "${packages[@]}"; do
 		[[ -d "$package/.vitest/blob" ]] || continue
 		if (cd "$package" && bunx vitest --merge-reports --coverage --reporter=dot); then
 			bash scripts/quality/risk-scores.sh "$package" ${changed_list:+"$changed_list"} || status=1

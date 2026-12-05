@@ -3,6 +3,35 @@ const presets = {
 	image: { distance: 12, opacity: 0.92, duration: 640 },
 	row: { distance: 6, opacity: 0.9, duration: 380 },
 };
+const ROW_DELAY_STEP = 40;
+const ROW_DELAY_MAX = 80;
+
+/** Rows enter in a short stagger by their `data-order`; other kinds start at once. */
+export function entranceDelay(kind: string, order: string | undefined) {
+	return kind === "row"
+		? Math.min(Number(order ?? 0) * ROW_DELAY_STEP, ROW_DELAY_MAX)
+		: 0;
+}
+
+type Conditions = {
+	isReducedMotion: boolean;
+	hasHash: boolean;
+	scrollY: number;
+	hasObserver: boolean;
+	hasAnimate: boolean;
+};
+
+/** Reduced motion, a deep link, a scrolled page or a browser without the APIs keep the static page. */
+export function entrancesAllowed(conditions: Conditions) {
+	return (
+		!conditions.isReducedMotion &&
+		!conditions.hasHash &&
+		conditions.scrollY <= 0 &&
+		conditions.hasObserver &&
+		conditions.hasAnimate
+	);
+}
+
 function enter(target: HTMLElement) {
 	const kind = target.dataset.entrance as keyof typeof presets;
 	const preset = presets[kind];
@@ -16,10 +45,7 @@ function enter(target: HTMLElement) {
 		],
 		{
 			duration: preset.duration,
-			delay:
-				kind === "row"
-					? Math.min(Number(target.dataset.order ?? 0) * 40, 80)
-					: 0,
+			delay: entranceDelay(kind, target.dataset.order),
 			easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 		}
 	);
@@ -27,11 +53,13 @@ function enter(target: HTMLElement) {
 export function enhanceEntrances(root: HTMLElement) {
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 	if (
-		reduced.matches ||
-		location.hash ||
-		window.scrollY > 0 ||
-		!("IntersectionObserver" in window) ||
-		!("animate" in Element.prototype)
+		!entrancesAllowed({
+			isReducedMotion: reduced.matches,
+			hasHash: Boolean(location.hash),
+			scrollY: window.scrollY,
+			hasObserver: "IntersectionObserver" in window,
+			hasAnimate: "animate" in Element.prototype,
+		})
 	)
 		return () => {};
 	const running = new Map<Element, Animation>();

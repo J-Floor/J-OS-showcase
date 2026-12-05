@@ -7,7 +7,14 @@ export const solidTestInline: RegExp[];
 
 export const codeHealthReporters: string[] | undefined;
 
-export const codeHealthCoverage: {
+export function codeHealthCoverage(options: {
+	include: string[];
+	exclude?: string[];
+}): {
+	provider: "v8";
 	enabled: boolean;
 	reporter: "lcov"[];
+	reportOnFailure: true;
+	include: string[];
+	exclude: string[];
 };

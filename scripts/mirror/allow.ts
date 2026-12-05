@@ -12,6 +12,10 @@ export const EMAIL_ADDRESSES: readonly string[] = [
   "board@thejfloor.com",
   "contact@thejfloor.com",
   "mirror@thejfloor.com",
+  // Fake WhatsApp chat ids in chat-ingest test fixtures.
+  "123@g.us",
+  "other@g.us",
+  "person@s.whatsapp.net",
 ];
 
 export type DeniedUrlHost = {

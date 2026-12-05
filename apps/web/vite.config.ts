@@ -111,13 +111,10 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'edge-runtime',
     reporters: codeHealthReporters,
-    coverage: {
-      ...codeHealthCoverage,
-      provider: 'v8',
-      reportOnFailure: true,
+    coverage: codeHealthCoverage({
       include: ['convex/**/*.ts', 'src/**/*.{ts,tsx}'],
-      exclude: ['**/_generated/**', '**/emails/generated/**', '**/*.test.*'],
-    },
+      exclude: ['**/_generated/**', '**/emails/generated/**'],
+    }),
     // Vitest defaults to availableParallelism - 1 workers, i.e. a single worker
     // on a 2-vCPU CI runner. Use every CPU: ~45% faster there.
     maxWorkers: '100%',

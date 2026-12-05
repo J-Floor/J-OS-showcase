@@ -22,13 +22,7 @@ export default defineConfig({
     reporters: codeHealthReporters,
     maxWorkers: "100%",
     globals: true,
-    coverage: {
-      ...codeHealthCoverage,
-      provider: "v8",
-      reportOnFailure: true,
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["**/*.test.*"],
-    },
+    coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
     setupFiles: [jestDomSetup, resizeObserverSetup, domStorageSetup],
     // vite-plugin-solid inlines solid-js and the Solid libraries it finds in
     // this package.json. Their own Solid dependencies (such as

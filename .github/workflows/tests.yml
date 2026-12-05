@@ -104,8 +104,8 @@ jobs:
         with:
           name: coverage-shard-${{ matrix.shard }}
           path: |
-            apps/web/.vitest/blob/
-            packages/design-system/.vitest/blob/
+            apps/*/.vitest/blob/
+            packages/*/.vitest/blob/
           include-hidden-files: true
           overwrite: true
           if-no-files-found: ignore

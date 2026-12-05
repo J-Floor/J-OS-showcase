@@ -17,6 +17,8 @@
 	"devDependencies": {
 		"@j-os/config-eslint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
+		"@j-os/config-vite": "workspace:*",
+		"@vitest/coverage-v8": "catalog:",
 		"eslint": "catalog:",
 		"happy-dom": "catalog:",
 		"stylelint": "catalog:",

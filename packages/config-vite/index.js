@@ -37,12 +37,17 @@ export const codeHealthReporters = codeHealthRuns
 	: undefined;
 
 /**
- * Coverage switches for the same run. The shards only write blobs, and the
- * Code health job merges them into the coverage report, so a shard turns
- * coverage on without a reporter. Any other run writes lcov. Spread it into
- * `test.coverage` next to the package's own provider, include and exclude.
+ * The `test.coverage` block for a package. A Code health shard turns coverage
+ * on without a reporter and only writes blobs; the Code health job merges them
+ * into the report. Any other run writes lcov. Test files are always excluded.
  */
-export const codeHealthCoverage = {
-	enabled: codeHealthRuns,
-	reporter: codeHealthRuns ? [] : ["lcov"],
-};
+export function codeHealthCoverage({ include, exclude = [] }) {
+	return {
+		provider: "v8",
+		enabled: codeHealthRuns,
+		reporter: codeHealthRuns ? [] : ["lcov"],
+		reportOnFailure: true,
+		include,
+		exclude: ["**/*.test.*", ...exclude],
+	};
+}

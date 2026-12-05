@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import {
 	checkCrap,
@@ -6,12 +9,15 @@ import {
 	isDryFile,
 	parseCrapEdn,
 	parseDryEdn,
+	scoredPackages,
 	type CrapEntry,
 } from "./gate.ts";
 
 function entry(name: string, namespace: string, crap: number): CrapEntry {
 	return { name, namespace, crap };
 }
+
+const repoRoot = resolve(import.meta.dir, "../..");
 
 describe("parseCrapEdn", () => {
 	test("reads scores, including nil", () => {
@@ -287,17 +293,79 @@ describe("checkDry", () => {
 });
 
 describe("isDryFile", () => {
+	const dry = (path: string) => isDryFile(path, repoRoot);
+
 	test("keeps .ts source and drops tests, generated code, declarations and .tsx", () => {
-		expect(isDryFile("apps/web/convex/door.ts")).toBe(true);
-		expect(isDryFile("apps/web/src/lib/time.ts")).toBe(true);
-		expect(isDryFile("packages/design-system/src/utils/swipe.ts")).toBe(true);
-		expect(isDryFile("apps/web/convex/door.test.ts")).toBe(false);
-		expect(isDryFile("apps/web/convex/emails/generated/a.ts")).toBe(false);
-		expect(isDryFile("apps/web/convex/_generated/api.ts")).toBe(false);
-		expect(isDryFile("apps/web/src/types.d.ts")).toBe(false);
-		expect(isDryFile("apps/web/src/view.tsx")).toBe(false);
-		expect(isDryFile("scripts/leaks.ts")).toBe(false);
-		expect(isDryFile("apps/landing-page/src/lib/format.ts")).toBe(true);
-		expect(isDryFile("scripts/quality/gate.ts")).toBe(false);
+		expect(dry("apps/web/convex/door.ts")).toBe(true);
+		expect(dry("apps/web/src/lib/time.ts")).toBe(true);
+		expect(dry("packages/design-system/src/utils/swipe.ts")).toBe(true);
+		expect(dry("apps/web/convex/door.test.ts")).toBe(false);
+		expect(dry("apps/web/convex/emails/generated/a.ts")).toBe(false);
+		expect(dry("apps/web/convex/_generated/api.ts")).toBe(false);
+		expect(dry("apps/web/src/types.d.ts")).toBe(false);
+		expect(dry("apps/web/src/view.tsx")).toBe(false);
+		expect(dry("scripts/leaks.ts")).toBe(false);
+		expect(dry("apps/landing-page/src/lib/format.ts")).toBe(true);
+		expect(dry("scripts/quality/gate.ts")).toBe(false);
+	});
+
+	test("covers every scored package root, still dropping tests and declarations", () => {
+		expect(dry("apps/tv/src/storage.ts")).toBe(true);
+		expect(dry("apps/tv/src/storage.test.ts")).toBe(false);
+		expect(dry("apps/tv/src/env.d.ts")).toBe(false);
+		expect(dry("apps/tv/src/generated/a.ts")).toBe(false);
+		expect(dry("apps/tv/src/clock.demo.ts")).toBe(false);
+	});
+});
+
+describe("scoredPackages", () => {
+	function fixture(workspaces: unknown): string {
+		const root = mkdtempSync(join(tmpdir(), "scored-"));
+		const write = (path: string, content: unknown) => {
+			mkdirSync(join(root, path, ".."), { recursive: true });
+			writeFileSync(join(root, path), JSON.stringify(content));
+		};
+		write("package.json", { workspaces });
+		const withTest = { scripts: { test: "vitest" } };
+		write("apps/a/package.json", withTest);
+		mkdirSync(join(root, "apps/a/src"));
+		write("apps/b/package.json", withTest);
+		mkdirSync(join(root, "apps/b/src"));
+		mkdirSync(join(root, "apps/b/convex"));
+		write("packages/c/package.json", { scripts: {} });
+		mkdirSync(join(root, "packages/c/src"));
+		write("apps/d/package.json", withTest);
+		return root;
+	}
+	const expected = [
+		{ dir: "apps/a", roots: ["src"] },
+		{ dir: "apps/b", roots: ["convex", "src"] },
+	];
+
+	test("lists packages with a test script and a source folder, sorted", () => {
+		const root = fixture({ packages: ["apps/*", "packages/*"] });
+		try {
+			expect(scoredPackages(root)).toEqual(expected);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
+	test("accepts the array form of workspaces", () => {
+		const root = fixture(["apps/*", "packages/*"]);
+		try {
+			expect(scoredPackages(root)).toEqual(expected);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
+	test("throws on a workspace pattern it cannot expand", () => {
+		const root = fixture(["apps/**"]);
+		try {
+			expect(() => scoredPackages(root)).toThrow("apps/**");
+		} finally {
+			rmSync(root, { recursive: true });
+		}
 	});
 });

@@ -43,7 +43,11 @@
         "$TURBO_ROOT$/apps/web/convex/**"
       ]
     },
-    "test": { "outputs": [] },
+    "test": {
+      "outputs": [".vitest/blob/**"],
+      "env": ["CODE_HEALTH"],
+      "passThroughEnv": ["GITHUB_ACTIONS"]
+    },
     "format": { "outputs": [] },
     "email:check": {
       "outputs": [],

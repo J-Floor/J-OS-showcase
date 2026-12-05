@@ -87,6 +87,7 @@ export class MessageStore {
 		).map((row) => fromRow(row));
 	}
 
+	// dry-ignore -- two reads with their own SQL and filter; a shared query helper would only hide each statement
 	since(sentAt: number): StoredMessage[] {
 		return (
 			this.db

@@ -3,7 +3,7 @@
  * flag or an ignore comment, so both live here.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import ts from "typescript";
@@ -33,15 +33,73 @@ const CRAP_ENTRY =
 	/:name "([^"]+)", :namespace "([^"]+)", :complexity \d+, :coverage (?:[\d.]+|nil), :crap ([\d.]+|nil)/g;
 const DRY_PAIR =
 	/:left \{:file "([^"]+)", :start-line (\d+)[^}]*\}\s*:right \{:file "([^"]+)", :start-line (\d+)/g;
-const DRY_ROOTS = [
-	"apps/web/convex/",
-	"apps/web/src/",
-	"apps/web/emails/",
-	"apps/web/agreements/",
-	"packages/design-system/src/",
-	"apps/landing-page/src/",
-	"apps/website/src/",
-];
+const SOURCE_ROOTS = ["convex", "src"];
+const EXTRA_DRY_ROOTS = ["apps/web/emails/", "apps/web/agreements/"];
+
+type ScoredPackage = { dir: string; roots: string[] };
+
+function isDirectory(path: string): boolean {
+	return existsSync(path) && statSync(path).isDirectory();
+}
+
+type Manifest = {
+	workspaces?: string[] | { packages?: string[] };
+	scripts?: Record<string, string>;
+};
+
+function readManifest(path: string): Manifest {
+	return JSON.parse(readFileSync(path, "utf8")) as Manifest;
+}
+
+function workspacePatterns(root: string): string[] {
+	const { workspaces } = readManifest(join(root, "package.json"));
+	return Array.isArray(workspaces) ? workspaces : (workspaces?.packages ?? []);
+}
+
+function expandWorkspace(root: string, pattern: string): string[] {
+	const parent = /^([^*?[\]{}]+)\/\*$/.exec(pattern)?.[1];
+	if (parent === undefined) {
+		throw new Error(`Workspace pattern "${pattern}" is not of the form dir/*.`);
+	}
+	if (!isDirectory(join(root, parent))) return [];
+	return readdirSync(join(root, parent))
+		.map((name) => `${parent}/${name}`)
+		.filter((dir) => isDirectory(join(root, dir)));
+}
+
+function hasTestScript(root: string, dir: string): boolean {
+	const manifestPath = join(root, dir, "package.json");
+	if (!existsSync(manifestPath)) return false;
+	return readManifest(manifestPath).scripts?.test !== undefined;
+}
+
+/** Every workspace package with a test script and a source folder, sorted by directory. */
+export function scoredPackages(root: string): ScoredPackage[] {
+	return workspacePatterns(root)
+		.flatMap((pattern) => expandWorkspace(root, pattern))
+		.filter((dir) => hasTestScript(root, dir))
+		.map((dir) => ({
+			dir,
+			roots: SOURCE_ROOTS.filter((name) => isDirectory(join(root, dir, name))),
+		}))
+		.filter((entry) => entry.roots.length > 0)
+		.sort((a, b) => (a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0));
+}
+
+const dryRoots = new Map<string, string[]>();
+function dryRootList(root: string): string[] {
+	let roots = dryRoots.get(root);
+	if (roots === undefined) {
+		roots = [
+			...scoredPackages(root).flatMap((entry) =>
+				entry.roots.map((name) => `${entry.dir}/${name}/`)
+			),
+			...EXTRA_DRY_ROOTS,
+		];
+		dryRoots.set(root, roots);
+	}
+	return roots;
+}
 
 export function parseCrapEdn(text: string): CrapEntry[] {
 	const entries = [...text.matchAll(CRAP_ENTRY)].map((match) => ({
@@ -261,9 +319,10 @@ export function checkDry(pairs: DryPair[], sources: Source[]): string[] {
 	return [...problems, ...stale()];
 }
 
-export function isDryFile(path: string): boolean {
+/** Whether a repo-relative path is a source file the duplication gate reads; `root` is the repo root. */
+export function isDryFile(path: string, root = "."): boolean {
 	return (
-		DRY_ROOTS.some((root) => path.startsWith(root)) &&
+		dryRootList(root).some((prefix) => path.startsWith(prefix)) &&
 		path.endsWith(".ts") &&
 		!path.endsWith(".d.ts") &&
 		!path.endsWith(".test.ts") &&
@@ -285,8 +344,12 @@ function report(problems: string[]): void {
 	if (problems.length > 0) process.exit(1);
 }
 
+function packageDirOf(argument: string): string {
+	return argument.replace(/\/+$/, "");
+}
+
 function runCrap(argument: string, changedList: string | undefined): void {
-	const packageDir = argument.replace(/\/+$/, "");
+	const packageDir = packageDirOf(argument);
 	const prefix = `${packageDir}/`;
 	const sources = trackedFiles(packageDir)
 		.filter((path) => /\.tsx?$/.test(path) && !/\.(test|d)\.tsx?$/.test(path))
@@ -310,7 +373,7 @@ function changedIn(listFile: string, prefix: string): Set<string> {
 
 function runDry(): void {
 	const sources = trackedFiles(".")
-		.filter(isDryFile)
+		.filter((path) => isDryFile(path))
 		.map((path) => ({ path, text: readFileSync(path, "utf8") }));
 	report(checkDry(parseDryEdn(readFileSync(".metrics/dry.edn", "utf8")), sources));
 }
@@ -318,10 +381,19 @@ function runDry(): void {
 if (import.meta.main) {
 	const [command, argument, changedList] = process.argv.slice(2);
 	if (command === "crap" && argument) runCrap(argument, changedList);
-	else if (command === "dry") runDry();
-	else if (command === "dry-files") console.log(trackedFiles(".").filter(isDryFile).join("\n"));
+	else if (command === "packages") {
+		for (const { dir } of scoredPackages(".")) console.log(dir);
+	} else if (command === "roots" && argument) {
+		const found = scoredPackages(".").find((entry) => entry.dir === packageDirOf(argument));
+		if (found === undefined) {
+			console.error(`Unknown package: ${argument}`);
+			process.exit(2);
+		}
+		console.log(found.roots.join(" "));
+	} else if (command === "dry") runDry();
+	else if (command === "dry-files") console.log(trackedFiles(".").filter((path) => isDryFile(path)).join("\n"));
 	else {
-		console.error("Usage: gate.ts crap <packageDir> [changedListFile] | dry | dry-files");
+		console.error("Usage: gate.ts crap <packageDir> [changedListFile] | dry | dry-files | packages | roots <packageDir>");
 		process.exit(2);
 	}
 }
