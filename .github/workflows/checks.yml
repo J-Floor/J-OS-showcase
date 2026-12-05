@@ -27,6 +27,7 @@ jobs:
   format-and-static:
     name: Format, styles, types
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -137,6 +138,7 @@ jobs:
   eslint:
     name: ESLint, audit, secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     env:

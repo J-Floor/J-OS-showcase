@@ -16,15 +16,17 @@ export default {
 				)}
 			/>
 			<Menu.Content>
-				<Show when={p.withGroupLabel}>
-					<Menu.ItemGroupLabel>Manage</Menu.ItemGroupLabel>
-				</Show>
-				<Menu.Item value="edit">
-					<Icon>edit</Icon>Edit
-				</Menu.Item>
-				<Menu.Item value="duplicate">
-					<Icon>content_copy</Icon>Duplicate
-				</Menu.Item>
+				<Menu.ItemGroup>
+					<Show when={p.withGroupLabel}>
+						<Menu.ItemGroupLabel>Manage</Menu.ItemGroupLabel>
+					</Show>
+					<Menu.Item value="edit">
+						<Icon>edit</Icon>Edit
+					</Menu.Item>
+					<Menu.Item value="duplicate">
+						<Icon>content_copy</Icon>Duplicate
+					</Menu.Item>
+				</Menu.ItemGroup>
 				<Menu.Separator />
 				<Menu.Item value="delete">
 					<Icon>delete</Icon>Delete

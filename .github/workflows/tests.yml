@@ -64,6 +64,7 @@ jobs:
   test:
     name: Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       # One red shard must not cancel the others and hide their failures.
       fail-fast: false
