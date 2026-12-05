@@ -144,12 +144,12 @@ test("door health is fetched when the Diagnostics tab opens, not at page load", 
 		expect(doorHealthCalls.count).toBe(1);
 	});
 	fireEvent.click(screen.getByRole("tab", { name: "Access" }));
-	await waitFor(() =>
+	await waitFor(() => {
 		expect(screen.getByRole("tab", { name: "Access" })).toHaveAttribute(
 			"aria-selected",
 			"true"
-		)
-	);
+		);
+	});
 	fireEvent.click(screen.getByRole("tab", { name: "Diagnostics" }));
 	await waitFor(() => {
 		expect(doorHealthCalls.count).toBe(2);

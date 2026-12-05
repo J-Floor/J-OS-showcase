@@ -60,7 +60,7 @@
 		"@types/fontkit": "^2.0.9",
 		"@vitest/coverage-v8": "catalog:",
 		"eslint": "catalog:",
-		"fontkit": "^2.0.4",
+		"fontkit": "^3.0.0",
 		"happy-dom": "catalog:",
 		"jsdom": "catalog:",
 		"sass": "catalog:",

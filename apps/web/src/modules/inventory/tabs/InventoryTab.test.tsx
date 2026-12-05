@@ -351,7 +351,9 @@ test("shows a table skeleton while data is undefined, real rows once loaded", as
 	).toBeGreaterThan(0);
 
 	setRows([{ _id: "i1", name: "Chair" }]);
-	await waitFor(() => expect(screen.getByText("Chair")).toBeInTheDocument());
+	await waitFor(() => {
+		expect(screen.getByText("Chair")).toBeInTheDocument();
+	});
 	expect(document.querySelectorAll("[data-skeleton-row]")).toHaveLength(0);
 });
 

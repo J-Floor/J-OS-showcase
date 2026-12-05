@@ -56,7 +56,7 @@
 		"neverthrow": "catalog:",
 		"node-forge": "^1.4.3",
 		"pdf-lib": "^1.17.1",
-		"qrcode-generator": "1.4.4",
+		"qrcode-generator": "2.0.4",
 		"solid-js": "catalog:",
 		"web-push": "^4.0.0",
 		"workbox-window": "^7.4.1"

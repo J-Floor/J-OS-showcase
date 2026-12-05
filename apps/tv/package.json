@@ -18,7 +18,7 @@
 	"dependencies": {
 		"@j-os/tv-player": "workspace:*",
 		"fflate": "0.8.3",
-		"qrcode-generator": "1.4.4"
+		"qrcode-generator": "2.0.4"
 	},
 	"devDependencies": {
 		"@csstools/stylelint-formatter-github": "^2.0.0",
