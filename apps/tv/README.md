@@ -25,6 +25,8 @@ Needs [Tizen Studio](https://developer.samsung.com/smarttv/develop/getting-start
 
 Check the values in `config.xml` against the actual TV before packaging: the Tizen version (`required_version`) and the privilege names. Find the version on the TV under Settings, Support, About TV, and compare with Samsung's current Tizen docs. The `id` and `package` are placeholders.
 
+The launcher icon (`public/icon.png`, named in `config.xml`) is 512 × 423, 24-bit RGB PNG, the size Samsung gives for TV app icons ([App icons and screenshots](https://developer.samsung.com/smarttv/design/app-icons-and-screenshots.html)), with the J inside the centre safe area because some launchers apply a squircle mask.
+
 ## Try it
 
 1. The TV shows a QR code and a 4-character check code.

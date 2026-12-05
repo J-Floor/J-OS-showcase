@@ -74,7 +74,7 @@ export const BINARIES: readonly { path: string; sha256: string }[] = [
   },
   {
     path: "apps/tv/public/icon.png",
-    sha256: "b848ed9eaf46afc567eb1cfc8fa8a13729f0717255b52a806a14a869698c41a0",
+    sha256: "0a5370848b54bc3b209f76dcded4a756d5b0ae31dfd76c154655d8f279c8230c",
   },
   {
     path: "apps/landing-page-legacy/public/apple-touch-icon.png",
