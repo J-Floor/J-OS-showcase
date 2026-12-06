@@ -3,8 +3,8 @@ import { For, Show, type JSX } from "solid-js";
 
 import { formatDateOnly } from "../../../../convex/lib/time.ts";
 import { ICONS } from "../../../shared/icons.ts";
-import { assigneeNames, projectName } from "../data/taskHelpers.ts";
-import type { Person, Project, Task } from "../data/tasksData.tsx";
+import { projectName } from "../data/taskHelpers.ts";
+import type { Project, Task } from "../data/tasksData.tsx";
 import { taskFields } from "../fields.ts";
 
 import styles from "./TaskCard.module.scss";
@@ -55,7 +55,6 @@ function createClickGuard(onClick: () => void) {
 
 export function TaskCard(props: {
 	task: Task;
-	people: Person[];
 	projects: Project[];
 	/** Hide the project chip (e.g. inside a project's own task list). */
 	hideProject?: boolean;
@@ -66,7 +65,7 @@ export function TaskCard(props: {
 	onHoverIntent?: () => void;
 }): JSX.Element {
 	function names() {
-		return assigneeNames(props.task.assigneeIds, props.people);
+		return props.task.assigneeNames;
 	}
 	function project() {
 		return projectName(props.task.projectId, props.projects);

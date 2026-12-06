@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { DoorOverride } from "./lib/derive.ts";
-import { forBoard } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { currentActorId } from "./lifecycle.ts";
 import { doorOverride } from "./schema.ts";
 
@@ -71,14 +71,16 @@ export async function applyDoorOverride(
 	);
 }
 
-export const setOverride = forBoard.mutation({
-	args: {
-		personId: v.id("people"),
-		override: doorOverride,
-		reason: v.optional(v.string()),
-	},
-	handler: async (context, { personId, override, reason }) => {
-		await applyDoorOverride(context, personId, override, reason);
-		return null;
-	},
-});
+export const setOverride = can("manage")
+	.the("Members")
+	.mutation({
+		args: {
+			personId: v.id("people"),
+			override: doorOverride,
+			reason: v.optional(v.string()),
+		},
+		handler: async (context, { personId, override, reason }) => {
+			await applyDoorOverride(context, personId, override, reason);
+			return null;
+		},
+	});

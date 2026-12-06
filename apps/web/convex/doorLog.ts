@@ -3,7 +3,7 @@ import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { query, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { DOOR_LOG_PAGE_SIZE } from "./lib/constants.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import {
@@ -17,7 +17,7 @@ import {
 	type StoredAttempt,
 } from "./lib/doorActuation.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
-import { forBoard, internalMutation } from "./lib/functions.ts";
+import { can, gatedInHandler, internalMutation } from "./lib/functions.ts";
 import { withActorNames } from "./lib/names.ts";
 import {
 	doorAction,
@@ -30,52 +30,61 @@ import {
 export type LogRow = Doc<"doorLog"> & { actorName: string | undefined };
 
 /** The `at` of the DOOR_LOG_PAGE_SIZE-th newest row, or null when the log fits one page. */
-export const firstPageFloor = forBoard.query({
-	args: {},
-	handler: async (context): Promise<{ since: number | null }> => {
-		const rows = await context.db
-			.query("doorLog")
-			.withIndex("by_at")
-			.order("desc")
-			.take(DOOR_LOG_PAGE_SIZE + 1);
-		const floor =
-			rows.length > DOOR_LOG_PAGE_SIZE
-				? rows[DOOR_LOG_PAGE_SIZE - 1]
-				: undefined;
-		return { since: floor ? floor.at : null };
-	},
-});
+export const firstPageFloor = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context): Promise<{ since: number | null }> => {
+			const rows = await context.db
+				.query("doorLog")
+				.withIndex("by_at")
+				.order("desc")
+				.take(DOOR_LOG_PAGE_SIZE + 1);
+			const floor =
+				rows.length > DOOR_LOG_PAGE_SIZE
+					? rows[DOOR_LOG_PAGE_SIZE - 1]
+					: undefined;
+			return { since: floor ? floor.at : null };
+		},
+	});
 
 /** Every row with `at >= since` (all rows when null), newest first. */
-export const listSince = forBoard.query({
-	args: { since: v.union(v.number(), v.null()) },
-	handler: async (context, { since }): Promise<LogRow[]> => {
-		const rows = await context.db
-			.query("doorLog")
-			.withIndex("by_at", (range) =>
-				since === null ? range : range.gte("at", since)
-			)
-			.order("desc")
-			.collect();
-		return withActorNames(context, rows);
-	},
-});
+export const listSince = can("manage")
+	.the("Space")
+	.query({
+		args: { since: v.union(v.number(), v.null()) },
+		handler: async (context, { since }): Promise<LogRow[]> => {
+			const rows = await context.db
+				.query("doorLog")
+				.withIndex("by_at", (range) =>
+					since === null ? range : range.gte("at", since)
+				)
+				.order("desc")
+				.collect();
+			return withActorNames(context, rows);
+		},
+	});
 
 /** One chunk of rows with `at < before`, newest first. */
-export const listBefore = forBoard.query({
-	args: { before: v.number(), paginationOpts: paginationOptsValidator },
-	handler: async (
-		context,
-		{ before, paginationOpts }
-	): Promise<PaginationResult<LogRow>> => {
-		const result = await context.db
-			.query("doorLog")
-			.withIndex("by_at", (range) => range.lt("at", before))
-			.order("desc")
-			.paginate(paginationOpts);
-		return { ...result, page: await withActorNames(context, result.page) };
-	},
-});
+export const listBefore = can("manage")
+	.the("Space")
+	.query({
+		args: { before: v.number(), paginationOpts: paginationOptsValidator },
+		handler: async (
+			context,
+			{ before, paginationOpts }
+		): Promise<PaginationResult<LogRow>> => {
+			const result = await context.db
+				.query("doorLog")
+				.withIndex("by_at", (range) => range.lt("at", before))
+				.order("desc")
+				.paginate(paginationOpts);
+			return {
+				...result,
+				page: await withActorNames(context, result.page),
+			};
+		},
+	});
 
 /** A row `record` accepts: stored rows may lack `personId`, new ones may not. */
 export const doorLogRecordRow = v.object({
@@ -268,7 +277,7 @@ export type DoorAttemptView = StoredAttempt & { durationMs: number };
  * someone whose access lapses mid-attempt still sees how their own attempt
  * ended. The board's log queries stay board-only.
  */
-export const attempt = query({
+export const attempt = gatedInHandler.query({
 	args: { id: v.id("doorLog") },
 	handler: async (context, { id }): Promise<DoorAttemptView | null> => {
 		const person = await personForCurrentUser(context);

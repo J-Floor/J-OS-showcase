@@ -1,9 +1,11 @@
 import type { ChartDatum } from "@j-os/design-system";
 
-import type { Id } from "../../../../convex/_generated/dataModel";
 import { DAY_MS, DAYS_PER_WEEK } from "../../../../convex/lib/constants.ts";
-import { doorOpensFor } from "../../../../convex/lib/derive.ts";
-import { shortNames } from "../../../../convex/lib/names.ts";
+import {
+	agreementVariantFor,
+	doorOpensFor,
+} from "../../../../convex/lib/derive.ts";
+import { isMembershipTier } from "../../../../convex/lib/roles.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import type { MetricTone } from "../../../shared/insights/MetricTile.tsx";
 
@@ -16,8 +18,8 @@ import type { MetricTone } from "../../../shared/insights/MetricTile.tsx";
  * — so each one is a function of its inputs that a test can pin. The tab itself
  * only arranges them.
  *
- * No new Convex queries: the dashboard reads the applications, members,
- * guests and board-level queries the other tabs share, so it costs one pass
+ * No new Convex queries: the dashboard reads the applications, members
+ * and guests queries the other tabs share, so it costs one pass
  * over data that is on the client anyway. The one thing it cannot derive —
  * whether the locks are actually reachable — comes from an action instead.
  */
@@ -29,22 +31,24 @@ const EXPIRY_HORIZON_DAYS = 14;
 /** Past this many days in `onboarding`, somebody is stuck rather than busy. */
 const STALLED_ONBOARDING_DAYS = 14;
 
-/** The tiers that make up "the membership", as opposed to guests. */
-const MEMBER_TIERS = new Set(["member", "core", "board", "admin"]);
-
 function isActive(person: PersonRow): boolean {
+	// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.stage === "active";
 }
+// dry-ignore -- one-line KPI predicates over different stages and fields
 function isOnboarding(person: PersonRow): boolean {
+	// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.stage === "onboarding";
 }
 /** A guest still in the tier, i.e. excluding the `former` rows the Guests
  *  roster also carries. */
+// dry-ignore -- one-line KPI predicates over different stages and fields
 function isGuest(person: PersonRow): boolean {
+	// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.tier === "guest";
 }
 function isMember(person: PersonRow): boolean {
-	return MEMBER_TIERS.has(person.tier);
+	return isMembershipTier(person.tier);
 }
 
 type Headline = {
@@ -100,10 +104,11 @@ function headlineGroups(
 	 * People who can open the door today and have signed nothing.
 	 *
 	 * Three exclusions, each for its own reason. Board and admin have no
-	 * agreement variant at all, so counting them reports a backlog nobody can
-	 * ever clear. Someone still ONBOARDING has not reached the signing step yet —
-	 * that is the process working, not a gap. And a former member cannot get in,
-	 * so their unsigned agreement is history, not exposure.
+	 * agreement variant (`agreementVariantFor`), so counting them reports a
+	 * backlog nobody can ever clear. Someone still ONBOARDING has not reached
+	 * the signing step yet — that is the process working, not a gap. And a
+	 * former member cannot get in, so their unsigned agreement is history, not
+	 * exposure.
 	 *
 	 * What is left is the thing worth a red number: somebody who is in the
 	 * building, right now, with nothing on file.
@@ -112,13 +117,12 @@ function headlineGroups(
 		(person) =>
 			!person.hasAgreement &&
 			isActive(person) &&
-			(person.tier === "guest" ||
-				person.tier === "member" ||
-				person.tier === "core") &&
+			agreementVariantFor(person.tier) !== null &&
 			doorOpensFor(person, now)
 	);
 	const doorBlocked = everyone.filter(
 		(person) =>
+			// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 			person.door?.override === "force_off" && person.tier !== "former"
 	);
 
@@ -127,6 +131,7 @@ function headlineGroups(
 	);
 	const scored = applications.filter(
 		(person) =>
+			// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 			person.board?.score !== undefined && person.stage !== "denied"
 	);
 
@@ -425,24 +430,11 @@ export function expiryRunway(
  * invisible anywhere else in the console: nothing tells a board member they are
  * vouching for eleven people while a colleague vouches for none.
  */
-export function hostLoad(
-	guests: PersonRow[],
-	boardLevel: { _id: Id<"people">; firstName: string; lastName: string }[],
-	limit = 8
-): ChartDatum[] {
-	// `shortNames`, not `firstName`: the board has two Alans, and plotting both
-	// as "Alan" merged two people's guest counts under a label that does not
-	// even hint there are two of them. It only reaches for the surname initial
-	// where a first name is actually ambiguous.
-	const labels = shortNames(boardLevel);
+export function hostLoad(guests: PersonRow[], limit = 8): ChartDatum[] {
 	const counts = new Map<string, number>();
 	for (const guest of guests) {
 		if (!isGuest(guest)) continue;
-		const id = guest.hostedById;
-		const name =
-			(id === undefined ? undefined : labels.get(id)) ??
-			guest.hostedBy ??
-			"Unassigned";
+		const name = guest.hostName ?? "Unassigned";
 		counts.set(name, (counts.get(name) ?? 0) + 1);
 	}
 	return (
@@ -459,6 +451,7 @@ export function hostLoad(
 export function verticalMix(all: PersonRow[], limit = 6): ChartDatum[] {
 	const counts = new Map<string, number>();
 	for (const person of all) {
+		// eslint-disable-next-line thin-view/no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 		if (person.tier === "former" || person.tier === "prospect") continue;
 		const picked = person.vertical ?? [];
 		for (const vertical of picked) {

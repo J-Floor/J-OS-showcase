@@ -8,27 +8,8 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-describe("callerHasAccess", () => {
-	it("is true for a board member", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			await context.db.insert("people", {
-				email: "board@example.com",
-				firstName: "Bo",
-				lastName: "Ard",
-				tier: "board",
-				stage: "active",
-				stageSince: Date.now(),
-			});
-		});
-		expect(
-			await backend
-				.withIdentity({ email: "board@example.com" })
-				.query(internal.doorHealth.callerHasAccess, {})
-		).toBe(true);
-	});
-
-	it("is false for an entitled member", async () => {
+describe("doorHealth gate", () => {
+	it("refuses an entitled member", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
@@ -40,21 +21,21 @@ describe("callerHasAccess", () => {
 				stageSince: Date.now(),
 			});
 		});
-		expect(
-			await backend
+		await expect(
+			backend
 				.withIdentity({ email: "mem@example.com" })
-				.query(internal.doorHealth.callerHasAccess, {})
-		).toBe(false);
+				.action(api.doorHealth.doorHealth, {})
+		).rejects.toThrow(/Forbidden/);
 	});
 
-	it("is false for an unauthenticated caller", async () => {
+	it("refuses an unauthenticated caller", async () => {
 		const backend = convexTest(schema, modules);
-		expect(
-			await backend.query(internal.doorHealth.callerHasAccess, {})
-		).toBe(false);
+		await expect(
+			backend.action(api.doorHealth.doorHealth, {})
+		).rejects.toThrow(/NotAuthenticated/);
 	});
 
-	it("is false for a prospect (not an access tier)", async () => {
+	it("refuses a prospect (not an access tier)", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
@@ -66,11 +47,11 @@ describe("callerHasAccess", () => {
 				stageSince: Date.now(),
 			});
 		});
-		expect(
-			await backend
+		await expect(
+			backend
 				.withIdentity({ email: "pro@example.com" })
-				.query(internal.doorHealth.callerHasAccess, {})
-		).toBe(false);
+				.action(api.doorHealth.doorHealth, {})
+		).rejects.toThrow(/Forbidden/);
 	});
 });
 

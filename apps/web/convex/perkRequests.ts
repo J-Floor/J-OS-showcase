@@ -5,13 +5,14 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { historyFor } from "./history/historyFor.ts";
 import type { HistoryEntry } from "./history/types.ts";
-import { forBoard, forCommunity } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { displayName, nameOf } from "./lib/names.ts";
 import {
 	activeContactOf,
 	isAnswer,
 	isOpenRequest,
 	isPerkExpired,
+	openRequestsOf,
 	PERK_REQUEST_LIST_CAP,
 	PERK_REQUESTS_PER_PERK_CAP,
 	type PerkRequestStatus,
@@ -157,67 +158,66 @@ async function openRequestFor(
  * checks, so a member whose request is already open gets it back, never an
  * expiry or note refusal.
  */
-export const requestPerk = forCommunity.mutation({
-	args: { perkId: v.id("perks"), note: v.optional(v.string()) },
-	handler: async (context, { perkId, note }): Promise<Id<"perkRequests">> => {
-		const perk = await getOrRefuse(context.db, perkId, {
-			type: "PerkNotFound",
-		});
-		const openRequest = await openRequestFor(
+export const requestPerk = can("view")
+	.the("Perks")
+	.mutation({
+		args: { perkId: v.id("perks"), note: v.optional(v.string()) },
+		handler: async (
 			context,
-			context.viewer._id,
-			perkId
-		);
-		if (openRequest) return openRequest._id;
-		const now = Date.now();
-		if (isPerkExpired(perk.validUntil, now))
-			return refuse({ type: "PerkExpired" });
-		const storedNote = unwrap(optionalCappedText(note, TEXT_MAX));
-		const requestId = await context.db.insert("perkRequests", {
-			perkId,
-			personId: context.viewer._id,
-			requestedAt: now,
-			note: storedNote,
-			status: "requested",
-			statusAt: now,
-		});
-		await appendPerkEvent(
-			context,
-			{ _id: requestId, personId: context.viewer._id, perkId },
-			{ event: "requested", at: now, actorId: context.viewer._id }
-		);
-		await notify(context, "perkRequested", {
-			requestId,
-			perkId,
-			contactId: perk.contactId,
-			perkTitle: perk.title,
-			partner: perk.partner,
-			requesterName: displayName(context.viewer),
-		});
-		return requestId;
-	},
-});
+			{ perkId, note }
+		): Promise<Id<"perkRequests">> => {
+			const perk = await getOrRefuse(context.db, perkId, {
+				type: "PerkNotFound",
+			});
+			const openRequest = await openRequestFor(
+				context,
+				context.viewer._id,
+				perkId
+			);
+			if (openRequest) return openRequest._id;
+			const now = Date.now();
+			if (isPerkExpired(perk.validUntil, now))
+				return refuse({ type: "PerkExpired" });
+			const storedNote = unwrap(optionalCappedText(note, TEXT_MAX));
+			const requestId = await context.db.insert("perkRequests", {
+				perkId,
+				personId: context.viewer._id,
+				requestedAt: now,
+				note: storedNote,
+				status: "requested",
+				statusAt: now,
+			});
+			await appendPerkEvent(
+				context,
+				{ _id: requestId, personId: context.viewer._id, perkId },
+				{ event: "requested", at: now, actorId: context.viewer._id }
+			);
+			await notify(context, "perkRequested", {
+				requestId,
+				perkId,
+				contactId: perk.contactId,
+				perkTitle: perk.title,
+				partner: perk.partner,
+				requesterName: displayName(context.viewer),
+			});
+			return requestId;
+		},
+	});
 
 /** The caller's open requests: what the sheet shows as "Requested on". */
-export const myOpenPerkRequests = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<MyOpenPerkRequest[]> => {
-		// One person's requests, capped like the board's list they belong to.
-		const requests = await context.db
-			.query("perkRequests")
-			.withIndex("by_personId_and_perkId", (range) =>
-				range.eq("personId", context.viewer._id)
-			)
-			.take(PERK_REQUEST_LIST_CAP);
-		return requests
-			.filter((request) => isOpenRequest(request.status))
-			.map(({ perkId, requestedAt, note }) => ({
+export const myOpenPerkRequests = can("view")
+	.the("Perks")
+	.query({
+		args: {},
+		handler: async (context): Promise<MyOpenPerkRequest[]> => {
+			const open = await openRequestsOf(context, context.viewer._id);
+			return open.map(({ perkId, requestedAt, note }) => ({
 				perkId,
 				requestedAt,
 				note,
 			}));
-	},
-});
+		},
+	});
 
 /** The board's request list: the joined rows, and whether the read stopped
  *  at the cap, so older requests exist that it does not hold. */
@@ -233,65 +233,73 @@ type PerkRequestList = {
  * pages, so a status change on an old request still shows. `capped` counts
  * the rows read, before the join drops any whose perk or requester is gone.
  */
-export const listPerkRequests = forBoard.query({
-	args: {},
-	handler: async (context): Promise<PerkRequestList> => {
-		const requests = await context.db
-			.query("perkRequests")
-			.withIndex("by_requestedAt")
-			.order("desc")
-			.take(PERK_REQUEST_LIST_CAP);
-		return {
-			requests: await joinRequests(context, requests),
-			capped: requests.length === PERK_REQUEST_LIST_CAP,
-		};
-	},
-});
+export const listPerkRequests = can("manage")
+	.the("Perks")
+	.query({
+		args: {},
+		handler: async (context): Promise<PerkRequestList> => {
+			const requests = await context.db
+				.query("perkRequests")
+				.withIndex("by_requestedAt")
+				.order("desc")
+				.take(PERK_REQUEST_LIST_CAP);
+			return {
+				requests: await joinRequests(context, requests),
+				capped: requests.length === PERK_REQUEST_LIST_CAP,
+			};
+		},
+	});
 
 /** One perk's requests for its sheet, newest first. Capped like the event
  *  roster: far above real volume, and it bounds one response. */
-export const listRequestsForPerk = forBoard.query({
-	args: { perkId: v.id("perks") },
-	handler: async (context, { perkId }): Promise<PerkRequestRow[]> => {
-		const requests = await context.db
-			.query("perkRequests")
-			.withIndex("by_perkId_and_requestedAt", (range) =>
-				range.eq("perkId", perkId)
-			)
-			.order("desc")
-			.take(PERK_REQUESTS_PER_PERK_CAP);
-		return joinRequests(context, requests);
-	},
-});
+export const listRequestsForPerk = can("manage")
+	.the("Perks")
+	.query({
+		args: { perkId: v.id("perks") },
+		handler: async (context, { perkId }): Promise<PerkRequestRow[]> => {
+			const requests = await context.db
+				.query("perkRequests")
+				.withIndex("by_perkId_and_requestedAt", (range) =>
+					range.eq("perkId", perkId)
+				)
+				.order("desc")
+				.take(PERK_REQUESTS_PER_PERK_CAP);
+			return joinRequests(context, requests);
+		},
+	});
 
 /** One request for its sheet, joined like a list row. Null once the
  *  request, its perk or its requester is gone, or when the id is not a
  *  perk request's at all (a hand-edited link): the sheet then closes as a
  *  dead link. A string, not `v.id`, so a malformed id answers null instead
  *  of failing validation. */
-export const getPerkRequest = forBoard.query({
-	args: { requestId: v.string() },
-	handler: async (context, args): Promise<PerkRequestRow | null> => {
-		const requestId = context.db.normalizeId(
-			"perkRequests",
-			args.requestId
-		);
-		if (requestId === null) return null;
-		const request = await context.db.get(requestId);
-		return request
-			? joinRequest(readOnce(context), request, Date.now())
-			: null;
-	},
-});
+export const getPerkRequest = can("manage")
+	.the("Perks")
+	.query({
+		args: { requestId: v.string() },
+		handler: async (context, args): Promise<PerkRequestRow | null> => {
+			const requestId = context.db.normalizeId(
+				"perkRequests",
+				args.requestId
+			);
+			if (requestId === null) return null;
+			const request = await context.db.get(requestId);
+			return request
+				? joinRequest(readOnce(context), request, Date.now())
+				: null;
+		},
+	});
 
 /** One request's history for its sheet, newest first: its own events.
  *  Capped by `historyFor`. */
-export const perkRequestHistory = forBoard.query({
-	args: { requestId: v.id("perkRequests") },
-	handler: async (context, { requestId }): Promise<HistoryEntry[]> => {
-		return historyFor(context, { perkRequestId: requestId });
-	},
-});
+export const perkRequestHistory = can("manage")
+	.the("Perks")
+	.query({
+		args: { requestId: v.id("perkRequests") },
+		handler: async (context, { requestId }): Promise<HistoryEntry[]> => {
+			return historyFor(context, { perkRequestId: requestId });
+		},
+	});
 
 /** Moves `request` to `status`: stamps who moved it, logs the event, and
  *  tells the requester when it lands on an answer. */
@@ -329,16 +337,18 @@ async function moveRequest(
  *  moved it and when. Landing on an answer (Granted or Declined) that differs
  *  from the request's status tells the requester; nothing else does. The
  *  status it already has is a no-op. */
-export const setPerkRequestStatus = forBoard.mutation({
-	args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
-	handler: async (context, { requestId, status }): Promise<null> => {
-		const request = await getOrRefuse(context.db, requestId, {
-			type: "PerkRequestNotFound",
-		});
-		// Moving to where it already is changes nothing: no stamp, no event,
-		// no notification.
-		if (status !== request.status)
-			await moveRequest(context, request, status, context.viewer._id);
-		return null;
-	},
-});
+export const setPerkRequestStatus = can("manage")
+	.the("Perks")
+	.mutation({
+		args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
+		handler: async (context, { requestId, status }): Promise<null> => {
+			const request = await getOrRefuse(context.db, requestId, {
+				type: "PerkRequestNotFound",
+			});
+			// Moving to where it already is changes nothing: no stamp, no event,
+			// no notification.
+			if (status !== request.status)
+				await moveRequest(context, request, status, context.viewer._id);
+			return null;
+		},
+	});

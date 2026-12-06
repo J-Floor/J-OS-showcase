@@ -1,8 +1,8 @@
 import { Tabs } from "@j-os/design-system";
 import { createEffect, createSignal, on, type JSX } from "solid-js";
 
-import type { Doc } from "../../../../convex/_generated/dataModel";
 import { displayName } from "../../../../convex/lib/names.ts";
+import type { TaskRow } from "../../../../convex/tasks.ts";
 import { createPersistedSignal } from "../../../lib/persistedSignal.ts";
 import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { createEntitySelection } from "../../../shared/entity/createEntitySelection.ts";
@@ -15,7 +15,7 @@ import {
 import {
 	useCurrentPerson,
 	useProjects,
-	useTaskActions,
+	useTaskBatchActions,
 	useTasks,
 } from "../data/tasksData.tsx";
 import { KanbanBoard } from "../kanban/KanbanBoard.tsx";
@@ -102,7 +102,6 @@ export function TasksTab(props: {
 	 *  this tab so the selection below can open it. */
 	onNeedTab: (slug: string) => void;
 }): JSX.Element {
-	const boardLevel = useBoardLevel();
 	const projects = useProjects();
 	const { assignee, setAssignee, assigneeOptions } = createAssigneeFilter();
 	const { tasks, visibleTasks } = useVisibleTasks({
@@ -112,7 +111,7 @@ export function TasksTab(props: {
 	// Bidirectional deep-linking: opening a task writes `?task=<id>`; an
 	// inbound `?task=<id>` opens it (switching to this tab first via
 	// `onNeedTab` if needed); closing clears the param.
-	const selection = createEntitySelection<Doc<"tasks">>({
+	const selection = createEntitySelection<TaskRow>({
 		rows: tasks.data,
 		param: "task",
 		active: () => props.active(),
@@ -156,7 +155,7 @@ export function TasksTab(props: {
 	});
 	// The board's selected cards, held here so the tab bar can carry their
 	// Delete.
-	const cards = createCardSelection(useTaskActions());
+	const cards = createCardSelection(useTaskBatchActions());
 
 	return (
 		<div class={styles.tab}>
@@ -171,7 +170,6 @@ export function TasksTab(props: {
 			</Tabs.Actions>
 			<KanbanBoard
 				tasks={visibleTasks()}
-				people={boardLevel.data() ?? []}
 				projects={projects.data() ?? []}
 				onCardClick={openRow}
 				onCardHoverIntent={selection.intend}

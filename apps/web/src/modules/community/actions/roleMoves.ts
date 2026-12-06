@@ -36,8 +36,9 @@ export type RoleMove =
  * re-opened document step, the memberUpgrade email and CLEAR_WINDOW. Nothing
  * here can detect that, because by this point a guest and a member look like two
  * StateIds. It holds today because this dialog is mounted only from the Members
- * tab and `memberGroup` has no guest bucket. If a Guests tab ever grows a
- * ChangeRoleDialog, promote guests through the guest-only path, not this one.
+ * tab and the Members tab's groups have no guest bucket. If a Guests tab ever
+ * grows a ChangeRoleDialog, promote guests through the guest-only path, not
+ * this one.
  * Both directions are pinned in ChangeRoleDialog.test.tsx.
  */
 export const MOVES = [

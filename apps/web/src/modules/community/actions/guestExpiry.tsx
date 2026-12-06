@@ -5,7 +5,6 @@ import {
 	Dialog,
 	Segment,
 } from "@j-os/design-system";
-import { ok } from "neverthrow";
 import {
 	type JSX,
 	type ParentProps,
@@ -26,7 +25,7 @@ import { InlineError } from "../../../shared/InlineError.tsx";
 import { HostSelect } from "../columns/HostSelect.tsx";
 
 import styles from "./guestExpiry.module.scss";
-import { type MoveResult, type Triage, useTriage } from "./triage.ts";
+import { useTriage } from "./triage.ts";
 
 /** Opens the "Set expiry" dialog for the given applications; on confirm each is
  * approved as a guest with the chosen expiry. */
@@ -127,38 +126,13 @@ function hostSelectTrigger(): HTMLElement | null {
 	);
 }
 
-/** Approve each application in turn; the first refusal ends the run. */
-async function approveAll(
-	approveAsGuest: Triage["approveAsGuest"],
-	ids: Id<"people">[],
-	grant: {
-		until: Parameters<Triage["approveAsGuest"]>[1];
-		hostedById: Parameters<Triage["approveAsGuest"]>[2];
-		shouldBlockDoor: Parameters<Triage["approveAsGuest"]>[3];
-		/** Called as each one is approved, so a retry skips it. */
-		onApproved: (id: Id<"people">) => void;
-	}
-): Promise<MoveResult> {
-	for (const id of ids) {
-		const result = await approveAsGuest(
-			id,
-			grant.until,
-			grant.hostedById,
-			grant.shouldBlockDoor
-		);
-		if (result.isErr()) return result;
-		grant.onApproved(id);
-	}
-	return ok(undefined);
-}
-
 /**
  * Provides the make-guest flow: any descendant calls `useGuestExpiry()(ids)` to
  * open a dialog asking for an expiry date, then approves each application as a
  * guest with that access window. Renders the dialog itself.
  */
 export function GuestExpiryProvider(props: ParentProps): JSX.Element {
-	const { approveAsGuest } = useTriage();
+	const triage = useTriage();
 	const [open, setOpen] = createSignal(false);
 	const [ids, setIds] = createSignal<Id<"people">[]>([]);
 	const [iso, setIso] = createSignal<string | null>(null);
@@ -186,19 +160,25 @@ export function GuestExpiryProvider(props: ParentProps): JSX.Element {
 		// something goes wrong. The DATE is not: leaving it empty grants
 		// open-ended access, which is what this dialog did before the lifecycle
 		// cutover and what the board still needs for a resident with no end date
-		// in sight. `composeExpiry(null, ...)` is null, which `approveAsGuest`
+		// in sight. `composeExpiry(null, ...)` is null, which `decideMany`
 		// sends as an absent `until`.
 		if (!chosenHost) return;
 		const until = composeExpiry(iso(), SITE_TIMEZONE)?.utc;
 		setSaving(true);
 		const result = await trackResult(
-			approveAll(approveAsGuest, ids(), {
-				until,
-				hostedById: chosenHost,
-				shouldBlockDoor: !doorAllowed(),
-				onApproved: (id) =>
-					setIds((rest) => rest.filter((x) => x !== id)),
-			})
+			triage.decideMany(
+				ids(),
+				{
+					kind: "guest",
+					until,
+					hostedById: chosenHost,
+					blockDoor: !doorAllowed(),
+				},
+				(approved) =>
+					setIds((rest) =>
+						rest.filter((id) => !approved.includes(id))
+					)
+			)
 		);
 		setSaving(false);
 		if (result.isOk()) setOpen(false);

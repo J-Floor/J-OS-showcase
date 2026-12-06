@@ -12,6 +12,7 @@ import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { keyedIn, keyedValue } from "../../../../test-stubs/morphKeys.tsx";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 import {
 	DIALOG_CONTENT,
 	OPEN_DIALOG_CONTENT,
@@ -46,15 +47,7 @@ vi.mock("../columns/applicationColumns.tsx", async () => {
 					{ value: "queue", label: "Queue" },
 					{ value: "denied", label: "Denied" },
 				],
-				accessorFn: (row: {
-					stage?: string;
-					board?: { score?: number };
-				}) => {
-					if (row.stage === "denied") return "denied";
-					return typeof row.board?.score === "number"
-						? "queue"
-						: "toScore";
-				},
+				accessorFn: (row: { group: string }) => row.group,
 			},
 			{ accessorKey: "name", header: "Name", dataType: "string" },
 			{
@@ -120,7 +113,7 @@ function status(stage: "queued" | "denied" | "verified") {
 	};
 }
 
-const rows = [
+const fixtureRows = [
 	{
 		_id: "app1",
 		status: status("queued"),
@@ -168,7 +161,8 @@ const rows = [
 		stage: "verified",
 		_creationTime: 0,
 	},
-];
+] as const;
+const rows = fixtureRows.map((row) => withRowDecisions(row));
 
 /** The roster as the query last pushed it; a test re-pushes it to stand in
  *  for a refetch (new row objects, same people). */
@@ -191,12 +185,15 @@ vi.mock("../data/communityData.tsx", async (importOriginal) => ({
 const deny = vi.fn((personId: string) => okAsync(personId));
 const makeMember = vi.fn(() => okAsync(undefined));
 const undeny = vi.fn(() => okAsync(undefined));
+const decideMany = vi.fn(() => okAsync(undefined));
+const moveMany = vi.fn(() => okAsync(undefined));
 
 vi.mock("../actions/triage.ts", () => ({
 	useTriage: () => ({
 		deny,
 		makeMember,
-		approveAsGuest: vi.fn(() => okAsync(undefined)),
+		decideMany,
+		moveMany,
 		undeny,
 		kickOut: vi.fn(() => okAsync(undefined)),
 		upgradeToMember: vi.fn(() => okAsync(undefined)),
@@ -250,14 +247,16 @@ describe("ApplicationsTab", () => {
 		});
 		fireEvent.click(button);
 
+		// The first selected leaf row ("To score" group → "app3") goes in one batch.
 		await waitFor(() => {
-			expect(makeMember).toHaveBeenCalledTimes(1);
+			expect(decideMany).toHaveBeenCalledExactlyOnceWith(["app3"], {
+				kind: "member",
+			});
 		});
-		// The first selected leaf row ("To score" group → "app3").
-		expect(makeMember).toHaveBeenCalledWith("app3");
+		expect(makeMember).not.toHaveBeenCalled();
 	});
 
-	test("selecting a denied application + Undo deny calls undeny with that row's id", async () => {
+	test("selecting a denied application + Undo deny sends that row as one move", async () => {
 		renderWithSelection((selection) => (
 			<ApplicationsTab selection={selection} />
 		));
@@ -276,9 +275,11 @@ describe("ApplicationsTab", () => {
 		fireEvent.click(button);
 
 		await waitFor(() => {
-			expect(undeny).toHaveBeenCalledTimes(1);
+			expect(moveMany).toHaveBeenCalledExactlyOnceWith(["app2"], {
+				type: "UNDENY",
+			});
 		});
-		expect(undeny).toHaveBeenCalledWith("app2");
+		expect(undeny).not.toHaveBeenCalled();
 	});
 
 	test("Undo deny is not offered when the selection has no denied row", async () => {
@@ -652,7 +653,7 @@ describe("ApplicationsTab", () => {
 
 	test("a selection-bar decision shows the spinner while its writes are in flight", async () => {
 		let settle: (() => void) | undefined;
-		makeMember.mockReturnValueOnce(
+		decideMany.mockReturnValueOnce(
 			ResultAsync.fromSafePromise(
 				new Promise<undefined>((resolve) => {
 					settle = () => {

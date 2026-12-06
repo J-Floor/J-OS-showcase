@@ -127,6 +127,7 @@ function FactValue(props: {
 			<Match
 				when={
 					props.fact.id === "agreement" &&
+					// eslint-disable-next-line thin-view/no-domain-decisions -- renders the signed-agreement variant of the agreement fact
 					props.fact.state === "signed"
 				}
 			>

@@ -15,6 +15,10 @@ export function useGuests() {
 	return useQuery(api.people.listGuests, {});
 }
 
+/** Who may host a guest, as the backend decides (`people.listHosts`), read
+ *  from the shell's warm list. */
+export { useHosts } from "../../../shared/data/boardLevel.tsx";
+
 /** The chat bot's suggestions, newest first. Subscribed only once `enabled`
  *  says someone reads them. */
 export function useChatSuggestions(isEnabled: () => boolean) {

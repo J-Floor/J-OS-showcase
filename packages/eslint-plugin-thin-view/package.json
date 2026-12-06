@@ -1,0 +1,31 @@
+{
+	"name": "eslint-plugin-thin-view",
+	"version": "0.0.0",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"main": "index.js",
+	"exports": {
+		".": "./index.js"
+	},
+	"scripts": {
+		"test": "bun test --timeout 60000 ./rules",
+		"lint": "bun run lint:logic",
+		"lint:logic": "eslint \"index.js\" \"rules/**/*.js\" --cache --max-warnings 0",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.js\" \"rules/**/*.{js,ts,tsx}\""
+	},
+	"dependencies": {
+		"minimatch": "^11.0.1"
+	},
+	"devDependencies": {
+		"@j-os/config-eslint": "workspace:*",
+		"@types/node": "^26.6.6",
+		"eslint": "catalog:",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:"
+	},
+	"peerDependencies": {
+		"eslint": ">=9",
+		"typescript": ">=5"
+	}
+}

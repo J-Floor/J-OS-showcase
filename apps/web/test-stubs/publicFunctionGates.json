@@ -1,0 +1,630 @@
+{
+	"agreements.ts:previewAgreement": "handler",
+	"agreements.ts:signAgreement": "handler",
+	"agreements.ts:verifyAgreement": [
+		"admin",
+		"board"
+	],
+	"applications.ts:confirmApplication": "public",
+	"applications.ts:decide": [
+		"admin",
+		"board"
+	],
+	"applications.ts:list": [
+		"admin",
+		"board"
+	],
+	"applications.ts:setScore": [
+		"admin",
+		"board"
+	],
+	"applications.ts:submitApplication": "public",
+	"applications.ts:undeny": [
+		"admin",
+		"board"
+	],
+	"appViews.ts:recordView": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"appViews.ts:summary": [
+		"admin",
+		"board"
+	],
+	"appViews.ts:today": [
+		"admin",
+		"board"
+	],
+	"auth.ts:getCurrentUser": "public",
+	"chatSuggestions.ts:approve": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:approveEvent": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:list": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:listPendingEvents": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:markDone": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:reject": [
+		"admin",
+		"board"
+	],
+	"chatSuggestions.ts:remove": [
+		"admin",
+		"board"
+	],
+	"door.ts:setOverride": [
+		"admin",
+		"board"
+	],
+	"doorActions.ts:doorPosition": "handler",
+	"doorActions.ts:lockDoor": "handler",
+	"doorActions.ts:unlockDoor": "handler",
+	"doorHealth.ts:doorHealth": [
+		"admin",
+		"board"
+	],
+	"doorLog.ts:attempt": "handler",
+	"doorLog.ts:firstPageFloor": [
+		"admin",
+		"board"
+	],
+	"doorLog.ts:listBefore": [
+		"admin",
+		"board"
+	],
+	"doorLog.ts:listSince": [
+		"admin",
+		"board"
+	],
+	"eventCheckIn.ts:checkInToEvent": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"eventCheckIn.ts:confirmEventInvite": "public",
+	"events.ts:createEvent": [
+		"admin",
+		"board"
+	],
+	"events.ts:deleteEvent": [
+		"admin",
+		"board"
+	],
+	"events.ts:discardEventPictureUpload": [
+		"admin",
+		"board"
+	],
+	"events.ts:generateEventPictureUploadUrl": [
+		"admin",
+		"board"
+	],
+	"events.ts:getEventPictureUrl": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"events.ts:getEventPublic": "public",
+	"events.ts:listEventAttendees": [
+		"admin",
+		"board"
+	],
+	"events.ts:listEvents": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"events.ts:updateEvent": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:createCategory": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:createItem": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:createItemType": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:getItemByAssetTag": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:listCategories": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:listItems": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:listItemsByType": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:listItemTypes": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:listItemTypesByCategory": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:removeCategory": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:removeItem": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:removeItemType": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:updateCategory": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:updateItem": [
+		"admin",
+		"board"
+	],
+	"inventory.ts:updateItemType": [
+		"admin",
+		"board"
+	],
+	"lifecycle.ts:transition": [
+		"admin",
+		"board"
+	],
+	"linkSafety.ts:flagged": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"notify/inbox.ts:firstPageFloor": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/inbox.ts:listBefore": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/inbox.ts:listSince": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/inbox.ts:markAllRead": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/inbox.ts:markRead": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/inbox.ts:unreadCount": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/prefs.ts:mine": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/prefs.ts:set": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/subscriptions.ts:subscribe": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"notify/subscriptions.ts:unsubscribe": "handler",
+	"occupancy.ts:attendance": [
+		"admin",
+		"board"
+	],
+	"occupancy.ts:current": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"onboarding.ts:completeStep": "handler",
+	"onboarding.ts:getOnboardingHost": "handler",
+	"onboarding.ts:getState": "handler",
+	"onboarding.ts:resume": "handler",
+	"onboarding.ts:setDoorsIntroSeen": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"onboarding.ts:whatsappInvite": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:addNote": [
+		"admin",
+		"board"
+	],
+	"people.ts:attendedEvents": [
+		"admin",
+		"board"
+	],
+	"people.ts:completeBoardStep": [
+		"admin",
+		"board"
+	],
+	"people.ts:getAgreementUrl": [
+		"admin",
+		"board"
+	],
+	"people.ts:getCurrentPerson": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:getCurrentRole": "handler",
+	"people.ts:getLastPath": "handler",
+	"people.ts:kickOut": [
+		"admin",
+		"board"
+	],
+	"people.ts:listBoardContacts": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:listBoardLevel": [
+		"admin",
+		"board",
+		"core"
+	],
+	"people.ts:listGuests": [
+		"admin",
+		"board"
+	],
+	"people.ts:listMembers": [
+		"admin",
+		"board"
+	],
+	"people.ts:logWifiOpen": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:setGuestAccess": [
+		"admin",
+		"board"
+	],
+	"people.ts:setHost": [
+		"admin",
+		"board"
+	],
+	"people.ts:setLastPath": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:update": [
+		"admin",
+		"board"
+	],
+	"people.ts:updateOwnProfile": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff"
+	],
+	"people.ts:upgradeGuestToMember": [
+		"admin",
+		"board"
+	],
+	"perkRequests.ts:getPerkRequest": [
+		"admin",
+		"board"
+	],
+	"perkRequests.ts:listPerkRequests": [
+		"admin",
+		"board"
+	],
+	"perkRequests.ts:listRequestsForPerk": [
+		"admin",
+		"board"
+	],
+	"perkRequests.ts:myOpenPerkRequests": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"perkRequests.ts:perkRequestHistory": [
+		"admin",
+		"board"
+	],
+	"perkRequests.ts:requestPerk": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"perkRequests.ts:setPerkRequestStatus": [
+		"admin",
+		"board"
+	],
+	"perks.ts:createPerk": [
+		"admin",
+		"board"
+	],
+	"perks.ts:deletePerk": [
+		"admin",
+		"board"
+	],
+	"perks.ts:listPerks": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"perks.ts:updatePerk": [
+		"admin",
+		"board"
+	],
+	"personEvents.ts:listForPerson": [
+		"admin",
+		"board"
+	],
+	"projects.ts:create": [
+		"admin",
+		"board",
+		"core"
+	],
+	"projects.ts:list": [
+		"admin",
+		"board",
+		"core"
+	],
+	"projects.ts:remove": [
+		"admin",
+		"board",
+		"core"
+	],
+	"projects.ts:update": [
+		"admin",
+		"board",
+		"core"
+	],
+	"tasks.ts:create": [
+		"admin",
+		"board",
+		"core"
+	],
+	"tasks.ts:list": [
+		"admin",
+		"board",
+		"core"
+	],
+	"tasks.ts:remove": [
+		"admin",
+		"board",
+		"core"
+	],
+	"tasks.ts:update": [
+		"admin",
+		"board",
+		"core"
+	],
+	"tv.ts:approvePairing": [
+		"admin",
+		"board"
+	],
+	"tv.ts:createSlide": [
+		"admin",
+		"board"
+	],
+	"tv.ts:deleteDevice": [
+		"admin",
+		"board"
+	],
+	"tv.ts:deleteSlide": [
+		"admin",
+		"board"
+	],
+	"tv.ts:discardUpload": [
+		"admin",
+		"board"
+	],
+	"tv.ts:generateUploadUrl": [
+		"admin",
+		"board"
+	],
+	"tv.ts:getConfig": [
+		"admin",
+		"board"
+	],
+	"tv.ts:getSlide": [
+		"admin",
+		"board"
+	],
+	"tv.ts:listDevices": [
+		"admin",
+		"board"
+	],
+	"tv.ts:listSlides": [
+		"admin",
+		"board"
+	],
+	"tv.ts:moveSlide": [
+		"admin",
+		"board"
+	],
+	"tv.ts:pairingStatus": [
+		"admin",
+		"board"
+	],
+	"tv.ts:previewSlides": [
+		"admin",
+		"board"
+	],
+	"tv.ts:revokeDevice": [
+		"admin",
+		"board"
+	],
+	"tv.ts:setDeviceSchedule": [
+		"admin",
+		"board"
+	],
+	"tv.ts:setTransition": [
+		"admin",
+		"board"
+	],
+	"tv.ts:updateSlide": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:addConfigSlide": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:getConfigSlide": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:getPackState": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:listConfigSlides": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:moveConfigSlide": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:previewPack": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:removeConfigSlide": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:reorderConfigSlides": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:saveConfigXml": [
+		"admin",
+		"board"
+	],
+	"tvContent.ts:updateConfigSlide": [
+		"admin",
+		"board"
+	],
+	"tvPack.ts:importPack": [
+		"admin",
+		"board"
+	],
+	"visitors.ts:confirmVisitor": "public",
+	"visitors.ts:registerVisitor": "public",
+	"websiteAnalytics.ts:refresh": [
+		"admin",
+		"board"
+	],
+	"websiteAnalytics.ts:snapshot": [
+		"admin",
+		"board"
+	],
+	"wifi.ts:get": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member"
+	],
+	"wifi.ts:update": [
+		"admin",
+		"board"
+	]
+}

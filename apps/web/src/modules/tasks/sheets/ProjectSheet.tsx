@@ -255,7 +255,6 @@ function tasksOf(
 /** The project's tasks, as cards that open the task. */
 function ProjectTasksSection(props: {
 	tasks: Task[] | undefined;
-	people: Person[];
 	projects: Project[];
 	onTaskClick: (task: Task) => void;
 }) {
@@ -274,7 +273,6 @@ function ProjectTasksSection(props: {
 									<li>
 										<TaskCard
 											task={task}
-											people={props.people}
 											projects={props.projects}
 											hideProject
 											pointer
@@ -396,7 +394,6 @@ export function ProjectSheet(props: ProjectSheetProps): JSX.Element {
 				<Show when={isEdit()}>
 					<ProjectTasksSection
 						tasks={tasksOf(props.project, tasks.data())}
-						people={boardLevel.data() ?? []}
 						projects={projects.data() ?? []}
 						onTaskClick={props.onTaskClick}
 					/>

@@ -146,27 +146,12 @@ function renderRows(role: Role) {
 	));
 }
 
-test("a member's rows (palette, peek) leave out perks that have ended", () => {
-	listed.rows = [running, ended];
-	renderRows("member");
-	expect(screen.getByText("Hosting credits")).toBeInTheDocument();
-	expect(screen.queryByText("Business cards")).toBeNull();
-});
-
-test("a member's rows keep an ended perk they have a request open on", () => {
-	listed.rows = [running, ended];
-	listed.open = [{ perkId: "perk2", requestedAt: 0 }];
-	renderRows("member");
-	expect(screen.getByText("Hosting credits")).toBeInTheDocument();
-	expect(screen.getByText("Business cards")).toBeInTheDocument();
-});
-
-test("the rows wait for the viewer's open requests, so a link to an ended perk they asked for is not dropped", () => {
+test("the rows are exactly what listPerks returns, without waiting on requests", () => {
 	listed.rows = [running, ended];
 	listed.open = undefined;
 	renderRows("member");
-	expect(screen.getByText("Loading")).toBeInTheDocument();
-	expect(screen.queryByText("Hosting credits")).toBeNull();
+	expect(screen.getByText("Hosting credits")).toBeInTheDocument();
+	expect(screen.getByText("Business cards")).toBeInTheDocument();
 });
 
 test("the board's rows keep perks that have ended", () => {

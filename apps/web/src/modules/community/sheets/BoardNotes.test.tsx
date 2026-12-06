@@ -8,13 +8,12 @@ const { addNote } = vi.hoisted(() => ({ addNote: vi.fn() }));
 
 vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync: addNote }),
+	// The note text renders through LinkifiedText, which asks for flagged links.
+	useQuery: () => ({ data: () => {} }),
 }));
 
-vi.mock("../../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({ data: () => [] }),
-}));
-
-import type { Doc } from "../../../../convex/_generated/dataModel";
+import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 
 import { BoardNotes } from "./BoardNotes.tsx";
 
@@ -23,10 +22,12 @@ afterEach(() => {
 	addNote.mockReset();
 });
 
-const person = {
+const person = withRowDecisions({
 	_id: "p1",
+	tier: "guest",
+	stage: "active",
 	board: { noteLog: [] },
-} as unknown as Doc<"people">;
+}) as unknown as PersonRow;
 
 function typeNote(text: string): void {
 	fireEvent.input(screen.getByLabelText("Add a note"), {
@@ -110,4 +111,29 @@ test("a saved note clears the draft and shows no error", async () => {
 		expect(screen.getByLabelText("Add a note")).toHaveValue("");
 	});
 	expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a note shows its author's resolved name, and Board when it has none", () => {
+	const noted = withRowDecisions(
+		{
+			_id: "p1",
+			tier: "guest",
+			stage: "active",
+			board: {
+				noteLog: [
+					{
+						authorId: "p9" as PersonRow["_id"],
+						text: "Called them back",
+						at: Date.now(),
+					},
+					{ text: "Imported note", at: Date.now() },
+				],
+			},
+		},
+		{ noteAuthorNames: { p9: "Olga Former" } }
+	) as unknown as PersonRow;
+	render(() => <BoardNotes person={noted} />);
+
+	expect(screen.getByText("Olga Former")).toBeInTheDocument();
+	expect(screen.getByText("Board")).toBeInTheDocument();
 });

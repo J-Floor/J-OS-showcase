@@ -12,11 +12,7 @@ import type {
 import { ChangeRoleDialog } from "../actions/ChangeRoleDialog.tsx";
 import { useMemberActions } from "../actions/memberActions.ts";
 import { useTriage } from "../actions/triage.ts";
-import {
-	applyMove,
-	memberColumns,
-	memberGroup,
-} from "../columns/memberColumns.tsx";
+import { applyMove, memberColumns } from "../columns/memberColumns.tsx";
 import { useMembers } from "../data/communityData.tsx";
 
 import { RosterTab } from "./RosterTab.tsx";
@@ -88,7 +84,6 @@ export function useMembersSheet() {
 					onSettled: resolve,
 				});
 			}),
-		group: memberGroup,
 	});
 	function RoleDialog(): JSX.Element {
 		return (

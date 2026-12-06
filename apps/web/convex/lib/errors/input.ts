@@ -9,7 +9,9 @@ export type InputError =
 	| { type: "LinkNotHttp" }
 	| { type: "FirstNameRequired" }
 	| { type: "LastNameRequired" }
-	| { type: "ProjectDatesOutOfOrder" };
+	| { type: "ProjectDatesOutOfOrder" }
+	| { type: "BatchTooLarge" }
+	| { type: "BatchDuplicateIds" };
 
 export const inputMessages: Record<InputError["type"], string> = {
 	FieldTooLong: "One of the fields is too long.",
@@ -26,4 +28,6 @@ export const inputMessages: Record<InputError["type"], string> = {
 	LastNameRequired: "Last name is required.",
 	ProjectDatesOutOfOrder:
 		"Project start date must be on or before its end date.",
+	BatchTooLarge: "Too many items at once. Select fewer and try again.",
+	BatchDuplicateIds: "The same item is selected twice.",
 };

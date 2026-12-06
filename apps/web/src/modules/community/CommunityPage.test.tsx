@@ -93,15 +93,6 @@ vi.mock("./data/communityData.tsx", () => {
 		useChatSuggestions: roster([]),
 	};
 });
-vi.mock("../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({
-		data: () => [],
-		isLoading: () => false,
-		error: () => {},
-		isStale: () => false,
-		refetch: () => {},
-	}),
-}));
 
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 

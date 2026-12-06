@@ -8,14 +8,17 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { perkPath, perkRequestPath } from "./emails/urls.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { PerksError } from "./lib/errors/perks.ts";
-import { forBoard, forCommunity, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
+import { checkPersonReference } from "./lib/peopleRefs.ts";
 import {
 	activeContactOf,
 	isActiveContact,
 	isPerkExpired,
+	openRequestsOf,
 	parsePerkDate,
 } from "./lib/perks.ts";
+import { tiersFor } from "./lib/permissions.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
 import { getOrRefuse, unwrap } from "./lib/result.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
@@ -133,11 +136,16 @@ function mergedText(existing: Doc<"perks">, update: PerkTextUpdate): PerkText {
  *  `perkRequested` audience uses too; this only names the refusal. */
 async function checkContact(
 	context: QueryCtx,
-	contactId: Id<"people">
+	contactId: Id<"people">,
+	now: number
 ): Promise<Result<void, PerksError>> {
-	return isActiveContact(await context.db.get(contactId), Date.now())
-		? ok()
-		: err({ type: "PerkContactNotBoard" });
+	const contact = await checkPersonReference<PerksError>(
+		context,
+		contactId,
+		{ now, isEligible: isActiveContact },
+		{ type: "PerkContactNotBoard" }
+	);
+	return contact.isErr() ? err(contact.error) : ok();
 }
 
 /**
@@ -177,106 +185,141 @@ function byPartnerThenTitle(first: PerkRow, second: PerkRow): number {
 	);
 }
 
-export const listPerks = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<PerkRow[]> => {
-		// Every community tier browses perks and may request one. Staff get
-		// the door and the board contacts only, as with Events.
-		// The board curates a handful of perks, and the page lists them all.
-		const perks = await context.db.query("perks").collect();
-		// Each contact is read once, however many perks name them.
-		const readers = readOnce(context);
-		const now = Date.now();
-		const rows = await asyncMap(perks, (perk) =>
-			withContactNames(readers, perk, now)
-		);
-		return rows.sort(byPartnerThenTitle);
-	},
-});
+/**
+ * The perks someone who may not manage perks sees: the ones they can still
+ * request, plus any expired one they have an open request on, so a request
+ * in progress never drops out of sight.
+ */
+async function requestablePerks(
+	context: QueryCtx,
+	viewerId: Id<"people">,
+	perks: Doc<"perks">[],
+	now: number
+): Promise<Doc<"perks">[]> {
+	const open = await openRequestsOf(context, viewerId);
+	const openPerkIds = new Set<string>(open.map((request) => request.perkId));
+	return perks.filter(
+		(perk) =>
+			openPerkIds.has(perk._id) || !isPerkExpired(perk.validUntil, now)
+	);
+}
 
-export const createPerk = forBoard.mutation({
-	args: {
-		partner: v.string(),
-		title: v.string(),
-		terms: v.string(),
-		category: perkCategory,
-		contactId: v.id("people"),
-		link: v.optional(v.string()),
-		validUntil: v.optional(v.string()),
-	},
-	handler: async (
-		context,
-		{ category, contactId, ...typed }
-	): Promise<Id<"perks">> => {
-		const text = unwrap(cleanPerkText(typed));
-		unwrap(await checkContact(context, contactId));
-		const now = Date.now();
-		const perkId = await context.db.insert("perks", {
-			...text,
-			category,
-			contactId,
-			createdBy: context.viewer._id,
-			createdAt: now,
-		});
-		// A perk entered after its last day is a record, not news.
-		if (!isPerkExpired(text.validUntil, now)) {
-			await notify(context, "perkAdded", {
-				perkId,
-				partner: text.partner,
-				perkTitle: text.title,
-				addedBy: context.viewer._id,
+export const listPerks = can("view")
+	.the("Perks")
+	.query({
+		args: {},
+		handler: async (context): Promise<PerkRow[]> => {
+			// Every community tier browses perks and may request one. Staff get
+			// the door and the board contacts only, as with Events.
+			// The board curates a handful of perks, and the page lists them all.
+			const all = await context.db.query("perks").collect();
+			const now = Date.now();
+			// Who may manage perks keeps expired ones in view, to renew or
+			// remove them.
+			const perks = tiersFor("manage", "Perks").includes(
+				context.viewer.tier
+			)
+				? all
+				: await requestablePerks(context, context.viewer._id, all, now);
+			// Each contact is read once, however many perks name them.
+			const readers = readOnce(context);
+			const rows = await asyncMap(perks, (perk) =>
+				withContactNames(readers, perk, now)
+			);
+			return rows.sort(byPartnerThenTitle);
+		},
+	});
+
+export const createPerk = can("create")
+	.the("Perks")
+	.mutation({
+		args: {
+			partner: v.string(),
+			title: v.string(),
+			terms: v.string(),
+			category: perkCategory,
+			contactId: v.id("people"),
+			link: v.optional(v.string()),
+			validUntil: v.optional(v.string()),
+		},
+		handler: async (
+			context,
+			{ category, contactId, ...typed }
+		): Promise<Id<"perks">> => {
+			const text = unwrap(cleanPerkText(typed));
+			const now = Date.now();
+			unwrap(await checkContact(context, contactId, now));
+			const perkId = await context.db.insert("perks", {
+				...text,
+				category,
+				contactId,
+				createdBy: context.viewer._id,
+				createdAt: now,
 			});
-		}
-		return perkId;
-	},
-});
+			// A perk entered after its last day is a record, not news.
+			if (!isPerkExpired(text.validUntil, now)) {
+				await notify(context, "perkAdded", {
+					perkId,
+					partner: text.partner,
+					perkTitle: text.title,
+					addedBy: context.viewer._id,
+				});
+			}
+			return perkId;
+		},
+	});
 
-export const updatePerk = forBoard.mutation({
-	args: {
-		perkId: v.id("perks"),
-		partner: v.optional(v.string()),
-		title: v.optional(v.string()),
-		terms: v.optional(v.string()),
-		category: v.optional(perkCategory),
-		contactId: v.optional(v.id("people")),
-		link: clearableText,
-		validUntil: clearableText,
-	},
-	handler: async (
-		context,
-		{ perkId, category, contactId, ...update }
-	): Promise<null> => {
-		const existing = await getOrRefuse(context.db, perkId, {
-			type: "PerkNotFound",
-		});
-		// Only a newly chosen contact is checked: an edit to the terms must
-		// still save after the current contact has stepped down.
-		if (contactId !== undefined)
-			unwrap(await checkContact(context, contactId));
-		// Each sheet field autosaves on its own, so merge the supplied field(s)
-		// over the row and validate the RESULT: a lone edit must not blank a
-		// required field. A cleared link or end date patches as undefined,
-		// which removes it.
-		const text = unwrap(cleanPerkText(mergedText(existing, update)));
-		await context.db.patch(perkId, {
-			...text,
-			category: category ?? existing.category,
-			contactId: contactId ?? existing.contactId,
-		});
-		return null;
-	},
-});
+export const updatePerk = can("manage")
+	.the("Perks")
+	.mutation({
+		args: {
+			perkId: v.id("perks"),
+			partner: v.optional(v.string()),
+			title: v.optional(v.string()),
+			terms: v.optional(v.string()),
+			category: v.optional(perkCategory),
+			contactId: v.optional(v.id("people")),
+			link: clearableText,
+			validUntil: clearableText,
+		},
+		handler: async (
+			context,
+			{ perkId, category, contactId, ...update }
+		): Promise<null> => {
+			const now = Date.now();
+			const existing = await getOrRefuse(context.db, perkId, {
+				type: "PerkNotFound",
+			});
+			// Only a newly chosen contact is checked: an edit to the terms must
+			// still save after the current contact has stepped down.
+			if (contactId !== undefined)
+				unwrap(await checkContact(context, contactId, now));
+			// Each sheet field autosaves on its own, so merge the supplied field(s)
+			// over the row and validate the RESULT: a lone edit must not blank a
+			// required field. A cleared link or end date patches as undefined,
+			// which removes it.
+			const text = unwrap(cleanPerkText(mergedText(existing, update)));
+			await context.db.patch(perkId, {
+				...text,
+				category: category ?? existing.category,
+				contactId: contactId ?? existing.contactId,
+			});
+			return null;
+		},
+	});
 
-export const deletePerk = forBoard.mutation({
-	args: { perkId: v.id("perks") },
-	handler: async (context, { perkId }): Promise<null> => {
-		// A second click or tab finds it gone and does nothing: the first
-		// delete already queued the purge (lib/cascadeTriggers).
-		const perk = await context.db.get(perkId);
-		if (perk) await context.db.delete(perkId);
-		return null;
-	},
-});
+export const deletePerk = can("manage")
+	.the("Perks")
+	.mutation({
+		args: { perkId: v.id("perks") },
+		handler: async (context, { perkId }): Promise<null> => {
+			// A second click or tab finds it gone and does nothing: the first
+			// delete already queued the purge (lib/cascadeTriggers).
+			const perk = await context.db.get(perkId);
+			if (perk) await context.db.delete(perkId);
+			return null;
+		},
+	});
 
 /** Delete at most `limit` notification-history rows linking to `path`;
  *  returns how many went. */

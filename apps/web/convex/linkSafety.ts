@@ -8,7 +8,7 @@ import {
 	type ActionCtx,
 } from "./_generated/server";
 import { errorName } from "./lib/errors/caught.ts";
-import { forSignedIn, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation } from "./lib/functions.ts";
 import { verdictFor } from "./lib/linkVerdicts.ts";
 import { refuse } from "./lib/result.ts";
 
@@ -30,18 +30,21 @@ const MAX_FLAGGED_LOOKUP = 50;
 
 /** The flagged ones among these URLs, with their threat type. A URL that is
  *  clean, unchecked or unknown is absent. */
-export const flagged = forSignedIn.query({
-	args: { urls: v.array(v.string()) },
-	handler: async (context, { urls }): Promise<Record<string, string>> => {
-		if (urls.length > MAX_FLAGGED_LOOKUP) refuse({ type: "TooManyLinks" });
-		const out: Record<string, string> = {};
-		for (const url of urls) {
-			const row = await verdictFor(context.db, url);
-			if (row?.threat) out[url] = row.threat;
-		}
-		return out;
-	},
-});
+export const flagged = can("view")
+	.the("App")
+	.query({
+		args: { urls: v.array(v.string()) },
+		handler: async (context, { urls }): Promise<Record<string, string>> => {
+			if (urls.length > MAX_FLAGGED_LOOKUP)
+				refuse({ type: "TooManyLinks" });
+			const out: Record<string, string> = {};
+			for (const url of urls) {
+				const row = await verdictFor(context.db, url);
+				if (row?.threat) out[url] = row.threat;
+			}
+			return out;
+		},
+	});
 
 /** Whether this URL still has a verdict row (nothing refers to it once it is gone). */
 export const verdictExists = internalQuery({

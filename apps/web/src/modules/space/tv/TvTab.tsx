@@ -54,6 +54,10 @@ import { TvPreview } from "./TvPreview.tsx";
 import styles from "./TvTab.module.scss";
 
 const FAILED = "Could not update the TV. Try again.";
+const SLIDE_KIND_BADGE: Record<Slide["kind"], string> = {
+	html: "HTML",
+	image: "Image",
+};
 
 const TRANSITIONS = [
 	{ value: "fade", label: "Fade" },
@@ -293,7 +297,7 @@ function SlideRow(props: {
 				activators={sortable.dragActivators}
 			/>
 			<span class={styles.title}>{props.slide.title}</span>
-			<Badge>{props.slide.kind === "html" ? "HTML" : "Image"}</Badge>
+			<Badge>{SLIDE_KIND_BADGE[props.slide.kind]}</Badge>
 			<Show when={props.slide.isMissing}>
 				<Badge>File missing</Badge>
 			</Show>

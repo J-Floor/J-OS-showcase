@@ -6,7 +6,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { personForCurrentUser } from "../lib/currentPerson.ts";
 import type { NotifyError } from "../lib/errors/notify.ts";
-import { forCommunity, internalMutation, mutation } from "../lib/functions.ts";
+import { can, gatedInHandler, internalMutation } from "../lib/functions.ts";
 import { unwrap } from "../lib/result.ts";
 
 const PUSH_HOST_ALLOWLIST = [
@@ -77,39 +77,41 @@ async function byEndpoint(context: MutationCtx, endpoint: string) {
  * design. The row's `createdAt` is refreshed so the per-person cap trim never
  * drops the device that was just registered.
  */
-export const subscribe = forCommunity.mutation({
-	args: {
-		endpoint: v.string(),
-		p256dh: v.string(),
-		auth: v.string(),
-		userAgent: v.string(),
-	},
-	handler: async (context, args): Promise<null> => {
-		unwrap(checkSubscription(args));
-		const existing = await byEndpoint(context, args.endpoint);
-		if (existing) {
-			await context.db.patch(existing._id, {
-				personId: context.viewer._id,
-				p256dh: args.p256dh,
-				auth: args.auth,
-				userAgent: args.userAgent,
-				createdAt: Date.now(),
-			});
-		} else {
-			await context.db.insert("pushSubscriptions", {
-				personId: context.viewer._id,
-				...args,
-				createdAt: Date.now(),
-			});
-		}
-		await trimToCap(context, context.viewer._id);
-		return null;
-	},
-});
+export const subscribe = can("view")
+	.the("Notifications")
+	.mutation({
+		args: {
+			endpoint: v.string(),
+			p256dh: v.string(),
+			auth: v.string(),
+			userAgent: v.string(),
+		},
+		handler: async (context, args): Promise<null> => {
+			unwrap(checkSubscription(args));
+			const existing = await byEndpoint(context, args.endpoint);
+			if (existing) {
+				await context.db.patch(existing._id, {
+					personId: context.viewer._id,
+					p256dh: args.p256dh,
+					auth: args.auth,
+					userAgent: args.userAgent,
+					createdAt: Date.now(),
+				});
+			} else {
+				await context.db.insert("pushSubscriptions", {
+					personId: context.viewer._id,
+					...args,
+					createdAt: Date.now(),
+				});
+			}
+			await trimToCap(context, context.viewer._id);
+			return null;
+		},
+	});
 
 /** Forget this device (turning push off, or signing out). Only the caller's own
  *  row: an endpoint is a capability URL, but ownership still gates deletion. */
-export const unsubscribe = mutation({
+export const unsubscribe = gatedInHandler.mutation({
 	args: { endpoint: v.string() },
 	handler: async (context, { endpoint }): Promise<void> => {
 		const person = await personForCurrentUser(context);

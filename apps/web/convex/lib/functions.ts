@@ -1,5 +1,8 @@
 /* eslint-disable no-restricted-imports -- the one module that builds functions from the raw generated builders; every other module imports the trigger-wrapped ones from here */
+import { makeFunctionReference } from "convex/server";
+import { v } from "convex/values";
 import {
+	customAction,
 	customCtx,
 	customMutation,
 	customQuery,
@@ -15,21 +18,18 @@ import {
 	internalQuery,
 	mutation as rawMutation,
 	query,
+	type ActionCtx,
 	type MutationCtx,
 	type QueryCtx,
 } from "../_generated/server";
 
 import { requireRole } from "./authGuard.ts";
 import { registerCascadeTriggers } from "./cascadeTriggers.ts";
+import type { AuthError } from "./errors/auth.ts";
 import type { Tier } from "./lifecycleTypes.ts";
 import { registerLinkTriggers } from "./linkTriggers.ts";
-import { unwrap } from "./result.ts";
-import {
-	ACCESS_TIERS,
-	BOARD_LEVEL,
-	COMMUNITY_TIERS,
-	CORE_AND_BOARD,
-} from "./roles.ts";
+import { tiersFor, type Action, type SubjectOf } from "./permissions.ts";
+import { refuse, unwrap } from "./result.ts";
 
 /** Runs on every write made through the builders below. Register a table's
  *  triggers in its own lib module and call it from here, so every builder
@@ -38,15 +38,61 @@ export const triggers = new Triggers<DataModel>();
 registerLinkTriggers(triggers);
 registerCascadeTriggers(triggers);
 
-export const mutation = customMutation(rawMutation, customCtx(triggers.wrapDB));
+const mutation = customMutation(rawMutation, customCtx(triggers.wrapDB));
+// eslint-disable-next-line thin-view/gated-endpoints -- this module defines the builders; internalMutation is the trigger-wrapped one the allowed list names
 export const internalMutation = customMutation(
 	rawInternalMutation,
 	customCtx(triggers.wrapDB)
 );
-export { action, httpAction, internalAction, internalQuery, query };
+export { httpAction, internalAction, internalQuery };
 
-/** A query and a mutation open to these tiers only. The handler finds the
- *  caller's person row on `context.viewer`. */
+/**
+ * The builders for a function the permission table gates:
+ * `can("manage").the("Guests").mutation({...})`. The tiers come from
+ * `PERMISSIONS`, which also builds the app's ability.
+ */
+export function can<A extends Action>(action: A) {
+	return {
+		the: (subject: SubjectOf<A> & string) =>
+			forTiers(tiersFor(action, subject)),
+	};
+}
+
+/**
+ * The builders for a function whose check is more than a tier set: door
+ * presence, the caller's own row or onboarding. Its handler must call
+ * `requireRole`, `personForCurrentUser` or a helper or internal query that
+ * does; `security.invariants.test.ts` fails a handler that reaches none.
+ */
+export const gatedInHandler = { query, mutation, action };
+
+/**
+ * The builders for a function public by design: sign-in, public forms,
+ * emailed confirm links, the public event page. Each one is listed with its
+ * reason in `PUBLIC_ON_PURPOSE` (`security.invariants.test.ts`), which also
+ * fails a `publicEndpoint` function that is not listed there.
+ */
+export const publicEndpoint = { query, mutation, action };
+
+/** For an action's gate (an action has no database): the refusal
+ *  `requireRole` gives the caller for these tiers, or null. */
+export const callerRefusal = internalQuery({
+	args: { tiers: v.array(v.string()) },
+	handler: async (context, { tiers }): Promise<AuthError | null> => {
+		const person = await requireRole(context, tiers as Tier[]);
+		return person.isErr() ? person.error : null;
+	},
+});
+
+const CALLER_REFUSAL = makeFunctionReference<
+	"query",
+	{ tiers: string[] },
+	AuthError | null
+>("lib/functions:callerRefusal");
+
+/** A query, a mutation and an action open to these tiers only. A query or
+ *  mutation handler finds the caller's person row on `context.viewer`; an
+ *  action has none. */
 function forTiers(tiers: readonly Tier[]) {
 	async function viewer(context: QueryCtx) {
 		return { viewer: unwrap(await requireRole(context, tiers)) };
@@ -60,10 +106,15 @@ function forTiers(tiers: readonly Tier[]) {
 				...(await viewer(context)),
 			}))
 		),
+		action: customAction(
+			action,
+			customCtx(async (context: ActionCtx) => {
+				const refusal = await context.runQuery(CALLER_REFUSAL, {
+					tiers: [...tiers],
+				});
+				if (refusal !== null) refuse(refusal);
+				return {};
+			})
+		),
 	};
 }
-
-export const forBoard = forTiers(BOARD_LEVEL);
-export const forCoreAndBoard = forTiers(CORE_AND_BOARD);
-export const forCommunity = forTiers(COMMUNITY_TIERS);
-export const forSignedIn = forTiers(ACCESS_TIERS);

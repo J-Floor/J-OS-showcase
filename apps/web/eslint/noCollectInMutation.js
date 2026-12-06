@@ -2,10 +2,17 @@
 // transaction has read limits. A .collect() over a table that keeps growing
 // works until the day it crosses them, then aborts the whole mutation every
 // time. Syntactic only: it reports .collect() anywhere inside the handler of
-// mutation(...), internalMutation(...) or a role builder's forBoard.mutation(...),
-// callbacks included. A read that is
+// mutation(...), internalMutation(...), or a permission builder's
+// can(...).the(...).mutation(...), gatedInHandler.mutation(...) or
+// publicEndpoint.mutation(...), callbacks included. A read that is
 // bounded by construction takes an inline disable with the reason. Tested by
 // noCollectInMutation.test.js.
+
+import {
+	CHAIN_METHODS,
+	KIND_BUILDERS,
+	PERMISSION_BUILDER,
+} from "./functionBuilders.js";
 
 const MUTATION_BUILDERS = ["mutation", "internalMutation"];
 const OTHER_BUILDERS = [
@@ -24,24 +31,37 @@ function isFunctionNode(node) {
 	);
 }
 
-const ROLE_BUILDERS = /^for[A-Z]\w*$/;
+/** True for `can(...).the(...)`, the chain head of the permission builder. */
+function isCanChain(node) {
+	return (
+		node.type === "CallExpression" &&
+		node.callee.type === "MemberExpression" &&
+		node.callee.property.type === "Identifier" &&
+		node.callee.property.name === "the" &&
+		node.callee.object.type === "CallExpression" &&
+		node.callee.object.callee.type === "Identifier" &&
+		node.callee.object.callee.name === PERMISSION_BUILDER
+	);
+}
 
-/** `forBoard.mutation(...)` counts as `mutation(...)`, and `forBoard.query(...)`
- *  as `query(...)`: the role builders from lib/functions.ts. */
-function roleBuilderName(callee) {
-	return callee.object.type === "Identifier" &&
-		ROLE_BUILDERS.test(callee.object.name) &&
-		callee.property.type === "Identifier" &&
-		["mutation", "query"].includes(callee.property.name)
-		? callee.property.name
-		: null;
+/** `can(...).the(...).mutation`, `gatedInHandler.mutation` and
+ *  `publicEndpoint.mutation` count as `mutation(...)`; the same for `query`
+ *  and `action`. */
+function chainBuilderName(callee) {
+	if (callee.property.type !== "Identifier") return null;
+	const method = callee.property.name;
+	if (!CHAIN_METHODS.includes(method)) return null;
+	const { object } = callee;
+	const isKind =
+		object.type === "Identifier" && KIND_BUILDERS.includes(object.name);
+	return isKind || isCanChain(object) ? method : null;
 }
 
 function calleeName(call) {
 	if (call?.type !== "CallExpression") return null;
 	if (call.callee.type === "Identifier") return call.callee.name;
 	return call.callee.type === "MemberExpression"
-		? roleBuilderName(call.callee)
+		? chainBuilderName(call.callee)
 		: null;
 }
 

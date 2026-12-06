@@ -34,7 +34,6 @@ function timeline(
 		<ProjectTimeline
 			ref={onReady}
 			projects={projects}
-			people={[]}
 			tasks={undefined}
 			mode="week"
 			onSelect={() => {}}
@@ -138,4 +137,17 @@ test("bars and the new-range row handle their own drags, so a tab swipe never st
 	expect(
 		container.querySelector('[data-part="timeline-new-row"]')
 	).toHaveAttribute(OWN_GESTURES_ATTR);
+});
+
+test("each label card shows the leader the project carries", () => {
+	const now = Date.now();
+	const project = {
+		_id: "p1",
+		name: "Roof",
+		leaderName: "Grace Hopper",
+		startDate: now - DAY_MS,
+		endDate: now + DAY_MS,
+	};
+	timeline([project as never]);
+	expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
 });

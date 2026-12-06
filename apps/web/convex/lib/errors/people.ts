@@ -15,7 +15,10 @@ export type PeopleError =
 	| { type: "NotOnboarding" }
 	| { type: "DocumentStepNeedsSignature" }
 	| { type: "InvalidApplication" }
-	| { type: "ApplicationBlocked" };
+	| { type: "ApplicationBlocked" }
+	| { type: "HostNotEligible" }
+	| { type: "NotAGuest" }
+	| { type: "ExpiryInPast" };
 
 export const peopleMessages: Record<PeopleError["type"], string> = {
 	ReadBudgetExceeded: "There is too much data to process in one go.",
@@ -35,4 +38,7 @@ export const peopleMessages: Record<PeopleError["type"], string> = {
 		"The document step is completed by signing the agreement.",
 	InvalidApplication: "That application is not valid.",
 	ApplicationBlocked: "You cannot apply right now.",
+	HostNotEligible: "The host must be a board member or admin with access.",
+	NotAGuest: "Only a guest has a host.",
+	ExpiryInPast: "The end date must be in the future.",
 };

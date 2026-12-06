@@ -4,8 +4,10 @@ import { okAsync } from "neverthrow";
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { Stage } from "../../../convex/lib/lifecycleTypes.ts";
 import type { PersonRow } from "../../../convex/people.ts";
 import { keyedIn } from "../../../test-stubs/morphKeys.tsx";
+import { withRowDecisions } from "../../../test-stubs/personRow.ts";
 import { OPEN_DIALOG_CONTENT } from "../../shared/dialogSelectors.ts";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
 
@@ -33,9 +35,9 @@ vi.mock("convex-solidjs", () => ({
 function person(
 	id: string,
 	tier: "prospect" | "member" | "guest",
-	stage: string
+	stage: Stage
 ): PersonRow {
-	return {
+	return withRowDecisions({
 		_id: id,
 		_creationTime: 0,
 		firstName: id,
@@ -58,7 +60,7 @@ function person(
 			boardTasks: [],
 			sinceDays: 0,
 		},
-	} as unknown as PersonRow;
+	}) as unknown as PersonRow;
 }
 
 const applicant = person("applicant", "prospect", "verified");
@@ -121,7 +123,6 @@ vi.mock("./actions/triage.ts", () => ({
 	useTriage: () => ({
 		deny: vi.fn(() => okAsync(undefined)),
 		makeMember,
-		approveAsGuest: vi.fn(() => okAsync(undefined)),
 		undeny: vi.fn(() => okAsync(undefined)),
 		kickOut,
 		upgradeToMember: vi.fn(() => okAsync(undefined)),

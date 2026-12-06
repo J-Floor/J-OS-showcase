@@ -9,16 +9,11 @@ import { ICONS } from "../../../shared/icons.ts";
 import { useOpenAgreement } from "../openAgreement.ts";
 
 import { agreementAction } from "./agreementAction.ts";
+import { decidedBy } from "./decidedBy.ts";
 import { useKickOutAction } from "./kickOutAction.ts";
 import { settleRosterAction } from "./RosterActionError.tsx";
 import { useTriage } from "./triage.ts";
 import { useTriageBatch } from "./triageBatch.ts";
-
-// A guest whose access already ended (expired, or already former) can't be
-// kicked out a second time.
-function expired(person: PersonRow): boolean {
-	return person.stage === "expired" || person.tier === "former";
-}
 
 /**
  * What the board can do to a guest. `M` matches Applications' "make member":
@@ -50,10 +45,7 @@ export function useGuestActions(): {
 			);
 	}
 
-	const kickOut = useKickOutAction("guest", {
-		can: (person) => !expired(person),
-		disabledReason: "Guest access has already ended",
-	});
+	const kickOut = useKickOutAction("guest");
 
 	// Built once: the key and the footer button must hold the same objects,
 	// or the run guard (`runAction`) cannot tell they are one action.
@@ -64,14 +56,19 @@ export function useGuestActions(): {
 			icon: ICONS.upgradeToMember,
 			hotkey: "M",
 			celebrate: true,
-			can: () => true,
+			...decidedBy("upgradeToMember"),
 			run: (person) => upgrade(person),
 			runBatch: (people) =>
-				batch(people, triage.upgradeToMember, {
-					title: "Upgrade to member?",
-					message: `Promote ${String(people.length)} guest(s) to full members? They'll each be emailed an invite.`,
-					confirmLabel: "Upgrade",
-				}),
+				batch(
+					people,
+					(ids) =>
+						triage.moveMany(ids, { type: "PROMOTE_TO_MEMBER" }),
+					{
+						title: "Upgrade to member?",
+						message: `Promote ${String(people.length)} guest(s) to full members? They'll each be emailed an invite.`,
+						confirmLabel: "Upgrade",
+					}
+				),
 		},
 		kickOut,
 		agreementAction(agreement),

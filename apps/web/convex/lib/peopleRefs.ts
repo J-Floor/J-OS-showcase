@@ -236,3 +236,26 @@ export function pathsNaming(value: unknown, id: string, at = ""): string[] {
 				pathsNaming(child, id, at ? `${at}.${key}` : key)
 			);
 }
+
+/**
+ * The person `id` names, when `isEligible` accepts them at `now`; `error` when
+ * the person is gone or not eligible. One check for every write that names a
+ * person in a role (host, assignee, leader, perk contact). The caller passes
+ * the `now` its write already uses, so one handler judges every check at one
+ * instant.
+ */
+export async function checkPersonReference<E>(
+	context: QueryCtx,
+	id: Id<"people">,
+	{
+		now,
+		isEligible,
+	}: {
+		now: number;
+		isEligible: (person: Doc<"people">, now: number) => boolean;
+	},
+	error: E
+): Promise<Result<Doc<"people">, E>> {
+	const person = await context.db.get(id);
+	return person !== null && isEligible(person, now) ? ok(person) : err(error);
+}

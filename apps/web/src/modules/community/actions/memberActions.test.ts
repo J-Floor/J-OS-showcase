@@ -8,7 +8,9 @@ import { okAsync } from "neverthrow";
 import { createRoot } from "solid-js";
 import { expect, test, vi } from "vitest";
 
+import type { Stage, Tier } from "../../../../convex/lib/lifecycleTypes.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 import {
 	claimKeys,
 	eligible,
@@ -61,15 +63,17 @@ function withRoot<T>(function_: () => T): T {
 	return result as T;
 }
 
-const { kickOutMock, upgradeToMemberMock } = vi.hoisted(() => ({
+const { kickOutMock, upgradeToMemberMock, moveManyMock } = vi.hoisted(() => ({
 	kickOutMock: vi.fn(() => okAsync(undefined)),
 	upgradeToMemberMock: vi.fn(() => okAsync(undefined)),
+	moveManyMock: vi.fn(() => okAsync(undefined)),
 }));
 
 vi.mock("./triage.ts", () => ({
 	useTriage: () => ({
 		kickOut: kickOutMock,
 		upgradeToMember: upgradeToMemberMock,
+		moveMany: moveManyMock,
 	}),
 }));
 
@@ -89,29 +93,29 @@ vi.mock("../openAgreement.ts", () => ({
 
 function member(fields: {
 	_id: string;
-	tier: string;
-	stage?: string;
+	tier: Tier;
+	stage?: Stage;
 	hasAgreement?: boolean;
 }): PersonRow {
 	return {
+		...withRowDecisions({
+			tier: fields.tier,
+			stage: fields.stage ?? "active",
+		}),
 		_id: fields._id,
-		tier: fields.tier,
-		stage: fields.stage ?? "active",
 		hasAgreement: fields.hasAgreement ?? false,
 		firstName: "Ada",
 		lastName: "Lovelace",
 	} as unknown as PersonRow;
 }
 
-function guest(fields: {
-	_id: string;
-	tier: string;
-	stage?: string;
-}): PersonRow {
+function guest(fields: { _id: string; tier: Tier; stage?: Stage }): PersonRow {
 	return {
+		...withRowDecisions({
+			tier: fields.tier,
+			stage: fields.stage ?? "active",
+		}),
 		_id: fields._id,
-		tier: fields.tier,
-		stage: fields.stage ?? "active",
 		firstName: "Grace",
 		lastName: "Hopper",
 	} as unknown as PersonRow;
@@ -121,7 +125,6 @@ test("useMemberActions offers R/change role, K/kick out, A/view agreement, with 
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	expect(() => {
@@ -139,15 +142,10 @@ test("useMemberActions offers R/change role, K/kick out, A/view agreement, with 
 	]);
 });
 
-test("kick out is only available while the person's group isn't kicked_out — the rule liveRows() used to own", () => {
-	const groups = new Map([
-		["live", "member"],
-		["gone", "kicked_out"],
-	]);
+test("kick out follows the backend's decision on the row", () => {
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: (person) => groups.get(person._id) ?? "member",
 		}).actions()
 	);
 	const kick = actions.find((action) => action.id === "kick")!;
@@ -164,7 +162,6 @@ test("view agreement is available only when there IS a signed agreement", () => 
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	const agreement = actions.find((action) => action.id === "agreement")!;
@@ -180,7 +177,6 @@ test("view agreement uses the shared agreement icon", () => {
 	const members = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	expect(members.find((action) => action.id === "agreement")!.icon).toBe(
@@ -201,7 +197,6 @@ test("view agreement disables while a fetch for it is already in flight, even wi
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	const agreement = actions.find((action) => action.id === "agreement")!;
@@ -216,7 +211,6 @@ test("view agreement's run opens the agreement via useOpenAgreement, not a per-r
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	const agreement = actions.find((action) => action.id === "agreement")!;
@@ -232,7 +226,6 @@ test("change role's run defers to the caller (opens the dialog) rather than muta
 			onChangeRole: (person) => {
 				opened = person;
 			},
-			group: () => "member",
 		}).actions()
 	);
 	const role = actions.find((action) => action.id === "role")!;
@@ -246,7 +239,6 @@ test("kick out's run confirms, then calls triage.kickOut with the person's id", 
 	const actions = withRoot(() =>
 		useMemberActions({
 			onChangeRole: () => {},
-			group: () => "member",
 		}).actions()
 	);
 	const kick = actions.find((action) => action.id === "kick")!;
@@ -275,14 +267,14 @@ test("useGuestActions offers M/upgrade, K/kick out and A/view agreement, with no
 	]);
 });
 
-test("guest kick out is unavailable once access has ended (expired stage or former tier)", () => {
+test("guest kick out follows the machine: allowed for an expired guest, refused for a former guest", () => {
 	const actions = withRoot(() => useGuestActions().actions());
 	const kick = actions.find((action) => action.id === "kick")!;
 	expect(kick.can(guest({ _id: "a", tier: "guest", stage: "active" }))).toBe(
 		true
 	);
 	expect(kick.can(guest({ _id: "b", tier: "guest", stage: "expired" }))).toBe(
-		false
+		true
 	);
 	expect(kick.can(guest({ _id: "c", tier: "former", stage: "active" }))).toBe(
 		false
@@ -303,4 +295,38 @@ test("guest upgrade's run confirms, then calls triage.upgradeToMember", async ()
 	const memberAction = actions.find((action) => action.id === "member")!;
 	await memberAction.run(guest({ _id: "g1", tier: "guest" }));
 	expect(upgradeToMemberMock).toHaveBeenCalledWith("g1");
+});
+
+test("kick out's batch run sends every checked row in one move", async () => {
+	moveManyMock.mockClear();
+	kickOutMock.mockClear();
+	const actions = withRoot(() =>
+		useMemberActions({
+			onChangeRole: () => {},
+		}).actions()
+	);
+	const kick = actions.find((action) => action.id === "kick")!;
+	await kick.runBatch!([
+		member({ _id: "id1", tier: "member" }),
+		member({ _id: "id2", tier: "member" }),
+	]);
+	expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["id1", "id2"], {
+		type: "KICK_OUT",
+	});
+	expect(kickOutMock).not.toHaveBeenCalled();
+});
+
+test("guest upgrade's batch run sends every checked row in one move", async () => {
+	moveManyMock.mockClear();
+	upgradeToMemberMock.mockClear();
+	const actions = withRoot(() => useGuestActions().actions());
+	const memberAction = actions.find((action) => action.id === "member")!;
+	await memberAction.runBatch!([
+		guest({ _id: "id1", tier: "guest" }),
+		guest({ _id: "id2", tier: "guest" }),
+	]);
+	expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["id1", "id2"], {
+		type: "PROMOTE_TO_MEMBER",
+	});
+	expect(upgradeToMemberMock).not.toHaveBeenCalled();
 });

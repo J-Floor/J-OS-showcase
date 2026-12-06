@@ -17,12 +17,12 @@ import { RoleChooser } from "./RoleChooser.tsx";
 
 afterEach(cleanup);
 
-const { grantCoreMock } = vi.hoisted(() => ({
-	grantCoreMock: vi.fn(() => okAsync(undefined)),
+const { moveManyMock } = vi.hoisted(() => ({
+	moveManyMock: vi.fn(() => okAsync(undefined)),
 }));
 
 vi.mock("./triage.ts", () => ({
-	useTriage: () => ({ grantCore: grantCoreMock }),
+	useTriage: () => ({ moveMany: moveManyMock }),
 }));
 
 function chooseCore() {
@@ -100,7 +100,7 @@ test("the dialog's Change role commits through RoleChooser.Commit", async () => 
 });
 
 test("the sheet's RoleSection commits through RoleChooser.Commit", async () => {
-	grantCoreMock.mockClear();
+	moveManyMock.mockClear();
 	render(() => (
 		<RoleSection
 			person={
@@ -115,6 +115,8 @@ test("the sheet's RoleSection commits through RoleChooser.Commit", async () => {
 	chooseCore();
 	await clickCommit();
 	await waitFor(() => {
-		expect(grantCoreMock).toHaveBeenCalledWith("p1");
+		expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["p1"], {
+			type: "GRANT_CORE",
+		});
 	});
 });

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@solidjs/testing-library";
+import { okAsync } from "neverthrow";
 import { afterEach, expect, test, vi } from "vitest";
 
 // applicationDecisions and GuestExpiryProvider both resolve mutations through
@@ -7,7 +8,8 @@ import { afterEach, expect, test, vi } from "vitest";
 // ConvexProvider — same pattern ApplicationsTab.test.tsx uses.
 vi.mock("./triage.ts", () => ({
 	useTriage: () => ({
-		approveAsGuest: vi.fn(),
+		moveMany: vi.fn(() => okAsync(undefined)),
+		decideMany: vi.fn(() => okAsync(undefined)),
 		deny: vi.fn(),
 		makeMember: vi.fn(),
 		undeny: vi.fn(),

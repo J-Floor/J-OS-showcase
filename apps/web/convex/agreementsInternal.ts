@@ -6,13 +6,10 @@ import { getManyFrom } from "convex-helpers/server/relationships";
 
 import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { agreementVariantFor, entitled } from "./lib/derive.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
-import { unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import { insertSignature } from "./lib/signatures.ts";
 import { markStepComplete } from "./onboarding.ts";
 
@@ -78,11 +75,11 @@ export const signingContext = internalQuery({
 // ---------------------------------------------------------------------------
 // Internal query — fetches the signature record needed for integrity
 // verification. Returns null if no signed record exists or it has no fileId.
+// It has no gate of its own: its one caller, verifyAgreement, is board-gated.
 // ---------------------------------------------------------------------------
 export const signatureForVerification = internalQuery({
 	args: { personId: v.id("people") },
 	handler: async (context, { personId }) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
 		const sig = await context.db
 			.query("signatures")
 			.withIndex("by_person", (range) => range.eq("personId", personId))

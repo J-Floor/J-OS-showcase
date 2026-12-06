@@ -9,7 +9,8 @@ import { ok, ResultAsync, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, type ActionCtx, internalAction } from "./_generated/server";
+import { type ActionCtx, internalAction } from "./_generated/server";
+import { can } from "./lib/functions.ts";
 import { refuse, rethrow } from "./lib/result.ts";
 import { isPackSizeOk } from "./lib/tv/configStore.ts";
 import { serializeConfig } from "./lib/tv/configXml.ts";
@@ -140,52 +141,60 @@ export const buildPack = internalAction({
  * `readPackZip`). The upload is always deleted; on any refusal every file
  * stored for it is deleted too, so nothing is orphaned.
  */
-export const importPack = action({
-	args: { storageId: v.id("_storage") },
-	handler: async (context, args): Promise<ImportOutcome> => {
-		await context.runQuery(internal.tvPackInternal.requireBoard, {});
-		// Before any download or delete: the caller picks the id, so it may
-		// name a blob that is not theirs to read or drop. A refused blob is
-		// left alone.
-		const upload = await context.runQuery(
-			internal.tvPackInternal.inspectUpload,
-			{ storageId: args.storageId }
-		);
-		if (upload === null) return { ok: false, problems: [TV_UPLOAD_GONE] };
-		if (!upload.isImportable)
-			return { ok: false, problems: ["That upload is not a pack zip."] };
-		const imported = await ResultAsync.fromThrowable(
-			async (): Promise<Result<ImportOutcome, unknown>> => {
-				// The size is known from metadata: an oversize blob is never downloaded.
-				if (upload.size > TV_PACK_LIMITS.packMaxBytes)
-					return ok({
-						ok: false,
-						problems: [
-							`The pack is larger than ${String(TV_PACK_MAX_MB)} MB.`,
-						],
-					});
-				const blob = await context.storage.get(args.storageId);
-				return await importBlob(context, blob);
-			},
-			(error) => error
-		)();
-		// Atomic recheck: the blob may have become a holder's file since inspectUpload.
-		await context
-			.runMutation(internal.tvPackInternal.dropUpload, {
-				storageId: args.storageId,
-			})
-			.catch(() => {});
-		const outcome = imported.andThen((inner) => inner);
-		if (outcome.isErr()) {
-			// A refusal from the mutation (a role check) reaches the client as it is.
-			if (outcome.error instanceof ConvexError) rethrow(outcome.error);
-			// eslint-disable-next-line no-console -- the operator reads why an import failed in the Convex logs
-			console.error(`tvPack: import failed: ${String(outcome.error)}`);
-			refuse({ type: "TvImportFailed" });
-		}
-		return outcome.value;
-	},
-});
+export const importPack = can("manage")
+	.the("Space")
+	.action({
+		args: { storageId: v.id("_storage") },
+		handler: async (context, args): Promise<ImportOutcome> => {
+			// Before any download or delete: the caller picks the id, so it may
+			// name a blob that is not theirs to read or drop. A refused blob is
+			// left alone.
+			const upload = await context.runQuery(
+				internal.tvPackInternal.inspectUpload,
+				{ storageId: args.storageId }
+			);
+			if (upload === null)
+				return { ok: false, problems: [TV_UPLOAD_GONE] };
+			if (!upload.isImportable)
+				return {
+					ok: false,
+					problems: ["That upload is not a pack zip."],
+				};
+			const imported = await ResultAsync.fromThrowable(
+				async (): Promise<Result<ImportOutcome, unknown>> => {
+					// The size is known from metadata: an oversize blob is never downloaded.
+					if (upload.size > TV_PACK_LIMITS.packMaxBytes)
+						return ok({
+							ok: false,
+							problems: [
+								`The pack is larger than ${String(TV_PACK_MAX_MB)} MB.`,
+							],
+						});
+					const blob = await context.storage.get(args.storageId);
+					return await importBlob(context, blob);
+				},
+				(error) => error
+			)();
+			// Atomic recheck: the blob may have become a holder's file since inspectUpload.
+			await context
+				.runMutation(internal.tvPackInternal.dropUpload, {
+					storageId: args.storageId,
+				})
+				.catch(() => {});
+			const outcome = imported.andThen((inner) => inner);
+			if (outcome.isErr()) {
+				// A refusal from the mutation (a role check) reaches the client as it is.
+				if (outcome.error instanceof ConvexError)
+					rethrow(outcome.error);
+				// eslint-disable-next-line no-console -- the operator reads why an import failed in the Convex logs
+				console.error(
+					`tvPack: import failed: ${String(outcome.error)}`
+				);
+				refuse({ type: "TvImportFailed" });
+			}
+			return outcome.value;
+		},
+	});
 
 /** `Err` carries what a storage or mutation call threw, after the stored files are cleaned up. */
 async function importBlob(

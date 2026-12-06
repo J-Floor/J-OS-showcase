@@ -26,13 +26,23 @@ ruleTester.run("no-collect-in-mutation", noCollectInMutation, {
 		// The nearest builder decides: a query built inside a mutation is a query.
 		`mutation({ handler: async () => { const list = query({ handler: async (ctx) => ctx.db.query("perks").collect() }); return list; } });`,
 		`httpAction(async (ctx) => ctx.db.query("perks").collect());`,
-		`forBoard.query({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+		`can("view").the("Tasks").query({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+		`gatedInHandler.query({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+		`publicEndpoint.action({ handler: async (c) => { await c.db.query("t").collect(); } });`,
 		// An ordinary object's handler outside any builder is not a mutation.
 		`const job = { handler: async (ctx) => ctx.db.query("perks").collect() };`,
 	],
 	invalid: [
 		{
-			code: `forBoard.mutation({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+			code: `can("manage").the("Tasks").mutation({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+			errors: [{ messageId: "unbounded" }],
+		},
+		{
+			code: `gatedInHandler.mutation({ handler: async (c) => { await c.db.query("t").collect(); } });`,
+			errors: [{ messageId: "unbounded" }],
+		},
+		{
+			code: `publicEndpoint.mutation({ handler: async (c) => { await c.db.query("t").collect(); } });`,
 			errors: [{ messageId: "unbounded" }],
 		},
 		{

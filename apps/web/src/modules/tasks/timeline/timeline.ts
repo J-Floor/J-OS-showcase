@@ -35,10 +35,12 @@ export const DEFAULT_PAD: Record<ViewMode, number> = {
 	month: 3,
 };
 
-/** One project's bar: its name and leader (for the label card) plus where it
- *  sits on the timeline. */
-export type TimelineBar = Pick<Project, "name" | "leaderId"> & {
+/** One project's bar: its name (for the label card) plus where it sits on the
+ *  timeline. */
+export type TimelineBar = Pick<Project, "name"> & {
 	id: Project["_id"];
+	/** The project's leader, for the label card. */
+	leaderName?: string;
 	/** Days from the timeline's left edge to the bar's start. */
 	offset: number;
 	/** Bar length in days, inclusive of both endpoints. */
@@ -277,11 +279,11 @@ export function buildTimeline(
 	const bars: TimelineBar[] = dated.map((project) => ({
 		id: project._id,
 		name: project.name,
+		leaderName: project.leaderName,
 		offset: diffDays(range.start, project.startDate),
 		span: diffDays(project.startDate, project.endDate) + 1,
 		startMs: project.startDate,
 		endMs: project.endDate,
-		leaderId: project.leaderId,
 	}));
 
 	const todayDay = startOfDay(today);

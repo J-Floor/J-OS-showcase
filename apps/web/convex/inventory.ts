@@ -6,7 +6,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { parseAssetTag } from "./lib/assetTag.ts";
 import type { InventoryError } from "./lib/errors/inventory.ts";
-import { forBoard } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { clearableText } from "./lib/validate.ts";
 
@@ -120,262 +120,294 @@ async function enrichItem(
 	};
 }
 
-export const listCategories = forBoard.query({
-	args: {},
-	handler: async (context): Promise<Doc<"itemCategories">[]> => {
-		const rows = await context.db.query("itemCategories").collect();
-		return rows.sort(byName);
-	},
-});
+export const listCategories = can("view")
+	.the("Inventory")
+	.query({
+		args: {},
+		handler: async (context): Promise<Doc<"itemCategories">[]> => {
+			const rows = await context.db.query("itemCategories").collect();
+			return rows.sort(byName);
+		},
+	});
 
-export const createCategory = forBoard.mutation({
-	args: {
-		name: v.string(),
-		description: v.optional(v.string()),
-	},
-	handler: async (context, args): Promise<Id<"itemCategories">> => {
-		const name = unwrap(requireName(args.name));
-		unwrap(await assertCategoryNameFree(context, name));
-		return context.db.insert("itemCategories", {
-			name,
-			description: optionalText(args.description),
-		});
-	},
-});
-
-export const updateCategory = forBoard.mutation({
-	args: {
-		id: v.id("itemCategories"),
-		name: v.optional(v.string()),
-		description: clearableText,
-	},
-	handler: async (context, args): Promise<null> => {
-		await requireRow(context, "itemCategories", args.id);
-		const patch: {
-			name?: string;
-			description?: string;
-		} = {};
-		if (args.name !== undefined) {
+export const createCategory = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			name: v.string(),
+			description: v.optional(v.string()),
+		},
+		handler: async (context, args): Promise<Id<"itemCategories">> => {
 			const name = unwrap(requireName(args.name));
-			unwrap(await assertCategoryNameFree(context, name, args.id));
-			patch.name = name;
-		}
-		if (args.description !== undefined)
-			patch.description = optionalText(args.description);
-		await context.db.patch(args.id, patch);
-		return null;
-	},
-});
+			unwrap(await assertCategoryNameFree(context, name));
+			return context.db.insert("itemCategories", {
+				name,
+				description: optionalText(args.description),
+			});
+		},
+	});
 
-export const removeCategory = forBoard.mutation({
-	args: { id: v.id("itemCategories") },
-	handler: async (context, { id }): Promise<null> => {
-		await requireRow(context, "itemCategories", id);
-		const types = await context.db
-			.query("itemTypes")
-			.withIndex("by_category", (range) => range.eq("categoryId", id))
-			.take(DELETE_GUARD_PROBE);
-		if (types.length > 0) refuse({ type: "CategoryNotEmpty" });
-		await context.db.delete(id);
-		return null;
-	},
-});
+export const updateCategory = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			id: v.id("itemCategories"),
+			name: v.optional(v.string()),
+			description: clearableText,
+		},
+		handler: async (context, args): Promise<null> => {
+			await requireRow(context, "itemCategories", args.id);
+			const patch: {
+				name?: string;
+				description?: string;
+			} = {};
+			if (args.name !== undefined) {
+				const name = unwrap(requireName(args.name));
+				unwrap(await assertCategoryNameFree(context, name, args.id));
+				patch.name = name;
+			}
+			if (args.description !== undefined)
+				patch.description = optionalText(args.description);
+			await context.db.patch(args.id, patch);
+			return null;
+		},
+	});
 
-export const listItemTypes = forBoard.query({
-	args: {},
-	handler: async (context): Promise<ItemTypeRow[]> => {
-		const rows = await context.db.query("itemTypes").collect();
-		const out: ItemTypeRow[] = [];
-		for (const row of rows) {
-			const category = await context.db.get(row.categoryId);
-			if (!category) continue;
-			out.push({ ...row, categoryName: category.name });
-		}
-		return out.sort(byName);
-	},
-});
+export const removeCategory = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: { id: v.id("itemCategories") },
+		handler: async (context, { id }): Promise<null> => {
+			await requireRow(context, "itemCategories", id);
+			const types = await context.db
+				.query("itemTypes")
+				.withIndex("by_category", (range) => range.eq("categoryId", id))
+				.take(DELETE_GUARD_PROBE);
+			if (types.length > 0) refuse({ type: "CategoryNotEmpty" });
+			await context.db.delete(id);
+			return null;
+		},
+	});
 
-export const listItemTypesByCategory = forBoard.query({
-	args: { categoryId: v.id("itemCategories") },
-	handler: async (
-		context,
-		{ categoryId }
-	): Promise<Pick<Doc<"itemTypes">, "_id" | "name">[]> => {
-		const rows = await context.db
-			.query("itemTypes")
-			.withIndex("by_category", (range) =>
-				range.eq("categoryId", categoryId)
-			)
-			.take(SHEET_LIST_CAP);
-		return rows
-			.map((row) => ({ _id: row._id, name: row.name }))
-			.sort(byName);
-	},
-});
+export const listItemTypes = can("view")
+	.the("Inventory")
+	.query({
+		args: {},
+		handler: async (context): Promise<ItemTypeRow[]> => {
+			const rows = await context.db.query("itemTypes").collect();
+			const out: ItemTypeRow[] = [];
+			for (const row of rows) {
+				const category = await context.db.get(row.categoryId);
+				if (!category) continue;
+				out.push({ ...row, categoryName: category.name });
+			}
+			return out.sort(byName);
+		},
+	});
 
-export const createItemType = forBoard.mutation({
-	args: {
-		name: v.string(),
-		categoryId: v.id("itemCategories"),
-		description: v.optional(v.string()),
-	},
-	handler: async (context, args): Promise<Id<"itemTypes">> => {
-		await requireRow(context, "itemCategories", args.categoryId);
-		const name = unwrap(requireName(args.name));
-		unwrap(await assertTypeNameFree(context, args.categoryId, name));
-		return context.db.insert("itemTypes", {
-			name,
-			categoryId: args.categoryId,
-			description: optionalText(args.description),
-		});
-	},
-});
+export const listItemTypesByCategory = can("view")
+	.the("Inventory")
+	.query({
+		args: { categoryId: v.id("itemCategories") },
+		handler: async (
+			context,
+			{ categoryId }
+		): Promise<Pick<Doc<"itemTypes">, "_id" | "name">[]> => {
+			const rows = await context.db
+				.query("itemTypes")
+				.withIndex("by_category", (range) =>
+					range.eq("categoryId", categoryId)
+				)
+				.take(SHEET_LIST_CAP);
+			return rows
+				.map((row) => ({ _id: row._id, name: row.name }))
+				.sort(byName);
+		},
+	});
 
-export const updateItemType = forBoard.mutation({
-	args: {
-		id: v.id("itemTypes"),
-		name: v.optional(v.string()),
-		categoryId: v.optional(v.id("itemCategories")),
-		description: clearableText,
-	},
-	handler: async (context, args): Promise<null> => {
-		const existing = await requireRow(context, "itemTypes", args.id);
-		const categoryId = args.categoryId ?? existing.categoryId;
-		if (args.categoryId !== undefined)
+export const createItemType = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			name: v.string(),
+			categoryId: v.id("itemCategories"),
+			description: v.optional(v.string()),
+		},
+		handler: async (context, args): Promise<Id<"itemTypes">> => {
 			await requireRow(context, "itemCategories", args.categoryId);
-		const name =
-			args.name === undefined
-				? existing.name
-				: unwrap(requireName(args.name));
-		if (name !== existing.name || categoryId !== existing.categoryId)
-			unwrap(
-				await assertTypeNameFree(context, categoryId, name, args.id)
+			const name = unwrap(requireName(args.name));
+			unwrap(await assertTypeNameFree(context, args.categoryId, name));
+			return context.db.insert("itemTypes", {
+				name,
+				categoryId: args.categoryId,
+				description: optionalText(args.description),
+			});
+		},
+	});
+
+export const updateItemType = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			id: v.id("itemTypes"),
+			name: v.optional(v.string()),
+			categoryId: v.optional(v.id("itemCategories")),
+			description: clearableText,
+		},
+		handler: async (context, args): Promise<null> => {
+			const existing = await requireRow(context, "itemTypes", args.id);
+			const categoryId = args.categoryId ?? existing.categoryId;
+			if (args.categoryId !== undefined)
+				await requireRow(context, "itemCategories", args.categoryId);
+			const name =
+				args.name === undefined
+					? existing.name
+					: unwrap(requireName(args.name));
+			if (name !== existing.name || categoryId !== existing.categoryId)
+				unwrap(
+					await assertTypeNameFree(context, categoryId, name, args.id)
+				);
+			const patch: {
+				name?: string;
+				categoryId?: Id<"itemCategories">;
+				description?: string;
+			} = {};
+			if (args.name !== undefined) patch.name = name;
+			if (args.categoryId !== undefined) patch.categoryId = categoryId;
+			if (args.description !== undefined)
+				patch.description = optionalText(args.description);
+			await context.db.patch(args.id, patch);
+			return null;
+		},
+	});
+
+export const removeItemType = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: { id: v.id("itemTypes") },
+		handler: async (context, { id }): Promise<null> => {
+			await requireRow(context, "itemTypes", id);
+			const items = await context.db
+				.query("items")
+				.withIndex("by_type", (range) => range.eq("typeId", id))
+				.take(DELETE_GUARD_PROBE);
+			if (items.length > 0) refuse({ type: "ItemTypeNotEmpty" });
+			await context.db.delete(id);
+			return null;
+		},
+	});
+
+export const listItems = can("view")
+	.the("Inventory")
+	.query({
+		args: {},
+		handler: async (context): Promise<ItemRow[]> => {
+			const rows = await context.db.query("items").collect();
+			const out: ItemRow[] = [];
+			for (const row of rows) {
+				const enriched = await enrichItem(context, row);
+				if (enriched) out.push(enriched);
+			}
+			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			return out.sort((a, b) => a.assetTag.localeCompare(b.assetTag));
+		},
+	});
+
+export const listItemsByType = can("view")
+	.the("Inventory")
+	.query({
+		args: { typeId: v.id("itemTypes") },
+		handler: async (
+			context,
+			{ typeId }
+		): Promise<Pick<Doc<"items">, "_id" | "assetTag">[]> => {
+			const rows = await context.db
+				.query("items")
+				.withIndex("by_type", (range) => range.eq("typeId", typeId))
+				.take(SHEET_LIST_CAP);
+			return (
+				rows
+					.map((row) => ({ _id: row._id, assetTag: row.assetTag }))
+					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					.sort((a, b) => a.assetTag.localeCompare(b.assetTag))
 			);
-		const patch: {
-			name?: string;
-			categoryId?: Id<"itemCategories">;
-			description?: string;
-		} = {};
-		if (args.name !== undefined) patch.name = name;
-		if (args.categoryId !== undefined) patch.categoryId = categoryId;
-		if (args.description !== undefined)
-			patch.description = optionalText(args.description);
-		await context.db.patch(args.id, patch);
-		return null;
-	},
-});
+		},
+	});
 
-export const removeItemType = forBoard.mutation({
-	args: { id: v.id("itemTypes") },
-	handler: async (context, { id }): Promise<null> => {
-		await requireRow(context, "itemTypes", id);
-		const items = await context.db
-			.query("items")
-			.withIndex("by_type", (range) => range.eq("typeId", id))
-			.take(DELETE_GUARD_PROBE);
-		if (items.length > 0) refuse({ type: "ItemTypeNotEmpty" });
-		await context.db.delete(id);
-		return null;
-	},
-});
-
-export const listItems = forBoard.query({
-	args: {},
-	handler: async (context): Promise<ItemRow[]> => {
-		const rows = await context.db.query("items").collect();
-		const out: ItemRow[] = [];
-		for (const row of rows) {
-			const enriched = await enrichItem(context, row);
-			if (enriched) out.push(enriched);
-		}
-		// eslint-disable-next-line id-length -- conventional comparator parameter names
-		return out.sort((a, b) => a.assetTag.localeCompare(b.assetTag));
-	},
-});
-
-export const listItemsByType = forBoard.query({
-	args: { typeId: v.id("itemTypes") },
-	handler: async (
-		context,
-		{ typeId }
-	): Promise<Pick<Doc<"items">, "_id" | "assetTag">[]> => {
-		const rows = await context.db
-			.query("items")
-			.withIndex("by_type", (range) => range.eq("typeId", typeId))
-			.take(SHEET_LIST_CAP);
-		return (
-			rows
-				.map((row) => ({ _id: row._id, assetTag: row.assetTag }))
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
-				.sort((a, b) => a.assetTag.localeCompare(b.assetTag))
-		);
-	},
-});
-
-export const getItemByAssetTag = forBoard.query({
-	args: { assetTag: v.string() },
-	handler: async (context, args): Promise<ItemRow | null> => {
-		const assetTag = unwrap(parseAssetTag(args.assetTag));
-		const row = await context.db
-			.query("items")
-			.withIndex("by_assetTag", (range) => range.eq("assetTag", assetTag))
-			.unique();
-		return row ? enrichItem(context, row) : null;
-	},
-});
-
-export const createItem = forBoard.mutation({
-	args: {
-		typeId: v.id("itemTypes"),
-		assetTag: v.string(),
-		description: v.optional(v.string()),
-	},
-	handler: async (context, args): Promise<Id<"items">> => {
-		await requireRow(context, "itemTypes", args.typeId);
-		const assetTag = unwrap(parseAssetTag(args.assetTag));
-		unwrap(await assertAssetTagFree(context, assetTag));
-		return context.db.insert("items", {
-			typeId: args.typeId,
-			assetTag,
-			description: optionalText(args.description),
-		});
-	},
-});
-
-export const updateItem = forBoard.mutation({
-	args: {
-		id: v.id("items"),
-		typeId: v.optional(v.id("itemTypes")),
-		assetTag: v.optional(v.string()),
-		description: clearableText,
-	},
-	handler: async (context, args): Promise<null> => {
-		await requireRow(context, "items", args.id);
-		if (args.typeId !== undefined)
-			await requireRow(context, "itemTypes", args.typeId);
-		const patch: {
-			typeId?: Id<"itemTypes">;
-			assetTag?: string;
-			description?: string;
-		} = {};
-		if (args.typeId !== undefined) patch.typeId = args.typeId;
-		if (args.assetTag !== undefined) {
+export const getItemByAssetTag = can("view")
+	.the("Inventory")
+	.query({
+		args: { assetTag: v.string() },
+		handler: async (context, args): Promise<ItemRow | null> => {
 			const assetTag = unwrap(parseAssetTag(args.assetTag));
-			unwrap(await assertAssetTagFree(context, assetTag, args.id));
-			patch.assetTag = assetTag;
-		}
-		if (args.description !== undefined)
-			patch.description = optionalText(args.description);
-		await context.db.patch(args.id, patch);
-		return null;
-	},
-});
+			const row = await context.db
+				.query("items")
+				.withIndex("by_assetTag", (range) =>
+					range.eq("assetTag", assetTag)
+				)
+				.unique();
+			return row ? enrichItem(context, row) : null;
+		},
+	});
 
-export const removeItem = forBoard.mutation({
-	args: { id: v.id("items") },
-	handler: async (context, { id }): Promise<null> => {
-		await requireRow(context, "items", id);
-		await context.db.delete(id);
-		return null;
-	},
-});
+export const createItem = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			typeId: v.id("itemTypes"),
+			assetTag: v.string(),
+			description: v.optional(v.string()),
+		},
+		handler: async (context, args): Promise<Id<"items">> => {
+			await requireRow(context, "itemTypes", args.typeId);
+			const assetTag = unwrap(parseAssetTag(args.assetTag));
+			unwrap(await assertAssetTagFree(context, assetTag));
+			return context.db.insert("items", {
+				typeId: args.typeId,
+				assetTag,
+				description: optionalText(args.description),
+			});
+		},
+	});
+
+export const updateItem = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: {
+			id: v.id("items"),
+			typeId: v.optional(v.id("itemTypes")),
+			assetTag: v.optional(v.string()),
+			description: clearableText,
+		},
+		handler: async (context, args): Promise<null> => {
+			await requireRow(context, "items", args.id);
+			if (args.typeId !== undefined)
+				await requireRow(context, "itemTypes", args.typeId);
+			const patch: {
+				typeId?: Id<"itemTypes">;
+				assetTag?: string;
+				description?: string;
+			} = {};
+			if (args.typeId !== undefined) patch.typeId = args.typeId;
+			if (args.assetTag !== undefined) {
+				const assetTag = unwrap(parseAssetTag(args.assetTag));
+				unwrap(await assertAssetTagFree(context, assetTag, args.id));
+				patch.assetTag = assetTag;
+			}
+			if (args.description !== undefined)
+				patch.description = optionalText(args.description);
+			await context.db.patch(args.id, patch);
+			return null;
+		},
+	});
+
+export const removeItem = can("manage")
+	.the("Inventory")
+	.mutation({
+		args: { id: v.id("items") },
+		handler: async (context, { id }): Promise<null> => {
+			await requireRow(context, "items", id);
+			await context.db.delete(id);
+			return null;
+		},
+	});

@@ -77,8 +77,12 @@ listed.perks = [
 
 const requestedAt = Date.parse("2026-10-20T09:00:00Z");
 
+const running = listed.perks[0];
+const served = listed.perks;
+
 afterEach(() => {
 	listed.open = [];
+	listed.perks = served;
 });
 
 // MemoryRouter: the list deep-links the open perk through `?perk=`.
@@ -146,10 +150,11 @@ test("a member keeps an expired perk in view while their request on it is open",
 	).toBeDisabled();
 });
 
-test("with no request open on it, a member does not see an expired perk", () => {
+test("a member's list renders the perks the server returns, with no expired one when none is open", () => {
+	// What `listPerks` returns to a member with no open request on the ended perk.
+	listed.perks = [running];
 	renderList();
 	expect(screen.getAllByText("Hosting credits")[0]).toBeInTheDocument();
-	expect(screen.queryByText("Business cards")).toBeNull();
 	expect(screen.queryByText("Expired")).toBeNull();
 });
 

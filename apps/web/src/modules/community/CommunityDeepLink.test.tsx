@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 const rows = [
-	{
+	withRowDecisions({
 		_id: "p1",
 		_creationTime: 0,
 		firstName: "Alan",
@@ -42,11 +42,11 @@ const rows = [
 			sinceDays: 0,
 		},
 		hasAgreement: false,
-	},
+	}),
 ] as unknown as PersonRow[];
 
 const guestRows = [
-	{
+	withRowDecisions({
 		_id: "g1",
 		_creationTime: 0,
 		firstName: "Grace",
@@ -64,7 +64,7 @@ const guestRows = [
 			sinceDays: 0,
 		},
 		hasAgreement: false,
-	},
+	}),
 ] as unknown as PersonRow[];
 
 function applicant(id: string, firstName: string) {
@@ -158,6 +158,7 @@ vi.mock("./data/communityData.tsx", async () => {
 	return {
 		useMembers: roster(() => rows),
 		useGuests: roster(() => guestRows),
+		useHosts: roster(() => []),
 		useApplications: roster(() => (shared.applicants ? applicantRows : [])),
 		useChatSuggestions: (isEnabled: () => boolean) => {
 			shared.chatEnabled = isEnabled;
@@ -165,15 +166,6 @@ vi.mock("./data/communityData.tsx", async () => {
 		},
 	};
 });
-vi.mock("../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({
-		data: () => [],
-		isLoading: () => false,
-		error: () => {},
-		isStale: () => false,
-		refetch: () => {},
-	}),
-}));
 vi.mock("./actions/ExportActions.tsx", () => ({
 	ExportActions: () => <div>export-actions</div>,
 }));
@@ -193,6 +185,7 @@ vi.mock("convex-solidjs", () => ({
 // Everything below the mocks: only `CommunityPage` strictly has to be, but the
 // import ordering rule wants one unbroken block, so they all sit together.
 import type { PersonRow } from "../../../convex/people.ts";
+import { withRowDecisions } from "../../../test-stubs/personRow.ts";
 import { AbilityProvider } from "../../lib/ability.tsx";
 import { lazyPage } from "../../shared/lazyPage.tsx";
 

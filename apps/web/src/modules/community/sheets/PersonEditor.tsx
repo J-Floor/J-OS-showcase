@@ -4,7 +4,8 @@ import { useMutation } from "convex-solidjs";
 import { type Accessor, Show } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
-import type { Doc, Id } from "../../../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import type { PersonRow } from "../../../../convex/people.ts";
 import { call } from "../../../lib/call.ts";
 import {
 	createActionError,
@@ -33,10 +34,7 @@ export type PersonPatch = Omit<FunctionArgs<typeof api.people.update>, "id">;
 
 /** The email row. An email edit saves at once; a refused change shows its
  * reason beside the field. */
-function EmailEditor(props: {
-	person: Doc<"people">;
-	isOpen: Accessor<boolean>;
-}) {
+function EmailEditor(props: { person: PersonRow; isOpen: Accessor<boolean> }) {
 	function person() {
 		return props.person;
 	}
@@ -86,7 +84,7 @@ const HOST_SCOPE = "host";
 const EMAIL_SCOPE = "email";
 
 function HostedByRow(props: {
-	person: Doc<"people">;
+	person: PersonRow;
 	saveError: ActionErrorState;
 	isOpen: Accessor<boolean>;
 }) {
@@ -123,7 +121,7 @@ function HostedByRow(props: {
  * read-only view needs no Convex mutation). `isOpen`: the sheet is open, so
  * a save failing once it closed toasts. */
 export function EditableDetail(props: {
-	person: Doc<"people">;
+	person: PersonRow;
 	isOpen: Accessor<boolean>;
 }) {
 	const update = useMutation(api.people.update);
@@ -170,8 +168,21 @@ export function EditableDetail(props: {
 					patch({ ventureName: value });
 				}}
 			/>
-			{/* Hosting stays here — guest-only, board-managed, not a shared field. */}
-			<Show when={person().tier === "guest"}>
+			{/* Hosting stays here — board-managed, not a shared field. Editable
+			    where the backend says a host can be set (`canSetHost`); a host
+			    someone already has is still shown, read-only. */}
+			<Show
+				when={person().canSetHost}
+				fallback={
+					<Show when={person().hostName} keyed>
+						{(name) => (
+							<PropertyRow field={personFields.hostedById}>
+								<span>{name}</span>
+							</PropertyRow>
+						)}
+					</Show>
+				}
+			>
 				<HostedByRow
 					person={person()}
 					saveError={saveError}
@@ -197,7 +208,7 @@ export function EditableDetail(props: {
  * when the Applications sheet was a separate component from this one.
  */
 function VentureEditor(props: {
-	person: Doc<"people">;
+	person: PersonRow;
 	patch: (fields: PersonPatch) => void;
 }) {
 	function venture() {

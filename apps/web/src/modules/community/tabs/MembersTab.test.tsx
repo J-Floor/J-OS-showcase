@@ -19,6 +19,7 @@ import {
 	titleAround,
 	titleKeyOf,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 import type { ClientError } from "../../../lib/call.ts";
 import { ConfirmProvider } from "../../../shared/confirm.tsx";
 import { DIALOG_CONTENT } from "../../../shared/dialogSelectors.ts";
@@ -31,12 +32,7 @@ const {
 	kickOutMock,
 	upgradeToMemberMock,
 	extendWindowMock,
-	setRoleMock,
-	grantCoreMock,
-	revokeCoreMock,
-	promoteToBoardMock,
-	reAdmitMock,
-	markLeftMock,
+	moveManyMock,
 	mutateAsyncMock,
 } = vi.hoisted(() => ({
 	kickOutMock: vi.fn((): ResultAsync<undefined, ClientError> =>
@@ -44,12 +40,9 @@ const {
 	),
 	upgradeToMemberMock: vi.fn(() => okAsync(undefined)),
 	extendWindowMock: vi.fn(() => okAsync(undefined)),
-	setRoleMock: vi.fn(() => okAsync(undefined)),
-	grantCoreMock: vi.fn(() => okAsync(undefined)),
-	revokeCoreMock: vi.fn(() => okAsync(undefined)),
-	promoteToBoardMock: vi.fn(() => okAsync(undefined)),
-	reAdmitMock: vi.fn(() => okAsync(undefined)),
-	markLeftMock: vi.fn(() => okAsync(undefined)),
+	moveManyMock: vi.fn((): ResultAsync<undefined, ClientError> =>
+		okAsync(undefined)
+	),
 	// Every sheet mutation (`people.update` among them): sends nothing back
 	// unless a test says so.
 	mutateAsyncMock: vi.fn<(args: unknown) => Promise<unknown> | undefined>(),
@@ -60,12 +53,7 @@ vi.mock("../actions/triage.ts", () => ({
 		kickOut: kickOutMock,
 		upgradeToMember: upgradeToMemberMock,
 		extendWindow: extendWindowMock,
-		setRole: setRoleMock,
-		grantCore: grantCoreMock,
-		revokeCore: revokeCoreMock,
-		promoteToBoard: promoteToBoardMock,
-		reAdmit: reAdmitMock,
-		markLeft: markLeftMock,
+		moveMany: moveManyMock,
 	}),
 }));
 
@@ -73,15 +61,15 @@ vi.mock("../actions/triage.ts", () => ({
 // Kick out button, and both are rows the batch loop actually reaches — two
 // live rows, not one, so a regression that stopped `runBatch` after the first
 // id would still show up here. p2 is a former member (former.active):
-// `memberGroup` buckets it "kicked_out", which the batch bar's `liveRows()`
-// filters out of Kick out, and it lands in a different table group than
+// the row's group buckets it "kicked_out", the backend refuses its kick out,
+// so the batch bar leaves it out, and it lands in a different table group than
 // p1/p3 — the fixture for the "stays in Members" property below.
 //
 // Group order (board, admin, core, member, not_onboarded, kicked_out) means
 // p1 and p3 (both "not_onboarded") render before p2 ("kicked_out"), in their
 // relative array order — i.e. on screen: Ada, Grace, then Alan.
 const rows = [
-	{
+	withRowDecisions({
 		_id: "p1",
 		_creationTime: 0,
 		firstName: "Ada",
@@ -100,8 +88,8 @@ const rows = [
 			boardTasks: [],
 			since: "",
 		},
-	},
-	{
+	}),
+	withRowDecisions({
 		_id: "p3",
 		_creationTime: 0,
 		firstName: "Grace",
@@ -117,8 +105,8 @@ const rows = [
 			boardTasks: [],
 			since: "",
 		},
-	},
-	{
+	}),
+	withRowDecisions({
 		_id: "p2",
 		_creationTime: 0,
 		firstName: "Alan",
@@ -135,7 +123,7 @@ const rows = [
 			boardTasks: [],
 			since: "",
 		},
-	},
+	}),
 ] as unknown as PersonRow[];
 
 /** Flip to simulate the roster query still loading (`data()` undefined). */
@@ -179,7 +167,8 @@ import {
 	renderWithSelection,
 } from "./testSelection.tsx";
 
-test("selecting all three rows and clicking Kick out calls kickOut for both live rows, not the former one", async () => {
+test("selecting all three rows and clicking Kick out sends both live rows in one move, not the former one", async () => {
+	moveManyMock.mockClear();
 	kickOutMock.mockClear();
 	renderWithSelection((selection) => <MembersTab selection={selection} />);
 
@@ -206,17 +195,17 @@ test("selecting all three rows and clicking Kick out calls kickOut for both live
 	});
 	fireEvent.click(kickButton);
 
-	// `memberGroup` buckets p2 (former) as "kicked_out", and the batch bar's
-	// `liveRows()` filters that bucket out of Kick out — so the loop runs over
+	// The row's group buckets p2 (former) as "kicked_out", and the backend
+	// refuses its kick out, so the batch bar leaves it out — the loop runs over
 	// BOTH live rows (p1, p3), which is what actually exercises the loop: a
 	// regression that stopped `runBatch` after its first id would still pass a
 	// single-row assertion but fails this one.
 	await waitFor(() => {
-		expect(kickOutMock).toHaveBeenCalledTimes(2);
+		expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["p1", "p3"], {
+			type: "KICK_OUT",
+		});
 	});
-	expect(kickOutMock).toHaveBeenCalledWith("p1");
-	expect(kickOutMock).toHaveBeenCalledWith("p3");
-	expect(kickOutMock).not.toHaveBeenCalledWith("p2");
+	expect(kickOutMock).not.toHaveBeenCalled();
 });
 
 test("MemberManagement: clicking a row opens the sheet showing that person's email", async () => {
@@ -427,6 +416,39 @@ test("groups a former member under Kicked out, and does not restate that in the 
 	expect(screen.queryByText("Former · active")).toBeNull();
 });
 
+test("a former member who left is grouped under Alumni, not Kicked out", () => {
+	const alumni = withRowDecisions({
+		_id: "p4",
+		_creationTime: 0,
+		firstName: "Edsger",
+		lastName: "Dijkstra",
+		email: "edsger@example.com",
+		tier: "former",
+		formerOf: "member",
+		formerReason: "left",
+		stage: "active",
+		status: {
+			headline: "Former · active",
+			tone: "neutral",
+			flags: [],
+			facts: [],
+			boardTasks: [],
+			since: "",
+		},
+	}) as unknown as PersonRow;
+	rows.push(alumni);
+	try {
+		renderWithSelection((selection) => (
+			<MembersTab selection={selection} />
+		));
+		expect(
+			screen.getByRole("button", { name: /Alumni/ })
+		).toBeInTheDocument();
+	} finally {
+		rows.pop();
+	}
+});
+
 test("a flag on a row IS rendered — the column is quiet, not dead", () => {
 	// Same table, one row given something worth saying. Without this the test
 	// above passes just as well against a column that renders nothing ever.
@@ -631,9 +653,9 @@ test("K kicks out the focused row once this tab is marked active", async () => {
 	});
 });
 
-test("a refused batch kick out shows why, stops, keeps the selection and clears when the sheet opens", async () => {
-	kickOutMock.mockClear();
-	kickOutMock.mockReturnValueOnce(
+test("a refused batch kick out shows why, keeps the selection and clears when the sheet opens", async () => {
+	moveManyMock.mockClear();
+	moveManyMock.mockReturnValueOnce(
 		errAsync({ code: "Forbidden", message: "You can't do that." })
 	);
 	const { container } = renderWithSelection((selection) => (
@@ -652,8 +674,8 @@ test("a refused batch kick out shows why, stops, keeps the selection and clears 
 	expect(await screen.findByRole("alert")).toHaveTextContent(
 		"You can't do that."
 	);
-	// Stopped at the first refusal; the second row's call never happened.
-	expect(kickOutMock).toHaveBeenCalledTimes(1);
+	// The batch went as one call, which was refused as a whole.
+	expect(moveManyMock).toHaveBeenCalledTimes(1);
 	expect(screen.getAllByRole("checkbox")[1]).toBeChecked();
 	expect(screen.getAllByRole("checkbox")[2]).toBeChecked();
 
@@ -716,7 +738,7 @@ test("the Venture cell and the sheet's Venture value share a key, and every key 
 });
 
 test("the batch Change role dialog stays mounted through its close after a successful move", async () => {
-	setRoleMock.mockClear();
+	moveManyMock.mockClear();
 	renderWithSelection((selection) => <MembersTab selection={selection} />);
 
 	const checkboxes = screen.getAllByRole("checkbox");
@@ -753,7 +775,10 @@ test("the batch Change role dialog stays mounted through its close after a succe
 	);
 
 	await waitFor(() => {
-		expect(setRoleMock).toHaveBeenCalledTimes(2);
+		expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["p1", "p3"], {
+			type: "SET_ROLE",
+			tier: "admin",
+		});
 	});
 	// A successful move clears the selection, which takes the selection bar
 	// away. The dialog does not live in the bar, so it is still there to
@@ -840,8 +865,8 @@ test("the selection bar's Change role and Kick out show their keys while peeking
 	);
 });
 
-test("K with rows checked asks once, like the bar's Kick out, then kicks out every row it applies to and unchecks them", async () => {
-	kickOutMock.mockClear();
+test("K with rows checked asks once, like the bar's Kick out, then sends every row it applies to in one move and unchecks them", async () => {
+	moveManyMock.mockClear();
 	renderWithSelection((selection) => (
 		<ConfirmProvider>
 			<MembersTab selection={selection} active />
@@ -857,10 +882,10 @@ test("K with rows checked asks once, like the bar's Kick out, then kicks out eve
 	expect(dialog).toContainElement(prompt);
 	fireEvent.click(within(dialog).getByRole("button", { name: /^kick out/i }));
 	await waitFor(() => {
-		expect(kickOutMock).toHaveBeenCalledTimes(2);
+		expect(moveManyMock).toHaveBeenCalledExactlyOnceWith(["p1", "p3"], {
+			type: "KICK_OUT",
+		});
 	});
-	expect(kickOutMock).toHaveBeenCalledWith("p1");
-	expect(kickOutMock).toHaveBeenCalledWith("p3");
 	await waitFor(() => {
 		expect(
 			screen.queryByRole("button", { name: /clear selection/i })

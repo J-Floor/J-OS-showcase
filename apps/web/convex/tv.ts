@@ -1,12 +1,11 @@
+/* eslint-disable max-lines -- the board's whole TV admin surface (pairing, slides, config, devices) in one cohesive module */
 import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
-import { forBoard, mutation } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import { boardUploadUrl, discardUnheldUpload } from "./lib/tv/boardUpload.ts";
 import { checkImage } from "./lib/tv/checkImage.ts";
@@ -36,44 +35,49 @@ async function pairingForCode(
 }
 
 /** Board-only: the state of the pairing a QR code points at. */
-export const pairingStatus = forBoard.query({
-	args: { code: v.string() },
-	handler: async (
-		context,
-		args
-	): Promise<"pending" | "expired" | "used" | "unknown"> => {
-		const row = await pairingForCode(context, args.code);
-		if (!row) return "unknown";
-		if (row.approved === true) return "used";
-		return row.expiresAt <= Date.now() ? "expired" : "pending";
-	},
-});
+export const pairingStatus = can("manage")
+	.the("Space")
+	.query({
+		args: { code: v.string() },
+		handler: async (
+			context,
+			args
+		): Promise<"pending" | "expired" | "used" | "unknown"> => {
+			const row = await pairingForCode(context, args.code);
+			if (!row) return "unknown";
+			if (row.approved === true) return "used";
+			return row.expiresAt <= Date.now() ? "expired" : "pending";
+		},
+	});
 
 /** Board-only: approve the pairing a TV started, naming the TV. */
-export const approvePairing = forBoard.mutation({
-	args: { code: v.string(), label: v.string() },
-	handler: async (context, args): Promise<void> => {
-		unwrap(checkLength(args.label, NAME_MAX));
-		const label = args.label.trim();
-		if (label === "") refuse({ type: "TvPairingInvalid" });
-		const row = await pairingForCode(context, args.code);
-		if (!row) refuse({ type: "TvPairingInvalid" });
-		if (row.approved === true) refuse({ type: "TvPairingUsed" });
-		if (row.expiresAt <= Date.now()) refuse({ type: "TvPairingExpired" });
-		const active = await liveDevices(context.db);
-		// An approved pairing is not a device until its TV claims it, so it
-		// holds a slot too; otherwise sequential approvals overshoot the cap.
-		const now = Date.now();
-		const pairings = await livePairings(context.db, now);
-		const reserved = pairings.filter(
-			(pairing) =>
-				pairing.approved === true && pairing.deviceId === undefined
-		).length;
-		if (active.length + reserved >= TV_LIMITS.maxDevices)
-			refuse({ type: "TvTooManyDevices" });
-		await context.db.patch(row._id, { label, approved: true });
-	},
-});
+export const approvePairing = can("manage")
+	.the("Space")
+	.mutation({
+		args: { code: v.string(), label: v.string() },
+		handler: async (context, args): Promise<void> => {
+			unwrap(checkLength(args.label, NAME_MAX));
+			const label = args.label.trim();
+			if (label === "") refuse({ type: "TvPairingInvalid" });
+			const row = await pairingForCode(context, args.code);
+			if (!row) refuse({ type: "TvPairingInvalid" });
+			if (row.approved === true) refuse({ type: "TvPairingUsed" });
+			if (row.expiresAt <= Date.now())
+				refuse({ type: "TvPairingExpired" });
+			const active = await liveDevices(context.db);
+			// An approved pairing is not a device until its TV claims it, so it
+			// holds a slot too; otherwise sequential approvals overshoot the cap.
+			const now = Date.now();
+			const pairings = await livePairings(context.db, now);
+			const reserved = pairings.filter(
+				(pairing) =>
+					pairing.approved === true && pairing.deviceId === undefined
+			).length;
+			if (active.length + reserved >= TV_LIMITS.maxDevices)
+				refuse({ type: "TvTooManyDevices" });
+			await context.db.patch(row._id, { label, approved: true });
+		},
+	});
 
 /** Live TVs always list; this many recent revoked ones are shown beside them. */
 const REVOKED_LISTED = 20;
@@ -158,90 +162,100 @@ function summary(slide: Doc<"tvSlides">) {
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const listSlides = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const slides = await slidesInOrder(context.db);
-		return slides.map((slide) => summary(slide));
-	},
-});
+export const listSlides = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const slides = await slidesInOrder(context.db);
+			return slides.map((slide) => summary(slide));
+		},
+	});
 
 /**
  * Board-only: one slide, with its HTML body.
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const getSlide = forBoard.query({
-	args: { id: v.id("tvSlides") },
-	handler: async (context, args) => {
-		const slide = await slideOrRefuse(context, args.id);
-		return { ...summary(slide), htmlText: slide.htmlText };
-	},
-});
+export const getSlide = can("manage")
+	.the("Space")
+	.query({
+		args: { id: v.id("tvSlides") },
+		handler: async (context, args) => {
+			const slide = await slideOrRefuse(context, args.id);
+			return { ...summary(slide), htmlText: slide.htmlText };
+		},
+	});
 
 /** Board-only: a one-shot URL to upload a slide image to. */
-export const generateUploadUrl = mutation({
-	args: {},
-	handler: (context): Promise<string> => boardUploadUrl(context),
-});
+export const generateUploadUrl = can("manage")
+	.the("Space")
+	.mutation({
+		args: {},
+		handler: (context): Promise<string> => boardUploadUrl(context),
+	});
 
 /**
  * Board-only: delete an uploaded blob a slide was refused for. A no-op when
  * a slide or an event holds it.
  */
-export const discardUpload = mutation({
-	args: { fileId: v.id("_storage") },
-	handler: (context, { fileId }): Promise<void> =>
-		discardUnheldUpload(context, fileId),
-});
+export const discardUpload = can("manage")
+	.the("Space")
+	.mutation({
+		args: { fileId: v.id("_storage") },
+		handler: (context, { fileId }): Promise<void> =>
+			discardUnheldUpload(context, fileId),
+	});
 
 /**
  * Board-only: add a slide at the end of the show.
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const createSlide = forBoard.mutation({
-	args: {
-		title: v.string(),
-		kind: slideKind,
-		htmlText: v.optional(v.string()),
-		fileId: v.optional(v.id("_storage")),
-		durationSec: v.optional(v.number()),
-	},
-	handler: async (context, args): Promise<Id<"tvSlides">> => {
-		await refuseOnceConfigSaved(context);
-		const title = cleanTitle(args.title);
-		const durationSec = args.durationSec ?? TV_LIMITS.durationDefault;
-		checkDuration(durationSec);
-		const existing = await slidesInOrder(context.db);
-		if (args.kind === "html") {
-			if (args.htmlText === undefined || args.fileId !== undefined)
-				refuse({ type: "TvSlideInvalid" });
-			checkHtml(args.htmlText, existing);
-		} else {
-			if (args.fileId === undefined || args.htmlText !== undefined)
-				refuse({ type: "TvSlideInvalid" });
-			await checkImage(context, args.fileId);
-		}
-		if (existing.length >= TV_LIMITS.maxSlides)
-			refuse({ type: "TvTooManySlides" });
-		if (args.fileId !== undefined)
-			await refuseHeldFile(context, args.fileId);
-		const last = existing.at(-1);
-		const id = await context.db.insert("tvSlides", {
-			title,
-			kind: args.kind,
-			htmlText: args.htmlText,
-			fileId: args.fileId,
-			durationSec,
-			position: last ? last.position + 1 : 0,
-			enabled: true,
-			updatedAt: Date.now(),
-		});
-		await bumpVersion(context);
-		return id;
-	},
-});
+export const createSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			title: v.string(),
+			kind: slideKind,
+			htmlText: v.optional(v.string()),
+			fileId: v.optional(v.id("_storage")),
+			durationSec: v.optional(v.number()),
+		},
+		handler: async (context, args): Promise<Id<"tvSlides">> => {
+			await refuseOnceConfigSaved(context);
+			const title = cleanTitle(args.title);
+			const durationSec = args.durationSec ?? TV_LIMITS.durationDefault;
+			checkDuration(durationSec);
+			const existing = await slidesInOrder(context.db);
+			if (args.kind === "html") {
+				if (args.htmlText === undefined || args.fileId !== undefined)
+					refuse({ type: "TvSlideInvalid" });
+				checkHtml(args.htmlText, existing);
+			} else {
+				if (args.fileId === undefined || args.htmlText !== undefined)
+					refuse({ type: "TvSlideInvalid" });
+				await checkImage(context, args.fileId);
+			}
+			if (existing.length >= TV_LIMITS.maxSlides)
+				refuse({ type: "TvTooManySlides" });
+			if (args.fileId !== undefined)
+				await refuseHeldFile(context, args.fileId);
+			const last = existing.at(-1);
+			const id = await context.db.insert("tvSlides", {
+				title,
+				kind: args.kind,
+				htmlText: args.htmlText,
+				fileId: args.fileId,
+				durationSec,
+				position: last ? last.position + 1 : 0,
+				enabled: true,
+				updatedAt: Date.now(),
+			});
+			await bumpVersion(context);
+			return id;
+		},
+	});
 
 /**
  * Validates a slide edit's HTML or image and returns the content part of the
@@ -280,213 +294,233 @@ async function applyContent(
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const updateSlide = forBoard.mutation({
-	args: {
-		id: v.id("tvSlides"),
-		title: v.optional(v.string()),
-		htmlText: v.optional(v.string()),
-		fileId: v.optional(v.id("_storage")),
-		durationSec: v.optional(v.number()),
-		enabled: v.optional(v.boolean()),
-	},
-	handler: async (context, args): Promise<void> => {
-		await refuseOnceConfigSaved(context);
-		const slide = await slideOrRefuse(context, args.id);
-		const slides = await slidesInOrder(context.db);
-		const patch = await applyContent(context, { slide, slides }, args);
-		if (args.title !== undefined) patch.title = cleanTitle(args.title);
-		if (args.durationSec !== undefined) {
-			checkDuration(args.durationSec);
-			patch.durationSec = args.durationSec;
-		}
-		if (args.enabled !== undefined) patch.enabled = args.enabled;
-		await context.db.patch(slide._id, patch);
-		await bumpVersion(context);
-	},
-});
+export const updateSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			id: v.id("tvSlides"),
+			title: v.optional(v.string()),
+			htmlText: v.optional(v.string()),
+			fileId: v.optional(v.id("_storage")),
+			durationSec: v.optional(v.number()),
+			enabled: v.optional(v.boolean()),
+		},
+		handler: async (context, args): Promise<void> => {
+			await refuseOnceConfigSaved(context);
+			const slide = await slideOrRefuse(context, args.id);
+			const slides = await slidesInOrder(context.db);
+			const patch = await applyContent(context, { slide, slides }, args);
+			if (args.title !== undefined) patch.title = cleanTitle(args.title);
+			if (args.durationSec !== undefined) {
+				checkDuration(args.durationSec);
+				patch.durationSec = args.durationSec;
+			}
+			if (args.enabled !== undefined) patch.enabled = args.enabled;
+			await context.db.patch(slide._id, patch);
+			await bumpVersion(context);
+		},
+	});
 
 /**
  * Board-only: remove a slide and its image blob.
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const deleteSlide = forBoard.mutation({
-	args: { id: v.id("tvSlides") },
-	handler: async (context, args): Promise<void> => {
-		await refuseOnceConfigSaved(context);
-		const slide = await slideOrRefuse(context, args.id);
-		if (slide.fileId) await context.storage.delete(slide.fileId);
-		await context.db.delete(slide._id);
-		await bumpVersion(context);
-	},
-});
+export const deleteSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: { id: v.id("tvSlides") },
+		handler: async (context, args): Promise<void> => {
+			await refuseOnceConfigSaved(context);
+			const slide = await slideOrRefuse(context, args.id);
+			if (slide.fileId) await context.storage.delete(slide.fileId);
+			await context.db.delete(slide._id);
+			await bumpVersion(context);
+		},
+	});
 
 /**
  * Board-only: swap a slide with its neighbour; a no-op at the ends.
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const moveSlide = forBoard.mutation({
-	args: {
-		id: v.id("tvSlides"),
-		direction: v.union(v.literal("up"), v.literal("down")),
-	},
-	handler: async (context, args): Promise<void> => {
-		await refuseOnceConfigSaved(context);
-		const slide = await slideOrRefuse(context, args.id);
-		const neighbour =
-			args.direction === "up"
-				? await context.db
-						.query("tvSlides")
-						.withIndex("by_position", (range) =>
-							range.lt("position", slide.position)
-						)
-						.order("desc")
-						.first()
-				: await context.db
-						.query("tvSlides")
-						.withIndex("by_position", (range) =>
-							range.gt("position", slide.position)
-						)
-						.first();
-		if (!neighbour) return;
-		await context.db.patch(slide._id, { position: neighbour.position });
-		await context.db.patch(neighbour._id, { position: slide.position });
-		await bumpVersion(context);
-	},
-});
+export const moveSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			id: v.id("tvSlides"),
+			direction: v.union(v.literal("up"), v.literal("down")),
+		},
+		handler: async (context, args): Promise<void> => {
+			await refuseOnceConfigSaved(context);
+			const slide = await slideOrRefuse(context, args.id);
+			const neighbour =
+				args.direction === "up"
+					? await context.db
+							.query("tvSlides")
+							.withIndex("by_position", (range) =>
+								range.lt("position", slide.position)
+							)
+							.order("desc")
+							.first()
+					: await context.db
+							.query("tvSlides")
+							.withIndex("by_position", (range) =>
+								range.gt("position", slide.position)
+							)
+							.first();
+			if (!neighbour) return;
+			await context.db.patch(slide._id, { position: neighbour.position });
+			await context.db.patch(neighbour._id, { position: slide.position });
+			await bumpVersion(context);
+		},
+	});
 
 /** Board-only: the slideshow settings. */
-export const getConfig = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const { transition, version } = await readTvConfig(context.db);
-		return { transition, version };
-	},
-});
+export const getConfig = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const { transition, version } = await readTvConfig(context.db);
+			return { transition, version };
+		},
+	});
 
 /** Board-only: choose how slides change. */
-export const setTransition = forBoard.mutation({
-	args: { transition: transitionValue },
-	handler: async (context, args): Promise<void> => {
-		const config = await ensureConfig(context);
-		if (config.xml !== undefined) {
-			await editConfig(context, (current) => ({
-				...current,
+export const setTransition = can("manage")
+	.the("Space")
+	.mutation({
+		args: { transition: transitionValue },
+		handler: async (context, args): Promise<void> => {
+			const config = await ensureConfig(context);
+			if (config.xml !== undefined) {
+				await editConfig(context, (current) => ({
+					...current,
+					transition: args.transition,
+				}));
+				return;
+			}
+			await context.db.patch(config._id, {
 				transition: args.transition,
-			}));
-			return;
-		}
-		await context.db.patch(config._id, {
-			transition: args.transition,
-			version: config.version + 1,
-		});
-	},
-});
+				version: config.version + 1,
+			});
+		},
+	});
 
 /**
  * Board-only: the paired TVs: every live one plus the latest revoked ones.
  * Device rows hold no person reference, so erasing a board member cannot affect this.
  */
-export const listDevices = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const live = await liveDevices(context.db);
-		const revoked = await context.db
-			.query("tvDevices")
-			.filter((range) => range.neq(range.field("revokedAt"), undefined))
-			.order("desc")
-			.take(REVOKED_LISTED);
-		const devices = [...live, ...revoked].toSorted(
-			(left, right) => right._creationTime - left._creationTime
-		);
-		return devices.map((device) => ({
-			_id: device._id,
-			label: device.label,
-			createdAt: device.createdAt,
-			lastSeenAt: device.lastSeenAt,
-			revokedAt: device.revokedAt,
-			schedule: device.schedule,
-		}));
-	},
-});
+export const listDevices = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const live = await liveDevices(context.db);
+			const revoked = await context.db
+				.query("tvDevices")
+				.filter((range) =>
+					range.neq(range.field("revokedAt"), undefined)
+				)
+				.order("desc")
+				.take(REVOKED_LISTED);
+			const devices = [...live, ...revoked].toSorted(
+				(left, right) => right._creationTime - left._creationTime
+			);
+			return devices.map((device) => ({
+				_id: device._id,
+				label: device.label,
+				createdAt: device.createdAt,
+				lastSeenAt: device.lastSeenAt,
+				revokedAt: device.revokedAt,
+				schedule: device.schedule,
+			}));
+		},
+	});
 
 /** The board's TV `id`, whether live or revoked; refuses a missing one. */
 async function boardDevice(
 	context: MutationCtx,
 	id: Id<"tvDevices">
 ): Promise<Doc<"tvDevices">> {
-	unwrap(await requireRole(context, BOARD_LEVEL));
-	const device = await getOrRefuse(context.db, id, {
-		type: "TvDeviceNotFound",
-	});
-	return device;
+	return getOrRefuse(context.db, id, { type: "TvDeviceNotFound" });
 }
 
 /** Board-only: cut a TV off. Its token stops working; the row stays listed. */
-export const revokeDevice = mutation({
-	args: { id: v.id("tvDevices") },
-	handler: async (context, args): Promise<void> => {
-		const device = await boardDevice(context, args.id);
-		if (device.revokedAt === undefined)
-			await context.db.patch(device._id, { revokedAt: Date.now() });
-	},
-});
+export const revokeDevice = can("manage")
+	.the("Space")
+	.mutation({
+		args: { id: v.id("tvDevices") },
+		handler: async (context, args): Promise<void> => {
+			const device = await boardDevice(context, args.id);
+			if (device.revokedAt === undefined)
+				await context.db.patch(device._id, { revokedAt: Date.now() });
+		},
+	});
 
 /** Board-only: remove a revoked TV's entry for good. A live TV must be revoked first. */
-export const deleteDevice = mutation({
-	args: { id: v.id("tvDevices") },
-	handler: async (context, args): Promise<void> => {
-		const device = await boardDevice(context, args.id);
-		if (device.revokedAt === undefined)
-			refuse({ type: "TvDeviceNotRevoked" });
-		await context.db.delete(device._id);
-	},
-});
+// fallow-ignore-next-line code-duplication -- same builder and device read as revokeDevice; the two handlers act differently
+export const deleteDevice = can("manage")
+	.the("Space")
+	.mutation({
+		args: { id: v.id("tvDevices") },
+		handler: async (context, args): Promise<void> => {
+			const device = await boardDevice(context, args.id);
+			if (device.revokedAt === undefined)
+				refuse({ type: "TvDeviceNotRevoked" });
+			await context.db.delete(device._id);
+		},
+	});
 
 /** Board-only: set a TV's weekly power schedule; an empty list clears it (always on). */
-export const setDeviceSchedule = forBoard.mutation({
-	args: { id: v.id("tvDevices"), days: v.array(scheduleDayValidator) },
-	handler: async (context, args): Promise<void> => {
-		const device = await context.db.get(args.id);
-		if (!device || device.revokedAt !== undefined)
-			refuse({ type: "TvDeviceNotFound" });
-		const checked = validateSchedule(args.days);
-		if (checked.isErr()) refuse({ type: "TvScheduleInvalid" });
-		await context.db.patch(device._id, {
-			schedule: checked.value.length === 0 ? undefined : checked.value,
-			scheduleVersion: (device.scheduleVersion ?? 0) + 1,
-		});
-	},
-});
+export const setDeviceSchedule = can("manage")
+	.the("Space")
+	.mutation({
+		args: { id: v.id("tvDevices"), days: v.array(scheduleDayValidator) },
+		handler: async (context, args): Promise<void> => {
+			const device = await context.db.get(args.id);
+			if (!device || device.revokedAt !== undefined)
+				refuse({ type: "TvDeviceNotFound" });
+			const checked = validateSchedule(args.days);
+			if (checked.isErr()) refuse({ type: "TvScheduleInvalid" });
+			await context.db.patch(device._id, {
+				schedule:
+					checked.value.length === 0 ? undefined : checked.value,
+				scheduleVersion: (device.scheduleVersion ?? 0) + 1,
+			});
+		},
+	});
 
 /**
  * Board-only: what the TV would show now (enabled slides, in order).
  *
  * @deprecated legacy tvSlides API: no UI caller since the config pack; removed with tvSlides in the cleanup PR
  */
-export const previewSlides = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const { transition } = await readTvConfig(context.db);
-		const slides = await slidesInOrder(context.db);
-		const shown = await asyncMap(
-			slides.filter((slide) => slide.enabled),
-			async (slide) => ({
-				id: slide._id,
-				title: slide.title,
-				kind: slide.kind,
-				durationSec: slide.durationSec,
-				html: slide.kind === "html" ? slide.htmlText : undefined,
-				imageUrl: slide.fileId
-					? ((await context.storage.getUrl(slide.fileId)) ??
-						undefined)
-					: undefined,
-			})
-		);
-		return {
-			transition,
-			slides: shown,
-		};
-	},
-});
+export const previewSlides = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const { transition } = await readTvConfig(context.db);
+			const slides = await slidesInOrder(context.db);
+			const shown = await asyncMap(
+				slides.filter((slide) => slide.enabled),
+				async (slide) => ({
+					id: slide._id,
+					title: slide.title,
+					kind: slide.kind,
+					durationSec: slide.durationSec,
+					html: slide.kind === "html" ? slide.htmlText : undefined,
+					imageUrl: slide.fileId
+						? ((await context.storage.getUrl(slide.fileId)) ??
+							undefined)
+						: undefined,
+				})
+			);
+			return {
+				transition,
+				slides: shown,
+			};
+		},
+	});

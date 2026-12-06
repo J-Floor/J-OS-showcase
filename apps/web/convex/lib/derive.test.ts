@@ -247,7 +247,7 @@ describe("personStatus", () => {
 		// every `former` person under a "Kicked out" heading. That was the wrong
 		// fix: a heading which states something false about a row is not
 		// repaired by a badge further along the same row, because the heading is
-		// read first and believed. `memberGroup`/`guestStatus` now split alumni
+		// read first and believed. `rosterGroup` now splits alumni
 		// out, so the flag has nothing left to correct.
 		for (const reason of ["left", "kicked"] as const) {
 			const fixture = person({

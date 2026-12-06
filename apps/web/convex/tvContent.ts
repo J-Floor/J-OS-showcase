@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 
 import type { QueryCtx } from "./_generated/server";
-import { forBoard } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import {
 	appendSlide,
@@ -77,248 +77,280 @@ async function assetPaths(context: QueryCtx): Promise<Set<string>> {
 }
 
 /** Board-only: the slides in show order, as the list shows them. */
-export const listConfigSlides = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const { config } = await readConfig(context.db);
-		const paths = await assetPaths(context);
-		const vanished = new Set(await vanishedAssetPaths(context.db));
-		return asyncMap(config.slides, async (slide) => ({
-			...row(slide),
-			eventName: await eventName(context, slide),
-			isMissing: !paths.has(slide.src) || vanished.has(slide.src),
-		}));
-	},
-});
+export const listConfigSlides = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const { config } = await readConfig(context.db);
+			const paths = await assetPaths(context);
+			const vanished = new Set(await vanishedAssetPaths(context.db));
+			return asyncMap(config.slides, async (slide) => ({
+				...row(slide),
+				eventName: await eventName(context, slide),
+				isMissing: !paths.has(slide.src) || vanished.has(slide.src),
+			}));
+		},
+	});
 
 /** Board-only: one slide and a URL to its file (the sheet loads HTML from it); null for an id that is gone (a sheet may be open on a slide just deleted). */
-export const getConfigSlide = forBoard.query({
-	args: { id: v.string() },
-	handler: async (context, args) => {
-		const { config } = await readConfig(context.db);
-		const slide = config.slides.find((other) => other.id === args.id);
-		if (!slide) return null;
-		const asset = await assetAt(context, slide.src);
-		const url =
-			asset === null ? null : await context.storage.getUrl(asset.fileId);
-		return { ...row(slide), isMissing: url === null, url };
-	},
-});
+export const getConfigSlide = can("manage")
+	.the("Space")
+	.query({
+		args: { id: v.string() },
+		handler: async (context, args) => {
+			const { config } = await readConfig(context.db);
+			const slide = config.slides.find((other) => other.id === args.id);
+			if (!slide) return null;
+			const asset = await assetAt(context, slide.src);
+			const url =
+				asset === null
+					? null
+					: await context.storage.getUrl(asset.fileId);
+			return { ...row(slide), isMissing: url === null, url };
+		},
+	});
 
 /** Board-only: config.xml as saved (an empty show before the first save), the built pack, and whether the legacy slides still await the migration. */
-export const getPackState = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const row = await context.db.query("tvConfig").first();
-		const { config, isSaved } = await readConfig(context.db);
-		const { version, packVersion } = await readTvConfig(context.db);
-		return {
-			xml: row?.xml ?? serializeConfig(config),
-			// Legacy slides not yet moved: `config` is empty and writes are refused.
-			isAwaitingMigration: await isAwaitingMigration(context.db, isSaved),
-			version,
-			packVersion,
-			// Pack files whose blob is gone: a build cannot zip them until they are replaced.
-			missingAssets: await vanishedAssetPaths(context.db),
-			packUrl:
-				row?.packFileId === undefined
-					? null
-					: await context.storage.getUrl(row.packFileId),
-		};
-	},
-});
+export const getPackState = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const row = await context.db.query("tvConfig").first();
+			const { config, isSaved } = await readConfig(context.db);
+			const { version, packVersion } = await readTvConfig(context.db);
+			return {
+				xml: row?.xml ?? serializeConfig(config),
+				// Legacy slides not yet moved: `config` is empty and writes are refused.
+				isAwaitingMigration: await isAwaitingMigration(
+					context.db,
+					isSaved
+				),
+				version,
+				packVersion,
+				// Pack files whose blob is gone: a build cannot zip them until they are replaced.
+				missingAssets: await vanishedAssetPaths(context.db),
+				packUrl:
+					row?.packFileId === undefined
+						? null
+						: await context.storage.getUrl(row.packFileId),
+			};
+		},
+	});
 
 /** Board-only: what the TV shows now: enabled slides with file URLs, and the assets HTML slides may use. */
-export const previewPack = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const { config } = await readConfig(context.db);
-		const assets = await packAssets(context.db);
-		const urls = new Map(
-			await asyncMap(
-				assets,
-				async (asset) =>
-					[
-						asset.path,
-						await context.storage.getUrl(asset.fileId),
-					] as const
-			)
-		);
-		const slides = config.slides.flatMap((slide) => {
-			const url = urls.get(slide.src);
-			return slide.enabled && url
-				? [
-						{
-							id: slide.id,
-							kind: slide.type,
-							durationSec: slide.duration,
-							url,
-						},
-					]
-				: [];
-		});
-		return {
-			transition: config.transition,
-			slides,
-			assets: assets.flatMap((asset) => {
-				const url = urls.get(asset.path);
-				return isAssetPath(asset.path) && url
-					? [{ path: asset.path, url }]
+export const previewPack = can("manage")
+	.the("Space")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const { config } = await readConfig(context.db);
+			const assets = await packAssets(context.db);
+			const urls = new Map(
+				await asyncMap(
+					assets,
+					async (asset) =>
+						[
+							asset.path,
+							await context.storage.getUrl(asset.fileId),
+						] as const
+				)
+			);
+			const slides = config.slides.flatMap((slide) => {
+				const url = urls.get(slide.src);
+				return slide.enabled && url
+					? [
+							{
+								id: slide.id,
+								kind: slide.type,
+								durationSec: slide.duration,
+								url,
+							},
+						]
 					: [];
-			}),
-		};
-	},
-});
+			});
+			return {
+				transition: config.transition,
+				slides,
+				assets: assets.flatMap((asset) => {
+					const url = urls.get(asset.path);
+					return isAssetPath(asset.path) && url
+						? [{ path: asset.path, url }]
+						: [];
+				}),
+			};
+		},
+	});
 
 /**
  * Board-only: the live config.xml editor. Content problems come back as
  * lines to show, not as a refusal; a save over a newer version is refused.
  */
-export const saveConfigXml = forBoard.mutation({
-	args: { xml: v.string(), expectedVersion: v.number() },
-	handler: async (
-		context,
-		args
-	): Promise<
-		{ ok: true; version: number } | { ok: false; problems: string[] }
-	> => {
-		const { version } = await readTvConfig(context.db);
-		if (version !== args.expectedVersion) refuse({ type: "TvConfigStale" });
-		const { config: saved, isSaved } = await readConfig(context.db);
-		if (await isAwaitingMigration(context.db, isSaved))
-			refuse({ type: "TvConfigNotMigrated" });
-		const parsed = parseConfigXml(args.xml);
-		if (parsed.isErr())
+export const saveConfigXml = can("manage")
+	.the("Space")
+	.mutation({
+		args: { xml: v.string(), expectedVersion: v.number() },
+		handler: async (
+			context,
+			args
+		): Promise<
+			{ ok: true; version: number } | { ok: false; problems: string[] }
+		> => {
+			const { version } = await readTvConfig(context.db);
+			if (version !== args.expectedVersion)
+				refuse({ type: "TvConfigStale" });
+			const { config: saved, isSaved } = await readConfig(context.db);
+			if (await isAwaitingMigration(context.db, isSaved))
+				refuse({ type: "TvConfigNotMigrated" });
+			const parsed = parseConfigXml(args.xml);
+			if (parsed.isErr())
+				return {
+					ok: false,
+					problems: parsed.error.map((problem) =>
+						describeProblem(problem)
+					),
+				};
+			const paths = await assetPaths(context);
+			const problems = [
+				...missingSources(parsed.value, paths),
+				...eventSlideProblems(saved, parsed.value),
+			];
+			if (problems.length > 0)
+				return {
+					ok: false,
+					problems: problems.map((problem) =>
+						describeProblem(problem)
+					),
+				};
 			return {
-				ok: false,
-				problems: parsed.error.map((problem) =>
-					describeProblem(problem)
-				),
+				ok: true,
+				version: await editConfig(context, () => parsed.value),
 			};
-		const paths = await assetPaths(context);
-		const problems = [
-			...missingSources(parsed.value, paths),
-			...eventSlideProblems(saved, parsed.value),
-		];
-		if (problems.length > 0)
-			return {
-				ok: false,
-				problems: problems.map((problem) => describeProblem(problem)),
-			};
-		return {
-			ok: true,
-			version: await editConfig(context, () => parsed.value),
-		};
-	},
-});
+		},
+	});
 
 /** Board-only: a new slide at the end, from an uploaded image or HTML file. */
-export const addConfigSlide = forBoard.mutation({
-	args: {
-		title: v.string(),
-		kind: slideKind,
-		fileId: v.id("_storage"),
-		durationSec: v.optional(v.number()),
-	},
-	handler: async (context, args): Promise<string> => {
-		const title = cleanTitle(args.title);
-		const duration = args.durationSec ?? TV_LIMITS.durationDefault;
-		checkDuration(duration);
-		const { config } = await readConfig(context.db);
-		const id = nextSlideId(config);
-		const { path: source, file } = await checkReplacement(context, config, {
-			id,
-			type: args.kind,
-			fileId: args.fileId,
-		});
-		await editConfig(context, (current) =>
-			unwrap(
-				appendSlide(current, {
+export const addConfigSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			title: v.string(),
+			kind: slideKind,
+			fileId: v.id("_storage"),
+			durationSec: v.optional(v.number()),
+		},
+		handler: async (context, args): Promise<string> => {
+			const title = cleanTitle(args.title);
+			const duration = args.durationSec ?? TV_LIMITS.durationDefault;
+			checkDuration(duration);
+			const { config } = await readConfig(context.db);
+			const id = nextSlideId(config);
+			const { path: source, file } = await checkReplacement(
+				context,
+				config,
+				{
 					id,
 					type: args.kind,
-					src: source,
-					duration,
-					enabled: true,
-					title,
-				})
-			)
-		);
-		await putFile(context, source, file);
-		return id;
-	},
-});
+					fileId: args.fileId,
+				}
+			);
+			await editConfig(context, (current) =>
+				unwrap(
+					appendSlide(current, {
+						id,
+						type: args.kind,
+						src: source,
+						duration,
+						enabled: true,
+						title,
+					})
+				)
+			);
+			await putFile(context, source, file);
+			return id;
+		},
+	});
 
 /** Board-only: edit a manual slide; a new file replaces the old one (whose blob is deleted). An event's slide takes only a new `durationSec`. */
-export const updateConfigSlide = forBoard.mutation({
-	args: {
-		id: v.string(),
-		title: v.optional(v.string()),
-		durationSec: v.optional(v.number()),
-		enabled: v.optional(v.boolean()),
-		fileId: v.optional(v.id("_storage")),
-	},
-	handler: async (context, args): Promise<null> => {
-		const { slide, config } = await slideOrRefuse(context, args.id);
-		if (args.durationSec !== undefined) checkDuration(args.durationSec);
-		const title =
-			args.title === undefined ? undefined : cleanTitle(args.title);
-		const replacement =
-			args.fileId === undefined
-				? undefined
-				: await checkReplacement(context, config, {
-						id: slide.id,
-						type: slide.type,
-						fileId: args.fileId,
-						owner: slide.id,
-					});
-		await editConfig(context, (current) =>
-			unwrap(
-				setSlideFields(current, args.id, {
-					title,
-					duration: args.durationSec,
-					enabled: args.enabled,
-					src: replacement?.path,
-				})
-			)
-		);
-		if (replacement)
-			await putFile(context, replacement.path, replacement.file);
-		return null;
-	},
-});
+export const updateConfigSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			id: v.string(),
+			title: v.optional(v.string()),
+			durationSec: v.optional(v.number()),
+			enabled: v.optional(v.boolean()),
+			fileId: v.optional(v.id("_storage")),
+		},
+		handler: async (context, args): Promise<null> => {
+			const { slide, config } = await slideOrRefuse(context, args.id);
+			if (args.durationSec !== undefined) checkDuration(args.durationSec);
+			const title =
+				args.title === undefined ? undefined : cleanTitle(args.title);
+			const replacement =
+				args.fileId === undefined
+					? undefined
+					: await checkReplacement(context, config, {
+							id: slide.id,
+							type: slide.type,
+							fileId: args.fileId,
+							owner: slide.id,
+						});
+			await editConfig(context, (current) =>
+				unwrap(
+					setSlideFields(current, args.id, {
+						title,
+						duration: args.durationSec,
+						enabled: args.enabled,
+						src: replacement?.path,
+					})
+				)
+			);
+			if (replacement)
+				await putFile(context, replacement.path, replacement.file);
+			return null;
+		},
+	});
 
 /** Board-only: swap a slide, an event's included, with its neighbour; a no-op at the ends. */
-export const moveConfigSlide = forBoard.mutation({
-	args: {
-		id: v.string(),
-		direction: v.union(v.literal("up"), v.literal("down")),
-	},
-	handler: async (context, args): Promise<null> => {
-		await editConfig(context, (current) =>
-			unwrap(moveSlide(current, args.id, args.direction))
-		);
-		return null;
-	},
-});
+export const moveConfigSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: {
+			id: v.string(),
+			direction: v.union(v.literal("up"), v.literal("down")),
+		},
+		handler: async (context, args): Promise<null> => {
+			await editConfig(context, (current) =>
+				unwrap(moveSlide(current, args.id, args.direction))
+			);
+			return null;
+		},
+	});
 
 /** Board-only: put every slide in the order of `ids` (the current ids, each once); event slides included. */
-export const reorderConfigSlides = forBoard.mutation({
-	args: { ids: v.array(v.string()) },
-	handler: async (context, args): Promise<null> => {
-		await editConfig(context, (current) =>
-			unwrap(reorderSlides(current, args.ids))
-		);
-		return null;
-	},
-});
+export const reorderConfigSlides = can("manage")
+	.the("Space")
+	.mutation({
+		args: { ids: v.array(v.string()) },
+		handler: async (context, args): Promise<null> => {
+			await editConfig(context, (current) =>
+				unwrap(reorderSlides(current, args.ids))
+			);
+			return null;
+		},
+	});
 
 /** Board-only: remove a manual slide; its file goes with the next save's prune. */
-export const removeConfigSlide = forBoard.mutation({
-	args: { id: v.string() },
-	handler: async (context, args): Promise<null> => {
-		await editConfig(context, (current) =>
-			unwrap(removeSlide(current, args.id))
-		);
-		return null;
-	},
-});
+export const removeConfigSlide = can("manage")
+	.the("Space")
+	.mutation({
+		args: { id: v.string() },
+		handler: async (context, args): Promise<null> => {
+			await editConfig(context, (current) =>
+				unwrap(removeSlide(current, args.id))
+			);
+			return null;
+		},
+	});

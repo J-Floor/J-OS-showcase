@@ -79,6 +79,25 @@ export function entitled(person: LifecyclePerson, now: number): boolean {
 	);
 }
 
+/** A board member or admin with access now: may host a guest, lead a project,
+ *  take a task or be a perk's contact. */
+export function isActiveBoardLevel(
+	person: LifecyclePerson,
+	now: number
+): boolean {
+	return isBoardLevel(person.tier) && entitled(person, now);
+}
+
+/** May vouch for a guest: a board member or admin with access now. */
+export function canHost(person: LifecyclePerson, now: number): boolean {
+	return isActiveBoardLevel(person, now);
+}
+
+/** Only a guest has a host. */
+export function canHaveHost(person: { tier: Tier }): boolean {
+	return person.tier === "guest";
+}
+
 /** Region C. The board override wins in both directions, by design. */
 // dry-ignore -- same override branching as doorFactState below, but it returns granted or denied for access and that one returns the four door states for display
 export function access(

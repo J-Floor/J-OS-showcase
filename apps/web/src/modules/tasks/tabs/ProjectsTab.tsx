@@ -10,11 +10,9 @@ import {
 } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { createEntitySelection } from "../../../shared/entity/createEntitySelection.ts";
 import { createSheetNav } from "../../../shared/entity/createSheetNav.ts";
-import { personName } from "../data/taskHelpers.ts";
-import type { Person, Project, Task } from "../data/tasksData.tsx";
+import type { Project, Task } from "../data/tasksData.tsx";
 import { useProjects, useTasks } from "../data/tasksData.tsx";
 import { createProjectsPageActions } from "../pageActions.ts";
 import { ProjectCard } from "../ProjectCard.tsx";
@@ -208,7 +206,6 @@ function createNestedTask(options: { tasks: Accessor<Task[] | undefined> }) {
  *  create sheet. */
 function TimelineView(props: {
 	projects: Project[] | undefined;
-	people: Person[];
 	tasks: Task[] | undefined;
 	onSelect: (id: Id<"projects">) => void;
 	onHoverIntent: () => void;
@@ -248,7 +245,6 @@ function TimelineView(props: {
 					timelineApi = api;
 				}}
 				projects={props.projects}
-				people={props.people}
 				tasks={props.tasks}
 				mode={mode()}
 				onSelect={props.onSelect}
@@ -261,14 +257,11 @@ function TimelineView(props: {
 
 /** What a project's card shows beside its name: its leader and task count. */
 function createProjectLookups(options: {
-	people: Accessor<Person[]>;
 	tasks: Accessor<Task[] | undefined>;
 }) {
 	return {
 		leaderName: (project: Project): string | undefined =>
-			project.leaderId
-				? personName(project.leaderId, options.people())
-				: undefined,
+			project.leaderName,
 		taskCount: (project: Project): number | undefined =>
 			options.tasks()?.filter((task) => task.projectId === project._id)
 				.length,
@@ -277,7 +270,6 @@ function createProjectLookups(options: {
 
 export function ProjectsTab(props: ProjectsTabProps): JSX.Element {
 	const projects = useProjects();
-	const boardLevel = useBoardLevel();
 	const tasks = useTasks();
 
 	const nestedTask = createNestedTask({ tasks: tasks.data });
@@ -296,7 +288,6 @@ export function ProjectsTab(props: ProjectsTabProps): JSX.Element {
 	});
 	const { projSel } = selection;
 	const { leaderName, taskCount } = createProjectLookups({
-		people: () => boardLevel.data() ?? [],
 		tasks: tasks.data,
 	});
 
@@ -308,7 +299,6 @@ export function ProjectsTab(props: ProjectsTabProps): JSX.Element {
 		<div class={styles.tab}>
 			<TimelineView
 				projects={projects.data()}
-				people={boardLevel.data() ?? []}
 				tasks={tasks.data()}
 				onSelect={selection.openProject}
 				onHoverIntent={projSel.intend}

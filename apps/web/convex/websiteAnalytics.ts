@@ -11,16 +11,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-	action,
-	internalQuery,
-	type MutationCtx,
-	type QueryCtx,
-} from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
-import { forBoard, internalMutation } from "./lib/functions.ts";
-import { refuse } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { can, internalMutation } from "./lib/functions.ts";
 import {
 	refreshOpensAt,
 	webAnalyticsErrorKindValidator,
@@ -84,25 +76,18 @@ async function upsertSnapshot(
 		});
 }
 
-export const snapshot = forBoard.query({
-	args: { days: webAnalyticsRangeValidator },
-	handler: async (context, { days }): Promise<SnapshotView> => {
-		return {
-			days,
-			configured: webAnalyticsConfigured(),
-			snapshot: stored(await snapshotRow(context.db, days)),
-		};
-	},
-});
-
-/** Board gate for {@link refresh}, which as an action has no `ctx.db`. */
-export const callerIsBoard = internalQuery({
-	args: {},
-	handler: async (context): Promise<boolean> => {
-		const access = await requireRole(context, BOARD_LEVEL);
-		return access.isOk();
-	},
-});
+export const snapshot = can("view")
+	.the("Analytics")
+	.query({
+		args: { days: webAnalyticsRangeValidator },
+		handler: async (context, { days }): Promise<SnapshotView> => {
+			return {
+				days,
+				configured: webAnalyticsConfigured(),
+				snapshot: stored(await snapshotRow(context.db, days)),
+			};
+		},
+	});
 
 /** Takes the range's refresh slot: false when one was taken within the guard
  *  window, otherwise records this attempt and returns true. */
@@ -142,36 +127,36 @@ export const recordFailure = internalMutation({
 	},
 });
 
-export const refresh = action({
-	args: { days: webAnalyticsRangeValidator },
-	handler: async (context, { days }): Promise<RefreshOutcome> => {
-		const isBoard = await context.runQuery(
-			internal.websiteAnalytics.callerIsBoard,
-			{}
-		);
-		if (!isBoard) refuse({ type: "Forbidden" });
-		const provider = webAnalyticsProvider();
-		if (!provider) return { kind: "notConfigured" };
-		const now = Date.now();
-		const isClaimed = await context.runMutation(
-			internal.websiteAnalytics.claimRefresh,
-			{ days, now }
-		);
-		if (!isClaimed) return { kind: "skipped" };
-		const result = await provider.summary(days, now);
-		if (result.isErr()) {
-			await context.runMutation(internal.websiteAnalytics.recordFailure, {
+export const refresh = can("view")
+	.the("Analytics")
+	.action({
+		args: { days: webAnalyticsRangeValidator },
+		handler: async (context, { days }): Promise<RefreshOutcome> => {
+			const provider = webAnalyticsProvider();
+			if (!provider) return { kind: "notConfigured" };
+			const now = Date.now();
+			const isClaimed = await context.runMutation(
+				internal.websiteAnalytics.claimRefresh,
+				{ days, now }
+			);
+			if (!isClaimed) return { kind: "skipped" };
+			const result = await provider.summary(days, now);
+			if (result.isErr()) {
+				await context.runMutation(
+					internal.websiteAnalytics.recordFailure,
+					{
+						days,
+						kind: result.error.kind,
+						at: now,
+					}
+				);
+				return { kind: "failed", error: result.error.kind };
+			}
+			await context.runMutation(internal.websiteAnalytics.recordSuccess, {
 				days,
-				kind: result.error.kind,
-				at: now,
+				summary: result.value,
+				fetchedAt: now,
 			});
-			return { kind: "failed", error: result.error.kind };
-		}
-		await context.runMutation(internal.websiteAnalytics.recordSuccess, {
-			days,
-			summary: result.value,
-			fetchedAt: now,
-		});
-		return { kind: "refreshed" };
-	},
-});
+			return { kind: "refreshed" };
+		},
+	});

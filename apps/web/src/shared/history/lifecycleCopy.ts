@@ -196,18 +196,24 @@ const DOOR_FACT_TONE: Record<FactOf<"door">["state"], Tone | undefined> = {
 	closed: undefined,
 };
 
-/** "Door: Open" read as a statement about the building. This line is about one
- *  person: whether the lock lets THEM in right now. */
-function doorFactValue(fact: FactOf<"door">): string {
-	if (fact.state === "suspended")
-		return `Blocked by ${byWhom(fact.actorName)}`;
+const DOOR_FACT_VALUE: Record<
+	FactOf<"door">["state"],
+	(fact: FactOf<"door">) => string
+> = {
+	suspended: (fact) => `Blocked by ${byWhom(fact.actorName)}`,
 	// Not "forced by X": that said who did it but not what it costs. The
 	// override never expires, so this person keeps getting in long after their
 	// membership ends. "Forever" is the part worth reading; the actor is the
 	// footnote.
-	if (fact.state === "forced_open")
-		return `Allowed forever (${byWhom(fact.actorName)})`;
-	return fact.state === "open" ? "Allowed" : "Not allowed";
+	forced_open: (fact) => `Allowed forever (${byWhom(fact.actorName)})`,
+	open: () => "Allowed",
+	closed: () => "Not allowed",
+};
+
+/** "Door: Open" read as a statement about the building. This line is about one
+ *  person: whether the lock lets THEM in right now. */
+function doorFactValue(fact: FactOf<"door">): string {
+	return DOOR_FACT_VALUE[fact.state](fact);
 }
 
 export type FactLine = {

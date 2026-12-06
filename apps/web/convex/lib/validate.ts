@@ -49,3 +49,14 @@ export function optionalCappedText(
 		trimmed === "" ? undefined : trimmed
 	);
 }
+
+/** A batch's ids: at most `max`, each once. Checked before any write. */
+export function checkBatch(
+	ids: readonly string[],
+	max: number
+): Result<void, InputError> {
+	if (ids.length > max) return err({ type: "BatchTooLarge" });
+	return new Set(ids).size === ids.length
+		? ok()
+		: err({ type: "BatchDuplicateIds" });
+}

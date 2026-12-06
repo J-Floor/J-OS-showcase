@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 
 import { internalQuery } from "./_generated/server";
-import { forBoard, forCommunity } from "./lib/functions.ts";
+import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { checkLength, SSID_MAX, WIFI_PASSWORD_MAX } from "./lib/validate.ts";
 import { readWifi } from "./lib/wifi.ts";
@@ -14,12 +14,16 @@ import { readWifi } from "./lib/wifi.ts";
  * would hand the password to any email on the internet. Logged-out visitors
  * receive it a different way (the `confirmVisitor` result), never here.
  */
-export const get = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<{ ssid: string; password: string }> => {
-		return unwrap(await readWifi(context.db));
-	},
-});
+export const get = can("view")
+	.the("SpaceInfo")
+	.query({
+		args: {},
+		handler: async (
+			context
+		): Promise<{ ssid: string; password: string }> => {
+			return unwrap(await readWifi(context.db));
+		},
+	});
 
 /**
  * Internal-only: the current Wi-Fi credentials, unauthenticated. Called
@@ -40,24 +44,27 @@ export const read = internalQuery({
  * singleton — patches the existing row if one exists, else inserts the first
  * one (the first edit creates the row `readWifi` requires).
  */
-export const update = forBoard.mutation({
-	args: { ssid: v.string(), password: v.string() },
-	handler: async (context, args): Promise<void> => {
-		unwrap(checkLength(args.ssid, SSID_MAX));
-		unwrap(checkLength(args.password, WIFI_PASSWORD_MAX));
-		const ssid = args.ssid.trim();
-		if (ssid === "") refuse({ type: "WifiSsidRequired" });
-		// Validate the password is non-blank, but store it verbatim: a WPA
-		// passphrase may legitimately contain leading/trailing spaces, so
-		// trimming what we save could silently break the network.
-		const password = args.password;
-		if (password.trim() === "") refuse({ type: "WifiPasswordRequired" });
+export const update = can("manage")
+	.the("Space")
+	.mutation({
+		args: { ssid: v.string(), password: v.string() },
+		handler: async (context, args): Promise<void> => {
+			unwrap(checkLength(args.ssid, SSID_MAX));
+			unwrap(checkLength(args.password, WIFI_PASSWORD_MAX));
+			const ssid = args.ssid.trim();
+			if (ssid === "") refuse({ type: "WifiSsidRequired" });
+			// Validate the password is non-blank, but store it verbatim: a WPA
+			// passphrase may legitimately contain leading/trailing spaces, so
+			// trimming what we save could silently break the network.
+			const password = args.password;
+			if (password.trim() === "")
+				refuse({ type: "WifiPasswordRequired" });
 
-		const existing = await context.db.query("wifiConfig").first();
-		if (existing) {
-			await context.db.patch(existing._id, { ssid, password });
-		} else {
-			await context.db.insert("wifiConfig", { ssid, password });
-		}
-	},
-});
+			const existing = await context.db.query("wifiConfig").first();
+			if (existing) {
+				await context.db.patch(existing._id, { ssid, password });
+			} else {
+				await context.db.insert("wifiConfig", { ssid, password });
+			}
+		},
+	});

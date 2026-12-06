@@ -1,10 +1,9 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
 import { eventLive, insertAttendanceOnce } from "./lib/attendance.ts";
 import { redeemToken, type ConfirmStatus } from "./lib/confirmToken.ts";
-import { forCommunity, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { getOrRefuse, refuse } from "./lib/result.ts";
 import type { Wifi } from "./lib/wifi.ts";
 
@@ -22,19 +21,21 @@ type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
  * the caller here is picking a live event right now, so a deleted or
  * nonexistent `eventId` is a real error. Dedup still comes from `insertAttendanceOnce`.
  */
-export const checkInToEvent = forCommunity.mutation({
-	args: { eventId: v.id("events") },
-	handler: async (context, { eventId }): Promise<{ ok: boolean }> => {
-		const event = await getOrRefuse(context.db, eventId, {
-			type: "EventNotFound",
-		});
-		// Hard stop, no grace.
-		if (!eventLive(event, Date.now()))
-			return refuse({ type: "EventEnded" });
-		await insertAttendanceOnce(context, context.viewer._id, eventId);
-		return { ok: true };
-	},
-});
+export const checkInToEvent = can("view")
+	.the("Events")
+	.mutation({
+		args: { eventId: v.id("events") },
+		handler: async (context, { eventId }): Promise<{ ok: boolean }> => {
+			const event = await getOrRefuse(context.db, eventId, {
+				type: "EventNotFound",
+			});
+			// Hard stop, no grace.
+			if (!eventLive(event, Date.now()))
+				return refuse({ type: "EventEnded" });
+			await insertAttendanceOnce(context, context.viewer._id, eventId);
+			return { ok: true };
+		},
+	});
 
 /**
  * A non-visitor's event-invite confirm, redeemed atomically in one mutation
@@ -71,7 +72,7 @@ export const confirmEventInviteByToken = internalMutation({
 	},
 });
 
-export const confirmEventInvite = action({
+export const confirmEventInvite = publicEndpoint.action({
 	args: { token: v.string() },
 	handler: async (
 		context,

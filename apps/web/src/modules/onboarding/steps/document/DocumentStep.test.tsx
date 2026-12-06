@@ -78,3 +78,15 @@ test("uses the guest template for a guest's preview, not the member one", () => 
 	const doc = document.querySelector("object");
 	expect(doc?.getAttribute("data")).toBe("/agreements/guest.pdf");
 });
+
+test("a tier with no agreement variant falls back to the member template", () => {
+	render(() => (
+		<DocumentStep
+			person={{ ...person, tier: "board" }}
+			onComplete={() => Promise.resolve()}
+		/>
+	));
+	fireEvent.click(screen.getByRole("button", { name: /read inline/i }));
+	const doc = document.querySelector("object");
+	expect(doc?.getAttribute("data")).toBe("/agreements/member.pdf");
+});

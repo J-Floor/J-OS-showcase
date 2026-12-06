@@ -3,6 +3,7 @@
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
 		"packages/config-eslint/rules/fixtures/**/*.{ts,tsx}",
+		"packages/eslint-plugin-thin-view/rules/fixtures/**/*.{ts,tsx}",
 		"apps/web/vitest.stryker.config.ts",
 		"apps/landing-page-legacy/src/entry-server.tsx",
 		"apps/landing-page/src/entry-server.tsx",

@@ -2,44 +2,52 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
-const { staffRef } = vi.hoisted(() => ({
-	staffRef: { current: undefined as unknown[] | undefined },
-}));
+import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 
 vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
-vi.mock("../../../shared/data/boardLevel.tsx", async (orig) => ({
-	...(await orig<typeof import("../../../shared/data/boardLevel.tsx")>()),
-	useBoardLevel: () => ({
-		data: () => staffRef.current,
-		isLoading: () => false,
-		error: () => {},
-	}),
-}));
-
-import type { Doc } from "../../../../convex/_generated/dataModel";
-
 import { HostSelectCell } from "./HostSelectCell.tsx";
 
 afterEach(() => {
 	cleanup();
-	staffRef.current = undefined;
 });
 
-const row = { _id: "g1", hostedById: "s1" } as unknown as Doc<"people">;
+function guestRow(fields: {
+	hostName?: string;
+	canSetHost?: boolean;
+}): PersonRow {
+	return {
+		...withRowDecisions({ tier: "guest", stage: "active" }),
+		_id: "g1",
+		...fields,
+	} as unknown as PersonRow;
+}
 
-test("shows a skeleton, not blank text, while the staff list loads", () => {
-	staffRef.current = undefined;
-	const { container } = render(() => <HostSelectCell row={row} />);
-	expect(container.querySelector("[data-width='medium']")).not.toBeNull();
-	expect(screen.queryByText("Pick a board member")).toBeNull();
-});
-
-test("shows the host name once the staff list loads", () => {
-	staffRef.current = [{ _id: "s1", firstName: "Bo", lastName: "Ard" }];
-	const { container } = render(() => <HostSelectCell row={row} />);
+test("shows the host name the server resolved", () => {
+	render(() => <HostSelectCell row={guestRow({ hostName: "Bo Ard" })} />);
 	expect(screen.getByText("Bo Ard")).toBeInTheDocument();
-	expect(container.querySelector("[data-width]")).toBeNull();
+});
+
+test("asks to pick a host when there is none", () => {
+	render(() => <HostSelectCell row={guestRow({})} />);
+	expect(screen.getByText("Pick a host")).toBeInTheDocument();
+});
+
+test("shows a dash, not a prompt, where no host can be set and none is named", () => {
+	render(() => <HostSelectCell row={guestRow({ canSetHost: false })} />);
+	expect(screen.getByText("—")).toBeInTheDocument();
+	expect(screen.queryByText("Pick a host")).toBeNull();
+});
+
+test("shows the host read-only where the backend says no host can be set", () => {
+	render(() => (
+		<HostSelectCell
+			row={guestRow({ hostName: "Bo Ard", canSetHost: false })}
+		/>
+	));
+	expect(screen.getByText("Bo Ard")).toBeInTheDocument();
+	expect(screen.queryByRole("button")).toBeNull();
 });

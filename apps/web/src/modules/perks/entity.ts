@@ -10,7 +10,6 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { PerkRequestRow } from "../../../convex/perkRequests.ts";
 import type { PerkRow } from "../../../convex/perks.ts";
-import { useCan } from "../../lib/ability.tsx";
 import { prefetchSpec } from "../../shared/data/queryKeeper.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
@@ -23,36 +22,12 @@ import {
 	perkRequestQuery,
 	prefetchRequestSheet,
 } from "./requests/requestQueries.ts";
-import { visiblePerks } from "./visiblePerks.ts";
 
-/**
- * `useRows` for the perks descriptor: the perks the viewer's list shows, so
- * the page, the palette and a peek agree. A member's are the ones still
- * running, plus any ended one they have a request open on, so a request in
- * progress never drops out of sight. `undefined` until both lists load: a
- * `?perk=` link to such an ended perk would otherwise read as a dead link
- * and close. A memo, so the rows keep their identity until a query or the
- * viewer's role changes. Called inside a component.
- */
+/** The perks the viewer's table lists: what `listPerks` returns, which the
+ *  backend narrows to what this viewer may see. Called inside a component. */
 function usePerkRows(): Accessor<PerkRow[] | undefined> {
 	const perks = useQuery(api.perks.listPerks, {});
-	const mine = useQuery(api.perkRequests.myOpenPerkRequests, {});
-	const can = useCan();
-	const rows = createMemo(() => {
-		const loaded = perks.data();
-		const open = mine.data();
-		return (
-			loaded &&
-			open &&
-			visiblePerks(
-				loaded,
-				can.I("manage").the("Perks"),
-				Date.now(),
-				new Set(open.map((request) => request.perkId))
-			)
-		);
-	});
-	return rows;
+	return () => perks.data();
 }
 
 /** Warms what a perk's sheet reads for the board alone: its request list.

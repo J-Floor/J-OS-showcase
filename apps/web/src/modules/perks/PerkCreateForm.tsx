@@ -195,7 +195,7 @@ function PerkHandlingFields(props: { form: PerkCreateFormState }): JSX.Element {
 			<PersonSelect
 				label={perkFields.contact.label}
 				labelHidden={false}
-				placeholder="Pick a board member"
+				placeholder="Pick a contact"
 				people={boardLevel.data() ?? []}
 				value={props.form.contactId()}
 				onChange={(contactId) => {

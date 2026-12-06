@@ -58,6 +58,7 @@ vi.mock("./data/tasksData.tsx", () => ({
 		update: vi.fn(),
 		remove: vi.fn(),
 	}),
+	useTaskBatchActions: () => ({ moveAll: vi.fn(), removeAll: vi.fn() }),
 	useProjectActions: () => ({
 		create: vi.fn(),
 		update: vi.fn(),

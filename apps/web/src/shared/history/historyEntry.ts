@@ -47,6 +47,12 @@ function mergedEmail(meta: unknown): string | undefined {
 /** What a perk entry calls the perk once it has been deleted. */
 const DELETED_PERK = "a perk";
 
+/** The door-log icon for each action: a lock or an unlock. */
+const DOOR_ACTION_ICON: Record<DoorActionEntry["action"], string> = {
+	lock: ICONS.lock,
+	unlock: ICONS.unlock,
+};
+
 /**
  * One builder per history kind. Typed over every `HistoryKind`, so a new kind
  * fails to compile until it has a renderer; there is no fallback.
@@ -119,7 +125,7 @@ export const ENTRY_BODY_BY_KIND: EntryBodyByKind = {
 	// this person and the door.
 	door_action: (entry) => ({
 		kind: "Door",
-		icon: entry.action === "lock" ? ICONS.lock : ICONS.unlock,
+		icon: DOOR_ACTION_ICON[entry.action],
 		title: doorActionLabel(entry.action, entry.slot, entry.outcome),
 		detail: entry.detail,
 		actor: entry.actorName,

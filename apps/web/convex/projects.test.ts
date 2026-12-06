@@ -32,7 +32,7 @@ async function seedLeader(
 			email: "lead@example.org",
 			firstName: "L",
 			lastName: "D",
-			tier: "member",
+			tier: "board",
 			stage: "active",
 			stageSince: Date.now(),
 		})

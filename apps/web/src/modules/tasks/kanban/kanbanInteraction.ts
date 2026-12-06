@@ -7,7 +7,7 @@ import { createActionKeys } from "../../../shared/actions/createActionKeys.ts";
 import type { ActionDescriptor } from "../../../shared/actions/shortcuts.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { toaster } from "../../../shared/toaster.ts";
-import type { Task, TaskActions } from "../data/tasksData.tsx";
+import type { Task, TaskBatchActions } from "../data/tasksData.tsx";
 
 import { TASK_STATUSES, type TaskStatus } from "./onDrop.ts";
 
@@ -204,9 +204,24 @@ export function createDropHandler(options: {
 	groupDrag: ReturnType<typeof createGroupDrag>;
 	overrides: ReturnType<typeof createStatusOverrides>;
 	tasks: Accessor<Task[] | undefined>;
-	actions: TaskActions;
+	batch: TaskBatchActions;
 }) {
-	const { selection, overrides, actions } = options;
+	const { selection, overrides } = options;
+
+	/** One batch call for the cards that change column. A refused batch takes
+	 *  its cards back to where they were, and the user is told why. */
+	function persistMoves(moved: string[], status: TaskStatus): void {
+		if (moved.length === 0) return;
+		void options.batch
+			.moveAll(moved as Id<"tasks">[], status)
+			.then((result) => {
+				if (!result.isErr()) return;
+				overrides.setOverride((current) =>
+					withoutFailedMoves(current, moved, status)
+				);
+				toaster.create({ type: "error", title: result.error.message });
+			});
+	}
 
 	options.context[1].onDragEnd(({ draggable, droppable }) => {
 		options.groupDrag.clearOffsets();
@@ -233,23 +248,7 @@ export function createDropHandler(options: {
 			for (const id of ids) next[id] = status;
 			return next;
 		});
-		void Promise.all(
-			moved.map((id) => actions.update({ id: id as Id<"tasks">, status }))
-		).then((results) => {
-			const failedIds: string[] = [];
-			let message = "";
-			for (const [index, result] of results.entries()) {
-				if (result.isErr()) {
-					failedIds.push(moved[index]);
-					message = result.error.message;
-				}
-			}
-			if (failedIds.length === 0) return;
-			overrides.setOverride((current) =>
-				withoutFailedMoves(current, failedIds, status)
-			);
-			toaster.create({ type: "error", title: message });
-		});
+		persistMoves(moved, status);
 		if (isCompleted) {
 			// Burst from the card's resting spot in Done — wait a frame for the
 			// re-render to move it there.
@@ -276,9 +275,9 @@ type SelectionTarget = typeof SELECTION_TARGET;
  *  returned `action` feeds the "Delete N selected" button and the key. */
 export function createBulkDelete(options: {
 	selection: MarqueeSelection;
-	actions: TaskActions;
+	batch: TaskBatchActions;
 }) {
-	const { selection, actions } = options;
+	const { selection, batch } = options;
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
 
 	const action: ActionDescriptor<SelectionTarget> = {
@@ -325,14 +324,11 @@ export function createBulkDelete(options: {
 			const ids = [...selection.selected()];
 			setConfirmOpen(false);
 			selection.setSelected(new Set<string>());
-			void Promise.all(
-				ids.map((id) => actions.remove(id as Id<"tasks">))
-			).then((results) => {
-				const failed = results.find((result) => result.isErr());
-				if (failed?.isErr())
+			void batch.removeAll(ids as Id<"tasks">[]).then((result) => {
+				if (result.isErr())
 					toaster.create({
 						type: "error",
-						title: failed.error.message,
+						title: result.error.message,
 					});
 			});
 		},
@@ -344,12 +340,12 @@ export type BulkDelete = ReturnType<typeof createBulkDelete>;
 
 /** The board's selected cards and their Delete, made by the tab that holds
  *  the board, so its bar can carry the Delete. */
-export function createCardSelection(actions: TaskActions): {
+export function createCardSelection(batch: TaskBatchActions): {
 	selection: MarqueeSelection;
 	bulkDelete: BulkDelete;
 } {
 	const selection = createMarqueeSelection();
-	return { selection, bulkDelete: createBulkDelete({ selection, actions }) };
+	return { selection, bulkDelete: createBulkDelete({ selection, batch }) };
 }
 
 /** What `createCardSelection` makes. */

@@ -102,6 +102,7 @@ test("a task of the project opens as a task peek", async () => {
 			title: "Fix the gutter",
 			status: "backlog",
 			assigneeIds: [],
+			assigneeNames: [],
 			projectId: "project-1",
 		},
 	];
@@ -122,6 +123,7 @@ test("closing a task peek opened from a project peek returns to the page", async
 			title: "Fix the gutter",
 			status: "backlog",
 			assigneeIds: [],
+			assigneeNames: [],
 			projectId: "project-1",
 		},
 	];

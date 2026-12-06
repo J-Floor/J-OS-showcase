@@ -9,11 +9,8 @@ vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync: addNote }),
 }));
 
-vi.mock("../../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({ data: () => [] }),
-}));
-
-import type { Doc } from "../../../../convex/_generated/dataModel";
+import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 
 import { NotesCell } from "./applicationColumns.tsx";
 
@@ -22,7 +19,12 @@ afterEach(() => {
 	addNote.mockReset();
 });
 
-const row = { _id: "p1", board: { noteLog: [] } } as unknown as Doc<"people">;
+const row = withRowDecisions({
+	_id: "p1",
+	tier: "guest",
+	stage: "active",
+	board: { noteLog: [] },
+}) as unknown as PersonRow;
 
 test("a refused note keeps the draft, says why, and blur does not resend it", async () => {
 	addNote.mockRejectedValueOnce(

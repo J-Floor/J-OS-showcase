@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the lifecycle write path (applyEvent, its effects and the batch entry points) is one cohesive module; splitting it would scatter the single writer */
 // apps/web/convex/lifecycle.ts
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
@@ -6,10 +7,12 @@ import { err, ok, type Result } from "neverthrow";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx } from "./_generated/server";
+import { checkBoardEvent } from "./lib/boardEvents.ts";
+import { TRIAGE_BATCH_MAX } from "./lib/constants.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { isLiveStage } from "./lib/derive.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
-import { forBoard, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation } from "./lib/functions.ts";
 import {
 	factsFor,
 	isMembershipActive,
@@ -28,6 +31,7 @@ import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
 import { formerOfTier, ROLE_TIERS } from "./lib/roles.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
+import { checkBatch } from "./lib/validate.ts";
 import {
 	notifyGuestAccessChanged,
 	notifyGuestExpired,
@@ -327,6 +331,25 @@ export async function currentActorId(
 }
 
 /**
+ * The reducer's verdict on `event` for this person, without writing. The one
+ * copy of load-facts-then-reduce: `applyEvent` and `checkEventLegal` both run
+ * it, so they cannot disagree. The event goes in: two edges (RE_ADMIT,
+ * SET_ROLE) resolve their stage against the tier they move INTO, not the one
+ * the row is in.
+ */
+async function planEvent(
+	context: MutationCtx,
+	person: Doc<"people">,
+	event: LifecycleEvent
+): Promise<Result<{ next: StateId; effects: Effect[] }, PeopleError>> {
+	return reduce(
+		stateOf(person),
+		event,
+		await loadFacts(context, person, event)
+	);
+}
+
+/**
  * The single write path for lifecycle state: load facts, reduce, patch, log,
  * run effects. Nothing else in the codebase may write `tier`/`stage`.
  *
@@ -343,10 +366,7 @@ export async function applyEvent(
 	invariant(person, "Person not found");
 
 	const from = stateOf(person);
-	// The event goes in: two edges (RE_ADMIT, SET_ROLE) resolve their stage
-	// against the tier they move INTO, not the one the row is in.
-	const facts = await loadFacts(context, person, event);
-	const transition = reduce(from, event, facts);
+	const transition = await planEvent(context, person, event);
 	if (transition.isErr()) return err(transition.error);
 	const { next, effects } = transition.value;
 
@@ -410,6 +430,44 @@ export async function applyEventIfLegal(
 	return result.isErr() && result.error.type === "IllegalTransition"
 		? null
 		: unwrap(result);
+}
+
+/**
+ * Whether `event` is legal for the person now, without writing: the check a
+ * batch runs on every person before its first write. Same facts and reducer
+ * as `applyEvent`, so the two cannot disagree.
+ */
+export async function checkEventLegal(
+	context: MutationCtx,
+	personId: Id<"people">,
+	event: LifecycleEvent
+): Promise<Result<void, PeopleError>> {
+	const person = await context.db.get(personId);
+	invariant(person, "Person not found");
+	const transition = await planEvent(context, person, event);
+	return transition.isErr() ? err(transition.error) : ok();
+}
+
+/**
+ * The batch shape shared by every all-or-nothing triage call: the bound and
+ * duplicates, the board-event checks, then legality for every person. Only
+ * after all of that does `apply` write, once per person, in order.
+ */
+export async function applyToAll(
+	context: MutationCtx,
+	personIds: Id<"people">[],
+	event: LifecycleEvent,
+	apply: (
+		personId: Id<"people">,
+		actorId: Id<"people"> | undefined
+	) => Promise<void>
+): Promise<void> {
+	unwrap(checkBatch(personIds, TRIAGE_BATCH_MAX));
+	unwrap(await checkBoardEvent(context, event, Date.now()));
+	for (const personId of personIds)
+		unwrap(await checkEventLegal(context, personId, event));
+	const actorId = await currentActorId(context);
+	for (const personId of personIds) await apply(personId, actorId);
 }
 
 /**
@@ -480,19 +538,42 @@ const lifecycleEvent = v.union(
 	v.object({ type: v.literal("REAPPLY") })
 );
 
-export const transition = forBoard.mutation({
-	args: { personId: v.id("people"), event: lifecycleEvent },
-	handler: async (context, { personId, event }) => {
-		return unwrap(
-			await applyEvent(
+export const transition = can("manage")
+	.the("Community")
+	.mutation({
+		args: { personId: v.id("people"), event: lifecycleEvent },
+		handler: async (context, { personId, event }) => {
+			unwrap(await checkBoardEvent(context, event, Date.now()));
+			return unwrap(
+				await applyEvent(
+					context,
+					personId,
+					event,
+					await currentActorId(context)
+				)
+			);
+		},
+	});
+
+/** One lifecycle event for several people, all or none: every person is
+ *  checked before the first write. The client splits a larger selection
+ *  into calls of at most TRIAGE_BATCH_MAX. */
+export const transitionMany = can("manage")
+	.the("Community")
+	.mutation({
+		args: { personIds: v.array(v.id("people")), event: lifecycleEvent },
+		handler: async (context, { personIds, event }) => {
+			await applyToAll(
 				context,
-				personId,
+				personIds,
 				event,
-				await currentActorId(context)
-			)
-		);
-	},
-});
+				async (personId, actorId) => {
+					unwrap(await applyEvent(context, personId, event, actorId));
+				}
+			);
+			return null;
+		},
+	});
 
 /**
  * Target of the SCHEDULE_WINDOW_EXPIRY effect, scheduled for the exact

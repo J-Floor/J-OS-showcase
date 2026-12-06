@@ -1,14 +1,12 @@
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { displayName } from "../../../../convex/lib/names.ts";
 import {
 	isoToUtcMidnight,
 	utcMidnightToIso,
 } from "../../../../convex/lib/time.ts";
 
-import type { Person, Project, Task } from "./tasksData.tsx";
+import type { Project, Task } from "./tasksData.tsx";
 
 type TaskLike = Pick<Task, "dueDate" | "_creationTime">;
-type PersonLike = Pick<Person, "_id" | "firstName" | "lastName">;
 type ProjectLike = Pick<Project, "_id" | "name">;
 
 /** Sentinel filter values for the Tasks assignee filter; any other value is a
@@ -52,21 +50,6 @@ export function sortColumn<T extends TaskLike>(tasks: readonly T[]): T[] {
 		const bd = b.dueDate ?? Infinity;
 		return ad === bd ? a._creationTime - b._creationTime : ad - bd;
 	});
-}
-
-export function personName(
-	id: Id<"people">,
-	people: readonly PersonLike[]
-): string {
-	const person = people.find((candidate) => candidate._id === id);
-	return person ? displayName(person) : "Unknown";
-}
-
-export function assigneeNames(
-	ids: readonly Id<"people">[],
-	people: readonly PersonLike[]
-): string[] {
-	return ids.map((id) => personName(id, people));
 }
 
 export function projectName(

@@ -2,13 +2,12 @@ import { morphPart, PropertyRow, Query, Skeleton } from "@j-os/design-system";
 import { For, Show } from "solid-js";
 
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
+import type { PersonRow } from "../../../../convex/people.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatDate } from "../../../shared/time.ts";
 import { personFields } from "../fields.ts";
-import { hostDisplay } from "../hostDisplay.ts";
 import { attendedEventsQuery } from "../queries.ts";
 import { VentureLink } from "../VentureLink.tsx";
 
@@ -19,22 +18,13 @@ import {
 } from "./labels.ts";
 import styles from "./PersonDetail.module.scss";
 
-/** Resolves a person's host to a display name: the referenced board member's
- * name via `hostedById`, falling back to the legacy `hostedBy` string. */
-function HostName(props: { person: Doc<"people"> }) {
-	const boardLevel = useBoardLevel();
-	function host() {
-		return hostDisplay(boardLevel.data(), props.person);
-	}
-	return (
-		<Show when={!host().loading} fallback={<Skeleton width="medium" />}>
-			<span>{host().name ?? "—"}</span>
-		</Show>
-	);
+/** A person's host for display: the name the backend resolved (`hostName`). */
+function HostName(props: { person: PersonRow }) {
+	return <span>{props.person.hostName ?? "—"}</span>;
 }
 
 /** The original read-only field list, shown when not editing. */
-export function ReadOnlyDetail(props: { person: Doc<"people"> }) {
+export function ReadOnlyDetail(props: { person: PersonRow }) {
 	function person() {
 		return props.person;
 	}

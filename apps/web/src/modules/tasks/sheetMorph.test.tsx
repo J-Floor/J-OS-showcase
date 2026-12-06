@@ -116,6 +116,7 @@ beforeEach(() => {
 			_creationTime: 0,
 			name: "Roof",
 			leaderId: "u1",
+			leaderName: "Ada Lovelace",
 			startDate: today - 5 * DAY,
 			endDate: today + 5 * DAY,
 		},
@@ -245,9 +246,6 @@ test("dragging the New row opens a create sheet that morphs out of the dragged r
 });
 
 test("a task card's fields carry the keys of the task sheet's rows", () => {
-	const people = [
-		{ _id: "u1", firstName: "Ada", lastName: "Lovelace" },
-	] as never;
 	const projects = [{ _id: "p1", name: "Roof" }] as never;
 	// The sheet reads the projects itself.
 	rows.projects = projects;
@@ -257,17 +255,13 @@ test("a task card's fields carry the keys of the task sheet's rows", () => {
 		title: "Fix the gutter",
 		status: "backlog",
 		assigneeIds: ["u1"],
+		assigneeNames: ["Ada Lovelace"],
 		projectId: "p1",
 		dueDate: Date.parse("2026-06-22"),
 	} as never;
 	render(() => (
 		<>
-			<TaskCard
-				task={task}
-				people={people}
-				projects={projects}
-				onClick={() => {}}
-			/>
+			<TaskCard task={task} projects={projects} onClick={() => {}} />
 			<TaskSheet open onOpenChange={() => {}} task={task} />
 		</>
 	));

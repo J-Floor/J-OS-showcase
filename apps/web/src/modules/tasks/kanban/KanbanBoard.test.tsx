@@ -10,18 +10,17 @@ vi.mock("convex-solidjs", () => ({
 	useQuery: () => ({ data: () => {} }),
 }));
 
-import { useTaskActions } from "../data/tasksData.tsx";
+import { useTaskBatchActions } from "../data/tasksData.tsx";
 
 import { KanbanBoard } from "./KanbanBoard.tsx";
 import { createCardSelection } from "./kanbanInteraction.ts";
 
 function board(tasks: never[] | undefined) {
 	return render(() => {
-		const cards = createCardSelection(useTaskActions());
+		const cards = createCardSelection(useTaskBatchActions());
 		return (
 			<KanbanBoard
 				tasks={tasks}
-				people={[]}
 				projects={[]}
 				onCardClick={() => {}}
 				onAddTask={() => {}}

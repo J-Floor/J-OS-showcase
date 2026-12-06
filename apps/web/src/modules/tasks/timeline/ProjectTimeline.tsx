@@ -2,8 +2,7 @@ import { Query } from "@j-os/design-system";
 import { createMemo, Show, type JSX } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { personName } from "../data/taskHelpers.ts";
-import type { Person, Project, Task } from "../data/tasksData.tsx";
+import type { Project, Task } from "../data/tasksData.tsx";
 
 import styles from "./ProjectTimeline.module.scss";
 import {
@@ -35,7 +34,6 @@ type ProjectTimelineProps = {
 	/** Receives the timeline's imperative API once, when it is created. */
 	ref?: (api: ProjectTimelineApi) => void;
 	projects: Project[] | undefined;
-	people: Person[];
 	tasks: Task[] | undefined;
 	mode: ViewMode;
 	onSelect: (id: Id<"projects">) => void;
@@ -74,11 +72,6 @@ function createTimelineModel(props: ProjectTimelineProps) {
 		)
 	);
 
-	function leaderName(bar: TimelineBar): string | undefined {
-		return bar.leaderId
-			? personName(bar.leaderId, props.people)
-			: undefined;
-	}
 	/** The bar's task count; `undefined` while the tasks load. */
 	function taskCount(bar: TimelineBar): number | undefined {
 		return props.tasks?.filter((task) => task.projectId === bar.id).length;
@@ -87,7 +80,6 @@ function createTimelineModel(props: ProjectTimelineProps) {
 	return {
 		mode,
 		timeline,
-		leaderName,
 		taskCount,
 		scroll: createTimelineScroll({
 			mode,
@@ -111,7 +103,7 @@ function createTimelineModel(props: ProjectTimelineProps) {
 }
 
 export function ProjectTimeline(props: ProjectTimelineProps): JSX.Element {
-	const { mode, timeline, scroll, barDrag, newDrag, leaderName, taskCount } =
+	const { mode, timeline, scroll, barDrag, newDrag, taskCount } =
 		createTimelineModel(props);
 	// eslint-disable-next-line solid/reactivity -- a ref callback is called once, at setup
 	props.ref?.({ scrollToToday: scroll.scrollToToday });
@@ -133,7 +125,6 @@ export function ProjectTimeline(props: ProjectTimelineProps): JSX.Element {
 								<div class={styles.grid}>
 									<TimelineLabels
 										timeline={current}
-										leaderName={leaderName}
 										taskCount={taskCount}
 										onSelect={props.onSelect}
 										onHoverIntent={props.onHoverIntent}

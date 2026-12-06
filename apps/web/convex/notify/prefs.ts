@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { forCommunity } from "../lib/functions.ts";
+import { can } from "../lib/functions.ts";
 import { refuse } from "../lib/result.ts";
 
 import {
@@ -23,41 +23,45 @@ export type CategoryPrefRow = {
 };
 
 /** The caller's switches, one row per category their tier can receive. */
-export const mine = forCommunity.query({
-	args: {},
-	handler: (context): CategoryPrefRow[] => {
-		return categoriesForTier(context.viewer.tier).map((category) => {
-			const info = CATEGORY_INFO[category];
-			return {
-				category,
-				label: info.label,
-				description: info.description,
-				...(info.note ? { note: info.note } : {}),
-				...(info.pushOnly ? { pushOnly: true } : {}),
-				...prefFor(context.viewer.notificationPrefs, category),
-				...(info.pushOnly ? { email: false } : {}),
-			};
-		});
-	},
-});
+export const mine = can("view")
+	.the("Notifications")
+	.query({
+		args: {},
+		handler: (context): CategoryPrefRow[] => {
+			return categoriesForTier(context.viewer.tier).map((category) => {
+				const info = CATEGORY_INFO[category];
+				return {
+					category,
+					label: info.label,
+					description: info.description,
+					...(info.note ? { note: info.note } : {}),
+					...(info.pushOnly ? { pushOnly: true } : {}),
+					...prefFor(context.viewer.notificationPrefs, category),
+					...(info.pushOnly ? { email: false } : {}),
+				};
+			});
+		},
+	});
 
-export const set = forCommunity.mutation({
-	args: {
-		category: categoryValidator,
-		push: v.boolean(),
-		email: v.boolean(),
-	},
-	handler: async (context, { category, push, email }): Promise<null> => {
-		if (!categoriesForTier(context.viewer.tier).includes(category))
-			refuse({ type: "Forbidden" });
-		const notificationPrefs: NotificationPrefs = {
-			...(context.viewer.notificationPrefs ?? {}),
-		};
-		notificationPrefs[category] = {
-			push,
-			email: CATEGORY_INFO[category].pushOnly ? false : email,
-		};
-		await context.db.patch(context.viewer._id, { notificationPrefs });
-		return null;
-	},
-});
+export const set = can("view")
+	.the("Notifications")
+	.mutation({
+		args: {
+			category: categoryValidator,
+			push: v.boolean(),
+			email: v.boolean(),
+		},
+		handler: async (context, { category, push, email }): Promise<null> => {
+			if (!categoriesForTier(context.viewer.tier).includes(category))
+				refuse({ type: "Forbidden" });
+			const notificationPrefs: NotificationPrefs = {
+				...(context.viewer.notificationPrefs ?? {}),
+			};
+			notificationPrefs[category] = {
+				push,
+				email: CATEGORY_INFO[category].pushOnly ? false : email,
+			};
+			await context.db.patch(context.viewer._id, { notificationPrefs });
+			return null;
+		},
+	});

@@ -1,10 +1,10 @@
 import { invariant } from "@j-os/result";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalQuery } from "./_generated/server";
+import { type MutationCtx, internalQuery } from "./_generated/server";
 import { applyDoorOverride } from "./door.ts";
 import { formatEmailDate } from "./emails/format.ts";
 import { alreadyActive } from "./emails/generated/alreadyActive.ts";
@@ -17,6 +17,7 @@ import {
 	insertAttendanceOnce,
 	settlePendingEvent,
 } from "./lib/attendance.ts";
+import { checkBoardEvent } from "./lib/boardEvents.ts";
 import {
 	issueToken,
 	newConfirmToken,
@@ -28,7 +29,7 @@ import { sendEmail } from "./lib/email.ts";
 import { validEmail } from "./lib/emailAddress.ts";
 import { normalizeEmail, personByEmail } from "./lib/emailAddress.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
-import { forBoard, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { legalEvents, stateOf } from "./lib/lifecycle.ts";
 import type { LifecycleEvent } from "./lib/lifecycleTypes.ts";
 import {
@@ -52,6 +53,7 @@ import {
 import {
 	applyEvent,
 	applyEventIfLegal,
+	applyToAll,
 	currentActorId,
 	logFieldEdit,
 } from "./lifecycle.ts";
@@ -202,23 +204,25 @@ function blockedApplicationEmail(
  * table, and anyone the board has decided on has left the prospect tier
  * entirely, so no state filter is needed on top.
  */
-export const list = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		// Verified only, by index: an unverified sign-up lies outside the
-		// range, so its insert does not re-run this query for every board
-		// session.
-		const prospects = await context.db
-			.query("people")
-			.withIndex("by_tier_and_verifiedAt", (range) =>
-				range.eq("tier", "prospect").gte("verifiedAt", 0)
-			)
-			.collect();
-		// Same shape as the Members and Guests rosters: all three tabs read one
-		// table now, so they get one row type and share one detail sheet.
-		return withStatus(context, prospects);
-	},
-});
+export const list = can("view")
+	.the("Applications")
+	.query({
+		args: {},
+		handler: async (context) => {
+			// Verified only, by index: an unverified sign-up lies outside the
+			// range, so its insert does not re-run this query for every board
+			// session.
+			const prospects = await context.db
+				.query("people")
+				.withIndex("by_tier_and_verifiedAt", (range) =>
+					range.eq("tier", "prospect").gte("verifiedAt", 0)
+				)
+				.collect();
+			// Same shape as the Members and Guests rosters: all three tabs read one
+			// table now, so they get one row type and share one detail sheet.
+			return withStatus(context, prospects);
+		},
+	});
 
 /**
  * The score is a single value shared by all board members, stored on
@@ -231,46 +235,63 @@ export const list = forBoard.query({
  * stays queued (unrated), never bounced back out of the queue. Same field write
  * the machine's own `RESET_SCORE` effect makes, minus any state transition.
  */
-export const setScore = forBoard.mutation({
-	args: { personId: v.id("people"), value: v.optional(v.number()) },
-	handler: async (context, { personId, value }) => {
-		const person = await context.db.get(personId);
-		invariant(person, "Person not found");
-		const before = person.board?.score;
-		// Nothing to do when the value is unchanged (incl. clearing an already
-		// unscored person): no write, no audit row, no redundant SET_SCORE.
-		if (before !== value) {
-			const actorId = await currentActorId(context);
-			await logFieldEdit(context, {
-				personId,
-				field: "board.score",
-				before,
-				after: value,
-				actorId,
-			});
-			await context.db.patch(personId, {
-				board: { ...(person.board ?? {}), score: value },
-			});
-			// Clearing is not a scoring event — only a real score drives the queue.
-			if (value !== undefined) {
-				await applyEventIfLegal(
-					context,
+export const setScore = can("manage")
+	.the("Applications")
+	.mutation({
+		args: { personId: v.id("people"), value: v.optional(v.number()) },
+		handler: async (context, { personId, value }) => {
+			const person = await context.db.get(personId);
+			invariant(person, "Person not found");
+			const before = person.board?.score;
+			// Nothing to do when the value is unchanged (incl. clearing an already
+			// unscored person): no write, no audit row, no redundant SET_SCORE.
+			if (before !== value) {
+				const actorId = await currentActorId(context);
+				await logFieldEdit(context, {
 					personId,
-					{ type: "SET_SCORE" },
-					actorId
-				);
+					field: "board.score",
+					before,
+					after: value,
+					actorId,
+				});
+				await context.db.patch(personId, {
+					board: { ...(person.board ?? {}), score: value },
+				});
+				// Clearing is not a scoring event — only a real score drives the queue.
+				if (value !== undefined) {
+					await applyEventIfLegal(
+						context,
+						personId,
+						{ type: "SET_SCORE" },
+						actorId
+					);
+				}
 			}
-		}
-		return null;
-	},
-});
+			return null;
+		},
+	});
 
-type BoardDecision =
-	| { kind: "deny" }
-	| { kind: "member" }
-	| { kind: "guest"; until?: number; hostedById?: Id<"people"> };
+const boardDecision = v.union(
+	v.object({ kind: v.literal("deny") }),
+	v.object({ kind: v.literal("member") }),
+	v.object({
+		kind: v.literal("guest"),
+		/** Absent = open-ended guest access. Optional on purpose: the
+		 *  board grants residents with no end date in sight, and
+		 *  `sendApprovalEmail` already has a windowless variant. */
+		until: v.optional(v.number()),
+		hostedById: v.optional(v.id("people")),
+		/**
+		 * Withhold door access from this guest. Applied in the same
+		 * transaction as the approval, so a guest is never briefly
+		 * approved WITH access before a second call takes it away.
+		 */
+		blockDoor: v.optional(v.boolean()),
+	})
+);
+type BoardDecisionArgs = Infer<typeof boardDecision>;
 
-function eventForDecision(decision: BoardDecision): LifecycleEvent {
+function eventForDecision(decision: BoardDecisionArgs): LifecycleEvent {
 	switch (decision.kind) {
 		case "deny":
 			return { type: "DENY" };
@@ -285,72 +306,92 @@ function eventForDecision(decision: BoardDecision): LifecycleEvent {
 	}
 }
 
+/** Applies one decision: the machine event, then the door block a guest
+ *  approval may ask for, in the same transaction. */
+async function applyDecision(
+	context: MutationCtx,
+	personId: Id<"people">,
+	decision: BoardDecisionArgs,
+	actorId: Id<"people"> | undefined
+): Promise<void> {
+	unwrap(
+		await applyEvent(context, personId, eventForDecision(decision), actorId)
+	);
+	// After the approval, so the audit row reads as a decision made about a
+	// guest rather than about an applicant. Same writer as the sheet's own
+	// control, so the trail is identical either way.
+	if (decision.kind === "guest" && decision.blockDoor === true)
+		await applyDoorOverride(
+			context,
+			personId,
+			"force_off",
+			"Approved without door access"
+		);
+}
+
 /**
  * The board's decision on a prospect: deny, approve as a member, or approve as
  * a guest — with the board member vouching for them, and an optional end date.
  * One mutation, one event each, all guards and effects owned by the machine.
  */
-export const decide = forBoard.mutation({
-	args: {
-		personId: v.id("people"),
-		decision: v.union(
-			v.object({ kind: v.literal("deny") }),
-			v.object({ kind: v.literal("member") }),
-			v.object({
-				kind: v.literal("guest"),
-				/** Absent = open-ended guest access. Optional on purpose: the
-				 *  board grants residents with no end date in sight, and
-				 *  `sendApprovalEmail` already has a windowless variant. */
-				until: v.optional(v.number()),
-				hostedById: v.optional(v.id("people")),
-				/**
-				 * Withhold door access from this guest. Applied in the same
-				 * transaction as the approval, so a guest is never briefly
-				 * approved WITH access before a second call takes it away.
-				 */
-				blockDoor: v.optional(v.boolean()),
-			})
-		),
-	},
-	handler: async (context, { personId, decision }) => {
-		unwrap(
-			await applyEvent(
-				context,
-				personId,
-				eventForDecision(decision),
-				await currentActorId(context)
-			)
-		);
-		// After the approval, so the audit row reads as a decision made about a
-		// guest rather than about an applicant. Same writer as the sheet's own
-		// control, so the trail is identical either way.
-		if (decision.kind === "guest" && decision.blockDoor === true) {
-			await applyDoorOverride(
-				context,
-				personId,
-				"force_off",
-				"Approved without door access"
+export const decide = can("manage")
+	.the("Applications")
+	.mutation({
+		args: { personId: v.id("people"), decision: boardDecision },
+		handler: async (context, { personId, decision }) => {
+			unwrap(
+				await checkBoardEvent(
+					context,
+					eventForDecision(decision),
+					Date.now()
+				)
 			);
-		}
-		return null;
-	},
-});
+			await applyDecision(
+				context,
+				personId,
+				decision,
+				await currentActorId(context)
+			);
+			return null;
+		},
+	});
+
+/** One decision for several applicants, all or none: every applicant is
+ *  checked before the first write. The client splits a larger selection
+ *  into calls of at most TRIAGE_BATCH_MAX. */
+export const decideMany = can("manage")
+	.the("Applications")
+	.mutation({
+		args: { personIds: v.array(v.id("people")), decision: boardDecision },
+		handler: async (context, { personIds, decision }) => {
+			await applyToAll(
+				context,
+				personIds,
+				eventForDecision(decision),
+				(personId, actorId) =>
+					applyDecision(context, personId, decision, actorId)
+			);
+			return null;
+		},
+	});
 
 /** Board undo for a mis-clicked deny: back into the queue, `deniedAt` cleared. */
-export const undeny = forBoard.mutation({
-	args: { personId: v.id("people") },
-	handler: async (context, { personId }) => {
-		unwrap(
-			await applyEvent(
-				context,
-				personId,
-				{ type: "UNDENY" },
-				await currentActorId(context)
-			)
-		);
-		return null;
-	},
-});
+export const undeny = can("manage")
+	.the("Applications")
+	.mutation({
+		args: { personId: v.id("people") },
+		handler: async (context, { personId }) => {
+			unwrap(
+				await applyEvent(
+					context,
+					personId,
+					{ type: "UNDENY" },
+					await currentActorId(context)
+				)
+			);
+			return null;
+		},
+	});
 
 type ApplicationConfirmStatus = Exclude<ConfirmStatus, "ended">;
 
@@ -453,7 +494,7 @@ export const insertApplication = internalMutation({
 // Public, unauthenticated submit for the `/sign-up` page. The reCAPTCHA check is
 // the gate; on success it hands off to the internal insert mutation. Actions can
 // fetch in the default runtime, so no "use node".
-export const submitApplication = action({
+export const submitApplication = publicEndpoint.action({
 	args: { ...applicationInput, token: v.string() },
 	handler: async (context, args): Promise<{ status: "pending" }> => {
 		// Distinct server-side error (not the generic bot message) so ops can
@@ -589,7 +630,7 @@ export const confirmApplicationByToken = internalMutation({
 	},
 });
 
-export const confirmApplication = action({
+export const confirmApplication = publicEndpoint.action({
 	args: { token: v.string() },
 	handler: (
 		context,

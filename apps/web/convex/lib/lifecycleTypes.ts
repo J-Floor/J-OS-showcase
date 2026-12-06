@@ -30,8 +30,8 @@ export type StateId = `${Tier}.${Stage}`;
 export type LifecycleEvent =
 	| { type: "VERIFY_EMAIL" }
 	| { type: "SET_SCORE" }
-	/** `hostedById` is the board member vouching for the guest; it must survive
-	 *  the approval, which is what the old `approveAsGuest` patch did by hand.
+	/** `hostedById` is the board member or admin vouching for the guest; it must
+	 *  survive the approval, which is what the old `approveAsGuest` patch did by hand.
 	 *
 	 *  `until` is OPTIONAL: an open-ended guest is a real thing the board grants
 	 *  (a resident founder with no end date in sight), and `accessUntil` has

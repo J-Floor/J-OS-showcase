@@ -14,9 +14,7 @@ import { useKickOutAction } from "./kickOutAction.ts";
  *
  * `can` is the single gating rule: the row button, the batch bar and the key
  * binding all ask it, so a kicked-out member cannot be kicked out again from
- * any of the three. `group` is injected rather than imported from
- * `memberColumns` — that module renders this hook's own output, and importing
- * `memberGroup` here would close the cycle.
+ * any of the three.
  *
  * The agreement action's availability rides on {@link useOpenAgreement}'s
  * `loading`, not just `hasAgreement`: a click already in flight must disable
@@ -28,13 +26,9 @@ export function useMemberActions(options: {
 	 *  closes: not refused when they moved. Without it, rows checked get
 	 *  the one-person dialog each. */
 	onChangeRoles?: (people: PersonRow[]) => Promise<ActionOutcome>;
-	group: (person: PersonRow) => string;
 }): { actions: () => ActionDescriptor<PersonRow>[] } {
 	const agreement = useOpenAgreement();
-	const kickOut = useKickOutAction("member", {
-		can: (person) => options.group(person) !== "kicked_out",
-		disabledReason: "Already kicked out",
-	});
+	const kickOut = useKickOutAction("member");
 
 	// Built once: the key and the footer button must hold the same objects,
 	// or the run guard (`runAction`) cannot tell they are one action.

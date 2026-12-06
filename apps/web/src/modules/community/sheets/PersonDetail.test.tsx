@@ -99,20 +99,6 @@ vi.mock("convex-solidjs", () => ({
 	useConvexClient: () => ({ query: () => Promise.resolve(null) }),
 }));
 
-// `BoardNotes` (and `HostName`) read the board-level roster through `useBoardLevel`, which
-// opens its OWN `useQuery` subscription. Left real, that subscription would be
-// counted by `timelineQueryCalls` and break the "no timeline subscription while
-// History is closed" assertion — a board-level query is not a timeline query. Stub it
-// to a static roster so only `PersonTimeline`'s subscription reaches the
-// counter.
-vi.mock("../../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({
-		data: () => [],
-		isLoading: () => false,
-		error: () => {},
-	}),
-}));
-
 import { PersonDetail } from "./PersonDetail.tsx";
 
 /** The sheet around the detail is open. */

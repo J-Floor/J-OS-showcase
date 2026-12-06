@@ -17,6 +17,12 @@ export const CORE_AND_BOARD = [
 	...BOARD_LEVEL,
 ] as const satisfies readonly Tier[];
 
+/** The tiers that make up the membership, as opposed to guests and staff. */
+export const MEMBERSHIP_TIERS = [
+	"member",
+	...CORE_AND_BOARD,
+] as const satisfies readonly Tier[];
+
 /**
  * Every tier that may sign in. `prospect` has not been decided on and `former`
  * has been removed; neither is a role. `staff` signs in for the door and the
@@ -58,6 +64,7 @@ export const COMMUNITY_TIERS = [
 
 const ACCESS: ReadonlySet<string> = new Set<string>(ACCESS_TIERS);
 const COMMUNITY: ReadonlySet<string> = new Set<string>(COMMUNITY_TIERS);
+const MEMBERSHIP: ReadonlySet<string> = new Set<string>(MEMBERSHIP_TIERS);
 
 export function isBoardLevel(
 	tier: string | undefined
@@ -78,6 +85,14 @@ export function isCommunityTier(
 	tier: string | undefined
 ): tier is (typeof COMMUNITY_TIERS)[number] {
 	return tier !== undefined && COMMUNITY.has(tier);
+}
+
+/** Part of the membership: one of {@link MEMBERSHIP_TIERS}. */
+// dry-ignore -- the same tier predicate over a different set, which changes independently
+export function isMembershipTier(
+	tier: string | undefined
+): tier is (typeof MEMBERSHIP_TIERS)[number] {
+	return tier !== undefined && MEMBERSHIP.has(tier);
 }
 
 /** The tier a person leaving `tier` is recorded as (`formerOf`). */

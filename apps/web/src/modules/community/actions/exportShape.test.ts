@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
+import type { Doc } from "../../../../convex/_generated/dataModel";
 import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 
 import {
 	buildFullExport,
@@ -10,9 +12,12 @@ import {
 } from "./exportShape.ts";
 
 let seq = 0;
-function person(over: Record<string, unknown> = {}): PersonRow {
+function person(
+	over: Record<string, unknown> = {},
+	names: { hostName?: string; noteAuthorNames?: Record<string, string> } = {}
+): PersonRow {
 	seq += 1;
-	return {
+	const fields = {
 		_id: `p${seq}`,
 		_creationTime: 1,
 		firstName: "Ada",
@@ -23,29 +28,31 @@ function person(over: Record<string, unknown> = {}): PersonRow {
 		status: "active",
 		hasAgreement: true,
 		...over,
-	} as unknown as PersonRow;
+	} as unknown as Doc<"people">;
+	return withRowDecisions(fields, names) as PersonRow;
 }
-
-const noNames = new Map<string, string>();
 
 describe("toExportRow", () => {
 	it("keeps only the light fields, in order", () => {
-		const row = person({
-			phone: "123",
-			tier: "former",
-			formerReason: "left",
-			accessFrom: 1,
-			accessUntil: 2,
-			submittedAt: 3,
-			vertical: ["ai"],
-			venture: { name: "Acme" },
-			hostedBy: "Legacy",
-			board: { score: 4, noteLog: [{ at: 5, text: "hi" }] },
-			door: {},
-			onboarding: {},
-			provenance: {},
-		});
-		expect(Object.keys(toExportRow(row, noNames))).toEqual([
+		const row = person(
+			{
+				phone: "123",
+				tier: "former",
+				formerReason: "left",
+				accessFrom: 1,
+				accessUntil: 2,
+				submittedAt: 3,
+				vertical: ["ai"],
+				venture: { name: "Acme" },
+				hostedBy: "Legacy",
+				board: { score: 4, noteLog: [{ at: 5, text: "hi" }] },
+				door: {},
+				onboarding: {},
+				provenance: {},
+			},
+			{ hostName: "Legacy" }
+		);
+		expect(Object.keys(toExportRow(row))).toEqual([
 			"firstName",
 			"lastName",
 			"email",
@@ -65,38 +72,32 @@ describe("toExportRow", () => {
 	});
 
 	it("converts timestamps to ISO strings", () => {
-		const out = toExportRow(
-			person({ accessUntil: Date.UTC(2026, 0, 2) }),
-			noNames
-		);
+		const out = toExportRow(person({ accessUntil: Date.UTC(2026, 0, 2) }));
 		expect(out.accessUntil).toBe("2026-01-02T00:00:00.000Z");
 	});
 
-	it("resolves hostedById, falls back to legacy hostedBy, else omits", () => {
-		const names = new Map([["h1", "Grace Hopper"]]);
+	it("exports the host name the backend resolved, else omits", () => {
 		expect(
-			toExportRow(person({ hostedById: "h1", hostedBy: "Old" }), names)
-				.hostedBy
+			toExportRow(
+				person({ hostedBy: "Stale" }, { hostName: "Grace Hopper" })
+			).hostedBy
 		).toBe("Grace Hopper");
-		expect(
-			toExportRow(person({ hostedById: "gone", hostedBy: "Old" }), names)
-				.hostedBy
-		).toBe("Old");
-		expect("hostedBy" in toExportRow(person(), names)).toBe(false);
+		expect("hostedBy" in toExportRow(person())).toBe(false);
 	});
 
-	it("maps noteLog to notes with resolved authors", () => {
-		const names = new Map([["h1", "Grace Hopper"]]);
+	it("maps noteLog to notes with the backend's author names", () => {
 		const out = toExportRow(
-			person({
-				board: {
-					noteLog: [
-						{ authorId: "h1", at: 0, text: "a" },
-						{ at: 0, text: "b" },
-					],
+			person(
+				{
+					board: {
+						noteLog: [
+							{ authorId: "h1", at: 0, text: "a" },
+							{ at: 0, text: "b" },
+						],
+					},
 				},
-			}),
-			names
+				{ noteAuthorNames: { h1: "Grace Hopper" } }
+			)
 		);
 		expect(out.notes).toEqual([
 			{
@@ -109,10 +110,23 @@ describe("toExportRow", () => {
 		expect("author" in (out.notes as object[])[1]).toBe(false);
 	});
 
+	it("omits the author when the backend has no name for the author id", () => {
+		const out = toExportRow(
+			person({
+				board: { noteLog: [{ authorId: "erased", at: 0, text: "a" }] },
+			})
+		);
+		expect(out.notes).toEqual([
+			{ at: "1970-01-01T00:00:00.000Z", text: "a" },
+		]);
+	});
+
 	it("omits empty-string fields", () => {
 		const out = toExportRow(
-			person({ phone: "", formerReason: "", hostedBy: "" }),
-			noNames
+			person(
+				{ phone: "", formerReason: "", hostedBy: "" },
+				{ hostName: "" }
+			)
 		);
 		expect("phone" in out).toBe(false);
 		expect("formerReason" in out).toBe(false);
@@ -121,16 +135,14 @@ describe("toExportRow", () => {
 
 	it("drops a stale formerReason once the person is no longer former", () => {
 		const out = toExportRow(
-			person({ tier: "member", formerReason: "kicked" }),
-			noNames
+			person({ tier: "member", formerReason: "kicked" })
 		);
 		expect("formerReason" in out).toBe(false);
 	});
 
 	it("omits empty vertical and empty noteLog", () => {
 		const out = toExportRow(
-			person({ vertical: [], board: { noteLog: [] } }),
-			noNames
+			person({ vertical: [], board: { noteLog: [] } })
 		);
 		expect("vertical" in out).toBe(false);
 		expect("notes" in out).toBe(false);
@@ -138,14 +150,13 @@ describe("toExportRow", () => {
 });
 
 describe("buildLightExport", () => {
-	it("groups each roster and resolves hosts across rosters", () => {
-		const host = person({ firstName: "Grace", lastName: "Hopper" });
+	it("groups each roster and carries each guest's host name", () => {
 		const app = person({ tier: "prospect", stage: "queued" });
-		const guest = person({
-			tier: "guest",
-			stage: "expired",
-			hostedById: host._id,
-		});
+		const guest = person(
+			{ tier: "guest", stage: "expired", hostedById: "host1" },
+			{ hostName: "Grace Hopper" }
+		);
+		const host = person({ firstName: "Grace", lastName: "Hopper" });
 		const doc = JSON.parse(
 			buildLightExport({
 				applications: [app],

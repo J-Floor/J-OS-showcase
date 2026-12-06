@@ -7,11 +7,12 @@ import {
 	waitFor,
 	within,
 } from "@solidjs/testing-library";
-import { okAsync } from "neverthrow";
+import { okAsync, type ResultAsync } from "neverthrow";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { PersonRow } from "../../../../convex/people.ts";
+import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
 import { DIALOG_CONTENT } from "../../../shared/dialogSelectors.ts";
 
 // Ark's Dialog (the Sheet) mounts a Portal into document.body; unmount it
@@ -26,7 +27,7 @@ afterEach(cleanup);
 // guest — the flake that turned CI red.
 const JOINED = Date.now();
 
-const guestRow = {
+const guestRow = withRowDecisions({
 	_id: "p1" as Id<"people">,
 	_creationTime: JOINED,
 	email: "guest@example.com",
@@ -43,9 +44,9 @@ const guestRow = {
 		boardTasks: [],
 		since: "",
 	},
-} as unknown as PersonRow;
+}) as unknown as PersonRow;
 
-const guestRow2 = {
+const guestRow2 = withRowDecisions({
 	_id: "p2" as Id<"people">,
 	_creationTime: JOINED,
 	email: "alan@example.com",
@@ -62,12 +63,12 @@ const guestRow2 = {
 		boardTasks: [],
 		since: "",
 	},
-} as unknown as PersonRow;
+}) as unknown as PersonRow;
 
 // An expired guest: their status changes (stage flips to "expired") but they
 // must not change TAB — spatial memory matters, so `useGuests` keeps
-// returning them and `guestStatus` merely re-buckets them within this tab.
-const expiredGuestRow = {
+// returning them and the row's `group` merely re-buckets them within this tab.
+const expiredGuestRow = withRowDecisions({
 	_id: "p3" as Id<"people">,
 	_creationTime: JOINED,
 	email: "grace@example.com",
@@ -84,7 +85,7 @@ const expiredGuestRow = {
 		boardTasks: [],
 		since: "",
 	},
-} as unknown as PersonRow;
+}) as unknown as PersonRow;
 
 let guestsData: PersonRow[] | undefined = [
 	guestRow,
@@ -100,12 +101,7 @@ vi.mock("../data/communityData.tsx", () => ({
 		isStale: () => false,
 		refetch: () => {},
 	}),
-}));
-
-// "Hosted by" is an enum of the current board, so the tab reads the board-level list to
-// build the options.
-vi.mock("../../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => ({
+	useHosts: () => ({
 		data: () => [],
 		isLoading: () => false,
 		error: () => {},
@@ -116,8 +112,11 @@ vi.mock("../../../shared/data/boardLevel.tsx", () => ({
 
 const upgradeToMember = vi.fn(() => okAsync(undefined));
 const kickOut = vi.fn(() => okAsync(undefined));
+const moveMany = vi.fn<
+	(ids: unknown[], event: unknown) => ResultAsync<undefined, never>
+>(() => okAsync(undefined));
 vi.mock("../actions/triage.ts", () => ({
-	useTriage: () => ({ upgradeToMember, kickOut }),
+	useTriage: () => ({ upgradeToMember, kickOut, moveMany }),
 }));
 
 // The Guests table's host-field cells call convex-solidjs' useMutation; the
@@ -260,7 +259,7 @@ test("an expired guest stays on the Guests tab, grouped under Expired", () => {
 		<GuestsTab selection={selection} />
 	));
 	// `useGuests` still returns the expired row (the query never drops
-	// someone), and `guestStatus` buckets it "expired" rather than removing it
+	// someone), and the row's group buckets it "expired" rather than removing it
 	// — the guest never changes tab, only group.
 	expect(screen.getByRole("button", { name: /Expired/ })).toBeInTheDocument();
 	expect(within(container).getAllByText("Grace")[0]).toBeInTheDocument();
@@ -417,6 +416,7 @@ test("guests loaded empty: shows the empty state", () => {
 });
 
 test("the selection bar's Upgrade to member runs on every checked guest", async () => {
+	moveMany.mockClear();
 	upgradeToMember.mockClear();
 	renderWithSelection((selection) => <GuestsTab selection={selection} />);
 	const bar = await checkRows(1, 2);
@@ -424,8 +424,13 @@ test("the selection bar's Upgrade to member runs on every checked guest", async 
 		within(bar).getByRole("button", { name: /upgrade to member/i })
 	);
 	await waitFor(() => {
-		expect(upgradeToMember).toHaveBeenCalledTimes(2);
+		expect(moveMany).toHaveBeenCalledExactlyOnceWith(expect.any(Array), {
+			type: "PROMOTE_TO_MEMBER",
+		});
 	});
+	const [[sentIds]] = moveMany.mock.calls;
+	expect(sentIds).toHaveLength(2);
+	expect(upgradeToMember).not.toHaveBeenCalled();
 });
 
 test("the selection bar's Kick out and Upgrade to member show their keys while peeking", async () => {
@@ -442,22 +447,23 @@ test("the selection bar's Kick out and Upgrade to member show their keys while p
 	).toBe("M");
 });
 
-test("the selection bar's Kick out takes current and never-onboarded guests, not expired or former ones", async () => {
+test("the selection bar's Kick out takes current, expired and never-onboarded guests, not former ones", async () => {
+	moveMany.mockClear();
 	kickOut.mockClear();
-	const neverOnboarded = {
+	const neverOnboarded = withRowDecisions({
 		...guestRow2,
 		_id: "p4" as Id<"people">,
 		firstName: "Grace",
 		stage: "onboarding",
-	} as unknown as PersonRow;
-	const former = {
+	}) as unknown as PersonRow;
+	const former = withRowDecisions({
 		...guestRow2,
 		_id: "p5" as Id<"people">,
 		firstName: "Edsger",
 		tier: "former",
 		formerOf: "guest",
-		formerReason: "kicked_out",
-	} as unknown as PersonRow;
+		formerReason: "kicked",
+	}) as unknown as PersonRow;
 	guestsData = [guestRow, neverOnboarded, expiredGuestRow, former];
 	try {
 		renderWithSelection((selection) => <GuestsTab selection={selection} />);
@@ -467,10 +473,13 @@ test("the selection bar's Kick out takes current and never-onboarded guests, not
 		);
 		fireEvent.click(within(bar).getByRole("button", { name: /kick out/i }));
 		await waitFor(() => {
-			expect(kickOut).toHaveBeenCalledTimes(2);
+			expect(moveMany).toHaveBeenCalledTimes(1);
 		});
-		expect(kickOut).toHaveBeenCalledWith("p1");
-		expect(kickOut).toHaveBeenCalledWith("p4");
+		const [[ids, event]] = moveMany.mock.calls;
+		expect(ids).toHaveLength(3);
+		expect(ids).toEqual(expect.arrayContaining(["p1", "p3", "p4"]));
+		expect(event).toEqual({ type: "KICK_OUT" });
+		expect(kickOut).not.toHaveBeenCalled();
 	} finally {
 		guestsData = [guestRow, guestRow2, expiredGuestRow];
 	}

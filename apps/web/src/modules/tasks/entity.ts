@@ -1,7 +1,8 @@
 import type { Accessor } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
-import type { Doc } from "../../../convex/_generated/dataModel";
+import type { ProjectRow } from "../../../convex/projects.ts";
+import type { TaskRow } from "../../../convex/tasks.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
 import { lazyPeek } from "../../shared/entity/lazyPeek.tsx";
@@ -10,21 +11,21 @@ import { ICONS } from "../../shared/icons.ts";
 /** `useRows` factory for the task descriptor — wraps `tasks.list`. Must be
  *  called inside a component (never at module scope). */
 // dry-ignore -- descriptor row hooks for unrelated queries
-function useTaskRows(): Accessor<Doc<"tasks">[] | undefined> {
+function useTaskRows(): Accessor<TaskRow[] | undefined> {
 	const tasks = useQuery(api.tasks.list, {});
 	return tasks.data;
 }
 
 /** `useRows` factory for the project descriptor — wraps `projects.list`. Must
  *  be called inside a component (never at module scope). */
-function useProjectRows(): Accessor<Doc<"projects">[] | undefined> {
+function useProjectRows(): Accessor<ProjectRow[] | undefined> {
 	const projects = useQuery(api.projects.list, {});
 	return projects.data;
 }
 
 /** Task entity descriptor: board/core-visible kanban row, linking into the
  *  Tasks tab (`?task=<id>`). */
-export const taskEntity: EntityDescriptor<Doc<"tasks">> = {
+export const taskEntity: EntityDescriptor<TaskRow> = {
 	key: "task",
 	route: "/tasks",
 	param: "task",
@@ -41,7 +42,7 @@ export const taskEntity: EntityDescriptor<Doc<"tasks">> = {
 
 /** Project entity descriptor: board/core-visible timeline row, linking into
  *  the Projects tab (`?project=<id>`). */
-export const projectEntity: EntityDescriptor<Doc<"projects">> = {
+export const projectEntity: EntityDescriptor<ProjectRow> = {
 	key: "project",
 	route: "/tasks",
 	param: "project",

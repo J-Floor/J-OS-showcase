@@ -29,7 +29,6 @@ type TimelineProps = { timeline: Accessor<Timeline> };
  *  the "New" row's label. */
 export function TimelineLabels(
 	props: TimelineProps & {
-		leaderName: (bar: TimelineBar) => string | undefined;
 		taskCount: (bar: TimelineBar) => number | undefined;
 		onSelect: (id: Id<"projects">) => void;
 		onHoverIntent?: () => void;
@@ -45,7 +44,7 @@ export function TimelineLabels(
 						<ProjectCard
 							id={bar.id}
 							name={bar.name}
-							leaderName={props.leaderName(bar)}
+							leaderName={bar.leaderName}
 							taskCount={props.taskCount(bar)}
 							onClick={() => {
 								props.onSelect(bar.id);

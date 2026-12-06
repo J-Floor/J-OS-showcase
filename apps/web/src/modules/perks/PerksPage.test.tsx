@@ -103,12 +103,13 @@ function renderAs(role: Role) {
 	));
 }
 
-test("a member sees the perks on offer, under Active, and no expired one", () => {
+test("a member sees the perks the server returns, under Active", () => {
+	// What `listPerks` returns to a member: no expired perk, none has a request open.
+	setRows([openEnded, current]);
 	renderAs("member");
 	expect(screen.getByText("Cloud credits")).toBeInTheDocument();
 	expect(screen.getByText("Design seats")).toBeInTheDocument();
 	expect(screen.getByText("Active")).toBeInTheDocument();
-	expect(screen.queryByText("Legal hours")).toBeNull();
 	expect(screen.queryByText("Expired")).toBeNull();
 });
 
@@ -153,12 +154,6 @@ test("shows the empty state once perks resolve with no rows", () => {
 	renderAs("board");
 	expect(screen.getByText("No perks yet")).toBeInTheDocument();
 	expect(document.querySelectorAll("[data-skeleton-row]")).toHaveLength(0);
-});
-
-test("a member whose perks have all expired sees the empty state", () => {
-	setRows([expired]);
-	renderAs("member");
-	expect(screen.getByText("No perks yet")).toBeInTheDocument();
 });
 
 test("does not render a redundant page title", () => {

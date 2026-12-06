@@ -12,11 +12,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { ClientError } from "../../../lib/call.ts";
 
-const { approveAsGuest } = vi.hoisted(() => ({
-	approveAsGuest: vi.fn((): ResultAsync<null, ClientError> => okAsync(null)),
+const { decideMany } = vi.hoisted(() => ({
+	decideMany: vi.fn<
+		(
+			ids: unknown,
+			decision: unknown,
+			onChunkDone?: (ids: string[]) => void
+		) => ResultAsync<null, ClientError>
+	>(() => okAsync(null)),
 }));
 
-vi.mock("./triage.ts", () => ({ useTriage: () => ({ approveAsGuest }) }));
+vi.mock("./triage.ts", () => ({ useTriage: () => ({ decideMany }) }));
 // Stubbed down to the one thing this dialog cares about — that a host was
 // chosen. Driving the real Ark listbox here would be testing zag's machine,
 // which zag already tests, and the dialog's own rule (host required, date not)
@@ -25,6 +31,8 @@ vi.mock("../columns/HostSelect.tsx", () => ({
 	HostSelect: (props: { onCommit: (id: unknown) => void }) => (
 		<button
 			type="button"
+			data-scope="select"
+			data-part="trigger"
 			onClick={() => {
 				props.onCommit("board1");
 			}}
@@ -82,7 +90,7 @@ function chooseHost(): void {
 
 afterEach(cleanup);
 beforeEach(() => {
-	approveAsGuest.mockClear();
+	decideMany.mockClear();
 });
 
 describe("the make-guest dialog", () => {
@@ -105,13 +113,28 @@ describe("the make-guest dialog", () => {
 		});
 		fireEvent.click(grant);
 		await Promise.resolve();
-		expect(approveAsGuest).toHaveBeenCalledWith(
-			"applicant1",
-			// No date chosen → no window to send.
-			undefined,
-			"board1",
-			false
+		expect(decideMany).toHaveBeenCalledWith(
+			["applicant1"],
+			{
+				kind: "guest",
+				// No date chosen → no window to send.
+				until: undefined,
+				hostedById: "board1",
+				blockDoor: false,
+			},
+			expect.any(Function)
 		);
+	});
+
+	it("puts the caret on the host picker on the first open", async () => {
+		// The dialog would otherwise leave focus on its own panel: the picker is
+		// the one field the board has to fill.
+		await open();
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: /pick host/i })
+			).toHaveFocus();
+		});
 	});
 
 	it("still refuses to approve without a host", async () => {
@@ -121,7 +144,7 @@ describe("the make-guest dialog", () => {
 	});
 
 	it("keeps the dialog open and shows why when approving is refused", async () => {
-		approveAsGuest.mockReturnValueOnce(
+		decideMany.mockReturnValueOnce(
 			errAsync({ code: "Forbidden", message: "You can't do that." })
 		);
 		await open();
@@ -143,11 +166,19 @@ describe("the make-guest dialog", () => {
 	});
 
 	it("a retry after a partial approval skips the ones already approved", async () => {
-		approveAsGuest
-			.mockReturnValueOnce(okAsync(null))
-			.mockReturnValueOnce(
-				errAsync({ code: "Forbidden", message: "You can't do that." })
-			);
+		decideMany.mockImplementationOnce(
+			(
+				_ids: unknown,
+				_decision: unknown,
+				onChunkDone?: (ids: string[]) => void
+			) => {
+				onChunkDone?.(["applicant1"]);
+				return errAsync({
+					code: "Forbidden",
+					message: "You can't do that.",
+				});
+			}
+		);
 		await open(["applicant1", "applicant2"] as Id<"people">[]);
 		chooseHost();
 		const grant = await waitFor(() => {
@@ -159,19 +190,18 @@ describe("the make-guest dialog", () => {
 		});
 		fireEvent.click(grant);
 		await screen.findByText("You can't do that.");
-		approveAsGuest.mockClear();
+		decideMany.mockClear();
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /grant guest access/i })
 		);
 		await waitFor(() => {
-			expect(approveAsGuest).toHaveBeenCalledTimes(1);
+			expect(decideMany).toHaveBeenCalledTimes(1);
 		});
-		expect(approveAsGuest).toHaveBeenCalledWith(
-			"applicant2",
-			undefined,
-			"board1",
-			false
+		expect(decideMany).toHaveBeenCalledWith(
+			["applicant2"],
+			expect.objectContaining({ kind: "guest", hostedById: "board1" }),
+			expect.any(Function)
 		);
 	});
 });

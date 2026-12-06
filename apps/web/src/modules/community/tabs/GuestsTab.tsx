@@ -4,11 +4,10 @@ import { type JSX, createMemo } from "solid-js";
 import type { PersonRow } from "../../../../convex/people.ts";
 import { BatchActionButton } from "../../../shared/actions/BatchActionButton.tsx";
 import type { ActionDescriptor } from "../../../shared/actions/shortcuts.ts";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { useGuestActions } from "../actions/guestActions.ts";
 import { guestColumns } from "../columns/guestColumns.tsx";
 import { hostOptions } from "../columns/hostOptions.ts";
-import { useGuests } from "../data/communityData.tsx";
+import { useGuests, useHosts } from "../data/communityData.tsx";
 
 import { RosterTab } from "./RosterTab.tsx";
 import { batchableAction } from "./rowAction.ts";
@@ -47,13 +46,13 @@ export function useGuestsSheet() {
  */
 export function GuestsTab(props: TabProps): JSX.Element {
 	const guests = useGuests();
-	const boardLevel = useBoardLevel();
+	const hosts = useHosts();
 	const sheet = useGuestsSheet();
-	// "Hosted by" filters on an enum of the current board, so the options only
-	// exist once the board list has loaded. Memoised: rebuilding the columns on every
+	// "Hosted by" filters on an enum of the hosts, so the options only exist
+	// once the host list has loaded. Memoised: rebuilding the columns on every
 	// render would remount every cell.
 	const columns = createMemo(() =>
-		guestColumns(hostOptions(boardLevel.data() ?? []))
+		guestColumns(hostOptions(hosts.data() ?? []))
 	);
 
 	return (

@@ -5,7 +5,7 @@ import { err, ok, ResultAsync, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalAction, type ActionCtx } from "./_generated/server";
+import { internalAction, type ActionCtx } from "./_generated/server";
 import { attemptChain, type doorLogRecordRow } from "./doorLog.ts";
 import { storedAttempt, transition } from "./lib/doorActuation.ts";
 import {
@@ -22,6 +22,7 @@ import type {
 import { doorProvider } from "./lib/doorProviderEnv.ts";
 import { errorMessage } from "./lib/errors/caught.ts";
 import { doorErrorDetail, type DoorError } from "./lib/errors/door.ts";
+import { gatedInHandler } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { lockSlot } from "./schema.ts";
 
@@ -303,7 +304,7 @@ async function actuateDoor(
  * Open a door from the Space page. See {@link actuateDoor} for the gates,
  * logging, attempt and error contract.
  */
-export const unlockDoor = action({
+export const unlockDoor = gatedInHandler.action({
 	args: doorActionArgs.fields,
 	handler: (context, args): Promise<DoorActionOutcome> =>
 		actuateDoor(context, args, "unlock", "unlockDoor"),
@@ -316,7 +317,7 @@ export const unlockDoor = action({
  * call. The UI never offers it; this is defence in depth. Otherwise exactly
  * {@link actuateDoor}'s gates, logging (`operation: "lock"`) and errors.
  */
-export const lockDoor = action({
+export const lockDoor = gatedInHandler.action({
 	args: doorActionArgs.fields,
 	handler: async (context, args): Promise<DoorActionOutcome> => {
 		if (!LOCK_CAPABILITIES[args.lock].canLock)
@@ -338,7 +339,7 @@ const POSITION_TTL_MS = 15_000;
  * only add polling load. An app action's attempt reads the door itself
  * (`pollActuation`), not through here.
  */
-export const doorPosition = action({
+export const doorPosition = gatedInHandler.action({
 	args: { lock: lockSlot, fresh: v.optional(v.boolean()) },
 	handler: async (context, args): Promise<DoorPosition> => {
 		if (!LOCK_CAPABILITIES[args.lock].canLock)

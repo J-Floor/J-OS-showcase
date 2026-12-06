@@ -1,7 +1,4 @@
-import { displayName } from "../../../../convex/lib/names.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
-import { guestStatus } from "../columns/guestColumns.tsx";
-import { memberGroup } from "../columns/memberColumns.tsx";
 
 type Rosters = {
 	applications: readonly PersonRow[];
@@ -64,15 +61,12 @@ function compact(out: ExportDraft): ExportRow {
 }
 
 /** Lightweight row: only what a reader needs, undefined/empty fields omitted. */
-export function toExportRow(
-	row: PersonRow,
-	nameById: ReadonlyMap<string, string>
-): ExportRow {
+export function toExportRow(row: PersonRow): ExportRow {
 	const notes = (row.board?.noteLog ?? []).map((note) => {
 		const author =
 			note.authorId === undefined
 				? undefined
-				: nameById.get(note.authorId);
+				: row.noteAuthorNames[note.authorId];
 		return {
 			...(author === undefined ? {} : { author }),
 			at: new Date(note.at).toISOString(),
@@ -87,16 +81,14 @@ export function toExportRow(
 		tier: row.tier,
 		stage: row.stage,
 		// Stale after re-admission (see derive.ts); only meaningful on formers.
+		// eslint-disable-next-line thin-view/no-domain-decisions -- exports formerReason only on former rows, where derive.ts says it means something
 		formerReason: row.tier === "former" ? row.formerReason : undefined,
 		accessFrom: iso(row.accessFrom),
 		accessUntil: iso(row.accessUntil),
 		submittedAt: iso(row.submittedAt),
 		vertical: row.vertical?.length ? row.vertical : undefined,
 		venture: row.venture,
-		hostedBy:
-			(row.hostedById === undefined
-				? undefined
-				: nameById.get(row.hostedById)) ?? row.hostedBy,
+		hostedBy: row.hostName,
 		score: row.board?.score,
 		notes: notes.length ? notes : undefined,
 	};
@@ -126,20 +118,15 @@ function buildDoc(
 			(row) => `${row.tier}.${row.stage}`,
 			mapRow
 		),
-		members: mapGroups(rosters.members, memberGroup, mapRow),
-		guests: mapGroups(rosters.guests, guestStatus, mapRow),
+		members: mapGroups(rosters.members, (row) => row.group, mapRow),
+		guests: mapGroups(rosters.guests, (row) => row.group, mapRow),
 	};
 	return JSON.stringify(doc, null, 2);
 }
 
 /** Lightweight grouped export of all three rosters. */
 export function buildLightExport(rosters: Rosters): string {
-	const nameById = new Map(
-		[...rosters.applications, ...rosters.members, ...rosters.guests].map(
-			(person) => [person._id as string, displayName(person)]
-		)
-	);
-	return buildDoc(rosters, (row) => toExportRow(row, nameById));
+	return buildDoc(rosters, (row) => toExportRow(row));
 }
 
 /** Raw rows as queried. */

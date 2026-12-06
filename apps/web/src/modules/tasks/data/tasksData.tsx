@@ -2,17 +2,17 @@ import type { FunctionArgs, FunctionReference } from "convex/server";
 import { useMutation } from "convex-solidjs";
 
 import { api } from "../../../../convex/_generated/api";
-import type {
-	Doc,
-	Id,
-	TableNames,
-} from "../../../../convex/_generated/dataModel";
+import type { Id, TableNames } from "../../../../convex/_generated/dataModel";
+import { TASK_BATCH_MAX } from "../../../../convex/lib/constants.ts";
 import type { BoardLevelPerson } from "../../../../convex/lib/personViews.ts";
+import type { ProjectRow } from "../../../../convex/projects.ts";
+import type { TaskRow } from "../../../../convex/tasks.ts";
 import { call } from "../../../lib/call.ts";
+import { callInChunks } from "../../../lib/chunks.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 
-export type Task = Doc<"tasks">;
-export type Project = Doc<"projects">;
+export type Task = TaskRow;
+export type Project = ProjectRow;
 export type Person = BoardLevelPerson;
 
 /** The fields one task edit writes: any subset of what `tasks.update` takes. */
@@ -78,5 +78,29 @@ export function useProjectActions() {
 	);
 }
 
+/** Several tasks moved or deleted at once, each call all or nothing
+ *  (`tasks.updateMany` / `tasks.removeMany`), split at TASK_BATCH_MAX. */
+export function useTaskBatchActions() {
+	const updateMany = useMutation(api.tasks.updateMany);
+	const removeMany = useMutation(api.tasks.removeMany);
+	return {
+		moveAll: (ids: Id<"tasks">[], status: Task["status"]) =>
+			callInChunks(ids, TASK_BATCH_MAX, (chunk) =>
+				call(
+					updateMany.mutate({ ids: chunk, status }),
+					"Could not move those tasks."
+				)
+			),
+		removeAll: (ids: Id<"tasks">[]) =>
+			callInChunks(ids, TASK_BATCH_MAX, (chunk) =>
+				call(
+					removeMany.mutate({ ids: chunk }),
+					"Could not delete those tasks."
+				)
+			),
+	};
+}
+
 export type TaskActions = ReturnType<typeof useTaskActions>;
+export type TaskBatchActions = ReturnType<typeof useTaskBatchActions>;
 export type ProjectActions = ReturnType<typeof useProjectActions>;

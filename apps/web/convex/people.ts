@@ -7,18 +7,24 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalQuery, query } from "./_generated/server";
+import { internalAction, internalQuery } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { emailChanged } from "./emails/generated/emailChanged.ts";
 import { emailUrls } from "./emails/urls.ts";
-import { requireRole } from "./lib/authGuard.ts";
 import {
 	authRecordsFor,
 	renameLogin,
 	signOutEverywhere,
 } from "./lib/authRecords.ts";
+import { checkBoardEvent, checkHostTarget } from "./lib/boardEvents.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
-import { entitled, personStatus, type PersonStatus } from "./lib/derive.ts";
+import {
+	canHost,
+	entitled,
+	isActiveBoardLevel,
+	personStatus,
+	type PersonStatus,
+} from "./lib/derive.ts";
 import { sendEmail } from "./lib/email.ts";
 import {
 	normalizeEmail,
@@ -33,16 +39,11 @@ import {
 	ownedBy,
 } from "./lib/erasure.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
-import {
-	forBoard,
-	forCoreAndBoard,
-	forSignedIn,
-	internalMutation,
-	mutation,
-} from "./lib/functions.ts";
-import { displayName } from "./lib/names.ts";
+import { can, gatedInHandler, internalMutation } from "./lib/functions.ts";
+import { nameOf } from "./lib/names.ts";
 import { BOARD_STEPS } from "./lib/onboardingSteps.ts";
 import {
+	checkPersonReference,
 	documentsNaming,
 	type Naming,
 	pathsNaming,
@@ -51,14 +52,10 @@ import {
 } from "./lib/peopleRefs.ts";
 import { personStateOf, setPersonLastPath } from "./lib/personState.ts";
 import { boardLevelView, selfView } from "./lib/personViews.ts";
+import { readOnce, type Readers } from "./lib/readOnce.ts";
 import { refuse, unwrap, unwrapLogged } from "./lib/result.ts";
-import {
-	ACCESS_TIERS,
-	BOARD_LEVEL,
-	isAccessTier,
-	isBoardLevel,
-	ROLE_TIERS,
-} from "./lib/roles.ts";
+import { BOARD_LEVEL, isAccessTier, ROLE_TIERS } from "./lib/roles.ts";
+import { type RowDecisions, rowDecisions } from "./lib/rosterDecisions.ts";
 import { isModulePath } from "./lib/routes.ts";
 import { parseSafeLinks } from "./lib/safeUrl.ts";
 import {
@@ -181,7 +178,7 @@ export const exportPerson = internalQuery({
 	},
 });
 
-export const getCurrentRole = query({
+export const getCurrentRole = gatedInHandler.query({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -196,10 +193,12 @@ export const getCurrentRole = query({
 	},
 });
 
-export const getCurrentPerson = forSignedIn.query({
-	args: {},
-	handler: (context) => selfView(context.viewer),
-});
+export const getCurrentPerson = can("view")
+	.the("App")
+	.query({
+		args: {},
+		handler: (context) => selfView(context.viewer),
+	});
 
 /**
  * Add someone straight into a role from the CLI, for people who skip the
@@ -250,17 +249,19 @@ export const addDirect = internalMutation({
 // anything that isn't a real module path so only a navigable route is stored.
 // Written to `personState`, never `people`: a `people` write re-runs every
 // roster subscription.
-export const setLastPath = mutation({
-	args: { path: v.string() },
-	handler: async (context, { path }) => {
-		if (!isModulePath(path)) return;
-		const person = unwrap(await requireRole(context, ACCESS_TIERS));
-		await setPersonLastPath(context, person._id, path);
-	},
-});
+export const setLastPath = can("view")
+	.the("App")
+	.mutation({
+		args: { path: v.string() },
+		handler: async (context, { path }) => {
+			if (!isModulePath(path)) return;
+			const person = context.viewer;
+			await setPersonLastPath(context, person._id, path);
+		},
+	});
 
 /** The caller's last-viewed module route, or null. Read by `/` only. */
-export const getLastPath = query({
+export const getLastPath = gatedInHandler.query({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -390,57 +391,37 @@ async function resolveEmailChange(
  * so they sign in with the new address from then on. It also signs them out on
  * every device. The old address is told.
  */
-export const update = forBoard.mutation({
-	args: {
-		id: v.id("people"),
-		firstName: v.optional(v.string()),
-		lastName: v.optional(v.string()),
-		email: v.optional(v.string()),
-		phone: v.optional(v.string()),
-		vertical: v.optional(v.array(vertical)),
-		// venture.*
-		ventureName: v.optional(v.string()),
-		description: v.optional(v.string()),
-		whyJoin: v.optional(v.string()),
-		pastBuilt: v.optional(v.string()),
-		referral: v.optional(v.string()),
-		teamSize: v.optional(v.number()),
-		productStage: v.optional(productStage),
-		fundingStage: v.optional(fundingStage),
-	},
-	handler: async (context, args): Promise<void> => {
-		unwrap(checkLength(args.phone, PHONE_MAX));
-		unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
-		unwrap(checkLength(args.description, TEXT_MAX));
-		unwrap(checkLength(args.whyJoin, TEXT_MAX));
-		unwrap(checkLength(args.pastBuilt, TEXT_MAX));
-		unwrap(checkLength(args.referral, REFERRAL_MAX));
-		const {
-			id,
-			email,
-			ventureName,
-			description,
-			whyJoin,
-			pastBuilt,
-			referral,
-			teamSize,
-			productStage: nextProductStage,
-			fundingStage: nextFundingStage,
-			...top
-		} = args;
-		const person = await context.db.get(id);
-		invariant(person, "Person not found");
-		const actorId = await currentActorId(context);
-		const newEmail = unwrap(
-			await resolveEmailChange(context, person, email)
-		);
-
-		await applyFieldEdits(context, person, top, actorId);
-		const venturePatch = await logVentureEdits(
-			context,
-			person,
-			{
-				name: ventureName,
+export const update = can("manage")
+	.the("Members")
+	.mutation({
+		args: {
+			id: v.id("people"),
+			firstName: v.optional(v.string()),
+			lastName: v.optional(v.string()),
+			email: v.optional(v.string()),
+			phone: v.optional(v.string()),
+			vertical: v.optional(v.array(vertical)),
+			// venture.*
+			ventureName: v.optional(v.string()),
+			description: v.optional(v.string()),
+			whyJoin: v.optional(v.string()),
+			pastBuilt: v.optional(v.string()),
+			referral: v.optional(v.string()),
+			teamSize: v.optional(v.number()),
+			productStage: v.optional(productStage),
+			fundingStage: v.optional(fundingStage),
+		},
+		handler: async (context, args): Promise<void> => {
+			unwrap(checkLength(args.phone, PHONE_MAX));
+			unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
+			unwrap(checkLength(args.description, TEXT_MAX));
+			unwrap(checkLength(args.whyJoin, TEXT_MAX));
+			unwrap(checkLength(args.pastBuilt, TEXT_MAX));
+			unwrap(checkLength(args.referral, REFERRAL_MAX));
+			const {
+				id,
+				email,
+				ventureName,
 				description,
 				whyJoin,
 				pastBuilt,
@@ -448,31 +429,53 @@ export const update = forBoard.mutation({
 				teamSize,
 				productStage: nextProductStage,
 				fundingStage: nextFundingStage,
-			},
-			actorId
-		);
-		await patchVenture(context, person, venturePatch);
+				...top
+			} = args;
+			const person = await context.db.get(id);
+			invariant(person, "Person not found");
+			const actorId = await currentActorId(context);
+			const newEmail = unwrap(
+				await resolveEmailChange(context, person, email)
+			);
 
-		if (newEmail === undefined) return;
-		await logFieldEdit(context, {
-			personId: person._id,
-			field: "email",
-			before: person.email,
-			after: newEmail,
-			actorId,
-		});
-		await context.db.patch(person._id, { email: newEmail });
-		if (person.authUserId !== undefined) {
-			await renameLogin(context, person.authUserId, newEmail);
-			await signOutEverywhere(context, person.authUserId);
-		}
-		await context.scheduler.runAfter(
-			0,
-			internal.people.sendEmailChangedNotice,
-			{ oldEmail: person.email, newEmail }
-		);
-	},
-});
+			await applyFieldEdits(context, person, top, actorId);
+			const venturePatch = await logVentureEdits(
+				context,
+				person,
+				{
+					name: ventureName,
+					description,
+					whyJoin,
+					pastBuilt,
+					referral,
+					teamSize,
+					productStage: nextProductStage,
+					fundingStage: nextFundingStage,
+				},
+				actorId
+			);
+			await patchVenture(context, person, venturePatch);
+
+			if (newEmail === undefined) return;
+			await logFieldEdit(context, {
+				personId: person._id,
+				field: "email",
+				before: person.email,
+				after: newEmail,
+				actorId,
+			});
+			await context.db.patch(person._id, { email: newEmail });
+			if (person.authUserId !== undefined) {
+				await renameLogin(context, person.authUserId, newEmail);
+				await signOutEverywhere(context, person.authUserId);
+			}
+			await context.scheduler.runAfter(
+				0,
+				internal.people.sendEmailChangedNotice,
+				{ oldEmail: person.email, newEmail }
+			);
+		},
+	});
 
 /** Tells the old address that the sign-in address moved. */
 export const sendEmailChangedNotice = internalAction({
@@ -505,62 +508,64 @@ export const sendEmailChangedNotice = internalAction({
  * `venture.links` is an array of objects; `logFieldEdit` is scalars-only, so it
  * is patched without a per-field audit row.
  *
- * The gate is `forSignedIn`, same as `getCurrentPerson`: only a real, entitled
- * access-tier person - NOT a prospect or former member, whom `entitled` alone
- * does not exclude (see getCurrentRole).
+ * The gate is `can("view").the("App")`, same as `getCurrentPerson`: only a
+ * real, entitled access-tier person - NOT a prospect or former member, whom
+ * `entitled` alone does not exclude (see getCurrentRole).
  */
-export const updateOwnProfile = forSignedIn.mutation({
-	args: {
-		phone: v.optional(v.string()),
-		vertical: v.optional(v.array(vertical)),
-		// venture.*
-		ventureName: v.optional(v.string()),
-		description: v.optional(v.string()),
-		teamSize: v.optional(v.number()),
-		productStage: v.optional(productStage),
-		fundingStage: v.optional(fundingStage),
-		links: v.optional(
-			v.array(v.object({ label: v.string(), url: v.string() }))
-		),
-	},
-	handler: async (context, args) => {
-		unwrap(checkLength(args.phone, PHONE_MAX));
-		unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
-		unwrap(checkLength(args.description, TEXT_MAX));
+export const updateOwnProfile = can("view")
+	.the("App")
+	.mutation({
+		args: {
+			phone: v.optional(v.string()),
+			vertical: v.optional(v.array(vertical)),
+			// venture.*
+			ventureName: v.optional(v.string()),
+			description: v.optional(v.string()),
+			teamSize: v.optional(v.number()),
+			productStage: v.optional(productStage),
+			fundingStage: v.optional(fundingStage),
+			links: v.optional(
+				v.array(v.object({ label: v.string(), url: v.string() }))
+			),
+		},
+		handler: async (context, args) => {
+			unwrap(checkLength(args.phone, PHONE_MAX));
+			unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
+			unwrap(checkLength(args.description, TEXT_MAX));
 
-		const {
-			ventureName,
-			description,
-			teamSize,
-			productStage: nextProductStage,
-			fundingStage: nextFundingStage,
-			links,
-			...top
-		} = args;
-		const actorId = await currentActorId(context);
-
-		await applyFieldEdits(context, context.viewer, top, actorId);
-
-		const venturePatch = await logVentureEdits(
-			context,
-			context.viewer,
-			{
-				name: ventureName,
+			const {
+				ventureName,
 				description,
 				teamSize,
 				productStage: nextProductStage,
 				fundingStage: nextFundingStage,
-			},
-			actorId
-		);
-		if (links !== undefined) {
-			venturePatch.links = unwrap(parseSafeLinks(links));
-		}
+				links,
+				...top
+			} = args;
+			const actorId = await currentActorId(context);
 
-		await patchVenture(context, context.viewer, venturePatch);
-		return null;
-	},
-});
+			await applyFieldEdits(context, context.viewer, top, actorId);
+
+			const venturePatch = await logVentureEdits(
+				context,
+				context.viewer,
+				{
+					name: ventureName,
+					description,
+					teamSize,
+					productStage: nextProductStage,
+					fundingStage: nextFundingStage,
+				},
+				actorId
+			);
+			if (links !== undefined) {
+				venturePatch.links = unwrap(parseSafeLinks(links));
+			}
+
+			await patchVenture(context, context.viewer, venturePatch);
+			return null;
+		},
+	});
 
 /**
  * Append an attributed board note. Notes are a thread now — one entry per remark,
@@ -568,94 +573,116 @@ export const updateOwnProfile = forSignedIn.mutation({
  * rather than overwrites, and there is no single string to clobber. Board-gated;
  * a blank note is dropped rather than stored.
  */
-export const addNote = forBoard.mutation({
-	args: { id: v.id("people"), text: v.string() },
-	handler: async (context, { id, text }) => {
-		unwrap(checkLength(text, TEXT_MAX));
-		const trimmed = text.trim();
-		if (trimmed !== "") {
-			const person = await context.db.get(id);
-			invariant(person, "Person not found");
-			const actorId = await currentActorId(context);
-			const board = person.board ?? {};
-			await context.db.patch(id, {
-				board: {
-					...board,
-					noteLog: [
-						...(board.noteLog ?? []),
-						{
-							authorId: actorId ?? undefined,
-							text: trimmed,
-							at: Date.now(),
-						},
-					],
-				},
-			});
-		}
-		return null;
-	},
-});
+export const addNote = can("manage")
+	.the("Members")
+	.mutation({
+		args: { id: v.id("people"), text: v.string() },
+		handler: async (context, { id, text }) => {
+			unwrap(checkLength(text, TEXT_MAX));
+			const trimmed = text.trim();
+			if (trimmed !== "") {
+				const person = await context.db.get(id);
+				invariant(person, "Person not found");
+				const actorId = await currentActorId(context);
+				const board = person.board ?? {};
+				await context.db.patch(id, {
+					board: {
+						...board,
+						noteLog: [
+							...(board.noteLog ?? []),
+							{
+								authorId: actorId ?? undefined,
+								text: trimmed,
+								at: Date.now(),
+							},
+						],
+					},
+				});
+			}
+			return null;
+		},
+	});
 
 /**
  * Extend (or open) a guest's access window. Always dated: the machine's
  * EXTEND_WINDOW carries an instant, and an open-ended guest window is what made
  * "expired" unrepresentable in the first place.
  */
-export const setGuestAccess = forBoard.mutation({
-	args: { id: v.id("people"), expiresAt: v.number() },
-	handler: async (context, { id, expiresAt }) => {
-		unwrap(
-			await applyEvent(
-				context,
-				id,
-				{ type: "EXTEND_WINDOW", until: expiresAt },
-				await currentActorId(context)
-			)
-		);
-		return null;
-	},
-});
+export const setGuestAccess = can("manage")
+	.the("Guests")
+	.mutation({
+		args: { id: v.id("people"), expiresAt: v.number() },
+		handler: async (context, { id, expiresAt }) => {
+			const event = { type: "EXTEND_WINDOW", until: expiresAt } as const;
+			unwrap(await checkBoardEvent(context, event, Date.now()));
+			unwrap(
+				await applyEvent(
+					context,
+					id,
+					event,
+					await currentActorId(context)
+				)
+			);
+			return null;
+		},
+	});
 
-// Board-gated edit of a guest's "hosted by" reference: the board member who
-// vouches for the guest (`hostedById`). `hostedById: null` clears the value so a
-// cell can be blanked in-table. Setting a host id also clears any legacy
-// `hostedBy` name — the id is canonical. (The old free-text `hostNote` was folded
-// into the attributed board notes thread and dropped in a past migration.)
-export const setHost = forBoard.mutation({
-	args: {
-		id: v.id("people"),
-		hostedById: v.optional(v.union(v.id("people"), v.null())),
-	},
-	handler: async (context, { id, hostedById }) => {
-		const person = await context.db.get(id);
-		invariant(person, "Person not found");
-		const actorId = await currentActorId(context);
+// Board-gated edit of a guest's "hosted by" reference: the board member or
+// admin who vouches for the guest (`hostedById`), one `canHost` accepts.
+// `hostedById: null` clears the value so a cell can be blanked in-table.
+// Setting a host id also clears any legacy `hostedBy` name — the id is
+// canonical.
+export const setHost = can("manage")
+	.the("Guests")
+	.mutation({
+		args: {
+			id: v.id("people"),
+			hostedById: v.optional(v.union(v.id("people"), v.null())),
+		},
+		handler: async (context, { id, hostedById }) => {
+			const now = Date.now();
+			const person = await context.db.get(id);
+			invariant(person, "Person not found");
+			if (hostedById !== undefined && hostedById !== null) {
+				unwrap(checkHostTarget(person));
+				unwrap(
+					await checkPersonReference<PeopleError>(
+						context,
+						hostedById,
+						{ now, isEligible: canHost },
+						{
+							type: "HostNotEligible",
+						}
+					)
+				);
+			}
+			const actorId = await currentActorId(context);
 
-		const patch: Partial<Doc<"people">> = {};
-		if (hostedById !== undefined) {
-			patch.hostedById = hostedById ?? undefined;
-			// Setting a host id clears the legacy display-name fallback: the id
-			// is canonical.
-			patch.hostedBy = undefined;
-			await logFieldEdit(context, {
-				personId: id,
-				field: "hostedById",
-				before: person.hostedById,
-				after: patch.hostedById,
-				actorId,
-			});
-			await logFieldEdit(context, {
-				personId: id,
-				field: "hostedBy",
-				before: person.hostedBy,
-				after: undefined,
-				actorId,
-			});
-		}
-		await context.db.patch(id, patch);
-		return null;
-	},
-});
+			const patch: Partial<Doc<"people">> = {};
+			if (hostedById !== undefined) {
+				patch.hostedById = hostedById ?? undefined;
+				// Setting a host id clears the legacy display-name fallback: the id
+				// is canonical.
+				patch.hostedBy = undefined;
+				await logFieldEdit(context, {
+					personId: id,
+					field: "hostedById",
+					before: person.hostedById,
+					after: patch.hostedById,
+					actorId,
+				});
+				await logFieldEdit(context, {
+					personId: id,
+					field: "hostedBy",
+					before: person.hostedBy,
+					after: undefined,
+					actorId,
+				});
+			}
+			await context.db.patch(id, patch);
+			return null;
+		},
+	});
 
 /**
  * The signature `getAgreementUrl` would serve for this person: the most recent
@@ -681,12 +708,20 @@ function latestSignature<
 		: latest;
 }
 
-/** A roster row: the person, their status readout, and whether the "view
- *  agreement" button should be live. */
-export type PersonRow = Doc<"people"> & {
-	status: PersonStatus;
-	hasAgreement: boolean;
-};
+/** A roster row: the person, their status readout, whether the "view
+ *  agreement" button should be live, and what the backend decided for the
+ *  row: the actions open to the board (with reasons), the status group, and
+ *  the names behind the ids it holds. */
+export type PersonRow = Doc<"people"> &
+	RowDecisions & {
+		status: PersonStatus;
+		hasAgreement: boolean;
+		/** The host's display name: the name behind `hostedById`, else the legacy
+		 *  `hostedBy` text an imported guest may still carry. Absent when neither. */
+		hostName?: string;
+		/** Board-note author display names, by author id. */
+		noteAuthorNames: Record<string, string>;
+	};
 
 /**
  * Attach the single status readout to every row, so the table, the sheet and
@@ -737,25 +772,51 @@ async function formerPeople(
 	return groups.flat();
 }
 
+/** The display name of each board-note author, by id. Authors are named even
+ *  after they leave the board; an erased author has no entry. */
+async function noteAuthorNames(
+	readers: Readers,
+	person: Doc<"people">
+): Promise<Record<string, string>> {
+	const ids = [
+		...new Set(
+			(person.board?.noteLog ?? []).flatMap((note) =>
+				note.authorId === undefined ? [] : [note.authorId]
+			)
+		),
+	];
+	const named = await asyncMap(ids, async (id) => ({
+		id,
+		name: await nameOf(readers, id),
+	}));
+	return Object.fromEntries(
+		named.flatMap(({ id, name }) =>
+			name === undefined ? [] : [[id, name]]
+		)
+	);
+}
+
 export async function withStatus(
 	context: QueryCtx,
 	rows: Doc<"people">[]
 ): Promise<PersonRow[]> {
 	const now = Date.now();
+	const readers = readOnce(context);
 	return asyncMap(rows, async (person) => {
 		const signedVariants = person.signedVariants ?? [];
-		const actorId = person.door?.byId;
-		const actor =
-			actorId === undefined ? null : await context.db.get(actorId);
 		return {
 			...person,
 			status: personStatus(
 				person,
 				signedVariants,
 				now,
-				actor === null ? undefined : displayName(actor)
+				await nameOf(readers, person.door?.byId)
 			),
 			hasAgreement: signedVariants.length > 0,
+			...rowDecisions(person),
+			hostName:
+				(await nameOf(readers, person.hostedById)) ?? person.hostedBy,
+			noteAuthorNames: await noteAuthorNames(readers, person),
 		};
 	});
 }
@@ -765,141 +826,174 @@ export async function withStatus(
  * were kicked out of one. Placement follows the LAST tier — a former member
  * stays here rather than moving tab when their status changes.
  */
-export const listMembers = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const rows = [
-			...(await peopleByTiers(context, ROLE_TIERS)),
-			...(await formerPeople(context, [...ROLE_TIERS, undefined])),
-		];
-		return withStatus(context, rows);
-	},
-});
+export const listMembers = can("view")
+	.the("Members")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const rows = [
+				...(await peopleByTiers(context, ROLE_TIERS)),
+				...(await formerPeople(context, [...ROLE_TIERS, undefined])),
+			];
+			return withStatus(context, rows);
+		},
+	});
 
 // Member-facing board contact directory: active *board* members with their
 // names + phone. Admins share board-level permissions but are not on the board,
 // so they are intentionally excluded here (filter on `tier === "board"`, NOT
 // isBoardLevel). Any signed-in person, staff included, may read it.
-export const listBoardContacts = forSignedIn.query({
-	args: {},
-	handler: async (context) => {
-		const now = Date.now();
-		// `tier === "board"`, NOT isBoardLevel: admins share board-level
-		// permissions but are not on the board, and this is the member-facing
-		// board directory.
-		const people = await peopleByTiers(context, ["board"]);
-		return people
-			.filter(
-				(person) => person.tier === "board" && entitled(person, now)
-			)
-			.map((person) => ({
-				firstName: person.firstName,
-				lastName: person.lastName,
-				phone: person.phone,
-			}));
-	},
-});
+export const listBoardContacts = can("view")
+	.the("Community")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const now = Date.now();
+			// `tier === "board"`, NOT isBoardLevel: admins share board-level
+			// permissions but are not on the board, and this is the member-facing
+			// board directory.
+			const people = await peopleByTiers(context, ["board"]);
+			return people
+				.filter(
+					(person) => person.tier === "board" && entitled(person, now)
+				)
+				.map((person) => ({
+					firstName: person.firstName,
+					lastName: person.lastName,
+					phone: person.phone,
+				}));
+		},
+	});
 
 /** The Guests tab: guests at any stage, plus former guests. */
-export const listGuests = forBoard.query({
-	args: {},
-	handler: async (context) => {
-		const rows = [
-			...(await peopleByTiers(context, ["guest"])),
-			...(await formerPeople(context, ["guest"])),
-		];
-		return withStatus(context, rows);
-	},
-});
+export const listGuests = can("view")
+	.the("Guests")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const rows = [
+				...(await peopleByTiers(context, ["guest"])),
+				...(await formerPeople(context, ["guest"])),
+			];
+			return withStatus(context, rows);
+		},
+	});
+
+/** Board members and admins with access now: the population the host picker
+ *  and the board-level pickers both read. */
+async function activeBoardLevel(context: QueryCtx): Promise<Doc<"people">[]> {
+	const now = Date.now();
+	const people = await peopleByTiers(context, BOARD_LEVEL);
+	return people.filter((person) => isActiveBoardLevel(person, now));
+}
+
+/** Who may host a guest: board members and admins with access now
+ *  (`canHost`). The guest host picker and the Hosted-by filter list exactly
+ *  these, unfiltered. */
+export const listHosts = can("view")
+	.the("Guests")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const people = await activeBoardLevel(context);
+			return people.map((person) => boardLevelView(person));
+		},
+	});
 
 // Board + admin with active access. Source for task-assignee and
 // project-leader pickers in the Tasks module. Core members may read it (they
 // see the Tasks board) but the list itself stays board-level only.
-export const listBoardLevel = forCoreAndBoard.query({
-	args: {},
-	handler: async (context) => {
-		const now = Date.now();
-		const people = await peopleByTiers(context, BOARD_LEVEL);
-		return people
-			.filter(
-				(person) => isBoardLevel(person.tier) && entitled(person, now)
-			)
-			.map((person) => boardLevelView(person));
-	},
-});
+export const listBoardLevel = can("view")
+	.the("Tasks")
+	.query({
+		args: {},
+		handler: async (context) => {
+			const people = await activeBoardLevel(context);
+			return people.map((person) => boardLevelView(person));
+		},
+	});
 
 /**
  * Revoke access and keep the row. The machine records the tier they held, so
  * re-admitting a kicked core member returns them to core rather than to a
  * generic member, and the reconciler drops their lock authorizations.
  */
-export const kickOut = forBoard.mutation({
-	args: { id: v.id("people") },
-	handler: async (context, { id }) => {
-		unwrap(
-			await applyEvent(
-				context,
-				id,
-				{ type: "KICK_OUT" },
-				await currentActorId(context)
-			)
-		);
-		return null;
-	},
-});
+export const kickOut = can("manage")
+	.the("Members")
+	.mutation({
+		args: { id: v.id("people") },
+		handler: async (context, { id }) => {
+			unwrap(
+				await applyEvent(
+					context,
+					id,
+					{ type: "KICK_OUT" },
+					await currentActorId(context)
+				)
+			);
+			return null;
+		},
+	});
 
 /**
  * Guest → member. One event, four consequences declared by the reducer: the
  * document step re-opens, the memberUpgrade email goes out (not the fresh
  * approval one), the guest window clears, and the door does not blink.
  */
-export const upgradeGuestToMember = forBoard.mutation({
-	args: { id: v.id("people") },
-	handler: async (context, { id }) => {
-		unwrap(
-			await applyEvent(
-				context,
-				id,
-				{ type: "PROMOTE_TO_MEMBER" },
-				await currentActorId(context)
-			)
-		);
-		return null;
-	},
-});
+export const upgradeGuestToMember = can("manage")
+	.the("Guests")
+	.mutation({
+		args: { id: v.id("people") },
+		handler: async (context, { id }) => {
+			unwrap(
+				await applyEvent(
+					context,
+					id,
+					{ type: "PROMOTE_TO_MEMBER" },
+					await currentActorId(context)
+				)
+			);
+			return null;
+		},
+	});
 
 /**
  * Tick an onboarding task only a board member can do (the WhatsApp group add).
  * No tier or stage changes, so this is not a machine event — but it is audited,
  * and it records WHO did it: the person to ask when the invite never arrives.
  */
-export const completeBoardStep = forBoard.mutation({
-	args: { personId: v.id("people"), stepId: v.string() },
-	handler: async (context, { personId, stepId }) => {
-		invariant(
-			BOARD_STEPS.some((step) => step.id === stepId),
-			`Unknown board step: ${stepId}`
-		);
-		const person = await context.db.get(personId);
-		invariant(person, "Person not found");
-		const actorId = await currentActorId(context);
-		const boardSteps = {
-			...(person.onboarding?.boardSteps ?? {}),
-			[stepId]: { completedAt: Date.now(), byId: actorId },
-		};
-		await context.db.patch(personId, {
-			onboarding: { ...(person.onboarding ?? { steps: {} }), boardSteps },
-		});
-		await context.db.insert("personEvents", {
-			personId,
-			at: Date.now(),
-			actorId,
-			kind: "board_task",
-			meta: stepId,
-		});
-		return null;
-	},
-});
+export const completeBoardStep = can("manage")
+	.the("Members")
+	.mutation({
+		args: { personId: v.id("people"), stepId: v.string() },
+		handler: async (context, { personId, stepId }) => {
+			invariant(
+				BOARD_STEPS.some((step) => step.id === stepId),
+				`Unknown board step: ${stepId}`
+			);
+			const person = await context.db.get(personId);
+			invariant(person, "Person not found");
+			const actorId = await currentActorId(context);
+			const boardSteps = {
+				...(person.onboarding?.boardSteps ?? {}),
+				[stepId]: { completedAt: Date.now(), byId: actorId },
+			};
+			await context.db.patch(personId, {
+				onboarding: {
+					...(person.onboarding ?? { steps: {} }),
+					boardSteps,
+				},
+			});
+			await context.db.insert("personEvents", {
+				personId,
+				at: Date.now(),
+				actorId,
+				kind: "board_task",
+				meta: stepId,
+			});
+			return null;
+		},
+	});
 
 /**
  * Tick a board step for many people at once, by email — for the board's own
@@ -1036,74 +1130,80 @@ export const unmarkBoardStepDone = internalMutation({
  * a person who has already opened it once writes no further rows. Board-only
  * audit (personEvents is never shown to the person).
  */
-export const logWifiOpen = forSignedIn.mutation({
-	args: {},
-	handler: async (context) => {
-		const opened = await context.db
-			.query("personEvents")
-			.withIndex("by_person_and_kind", (range) =>
-				range.eq("personId", context.viewer._id).eq("kind", "wifi")
-			)
-			.first();
-		if (opened !== null) return;
-		await context.db.insert("personEvents", {
-			personId: context.viewer._id,
-			at: Date.now(),
-			actorId: context.viewer._id,
-			kind: "wifi",
-		});
-	},
-});
+export const logWifiOpen = can("view")
+	.the("Space")
+	.mutation({
+		args: {},
+		handler: async (context) => {
+			const opened = await context.db
+				.query("personEvents")
+				.withIndex("by_person_and_kind", (range) =>
+					range.eq("personId", context.viewer._id).eq("kind", "wifi")
+				)
+				.first();
+			if (opened !== null) return;
+			await context.db.insert("personEvents", {
+				personId: context.viewer._id,
+				at: Date.now(),
+				actorId: context.viewer._id,
+				kind: "wifi",
+			});
+		},
+	});
 
 // Board-gated: latest signed-agreement URL for a person. In-app signatures
 // store a PDF in _storage (`fileId`); legacy Notion imports carry only a
 // `sourceUrl`. Returns null when the person has no signature on file.
-export const getAgreementUrl = forBoard.query({
-	args: { personId: v.id("people") },
-	handler: async (context, { personId }) => {
-		const sigs = await getManyFrom(
-			context.db,
-			"signatures",
-			"by_person",
-			personId,
-			"personId"
-		);
-		const latest = latestSignature(sigs);
-		if (!latest) return null;
-		return latest.fileId
-			? await context.storage.getUrl(latest.fileId)
-			: (latest.sourceUrl ?? null);
-	},
-});
+export const getAgreementUrl = can("view")
+	.the("Members")
+	.query({
+		args: { personId: v.id("people") },
+		handler: async (context, { personId }) => {
+			const sigs = await getManyFrom(
+				context.db,
+				"signatures",
+				"by_person",
+				personId,
+				"personId"
+			);
+			const latest = latestSignature(sigs);
+			if (!latest) return null;
+			return latest.fileId
+				? await context.storage.getUrl(latest.fileId)
+				: (latest.sourceUrl ?? null);
+		},
+	});
 
 // Board-gated: the events a person attended, for the "Came from" line in the
 // sheet. Joins `eventAttendance` (`by_person`) to `events`; an attendance row
 // whose event was since deleted is skipped rather than surfaced as a broken
 // reference.
-export const attendedEvents = forBoard.query({
-	args: { personId: v.id("people") },
-	handler: async (context, { personId }) => {
-		const rows = await getManyFrom(
-			context.db,
-			"eventAttendance",
-			"by_person",
-			personId,
-			"personId"
-		);
-		const out: {
-			eventId: Id<"events">;
-			name: string;
-			confirmedAt: number;
-		}[] = [];
-		for (const row of rows) {
-			const event = await context.db.get(row.eventId);
-			if (event !== null)
-				out.push({
-					eventId: row.eventId,
-					name: event.name,
-					confirmedAt: row.confirmedAt,
-				});
-		}
-		return out;
-	},
-});
+export const attendedEvents = can("view")
+	.the("Members")
+	.query({
+		args: { personId: v.id("people") },
+		handler: async (context, { personId }) => {
+			const rows = await getManyFrom(
+				context.db,
+				"eventAttendance",
+				"by_person",
+				personId,
+				"personId"
+			);
+			const out: {
+				eventId: Id<"events">;
+				name: string;
+				confirmedAt: number;
+			}[] = [];
+			for (const row of rows) {
+				const event = await context.db.get(row.eventId);
+				if (event !== null)
+					out.push({
+						eventId: row.eventId,
+						name: event.name,
+						confirmedAt: row.confirmedAt,
+					});
+			}
+			return out;
+		},
+	});

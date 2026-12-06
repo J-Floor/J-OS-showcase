@@ -678,3 +678,51 @@ describe("board signatures", () => {
 		).rejects.toThrow(/BOARD_SIGNATORIES is not configured/);
 	});
 });
+
+async function seedPerson(
+	backend: ReturnType<typeof convexTest>,
+	email: string,
+	tier: "member" | "board"
+) {
+	return backend.run((context) =>
+		context.db.insert("people", {
+			email,
+			firstName: "Ada",
+			lastName: "Lovelace",
+			tier,
+			stage: "active",
+			stageSince: Date.now(),
+		})
+	);
+}
+
+describe("verifyAgreement gate", () => {
+	it("refuses an entitled member", async () => {
+		const backend = convexTest(schema, modules);
+		const personId = await seedPerson(backend, "ada@example.com", "member");
+		await expect(
+			backend
+				.withIdentity({ email: "ada@example.com" })
+				.action(api.agreements.verifyAgreement, { personId })
+		).rejects.toThrow(/Forbidden/);
+	});
+
+	it("refuses an unauthenticated caller", async () => {
+		const backend = convexTest(schema, modules);
+		const personId = await seedPerson(backend, "ada@example.com", "member");
+		await expect(
+			backend.action(api.agreements.verifyAgreement, { personId })
+		).rejects.toThrow(/NotAuthenticated/);
+	});
+
+	it("lets a board member run the check", async () => {
+		const backend = convexTest(schema, modules);
+		const personId = await seedPerson(backend, "ada@example.com", "member");
+		await seedPerson(backend, "board@example.com", "board");
+		expect(
+			await backend
+				.withIdentity({ email: "board@example.com" })
+				.action(api.agreements.verifyAgreement, { personId })
+		).toEqual({ ok: false });
+	});
+});

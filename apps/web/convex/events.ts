@@ -5,16 +5,11 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalQuery, query, type MutationCtx } from "./_generated/server";
+import { internalQuery, type MutationCtx } from "./_generated/server";
 import { eventLive } from "./lib/attendance.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import { checkSiteZone, insertEvent } from "./lib/events/insertEvent.ts";
-import {
-	forBoard,
-	forCommunity,
-	internalMutation,
-	mutation,
-} from "./lib/functions.ts";
+import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
@@ -44,26 +39,28 @@ import { scheduleEventReminders } from "./notify/eventReminders.ts";
 const BATCH_SIZE = 200;
 const ATTENDEE_ROSTER_CAP = 500;
 
-export const createEvent = forBoard.mutation({
-	args: {
-		name: v.string(),
-		startsAtLocal: v.string(),
-		endsAtLocal: v.string(),
-	},
-	handler: async (
-		context,
-		{ name, startsAtLocal, endsAtLocal }
-	): Promise<Id<"events">> => {
-		const createdBy = await currentActorId(context);
-		invariant(createdBy, "No acting person.");
-		return insertEvent(context, {
-			name,
-			startsAtLocal,
-			endsAtLocal,
-			createdBy,
-		});
-	},
-});
+export const createEvent = can("create")
+	.the("Events")
+	.mutation({
+		args: {
+			name: v.string(),
+			startsAtLocal: v.string(),
+			endsAtLocal: v.string(),
+		},
+		handler: async (
+			context,
+			{ name, startsAtLocal, endsAtLocal }
+		): Promise<Id<"events">> => {
+			const createdBy = await currentActorId(context);
+			invariant(createdBy, "No acting person.");
+			return insertEvent(context, {
+				name,
+				startsAtLocal,
+				endsAtLocal,
+				createdBy,
+			});
+		},
+	});
 
 /** What the Events page needs of an event: the scheduler job ids stay on the server (they are optional fields, so the stripped row is still an event), and non-board viewers do not get the TV status fields or the link. */
 function listing(event: Doc<"events">, canSeeTv: boolean): Doc<"events"> {
@@ -79,36 +76,40 @@ function listing(event: Doc<"events">, canSeeTv: boolean): Doc<"events"> {
 	return visible;
 }
 
-export const listEvents = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<Doc<"events">[]> => {
-		// Any entitled member with space access may see the event list (the
-		// Events page grants `view` to guests+). Only board/admin can create —
-		// see `createEvent` and the `<Can I="create">`-gated form on the page.
-		const canSeeTv = isBoardLevel(context.viewer.tier);
-		const rows = await context.db.query("events").collect();
-		return (
-			rows
-				.map((row) => listing(row, canSeeTv))
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
-				.sort((a, b) => b.createdAt - a.createdAt)
-		);
-	},
-});
+export const listEvents = can("view")
+	.the("Events")
+	.query({
+		args: {},
+		handler: async (context): Promise<Doc<"events">[]> => {
+			// Any entitled member with space access may see the event list (the
+			// Events page grants `view` to guests+). Only board/admin can create —
+			// see `createEvent` and the `<Can I="create">`-gated form on the page.
+			const canSeeTv = isBoardLevel(context.viewer.tier);
+			const rows = await context.db.query("events").collect();
+			return (
+				rows
+					.map((row) => listing(row, canSeeTv))
+					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					.sort((a, b) => b.createdAt - a.createdAt)
+			);
+		},
+	});
 
-export const deleteEvent = forBoard.mutation({
-	args: { eventId: v.id("events") },
-	handler: async (context, { eventId }): Promise<void> => {
-		// Delete the event doc first: it vanishes from listEvents/getEventPublic
-		// immediately, which also shuts the confirm-orphan window (a pending
-		// confirm checks the event still exists — see
-		// lib/attendance.insertAttendanceOnce). Attendance can outlive the event
-		// by a few scheduler ticks; nothing reads attendance without the event.
-		// The delete trigger (lib/cascadeTriggers) cancels the reminder and TV
-		// jobs, drops the picture and schedules the attendance purge.
-		await context.db.delete(eventId);
-	},
-});
+export const deleteEvent = can("manage")
+	.the("Events")
+	.mutation({
+		args: { eventId: v.id("events") },
+		handler: async (context, { eventId }): Promise<void> => {
+			// Delete the event doc first: it vanishes from listEvents/getEventPublic
+			// immediately, which also shuts the confirm-orphan window (a pending
+			// confirm checks the event still exists — see
+			// lib/attendance.insertAttendanceOnce). Attendance can outlive the event
+			// by a few scheduler ticks; nothing reads attendance without the event.
+			// The delete trigger (lib/cascadeTriggers) cancels the reminder and TV
+			// jobs, drops the picture and schedules the attendance purge.
+			await context.db.delete(eventId);
+		},
+	});
 
 /**
  * Bounded batch delete of one event's attendance rows, keyed by the
@@ -263,79 +264,81 @@ function isWebsiteOnlyChange(
 	);
 }
 
-export const updateEvent = forBoard.mutation({
-	args: {
-		eventId: v.id("events"),
-		name: v.optional(v.string()),
-		startsAtLocal: v.optional(v.string()),
-		endsAtLocal: v.optional(v.string()),
-		description: v.optional(v.string()),
-		// An http(s) registration page; null (or blank) removes it
-		link: v.optional(v.union(v.string(), v.null())),
-		// null removes the picture
-		pictureId: v.optional(v.union(v.id("_storage"), v.null())),
-		showOnTv: v.optional(v.boolean()),
-		showOnWebsite: v.optional(v.boolean()),
-		// Zoned IXDTF; null resets the cutoff to the default
-		tvUntilLocal: v.optional(v.union(v.string(), v.null())),
-	},
-	handler: async (context, args): Promise<void> => {
-		const { eventId, showOnWebsite, ...changes } = args;
-		const {
-			description,
-			link,
-			pictureId,
-			showOnTv,
-			tvUntilLocal,
-			...fields
-		} = changes;
-		unwrap(checkLength(fields.name, NAME_MAX));
-		unwrap(checkLength(description, DESCRIPTION_MAX));
-		const existing = await getOrRefuse(context.db, eventId, {
-			type: "EventNotFound",
-		});
-		// Each sheet field commits on its own, so merge the supplied field(s)
-		// over the current row and validate the RESULT — a lone Starts edit must
-		// not be allowed to invert the interval, and the name must not go blank.
-		const name =
-			fields.name === undefined ? existing.name : fields.name.trim();
-		if (name === "") refuse({ type: "EventNameRequired" });
-		// Patch a time field only when the caller supplied its `*Local`: each
-		// sheet field autosaves on its own, so a lone Starts edit must leave
-		// Ends (and its cached epoch) exactly as they were, and vice versa.
-		const { startsAt, endsAt } = mergedEventTimes(existing, fields);
-		if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
-		const extra = await tvFieldsPatch(context, existing, {
-			description,
-			link,
-			pictureId,
-			showOnTv,
-			tvUntilLocal,
-		});
-		await context.db.patch(eventId, {
-			name,
-			...websiteFlagPatch(showOnWebsite),
-			...timeFieldsPatch(fields, { startsAt, endsAt }),
-			...extra,
-		});
-		const updated = await context.db.get(eventId);
-		invariant(updated, "event vanished during its own update");
-		// Every other field here can change the TV slide; an event never on the
-		// TV has none. The website flag alone is not on the slide.
-		if (
-			!isWebsiteOnlyChange(showOnWebsite, changes) &&
-			touchesTv(existing, updated)
-		)
-			await scheduleEventTvSync(context, updated);
-		// Only a time change moves the reminders; the name is read when they fire.
-		if (
-			fields.startsAtLocal === undefined &&
-			fields.endsAtLocal === undefined
-		)
-			return;
-		await scheduleEventReminders(context, updated);
-	},
-});
+export const updateEvent = can("manage")
+	.the("Events")
+	.mutation({
+		args: {
+			eventId: v.id("events"),
+			name: v.optional(v.string()),
+			startsAtLocal: v.optional(v.string()),
+			endsAtLocal: v.optional(v.string()),
+			description: v.optional(v.string()),
+			// An http(s) registration page; null (or blank) removes it
+			link: v.optional(v.union(v.string(), v.null())),
+			// null removes the picture
+			pictureId: v.optional(v.union(v.id("_storage"), v.null())),
+			showOnTv: v.optional(v.boolean()),
+			showOnWebsite: v.optional(v.boolean()),
+			// Zoned IXDTF; null resets the cutoff to the default
+			tvUntilLocal: v.optional(v.union(v.string(), v.null())),
+		},
+		handler: async (context, args): Promise<void> => {
+			const { eventId, showOnWebsite, ...changes } = args;
+			const {
+				description,
+				link,
+				pictureId,
+				showOnTv,
+				tvUntilLocal,
+				...fields
+			} = changes;
+			unwrap(checkLength(fields.name, NAME_MAX));
+			unwrap(checkLength(description, DESCRIPTION_MAX));
+			const existing = await getOrRefuse(context.db, eventId, {
+				type: "EventNotFound",
+			});
+			// Each sheet field commits on its own, so merge the supplied field(s)
+			// over the current row and validate the RESULT — a lone Starts edit must
+			// not be allowed to invert the interval, and the name must not go blank.
+			const name =
+				fields.name === undefined ? existing.name : fields.name.trim();
+			if (name === "") refuse({ type: "EventNameRequired" });
+			// Patch a time field only when the caller supplied its `*Local`: each
+			// sheet field autosaves on its own, so a lone Starts edit must leave
+			// Ends (and its cached epoch) exactly as they were, and vice versa.
+			const { startsAt, endsAt } = mergedEventTimes(existing, fields);
+			if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
+			const extra = await tvFieldsPatch(context, existing, {
+				description,
+				link,
+				pictureId,
+				showOnTv,
+				tvUntilLocal,
+			});
+			await context.db.patch(eventId, {
+				name,
+				...websiteFlagPatch(showOnWebsite),
+				...timeFieldsPatch(fields, { startsAt, endsAt }),
+				...extra,
+			});
+			const updated = await context.db.get(eventId);
+			invariant(updated, "event vanished during its own update");
+			// Every other field here can change the TV slide; an event never on the
+			// TV has none. The website flag alone is not on the slide.
+			if (
+				!isWebsiteOnlyChange(showOnWebsite, changes) &&
+				touchesTv(existing, updated)
+			)
+				await scheduleEventTvSync(context, updated);
+			// Only a time change moves the reminders; the name is read when they fire.
+			if (
+				fields.startsAtLocal === undefined &&
+				fields.endsAtLocal === undefined
+			)
+				return;
+			await scheduleEventReminders(context, updated);
+		},
+	});
 
 /** Most events the website listing reads in one query. */
 const WEBSITE_EVENTS_MAX = 200;
@@ -376,53 +379,55 @@ export const listWebsiteEvents = internalQuery({
  * personEvents.listForPerson's name-cache shape, though a cache buys little
  * here since each row is a distinct person by definition.
  */
-export const listEventAttendees = forBoard.query({
-	args: { eventId: v.id("events") },
-	handler: async (
-		context,
-		{ eventId }
-	): Promise<
-		{
-			personId: Id<"people">;
-			name: string;
-			email: string;
-			confirmedAt: number;
-		}[]
-	> => {
-		// Bounded like the delete sweep: turnout is unbounded in principle, so
-		// cap the roster the sheet loads rather than risk a transaction /
-		// response-size limit on a popular event. ATTENDEE_ROSTER_CAP is far above
-		// any real J-floor event; a larger roster would want true pagination.
-		const rows = await context.db
-			.query("eventAttendance")
-			.withIndex("by_event", (range) => range.eq("eventId", eventId))
-			.take(ATTENDEE_ROSTER_CAP);
-		const out = await asyncMap(rows, async (row) => {
-			const person = await context.db.get(row.personId);
-			return person
-				? {
-						personId: row.personId,
-						name: displayName(person),
-						email: person.email,
-						confirmedAt: row.confirmedAt,
-					}
-				: null;
-		});
-		return (
-			out
-				.filter(
-					(
-						attendance
-					): attendance is NonNullable<typeof attendance> =>
-						attendance !== null
-				)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
-				.sort((a, b) => b.confirmedAt - a.confirmedAt)
-		);
-	},
-});
+export const listEventAttendees = can("manage")
+	.the("Events")
+	.query({
+		args: { eventId: v.id("events") },
+		handler: async (
+			context,
+			{ eventId }
+		): Promise<
+			{
+				personId: Id<"people">;
+				name: string;
+				email: string;
+				confirmedAt: number;
+			}[]
+		> => {
+			// Bounded like the delete sweep: turnout is unbounded in principle, so
+			// cap the roster the sheet loads rather than risk a transaction /
+			// response-size limit on a popular event. ATTENDEE_ROSTER_CAP is far above
+			// any real J-floor event; a larger roster would want true pagination.
+			const rows = await context.db
+				.query("eventAttendance")
+				.withIndex("by_event", (range) => range.eq("eventId", eventId))
+				.take(ATTENDEE_ROSTER_CAP);
+			const out = await asyncMap(rows, async (row) => {
+				const person = await context.db.get(row.personId);
+				return person
+					? {
+							personId: row.personId,
+							name: displayName(person),
+							email: person.email,
+							confirmedAt: row.confirmedAt,
+						}
+					: null;
+			});
+			return (
+				out
+					.filter(
+						(
+							attendance
+						): attendance is NonNullable<typeof attendance> =>
+							attendance !== null
+					)
+					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					.sort((a, b) => b.confirmedAt - a.confirmedAt)
+			);
+		},
+	});
 
-export const getEventPublic = query({
+export const getEventPublic = publicEndpoint.query({
 	args: { eventId: v.id("events") },
 	handler: async (
 		context,
@@ -451,24 +456,30 @@ export const getEventPublic = query({
 	},
 });
 
-export const generateEventPictureUploadUrl = mutation({
-	args: {},
-	handler: (context): Promise<string> => boardUploadUrl(context),
-});
+export const generateEventPictureUploadUrl = can("manage")
+	.the("Events")
+	.mutation({
+		args: {},
+		handler: (context): Promise<string> => boardUploadUrl(context),
+	});
 
 /** Drops an upload the form abandoned, unless an event or a TV slide holds it. */
-export const discardEventPictureUpload = mutation({
-	args: { fileId: v.id("_storage") },
-	handler: (context, { fileId }): Promise<void> =>
-		discardUnheldUpload(context, fileId),
-});
+export const discardEventPictureUpload = can("manage")
+	.the("Events")
+	.mutation({
+		args: { fileId: v.id("_storage") },
+		handler: (context, { fileId }): Promise<void> =>
+			discardUnheldUpload(context, fileId),
+	});
 
-export const getEventPictureUrl = forCommunity.query({
-	args: { eventId: v.id("events") },
-	handler: async (context, { eventId }): Promise<string | null> => {
-		const event = await context.db.get(eventId);
-		return event?.pictureId
-			? await context.storage.getUrl(event.pictureId)
-			: null;
-	},
-});
+export const getEventPictureUrl = can("view")
+	.the("Events")
+	.query({
+		args: { eventId: v.id("events") },
+		handler: async (context, { eventId }): Promise<string | null> => {
+			const event = await context.db.get(eventId);
+			return event?.pictureId
+				? await context.storage.getUrl(event.pictureId)
+				: null;
+		},
+	});

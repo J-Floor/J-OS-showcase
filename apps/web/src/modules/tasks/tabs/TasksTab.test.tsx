@@ -21,6 +21,7 @@ vi.mock("../data/tasksData.tsx", () => ({
 	useProjects: () => ({ data: () => [] }),
 	useCurrentPerson: () => ({ data: () => {} }),
 	useTaskActions: () => ({ remove: vi.fn() }),
+	useTaskBatchActions: () => ({ moveAll: vi.fn(), removeAll: vi.fn() }),
 }));
 vi.mock("../../../shared/data/boardLevel.tsx", () => ({
 	useBoardLevel: () => ({ data: () => [] }),

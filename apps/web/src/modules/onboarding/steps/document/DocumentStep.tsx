@@ -4,6 +4,7 @@ import { Result } from "neverthrow";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 
 import { api } from "../../../../../convex/_generated/api";
+import { agreementVariantFor } from "../../../../../convex/lib/derive.ts";
 import { call } from "../../../../lib/call.ts";
 import { createActionError } from "../../../../shared/createActionError.ts";
 import { InlineError } from "../../../../shared/InlineError.tsx";
@@ -31,7 +32,7 @@ function createAgreementPdf(props: OnboardingStepProps) {
 	const [previewError, setPreviewError] = createSignal<string | null>(null);
 
 	function variant() {
-		return props.person.tier === "guest" ? "guest" : "member";
+		return agreementVariantFor(props.person.tier) ?? "member";
 	}
 	function templateUrl() {
 		return `/agreements/${variant()}.pdf`;

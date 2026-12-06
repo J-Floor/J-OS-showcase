@@ -7,29 +7,11 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { action, internalQuery } from "./_generated/server";
-import { requireRole } from "./lib/authGuard.ts";
+import { internalQuery } from "./_generated/server";
 import { type LockStatus } from "./lib/doorProvider.ts";
 import { doorProvider } from "./lib/doorProviderEnv.ts";
-import { internalMutation } from "./lib/functions.ts";
-import { refuse, unwrap } from "./lib/result.ts";
-import { BOARD_LEVEL } from "./lib/roles.ts";
-
-/**
- * Board gate for {@link doorHealth}, which runs as an action and so has no
- * `ctx.db` of its own to check the caller against.
- *
- * Lock health used to be member-facing building status on the Access tab; it
- * now lives on the board-only Diagnostics tab. The bar is
- * `BOARD_LEVEL`.
- */
-export const callerHasAccess = internalQuery({
-	args: {},
-	handler: async (context): Promise<boolean> => {
-		const access = await requireRole(context, BOARD_LEVEL);
-		return access.isOk();
-	},
-});
+import { can, internalMutation } from "./lib/functions.ts";
+import { unwrap } from "./lib/result.ts";
 
 /** A lock the provider cannot reach right now. */
 type UnavailableLock = Pick<LockStatus, "lockId" | "name" | "serverState">;
@@ -112,38 +94,38 @@ export const writeDoorHealthCache = internalMutation({
 	},
 });
 
-export const doorHealth = action({
-	args: {},
-	handler: async (context): Promise<DoorHealthResult> => {
-		const hasAccess = await context.runQuery(
-			internal.doorHealth.callerHasAccess,
-			{}
-		);
-		if (!hasAccess) refuse({ type: "Forbidden" });
-		// Serve a recent reading rather than fanning a live provider round-trip out
-		// per viewer per poll — see the TTL note and the cache table.
-		const cached = await context.runQuery(
-			internal.doorHealth.readDoorHealthCache,
-			{ freshSince: Date.now() - HEALTH_TTL_MS }
-		);
-		if (cached) return cached;
-		const provider = unwrap(doorProvider({ requireWrites: false }));
-		const locks = unwrap(await provider.readLockStatus());
-		const result: DoorHealthResult = {
-			configured: locks.length,
-			unavailable: locks
-				.filter((lock) => !lock.online)
-				.map((lock) => ({
-					lockId: lock.lockId,
-					name: lock.name,
-					serverState: lock.serverState,
-				})),
-			locks,
-		};
-		await context.runMutation(internal.doorHealth.writeDoorHealthCache, {
-			...result,
-			checkedAt: Date.now(),
-		});
-		return result;
-	},
-});
+export const doorHealth = can("manage")
+	.the("Space")
+	.action({
+		args: {},
+		handler: async (context): Promise<DoorHealthResult> => {
+			// Serve a recent reading rather than fanning a live provider round-trip out
+			// per viewer per poll — see the TTL note and the cache table.
+			const cached = await context.runQuery(
+				internal.doorHealth.readDoorHealthCache,
+				{ freshSince: Date.now() - HEALTH_TTL_MS }
+			);
+			if (cached) return cached;
+			const provider = unwrap(doorProvider({ requireWrites: false }));
+			const locks = unwrap(await provider.readLockStatus());
+			const result: DoorHealthResult = {
+				configured: locks.length,
+				unavailable: locks
+					.filter((lock) => !lock.online)
+					.map((lock) => ({
+						lockId: lock.lockId,
+						name: lock.name,
+						serverState: lock.serverState,
+					})),
+				locks,
+			};
+			await context.runMutation(
+				internal.doorHealth.writeDoorHealthCache,
+				{
+					...result,
+					checkedAt: Date.now(),
+				}
+			);
+			return result;
+		},
+	});

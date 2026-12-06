@@ -12,6 +12,7 @@ const task = {
 	title: "Write spec",
 	status: "backlog",
 	assigneeIds: ["p1"],
+	assigneeNames: ["Ada Lovelace"],
 	projectId: "pr1",
 	dueDate: Date.parse("2026-06-22"),
 } as never;
@@ -21,9 +22,6 @@ test("shows title, assignee, project, due date; click fires", () => {
 	render(() => (
 		<TaskCard
 			task={task}
-			people={[
-				{ _id: "p1", firstName: "Ada", lastName: "Lovelace" } as never,
-			]}
 			projects={[{ _id: "pr1", name: "Launch" } as never]}
 			onClick={onClick}
 		/>
@@ -42,7 +40,6 @@ test("fires hover intent once the pointer rests on the card", () => {
 	render(() => (
 		<TaskCard
 			task={task}
-			people={[]}
 			projects={[]}
 			onClick={() => {}}
 			onHoverIntent={onHoverIntent}
@@ -53,4 +50,25 @@ test("fires hover intent once the pointer rests on the card", () => {
 	vi.advanceTimersByTime(HOVER_INTENT_MS);
 	vi.useRealTimers();
 	expect(onHoverIntent).toHaveBeenCalledTimes(1);
+});
+
+test("shows the assignee names the server resolved, without the board list", () => {
+	render(() => (
+		<TaskCard
+			task={
+				{
+					_id: "t2",
+					_creationTime: 0,
+					title: "Old hands",
+					status: "backlog",
+					assigneeIds: ["p9"],
+					assigneeNames: ["Olga Former"],
+				} as never
+			}
+			projects={[]}
+			onClick={() => {}}
+		/>
+	));
+	expect(screen.getByText("Olga Former")).toBeInTheDocument();
+	expect(screen.queryByText("Unknown")).toBeNull();
 });

@@ -97,6 +97,7 @@ function createDoorAttempts(holds: DoorStatusHolds) {
 		if (
 			action === undefined ||
 			view === undefined ||
+			// eslint-disable-next-line thin-view/no-domain-decisions -- keeps the slot waiting while the attempt is still accepted; the view animates that wait
 			(view !== null && view.actuation === "accepted")
 		)
 			return;
@@ -106,11 +107,13 @@ function createDoorAttempts(holds: DoorStatusHolds) {
 			holdSentUnfollowed(holds, slot, action);
 			return;
 		}
+		// eslint-disable-next-line thin-view/no-domain-decisions -- shows the unconfirmed warning in place of the hold; the view words that one state differently
 		if (view.actuation === "unconfirmed") {
 			holdWarning(holds, slot, noResponseText(slotInfo(slot).label));
 			return;
 		}
 		const isMomentary =
+			// eslint-disable-next-line thin-view/no-domain-decisions -- a momentary unlock gets the timed hold; the view animates that hold
 			action === "unlock" && LOCK_CAPABILITIES[slot].momentary;
 		holds.hold(
 			slot,
@@ -177,7 +180,7 @@ export function createDoorActuation(options: {
 			holdWarning(holds, slot, offsiteText(action));
 			return;
 		}
-		const run = action === "unlock" ? unlock : lock;
+		const run = { lock, unlock }[action];
 		const result = await call(
 			run.mutateAsync({ lock: slot, presence: presence.value }),
 			errorFallback

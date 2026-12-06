@@ -10,7 +10,7 @@ import {
 	NOTIFICATIONS_PAGE_SIZE,
 	UNREAD_COUNT_CAP,
 } from "../lib/constants.ts";
-import { forCommunity, internalMutation } from "../lib/functions.ts";
+import { can, internalMutation } from "../lib/functions.ts";
 import { getOrRefuse, refuse } from "../lib/result.ts";
 
 /**
@@ -91,90 +91,108 @@ export const record = internalMutation({
 
 /** The `createdAt` of the caller's NOTIFICATIONS_PAGE_SIZE-th newest row, or
  *  null when their history fits one page. */
-export const firstPageFloor = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<{ since: number | null }> => {
-		const rows = await context.db
-			.query("notifications")
-			.withIndex("by_personId_and_createdAt", (range) =>
-				range.eq("personId", context.viewer._id)
-			)
-			.order("desc")
-			.take(NOTIFICATIONS_PAGE_SIZE + 1);
-		const floor =
-			rows.length > NOTIFICATIONS_PAGE_SIZE
-				? rows[NOTIFICATIONS_PAGE_SIZE - 1]
-				: undefined;
-		return { since: floor ? floor.createdAt : null };
-	},
-});
+export const firstPageFloor = can("view")
+	.the("Notifications")
+	.query({
+		args: {},
+		handler: async (context): Promise<{ since: number | null }> => {
+			const rows = await context.db
+				.query("notifications")
+				.withIndex("by_personId_and_createdAt", (range) =>
+					range.eq("personId", context.viewer._id)
+				)
+				.order("desc")
+				.take(NOTIFICATIONS_PAGE_SIZE + 1);
+			const floor =
+				rows.length > NOTIFICATIONS_PAGE_SIZE
+					? rows[NOTIFICATIONS_PAGE_SIZE - 1]
+					: undefined;
+			return { since: floor ? floor.createdAt : null };
+		},
+	});
 
 /** The caller's rows with `createdAt >= since` (all of them when null),
  *  newest first. The sheet's live head. */
-export const listSince = forCommunity.query({
-	args: { since: v.union(v.number(), v.null()) },
-	handler: async (context, { since }): Promise<InboxRow[]> => {
-		const rows = await context.db
-			.query("notifications")
-			.withIndex("by_personId_and_createdAt", (range) =>
-				since === null
-					? range.eq("personId", context.viewer._id)
-					: range
-							.eq("personId", context.viewer._id)
-							.gte("createdAt", since)
-			)
-			.order("desc")
-			.collect();
-		return rows.map((row) => toInboxRow(row));
-	},
-});
+export const listSince = can("view")
+	.the("Notifications")
+	.query({
+		args: { since: v.union(v.number(), v.null()) },
+		handler: async (context, { since }): Promise<InboxRow[]> => {
+			const rows = await context.db
+				.query("notifications")
+				.withIndex("by_personId_and_createdAt", (range) =>
+					since === null
+						? range.eq("personId", context.viewer._id)
+						: range
+								.eq("personId", context.viewer._id)
+								.gte("createdAt", since)
+				)
+				.order("desc")
+				.collect();
+			return rows.map((row) => toInboxRow(row));
+		},
+	});
 
 /** One page of the caller's rows with `createdAt < before`, newest first. */
-export const listBefore = forCommunity.query({
-	args: { before: v.number(), paginationOpts: paginationOptsValidator },
-	handler: async (
-		context,
-		{ before, paginationOpts }
-	): Promise<PaginationResult<InboxRow>> => {
-		const result = await context.db
-			.query("notifications")
-			.withIndex("by_personId_and_createdAt", (range) =>
-				range.eq("personId", context.viewer._id).lt("createdAt", before)
-			)
-			.order("desc")
-			.paginate(paginationOpts);
-		return { ...result, page: result.page.map((row) => toInboxRow(row)) };
-	},
-});
+export const listBefore = can("view")
+	.the("Notifications")
+	.query({
+		args: { before: v.number(), paginationOpts: paginationOptsValidator },
+		handler: async (
+			context,
+			{ before, paginationOpts }
+		): Promise<PaginationResult<InboxRow>> => {
+			const result = await context.db
+				.query("notifications")
+				.withIndex("by_personId_and_createdAt", (range) =>
+					range
+						.eq("personId", context.viewer._id)
+						.lt("createdAt", before)
+				)
+				.order("desc")
+				.paginate(paginationOpts);
+			return {
+				...result,
+				page: result.page.map((row) => toInboxRow(row)),
+			};
+		},
+	});
 
 /** The caller's unread rows, read no further than one past the cap: the
  *  client shows `99+` above UNREAD_COUNT_CAP. */
-export const unreadCount = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<number> => {
-		const rows = await context.db
-			.query("notifications")
-			.withIndex("by_personId_and_readAt", (range) =>
-				range.eq("personId", context.viewer._id).eq("readAt", undefined)
-			)
-			.take(UNREAD_COUNT_CAP + 1);
-		return rows.length;
-	},
-});
+export const unreadCount = can("view")
+	.the("Notifications")
+	.query({
+		args: {},
+		handler: async (context): Promise<number> => {
+			const rows = await context.db
+				.query("notifications")
+				.withIndex("by_personId_and_readAt", (range) =>
+					range
+						.eq("personId", context.viewer._id)
+						.eq("readAt", undefined)
+				)
+				.take(UNREAD_COUNT_CAP + 1);
+			return rows.length;
+		},
+	});
 
 /** Mark one of the caller's rows read. An already-read row keeps its `readAt`. */
-export const markRead = forCommunity.mutation({
-	args: { id: v.id("notifications") },
-	handler: async (context, { id }): Promise<null> => {
-		const row = await getOrRefuse(context.db, id, {
-			type: "NotificationNotFound",
-		});
-		if (row.personId !== context.viewer._id) refuse({ type: "Forbidden" });
-		if (row.readAt === undefined)
-			await context.db.patch(id, { readAt: Date.now() });
-		return null;
-	},
-});
+export const markRead = can("view")
+	.the("Notifications")
+	.mutation({
+		args: { id: v.id("notifications") },
+		handler: async (context, { id }): Promise<null> => {
+			const row = await getOrRefuse(context.db, id, {
+				type: "NotificationNotFound",
+			});
+			if (row.personId !== context.viewer._id)
+				refuse({ type: "Forbidden" });
+			if (row.readAt === undefined)
+				await context.db.patch(id, { readAt: Date.now() });
+			return null;
+		},
+	});
 
 /**
  * Patch one batch of a person's unread rows and, while batches come back
@@ -203,13 +221,15 @@ async function markBatchRead(
 		);
 }
 
-export const markAllRead = forCommunity.mutation({
-	args: {},
-	handler: async (context): Promise<null> => {
-		await markBatchRead(context, context.viewer._id);
-		return null;
-	},
-});
+export const markAllRead = can("view")
+	.the("Notifications")
+	.mutation({
+		args: {},
+		handler: async (context): Promise<null> => {
+			await markBatchRead(context, context.viewer._id);
+			return null;
+		},
+	});
 
 /** The continuation `markAllRead` schedules while a batch comes back full. */
 export const markAllReadFor = internalMutation({

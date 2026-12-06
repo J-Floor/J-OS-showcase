@@ -2,7 +2,6 @@ import { Chart, type ChartDatum, type ChartProps } from "@j-os/design-system";
 import { For, Show, createMemo, type JSX } from "solid-js";
 
 import type { PersonRow } from "../../../../convex/people.ts";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { ChartCard } from "../../../shared/insights/ChartCard.tsx";
 import { MetricTile } from "../../../shared/insights/MetricTile.tsx";
 import {
@@ -27,7 +26,6 @@ function useInsightMetrics() {
 	const applications = useApplications();
 	const members = useMembers();
 	const guests = useGuests();
-	const boardLevel = useBoardLevel();
 
 	function memberRows(): PersonRow[] {
 		return members.data() ?? [];
@@ -67,7 +65,7 @@ function useInsightMetrics() {
 		);
 	}
 	function hostsLoading(): boolean {
-		return guests.data() === undefined || boardLevel.data() === undefined;
+		return guests.data() === undefined;
 	}
 
 	const tiles = createMemo(() =>
@@ -78,9 +76,7 @@ function useInsightMetrics() {
 		joinsPerMonth(memberRows(), guestRows(), now())
 	);
 	const runway = createMemo(() => expiryRunway(guestRows(), now()));
-	const hosts = createMemo(() =>
-		hostLoad(guestRows(), boardLevel.data() ?? [])
-	);
+	const hosts = createMemo(() => hostLoad(guestRows()));
 	const verticals = createMemo(() =>
 		verticalMix([...memberRows(), ...guestRows()])
 	);
@@ -156,7 +152,7 @@ const CHART_CARDS: {
 	},
 	{
 		title: "Who is hosting",
-		hint: "Guests vouched for, per board member. Hosting is the one obligation the board takes on personally.",
+		hint: "Guests vouched for, per host. Hosting is the one obligation the board takes on personally.",
 		emptyCopy: "No guests are hosted yet.",
 		chart: {
 			xKey: "host",
@@ -209,7 +205,7 @@ function InsightCharts(props: { metrics: InsightMetrics }): JSX.Element {
  * about all of them", so questions like how many guest windows close next month
  * or who is carrying the hosting were only answerable by exporting a CSV.
  *
- * It shares the three rosters' and the board-level list's subscriptions with
+ * It shares the three rosters' subscriptions with
  * the other readers, so the tab is one derivation pass over data that is on
  * the client either way — which is also why it stays correct as the board
  * edits rows in the other tabs.

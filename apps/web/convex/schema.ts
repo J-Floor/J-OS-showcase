@@ -330,11 +330,11 @@ export default defineSchema({
 		// without it; a later task backfills and consumes this field.
 		accessUntilLocal: v.optional(v.string()),
 		vertical: v.optional(v.array(vertical)),
-		// Guests are vouched for by a board member ("hosted by"). `hostedById`
-		// references that board member (rename-safe, unambiguous). `hostedBy` is a
-		// legacy display-name fallback, kept only for imported rows whose host
-		// couldn't be resolved to a board member — prefer `hostedById`; both are
-		// editable by any board member. (The old free-text `hostNote` was folded
+		// Guests are vouched for by a board member or admin ("hosted by").
+		// `hostedById` references that host (rename-safe, unambiguous). `hostedBy`
+		// is a legacy display-name fallback, kept only for imported rows whose host
+		// couldn't be resolved to a board member or admin. Prefer `hostedById`; both
+		// are editable by any board member. (The old free-text `hostNote` was folded
 		// into `board.noteLog` and dropped in a past migration — see git history.)
 		hostedById: v.optional(v.id("people")),
 		hostedBy: v.optional(v.string()),

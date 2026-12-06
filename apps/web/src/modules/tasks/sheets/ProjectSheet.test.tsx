@@ -119,6 +119,7 @@ test("on a page (no peek) a task click calls the tab's handler and leaves the UR
 			title: "Fix the gutter",
 			status: "backlog",
 			assigneeIds: [],
+			assigneeNames: [],
 			projectId: "project-1",
 		},
 	];

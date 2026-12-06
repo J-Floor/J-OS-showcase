@@ -1,8 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { requireRole } from "../authGuard.ts";
-import { unwrap } from "../result.ts";
-import { BOARD_LEVEL } from "../roles.ts";
 
 import { isBlobHeld } from "./blobHeld.ts";
 
@@ -23,17 +20,15 @@ export async function deleteIfUnheld(
 	if (!(await isBlobHeld(context, fileId))) await deleteBlob(context, fileId);
 }
 
-/** Board-only: a one-shot URL to upload a picture to. */
+/** A one-shot URL to upload a picture to. Callers gate it with a board-level builder. */
 export async function boardUploadUrl(context: MutationCtx): Promise<string> {
-	unwrap(await requireRole(context, BOARD_LEVEL));
 	return context.storage.generateUploadUrl();
 }
 
-/** Board-only: drops an upload unless a slide or an event holds it. */
+/** Drops an upload unless a slide or an event holds it. Callers gate it with a board-level builder. */
 export async function discardUnheldUpload(
 	context: MutationCtx,
 	fileId: Id<"_storage">
 ): Promise<void> {
-	unwrap(await requireRole(context, BOARD_LEVEL));
 	await deleteIfUnheld(context, fileId);
 }

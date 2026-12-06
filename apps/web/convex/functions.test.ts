@@ -26,7 +26,7 @@ async function seedPerson(
 	);
 }
 
-test("forCoreAndBoard refuses a member", async () => {
+test("can(manage Tasks) refuses a member", async () => {
 	const backend = convexTest(schema, modules);
 	await seedPerson(backend, { tier: "member", email: "m@example.com" });
 	await expect(
@@ -36,14 +36,14 @@ test("forCoreAndBoard refuses a member", async () => {
 	).rejects.toThrow(/Forbidden/);
 });
 
-test("forCoreAndBoard refuses a signed-out caller", async () => {
+test("can(manage Tasks) refuses a signed-out caller", async () => {
 	const backend = convexTest(schema, modules);
 	await expect(
 		backend.mutation(api.projects.create, { name: "P" })
 	).rejects.toThrow(/NotAuthenticated/);
 });
 
-test("forCoreAndBoard injects the viewer", async () => {
+test("can(manage Tasks) injects the viewer", async () => {
 	const backend = convexTest(schema, modules);
 	const core = await seedPerson(backend, {
 		tier: "core",
@@ -102,4 +102,34 @@ test("a registered trigger sees writes made through internalMutation", async () 
 	} finally {
 		triggers.registered.tasks = previous;
 	}
+});
+
+test("the permission table gates like the role builder it replaces", async () => {
+	const backend = convexTest(schema, modules);
+	await seedPerson(backend, { tier: "core", email: "c@example.com" });
+	await seedPerson(backend, { tier: "staff", email: "s@example.com" });
+	const asCore = backend.withIdentity({ email: "c@example.com" });
+	const asStaff = backend.withIdentity({ email: "s@example.com" });
+	await expect(asCore.query(api.tasks.list, {})).resolves.toEqual([]);
+	await expect(asStaff.query(api.tasks.list, {})).rejects.toThrow(
+		/Forbidden/
+	);
+});
+
+test("an action's gate refuses a caller outside the tiers", async () => {
+	const backend = convexTest(schema, modules);
+	await seedPerson(backend, { tier: "member", email: "m@example.com" });
+	await seedPerson(backend, { tier: "board", email: "b@example.com" });
+	const asMember = backend.withIdentity({ email: "m@example.com" });
+	const asBoard = backend.withIdentity({ email: "b@example.com" });
+	const tiers = ["board", "admin"];
+	await expect(
+		asMember.query(internal.lib.functions.callerRefusal, { tiers })
+	).resolves.toEqual({ type: "Forbidden" });
+	await expect(
+		asBoard.query(internal.lib.functions.callerRefusal, { tiers })
+	).resolves.toBeNull();
+	await expect(
+		backend.query(internal.lib.functions.callerRefusal, { tiers })
+	).resolves.toEqual({ type: "NotAuthenticated" });
 });

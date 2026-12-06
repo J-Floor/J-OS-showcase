@@ -32,7 +32,7 @@ async function seedAssignee(
 			email: "a@example.org",
 			firstName: "A",
 			lastName: "Z",
-			tier: "member",
+			tier: "board",
 			stage: "active",
 			stageSince: Date.now(),
 		})

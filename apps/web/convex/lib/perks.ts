@@ -6,11 +6,11 @@
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 
-import { entitled } from "./derive.ts";
+import { isActiveBoardLevel } from "./derive.ts";
 import type { PerksError } from "./errors/perks.ts";
 import type { Readers } from "./readOnce.ts";
-import { isBoardLevel } from "./roles.ts";
 import {
 	SITE_TIMEZONE,
 	isoToUtcMidnight,
@@ -75,6 +75,21 @@ export const ANSWER_STATUSES = [
 ] as const satisfies readonly PerkRequestStatus[];
 export type PerkRequestAnswer = (typeof ANSWER_STATUSES)[number];
 
+/** The requests `personId` has open, across every perk. Reads at most
+ *  `PERK_REQUEST_LIST_CAP` rows of that person's requests. */
+export async function openRequestsOf(
+	context: QueryCtx,
+	personId: Id<"people">
+): Promise<Doc<"perkRequests">[]> {
+	const requests = await context.db
+		.query("perkRequests")
+		.withIndex("by_personId_and_perkId", (range) =>
+			range.eq("personId", personId)
+		)
+		.take(PERK_REQUEST_LIST_CAP);
+	return requests.filter((request) => isOpenRequest(request.status));
+}
+
 export function isAnswer(
 	status: PerkRequestStatus
 ): status is PerkRequestAnswer {
@@ -108,20 +123,17 @@ export function parsePerkDate(value: string): Result<string, PerksError> {
 }
 
 /**
- * Whether `person` can act as a perk's contact: they exist, are board-level
- * and are entitled right now (`lib/derive#entitled`: an access tier, a live
- * stage and an open window, before any door override), the same test
- * `notify/audience#boardIds` applies to the whole board. The contact check
- * on `createPerk`/`updatePerk` and the `perkRequested` audience both ask
- * this, so the two cannot drift apart.
+ * Whether `person` can act as a perk's contact: they exist and are
+ * board-level and entitled right now (`lib/derive#isActiveBoardLevel`), the
+ * same test `notify/audience#boardIds` applies to the whole board. The
+ * contact check on `createPerk`/`updatePerk` and the `perkRequested` audience
+ * both ask this, so the two cannot drift apart.
  */
 export function isActiveContact(
 	person: Doc<"people"> | null,
 	now: number
 ): person is Doc<"people"> {
-	return (
-		person !== null && isBoardLevel(person.tier) && entitled(person, now)
-	);
+	return person !== null && isActiveBoardLevel(person, now);
 }
 
 /** The perk's contact while `isActiveContact` says they can act as one, else

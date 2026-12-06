@@ -7,8 +7,6 @@ import {
 	isoToMs,
 	msToIso,
 	sortColumn,
-	personName,
-	assigneeNames,
 	projectName,
 	filterTasksByAssignee,
 } from "./taskHelpers.ts";
@@ -70,12 +68,8 @@ test("sortColumn: due dates ascending, undated last, then creation", () => {
 	]);
 });
 
-test("name + project lookups", () => {
-	const people = [{ _id: P1, firstName: "Ada", lastName: "Lovelace" }];
+test("project lookup", () => {
 	const projects = [{ _id: "pr1" as Id<"projects">, name: "Launch" }];
-	expect(personName(P1, people)).toBe("Ada Lovelace");
-	expect(personName("nope" as Id<"people">, people)).toBe("Unknown");
-	expect(assigneeNames([P1], people)).toEqual(["Ada Lovelace"]);
 	expect(projectName("pr1" as Id<"projects">, projects)).toBe("Launch");
 	expect(projectName(undefined, projects)).toBeUndefined();
 });

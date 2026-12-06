@@ -10,13 +10,13 @@ import { magicLink } from "better-auth/plugins";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
-import { query } from "./_generated/server";
 import authConfig from "./auth.config.ts";
 import { magicLink as magicLinkEmail } from "./emails/generated/magicLink.ts";
 import { noAccount } from "./emails/generated/noAccount.ts";
 import { emailUrls } from "./emails/urls.ts";
 import { authUserById, linkLogin } from "./lib/authRecords.ts";
 import { sendEmail } from "./lib/email.ts";
+import { publicEndpoint } from "./lib/functions.ts";
 import { magicLinkDecision } from "./lib/rateLimit.ts";
 
 const siteUrl = process.env.SITE_URL!;
@@ -41,6 +41,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
 	},
 });
 
+// eslint-disable-next-line thin-view/gated-endpoints -- the Better Auth component calls this trigger hook itself; no client reaches it
 export const { onCreate } = authComponent.triggersApi();
 
 /**
@@ -108,7 +109,7 @@ export function createAuth(context: GenericCtx<DataModel>) {
 	});
 }
 
-export const getCurrentUser = query({
+export const getCurrentUser = publicEndpoint.query({
 	args: {},
 	handler: async (context) => authComponent.getAuthUser(context),
 });

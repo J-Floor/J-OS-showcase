@@ -9,12 +9,10 @@ const rosters: {
 	members: unknown[] | undefined;
 	guests: unknown[] | undefined;
 	applications: unknown[] | undefined;
-	boardLevel: unknown[] | undefined;
 } = {
 	members: undefined,
 	guests: undefined,
 	applications: undefined,
-	boardLevel: [],
 };
 
 function query(read: () => unknown[] | undefined) {
@@ -31,10 +29,6 @@ vi.mock("../data/communityData.tsx", () => ({
 	useMembers: () => query(() => rosters.members),
 	useGuests: () => query(() => rosters.guests),
 	useApplications: () => query(() => rosters.applications),
-}));
-
-vi.mock("../../../shared/data/boardLevel.tsx", () => ({
-	useBoardLevel: () => query(() => rosters.boardLevel),
 }));
 
 vi.mock("../../../shared/data/useQuery.ts", () => ({
@@ -56,7 +50,6 @@ afterEach(() => {
 	rosters.members = undefined;
 	rosters.guests = undefined;
 	rosters.applications = undefined;
-	rosters.boardLevel = [];
 });
 
 function tileValues(container: HTMLElement): Element[] {
@@ -99,17 +92,13 @@ test("one roster still loading: tiles and charts wait for it", () => {
 	).toBe(true);
 });
 
-test("board list loading: only the hosting chart waits", () => {
-	rosters.members = [];
+test("hosting chart waits on guests only, not on the members roster", () => {
+	rosters.members = undefined;
 	rosters.guests = [];
 	rosters.applications = [];
-	rosters.boardLevel = undefined;
-	const { container } = render(() => <InsightsTab />);
-	expect(tileValues(container).some((element) => isSkeleton(element))).toBe(
-		false
-	);
-	expect(isSkeleton(chartFigure("Who is hosting"))).toBe(true);
-	expect(isSkeleton(chartFigure("Applications received"))).toBe(false);
+	render(() => <InsightsTab />);
+	expect(isSkeleton(chartFigure("Who is hosting"))).toBe(false);
+	expect(isSkeleton(chartFigure("Access granted"))).toBe(true);
 });
 
 test("rosters loaded: tiles show real numbers and no skeletons remain", () => {

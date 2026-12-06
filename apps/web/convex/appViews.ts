@@ -33,7 +33,7 @@ import {
 	type ShownViewSummary,
 	type ViewKind,
 } from "./lib/appViews.ts";
-import { forBoard, forSignedIn, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation } from "./lib/functions.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
 import { randomHex, sha256HexOfText } from "./lib/sha256.ts";
 import { SITE_TIMEZONE, todayIn } from "./lib/time.ts";
@@ -179,23 +179,28 @@ async function countView(
 	await addOne(context, { day, key }, bucketOf(person.tier));
 }
 
-export const recordView = forSignedIn.mutation({
-	args: { key: v.string() },
-	handler: async (context, { key }): Promise<null> => {
-		// Unknown or oversized keys stop here, before the salt or any view read.
-		const parsed = parseViewKey(key);
-		if (parsed) await countView(context, context.viewer, { key, parsed });
-		return null;
-	},
-});
+export const recordView = can("view")
+	.the("App")
+	.mutation({
+		args: { key: v.string() },
+		handler: async (context, { key }): Promise<null> => {
+			// Unknown or oversized keys stop here, before the salt or any view read.
+			const parsed = parseViewKey(key);
+			if (parsed)
+				await countView(context, context.viewer, { key, parsed });
+			return null;
+		},
+	});
 
-export const today = forBoard.query({
-	args: { key: v.string() },
-	handler: async (context, { key }): Promise<RoleCounts> => {
-		const row = await dailyRow(context, viewDay(Date.now()), key);
-		return row ? countsOf(row) : NO_VIEWS;
-	},
-});
+export const today = can("view")
+	.the("Analytics")
+	.query({
+		args: { key: v.string() },
+		handler: async (context, { key }): Promise<RoleCounts> => {
+			const row = await dailyRow(context, viewDay(Date.now()), key);
+			return row ? countsOf(row) : NO_VIEWS;
+		},
+	});
 
 export const ensureSalt = internalMutation({
 	args: { day: v.string(), salt: v.string() },
@@ -374,30 +379,32 @@ async function labelled(
  *  snapshot's build and today (the nightly rebuild has not run, or failed)
  *  are read live too, newest MAX_GAP_DAYS at most. Ranks still keep counts
  *  of the day that drops out of `daily` in that gap; that is accepted. */
-export const summary = forBoard.query({
-	args: { days: webAnalyticsRangeValidator },
-	handler: async (context, { days }) => {
-		const day = viewDay(Date.now());
-		const from = shiftDay(day, -(days - 1));
-		const snapshot = await context.db
-			.query("viewSnapshots")
-			.withIndex("by_days", (range) => range.eq("days", days))
-			.unique();
-		const live: DailyRow[] = [];
-		for (const each of [day, ...gapDays(snapshot, day, from)])
-			live.push(...toDailyRows(await dailyRowsOf(context, each)));
-		const merged = mergeToday({
-			past: snapshot?.summary,
-			today: live,
-			from,
-			todayDay: day,
-			top: SNAPSHOT_TOP,
-		});
-		const shown: ShownViewSummary = {
-			...merged,
-			pages: await labelled(context, merged.pages),
-			entities: await labelled(context, merged.entities),
-		};
-		return { days, builtAt: snapshot?.builtAt ?? null, summary: shown };
-	},
-});
+export const summary = can("view")
+	.the("Analytics")
+	.query({
+		args: { days: webAnalyticsRangeValidator },
+		handler: async (context, { days }) => {
+			const day = viewDay(Date.now());
+			const from = shiftDay(day, -(days - 1));
+			const snapshot = await context.db
+				.query("viewSnapshots")
+				.withIndex("by_days", (range) => range.eq("days", days))
+				.unique();
+			const live: DailyRow[] = [];
+			for (const each of [day, ...gapDays(snapshot, day, from)])
+				live.push(...toDailyRows(await dailyRowsOf(context, each)));
+			const merged = mergeToday({
+				past: snapshot?.summary,
+				today: live,
+				from,
+				todayDay: day,
+				top: SNAPSHOT_TOP,
+			});
+			const shown: ShownViewSummary = {
+				...merged,
+				pages: await labelled(context, merged.pages),
+				entities: await labelled(context, merged.entities),
+			};
+			return { days, builtAt: snapshot?.builtAt ?? null, summary: shown };
+		},
+	});

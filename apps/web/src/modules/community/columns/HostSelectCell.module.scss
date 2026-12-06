@@ -27,3 +27,8 @@
 .empty {
 	color: var(--jf-fg-muted);
 }
+
+/* Lines up with the editable cell's text. */
+.readOnly {
+	padding-inline: var(--jf-spacing-near);
+}

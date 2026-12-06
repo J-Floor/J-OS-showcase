@@ -1,13 +1,19 @@
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
+import { asyncMap } from "convex-helpers";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authorizeEdit } from "./lib/authGuard.ts";
+import { isActiveBoardLevel } from "./lib/derive.ts";
 import type { InputError } from "./lib/errors/input.ts";
-import { forCoreAndBoard, internalMutation } from "./lib/functions.ts";
+import type { TasksError } from "./lib/errors/tasks.ts";
+import { can, internalMutation } from "./lib/functions.ts";
+import { nameOf } from "./lib/names.ts";
+import { checkPersonReference } from "./lib/peopleRefs.ts";
+import { readOnce } from "./lib/readOnce.ts";
 import { unwrap } from "./lib/result.ts";
 import { checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
@@ -22,6 +28,24 @@ function checkDateOrder(
 	return start !== undefined && end !== undefined && start > end
 		? err({ type: "ProjectDatesOutOfOrder" })
 		: ok();
+}
+
+/** A leader this write sets must be a board member or admin with access
+ *  now. Clearing, or keeping the current leader, is not re-checked. */
+async function checkNewLeader(
+	context: QueryCtx,
+	before: Id<"people"> | undefined,
+	after: Id<"people"> | null | undefined,
+	now: number
+): Promise<Result<void, TasksError>> {
+	if (after === undefined || after === null || after === before) return ok();
+	const checked = await checkPersonReference<TasksError>(
+		context,
+		after,
+		{ now, isEligible: isActiveBoardLevel },
+		{ type: "LeaderNotEligible" }
+	);
+	return checked.isErr() ? err(checked.error) : ok();
 }
 
 // Notify a newly-assigned project lead (skipping the actor assigning
@@ -55,92 +79,124 @@ async function notifyNewProjectLeader(
 	});
 }
 
+/** A project with its leader's display name, when the leader's row exists. */
+export type ProjectRow = Doc<"projects"> & { leaderName?: string };
+
 // Core members can view and manage the Projects timeline
 // (create/update/remove) alongside the board.
-export const list = forCoreAndBoard.query({
-	args: {},
-	handler: async (context) => {
-		return context.db.query("projects").collect();
-	},
-});
+export const list = can("view")
+	.the("Tasks")
+	.query({
+		args: {},
+		handler: async (context): Promise<ProjectRow[]> => {
+			const projects = await context.db.query("projects").collect();
+			const readers = readOnce(context);
+			return asyncMap(projects, async (project) => ({
+				...project,
+				leaderName: await nameOf(readers, project.leaderId),
+			}));
+		},
+	});
 
-export const create = forCoreAndBoard.mutation({
-	args: projectFields,
-	handler: async (context, args) => {
-		unwrap(checkLength(args.name, NAME_MAX));
-		unwrap(checkLength(args.description, TEXT_MAX));
-		unwrap(checkDateOrder(args.startDate, args.endDate));
-		const id = await context.db.insert("projects", {
-			...args,
-			createdBy: context.viewer._id,
-		});
-		await notifyNewProjectLeader(context, {
-			projectId: id,
-			projectName: args.name,
-			prevLeaderId: undefined,
-			nextLeaderId: args.leaderId,
-			actorId: context.viewer._id,
-		});
-		return id;
-	},
-});
-
-export const update = forCoreAndBoard.mutation({
-	args: {
-		id: v.id("projects"),
-		name: v.optional(v.string()),
-		description: v.optional(v.string()),
-		leaderId: v.optional(v.union(v.id("people"), v.null())),
-		startDate: v.optional(v.union(v.number(), v.null())),
-		endDate: v.optional(v.union(v.number(), v.null())),
-	},
-	handler: async (context, { id, ...patch }) => {
-		const { clean } = authorizeEdit(patch, "name");
-		// Validate the resulting start/end ordering (a patch may set only one).
-		const existing = await context.db.get(id);
-		invariant(existing, "Project not found");
-		const start = (
-			"startDate" in clean ? clean.startDate : existing.startDate
-		) as number | undefined;
-		const end = ("endDate" in clean ? clean.endDate : existing.endDate) as
-			| number
-			| undefined;
-		unwrap(checkDateOrder(start, end));
-		await context.db.patch(id, clean);
-		if (patch.leaderId !== undefined) {
+export const create = can("manage")
+	.the("Tasks")
+	.mutation({
+		args: projectFields,
+		handler: async (context, args) => {
+			unwrap(checkLength(args.name, NAME_MAX));
+			unwrap(checkLength(args.description, TEXT_MAX));
+			unwrap(checkDateOrder(args.startDate, args.endDate));
+			unwrap(
+				await checkNewLeader(
+					context,
+					undefined,
+					args.leaderId,
+					Date.now()
+				)
+			);
+			const id = await context.db.insert("projects", {
+				...args,
+				createdBy: context.viewer._id,
+			});
 			await notifyNewProjectLeader(context, {
 				projectId: id,
-				projectName:
-					(clean.name as string | undefined) ?? existing.name,
-				prevLeaderId: existing.leaderId,
-				nextLeaderId: clean.leaderId as Id<"people"> | undefined,
+				projectName: args.name,
+				prevLeaderId: undefined,
+				nextLeaderId: args.leaderId,
 				actorId: context.viewer._id,
 			});
-		}
-		return null;
-	},
-});
+			return id;
+		},
+	});
 
-export const remove = forCoreAndBoard.mutation({
-	args: { id: v.id("projects") },
-	handler: async (context, { id }): Promise<null> => {
-		// A second click or tab finds it gone and does nothing: the first
-		// remove already queued the detach.
-		const project = await context.db.get(id);
-		if (project) {
-			// The project goes first, so it leaves the list at once. Its tasks
-			// are detached after, in bounded batches; until then a card's
-			// projectId matches no project, which the tasks UI shows as none.
-			await context.db.delete(id);
-			await context.scheduler.runAfter(
-				0,
-				internal.projects.detachProjectTasks,
-				{ projectId: id }
+export const update = can("manage")
+	.the("Tasks")
+	.mutation({
+		args: {
+			id: v.id("projects"),
+			name: v.optional(v.string()),
+			description: v.optional(v.string()),
+			leaderId: v.optional(v.union(v.id("people"), v.null())),
+			startDate: v.optional(v.union(v.number(), v.null())),
+			endDate: v.optional(v.union(v.number(), v.null())),
+		},
+		handler: async (context, { id, ...patch }) => {
+			const { clean } = authorizeEdit(patch, "name");
+			// Validate the resulting start/end ordering (a patch may set only one).
+			const existing = await context.db.get(id);
+			invariant(existing, "Project not found");
+			const start = (
+				"startDate" in clean ? clean.startDate : existing.startDate
+			) as number | undefined;
+			const end = (
+				"endDate" in clean ? clean.endDate : existing.endDate
+			) as number | undefined;
+			unwrap(checkDateOrder(start, end));
+			unwrap(
+				await checkNewLeader(
+					context,
+					existing.leaderId,
+					patch.leaderId,
+					Date.now()
+				)
 			);
-		}
-		return null;
-	},
-});
+			await context.db.patch(id, clean);
+			if (patch.leaderId !== undefined) {
+				await notifyNewProjectLeader(context, {
+					projectId: id,
+					projectName:
+						(clean.name as string | undefined) ?? existing.name,
+					prevLeaderId: existing.leaderId,
+					nextLeaderId: clean.leaderId as Id<"people"> | undefined,
+					actorId: context.viewer._id,
+				});
+			}
+			return null;
+		},
+	});
+
+export const remove = can("manage")
+	.the("Tasks")
+	.mutation({
+		args: { id: v.id("projects") },
+		handler: async (context, { id }): Promise<null> => {
+			// A second click or tab finds it gone and does nothing: the first
+			// remove already queued the detach.
+			const project = await context.db.get(id);
+			if (project) {
+				// The project goes first, so it leaves the list at once. Its tasks
+				// are detached after, in bounded batches; until then a card's
+				// projectId matches no project, which the tasks UI shows as none.
+				await context.db.delete(id);
+				await context.scheduler.runAfter(
+					0,
+					internal.projects.detachProjectTasks,
+					{ projectId: id }
+				);
+			}
+			return null;
+		},
+	});
 
 /**
  * Bounded batch detach of one project's tasks over the `by_project` index.

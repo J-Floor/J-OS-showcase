@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
-import type { TaskActions } from "../data/tasksData.tsx";
+import type { TaskBatchActions } from "../data/tasksData.tsx";
 import { BulkDeleteButton, TasksTabActions } from "../TasksTabActions.tsx";
 
 vi.mock("convex-solidjs", () => ({
@@ -29,7 +29,9 @@ function renderHarness() {
 	render(() => {
 		bulk = createBulkDelete({
 			selection,
-			actions: { remove: vi.fn() } as unknown as TaskActions,
+			batch: {
+				removeAll: vi.fn().mockResolvedValue({ isErr: () => false }),
+			} as unknown as TaskBatchActions,
 		});
 		return (
 			<ShortcutPeekProvider>
@@ -96,7 +98,11 @@ function renderTabActions(isPhone: boolean) {
 			}}
 			bulkDelete={createBulkDelete({
 				selection,
-				actions: { remove: vi.fn() } as unknown as TaskActions,
+				batch: {
+					removeAll: vi
+						.fn()
+						.mockResolvedValue({ isErr: () => false }),
+				} as unknown as TaskBatchActions,
 			})}
 		/>
 	));

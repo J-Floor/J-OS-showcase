@@ -1,15 +1,9 @@
-import {
-	Avatar,
-	Button,
-	morphPart,
-	Skeleton,
-	TextArea,
-} from "@j-os/design-system";
+import { Avatar, Button, morphPart, TextArea } from "@j-os/design-system";
 import { For, Show } from "solid-js";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { TEXT_MAX } from "../../../../convex/lib/validate.ts";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
+import type { PersonRow } from "../../../../convex/people.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatAgo } from "../../../shared/time.ts";
@@ -23,27 +17,14 @@ type NoteLogEntry = NonNullable<
 	NonNullable<Doc<"people">["board"]>["noteLog"]
 >[number];
 
-/** One note: its author's avatar and name (skeletons while the board list
- *  loads), when it was written, and the text. */
-function NoteEntry(props: { entry: NoteLogEntry; author: string | undefined }) {
+/** One note: its author's avatar and name, when it was written, and the text. */
+function NoteEntry(props: { entry: NoteLogEntry; author: string }) {
 	return (
 		<li class={styles.entry}>
-			<Show
-				when={props.author}
-				fallback={<Skeleton class={styles.avatarSkeleton} />}
-			>
-				{(name) => <Avatar name={name()} class={styles.avatar} />}
-			</Show>
+			<Avatar name={props.author} class={styles.avatar} />
 			<div class={styles.entryBody}>
 				<div class={styles.meta}>
-					<span class={styles.author}>
-						<Show
-							when={props.author}
-							fallback={<Skeleton width="short" />}
-						>
-							{(name) => name()}
-						</Show>
-					</span>
+					<span class={styles.author}>{props.author}</span>
 					<span class={styles.time}>{formatAgo(props.entry.at)}</span>
 				</div>
 				<p class={styles.text}>
@@ -61,8 +42,7 @@ function NoteEntry(props: { entry: NoteLogEntry; author: string | undefined }) {
  * the author is attached automatically now (whoever is signed in), so the note
  * itself carries the attribution the manual convention used to.
  */
-export function BoardNotes(props: { person: Doc<"people"> }) {
-	const boardLevel = useBoardLevel();
+export function BoardNotes(props: { person: PersonRow }) {
 	const note = useAddNote(() => props.person._id);
 
 	function notes() {
@@ -81,7 +61,7 @@ export function BoardNotes(props: { person: Doc<"people"> }) {
 							<NoteEntry
 								entry={entry}
 								author={noteAuthor(
-									boardLevel.data(),
+									props.person,
 									entry.authorId
 								)}
 							/>

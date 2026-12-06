@@ -5,6 +5,7 @@ import {
 } from "@j-os/design-system";
 import { For } from "solid-js";
 
+import type { RosterGroup } from "../../../../convex/lib/rosterDecisions.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import { actionsColumn } from "../../../shared/actions/actionsColumn.ts";
 import {
@@ -24,18 +25,6 @@ import { HostSelectCell } from "./HostSelectCell.tsx";
 import { joinedColumn } from "./joinedColumn.ts";
 import { ventureColumns } from "./ventureColumns.tsx";
 
-/** Guests tab grouping, straight off the machine's stage. A guest who left of
- *  their own accord is filed as alumni, not as someone who was thrown out —
- *  see `memberGroup`. */
-export function guestStatus(
-	row: PersonRow
-): (typeof statusOptions)[number]["value"] {
-	if (row.tier === "former")
-		return row.formerReason === "left" ? "alumni" : "kicked_out";
-	if (row.stage === "onboarding") return "not_onboarded";
-	return row.stage === "expired" ? "expired" : "active";
-}
-
 const GUEST_ACTION_COUNT = 3;
 
 const statusOptions = [
@@ -44,7 +33,7 @@ const statusOptions = [
 	{ value: "expired", label: "Expired" },
 	{ value: "alumni", label: "Alumni" },
 	{ value: "kicked_out", label: "Kicked out" },
-] as const;
+] as const satisfies readonly EnumOption<RosterGroup>[];
 
 /**
  * Per-row actions for the Guests tab: upgrade to member / kick out / view
@@ -76,12 +65,12 @@ function timeRemainingText(row: PersonRow): string {
  * Guest table columns.
  *
  * A FACTORY, not a constant, because "Hosted by" is an enum whose options are
- * the current board — a fact that only exists at runtime. The alternative is
+ * the people who may host — a fact that only exists at runtime. The alternative is
  * what it was: a free-text column whose filter offered a text box for a field
  * that can only ever hold one of six people, so filtering to a host meant
  * typing their name exactly and getting nothing when you typed the surname.
  *
- * `hosts` costs the caller a `useBoardLevel()` it already holds.
+ * `hosts` comes from `people.listHosts`.
  */
 export function guestColumns(
 	hosts: readonly EnumOption[]
@@ -94,7 +83,7 @@ export function guestColumns(
 			header: "Status",
 			dataType: "enum",
 			enumOptions: statusOptions,
-			accessorFn: (row) => guestStatus(row),
+			accessorFn: (row) => row.group,
 		},
 		fieldColumn(personFields.firstName, {
 			accessorKey: "firstName",
@@ -122,9 +111,9 @@ export function guestColumns(
 			accessorFn: (row) => row.venture?.name ?? "",
 		}),
 		fieldColumn(personFields.hostedById, {
-			// Editable: the board member who vouches for this guest. Inline-editable
-			// by any board member; click is kept on the cell (not the row) so editing
-			// doesn't open the detail sheet.
+			// Editable where the backend lets a host be set (`canSetHost`): the host
+			// who vouches for this guest. Click is kept on the cell (not the row) so
+			// editing doesn't open the detail sheet.
 			//
 			// Filters on the host's ID, not their name. The cell renders the name, so
 			// a rename never breaks a saved filter — and the legacy `hostedBy` string

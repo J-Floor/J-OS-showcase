@@ -51,6 +51,16 @@ const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.19",
+		title: "Admins host guests",
+		items: [
+			{
+				text: "Admins can host guests.",
+				audience: ROSTER_MANAGERS,
+			},
+		],
+	},
+	{
 		version: "1.18",
 		title: "Suggestions from the chat",
 		items: [

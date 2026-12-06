@@ -11,7 +11,7 @@ vi.mock("../../../shared/toaster.ts", () => ({
 }));
 vi.mock("../../../lib/celebrate.ts", () => ({ celebrate }));
 
-import type { Task, TaskActions } from "../data/tasksData.tsx";
+import type { Task, TaskBatchActions } from "../data/tasksData.tsx";
 
 import {
 	createDropHandler,
@@ -290,7 +290,7 @@ describe("createDropHandler", () => {
 	}) {
 		const { board } = makeBoard([["x", 0, 0]]);
 		const dnd = fakeDndContext();
-		const update = vi.fn().mockResolvedValue(options.outcome ?? ok);
+		const moveAll = vi.fn().mockResolvedValue(options.outcome ?? ok);
 		const { overrides, selection, groupDrag } = inRoot(() => {
 			const [tasks] = createSignal<Task[] | undefined>(options.tasks);
 			const marquee = createMarqueeSelection();
@@ -307,7 +307,7 @@ describe("createDropHandler", () => {
 				groupDrag: drag,
 				overrides: statusOverrides,
 				tasks,
-				actions: { update } as unknown as TaskActions,
+				batch: { moveAll } as unknown as TaskBatchActions,
 			});
 			return {
 				overrides: statusOverrides,
@@ -321,7 +321,14 @@ describe("createDropHandler", () => {
 				droppable: column === null ? null : { id: column },
 			});
 		}
-		return { drop, update, overrides, selection, groupDrag, options };
+		return {
+			drop,
+			update: moveAll,
+			overrides,
+			selection,
+			groupDrag,
+			options,
+		};
 	}
 
 	it("moves the dropped card to the column and shows it there at once", () => {
@@ -332,10 +339,7 @@ describe("createDropHandler", () => {
 		drop("t1", "in_progress");
 
 		expect(overrides.statusOf(options.tasks[0])).toBe("in_progress");
-		expect(update).toHaveBeenCalledExactlyOnceWith({
-			id: "t1",
-			status: "in_progress",
-		});
+		expect(update).toHaveBeenCalledExactlyOnceWith(["t1"], "in_progress");
 	});
 
 	it("moves every selected card when the dragged one is selected, and clears the selection", () => {
@@ -350,15 +354,10 @@ describe("createDropHandler", () => {
 
 		drop("t1", "in_progress");
 
-		expect(update).toHaveBeenCalledTimes(2);
-		expect(update).toHaveBeenCalledWith({
-			id: "t1",
-			status: "in_progress",
-		});
-		expect(update).toHaveBeenCalledWith({
-			id: "t2",
-			status: "in_progress",
-		});
+		expect(update).toHaveBeenCalledExactlyOnceWith(
+			["t1", "t2"],
+			"in_progress"
+		);
 		expect(selection.selected().size).toBe(0);
 	});
 
@@ -370,10 +369,7 @@ describe("createDropHandler", () => {
 
 		drop("t1", "in_progress");
 
-		expect(update).toHaveBeenCalledExactlyOnceWith({
-			id: "t1",
-			status: "in_progress",
-		});
+		expect(update).toHaveBeenCalledExactlyOnceWith(["t1"], "in_progress");
 	});
 
 	it("does not write for a card already in the column", () => {

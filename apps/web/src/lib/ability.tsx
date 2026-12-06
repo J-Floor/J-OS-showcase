@@ -14,40 +14,20 @@ import {
 } from "solid-js";
 
 import {
-	ACCESS_TIERS,
-	isBoardLevel,
-	isCommunityTier,
-} from "../../convex/lib/roles.ts";
+	PERMISSION_ENTRIES,
+	type Action,
+	type Subject,
+} from "../../convex/lib/permissions.ts";
+import type { ACCESS_TIERS } from "../../convex/lib/roles.ts";
 
 /**
  * App authorization, built on CASL (`@casl/ability` is framework-agnostic; this
- * file is the thin Solid binding — there is no `@casl/solid`). The Convex
- * `requireRole` guards remain the source of truth on the server; this is purely
- * for gating UI affordances (tabs, action buttons) so users aren't shown
- * controls they can't use.
+ * file is the thin Solid binding — there is no `@casl/solid`). The grants come
+ * from `PERMISSIONS` (`convex/lib/permissions.ts`), the same table the Convex
+ * gates use, so a button and the function behind it cannot disagree. This is
+ * for gating UI affordances only; the server gate is the source of truth.
  */
-export type Action = "view" | "manage" | "create";
-export type Subject =
-	// Page-level: who can see the Community page (member directory + board
-	// triage console). Distinct from the "Members" roster subject below so the
-	// page name doesn't collide with the member role.
-	| "Community"
-	| "Applications"
-	| "Members"
-	| "Guests"
-	| "Space"
-	// The Space page's Wi-Fi, occupancy, countdown and house rules: everything but the door.
-	| "SpaceInfo"
-	| "Events"
-	// The bell, the push prompt and the notifications sheet.
-	| "Notifications"
-	| "Tasks"
-	| "Inventory"
-	// How the app and the public site are used: the board.
-	| "Analytics"
-	// Partner deals: the community browses and requests them, the board runs
-	// them and tracks the requests.
-	| "Perks";
+export type { Action, Subject };
 /** One thing a role may do: what a gated item or page asks the ability. */
 export type Permission = { action: Action; subject: Subject };
 export type AppAbility = MongoAbility<[Action, Subject]>;
@@ -55,57 +35,8 @@ export type Role = (typeof ACCESS_TIERS)[number] | "none";
 
 export function defineAbilityFor(role: Role): AppAbility {
 	const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
-	if (isBoardLevel(role)) {
-		// Full management console: the Community page plus each roster tab.
-		for (const subject of [
-			"Community",
-			"Applications",
-			"Members",
-			"Guests",
-		] as const) {
-			can("view", subject);
-			can("manage", subject);
-		}
-		// Board/admin Tasks module (kanban + projects).
-		can("view", "Tasks");
-		can("manage", "Tasks");
-		can("view", "Inventory");
-		can("manage", "Inventory");
-		can("view", "Analytics");
-		// Board/admin add and edit perks and track their requests; `view` is
-		// granted to the whole community below.
-		can("create", "Perks");
-		can("manage", "Perks");
-		// Board/admin can create events and manage the Events module; `view` is
-		// granted to everyone (incl. guests) below.
-		can("create", "Events");
-		can("manage", "Events");
-		// Board/admin can edit the space's Wi-Fi credentials; `view` is granted
-		// to everyone below.
-		can("manage", "Space");
-	} else if (role === "core") {
-		// Core member: a member who additionally gets the full Tasks module
-		// (view + manage tasks/projects). No triage console, no Community page.
-		can("view", "Tasks");
-		can("manage", "Tasks");
-	}
-	// Everyone with access, staff included. `Community` here grants only the
-	// read-only member-facing view: the page gates its board triage tabs on
-	// `Applications` (board/admin only) and falls back to the board-contacts
-	// directory, which the server likewise exposes to every signed-in tier
-	// (see people.listBoardContacts). For staff that is all there is: the door
-	// and the board contacts.
-	if (role !== "none") {
-		can("view", "Community");
-		can("view", "Space");
-	}
-	// The community: everyone with access except staff.
-	if (isCommunityTier(role)) {
-		can("view", "SpaceInfo");
-		can("view", "Events");
-		can("view", "Perks");
-		can("view", "Notifications");
-	}
+	for (const { action, subject, tiers } of PERMISSION_ENTRIES)
+		if ((tiers as readonly string[]).includes(role)) can(action, subject);
 	return build();
 }
 

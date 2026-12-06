@@ -116,6 +116,14 @@ describe("headlines", () => {
 		const members = [
 			// Counted: in the building, right now, unsigned.
 			person({ tier: "member", hasAgreement: false }),
+			person({ tier: "core", hasAgreement: false }),
+			person({
+				tier: "guest",
+				hasAgreement: false,
+				accessUntil: NOW + DAY_MS,
+			}),
+			// Staff have no agreement variant either, so they are not counted.
+			person({ tier: "staff", hasAgreement: false }),
 			// Board and admin have no agreement variant at all, so counting them
 			// reports a backlog nobody can ever clear.
 			person({ tier: "board", hasAgreement: false }),
@@ -148,7 +156,7 @@ describe("headlines", () => {
 			}),
 		];
 		const rows = headlines(members, [], [], NOW);
-		expect(tile(rows, "agreement").value).toBe(1);
+		expect(tile(rows, "agreement").value).toBe(3);
 		expect(tile(rows, "agreement").tone).toBe("error");
 	});
 
@@ -256,53 +264,33 @@ describe("expiryRunway", () => {
 });
 
 describe("hostLoad", () => {
-	const host = person({
-		tier: "board",
-		firstName: "Grace",
-		lastName: "Hopper",
-	});
-
-	it("disambiguates two hosts sharing a first name", () => {
-		// The board has two Alans. Plotting both as "Alan" merged two
-		// people's guest counts under a label that does not hint there are two.
-		const first = person({
-			tier: "board",
-			firstName: "Alan",
-			lastName: "Turing",
-		});
-		const second = person({
-			tier: "board",
-			firstName: "Alan",
-			lastName: "Perlis",
-		});
+	it("labels each guest with the host name the backend resolved", () => {
 		const guests = [
-			person({ tier: "guest", hostedById: first._id }),
-			person({ tier: "guest", hostedById: second._id }),
-			person({ tier: "guest", hostedById: second._id }),
+			person({ tier: "guest", hostName: "Alan Turing" }),
+			person({ tier: "guest", hostName: "Alan Perlis" }),
+			person({ tier: "guest", hostName: "Alan Perlis" }),
 		];
-		expect(hostLoad(guests, [first, second])).toEqual([
-			{ host: "Alan P.", guests: 2 },
-			{ host: "Alan T.", guests: 1 },
+		expect(hostLoad(guests)).toEqual([
+			{ host: "Alan Perlis", guests: 2 },
+			{ host: "Alan Turing", guests: 1 },
 		]);
 	});
 
-	it("resolves the host id to a name and ranks by load", () => {
+	it("ranks by load and labels a guest with no host as Unassigned", () => {
 		const guests = [
-			person({ tier: "guest", hostedById: host._id }),
-			person({ tier: "guest", hostedById: host._id }),
+			person({ tier: "guest", hostName: "Grace Hopper" }),
+			person({ tier: "guest", hostName: "Grace Hopper" }),
 			person({ tier: "guest" }),
 		];
-		expect(hostLoad(guests, [host])).toEqual([
-			{ host: "Grace", guests: 2 },
+		expect(hostLoad(guests)).toEqual([
+			{ host: "Grace Hopper", guests: 2 },
 			{ host: "Unassigned", guests: 1 },
 		]);
 	});
 
-	it("falls back to the legacy host name when the id resolves to nobody", () => {
-		const guests = [person({ tier: "guest", hostedBy: "Old Import" })];
-		expect(hostLoad(guests, [])).toEqual([
-			{ host: "Old Import", guests: 1 },
-		]);
+	it("leaves out people who are not guests", () => {
+		const guests = [person({ tier: "member", hostName: "Grace Hopper" })];
+		expect(hostLoad(guests)).toEqual([]);
 	});
 });
 

@@ -17,8 +17,7 @@ import { For, Show, type JSX } from "solid-js";
 import { ICONS } from "../../../shared/icons.ts";
 import { sortColumn } from "../data/taskHelpers.ts";
 import {
-	useTaskActions,
-	type Person,
+	useTaskBatchActions,
 	type Project,
 	type Task,
 } from "../data/tasksData.tsx";
@@ -38,7 +37,6 @@ import { TaskCard } from "./TaskCard.tsx";
 
 function DraggableCard(props: {
 	task: Task;
-	people: Person[];
 	projects: Project[];
 	selected: boolean;
 	grouped: boolean;
@@ -68,7 +66,6 @@ function DraggableCard(props: {
 		>
 			<TaskCard
 				task={props.task}
-				people={props.people}
 				projects={props.projects}
 				onClick={props.onClick}
 				onHoverIntent={props.onHoverIntent}
@@ -81,7 +78,6 @@ function Column(props: {
 	id: TaskStatus;
 	label: string;
 	tasks: Task[] | undefined;
-	people: Person[];
 	projects: Project[];
 	isSelected: (id: string) => boolean;
 	isGrouped: (id: string) => boolean;
@@ -122,7 +118,6 @@ function Column(props: {
 								{(task) => (
 									<DraggableCard
 										task={task}
-										people={props.people}
 										projects={props.projects}
 										selected={props.isSelected(task._id)}
 										grouped={props.isGrouped(task._id)}
@@ -204,7 +199,6 @@ function MarqueeOutline(props: {
 
 type KanbanBoardProps = {
 	tasks: Task[] | undefined;
-	people: Person[];
 	projects: Project[];
 	onCardClick: (t: Task) => void;
 	/** The pointer rested on a card: its sheet is about to open. */
@@ -224,14 +218,14 @@ function Board(props: KanbanBoardProps): JSX.Element {
 	// eslint-disable-next-line solid/reactivity -- created once by the tab
 	const { selection, bulkDelete } = props.cards;
 	const groupDrag = createGroupDrag({ context, selection });
-	const actions = useTaskActions();
+	const batch = useTaskBatchActions();
 	createDropHandler({
 		context,
 		selection,
 		groupDrag,
 		overrides,
 		tasks,
-		actions,
+		batch,
 	});
 
 	function byStatus(status: TaskStatus): Task[] | undefined {
@@ -264,7 +258,6 @@ function Board(props: KanbanBoardProps): JSX.Element {
 							id={col.id}
 							label={col.label}
 							tasks={byStatus(col.id)}
-							people={props.people}
 							projects={props.projects}
 							isSelected={selection.isSelected}
 							isGrouped={groupDrag.isGrouped}

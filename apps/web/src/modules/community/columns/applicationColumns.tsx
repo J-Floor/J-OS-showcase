@@ -3,15 +3,15 @@ import {
 	Input,
 	Kbd,
 	NumberInput,
-	Skeleton,
 	fieldColumn,
+	type EnumOption,
 	type JfColumnDefinition,
 } from "@j-os/design-system";
 import type { FunctionReturnType } from "convex/server";
 import { type Accessor, For, Show, createContext, useContext } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
-import type { Doc } from "../../../../convex/_generated/dataModel";
+import type { RosterGroup } from "../../../../convex/lib/rosterDecisions.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import { actionsColumn } from "../../../shared/actions/actionsColumn.ts";
 import {
@@ -22,7 +22,6 @@ import {
 	FREE_TEXT_SIZE,
 	SHORT_TEXT_SIZE,
 } from "../../../shared/columnSizes.ts";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import { formatDate } from "../../../shared/time.ts";
 import { useApplicationDecisions } from "../actions/applicationDecisions.ts";
@@ -153,16 +152,16 @@ function ScoreCell(props: { row: PersonRow }) {
  * The `data-note-cell` marker is what the `n` shortcut looks for — it focuses
  * the composer of the ringed row so a note can be added without the mouse.
  *
- * Reused by the Guests tab (which reads the same `board.noteLog`); it only
- * touches `_id` + `board`, so it takes any person row. Tabs that don't bind the
- * `n` shortcut pass `showShortcutHint={false}` so the peek chip doesn't promise a
- * key that isn't wired there.
+ * Reused by the Guests tab (which reads the same `board.noteLog`). It reads
+ * `_id`, `board` and the server-resolved `noteAuthorNames`, so it takes any
+ * roster row built by `withStatus`. Tabs that don't bind the `n` shortcut
+ * pass `showShortcutHint={false}` so the peek chip doesn't promise a key that
+ * isn't wired there.
  */
 export function NotesCell(props: {
-	row: Doc<"people">;
+	row: PersonRow;
 	showShortcutHint?: boolean;
 }) {
-	const boardLevel = useBoardLevel();
 	const note = useAddNote(() => props.row._id);
 
 	return (
@@ -170,20 +169,10 @@ export function NotesCell(props: {
 			<Show when={latestNote(props.row)}>
 				{(entry) => (
 					<div class={styles.latest} title={entry().text}>
-						<Show
-							when={noteAuthor(
-								boardLevel.data(),
-								entry().authorId
-							)}
-							fallback={<Skeleton width="short" />}
-						>
-							{(name) => (
-								<Avatar
-									name={name()}
-									class={styles.noteAvatar}
-								/>
-							)}
-						</Show>
+						<Avatar
+							name={noteAuthor(props.row, entry().authorId)}
+							class={styles.noteAvatar}
+						/>
 						<span class={styles.latestText}>{entry().text}</span>
 					</div>
 				)}
@@ -225,18 +214,7 @@ const triageGroupOptions = [
 	{ value: "toScore", label: "To score" },
 	{ value: "queue", label: "Queue" },
 	{ value: "denied", label: "Denied" },
-] as const;
-
-/** Bucket a prospect for the tab's grouping. Denied is terminal, so it buckets
- * there regardless of score; everything else splits on whether the board has
- * entered a score yet — presence of a value, not its size (a deliberate 0
- * counts as scored). */
-function triageGroupOf(
-	row: PersonRow
-): (typeof triageGroupOptions)[number]["value"] {
-	if (row.stage === "denied") return "denied";
-	return typeof row.board?.score === "number" ? "queue" : "toScore";
-}
+] as const satisfies readonly EnumOption<RosterGroup>[];
 
 /** The submission date as the Date column shows it: the explicit
  *  `submittedAt` when present (the seed varies it), else Convex's automatic
@@ -255,7 +233,7 @@ export function applicationColumns(): JfColumnDefinition<PersonRow>[] {
 			header: "Group",
 			dataType: "enum",
 			enumOptions: triageGroupOptions,
-			accessorFn: triageGroupOf,
+			accessorFn: (row) => row.group,
 		},
 		fieldColumn(personFields.firstName, {
 			accessorKey: "firstName",

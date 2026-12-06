@@ -5,7 +5,7 @@ import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 
 import { internal } from "./_generated/api";
-import { action, internalAction, type ActionCtx } from "./_generated/server";
+import { internalAction, type ActionCtx } from "./_generated/server";
 import {
 	TEMPLATES,
 	AGREEMENT_VERSION,
@@ -21,6 +21,7 @@ import { signedAgreement } from "./emails/generated/signedAgreement.ts";
 import { emailUrls } from "./emails/urls.ts";
 import { boardSignatories } from "./lib/boardSignatories.ts";
 import { sendEmail } from "./lib/email.ts";
+import { can, gatedInHandler } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 
 /**
@@ -92,7 +93,7 @@ export const setBoardSignature = internalAction({
 // Runs in Node.js so pdf-lib loads reliably and Buffer is available for
 // large-array base64 encoding.
 // ---------------------------------------------------------------------------
-export const signAgreement = action({
+export const signAgreement = gatedInHandler.action({
 	args: { signaturePng: v.string() },
 	handler: async (context, { signaturePng }): Promise<null> => {
 		const contextData = await context.runQuery(
@@ -179,34 +180,36 @@ export const signAgreement = action({
 // Full tamper-evidence relies on the embedded signature, which is verifiable
 // in Adobe Acrobat or another PDF signature validator.
 // ---------------------------------------------------------------------------
-export const verifyAgreement = action({
-	args: { personId: v.id("people") },
-	handler: async (
-		context,
-		{ personId }
-	): Promise<{
-		ok: boolean;
-		recordedHash?: string;
-		actualHash?: string;
-		certFingerprint?: string;
-	}> => {
-		const rec = await context.runQuery(
-			internal.agreementsInternal.signatureForVerification,
+export const verifyAgreement = can("view")
+	.the("Members")
+	.action({
+		args: { personId: v.id("people") },
+		handler: async (
+			context,
 			{ personId }
-		);
-		if (!rec?.signedPdfHash) return { ok: false };
-		const blob = await context.storage.get(rec.fileId);
-		if (!blob) return { ok: false, recordedHash: rec.signedPdfHash };
-		const bytes = new Uint8Array(await blob.arrayBuffer());
-		const actualHash = sha256Hex(bytes);
-		return {
-			ok: actualHash === rec.signedPdfHash,
-			recordedHash: rec.signedPdfHash,
-			actualHash,
-			certFingerprint: rec.certFingerprint,
-		};
-	},
-});
+		): Promise<{
+			ok: boolean;
+			recordedHash?: string;
+			actualHash?: string;
+			certFingerprint?: string;
+		}> => {
+			const rec = await context.runQuery(
+				internal.agreementsInternal.signatureForVerification,
+				{ personId }
+			);
+			if (!rec?.signedPdfHash) return { ok: false };
+			const blob = await context.storage.get(rec.fileId);
+			if (!blob) return { ok: false, recordedHash: rec.signedPdfHash };
+			const bytes = new Uint8Array(await blob.arrayBuffer());
+			const actualHash = sha256Hex(bytes);
+			return {
+				ok: actualHash === rec.signedPdfHash,
+				recordedHash: rec.signedPdfHash,
+				actualHash,
+				certFingerprint: rec.certFingerprint,
+			};
+		},
+	});
 
 // ---------------------------------------------------------------------------
 // Unsigned preview — stamps the signer's details + today's date onto the blank
@@ -214,7 +217,7 @@ export const verifyAgreement = action({
 // before signing. Generated on the fly, never stored. Returns null when the
 // current user isn't a member/guest in onboarding.
 // ---------------------------------------------------------------------------
-export const previewAgreement = action({
+export const previewAgreement = gatedInHandler.action({
 	args: {},
 	handler: async (context): Promise<string | null> => {
 		const contextData = await context.runQuery(

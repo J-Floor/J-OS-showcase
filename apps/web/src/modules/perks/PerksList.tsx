@@ -30,7 +30,7 @@ type PerksListProps = {
 /**
  * The perks table, grouped Active / Expired. Everyone but the board gets the
  * Active group, and an expired perk only while their own request on it is
- * open (`visiblePerks`). A row opens the perk's sheet (`?perk=<id>`), the
+ * open (the backend's `listPerks` decides which). A row opens the perk's sheet (`?perk=<id>`), the
  * sheet a palette pick or a request email opens too. The board's page also
  * opens the same sheet empty, in create mode, from its New perk button
  * (`newPerkRef`), or from the `N` key. No shell and no page title of its
@@ -39,8 +39,8 @@ type PerksListProps = {
  */
 export function PerksList(props: PerksListProps) {
 	// The descriptor's rows, so the page, the palette and a peek list the
-	// same perks. `undefined` while the perks or the viewer's open requests
-	// load, so the table shows its skeleton rather than the empty state.
+	// same perks. `undefined` while the perks load, so the table shows its
+	// skeleton rather than the empty state.
 	const rows = perksEntity.useRows();
 	const prefetchRow = useRowPrefetch(perksEntity);
 

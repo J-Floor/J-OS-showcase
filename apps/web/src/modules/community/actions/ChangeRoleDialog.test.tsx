@@ -265,10 +265,10 @@ describe("ChangeRoleDialog", () => {
 		//
 		// This is unreachable through the UI today: only the Members tab mounts a
 		// ChangeRoleDialog (guestColumns.tsx / GuestsTab.tsx have none), and
-		// `memberGroup` has no guest bucket, so no selection can contain both. But
+		// the Members tab's groups have no guest bucket, so no selection can contain both. But
 		// nothing in the code enforces that, so it is asserted here rather than
 		// left as a comment: if a future GuestsTab gains this dialog, or
-		// `memberGroup` gains a guest bucket, this test is the thing that says the
+		// the Members tab's groups gain a guest bucket, this test is the thing that says the
 		// batch path silently downgrades a promotion.
 		const { onMove } = setup(["guest.active", "member.active"]);
 		clickSegmentItem("member");

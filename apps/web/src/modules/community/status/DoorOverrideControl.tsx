@@ -12,6 +12,12 @@ import { InlineError } from "../../../shared/InlineError.tsx";
 
 import styles from "./DoorOverrideControl.module.scss";
 
+const OVERRIDE_TONE: Record<DoorOverride, "danger" | "default"> = {
+	none: "default",
+	force_on: "default",
+	force_off: "danger",
+};
+
 /**
  * The board's door override, editable.
  *
@@ -76,7 +82,7 @@ export function DoorOverrideControl(props: {
 				title: `${option.label} door access for ${props.name}?`,
 				message: option.confirm,
 				confirmLabel: option.label,
-				tone: next === "force_off" ? "danger" : "default",
+				tone: OVERRIDE_TONE[next],
 			});
 			if (!isConfirmed) return;
 			await trackResult(

@@ -44,8 +44,9 @@ export async function requireRole(
 		: err({ type: "AccessExpired" });
 }
 
-/** The start of a core-or-board edit, inside a `forCoreAndBoard` mutation: the
- *  name and description length checks, and the patch with nulls cleared. */
+/** The start of a core-or-board edit, inside a `can("manage").the(...)`
+ *  mutation: the name and description length checks, and the patch with
+ *  nulls cleared. */
 export function authorizeEdit<Name extends "title" | "name">(
 	patch: { description?: string } & Partial<Record<Name, string>>,
 	nameField: Name

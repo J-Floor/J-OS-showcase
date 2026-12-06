@@ -4,7 +4,6 @@ import { err, ok, type Result } from "neverthrow";
 
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action } from "./_generated/server";
 import { eventInvite } from "./emails/generated/eventInvite.ts";
 import { verifyVisitor } from "./emails/generated/verifyVisitor.ts";
 import { confirmUrl, emailUrls } from "./emails/urls.ts";
@@ -24,7 +23,7 @@ import {
 } from "./lib/emailAddress.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
-import { internalMutation } from "./lib/functions.ts";
+import { internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { mayPublicSubmit, rateLimiter } from "./lib/rateLimit.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { refuse, unwrap } from "./lib/result.ts";
@@ -59,7 +58,7 @@ function validateVisitorInput(input: {
  * board, and that has burned prod once already. Visitor confirm sets fields
  * directly (see `confirmVisitorByToken`) and dispatches nothing.
  */
-export const registerVisitor = action({
+export const registerVisitor = publicEndpoint.action({
 	args: {
 		eventId: v.id("events"),
 		firstName: v.string(),
@@ -282,7 +281,7 @@ export const confirmVisitorByToken = internalMutation({
 	},
 });
 
-export const confirmVisitor = action({
+export const confirmVisitor = publicEndpoint.action({
 	args: { token: v.string() },
 	handler: async (
 		context,

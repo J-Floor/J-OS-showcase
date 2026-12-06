@@ -1,21 +1,21 @@
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { staffName, type StaffMember } from "../../shared/data/boardLevel.tsx";
+import type { PersonRow } from "../../../convex/people.ts";
 
 const BOARD = "Board";
 
 /**
- * A board note's author for display; `undefined` while the board list loads.
- * The one migrated legacy note has no author, and a note by someone no longer
- * on the board resolves to no one. Both read as "Board", the same thing the
- * old "[name]:" blob said when it said nothing.
+ * A board note's author for display: the name the server resolved
+ * (`noteAuthorNames`), which stays after the author leaves the board. The
+ * one migrated legacy note has no author, and an erased author has no name;
+ * both read as "Board", as the old "[name]:" blob did when it said nothing.
  */
 export function noteAuthor(
-	staff: StaffMember[] | undefined,
+	person: Pick<PersonRow, "noteAuthorNames">,
 	authorId: Id<"people"> | undefined
-): string | undefined {
-	if (!authorId) return BOARD;
-	const name = staffName(staff, authorId);
-	return name === null ? BOARD : name;
+): string {
+	return authorId === undefined
+		? BOARD
+		: (person.noteAuthorNames[authorId] ?? BOARD);
 }
 
 /** The most recent board note on a person, if there is one. */

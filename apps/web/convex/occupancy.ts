@@ -12,7 +12,7 @@ import {
 } from "./_generated/server";
 import { DAY_MS } from "./lib/constants.ts";
 import { occupancyErrorDetail } from "./lib/errors/occupancy.ts";
-import { forBoard, forCommunity, internalMutation } from "./lib/functions.ts";
+import { can, internalMutation } from "./lib/functions.ts";
 import { clampCount, dayKey, dayStartAfter } from "./lib/occupancy/accrual.ts";
 import { CAPACITY } from "./lib/occupancy/index.ts";
 import type { OccupancyProvider } from "./lib/occupancy/provider.ts";
@@ -340,44 +340,50 @@ export const poll = internalAction({
 
 /** Current occupancy for the Space tab. Disabled when no counter exists;
  *  unknown before the first report and while the counter is offline. */
-export const current = forCommunity.query({
-	args: {},
-	handler: async (context): Promise<OccupancyAnswer> => {
-		if (!occupancyEnabled()) return { enabled: false };
-		const row = await occupancyRow(context);
-		// A stored flag only means something while the provider can go
-		// silent; after a switch to one that cannot, it is stale.
-		const isOffline =
-			row?.offline === true &&
-			occupancyProvider()?.maxSilenceMs !== undefined;
-		return {
-			enabled: true,
-			count: row && !isOffline ? row.count : null,
-			capacity: CAPACITY,
-		};
-	},
-});
+export const current = can("view")
+	.the("SpaceInfo")
+	.query({
+		args: {},
+		handler: async (context): Promise<OccupancyAnswer> => {
+			if (!occupancyEnabled()) return { enabled: false };
+			const row = await occupancyRow(context);
+			// A stored flag only means something while the provider can go
+			// silent; after a switch to one that cannot, it is stale.
+			const isOffline =
+				row?.offline === true &&
+				occupancyProvider()?.maxSilenceMs !== undefined;
+			return {
+				enabled: true,
+				count: row && !isOffline ? row.count : null,
+				capacity: CAPACITY,
+			};
+		},
+	});
 
 /** The last year of daily attendance, for the board's Insights tab. */
-export const attendance = forBoard.query({
-	args: {},
-	handler: async (context): Promise<AttendanceAnswer> => {
-		if (!occupancyEnabled()) return { enabled: false };
-		const since = dayKey(Date.now() - ATTENDANCE_DAYS * DAY_MS);
-		const rows = await context.db
-			.query("occupancyDays")
-			.withIndex("by_day", (index) => index.gte("day", since))
-			.take(ATTENDANCE_DAYS + 1);
-		return {
-			enabled: true,
-			capacity: CAPACITY,
-			days: rows.map(({ day, peak, peakAt, personMinutes, entries }) => ({
-				day,
-				peak,
-				peakAt,
-				personMinutes,
-				entries,
-			})),
-		};
-	},
-});
+export const attendance = can("view")
+	.the("Members")
+	.query({
+		args: {},
+		handler: async (context): Promise<AttendanceAnswer> => {
+			if (!occupancyEnabled()) return { enabled: false };
+			const since = dayKey(Date.now() - ATTENDANCE_DAYS * DAY_MS);
+			const rows = await context.db
+				.query("occupancyDays")
+				.withIndex("by_day", (index) => index.gte("day", since))
+				.take(ATTENDANCE_DAYS + 1);
+			return {
+				enabled: true,
+				capacity: CAPACITY,
+				days: rows.map(
+					({ day, peak, peakAt, personMinutes, entries }) => ({
+						day,
+						peak,
+						peakAt,
+						personMinutes,
+						entries,
+					})
+				),
+			};
+		},
+	});

@@ -88,15 +88,6 @@ export const livePackFileId = internalQuery({
 	},
 });
 
-/** The board gate `importPack` runs first (an action has no database of its own). */
-export const requireBoard = internalQuery({
-	args: {},
-	handler: async (context): Promise<null> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
-		return null;
-	},
-});
-
 const packFile = v.object({
 	path: v.string(),
 	fileId: v.id("_storage"),

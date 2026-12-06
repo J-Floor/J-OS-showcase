@@ -1,22 +1,21 @@
-import { Skeleton } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import { Show, createSignal, type JSX } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
-import type { Doc, Id } from "../../../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import type { PersonRow } from "../../../../convex/people.ts";
 import { call } from "../../../lib/call.ts";
 import { createActionError } from "../../../shared/createActionError.ts";
-import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { hostDisplay } from "../hostDisplay.ts";
 
 import { HostSelect } from "./HostSelect.tsx";
 import styles from "./HostSelectCell.module.scss";
 
 /**
- * "Hosted by" cell: a board-member picker (not free text). Commits the chosen
- * board member's id to `people.setHost`. An imported guest whose host hasn't
- * been resolved yet shows the legacy name as a re-pick hint.
+ * "Hosted by" cell: a host picker (not free text), on rows the backend lets take
+ * a host (`canSetHost`). Commits the chosen host's id to `people.setHost`. An
+ * imported guest whose host hasn't been resolved yet shows the legacy name as a
+ * re-pick hint.
  *
  * Until you engage with it, this renders as plain text. A `Select` is the most
  * expensive component in the design system — an Ark machine, a collection, a
@@ -31,15 +30,10 @@ import styles from "./HostSelectCell.module.scss";
  * entirely, and it would leave a trail of mounted selects behind anyone simply
  * passing through.
  */
-export function HostSelectCell(props: { row: Doc<"people"> }): JSX.Element {
+export function HostSelectCell(props: { row: PersonRow }): JSX.Element {
 	const setHost = useMutation(api.people.setHost);
-	const boardLevel = useBoardLevel();
 	const [engaged, setEngaged] = createSignal(false);
 	const { error, trackResult, clear } = createActionError();
-
-	function host() {
-		return hostDisplay(boardLevel.data(), props.row);
-	}
 
 	function engage(): void {
 		clear();
@@ -59,55 +53,58 @@ export function HostSelectCell(props: { row: Doc<"people"> }): JSX.Element {
 	}
 
 	return (
-		<>
-			<Show
-				when={engaged()}
-				fallback={
-					<button
-						type="button"
-						class={styles.placeholder}
-						onKeyDown={(event) => {
-							if (event.key !== "Enter" && event.key !== " ")
-								return;
-							event.preventDefault();
-							engage();
-						}}
-						onClick={() => {
-							engage();
-						}}
-					>
-						<Show
-							when={!host().loading}
-							fallback={<Skeleton width="medium" />}
+		<Show
+			when={props.row.canSetHost}
+			fallback={
+				<span class={styles.readOnly}>{props.row.hostName ?? "—"}</span>
+			}
+		>
+			<>
+				<Show
+					when={engaged()}
+					fallback={
+						<button
+							type="button"
+							class={styles.placeholder}
+							onKeyDown={(event) => {
+								if (event.key !== "Enter" && event.key !== " ")
+									return;
+								event.preventDefault();
+								engage();
+							}}
+							onClick={() => {
+								engage();
+							}}
 						>
 							<Show
-								when={host().name}
+								when={props.row.hostName}
+								keyed
 								fallback={
 									<span class={styles.empty}>
-										Pick a board member
+										Pick a host
 									</span>
 								}
 							>
-								{(name) => <span>{name()}</span>}
+								{(name) => <span>{name}</span>}
 							</Show>
-						</Show>
-					</button>
-				}
-			>
-				<HostSelect
-					autofocus
-					// Opened either way: both routes here are deliberate (a click,
-					// or Enter/Space), so there is no case where the picker should
-					// appear already mounted but closed.
-					defaultOpen
-					value={props.row.hostedById ?? null}
-					legacyHost={props.row.hostedBy}
-					onCommit={(value: Id<"people"> | null) => {
-						void commitHost(value);
-					}}
-				/>
-			</Show>
-			<InlineError message={error()} />
-		</>
+						</button>
+					}
+				>
+					<HostSelect
+						autofocus
+						// Opened either way: both routes here are deliberate (a click,
+						// or Enter/Space), so there is no case where the picker should
+						// appear already mounted but closed.
+						defaultOpen
+						value={props.row.hostedById ?? null}
+						legacyHost={props.row.hostedBy}
+						onCommit={(value: Id<"people"> | null) => {
+							void commitHost(value);
+						}}
+					/>
+				</Show>
+				<InlineError message={error()} />
+			</>
+		</Show>
 	);
 }

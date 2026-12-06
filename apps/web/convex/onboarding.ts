@@ -3,17 +3,17 @@ import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { entitled } from "./lib/derive.ts";
 import type { AuthError } from "./lib/errors/auth.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
-import { forSignedIn, mutation } from "./lib/functions.ts";
+import { can, gatedInHandler } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { requiredSelfStepIds } from "./lib/onboardingSteps.ts";
 import { selfView } from "./lib/personViews.ts";
 import { refuse, unwrap } from "./lib/result.ts";
+import { isBoardLevel } from "./lib/roles.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
 
 /**
@@ -21,7 +21,7 @@ import { applyEventIfLegal } from "./lifecycle.ts";
  * of the machine's stage — no application join, and no `needsOnboarding(state)`
  * helper that answered `false` for anyone who never had an application.
  */
-export const getState = query({
+export const getState = gatedInHandler.query({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -86,7 +86,7 @@ export async function markStepComplete(
 	});
 }
 
-export const completeStep = mutation({
+export const completeStep = gatedInHandler.mutation({
 	args: { stepId: v.string() },
 	handler: async (context, { stepId }) => {
 		const person = unwrap(await requireOnboardingPerson(context));
@@ -112,7 +112,7 @@ export const completeStep = mutation({
  * written without the edge firing is otherwise stuck on an empty wizard.
  * The machine's own guard decides; a refusal is logged so the drift shows.
  */
-export const resume = mutation({
+export const resume = gatedInHandler.mutation({
 	args: {},
 	handler: async (context): Promise<{ activated: boolean }> => {
 		const person = unwrap(await requireOnboardingPerson(context));
@@ -132,27 +132,31 @@ export const resume = mutation({
  * Mark the one-time "Getting in" intro as seen, for the signed-in caller only.
  * Idempotent: the first dismissal's time is kept.
  */
-export const setDoorsIntroSeen = forSignedIn.mutation({
-	args: {},
-	handler: async (context) => {
-		if (context.viewer.doorsIntroSeenAt === undefined)
-			await context.db.patch(context.viewer._id, {
-				doorsIntroSeenAt: Date.now(),
-			});
-	},
-});
+export const setDoorsIntroSeen = can("view")
+	.the("App")
+	.mutation({
+		args: {},
+		handler: async (context) => {
+			if (context.viewer.doorsIntroSeenAt === undefined)
+				await context.db.patch(context.viewer._id, {
+					doorsIntroSeenAt: Date.now(),
+				});
+		},
+	});
 
 /**
  * The community WhatsApp group invite link, served only to signed-in people with
  * access so it never ships in the public bundle. Null when not configured.
  */
-export const whatsappInvite = forSignedIn.query({
-	args: {},
-	handler: () => {
-		const url = process.env.WHATSAPP_INVITE_URL;
-		return url === undefined || url === "" ? null : url;
-	},
-});
+export const whatsappInvite = can("view")
+	.the("App")
+	.query({
+		args: {},
+		handler: () => {
+			const url = process.env.WHATSAPP_INVITE_URL;
+			return url === undefined || url === "" ? null : url;
+		},
+	});
 
 async function findHost(
 	context: QueryCtx,
@@ -166,19 +170,20 @@ async function findHost(
 	return (
 		people.find(
 			(candidate) =>
-				(candidate.tier === "board" || candidate.tier === "admin") &&
+				isBoardLevel(candidate.tier) &&
 				displayName(candidate) === person.hostedBy
 		) ?? null
 	);
 }
 
 /**
- * For the last guest onboarding step: the guest's host (a board member) as name
- * + phone, resolved from `hostedById`. Falls back to a legacy display-name
- * match for imported guests with no id. Null for members, for a guest with no
- * door access, or when the host cannot be resolved to a board member.
+ * For the last guest onboarding step: the guest's host (a board member or
+ * admin) as name + phone, resolved from `hostedById`. Falls back to a legacy
+ * display-name match for imported guests with no id. Null for members, for a
+ * guest with no door access, or when the host cannot be resolved to a board
+ * member or admin.
  */
-export const getOnboardingHost = query({
+export const getOnboardingHost = gatedInHandler.query({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -186,8 +191,8 @@ export const getOnboardingHost = query({
 			return null;
 
 		const host = await findHost(context, person);
-		return !host || (host.tier !== "board" && host.tier !== "admin")
-			? null
-			: { name: displayName(host), phone: host.phone };
+		return host !== null && isBoardLevel(host.tier)
+			? { name: displayName(host), phone: host.phone }
+			: null;
 	},
 });

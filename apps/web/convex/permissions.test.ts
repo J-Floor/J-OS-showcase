@@ -1,0 +1,146 @@
+// @vitest-environment node
+//
+// Every public function keeps the tier set it had before the permission
+// table existed (test-stubs/publicFunctionGates.json, recorded once). A new
+// public function is listed in ADDED with the gate it must have.
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import {
+	CHAIN_METHODS,
+	KIND_BUILDERS,
+	PERMISSION_BUILDER,
+} from "../eslint/functionBuilders.js";
+import { convexSources, scrub } from "../test-stubs/convexSources.ts";
+
+import { PERMISSION_ENTRIES, PERMISSIONS } from "./lib/permissions.ts";
+
+type Gate = string[] | "handler" | "public";
+
+const RECORDED = JSON.parse(
+	readFileSync(
+		new URL("../test-stubs/publicFunctionGates.json", import.meta.url),
+		"utf8"
+	)
+) as Partial<Record<string, Gate>>;
+
+/** Public functions added after the recording, with the gate each must have. */
+const ADDED: Record<string, Gate> = {
+	"people.ts:listHosts": ["admin", "board"],
+	"tasks.ts:updateMany": ["admin", "board", "core"],
+	"tasks.ts:removeMany": ["admin", "board", "core"],
+	"lifecycle.ts:transitionMany": ["admin", "board"],
+	"applications.ts:decideMany": ["admin", "board"],
+};
+
+/** The builder after `export const name =`: a permission chain (action,
+ *  subject) or a publicEndpoint / gatedInHandler chain. */
+const CHAIN = CHAIN_METHODS.join("|");
+const PERMISSION_CHAIN = String.raw`${PERMISSION_BUILDER}\(\s*"(\w+)"\s*\)\s*\.the\(\s*"(\w+)"\s*\)\s*\.(?:${CHAIN})`;
+const KIND_CHAIN = String.raw`(${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN})`;
+
+const EXPORT = new RegExp(
+	String.raw`^export const (\w+)\s*(?::[^=\n]+)?=\s*(?:${PERMISSION_CHAIN}|${KIND_CHAIN})\(`,
+	"gm"
+);
+
+const NOT_IN_TABLE = "<not in PERMISSIONS>";
+
+function sorted(tiers: readonly string[]): string[] {
+	return [...tiers].sort((first, second) => first.localeCompare(second));
+}
+
+function tableTiers(action: string, subject: string): readonly string[] {
+	const table = PERMISSIONS as Record<
+		string,
+		Record<string, readonly string[] | undefined> | undefined
+	>;
+	return table[action]?.[subject] ?? [NOT_IN_TABLE];
+}
+
+/** The gate a publicEndpoint / gatedInHandler chain names. */
+function kindGate(kind: string | undefined): Gate {
+	return kind === "publicEndpoint" ? "public" : "handler";
+}
+
+function gateOf(match: RegExpMatchArray): Gate {
+	const groups: (string | undefined)[] = [...match];
+	const [, , action, subject, kind] = groups;
+	return action === undefined || subject === undefined
+		? kindGate(kind)
+		: sorted(tableTiers(action, subject));
+}
+
+/** `file:export` → gate, for every public export in `sources`. */
+function gatesIn(sources: ReadonlyMap<string, string>): Record<string, Gate> {
+	const out: Record<string, Gate> = {};
+	for (const [file, source] of sources) {
+		if (file === "lib/functions.ts") continue;
+		for (const match of source.matchAll(EXPORT))
+			out[`${file}:${match[1]}`] = gateOf(match);
+	}
+	return out;
+}
+
+describe("public function gates", () => {
+	const current = gatesIn(convexSources());
+
+	it("every recorded public function keeps its gate", () => {
+		const changed = Object.entries(RECORDED)
+			.filter(
+				([key, gate]) =>
+					JSON.stringify(current[key]) !== JSON.stringify(gate)
+			)
+			.map(
+				([key, gate]) =>
+					`${key}: recorded ${JSON.stringify(gate)}, now ${JSON.stringify(current[key])}`
+			);
+		expect(changed).toEqual([]);
+	});
+
+	it("every public function added since the recording is listed in ADDED with its gate", () => {
+		const added = Object.keys(current).filter((key) => !(key in RECORDED));
+		expect(
+			Object.fromEntries(added.map((key) => [key, current[key]]))
+		).toEqual(ADDED);
+	});
+
+	it("every permission table entry gates at least one function", () => {
+		const used = new Set<string>();
+		for (const source of convexSources().values())
+			for (const match of scrub(source, true).matchAll(
+				/\bcan\(\s*"(\w+)"\s*\)\s*\.the\(\s*"(\w+)"\s*\)/g
+			))
+				used.add(`${match[1]}/${match[2]}`);
+		const unused = PERMISSION_ENTRIES.map(
+			(entry) => `${entry.action}/${entry.subject}`
+		).filter((key) => !used.has(key));
+		expect(unused).toEqual([]);
+	});
+
+	it("reads every kind of builder", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				[
+					`export const a = can("view").the("Tasks").query({`,
+					`export const b = publicEndpoint.action({`,
+					`export const e = can("view").the("Nope").query({`,
+					`export const f = internalQuery({`,
+					`export const g = gatedInHandler.mutation({`,
+					`export const h = can("manage")`,
+					`	.the("Space")`,
+					`	.action({`,
+				].join("\n"),
+			],
+		]);
+		expect(gatesIn(sample)).toEqual({
+			"sample.ts:a": ["admin", "board", "core"],
+			"sample.ts:b": "public",
+			"sample.ts:e": [NOT_IN_TABLE],
+			"sample.ts:g": "handler",
+			"sample.ts:h": ["admin", "board"],
+		});
+	});
+});

@@ -49,15 +49,26 @@ afterEach(() => {
 });
 
 describe("websiteAnalytics", () => {
-	it("refuses a member on the query and the action", async () => {
+	it("refuses a member on the snapshot query", async () => {
 		const backend = await seed();
-		const member = backend.withIdentity(MEMBER);
 		await expect(
-			member.query(api.websiteAnalytics.snapshot, { days: 30 })
-		).rejects.toThrow();
+			backend
+				.withIdentity(MEMBER)
+				.query(api.websiteAnalytics.snapshot, { days: 30 })
+		).rejects.toThrow(/Forbidden/);
+		expect(provider.calls).toHaveLength(0);
+	});
+
+	it("refuses a member and a signed-out caller on refresh by their own reason", async () => {
+		const backend = await seed();
 		await expect(
-			member.action(api.websiteAnalytics.refresh, { days: 30 })
-		).rejects.toThrow();
+			backend
+				.withIdentity(MEMBER)
+				.action(api.websiteAnalytics.refresh, { days: 30 })
+		).rejects.toThrow(/Forbidden/);
+		await expect(
+			backend.action(api.websiteAnalytics.refresh, { days: 30 })
+		).rejects.toThrow(/NotAuthenticated/);
 		expect(provider.calls).toHaveLength(0);
 	});
 

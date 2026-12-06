@@ -30,3 +30,7 @@ export const DOOR_LOG_PAGE_SIZE = 100;
 export const NOTIFICATIONS_PAGE_SIZE = 50;
 
 export const UNREAD_COUNT_CAP = 99;
+
+export const TASK_BATCH_MAX = 100;
+
+export const TRIAGE_BATCH_MAX = 50;

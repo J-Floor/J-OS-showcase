@@ -6,8 +6,10 @@ import baseConfig, {
 } from "@j-os/config-eslint";
 import boundaries from "eslint-plugin-boundaries";
 import solid from "eslint-plugin-solid";
+import thinView from "eslint-plugin-thin-view";
 
 import { ambientInDts } from "./eslint/ambientInDts.js";
+import { ALLOWED_BUILDERS } from "./eslint/functionBuilders.js";
 import { noCollectInMutation } from "./eslint/noCollectInMutation.js";
 
 const convexRules = {
@@ -47,6 +49,58 @@ if (missingConsumer) {
 		`Result consumer ${missingConsumer} is gone: update RESULT_CONSUMERS.`
 	);
 }
+
+// thin-view: the view shows what the backend decided. See
+// .claude/skills/backend-owns-rules/SKILL.md.
+const VIEW_FILES = ["src/**/*.{ts,tsx}"];
+const BACKEND_FILES = ["convex/**/*.ts"];
+const THIN_VIEW_VIEW_RULES = {
+	"thin-view/no-domain-decisions": [
+		"error",
+		{ viewFiles: VIEW_FILES, domainSources: ["convex/**"] },
+	],
+	"thin-view/no-client-transactions": [
+		"error",
+		{
+			viewFiles: VIEW_FILES,
+			// `create` / `update` / `remove` are the Tasks module's wrapped
+			// mutations (`tableActions` in tasks/data/tasksData.tsx), so a
+			// `Promise.all` over `actions.update(...)` is caught too.
+			mutationCallees: [
+				"mutate",
+				"mutateAsync",
+				"mutation",
+				"create",
+				"update",
+				"remove",
+			],
+		},
+	],
+};
+// Every exported endpoint names who may call it. `ignoreCallees` are the
+// exported non-endpoint values built by a call (validators, the schema, the
+// auth component client, notification kinds, the dev presets that wrap
+// internalMutation). The auth trigger hooks use an inline disable in auth.ts.
+const THIN_VIEW_BACKEND_RULES = {
+	"thin-view/gated-endpoints": [
+		"error",
+		{
+			backendFiles: BACKEND_FILES,
+			allowedBuilders: ALLOWED_BUILDERS,
+			ignoreCallees: [
+				"v",
+				"defineSchema",
+				"defineKind",
+				"Object",
+				"presetMutation",
+				"createClient",
+				"allEvents",
+				"TV_IMAGE_TYPES",
+				"KIND_NAMES",
+			],
+		},
+	],
+};
 
 const NO_MORPH_ATTRIBUTE = {
 	selector: "JSXAttribute[name.name=/^data-morph-/]",
@@ -203,7 +257,9 @@ export default [
 	{
 		languageOptions: {
 			parserOptions: {
-				projectService: { allowDefaultProject: ["eslint/*.js", "scripts/*.mjs"] },
+				projectService: {
+					allowDefaultProject: ["eslint/*.js", "scripts/*.mjs"],
+				},
 				tsconfigRootDir: import.meta.dirname,
 			},
 		},
@@ -288,7 +344,7 @@ export default [
 		rules: { "types/ambient-in-dts": "error" },
 	},
 	{
-		files: ["convex/**/*.ts"],
+		files: BACKEND_FILES,
 		ignores: ["convex/**/*.test.ts"],
 		plugins: { convex: convexRules },
 		rules: {
@@ -304,6 +360,12 @@ export default [
 							importNames: ["mutation", "internalMutation"],
 							message:
 								"Import mutation / internalMutation from lib/functions.ts: the raw builders skip the triggers.",
+						},
+						{
+							group: ["**/_generated/server"],
+							importNames: ["query", "action"],
+							message:
+								"Build a public function with can(...), gatedInHandler or publicEndpoint from lib/functions.ts.",
 						},
 					],
 				},
@@ -322,5 +384,17 @@ export default [
 				),
 			],
 		},
+	},
+	{
+		files: VIEW_FILES,
+		ignores: ["src/**/*.test.{ts,tsx}"],
+		plugins: { "thin-view": thinView },
+		rules: THIN_VIEW_VIEW_RULES,
+	},
+	{
+		files: BACKEND_FILES,
+		ignores: ["convex/**/*.test.ts"],
+		plugins: { "thin-view": thinView },
+		rules: THIN_VIEW_BACKEND_RULES,
 	},
 ];

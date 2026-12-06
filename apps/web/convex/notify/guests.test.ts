@@ -280,12 +280,16 @@ describe("guest window change classification", () => {
 		]);
 	});
 
-	it("a past date on an expired guest is not announced as extended", async () => {
-		const sent = await resave(
-			Date.now() - 5 * DAY,
-			Date.now() - 2 * DAY,
-			"expired"
-		);
+	it("a past date on an expired guest is refused and not announced", async () => {
+		const { backend, asBoard } = await setup();
+		const id = await insertGuest(backend, Date.now() - 5 * DAY, "expired");
+		await expect(
+			asBoard.mutation(api.lifecycle.transition, {
+				personId: id,
+				event: { type: "EXTEND_WINDOW", until: Date.now() - 2 * DAY },
+			})
+		).rejects.toThrow(/ExpiryInPast/);
+		const sent = await dispatched(backend);
 		expect(
 			sent.some((delivery) => delivery.kind === "guestAccessChanged")
 		).toBe(false);
