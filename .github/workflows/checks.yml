@@ -196,9 +196,11 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
+      # One task at a time: each type-aware lint peaks near 4 GB, and the
+      # private-repo runner has 7 GB. Three at once got the runner killed.
       - name: ESLint
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
+        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --concurrency=1
 
       - name: ESLint (root scripts)
         if: steps.scope.outputs.docs-only != 'true'
