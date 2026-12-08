@@ -73,8 +73,10 @@ function mountPrerendered(events: unknown[] = [prerendered]) {
 	const { html, head } = serverEntry.render("/", renderedAt, events);
 	// jsdom does not run inline scripts; run the hydration bootstrap by hand.
 	const bootstrap = /<script>([\s\S]*?)<\/script>/u.exec(head)?.[1] ?? "";
-	// eslint-disable-next-line sonarjs/code-eval, @typescript-eslint/no-implied-eval -- runs the prerender's own inline hydration script
+	/* tsgolint-disable no-implied-eval -- runs the prerender's own inline hydration script */
+	// oxlint-disable-next-line eslint/no-new-func -- runs the prerender's own inline hydration script
 	(new Function(bootstrap) as () => void)();
+	/* tsgolint-enable no-implied-eval */
 	document.body.innerHTML = assemblePage('<div id="root"><!--app--></div>', {
 		head: "",
 		html,

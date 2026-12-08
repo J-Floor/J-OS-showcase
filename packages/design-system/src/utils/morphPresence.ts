@@ -102,10 +102,10 @@ function activatedInside(content: HTMLElement | null): HTMLElement | null {
 }
 
 /** The element unless it is inside this overlay (an earlier activation there). */
-function outside<T extends HTMLElement>(
+function outside<Value extends HTMLElement>(
 	content: HTMLElement | null,
-	element: T | null
-): T | null {
+	element: Value | null
+): Value | null {
 	return content?.contains(element) ? null : element;
 }
 
@@ -118,7 +118,9 @@ function openFrom(options: {
 	morphFrom?: MorphFrom;
 }): HTMLElement | null {
 	const content = options.content();
-	const fallbacks = [options.morphFrom?.()].flat().filter(hasLayoutBox);
+	const fallbacks = [options.morphFrom?.()]
+		.flat()
+		.filter((box) => hasLayoutBox(box));
 	const activation = outside(content, recentActivation());
 	const surface = fallbacks.find((fallback) => fallback.contains(activation));
 	return (
@@ -377,8 +379,8 @@ export function createMorphPresence(options: PresenceOptions): MorphPresence {
 	return { shown };
 }
 
-type Held<T> = {
-	value: T | undefined;
+type Held<Value> = {
+	value: Value | undefined;
 	isLive: boolean;
 	/** Which let-go this is; 0 before the first. */
 	letGo: number;
@@ -397,11 +399,11 @@ type Held<T> = {
  * when there is no morph). A later let-go is not ended by an earlier one's
  * morph finishing.
  */
-export function createMorphHold<T>(
-	value: Accessor<T>,
+export function createMorphHold<Value>(
+	value: Accessor<Value>,
 	live: Accessor<boolean>,
 	settled?: () => Promise<unknown>
-): Accessor<T | undefined> {
+): Accessor<Value | undefined> {
 	const [released, setReleased] = createSignal(0);
 	let letGos = 0;
 	function releaseAfterMorph(letGo: number): void {
@@ -413,7 +415,7 @@ export function createMorphHold<T>(
 				});
 		});
 	}
-	const held = createMemo<Held<T>>(
+	const held = createMemo<Held<Value>>(
 		(previous) => {
 			if (live()) return { ...previous, value: value(), isLive: true };
 			if (!previous.isLive) return previous;

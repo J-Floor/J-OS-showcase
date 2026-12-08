@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- one cohesive module: a morph's ends, its surface, its source and its flights decide together what each snapshot holds */
+/* oxlint-disable eslint/max-lines -- one cohesive module: a morph's ends, its surface, its source and its flights decide together what each snapshot holds */
 import { invariant } from "@j-os/result";
 import { Result } from "neverthrow";
 
@@ -107,10 +107,10 @@ function isHeld(element: HTMLElement): boolean {
  * is read off an unhovered, unpinned copy, inserted and removed before
  * anything renders.
  */
-function atRest<T>(
+function atRest<Value>(
 	element: HTMLElement,
-	read: (style: CSSStyleDeclaration) => T
-): T {
+	read: (style: CSSStyleDeclaration) => Value
+): Value {
 	const isAtRest = !isHeld(element) && !element.hasAttribute(MORPH_PINNED);
 	if (isAtRest || !element.parentNode) {
 		return read(getComputedStyle(element));

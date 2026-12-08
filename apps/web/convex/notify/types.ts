@@ -38,19 +38,22 @@ export type ResolvedRecipient = Recipient & { subscriptions: PushKeys[] };
  * for the same event). A `digest` kind has no instant email: the daily
  * digest (`notify/digest.ts`) carries its history rows.
  */
-export type KindDefinition<V extends GenericValidator> = {
+export type KindDefinition<Payload extends GenericValidator> = {
 	category: Category;
-	payload: V;
+	payload: Payload;
 	/** The perk request this notification is about, if any: once it is
 	 *  deleted nobody is notified and no history row is written. */
-	requestId?: (payload: Infer<V>) => Id<"perkRequests"> | undefined;
-	audience: (context: QueryCtx, payload: Infer<V>) => Promise<Id<"people">[]>;
-	push: (payload: Infer<V>, recipient: Recipient) => PushMessage;
+	requestId?: (payload: Infer<Payload>) => Id<"perkRequests"> | undefined;
+	audience: (
+		context: QueryCtx,
+		payload: Infer<Payload>
+	) => Promise<Id<"people">[]>;
+	push: (payload: Infer<Payload>, recipient: Recipient) => PushMessage;
 } & (
 	| {
 			delivery: "urgent" | "instant";
 			email?: (
-				payload: Infer<V>,
+				payload: Infer<Payload>,
 				recipient: Recipient
 			) => EmailMessage | null;
 	  }
@@ -60,9 +63,9 @@ export type KindDefinition<V extends GenericValidator> = {
 export type AnyKindDefinition = KindDefinition<GenericValidator>;
 
 /** Identity helper so each kind file infers its payload type from its validator. */
-export function defineKind<V extends GenericValidator>(
-	definition: KindDefinition<V>
-): KindDefinition<V> {
+export function defineKind<Payload extends GenericValidator>(
+	definition: KindDefinition<Payload>
+): KindDefinition<Payload> {
 	return definition;
 }
 

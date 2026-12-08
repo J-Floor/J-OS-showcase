@@ -19,15 +19,17 @@ import {
 } from "./nukiClient.ts";
 
 /** The value of an Ok, for tests that expect success. */
-async function valueOf<T>(
-	pending: PromiseLike<Result<T, DoorError>>
-): Promise<T> {
+async function valueOf<Value>(
+	pending: PromiseLike<Result<Value, DoorError>>
+): Promise<Value> {
 	const result = await pending;
 	return result._unsafeUnwrap();
 }
 
 /** The error of a failed Result, or undefined for an Ok. */
-function errorOf<T>(result: Result<T, DoorError>): DoorError | undefined {
+function errorOf<Value>(
+	result: Result<Value, DoorError>
+): DoorError | undefined {
 	return result.isErr() ? result.error : undefined;
 }
 
@@ -388,7 +390,7 @@ describe("nukiProvider.readModel", () => {
 		expect(model.identities).toHaveLength(1);
 		expect(model.identities[0]?.email).toBe("Ada@Example.COM");
 		expect(
-			model.identities[0]?.authIds?.map((auth) => auth.authId)?.sort()
+			model.identities[0]?.authIds?.map((auth) => auth.authId).sort()
 		).toEqual(["a1", "a2"]);
 	});
 

@@ -1,6 +1,6 @@
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
-import { ConvexError } from "convex/values";
 import { convexTest, type TestConvex } from "convex-test";
+import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { withAuthComponents } from "../test-stubs/authComponents.ts";

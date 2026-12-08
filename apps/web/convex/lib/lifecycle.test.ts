@@ -645,12 +645,12 @@ describe("totality", () => {
 	});
 
 	it("every static TABLE target is a known state", () => {
-		for (const node of Object.values(TABLE)) {
-			for (const rule of Object.values(node)) {
-				if (typeof rule.to === "string")
-					expect(ALL_STATES).toContain(rule.to);
-			}
-		}
+		const stateNames: readonly unknown[] = ALL_STATES;
+		const targets = Object.values(TABLE)
+			.flatMap((node) => Object.values(node))
+			.map((rule) => rule.to)
+			.filter((to) => typeof to === "string");
+		expect(targets.filter((to) => !stateNames.includes(to))).toEqual([]);
 	});
 
 	it("ALL_EVENTS has no duplicates and covers every event TABLE mentions", () => {

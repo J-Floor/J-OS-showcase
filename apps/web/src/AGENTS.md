@@ -7,7 +7,7 @@ app styles too.
 
 ## Layers
 
-`eslint.config.js` (`boundaries/dependencies`) is the source of these rules.
+`.oxlintrc.json` (`boundaries/dependencies`) is the source of these rules.
 Test files under `src` are exempt, and packages are not layered. A file under
 `src/` or `convex/` that is in none of these places fails lint ("belongs to no
 layer"), and so does an import of one: place it in a layer.

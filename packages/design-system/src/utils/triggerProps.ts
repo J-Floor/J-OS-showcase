@@ -2,14 +2,15 @@ import type { PolymorphicProps } from "@ark-ui/solid/factory";
 import type { JSX } from "solid-js";
 
 /** The function an Ark `asChild` render prop is called with. */
-type AsChildProps<T extends keyof JSX.IntrinsicElements> = Parameters<
-	NonNullable<PolymorphicProps<T>["asChild"]>
+type AsChildProps<Tag extends keyof JSX.IntrinsicElements> = Parameters<
+	NonNullable<PolymorphicProps<Tag>["asChild"]>
 >[0];
 
 /** What an Ark `asChild` render function hands its child, derived from Ark's
  *  own type: the part's props merged with the element's own attributes. */
-export type TriggerProps<T extends keyof JSX.IntrinsicElements = "button"> =
-	ReturnType<AsChildProps<T>> & NonNullable<Parameters<AsChildProps<T>>[0]>;
+export type TriggerProps<Tag extends keyof JSX.IntrinsicElements = "button"> =
+	ReturnType<AsChildProps<Tag>> &
+		NonNullable<Parameters<AsChildProps<Tag>>[0]>;
 
 type TriggerClickEvent = Parameters<
 	JSX.EventHandler<HTMLButtonElement, MouseEvent>

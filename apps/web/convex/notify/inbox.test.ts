@@ -13,10 +13,10 @@ const modules = import.meta.glob("/convex/**/*.*s");
 const NOW = Date.now();
 const DAY = 86_400_000;
 
-type T = ReturnType<typeof convexTest>;
+type Value = ReturnType<typeof convexTest>;
 
 async function seedPerson(
-	backend: T,
+	backend: Value,
 	email: string,
 	tier: "member" | "former" = "member"
 ): Promise<Id<"people">> {
@@ -34,7 +34,7 @@ async function seedPerson(
 
 /** `count` rows for one person, newest first from `at`, one millisecond apart. */
 async function seedRows(
-	backend: T,
+	backend: Value,
 	personId: Id<"people">,
 	count: number,
 	options: { at?: number; readAt?: number; title?: string } = {}
@@ -96,11 +96,11 @@ describe("record", () => {
 		const rows = await backend.run((context) =>
 			context.db.query("notifications").collect()
 		);
-		// eslint-disable-next-line id-length -- conventional comparator parameter names
+		// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 		const expectedIds = [ada, bob].sort((a, b) => a.localeCompare(b));
 		const gotIds = rows
 			.map((row) => row.personId)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.localeCompare(b));
 		expect(gotIds).toEqual(expectedIds);
 		for (const row of rows) {

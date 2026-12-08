@@ -50,16 +50,19 @@ export type FieldRootKey = (typeof FIELD_ROOT_KEYS)[number];
  * Input / Select roots) must re-forward `disabled` (and invalid/required) to
  * their own root.
  */
-export function splitMakeFieldProps<T extends object>(
-	props: T
-): [Pick<T, Extract<keyof T, MakeFieldKey>>, Omit<T, MakeFieldKey>] {
+export function splitMakeFieldProps<Source extends object>(
+	props: Source
+): [
+	Pick<Source, Extract<keyof Source, MakeFieldKey>>,
+	Omit<Source, MakeFieldKey>,
+] {
 	const split = splitProps(
 		props,
-		MAKE_FIELD_KEYS as readonly MakeFieldKey[] as (keyof T)[]
+		MAKE_FIELD_KEYS as readonly MakeFieldKey[] as (keyof Source)[]
 	);
 	return split as unknown as [
-		Pick<T, Extract<keyof T, MakeFieldKey>>,
-		Omit<T, MakeFieldKey>,
+		Pick<Source, Extract<keyof Source, MakeFieldKey>>,
+		Omit<Source, MakeFieldKey>,
 	];
 }
 
@@ -68,19 +71,19 @@ export function splitMakeFieldProps<T extends object>(
  * hands `readOnly`/`id`/`ids`/`target` to MakeField, whose `Field.Root` passes them to
  * the control through context. Returns `[makeFieldProps, controlProps]`.
  */
-export function splitFieldPartProps<T extends object>(
-	props: T
+export function splitFieldPartProps<Source extends object>(
+	props: Source
 ): [
-	Pick<T, Extract<keyof T, MakeFieldKey | FieldRootKey>>,
-	Omit<T, MakeFieldKey | FieldRootKey>,
+	Pick<Source, Extract<keyof Source, MakeFieldKey | FieldRootKey>>,
+	Omit<Source, MakeFieldKey | FieldRootKey>,
 ] {
 	const split = splitProps(props, [
 		...MAKE_FIELD_KEYS,
 		...FIELD_ROOT_KEYS,
-	] as readonly (MakeFieldKey | FieldRootKey)[] as (keyof T)[]);
+	] as readonly (MakeFieldKey | FieldRootKey)[] as (keyof Source)[]);
 	return split as unknown as [
-		Pick<T, Extract<keyof T, MakeFieldKey | FieldRootKey>>,
-		Omit<T, MakeFieldKey | FieldRootKey>,
+		Pick<Source, Extract<keyof Source, MakeFieldKey | FieldRootKey>>,
+		Omit<Source, MakeFieldKey | FieldRootKey>,
 	];
 }
 

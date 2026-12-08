@@ -75,7 +75,7 @@ export function createPaletteResults(
 			}))
 			.filter((scored) => scored.score > 0)
 			.sort(
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				(a, b) => b.score - a.score || a.index - b.index
 			)
 			.map((scored) => scored.item);

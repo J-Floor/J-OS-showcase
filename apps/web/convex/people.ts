@@ -1,8 +1,9 @@
+/* oxlint-disable eslint/max-lines -- cohesive module kept whole: splitting it would only move code, not clarify it */
 import { invariant } from "@j-os/result";
-import type { WithoutSystemFields } from "convex/server";
-import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
 import { getManyFrom } from "convex-helpers/server/relationships";
+import type { WithoutSystemFields } from "convex/server";
+import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
@@ -692,9 +693,13 @@ export const setHost = can("manage")
  * this picks the latest signature.
  */
 function latestSignature<
-	S extends { signedAt: number; fileId?: unknown; sourceUrl?: string },
->(signatures: S[]): S | undefined {
-	const latest = signatures.reduce<S | undefined>(
+	Signature extends {
+		signedAt: number;
+		fileId?: unknown;
+		sourceUrl?: string;
+	},
+>(signatures: Signature[]): Signature | undefined {
+	const latest = signatures.reduce<Signature | undefined>(
 		(accumulator, signature) =>
 			accumulator === undefined ||
 			signature.signedAt > accumulator.signedAt

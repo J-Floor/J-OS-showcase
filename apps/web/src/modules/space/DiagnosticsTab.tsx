@@ -131,7 +131,7 @@ function toRow(row: LogRow, now: number): AuthLogRow {
 		locks: row.lockNames.length > 0 ? row.lockNames.join(", ") : "—",
 		outcome: row.outcome,
 		toDoor: toDoorText(row),
-		// eslint-disable-next-line thin-view/no-domain-decisions -- styles the unconfirmed row; the class is the presentation of the backend actuation
+		// tsgolint-disable-next-line no-domain-decisions -- styles the unconfirmed row; the class is the presentation of the backend actuation
 		noResponse: row.actuation === "unconfirmed",
 	};
 }

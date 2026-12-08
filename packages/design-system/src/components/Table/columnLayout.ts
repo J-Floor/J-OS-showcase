@@ -192,7 +192,7 @@ function warnMissingMeasureText<Data extends Record<string, unknown>>(
 		)
 			continue;
 		warned.add(id);
-		// eslint-disable-next-line no-console -- a warning for the developer, not the user
+		// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 		console.warn(
 			`Table: column "${id}" is sized to its content, but no row gives it text to measure. Give it a measureText.`
 		);

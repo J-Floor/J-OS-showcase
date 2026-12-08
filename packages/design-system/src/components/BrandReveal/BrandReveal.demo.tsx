@@ -1,20 +1,20 @@
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 import { Logo } from "../Logo/Logo.tsx";
 
 import { BRAND_SCREEN, BrandReveal } from "./BrandReveal.tsx";
 
-export default {
+export const brandRevealDemo = defineDemo({
 	title: "BrandReveal",
-	render: (p) => (
+	render: (props) => (
 		<BrandReveal
-			ready={Boolean(p.ready)}
+			ready={props.ready}
 			splash={<Logo animated variant="logo" />}
 		>
-			<div {...{ [BRAND_SCREEN]: "" }}>{p.content}</div>
+			<div {...{ [BRAND_SCREEN]: "" }}>{props.content}</div>
 		</BrandReveal>
 	),
 	controls: {
 		ready: { type: "boolean", default: false },
 		content: { type: "text", default: "The page behind the splash" },
 	},
-} satisfies Demo;
+});

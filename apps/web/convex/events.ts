@@ -1,6 +1,6 @@
 import { invariant } from "@j-os/result";
-import { v } from "convex/values";
 import { asyncMap } from "convex-helpers";
+import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
@@ -89,7 +89,7 @@ export const listEvents = can("view")
 			return (
 				rows
 					.map((row) => listing(row, canSeeTv))
-					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 					.sort((a, b) => b.createdAt - a.createdAt)
 			);
 		},
@@ -421,7 +421,7 @@ export const listEventAttendees = can("manage")
 						): attendance is NonNullable<typeof attendance> =>
 							attendance !== null
 					)
-					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 					.sort((a, b) => b.confirmedAt - a.confirmedAt)
 			);
 		},

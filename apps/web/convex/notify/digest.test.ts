@@ -13,7 +13,7 @@ import schema from "../schema.ts";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
-type T = ReturnType<typeof convexTest>;
+type Value = ReturnType<typeof convexTest>;
 type Tier = "member" | "board" | "guest" | "staff";
 
 const NOW = Date.now();
@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 async function seedPerson(
-	backend: T,
+	backend: Value,
 	email: string,
 	tier: Tier = "member",
 	extra: { accessUntil?: number; digestCursor?: number } = {},
@@ -56,7 +56,7 @@ async function seedPerson(
 }
 
 async function seedRow(
-	backend: T,
+	backend: Value,
 	personId: Id<"people">,
 	row: {
 		kind?: string;
@@ -80,7 +80,7 @@ async function seedRow(
 }
 
 async function cursorOf(
-	backend: T,
+	backend: Value,
 	personId: Id<"people">
 ): Promise<number | undefined> {
 	const person = (await backend.run((context) =>
@@ -89,7 +89,7 @@ async function cursorOf(
 	return person?.digestCursor;
 }
 
-function runDigest(backend: T) {
+function runDigest(backend: Value) {
 	return backend.action(internal.notify.digest.send, {});
 }
 

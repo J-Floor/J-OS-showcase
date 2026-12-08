@@ -44,11 +44,11 @@ export function peopleReferenceTables(): string[] {
 
 /** Deep-replace a person id anywhere in a document value. An array that named
  *  both people keeps the kept id once (`tasks.assigneeIds`). */
-export function replacePersonId<T>(
-	value: T,
+export function replacePersonId<Value>(
+	value: Value,
 	dropId: string,
 	keepId: string
-): { value: T; changed: boolean } {
+): { value: Value; changed: boolean } {
 	let isChanged = false;
 	function walk(node: unknown): unknown {
 		if (node === dropId) {
@@ -73,16 +73,16 @@ export function replacePersonId<T>(
 				)
 			: node;
 	}
-	return { value: walk(value) as T, changed: isChanged };
+	return { value: walk(value) as Value, changed: isChanged };
 }
 
 /** Deep-remove a person id from a document value: an array drops the entry,
  *  an object drops the key that held it. Erasure's counterpart to
  *  {@link replacePersonId}. */
-export function stripPersonId<T>(
-	value: T,
+export function stripPersonId<Value>(
+	value: Value,
 	id: string
-): { value: T; changed: boolean } {
+): { value: Value; changed: boolean } {
 	let isChanged = false;
 	function walk(node: unknown): unknown {
 		if (Array.isArray(node))
@@ -105,7 +105,7 @@ export function stripPersonId<T>(
 			);
 		return node;
 	}
-	return { value: walk(value) as T, changed: isChanged };
+	return { value: walk(value) as Value, changed: isChanged };
 }
 
 function jsonOf(table: { validator: unknown }): ValidatorJSON {
@@ -161,7 +161,7 @@ type NamedIndexQuery = {
 		range: (range: {
 			eq(field: string, value: unknown): unknown;
 		}) => unknown
-	): { take(n: number): Promise<Doc<"people">[]> };
+	): { take(limit: number): Promise<Doc<"people">[]> };
 };
 
 /** A document that may name a person, with the table it lives in. */
@@ -177,11 +177,11 @@ export function readBudget(): ReadBudget {
 
 /** The rows of `query`, charged to `budget`, or a refusal when there are
  *  more than it has left. `where` names the table for the operator's log. */
-export async function takeCharged<T>(
-	query: { take(n: number): Promise<T[]> },
+export async function takeCharged<Value>(
+	query: { take(limit: number): Promise<Value[]> },
 	budget: ReadBudget,
 	where: string
-): Promise<Result<T[], PeopleError>> {
+): Promise<Result<Value[], PeopleError>> {
 	const rows = await query.take(budget.left + 1);
 	if (rows.length > budget.left)
 		return err({ type: "ReadBudgetExceeded", where });
@@ -244,7 +244,7 @@ export function pathsNaming(value: unknown, id: string, at = ""): string[] {
  * the `now` its write already uses, so one handler judges every check at one
  * instant.
  */
-export async function checkPersonReference<E>(
+export async function checkPersonReference<Refusal>(
 	context: QueryCtx,
 	id: Id<"people">,
 	{
@@ -254,8 +254,8 @@ export async function checkPersonReference<E>(
 		now: number;
 		isEligible: (person: Doc<"people">, now: number) => boolean;
 	},
-	error: E
-): Promise<Result<Doc<"people">, E>> {
+	error: Refusal
+): Promise<Result<Doc<"people">, Refusal>> {
 	const person = await context.db.get(id);
 	return person !== null && isEligible(person, now) ? ok(person) : err(error);
 }

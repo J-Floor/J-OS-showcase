@@ -49,9 +49,9 @@ export function shortNames(
 	return out;
 }
 
-function countBy<T>(
-	items: readonly T[],
-	keyOf: (item: T) => string
+function countBy<Value>(
+	items: readonly Value[],
+	keyOf: (item: Value) => string
 ): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const item of items) {

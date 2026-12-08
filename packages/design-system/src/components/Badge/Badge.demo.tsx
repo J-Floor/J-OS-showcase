@@ -1,10 +1,12 @@
-import { Badge } from "@j-os/design-system";
+import { Badge, type TStatus } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const badgeDemo = defineDemo({
 	title: "Badge",
-	render: (p) => <Badge status={p.status}>{p.label}</Badge>,
+	render: (props) => (
+		<Badge status={props.status as TStatus}>{props.label}</Badge>
+	),
 	controls: {
 		status: {
 			type: "select",
@@ -20,4 +22,4 @@ export default {
 		PendingReview: { status: "info", label: "Pending review" },
 		Expired: { status: "neutral", label: "Expired" },
 	},
-} satisfies Demo;
+});

@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- cohesive module kept whole: splitting it would only move code, not clarify it */
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 

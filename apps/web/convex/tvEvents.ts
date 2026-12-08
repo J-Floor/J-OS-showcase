@@ -42,7 +42,7 @@ import { setTvStatus } from "./lib/tv/eventTvStatus.ts";
 import { HTML_CONTENT_TYPE } from "./lib/tv/packPaths.ts";
 
 function logFull(eventId: string, reason: string): void {
-	// eslint-disable-next-line no-console -- the operator reads a skipped event slide in the Convex logs
+	// oxlint-disable-next-line eslint/no-console -- the operator reads a skipped event slide in the Convex logs
 	console.warn(`tvEvents: event ${eventId} is not on the TV: ${reason}`);
 }
 
@@ -230,7 +230,7 @@ export const renderEventSlide = internalAction({
 				stored
 			);
 		if (rendered.isErr()) {
-			// eslint-disable-next-line no-console -- the operator reads a failed render in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- the operator reads a failed render in the Convex logs
 			console.error(
 				`tvEvents: render of event ${eventId} failed: ${String(rendered.error)}`
 			);

@@ -11,12 +11,12 @@ import { displayName } from "./names.ts";
 import { formerOfTier } from "./roles.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./time.ts";
 
-type EffectOf<T extends Effect["type"]> = Extract<Effect, { type: T }>;
+type EffectOf<Kind extends Effect["type"]> = Extract<Effect, { type: Kind }>;
 
-type EffectHandler<T extends Effect["type"]> = (
+type EffectHandler<Kind extends Effect["type"]> = (
 	context: MutationCtx,
 	person: Doc<"people">,
-	effect: EffectOf<T>,
+	effect: EffectOf<Kind>,
 	event: LifecycleEvent
 ) => Promise<void>;
 
@@ -59,11 +59,10 @@ async function scheduleEffectEmail(
 					email: person.email,
 				}
 			);
-			return;
 	}
 }
 
-const EFFECT_HANDLERS: { [T in Effect["type"]]: EffectHandler<T> } = {
+const EFFECT_HANDLERS: { [Kind in Effect["type"]]: EffectHandler<Kind> } = {
 	EMAIL: async (context, person, effect) => {
 		// Every lifecycle email is auditable: one row per send, kind "email",
 		// with the template in `meta`.

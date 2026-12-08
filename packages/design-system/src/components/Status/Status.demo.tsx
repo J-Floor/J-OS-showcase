@@ -1,6 +1,6 @@
-import { Icon, Status, useStatusIcon } from "@j-os/design-system";
+import { Icon, Status, type TStatus, useStatusIcon } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Status.demo.module.scss";
 
@@ -15,11 +15,11 @@ function StatusBody(props: { label: string }) {
 	);
 }
 
-export default {
+export const statusDemo = defineDemo({
 	title: "Status",
-	render: (p) => (
-		<Status status={p.status}>
-			<StatusBody label={p.label} />
+	render: (props) => (
+		<Status status={props.status as TStatus}>
+			<StatusBody label={props.label} />
 		</Status>
 	),
 	controls: {
@@ -37,4 +37,4 @@ export default {
 		Info: { status: "info", label: "Heads up" },
 		Neutral: { status: "neutral", label: "Idle" },
 	},
-} satisfies Demo;
+});

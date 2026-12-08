@@ -52,15 +52,16 @@ export const PERMISSIONS = {
 } as const satisfies PermissionTable;
 
 export type Action = keyof typeof PERMISSIONS;
-export type SubjectOf<A extends Action> = keyof (typeof PERMISSIONS)[A];
-export type Subject = { [A in Action]: SubjectOf<A> }[Action];
+export type SubjectOf<ActionName extends Action> =
+	keyof (typeof PERMISSIONS)[ActionName];
+export type Subject = { [ActionName in Action]: SubjectOf<ActionName> }[Action];
 
 const TABLE: PermissionTable = PERMISSIONS;
 
 /** The tiers that may do `action` on `subject`. */
-export function tiersFor<A extends Action>(
-	action: A,
-	subject: SubjectOf<A> & string
+export function tiersFor<ActionName extends Action>(
+	action: ActionName,
+	subject: SubjectOf<ActionName> & string
 ): readonly Tier[] {
 	return TABLE[action][subject];
 }

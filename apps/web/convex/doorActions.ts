@@ -96,7 +96,7 @@ async function recordAccepted(
 		});
 	}, errorMessage)();
 	if (recorded.isOk()) return recorded.value;
-	// eslint-disable-next-line no-console -- the only trace of a door action whose audit row was lost
+	// oxlint-disable-next-line eslint/no-console -- the only trace of a door action whose audit row was lost
 	console.error(
 		`${fnName}: audit row lost for ${who.email} (${slot}, ok): ${recorded.error}`
 	);
@@ -160,7 +160,7 @@ async function clearPositionCacheAfterActuation(
 		errorMessage
 	);
 	if (cleared.isErr())
-		// eslint-disable-next-line no-console -- a stale cached position only lingers until its TTL
+		// oxlint-disable-next-line eslint/no-console -- a stale cached position only lingers until its TTL
 		console.error(
 			`${functionName}: cache clear failed (${slot}): ${cleared.error}`
 		);
@@ -197,7 +197,7 @@ async function recordRefusal(
 		errorMessage
 	);
 	if (recorded.isErr())
-		// eslint-disable-next-line no-console -- the only trace of a door action whose audit row was lost
+		// oxlint-disable-next-line eslint/no-console -- the only trace of a door action whose audit row was lost
 		console.error(
 			`${fnName}: audit row lost for ${email} (${slot}, ${result.status}): ${recorded.error}`
 		);
@@ -374,7 +374,7 @@ export const doorPosition = gatedInHandler.action({
 			errorMessage
 		);
 		if (written.isErr())
-			// eslint-disable-next-line no-console -- a lost cache write only costs a repeat provider read
+			// oxlint-disable-next-line eslint/no-console -- a lost cache write only costs a repeat provider read
 			console.error(
 				`doorPosition: cache write failed (${args.lock}): ${written.error}`
 			);
@@ -402,7 +402,7 @@ export const pollActuation = internalAction({
 			(provider) => provider.position(args.slot)
 		);
 		if (read.isErr())
-			// eslint-disable-next-line no-console -- the only trace of a failed poll read
+			// oxlint-disable-next-line eslint/no-console -- the only trace of a failed poll read
 			console.warn(
 				`pollActuation: position read failed (${args.slot}): ${doorErrorDetail(read.error)}`
 			);

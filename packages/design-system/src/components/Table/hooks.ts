@@ -185,7 +185,7 @@ function warnEnumDrift<Data extends Record<string, unknown>>(
 		);
 		if (unmatched.size === 0) continue;
 		warned.add(column.id);
-		// eslint-disable-next-line no-console -- a warning for the developer, not the user
+		// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 		console.warn(
 			`Table: column "${column.id}" has row values that match no enumOptions entry: ${[
 				...unmatched,
@@ -206,7 +206,7 @@ function warnMisplacedActionsColumn(columns: readonly { id?: string }[]): void {
 		actionsIndex !== -1 &&
 		actionsIndex !== columns.length - 1
 	) {
-		// eslint-disable-next-line no-console -- a warning for the developer, not the user
+		// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 		console.warn(
 			`Table: the "${ACTIONS_COLUMN_ID}" column must be the last column; it renders in the last track wherever it is listed.`
 		);

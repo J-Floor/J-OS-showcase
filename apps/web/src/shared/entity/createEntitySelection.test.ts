@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/* eslint-disable solid/reactivity -- this is a headless-hook harness, not a
+/* tsgolint-disable solid-reactivity -- this is a headless-hook harness, not a
    component: signal accessors (`rows`) are passed straight through to
    `createEntitySelection`'s `rows` option, which reads them inside its own
    effects. There is no JSX or event handler here for the plugin to recognise
@@ -84,7 +84,7 @@ function renderHarness(
 }
 
 test("inbound ?x=id opens optimistically before rows load, resolves once they arrive", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/anything?x=a1", replace: true });
 	const bag = renderHarness(rows, { history });
@@ -552,7 +552,7 @@ test("a custom slugOf, not _id, drives the inbound match, selected(), and close-
 });
 
 test("openRow opens immediately before rows load; selected() fills in when they arrive", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/events", replace: true });
 	const bag = renderHarness(rows, { history });
@@ -570,7 +570,7 @@ test("openRow opens immediately before rows load; selected() fills in when they 
 });
 
 test("a cold inbound ?x=a1 opens loading before rows, resolves when they load", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/events?x=a1", replace: true });
 	const bag = renderHarness(rows, { history });
@@ -588,7 +588,7 @@ test("a cold inbound ?x=a1 opens loading before rows, resolves when they load", 
 });
 
 test("optimistically-opened sheet closes if the loaded list turns out to lack the id (dead link)", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/events?x=a1", replace: true });
 	const bag = renderHarness(rows, { history });
@@ -640,7 +640,7 @@ test("a valid deep-link with rows already loaded at mount still opens", async ()
 });
 
 test("loading() is true only while a real row is selected but not yet resolved; creating() only in the open create form", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/events", replace: true });
 	const bag = renderHarness(rows, { history });

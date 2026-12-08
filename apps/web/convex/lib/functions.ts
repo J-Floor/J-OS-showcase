@@ -1,6 +1,4 @@
-/* eslint-disable no-restricted-imports -- the one module that builds functions from the raw generated builders; every other module imports the trigger-wrapped ones from here */
-import { makeFunctionReference } from "convex/server";
-import { v } from "convex/values";
+/* oxlint-disable eslint/no-restricted-imports -- the one module that builds functions from the raw generated builders; every other module imports the trigger-wrapped ones from here */
 import {
 	customAction,
 	customCtx,
@@ -8,6 +6,8 @@ import {
 	customQuery,
 } from "convex-helpers/server/customFunctions";
 import { Triggers } from "convex-helpers/server/triggers";
+import { makeFunctionReference } from "convex/server";
+import { v } from "convex/values";
 
 import type { DataModel } from "../_generated/dataModel";
 import {
@@ -39,7 +39,7 @@ registerLinkTriggers(triggers);
 registerCascadeTriggers(triggers);
 
 const mutation = customMutation(rawMutation, customCtx(triggers.wrapDB));
-// eslint-disable-next-line thin-view/gated-endpoints -- this module defines the builders; internalMutation is the trigger-wrapped one the allowed list names
+// tsgolint-disable-next-line gated-endpoints -- this module defines the builders; internalMutation is the trigger-wrapped one the allowed list names
 export const internalMutation = customMutation(
 	rawInternalMutation,
 	customCtx(triggers.wrapDB)
@@ -51,9 +51,9 @@ export { httpAction, internalAction, internalQuery };
  * `can("manage").the("Guests").mutation({...})`. The tiers come from
  * `PERMISSIONS`, which also builds the app's ability.
  */
-export function can<A extends Action>(action: A) {
+export function can<ActionName extends Action>(action: ActionName) {
 	return {
-		the: (subject: SubjectOf<A> & string) =>
+		the: (subject: SubjectOf<ActionName> & string) =>
 			forTiers(tiersFor(action, subject)),
 	};
 }

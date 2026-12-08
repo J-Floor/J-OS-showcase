@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- one gate for both tools: their parsers, the ignore-comment book and the CLI */
+/* oxlint-disable eslint/max-lines -- one gate for both tools: their parsers, the ignore-comment book and the CLI */
 /**
  * Turns crapper and dryer output into pass or fail. Neither tool has an exclude
  * flag or an ignore comment, so both live here.
@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { err, ok, Result } from "neverthrow";
-import ts from "typescript";
+import { parseSync } from "oxc-parser";
 
 import { attempt } from "../result.ts";
 
@@ -36,10 +36,14 @@ const CRAP_THRESHOLD = 30;
 const CRAP_ENTRY =
 	/:name "([^"]+)", :namespace "([^"]+)", :complexity \d+, :coverage (?:[\d.]+|nil), :crap ([\d.]+|nil)/g;
 const DRY_PAIR =
-	// eslint-disable-next-line sonarjs/super-linear-regex -- reads dryer's own entries, written by a trusted tool
+	// tsgolint-disable-next-line super-linear-regex -- reads dryer's own entries, written by a trusted tool
 	/:left \{:file "([^"]+)", :start-line (\d+)[^}]*\}\s*:right \{:file "([^"]+)", :start-line (\d+)/g;
 const SOURCE_ROOTS = ["convex", "src"];
-const EXTRA_DRY_ROOTS = ["apps/web/emails/", "apps/web/agreements/", "scripts/"];
+const EXTRA_DRY_ROOTS = [
+	"apps/web/emails/",
+	"apps/web/agreements/",
+	"scripts/",
+];
 
 type ScoredPackage = { dir: string; roots: string[] };
 
@@ -63,29 +67,49 @@ function workspacePatterns(root: string): Result<string[], Error> {
 }
 
 /** The entries of `names` (relative to `root`) that are directories. */
-function directoriesAmong(root: string, names: string[]): Result<string[], Error> {
-	return Result.combine(names.map((name) => checkIsDirectory(join(root, name)))).map((flags) =>
-		names.filter((_, index) => flags[index])
-	);
+function directoriesAmong(
+	root: string,
+	names: string[]
+): Result<string[], Error> {
+	return Result.combine(
+		names.map((name) => checkIsDirectory(join(root, name)))
+	).map((flags) => names.filter((_, index) => flags[index]));
 }
 
-function expandWorkspace(root: string, pattern: string): Result<string[], Error> {
+function expandWorkspace(
+	root: string,
+	pattern: string
+): Result<string[], Error> {
 	const parent = /^([^*?[\]{}]+)\/\*$/.exec(pattern)?.[1];
-	return parent === undefined ? err(new Error(`Workspace pattern "${pattern}" is not of the form dir/*.`)) : checkIsDirectory(join(root, parent)).andThen((exists) =>
-		exists
-			? attempt(() => readdirSync(join(root, parent))).andThen((names) =>
-					directoriesAmong(
-						root,
-						names.map((name) => `${parent}/${name}`)
-					)
+	return parent === undefined
+		? err(
+				new Error(
+					`Workspace pattern "${pattern}" is not of the form dir/*.`
 				)
-			: ok([])
-	);
+			)
+		: checkIsDirectory(join(root, parent)).andThen((exists) =>
+				exists
+					? attempt(() => readdirSync(join(root, parent))).andThen(
+							(names) =>
+								directoriesAmong(
+									root,
+									names.map((name) => `${parent}/${name}`)
+								)
+						)
+					: ok([])
+			);
 }
 
-function checkHasTestScript(root: string, directory: string): Result<boolean, Error> {
+function checkHasTestScript(
+	root: string,
+	directory: string
+): Result<boolean, Error> {
 	const manifestPath = join(root, directory, "package.json");
-	return existsSync(manifestPath) ? readManifest(manifestPath).map((manifest) => manifest.scripts?.test !== undefined) : ok(false);
+	return existsSync(manifestPath)
+		? readManifest(manifestPath).map(
+				(manifest) => manifest.scripts?.test !== undefined
+			)
+		: ok(false);
 }
 
 function compareByDirectory(left: ScoredPackage, right: ScoredPackage): number {
@@ -93,13 +117,16 @@ function compareByDirectory(left: ScoredPackage, right: ScoredPackage): number {
 	return left.dir < right.dir ? -1 : 1;
 }
 
-function scoredPackage(root: string, directory: string): Result<ScoredPackage[], Error> {
+function scoredPackage(
+	root: string,
+	directory: string
+): Result<ScoredPackage[], Error> {
 	return checkHasTestScript(root, directory).andThen((tested) =>
 		tested
-			? directoriesAmong(
-					join(root, directory),
-					SOURCE_ROOTS
-				).map((roots) => (roots.length > 0 ? [{ dir: directory, roots }] : []))
+			? directoriesAmong(join(root, directory), SOURCE_ROOTS).map(
+					(roots) =>
+						roots.length > 0 ? [{ dir: directory, roots }] : []
+				)
 			: ok([])
 	);
 }
@@ -108,10 +135,16 @@ function scoredPackage(root: string, directory: string): Result<ScoredPackage[],
 export function scoredPackages(root: string): Result<ScoredPackage[], Error> {
 	return workspacePatterns(root)
 		.andThen((patterns) =>
-			Result.combine(patterns.map((pattern) => expandWorkspace(root, pattern)))
+			Result.combine(
+				patterns.map((pattern) => expandWorkspace(root, pattern))
+			)
 		)
 		.andThen((directories) =>
-			Result.combine(directories.flat().map((directory) => scoredPackage(root, directory)))
+			Result.combine(
+				directories
+					.flat()
+					.map((directory) => scoredPackage(root, directory))
+			)
 		)
 		.map((packages) => packages.flat().sort(compareByDirectory));
 }
@@ -122,7 +155,9 @@ function dryRootList(root: string): Result<string[], Error> {
 	if (cached !== undefined) return ok(cached);
 	return scoredPackages(root).map((packages) => {
 		const roots = [
-			...packages.flatMap((entry) => entry.roots.map((name) => `${entry.dir}/${name}/`)),
+			...packages.flatMap((entry) =>
+				entry.roots.map((name) => `${entry.dir}/${name}/`)
+			),
 			...EXTRA_DRY_ROOTS,
 		];
 		dryRoots.set(root, roots);
@@ -137,7 +172,9 @@ export function parseCrapEdn(text: string): Result<CrapEntry[], Error> {
 		crap: match[3] === "nil" ? null : Number(match[3]),
 	}));
 	if (entries.length !== text.split(":name ").length - 1) {
-		return err(new Error("crap.edn holds an entry this script cannot read."));
+		return err(
+			new Error("crap.edn holds an entry this script cannot read.")
+		);
 	}
 	if (entries.length === 0) {
 		return err(new Error("crap.edn holds no entries."));
@@ -150,79 +187,163 @@ export function parseDryEdn(text: string): Result<DryPair[], Error> {
 		left: { file: match[1], startLine: Number(match[2]) },
 		right: { file: match[3], startLine: Number(match[4]) },
 	}));
-	return pairs.length === text.split(":score ").length - 1 ? ok(pairs) : err(new Error("dry.edn holds a pair this script cannot read."));
+	return pairs.length === text.split(":score ").length - 1
+		? ok(pairs)
+		: err(new Error("dry.edn holds a pair this script cannot read."));
 }
 
-function containsJsx(node: ts.Node): boolean {
+/** An ESTree node from oxc-parser; its child nodes sit under its other keys. */
+type EsNode = { type: string; start: number; [key: string]: unknown };
+
+const JSX_KINDS = new Set(["JSXElement", "JSXFragment"]);
+const EXPORT_KINDS = new Set([
+	"ExportNamedDeclaration",
+	"ExportDefaultDeclaration",
+]);
+const FUNCTION_KINDS = new Set(["FunctionDeclaration", "TSDeclareFunction"]);
+const METHOD_KINDS = new Set([
+	"MethodDefinition",
+	"TSAbstractMethodDefinition",
+]);
+const LINE_BREAK = new RegExp("\\r\\n|[\\r\\n\\u2028\\u2029]", "g");
+const LINE_SPLIT = new RegExp("\\r\\n|[\\r\\n\\u2028\\u2029]");
+
+function isEsNode(value: unknown): value is EsNode {
 	return (
-		ts.isJsxElement(node) ||
-		ts.isJsxSelfClosingElement(node) ||
-		ts.isJsxFragment(node) ||
-		(ts.forEachChild(node, containsJsx) ?? false)
+		typeof value === "object" &&
+		value !== null &&
+		typeof (value as EsNode).type === "string"
 	);
 }
 
-function methodName(member: ts.ClassElement): string | undefined {
-	if (ts.isConstructorDeclaration(member)) return "constructor";
-	if (ts.isMethodDeclaration(member) && ts.isIdentifier(member.name)) return member.name.text;
+function childNodes(value: unknown): EsNode[] {
+	if (Array.isArray(value)) return value.flatMap((item) => childNodes(item));
+	return isEsNode(value) ? [value] : [];
+}
+
+function containsJsx(node: EsNode): boolean {
+	if (JSX_KINDS.has(node.type)) return true;
+	return Object.entries(node).some(
+		([key, value]) =>
+			key !== "parent" &&
+			childNodes(value).some((child) => containsJsx(child))
+	);
+}
+
+/** The declaration an export statement wraps, or the statement itself. */
+function unwrapExport(statement: EsNode): EsNode {
+	return EXPORT_KINDS.has(statement.type) && isEsNode(statement.declaration)
+		? statement.declaration
+		: statement;
+}
+
+function methodName(member: EsNode): string | undefined {
+	if (member.kind === "constructor") return "constructor";
+	const key = member.key;
+	if (
+		member.kind === "method" &&
+		member.computed !== true &&
+		isEsNode(key) &&
+		key.type === "Identifier"
+	)
+		return key.name as string;
 	return undefined;
 }
 
 /** The functions one top-level statement declares: a function, arrow consts, or class methods. */
-function functionsOf(statement: ts.Statement, lineOf: (node: ts.Node) => number): FunctionInfo[] {
-	if (ts.isFunctionDeclaration(statement) && statement.name) {
+function functionsOf(
+	statement: EsNode,
+	lineOf: (node: EsNode) => number
+): FunctionInfo[] {
+	const declaration = unwrapExport(statement);
+	if (FUNCTION_KINDS.has(declaration.type) && isEsNode(declaration.id)) {
 		return [
 			{
-				name: statement.name.text,
+				name: declaration.id.name as string,
 				line: lineOf(statement),
-				hasJsx: containsJsx(statement),
+				hasJsx: containsJsx(declaration),
 				owner: undefined,
 			},
 		];
 	}
-	if (ts.isVariableStatement(statement)) {
-		return statement.declarationList.declarations.flatMap((declaration) =>
-			ts.isIdentifier(declaration.name) && declaration.initializer
+	if (declaration.type === "VariableDeclaration") {
+		return (declaration.declarations as EsNode[]).flatMap((declarator) => {
+			const id = declarator.id as EsNode;
+			const init = declarator.init;
+			return id.type === "Identifier" && isEsNode(init)
 				? [
 						{
-							name: declaration.name.text,
+							name: id.name as string,
 							line: lineOf(statement),
-							hasJsx: containsJsx(declaration.initializer),
+							hasJsx: containsJsx(init),
 							owner: undefined,
 						},
 					]
-				: []
-		);
+				: [];
+		});
 	}
-	if (ts.isClassDeclaration(statement) && statement.name) {
-		const owner = statement.name.text;
-		return statement.members.flatMap((member) => {
-			const name = methodName(member);
+	if (declaration.type === "ClassDeclaration" && isEsNode(declaration.id)) {
+		const owner = declaration.id.name as string;
+		const members = (declaration.body as { body: EsNode[] }).body;
+		return members.flatMap((member) => {
+			const name = METHOD_KINDS.has(member.type)
+				? methodName(member)
+				: undefined;
 			return name === undefined
 				? []
-				: [{ name, line: lineOf(member), hasJsx: containsJsx(member), owner }];
+				: [
+						{
+							name,
+							line: lineOf(member),
+							hasJsx: containsJsx(member),
+							owner,
+						},
+					];
 		});
 	}
 	return [];
 }
 
-function functionsIn(source: Source): FunctionInfo[] {
-	const file = ts.createSourceFile(
-		source.path,
-		source.text,
-		ts.ScriptTarget.Latest,
-		true,
-		source.path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-	);
-	function lineOf(node: ts.Node): number {
-		return file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+/** The offset each line starts at: 0, then the offset just after each line break. */
+function lineStartsOf(text: string): number[] {
+	return [
+		0,
+		...[...text.matchAll(LINE_BREAK)].map(
+			(match) => match.index + match[0].length
+		),
+	];
+}
+
+/** The 1-based line of an offset: how many line starts are at or before it. */
+function lineAt(lineStarts: number[], offset: number): number {
+	let low = 0;
+	let high = lineStarts.length;
+	while (low < high) {
+		const middle = (low + high) >>> 1;
+		if (lineStarts[middle] <= offset) low = middle + 1;
+		else high = middle;
 	}
-	return file.statements.flatMap((statement) => functionsOf(statement, lineOf));
+	return low;
+}
+
+function functionsIn(source: Source): FunctionInfo[] {
+	const { program } = parseSync(source.path, source.text, {
+		lang: source.path.endsWith(".tsx") ? "tsx" : "ts",
+	});
+	const lineStarts = lineStartsOf(source.text);
+	function lineOf(node: EsNode): number {
+		return lineAt(lineStarts, node.start);
+	}
+	return (program.body as unknown[])
+		.filter((statement) => isEsNode(statement))
+		.flatMap((statement) => functionsOf(statement, lineOf));
 }
 
 function ignoresIn(source: Source, marker: string): IgnoreComment[] {
-	const pattern = new RegExp(`^\\s*//\\s*${marker}\\b(?:\\s+--\\s+(\\S.*))?\\s*$`);
-	return source.text.split("\n").flatMap((text, index) => {
+	const pattern = new RegExp(
+		`^\\s*//\\s*${marker}\\b(?:\\s+--\\s+(\\S.*))?\\s*$`
+	);
+	return source.text.split(LINE_SPLIT).flatMap((text, index) => {
 		const match = pattern.exec(text);
 		return match
 			? [{ path: source.path, line: index + 1, reason: match[1] }]
@@ -238,7 +359,10 @@ function namespaceOf(path: string): string {
 }
 
 function isGeneratedOrDemo(path: string): boolean {
-	return /(^|\/)(generated|_generated)\//.test(path) || /\.demo\.tsx?$/.test(path);
+	return (
+		/(^|\/)(generated|_generated)\//.test(path) ||
+		/\.demo\.tsx?$/.test(path)
+	);
 }
 
 /** Crapper names a method's namespace after its module plus the class. */
@@ -247,7 +371,10 @@ function resolveSource(
 	byNamespace: Map<string, Source[]>
 ): { source: Source; owner: string | undefined } | undefined {
 	const direct = byNamespace.get(namespace);
-	if (direct) return direct.length === 1 ? { source: direct[0], owner: undefined } : undefined;
+	if (direct)
+		return direct.length === 1
+			? { source: direct[0], owner: undefined }
+			: undefined;
 	const cut = namespace.lastIndexOf(".");
 	const parent = byNamespace.get(namespace.slice(0, Math.max(0, cut)));
 	return parent?.length === 1
@@ -267,11 +394,19 @@ function ignoreBook(sources: Source[], marker: string) {
 		used,
 		missingReasons: ignores
 			.filter((ignore) => ignore.reason === undefined)
-			.map((ignore) => `${ignore.path}:${ignore.line}: ${marker} needs a reason after --`),
+			.map(
+				(ignore) =>
+					`${ignore.path}:${ignore.line}: ${marker} needs a reason after --`
+			),
 		stale: () =>
 			ignores
-				.filter((ignore) => !used.has(ignore) && ignore.reason !== undefined)
-				.map((ignore) => `${ignore.path}:${ignore.line}: stale ${marker}, remove it`),
+				.filter(
+					(ignore) => !used.has(ignore) && ignore.reason !== undefined
+				)
+				.map(
+					(ignore) =>
+						`${ignore.path}:${ignore.line}: stale ${marker}, remove it`
+				),
 	};
 }
 
@@ -284,21 +419,32 @@ type CrapContext = {
 };
 
 /** The problem one crapper entry raises, if any; marks the ignore it uses. */
-function crapProblem(entry: CrapEntry, context: CrapContext): string | undefined {
+function crapProblem(
+	entry: CrapEntry,
+	context: CrapContext
+): string | undefined {
 	const resolved = resolveSource(entry.namespace, context.byNamespace);
-	if (!resolved) return `cannot resolve namespace ${entry.namespace} (${entry.name})`;
+	if (!resolved)
+		return `cannot resolve namespace ${entry.namespace} (${entry.name})`;
 	const { source, owner } = resolved;
 	if (context.only && !context.only.has(source.path)) return undefined;
-	if (entry.crap === null || entry.crap <= context.threshold || isGeneratedOrDemo(source.path)) {
+	if (
+		entry.crap === null ||
+		entry.crap <= context.threshold ||
+		isGeneratedOrDemo(source.path)
+	) {
 		return undefined;
 	}
 	const found = functionsIn(source).find(
-		(candidate) => candidate.name === entry.name && candidate.owner === owner
+		(candidate) =>
+			candidate.name === entry.name && candidate.owner === owner
 	);
-	if (!found) return `cannot resolve function ${entry.name} in ${source.path}`;
+	if (!found)
+		return `cannot resolve function ${entry.name} in ${source.path}`;
 	if (found.hasJsx) return undefined;
 	const ignore = context.ignores.find(
-		(candidate) => candidate.path === source.path && candidate.line === found.line - 1
+		(candidate) =>
+			candidate.path === source.path && candidate.line === found.line - 1
 	);
 	if (ignore) {
 		context.used.add(ignore);
@@ -316,10 +462,18 @@ export function checkCrap(
 	const byNamespace = new Map<string, Source[]>();
 	for (const source of sources) {
 		const namespace = namespaceOf(source.path);
-		byNamespace.set(namespace, [...(byNamespace.get(namespace) ?? []), source]);
+		byNamespace.set(namespace, [
+			...(byNamespace.get(namespace) ?? []),
+			source,
+		]);
 	}
-	const scored = only ? sources.filter((source) => only.has(source.path)) : sources;
-	const { ignores, used, missingReasons, stale } = ignoreBook(scored, "crap-ignore");
+	const scored = only
+		? sources.filter((source) => only.has(source.path))
+		: sources;
+	const { ignores, used, missingReasons, stale } = ignoreBook(
+		scored,
+		"crap-ignore"
+	);
 	const context = { byNamespace, threshold, only, ignores, used };
 	const problems = entries
 		.map((entry) => crapProblem(entry, context))
@@ -329,7 +483,10 @@ export function checkCrap(
 
 export function checkDry(pairs: DryPair[], sources: Source[]): string[] {
 	const paths = new Set(sources.map((source) => source.path));
-	const { ignores, used, missingReasons, stale } = ignoreBook(sources, "dry-ignore");
+	const { ignores, used, missingReasons, stale } = ignoreBook(
+		sources,
+		"dry-ignore"
+	);
 	const problems = [...missingReasons];
 
 	for (const { left, right } of pairs) {
@@ -339,8 +496,10 @@ export function checkDry(pairs: DryPair[], sources: Source[]): string[] {
 		}
 		const matching = ignores.filter(
 			(ignore) =>
-				(ignore.path === left.file && ignore.line === left.startLine - 1) ||
-				(ignore.path === right.file && ignore.line === right.startLine - 1)
+				(ignore.path === left.file &&
+					ignore.line === left.startLine - 1) ||
+				(ignore.path === right.file &&
+					ignore.line === right.startLine - 1)
 		);
 		for (const ignore of matching) used.add(ignore);
 		if (matching.length === 0) {
@@ -353,7 +512,10 @@ export function checkDry(pairs: DryPair[], sources: Source[]): string[] {
 }
 
 /** Whether a repo-relative path is a source file the duplication gate reads; `root` is the repo root. */
-export function checkIsDryFile(path: string, root = "."): Result<boolean, Error> {
+export function checkIsDryFile(
+	path: string,
+	root = "."
+): Result<boolean, Error> {
 	return dryRootList(root).map(
 		(roots) =>
 			roots.some((prefix) => path.startsWith(prefix)) &&
@@ -367,17 +529,31 @@ export function checkIsDryFile(path: string, root = "."): Result<boolean, Error>
 function trackedFiles(directory: string): Result<string[], Error> {
 	return attempt(() =>
 		execFileSync(
-			// eslint-disable-next-line sonarjs/no-os-command-from-path -- the developer's own git, as every repo script uses
+			// tsgolint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
 			"git",
-			["ls-files", "--cached", "--others", "--exclude-standard", "--", directory],
+			[
+				"ls-files",
+				"--cached",
+				"--others",
+				"--exclude-standard",
+				"--",
+				directory,
+			],
 			{ encoding: "utf8" }
 		)
-	).map((listing) => [...new Set(listing.split("\n"))].filter((path) => path !== "" && existsSync(path)));
+	).map((listing) =>
+		[...new Set(listing.split("\n"))].filter(
+			(path) => path !== "" && existsSync(path)
+		)
+	);
 }
 
 function readSources(paths: string[], prefix = ""): Result<Source[], Error> {
 	return attempt(() =>
-		paths.map((path) => ({ path: path.slice(prefix.length), text: readFileSync(path, "utf8") }))
+		paths.map((path) => ({
+			path: path.slice(prefix.length),
+			text: readFileSync(path, "utf8"),
+		}))
 	);
 }
 
@@ -398,7 +574,10 @@ function packageDirectoryOf(argument: string): string {
 	return argument.slice(0, end);
 }
 
-function changedIn(listFile: string, prefix: string): Result<Set<string>, Error> {
+function changedIn(
+	listFile: string,
+	prefix: string
+): Result<Set<string>, Error> {
 	return attempt(() => readFileSync(listFile, "utf8")).map(
 		(listing) =>
 			new Set(
@@ -410,22 +589,40 @@ function changedIn(listFile: string, prefix: string): Result<Set<string>, Error>
 	);
 }
 
-function runCrap(argument: string, changedList: string | undefined): Result<number, Error> {
+function runCrap(
+	argument: string,
+	changedList: string | undefined
+): Result<number, Error> {
 	const packageDirectory = packageDirectoryOf(argument);
 	const prefix = `${packageDirectory}/`;
-	const only = changedList === undefined ? ok(undefined) : changedIn(changedList, prefix);
+	const only =
+		changedList === undefined
+			? ok(undefined)
+			: changedIn(changedList, prefix);
 	return trackedFiles(packageDirectory)
 		.andThen((paths) =>
 			readSources(
-				paths.filter((path) => /\.tsx?$/.test(path) && !/\.(test|d)\.tsx?$/.test(path)),
+				paths.filter(
+					(path) =>
+						/\.tsx?$/.test(path) && !/\.(test|d)\.tsx?$/.test(path)
+				),
 				prefix
 			)
 		)
 		.andThen((sources) =>
-			attempt(() => readFileSync(join(packageDirectory, ".metrics/crap.edn"), "utf8"))
+			attempt(() =>
+				readFileSync(
+					join(packageDirectory, ".metrics/crap.edn"),
+					"utf8"
+				)
+			)
 				.andThen((edn) => parseCrapEdn(edn))
 				.andThen((entries) =>
-					only.map((changed) => report(checkCrap(entries, sources, CRAP_THRESHOLD, changed)))
+					only.map((changed) =>
+						report(
+							checkCrap(entries, sources, CRAP_THRESHOLD, changed)
+						)
+					)
 				)
 		);
 }
@@ -450,7 +647,9 @@ function runDry(): Result<number, Error> {
 
 function printRoots(argument: string): Result<number, Error> {
 	return scoredPackages(".").map((packages) => {
-		const found = packages.find((entry) => entry.dir === packageDirectoryOf(argument));
+		const found = packages.find(
+			(entry) => entry.dir === packageDirectoryOf(argument)
+		);
 		if (found === undefined) {
 			console.error(`Unknown package: ${argument}`);
 			return USAGE;
@@ -460,7 +659,10 @@ function printRoots(argument: string): Result<number, Error> {
 	});
 }
 
-function main([command, argument, changedList]: string[]): Result<number, Error> {
+function main([command, argument, changedList]: string[]): Result<
+	number,
+	Error
+> {
 	if (command === "crap" && argument) return runCrap(argument, changedList);
 	if (command === "packages") {
 		return scoredPackages(".").map((packages) => {

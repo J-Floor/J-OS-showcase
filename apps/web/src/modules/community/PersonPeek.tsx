@@ -66,7 +66,7 @@ function PeekBody(props: PeekProps<PersonRow>): JSX.Element {
 	 *  peek: nothing is checked or ringed. */
 	function PeekKeys(): JSX.Element {
 		applications.focusedRowKeys(
-			// eslint-disable-next-line solid/reactivity -- handed on as an accessor, read by the keys' own handlers
+			// tsgolint-disable-next-line solid-reactivity -- handed on as an accessor, read by the keys' own handlers
 			() => (roster() === "applications" ? sheetPerson() : undefined),
 			"sheet"
 		);

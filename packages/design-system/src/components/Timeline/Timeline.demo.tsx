@@ -1,6 +1,7 @@
 import { EmptyState, Timeline } from "@j-os/design-system";
+import { Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const entries = [
 	{
@@ -36,18 +37,18 @@ const entries = [
 	},
 ];
 
-export default {
+export const timelineDemo = defineDemo({
 	title: "Timeline",
-	render: (p) => (
+	render: (props) => (
 		<Timeline
-			entries={p.empty ? [] : entries}
-			collapseMuted={p.collapseMuted}
+			entries={props.empty ? [] : entries}
+			collapseMuted={props.collapseMuted}
 		>
-			{p.customEmpty ? (
+			<Show when={props.customEmpty}>
 				<Timeline.Empty>
 					<EmptyState icon="history" title="No events yet" />
 				</Timeline.Empty>
-			) : null}
+			</Show>
 		</Timeline>
 	),
 	controls: {
@@ -61,4 +62,4 @@ export default {
 		Empty: { empty: true },
 		"Custom empty": { empty: true, customEmpty: true },
 	},
-} satisfies Demo;
+});

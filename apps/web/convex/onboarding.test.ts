@@ -160,7 +160,7 @@ describe("onboarding.completeStep", () => {
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.stage).toBe("onboarding");
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			Object.keys(person?.onboarding?.steps ?? {}).sort((a, b) =>
 				a.localeCompare(b)
 			)

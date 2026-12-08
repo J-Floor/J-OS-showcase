@@ -71,7 +71,7 @@ function DownloadCsvButton(props: {
 			);
 		},
 	};
-	// eslint-disable-next-line solid/reactivity -- read by the keys' own tracked options
+	// tsgolint-disable-next-line solid-reactivity -- read by the keys' own tracked options
 	bindPageKeys("perk-requests", [download], () => props.active());
 	return (
 		<ActionButton

@@ -352,6 +352,6 @@ export function matchesLabel(
 	inputValue: string,
 	option: OptionRecord
 ): boolean {
-	// eslint-disable-next-line no-restricted-syntax -- case-insensitive search
+	// oxlint-disable-next-line eslint/no-restricted-properties -- case-insensitive search
 	return option.label.toLowerCase().includes(inputValue.toLowerCase());
 }

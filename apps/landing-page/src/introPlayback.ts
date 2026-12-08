@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/no-magic-numbers -- intro timings and motion values are the design's own numbers, tuned by eye */
 const STORY_MS = 10_000;
 const REVEAL_MS = 700;
 const END = 1.25;

@@ -1,6 +1,6 @@
 import { Chart, type ChartSeries } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const months = [
 	{ month: "Feb", visitors: 41, returning: 12, signups: 9 },
@@ -35,15 +35,15 @@ const SHAPES: Record<string, ChartSeries[]> = {
 	],
 };
 
-export default {
+export const chartDemo = defineDemo({
 	title: "Chart",
-	render: (p) => (
+	render: (props) => (
 		<Chart
-			data={p.empty ? [] : months}
+			data={props.empty ? [] : months}
 			xKey="month"
-			series={SHAPES[p.shape as string] ?? SHAPES.line}
+			series={SHAPES[props.shape] ?? SHAPES.line}
 			label="Community over the last six months"
-			hideLegend={p.hideLegend}
+			hideLegend={props.hideLegend}
 		/>
 	),
 	controls: {
@@ -61,4 +61,4 @@ export default {
 		Polarity: { shape: "polarity", empty: false },
 		Empty: { empty: true },
 	},
-} satisfies Demo;
+});

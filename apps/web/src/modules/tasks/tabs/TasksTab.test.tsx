@@ -32,9 +32,9 @@ vi.mock("../kanban/KanbanBoard.tsx", () => ({
 		onCardHoverIntent: () => void;
 		cards: { selection: { setSelected: (ids: Set<string>) => void } };
 	}) => {
-		// eslint-disable-next-line solid/reactivity -- records the first value handed in
+		// tsgolint-disable-next-line solid-reactivity -- records the first value handed in
 		kanbanTasks.push(props.tasks);
-		// eslint-disable-next-line solid/reactivity -- the selection is created once
+		// tsgolint-disable-next-line solid-reactivity -- the selection is created once
 		kanbanSelection.current = props.cards.selection;
 		return (
 			<button

@@ -4,6 +4,6 @@ export function initials(name: string): string {
 	if (words.length === 0) return "";
 	const first = words[0][0];
 	const last = words.length > 1 ? words[words.length - 1][0] : "";
-	// eslint-disable-next-line no-restricted-syntax -- initials are display text, locale-agnostic
+	// oxlint-disable-next-line eslint/no-restricted-properties -- initials are display text, locale-agnostic
 	return (first + last).toUpperCase();
 }

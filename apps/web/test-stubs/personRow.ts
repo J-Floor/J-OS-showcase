@@ -6,11 +6,14 @@ import type { PersonRow } from "../convex/people.ts";
  *  by the same function the backend uses, so a fixture cannot invent a
  *  decision the backend would not make. */
 export function withRowDecisions<
-	T extends Pick<Doc<"people">, "tier" | "stage" | "formerReason" | "board">,
+	Row extends Pick<
+		Doc<"people">,
+		"tier" | "stage" | "formerReason" | "board"
+	>,
 >(
-	row: T,
+	row: Row,
 	names: { hostName?: string; noteAuthorNames?: Record<string, string> } = {}
-): T &
+): Row &
 	Pick<
 		PersonRow,
 		"actions" | "group" | "canSetHost" | "hostName" | "noteAuthorNames"

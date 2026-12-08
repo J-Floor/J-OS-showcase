@@ -74,13 +74,13 @@ const verticalOptionsUnordered: Option<Vertical>[] = [
 	{ value: "other", label: "Other" },
 ];
 
-/* eslint-disable id-length -- conventional comparator parameter names */
+/* oxlint-disable eslint/id-length -- conventional comparator parameter names */
 /** Alphabetical by label, but "Other" always sorts last as a catch-all. */
 function byVerticalLabel(a: Option<Vertical>, b: Option<Vertical>): number {
 	if (a.value === "other") return 1;
 	return b.value === "other" ? -1 : a.label.localeCompare(b.label);
 }
-/* eslint-enable id-length -- conventional comparator parameter names */
+/* oxlint-enable eslint/id-length -- conventional comparator parameter names */
 
 /** The verticals as shown to users: sorted by label, "Other" pinned last. */
 export const verticalOptions: Option<Vertical>[] = [

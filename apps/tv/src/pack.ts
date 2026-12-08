@@ -76,7 +76,7 @@ const CHUNK = 0x7ffe;
 
 function typeOf(path: string): string {
 	// Own keys only (a file named `a.constructor` is not a function), any case.
-	// eslint-disable-next-line no-restricted-syntax -- a file extension is looked up, not shown
+	// oxlint-disable-next-line eslint/no-restricted-properties -- a file extension is looked up, not shown
 	const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
 	return Object.prototype.hasOwnProperty.call(TYPES, extension)
 		? (TYPES[extension] ?? "application/octet-stream")

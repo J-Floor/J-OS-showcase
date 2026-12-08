@@ -1,4 +1,3 @@
-/* eslint-disable import-x/no-unresolved -- node:sqlite is a built-in the resolver does not know */
 import { DatabaseSync } from "node:sqlite";
 
 import { err, Result } from "neverthrow";

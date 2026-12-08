@@ -120,7 +120,7 @@ export const resume = gatedInHandler.mutation({
 			type: "ONBOARDING_PROGRESSED",
 		});
 		if (next === null)
-			// eslint-disable-next-line no-console -- drift the board must see in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- drift the board must see in the Convex logs
 			console.warn(
 				`[onboarding.resume] ${person._id} has no step left but cannot activate`
 			);

@@ -69,7 +69,7 @@ export const send = internalAction({
 	): Promise<PushSendResult> => {
 		const vapid = vapidFromEnvironment();
 		if (!vapid) {
-			// eslint-disable-next-line no-console -- no VAPID keys on this deployment (dev): surface the skipped push in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- no VAPID keys on this deployment (dev): surface the skipped push in the Convex logs
 			console.log(
 				`[push] VAPID keys are not set; skipped "${message.title}"`
 			);
@@ -98,7 +98,7 @@ export const send = internalAction({
 				continue;
 			}
 			failed += 1;
-			// eslint-disable-next-line no-console -- surface push delivery failures in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- surface push delivery failures in the Convex logs
 			console.error(`[push] send failed for "${message.title}"`, err);
 		}
 		return { delivered, failed };

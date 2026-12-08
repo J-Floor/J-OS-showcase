@@ -96,7 +96,9 @@ function isKnownEvent(value: unknown): value is KnownEvent {
 function readKnown(store: MessageStore): KnownEvent[] {
 	return parseJson(store.getMeta(META_KEYS.knownEvents) ?? "[]")
 		.map((parsed) =>
-			Array.isArray(parsed) ? parsed.filter(isKnownEvent) : []
+			Array.isArray(parsed)
+				? parsed.filter((event) => isKnownEvent(event))
+				: []
 		)
 		.unwrapOr([]);
 }

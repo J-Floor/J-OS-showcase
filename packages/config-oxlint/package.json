@@ -1,0 +1,31 @@
+{
+	"name": "@j-os/config-oxlint",
+	"version": "0.0.0",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./base.json": "./base.json",
+		"./chrome76.json": "./chrome76.json",
+		"./chrome76.data.json": "./chrome76.data.json",
+		"./chrome76.ts": "./chrome76.ts",
+		"./chrome76.setup.ts": "./chrome76.setup.ts",
+		"./chrome76.testing.ts": "./chrome76.testing.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives -c .oxlintrc.json . && bun ../../packages/lint-typed/src/cli.ts",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{cjs,ts,json}\""
+	},
+	"dependencies": {
+		"oxlint": "catalog:"
+	},
+	"devDependencies": {
+		"@j-os/config-typescript": "workspace:*",
+		"@types/bun": "1.4.2",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

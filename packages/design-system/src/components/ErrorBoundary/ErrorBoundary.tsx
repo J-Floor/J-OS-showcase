@@ -48,7 +48,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps): JSX.Element {
 					reset();
 				};
 				if (props.logError !== false) {
-					// eslint-disable-next-line no-console -- logging is the point of an error boundary
+					// oxlint-disable-next-line eslint/no-console -- logging is the point of an error boundary
 					console.error("ErrorBoundary caught an error:", error);
 				}
 				props.onError?.(error);

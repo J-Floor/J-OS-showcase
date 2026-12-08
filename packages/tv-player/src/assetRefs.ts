@@ -60,13 +60,13 @@ function swap(
  * `poster`, quoted `srcset`, CSS `url()` and `@import`, in any letter case. A
  * pure string transform: no DOM, no network.
  */
-// eslint-disable-next-line unicorn/name-replacements -- the name is the package contract the TV and the web preview import
+// tsgolint-disable-next-line unicorn-name-replacements -- the name is the package contract the TV and the web preview import
 export function rewriteAssetRefs(html: string, resolve: Resolve): string {
 	// replaceAll needs Chrome 85; the TV build polyfills it (core-js).
 	const withSrcset = html.replaceAll(
 		SRCSET,
 		(_match, prefix: string, quote: string, value: string) =>
-			`${prefix}${quote}${value.replace(
+			`${prefix}${quote}${value.replaceAll(
 				SRCSET_ITEM,
 				(item: string, lead: string, reference: string) =>
 					swap(item, lead, reference, resolve)
@@ -80,6 +80,6 @@ export function rewriteAssetRefs(html: string, resolve: Resolve): string {
 		return swap(match, prefix, reference, resolve);
 	}
 	return withSrcset
-		.replace(QUOTED_REF, swapReference)
-		.replace(UNQUOTED_REF, swapReference);
+		.replaceAll(QUOTED_REF, swapReference)
+		.replaceAll(UNQUOTED_REF, swapReference);
 }

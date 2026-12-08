@@ -33,13 +33,13 @@ bun run typecheck
 bun run typecheck:convex
 ```
 
-`typescript` is TS 6 on purpose (ESLint's type-aware rules, the editor, the
-Convex CLI); the typecheck and build scripts run TS 7 from `typescript7`.
+`typescript` is TS 7; the typecheck and build scripts run its `tsc`. The
+repo has no other TypeScript install.
 
 `convex/tsconfig.json` excludes `*.test.ts`, so test files are covered by the
 first command only.
 
-**`bun run lint` is eslint + stylelint, not the formatter.** Run `bun run format` before
+**`bun run lint` is oxlint + lint:typed + stylelint, not the formatter.** Run `bun run format` before
 pushing, or CI's format job commits on your branch — which carries a skip marker
 and suppresses checks on the new head.
 

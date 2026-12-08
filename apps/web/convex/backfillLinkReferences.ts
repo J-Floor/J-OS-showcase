@@ -55,7 +55,7 @@ export const run = internalMutation({
 		let created = 0;
 		for (const doc of page.page)
 			created += await seedDocumentLinks(context, table, doc, isDryRun);
-		// eslint-disable-next-line no-console -- migration progress for the operator
+		// oxlint-disable-next-line eslint/no-console -- migration progress for the operator
 		console.log(
 			`[backfillLinkReferences] ${table}: ${String(page.page.length)} docs, ${String(created)} new refs`
 		);
@@ -66,18 +66,21 @@ export const run = internalMutation({
 		const continueCursor = page.isDone ? null : page.continueCursor;
 		const isDone = nextTable === undefined;
 		if (!isDryRun) {
-			if (isDone)
-				await context.scheduler.runAfter(
-					0,
-					internal.linkSafety.recheckStale,
-					{}
-				);
-			else
-				await context.scheduler.runAfter(
-					0,
-					internal.backfillLinkReferences.run,
-					{ dryRun: false, table: nextTable, cursor: continueCursor }
-				);
+			await (isDone
+				? context.scheduler.runAfter(
+						0,
+						internal.linkSafety.recheckStale,
+						{}
+					)
+				: context.scheduler.runAfter(
+						0,
+						internal.backfillLinkReferences.run,
+						{
+							dryRun: false,
+							table: nextTable,
+							cursor: continueCursor,
+						}
+					));
 		}
 		return {
 			table,

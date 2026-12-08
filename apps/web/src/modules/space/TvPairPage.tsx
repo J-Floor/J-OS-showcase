@@ -39,7 +39,7 @@ function Screen(props: { children: JSX.Element }): JSX.Element {
 function ConfirmForm(props: { code: string; onPaired: () => void }) {
 	// The TV shows the same four characters, uppercased (a code, not prose).
 	function checkCode(): string {
-		// eslint-disable-next-line no-restricted-syntax -- comparing codes, not UI text
+		// oxlint-disable-next-line eslint/no-restricted-properties -- comparing codes, not UI text
 		return props.code.slice(0, CHECK_CODE_LENGTH).toUpperCase();
 	}
 	const approve = useMutation(api.tv.approvePairing);

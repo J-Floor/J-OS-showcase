@@ -86,7 +86,7 @@ export const MORPH_GHOST = "data-morph-ghost";
 export const MORPH_SCRIM = "data-morph-scrim";
 
 /** One surface's vars under `prefix`: its fill, border and corner. */
-function surfaceProperties<P extends string>(prefix: P) {
+function surfaceProperties<Name extends string>(prefix: Name) {
 	return {
 		background: `${prefix}-background`,
 		borderColor: `${prefix}-border-color`,

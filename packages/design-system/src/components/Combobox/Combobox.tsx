@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- one compound: Root, its control, filter and popup, and the option parts, sharing a private context */
+/* oxlint-disable eslint/max-lines -- one compound: Root, its control, filter and popup, and the option parts, sharing a private context */
 import type { ListCollection } from "@ark-ui/solid/collection";
 import {
 	Combobox as ArkCombobox,

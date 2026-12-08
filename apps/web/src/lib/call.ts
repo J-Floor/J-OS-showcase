@@ -32,10 +32,10 @@ export function ignoreFailure(promise: Promise<unknown>): void {
  * survives to the client in production; anything else becomes `fallback`, so
  * internals never reach the UI.
  */
-export function call<T>(
-	promise: Promise<T>,
+export function call<Value>(
+	promise: Promise<Value>,
 	fallback: string
-): ResultAsync<T, ClientError> {
+): ResultAsync<Value, ClientError> {
 	return ResultAsync.fromPromise(promise, (error) =>
 		error instanceof ConvexError && isErrorData(error.data)
 			? error.data

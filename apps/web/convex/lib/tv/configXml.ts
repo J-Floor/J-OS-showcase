@@ -68,7 +68,7 @@ const parser = new XMLParser({
 	ignorePiTags: true,
 	trimValues: true,
 	isArray: (name) => name === "slide",
-	// eslint-disable-next-line @typescript-eslint/no-deprecated -- entityDecoder takes a hand-built decoder that would have to copy the parser's own expansion limits and unsafe-entity check; htmlEntities keeps them and decodes numeric and HTML named entities
+	// tsgolint-disable-next-line no-deprecated -- entityDecoder takes a hand-built decoder that would have to copy the parser's own expansion limits and unsafe-entity check; htmlEntities keeps them and decodes numeric and HTML named entities
 	htmlEntities: true,
 });
 
@@ -309,7 +309,7 @@ export function parseConfigXml(xml: string): Result<TvConfig, ConfigProblem[]> {
 		return err([
 			{ message: "config.xml cannot declare a DOCTYPE or entities." },
 		]);
-	// eslint-disable-next-line @typescript-eslint/no-deprecated -- the parser alone accepts malformed XML; this is the syntax check fast-xml-parser ships
+	// tsgolint-disable-next-line no-deprecated -- the parser alone accepts malformed XML; this is the syntax check fast-xml-parser ships
 	const valid = XMLValidator.validate(xml, { allowBooleanAttributes: false });
 	return valid === true
 		? readRoot(parser.parse(xml) as RawNode, slideLines(xml))

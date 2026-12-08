@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- the listener is a CLI service; it logs ids and states only */
+/* oxlint-disable eslint/no-console -- the listener is a CLI service; it logs ids and states only */
 import makeWASocket, {
 	Browsers,
 	useMultiFileAuthState,

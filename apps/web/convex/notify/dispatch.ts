@@ -34,12 +34,12 @@ type DeliveryTarget = {
 };
 
 /** Run `fn` over `items` with at most `limit` in flight at once. */
-async function mapWithConcurrency<T, R>(
-	items: readonly T[],
+async function mapWithConcurrency<Value, Output>(
+	items: readonly Value[],
 	limit: number,
-	function_: (item: T) => Promise<R>
-): Promise<R[]> {
-	const results: R[] = new Array<R>(items.length);
+	function_: (item: Value) => Promise<Output>
+): Promise<Output[]> {
+	const results: Output[] = new Array<Output>(items.length);
 	let next = 0;
 	async function worker(): Promise<void> {
 		while (next < items.length) {
@@ -64,7 +64,7 @@ function buildOutgoing(
 	return recipients.map((recipient) => {
 		const message = build(recipient);
 		if (message.isOk()) return { recipient, message: message.value };
-		// eslint-disable-next-line no-console -- surface the isolated push builder failure in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface the isolated push builder failure in the Convex logs
 		console.error(
 			`[notify:${kind}] push message for ${recipient.email} failed`,
 			message.error
@@ -105,7 +105,7 @@ async function recordHistory(
 		(error) => error
 	);
 	if (recorded.isErr())
-		// eslint-disable-next-line no-console -- surface the failed history write in the Convex logs; delivery goes on
+		// oxlint-disable-next-line eslint/no-console -- surface the failed history write in the Convex logs; delivery goes on
 		console.error(`[notify:${kind}] history write failed`, recorded.error);
 }
 
@@ -132,7 +132,7 @@ async function deliverPush(
 		return tally;
 	}
 	tally.failed += 1;
-	// eslint-disable-next-line no-console -- surface the isolated push failure in the Convex logs
+	// oxlint-disable-next-line eslint/no-console -- surface the isolated push failure in the Convex logs
 	console.error(
 		`[notify:${kind}] push to ${recipient.email} failed`,
 		sent.error
@@ -164,7 +164,7 @@ async function deliverEmail(
 	)();
 	function failed(detail: unknown): Tally {
 		tally.failed += 1;
-		// eslint-disable-next-line no-console -- surface the isolated email failure in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface the isolated email failure in the Convex logs
 		console.error(
 			`[notify:${kind}] email to ${recipient.email} failed`,
 			detail

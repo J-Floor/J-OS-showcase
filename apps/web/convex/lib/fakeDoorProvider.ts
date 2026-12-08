@@ -51,7 +51,7 @@ export class FakeDoorProvider implements DoorProvider {
 		};
 	}
 
-	private succeed<T>(value: T): ResultAsync<T, DoorError> {
+	private succeed<Value>(value: Value): ResultAsync<Value, DoorError> {
 		return this.failure ? errAsync(this.failure) : okAsync(value);
 	}
 

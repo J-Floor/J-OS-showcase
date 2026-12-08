@@ -3,10 +3,10 @@ import type { Item } from "../data/inventoryData.ts";
 export function filterItemsByAssetTag(items: Item[], query: string): Item[] {
 	const needle = query.trim();
 	if (needle === "") return items;
-	// eslint-disable-next-line no-restricted-syntax -- case-insensitive search
+	// oxlint-disable-next-line eslint/no-restricted-properties -- case-insensitive search
 	const lowered = needle.toLowerCase();
 	return items.filter((row) =>
-		// eslint-disable-next-line no-restricted-syntax -- case-insensitive search
+		// oxlint-disable-next-line eslint/no-restricted-properties -- case-insensitive search
 		row.assetTag.toLowerCase().includes(lowered)
 	);
 }

@@ -24,10 +24,10 @@ export function createSidecar(
 	spawner: typeof spawn = spawn,
 	timeoutMs: number = SIDECAR_TIMEOUT_MS
 ) {
-	async function run<T>(
+	async function run<Value>(
 		op: "spans" | "dates",
 		items: unknown[]
-	): Promise<Result<T, ModelError>> {
+	): Promise<Result<Value, ModelError>> {
 		const [program, ...args] = command;
 		if (!program) return err({ kind: "sidecar-empty-command" });
 		const spawned = await ResultAsync.fromPromise(
@@ -69,7 +69,7 @@ export function createSidecar(
 		const output = spawned.value;
 		return typeof output === "string"
 			? parseJson(output)
-					.map((parsed) => parsed as T)
+					.map((parsed) => parsed as Value)
 					.mapErr((): ModelError => ({
 						kind: "sidecar-invalid-json",
 						op,

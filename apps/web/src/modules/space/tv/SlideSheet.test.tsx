@@ -32,7 +32,7 @@ vi.mock("convex-solidjs", async () => {
 	function signalFor(name: string) {
 		const existing = signals.get(name);
 		if (existing) return existing;
-		const [read, write] = createSignal<unknown>(undefined);
+		const [read, write] = createSignal<unknown>();
 		const created: ReturnType<typeof createSignal<unknown>> = [read, write];
 		signals.set(name, created);
 		return created;

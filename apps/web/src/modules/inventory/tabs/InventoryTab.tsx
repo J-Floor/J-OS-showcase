@@ -42,7 +42,7 @@ function Sheet<Row>(props: {
 		"InventoryTab.Sheet",
 		"InventoryTab.Root"
 	);
-	// eslint-disable-next-line solid/reactivity -- intentional single call outside a tracked scope; the callback takes accessors, so no reactive read happens here
+	// tsgolint-disable-next-line solid-reactivity -- intentional single call outside a tracked scope; the callback takes accessors, so no reactive read happens here
 	return props.children(args);
 }
 
@@ -68,7 +68,7 @@ function Root<Row extends Record<string, unknown> & EntityRow>(props: {
 	children?: JSX.Element;
 }): JSX.Element {
 	const [displayed, setDisplayed] = createSignal<Row[]>([]);
-	// eslint-disable-next-line solid/reactivity -- the descriptor is fixed for this tab
+	// tsgolint-disable-next-line solid-reactivity -- the descriptor is fixed for this tab
 	const prefetchRow = useRowPrefetch(props.descriptor);
 
 	// Nav walks the DISPLAYED rows by `_id`. `selection.requestedId()` is the

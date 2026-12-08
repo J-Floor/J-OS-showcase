@@ -85,12 +85,12 @@ export const writeDoorHealthCache = internalMutation({
 			.query("doorHealthCache")
 			.withIndex("by_key", (range) => range.eq("key", HEALTH_CACHE_KEY))
 			.unique();
-		if (row) await context.db.patch(row._id, args);
-		else
-			await context.db.insert("doorHealthCache", {
-				key: HEALTH_CACHE_KEY,
-				...args,
-			});
+		await (row
+			? context.db.patch(row._id, args)
+			: context.db.insert("doorHealthCache", {
+					key: HEALTH_CACHE_KEY,
+					...args,
+				}));
 	},
 });
 

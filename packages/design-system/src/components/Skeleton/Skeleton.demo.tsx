@@ -1,15 +1,20 @@
+import { Skeleton, SkeletonList } from "@j-os/design-system";
 import { createSignal, onCleanup } from "solid-js";
 
-import { Skeleton, SkeletonList } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Skeleton.demo.module.scss";
 
+const LOADING_TOGGLE_MS = 2000;
+
 function SkeletonDemo() {
 	const [loading, setLoading] = createSignal(true);
-	const timer = setInterval(() => setLoading((v) => !v), 2000);
-	onCleanup(() => clearInterval(timer));
+	const timer = setInterval(() => {
+		setLoading((value) => !value);
+	}, LOADING_TOGGLE_MS);
+	onCleanup(() => {
+		clearInterval(timer);
+	});
 
 	return (
 		<div class={styles.stack}>
@@ -35,8 +40,8 @@ function SkeletonDemo() {
 	);
 }
 
-export default {
+export const skeletonDemo = defineDemo({
 	title: "Skeleton",
 	render: () => <SkeletonDemo />,
 	controls: {},
-} satisfies Demo;
+});

@@ -1,8 +1,7 @@
+import { Button, Sheet, SheetNav } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import { Button, Sheet, SheetNav } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const ITEMS = [
 	"Ada Lovelace",
@@ -29,10 +28,10 @@ function SheetNavDemo() {
 					<Sheet.HeaderActions>
 						<SheetNav
 							onPrev={() => {
-								setIndex((i) => i - 1);
+								setIndex((step) => step - 1);
 							}}
 							onNext={() => {
-								setIndex((i) => i + 1);
+								setIndex((step) => step + 1);
 							}}
 							hasPrev={index() > 0}
 							hasNext={index() < ITEMS.length - 1}
@@ -51,8 +50,8 @@ function SheetNavDemo() {
 	);
 }
 
-export default {
+export const sheetNavDemo = defineDemo({
 	title: "SheetNav",
 	render: () => <SheetNavDemo />,
 	controls: {},
-} satisfies Demo;
+});

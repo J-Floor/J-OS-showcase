@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- the extractor is a CLI job; it prints its summary or the failure message, never chat text */
+/* oxlint-disable eslint/no-console -- the extractor is a CLI job; it prints its summary or the failure message, never chat text */
 import { extractJob } from "./job.ts";
 
 const outcome = await extractJob(process.env);

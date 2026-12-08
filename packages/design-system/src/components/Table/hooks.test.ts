@@ -32,7 +32,7 @@ test("groupBy hides the grouped column and keeps a flat row model", () => {
 		// flat (one row per datum, none grouped) and the grouped column is hidden
 		// via columnVisibility (its value becomes each group's header).
 		const rows = table.getRowModel().rows;
-		expect(rows.length).toBe(3);
+		expect(rows).toHaveLength(3);
 		expect(rows.some((row) => row.getIsGrouped())).toBe(false);
 
 		// Grouped column is hidden; leaf rows still carry its value so Table.Root

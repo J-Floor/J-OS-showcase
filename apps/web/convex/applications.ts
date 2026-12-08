@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- cohesive module kept whole: splitting it would only move code, not clarify it */
 import { invariant } from "@j-os/result";
 import { type Infer, v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";

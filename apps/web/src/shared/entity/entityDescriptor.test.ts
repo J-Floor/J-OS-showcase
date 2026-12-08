@@ -21,9 +21,8 @@ type ItemRow = {
 	assetTag: string;
 };
 
-function noRows(): undefined {
-	return;
-}
+// oxlint-disable-next-line eslint/no-empty-function -- the declared type is undefined; `return undefined` trips no-useless-undefined
+function noRows(): undefined {}
 
 const eventDescriptor: EntityDescriptor<EventRow> = {
 	key: "event",

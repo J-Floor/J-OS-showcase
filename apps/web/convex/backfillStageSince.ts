@@ -1,3 +1,4 @@
+import { asyncMap } from "convex-helpers";
 // One-off: every person's `stageSince` is the moment the cutover ran.
 //
 // `lifecycleMigration` wrote `stageSince: person.stageSince ?? now`, and the
@@ -19,7 +20,6 @@
 // Idempotent: a person is only touched while their `stageSince` is still the
 // cutover stamp.
 import { v } from "convex/values";
-import { asyncMap } from "convex-helpers";
 
 import type { Doc } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";

@@ -1,5 +1,5 @@
-import { defineConfig } from "vitest/config";
 import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	test: {

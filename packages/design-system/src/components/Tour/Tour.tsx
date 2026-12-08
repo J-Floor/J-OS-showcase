@@ -78,7 +78,7 @@ function ActionButton(props: {
 }
 
 export function Tour(props: TourProps): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- an accessor, read inside the helper's effect
+	// tsgolint-disable-next-line solid-reactivity -- an accessor, read inside the helper's effect
 	returnFocusOnEnd(() => props.tour().open);
 	return (
 		<ArkTour.Root tour={props.tour}>

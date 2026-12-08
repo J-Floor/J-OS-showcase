@@ -28,12 +28,12 @@ export type CardFooterProps = HTMLArkProps<"div">;
 
 /** One Card part: `Element` with the caller's props, its own class merged
  *  with theirs, and `data-scope="card"` + `data-part` to find it by. */
-function part<P extends { class?: string }>(
-	Element: (props: P) => JSX.Element,
+function part<Props extends { class?: string }>(
+	Element: (props: Props) => JSX.Element,
 	name: string,
 	className: string | undefined
 ) {
-	return function CardPart(props: P): JSX.Element {
+	return function CardPart(props: Props): JSX.Element {
 		return (
 			<Element
 				{...props}

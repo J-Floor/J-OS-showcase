@@ -45,7 +45,7 @@ afterEach(() => {
  * gives a transaction a time before the last commit, so seeding at T0 would
  * push the function under test to T0 + 1 ms.
  */
-async function seeded<T>(work: () => Promise<T>): Promise<T> {
+async function seeded<Value>(work: () => Promise<Value>): Promise<Value> {
 	const now = Date.now();
 	vi.setSystemTime(T0 - 3_600_000);
 	try {

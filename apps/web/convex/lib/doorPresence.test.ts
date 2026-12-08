@@ -1,4 +1,4 @@
-/* eslint-disable sonarjs/no-hardcoded-ip -- addresses here are parser fixtures, nothing connects to them */
+/* tsgolint-disable no-hardcoded-ip -- addresses here are parser fixtures, nothing connects to them */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -140,13 +140,14 @@ describe("isIpInCidrs", () => {
 	});
 });
 
+function b64url(bytes: Uint8Array): string {
+	return btoa(String.fromCharCode(...bytes))
+		.replaceAll("+", "-")
+		.replaceAll("/", "_")
+		.replaceAll("=", "");
+}
+
 async function signedToken(payload: string): Promise<string> {
-	function b64url(bytes: Uint8Array): string {
-		return btoa(String.fromCharCode(...bytes))
-			.replaceAll("+", "-")
-			.replaceAll("/", "_")
-			.replaceAll("=", "");
-	}
 	const encoded = new TextEncoder().encode(payload);
 	const key = await crypto.subtle.importKey(
 		"raw",

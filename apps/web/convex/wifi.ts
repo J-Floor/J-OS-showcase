@@ -61,10 +61,8 @@ export const update = can("manage")
 				refuse({ type: "WifiPasswordRequired" });
 
 			const existing = await context.db.query("wifiConfig").first();
-			if (existing) {
-				await context.db.patch(existing._id, { ssid, password });
-			} else {
-				await context.db.insert("wifiConfig", { ssid, password });
-			}
+			await (existing
+				? context.db.patch(existing._id, { ssid, password })
+				: context.db.insert("wifiConfig", { ssid, password }));
 		},
 	});

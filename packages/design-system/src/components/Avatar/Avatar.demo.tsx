@@ -1,10 +1,12 @@
 import { Avatar } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo, emptyAsUndefined } from "../../../demo/types.ts";
 
-export default {
+export const avatarDemo = defineDemo({
 	title: "Avatar",
-	render: (p) => <Avatar name={p.name} src={p.src || undefined} />,
+	render: (props) => (
+		<Avatar name={props.name} src={emptyAsUndefined(props.src)} />
+	),
 	controls: {
 		name: { type: "text", default: "Ada Lovelace" },
 		src: { type: "text", default: "" },
@@ -17,4 +19,4 @@ export default {
 			src: "https://i.pravatar.cc/80",
 		},
 	},
-} satisfies Demo;
+});

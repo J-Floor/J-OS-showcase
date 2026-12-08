@@ -1,8 +1,7 @@
+import { DatePicker } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import { DatePicker } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 function DatePickerDemo(props: {
 	label: string;
@@ -32,18 +31,18 @@ function DatePickerDemo(props: {
 	);
 }
 
-export default {
+export const datePickerDemo = defineDemo({
 	title: "DatePicker",
-	render: (p) => (
+	render: (props) => (
 		<DatePickerDemo
-			label={p.label}
-			locale={p.locale}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
-			readOnly={p.readOnly}
+			label={props.label}
+			locale={props.locale}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			invalid={props.invalid}
+			required={props.required}
+			disabled={props.disabled}
+			readOnly={props.readOnly}
 		/>
 	),
 	controls: {
@@ -65,4 +64,4 @@ export default {
 		Disabled: { disabled: true },
 		"US format": { locale: "en-US" },
 	},
-} satisfies Demo;
+});

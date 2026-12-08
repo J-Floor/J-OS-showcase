@@ -71,7 +71,7 @@ function ApplicationBatchActions(props: {
 	actions: () => ActionDescriptor<Applicant>[];
 }): JSX.Element {
 	return (
-		<For each={props.actions().filter(isBatchable)}>
+		<For each={props.actions().filter((action) => isBatchable(action))}>
 			{(action) => (
 				<BatchActionButton<PersonRow>
 					action={action}

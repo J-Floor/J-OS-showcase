@@ -1,19 +1,18 @@
+import { Accordion } from "@j-os/design-system";
 import { Show } from "solid-js";
 
-import { Accordion } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 // Mirrors EmboUI's Accordion fixture: a few framework entries with subtitles,
 // plus a disabled item to exercise MakeDisablable's reason tooltip.
-export default {
+export const accordionDemo = defineDemo({
 	title: "Accordion",
-	render: (p) => (
-		<Accordion.Root multiple={p.multiple as boolean}>
+	render: (props) => (
+		<Accordion.Root multiple={props.multiple}>
 			<Accordion.Item value="solid">
 				<Accordion.ItemTitle>
 					Solid
-					<Show when={p.showSubtitles}>
+					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
 							Ryan Carniato
 						</Accordion.ItemSubtitle>
@@ -27,7 +26,7 @@ export default {
 			<Accordion.Item value="react">
 				<Accordion.ItemTitle>
 					React
-					<Show when={p.showSubtitles}>
+					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
 							Meta (Facebook)
 						</Accordion.ItemSubtitle>
@@ -45,7 +44,7 @@ export default {
 			>
 				<Accordion.ItemTitle>
 					Svelte (disabled)
-					<Show when={p.showSubtitles}>
+					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
 							Rich Harris
 						</Accordion.ItemSubtitle>
@@ -65,4 +64,4 @@ export default {
 		"Allow multiple open": { multiple: true },
 		"No subtitles": { showSubtitles: false },
 	},
-} satisfies Demo;
+});

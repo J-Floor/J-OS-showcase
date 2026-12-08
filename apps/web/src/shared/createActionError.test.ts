@@ -9,9 +9,9 @@ import { createActionError, isLateAnswer } from "./createActionError.ts";
 
 const REFUSAL = { code: "Forbidden", message: "You can't do that." };
 
-function deferred<T>() {
-	let resolve!: (value: T) => void;
-	const promise = new Promise<T>((resolvePromise) => {
+function deferred<Value>() {
+	let resolve!: (value: Value) => void;
+	const promise = new Promise<Value>((resolvePromise) => {
 		resolve = resolvePromise;
 	});
 	return { promise, resolve };

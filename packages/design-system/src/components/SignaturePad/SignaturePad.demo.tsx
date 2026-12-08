@@ -1,7 +1,8 @@
 import { SignaturePad } from "@j-os/design-system";
-import type { Demo } from "../../../demo/types.ts";
 
-export default {
+import { defineDemo } from "../../../demo/types.ts";
+
+export const signaturePadDemo = defineDemo({
 	title: "SignaturePad",
 	render: () => (
 		<SignaturePad
@@ -13,4 +14,4 @@ export default {
 	),
 	controls: {},
 	presets: {},
-} satisfies Demo;
+});

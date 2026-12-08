@@ -1,6 +1,6 @@
+import { getOneFrom } from "convex-helpers/server/relationships";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
-import { getOneFrom } from "convex-helpers/server/relationships";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -82,8 +82,9 @@ async function patchDay(
 	};
 	const patch = change(base);
 	if (Object.keys(patch).length === 0) return;
-	if (row) await context.db.patch(row._id, patch);
-	else await context.db.insert("occupancyDays", { ...base, ...patch });
+	await (row
+		? context.db.patch(row._id, patch)
+		: context.db.insert("occupancyDays", { ...base, ...patch }));
 }
 
 /**
@@ -270,7 +271,7 @@ async function readAndApply(
 	if (!provider.readCount) return;
 	const result = await provider.readCount();
 	if (result.isErr()) {
-		// eslint-disable-next-line no-console -- the operator reads a failed counter read in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a failed counter read in the Convex logs
 		console.warn(`[occupancy-poll] ${occupancyErrorDetail(result.error)}`);
 		return;
 	}

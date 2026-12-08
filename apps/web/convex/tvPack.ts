@@ -33,7 +33,7 @@ type PackSource = NonNullable<
 >;
 
 function logSkip(version: number, reason: string): void {
-	// eslint-disable-next-line no-console -- the operator reads a skipped build in the Convex logs
+	// oxlint-disable-next-line eslint/no-console -- the operator reads a skipped build in the Convex logs
 	console.error(
 		`tvPack: version ${String(version)} ${reason}, build skipped`
 	);
@@ -122,7 +122,7 @@ export const buildPack = internalAction({
 			else if (await isLive().catch(() => false)) return;
 		}
 		if (attempt >= MAX_ATTEMPTS) {
-			// eslint-disable-next-line no-console -- the operator reads a given-up build in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- the operator reads a given-up build in the Convex logs
 			console.error(
 				`tvPack: build of version ${String(args.version)} failed ${String(attempt)} times, giving up: ${String(built.error)}`
 			);
@@ -186,7 +186,7 @@ export const importPack = can("manage")
 				// A refusal from the mutation (a role check) reaches the client as it is.
 				if (outcome.error instanceof ConvexError)
 					rethrow(outcome.error);
-				// eslint-disable-next-line no-console -- the operator reads why an import failed in the Convex logs
+				// oxlint-disable-next-line eslint/no-console -- the operator reads why an import failed in the Convex logs
 				console.error(
 					`tvPack: import failed: ${String(outcome.error)}`
 				);

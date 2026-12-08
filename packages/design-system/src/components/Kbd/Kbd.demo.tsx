@@ -1,10 +1,10 @@
 import { Kbd } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Kbd.demo.module.scss";
 
-export default {
+export const kbdDemo = defineDemo({
 	title: "Kbd",
 	render: () => (
 		<span class={styles.row}>
@@ -18,4 +18,4 @@ export default {
 	),
 	controls: {},
 	presets: {},
-} satisfies Demo;
+});

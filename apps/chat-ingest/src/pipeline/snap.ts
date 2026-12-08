@@ -11,7 +11,7 @@ function tokens(value: string): Token[] {
 }
 
 function norm(word: string): string {
-	// eslint-disable-next-line no-restricted-syntax -- token comparison, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- token comparison, not UI text
 	return word.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
 }
 

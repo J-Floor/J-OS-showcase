@@ -56,7 +56,7 @@ async function readPiped(): Promise<string> {
 }
 
 function runConvex(args: string[], value: string): ReturnType<Runner> {
-	// eslint-disable-next-line sonarjs/no-os-command-from-path -- bunx runs the project's own convex CLI
+	// tsgolint-disable-next-line no-os-command-from-path -- bunx runs the project's own convex CLI
 	const child = spawnSync("bunx", args, { input: value, encoding: "utf8" });
 	if (child.error) return { ok: false, message: child.error.message };
 	if (child.status === 0) return { ok: true };

@@ -184,6 +184,13 @@ test("Delete is offered on an approved congrats, not on an approved event or a p
 	});
 });
 
+// A loading button is rendered afresh, so look the buttons up each time.
+function busy(): (string | null)[] {
+	return screen
+		.getAllByRole("button", { name: "Reject" })
+		.map((button) => button.getAttribute("aria-busy"));
+}
+
 test("each row keeps its own busy state while its reject runs", async () => {
 	const settles: ((isRejected: boolean) => void)[] = [];
 	didReject.mockImplementation(
@@ -197,12 +204,6 @@ test("each row keeps its own busy state while its reject runs", async () => {
 		opinion("o2", "More coffee", 0.6),
 	]);
 	await screen.findByText("Fewer meetings");
-	// A loading button is rendered afresh, so look the buttons up each time.
-	function busy(): (string | null)[] {
-		return screen
-			.getAllByRole("button", { name: "Reject" })
-			.map((button) => button.getAttribute("aria-busy"));
-	}
 	const [first, second] = screen.getAllByRole("button", { name: "Reject" });
 	fireEvent.click(first);
 	fireEvent.click(second);

@@ -1,6 +1,7 @@
 import { Button, Tour, useTour, type TourStep } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
+
 import styles from "./Tour.demo.module.scss";
 
 // A start button plus two tooltip targets, so the tour walks dialog -> tooltip
@@ -49,7 +50,13 @@ function TourDemo() {
 	const tour = useTour({ steps });
 	return (
 		<div class={styles.row}>
-			<Button onClick={() => tour().start()}>Start tour</Button>
+			<Button
+				onClick={() => {
+					tour().start();
+				}}
+			>
+				Start tour
+			</Button>
 			<Button id="tour-demo-save" variant="secondary">
 				Save
 			</Button>
@@ -61,8 +68,8 @@ function TourDemo() {
 	);
 }
 
-export default {
+export const tourDemo = defineDemo({
 	title: "Tour",
 	render: () => <TourDemo />,
 	controls: {},
-} satisfies Demo;
+});

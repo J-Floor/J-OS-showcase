@@ -14,20 +14,20 @@ import { reportSave, type SaveWrite } from "./reportSave.ts";
 
 /** A form field whose value is the local source of truth while editing, kept in
  * sync with an async remote (e.g. a Convex document). */
-export type SyncedField<T> = {
+export type SyncedField<Value> = {
 	/** Bind to the input's `value`. */
-	value: Accessor<T>;
+	value: Accessor<Value>;
 	/** Call from the input handler: updates locally now, schedules the write. */
-	set: (value: T) => void;
+	set: (value: Value) => void;
 	/** Force any pending write immediately (e.g. from `onBlur`). */
 	flush: () => void;
 };
 
 const DEFAULT_DEBOUNCE_MS = 400;
 
-type SyncedFieldOptions<T> = {
+type SyncedFieldOptions<Value> = {
 	/** The authoritative value from the backend (e.g. a query accessor). */
-	remote: Accessor<T>;
+	remote: Accessor<Value>;
 	/** Identity of the record being edited. When it changes the draft hard-resets
 	 * to `remote` and any pending write for the previous record is dropped.
 	 * Include open-state here if the field lives in a reusable form that should
@@ -35,7 +35,7 @@ type SyncedFieldOptions<T> = {
 	key: Accessor<unknown>;
 	/** Persists a committed value: the mutation's Result, which the sheet's
 	 *  save status reports, or nothing when there is no row yet. */
-	write: (value: T) => ReturnType<SaveWrite>;
+	write: (value: Value) => ReturnType<SaveWrite>;
 	/** The sheet's open state. Closing sends a waiting write at once (as a
 	 *  blur does), and a write failing once closed toasts. */
 	open?: Accessor<boolean>;
@@ -48,7 +48,7 @@ type SyncedFieldOptions<T> = {
 	/** Value equality, used to decide whether the local draft has diverged from
 	 * the server. Defaults to `Object.is`; pass {@link shallowArrayEquals} (or
 	 * similar) for array/object values. */
-	equals?: (a: T, b: T) => boolean;
+	equals?: (left: Value, right: Value) => boolean;
 };
 
 /**
@@ -66,11 +66,12 @@ type SyncedFieldOptions<T> = {
  * wins resolution per field, which is the intended behaviour for a shared board
  * (no locks, no CRDT).
  */
-export function createSyncedField<T>(
-	options: SyncedFieldOptions<T>
-): SyncedField<T> {
+export function createSyncedField<Value>(
+	options: SyncedFieldOptions<Value>
+): SyncedField<Value> {
 	const isEqual =
-		options.equals ?? ((left: T, right: T) => Object.is(left, right));
+		options.equals ??
+		((left: Value, right: Value) => Object.is(left, right));
 	const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
 	const tracked = (options.tracker ?? useSaveTracker())?.track(
 		createUniqueId()
@@ -79,12 +80,12 @@ export function createSyncedField<T>(
 		return options.open?.() ?? true;
 	}
 
-	const [local, setLocal] = createSignal<T>(untrack(options.remote));
+	const [local, setLocal] = createSignal<Value>(untrack(options.remote));
 	// Last server value we reconciled against (see the doc comment).
-	let synced: T = untrack(options.remote);
+	let synced: Value = untrack(options.remote);
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let pending: { value: T } | undefined;
+	let pending: { value: Value } | undefined;
 
 	function clearTimer(): void {
 		if (timer === undefined) {
@@ -105,7 +106,7 @@ export function createSyncedField<T>(
 		reportSave(tracked, () => options.write(value), isShown);
 	}
 
-	function set(value: T): void {
+	function set(value: Value): void {
 		setLocal(() => value);
 		pending = { value };
 		tracked?.pending();
@@ -169,9 +170,9 @@ export function createSyncedField<T>(
 
 /** Shallow element-wise array equality, for `createSyncedField`'s `equals` on
  * array-valued fields (e.g. a list of assignee ids). */
-export function shallowArrayEquals<T>(
-	left: readonly T[],
-	right: readonly T[]
+export function shallowArrayEquals<Value>(
+	left: readonly Value[],
+	right: readonly Value[]
 ): boolean {
 	return (
 		left.length === right.length &&

@@ -59,9 +59,9 @@ function release(key: string): void {
 	entry.unsubscribe();
 }
 
-export function retain<Q extends FunctionReference<"query">>(
-	query: Q,
-	args: FunctionArgs<Q>,
+export function retain<Query extends FunctionReference<"query">>(
+	query: Query,
+	args: FunctionArgs<Query>,
 	ttlMs: number
 ): void {
 	if (!untrack(active) || !client || client.disabled) return;
@@ -100,9 +100,9 @@ export function retain<Q extends FunctionReference<"query">>(
 }
 
 /** A hint that `query(args)` is about to be read. Failures are ignored. */
-export function prefetch<Q extends FunctionReference<"query">>(
-	query: Q,
-	args: FunctionArgs<Q>
+export function prefetch<Query extends FunctionReference<"query">>(
+	query: Query,
+	args: FunctionArgs<Query>
 ): void {
 	retain(query, args, PREFETCH_TTL);
 }
@@ -118,14 +118,14 @@ export function keptCount(): number {
 /** A sheet's per-row query: the function and how one row's id becomes its
  *  args. The sheet reads it and a descriptor prefetches it through the same
  *  spec, so both land on the same keeper key. */
-export type QuerySpec<Q extends FunctionReference<"query">, Key> = {
-	query: Q;
-	args: (key: Key) => FunctionArgs<Q>;
+export type QuerySpec<Query extends FunctionReference<"query">, Key> = {
+	query: Query;
+	args: (key: Key) => FunctionArgs<Query>;
 };
 
 /** {@link prefetch} for one row of a {@link QuerySpec}. */
-export function prefetchSpec<Q extends FunctionReference<"query">, Key>(
-	spec: QuerySpec<Q, Key>,
+export function prefetchSpec<Query extends FunctionReference<"query">, Key>(
+	spec: QuerySpec<Query, Key>,
 	key: Key
 ): void {
 	prefetch(spec.query, spec.args(key));

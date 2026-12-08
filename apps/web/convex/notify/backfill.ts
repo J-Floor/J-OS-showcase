@@ -121,7 +121,7 @@ export const scheduleExisting = internalMutation({
 			);
 
 		const isFinished = page.isDone && phase === "guests";
-		// eslint-disable-next-line no-console -- per-page progress of a one-off migration, read from the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- per-page progress of a one-off migration, read from the Convex logs
 		console.log(
 			`[notify:backfill] ${phase} page: ${String(events)} event(s), ${String(guests)} guest(s) scheduled${isFinished ? "; done" : ""}`
 		);

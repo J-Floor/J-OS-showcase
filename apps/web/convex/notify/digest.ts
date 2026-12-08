@@ -51,7 +51,7 @@ export const audience = internalQuery({
 		const board = people.filter((person) => isBoardLevel(person.tier));
 		const rest = people
 			.filter((person) => !isBoardLevel(person.tier))
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => (a.digestCursor ?? 0) - (b.digestCursor ?? 0));
 		return [...board, ...rest].map((person) => person._id);
 	},
@@ -205,17 +205,17 @@ export const send = internalAction({
 			}
 			held += 1;
 			failures += 1;
-			// eslint-disable-next-line no-console -- one failed person never stops the run; class only, no address or content
+			// oxlint-disable-next-line eslint/no-console -- one failed person never stops the run; class only, no address or content
 			console.error(`[digest] one person failed: ${outcome.error}`);
 			if (failures >= MAX_CONSECUTIVE_FAILURES) {
-				// eslint-disable-next-line no-console -- counts only
+				// oxlint-disable-next-line eslint/no-console -- counts only
 				console.error(
 					`[digest] stopped after ${String(failures)} failures in a row`
 				);
 				break;
 			}
 		}
-		// eslint-disable-next-line no-console -- one summary line per run, counts only
+		// oxlint-disable-next-line eslint/no-console -- one summary line per run, counts only
 		console.log(`[digest] sent ${String(sent)}, held ${String(held)}`);
 		return null;
 	},

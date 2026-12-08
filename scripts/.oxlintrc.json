@@ -1,0 +1,42 @@
+{
+	"$schema": "../node_modules/oxlint/configuration_schema.json",
+	"extends": ["../packages/config-oxlint/base.json"],
+	"rules": {
+		"eslint/no-console": "off",
+		"eslint/no-restricted-properties": [
+			"error",
+			{
+				"object": "document",
+				"property": "startViewTransition",
+				"message": "Use viewTransition (or morph) from @j-os/design-system instead of calling the View Transitions API directly."
+			},
+			{
+				"property": "_unsafeUnwrap",
+				"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+			},
+			{
+				"property": "_unsafeUnwrapErr",
+				"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+			},
+			{
+				"object": "Promise",
+				"property": "reject",
+				"message": "Don't reject. Wrap a throwing call with Result.fromThrowable or ResultAsync.fromPromise, return err(...) for an expected failure, or call invariant(...) from @j-os/result for a bug."
+			}
+		],
+		"react/forbid-component-props": "off"
+	},
+	"overrides": [
+		{
+			"files": [
+				"**/*.test.*",
+				"**/test-stubs/**",
+				"**/src/test/**",
+				"**/test-helpers.ts"
+			],
+			"rules": {
+				"eslint/no-restricted-properties": "off"
+			}
+		}
+	]
+}

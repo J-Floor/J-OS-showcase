@@ -613,24 +613,29 @@ describe("onHighlight", () => {
 	});
 });
 
+type CompactSnapshot = { kinds: string; iconName: string; ghosts: number };
+
+function takeCompact(): CompactSnapshot {
+	return {
+		kinds: document.documentElement.dataset.vt ?? "",
+		iconName:
+			document
+				.getElementById("compact")
+				?.style.getPropertyValue("view-transition-name") ?? "",
+		ghosts: document.querySelectorAll("[data-morph-ghost]").length,
+	};
+}
+
 /** Opens and closes the palette out of the compact search icon (a bare
  *  button: no container), clicked or as the ⌘K fallback. */
 async function openFromCompactIcon(isClicked: boolean) {
-	type Snapshot = { kinds: string; iconName: string; ghosts: number };
-	const seen = { old: [] as Snapshot[], new: [] as Snapshot[] };
-	function take(): Snapshot {
-		return {
-			kinds: document.documentElement.dataset.vt ?? "",
-			iconName:
-				document
-					.getElementById("compact")
-					?.style.getPropertyValue("view-transition-name") ?? "",
-			ghosts: document.querySelectorAll("[data-morph-ghost]").length,
-		};
-	}
+	const seen = {
+		old: [] as CompactSnapshot[],
+		new: [] as CompactSnapshot[],
+	};
 	fakeViewTransitions({
-		onStart: () => seen.old.push(take()),
-		onSnapshot: () => seen.new.push(take()),
+		onStart: () => seen.old.push(takeCompact()),
+		onSnapshot: () => seen.new.push(takeCompact()),
 	});
 	mockLayoutBoxes();
 	const uninstall = trackActivation();
@@ -666,6 +671,24 @@ async function openFromCompactIcon(isClicked: boolean) {
 	setOpen(false);
 	await transitionSettled();
 	return seen;
+}
+
+type PaletteSnapshot = { names: string[]; kinds: string; ghosts: number };
+
+function takePalette(): PaletteSnapshot {
+	return {
+		names: [...document.querySelectorAll<HTMLElement>("*")]
+			.map((element) => {
+				const name = element.style.getPropertyValue(
+					"view-transition-name"
+				);
+				const who = element.id === "field" ? "field" : "palette";
+				return name ? `${who}:${name}` : "";
+			})
+			.filter(Boolean),
+		kinds: document.documentElement.dataset.vt ?? "",
+		ghosts: document.querySelectorAll("[data-morph-ghost]").length,
+	};
 }
 
 describe("CommandPalette morph look", () => {
@@ -712,27 +735,13 @@ describe("CommandPalette morph look", () => {
 	// Pins the user-approved palette morph: the surface morph of the box look
 	// (ghost, jf-morph-source, value flights, surface kinds) never touches it.
 	it("opens out of its field and closes back into it, unchanged by the surface morph", async () => {
-		type Snapshot = { names: string[]; kinds: string; ghosts: number };
-		const seen = { old: [] as Snapshot[], new: [] as Snapshot[] };
-		function take(): Snapshot {
-			return {
-				names: [...document.querySelectorAll<HTMLElement>("*")]
-					.map((element) => {
-						const name = element.style.getPropertyValue(
-							"view-transition-name"
-						);
-						const who =
-							element.id === "field" ? "field" : "palette";
-						return name ? `${who}:${name}` : "";
-					})
-					.filter(Boolean),
-				kinds: document.documentElement.dataset.vt ?? "",
-				ghosts: document.querySelectorAll("[data-morph-ghost]").length,
-			};
-		}
+		const seen = {
+			old: [] as PaletteSnapshot[],
+			new: [] as PaletteSnapshot[],
+		};
 		fakeViewTransitions({
-			onStart: () => seen.old.push(take()),
-			onSnapshot: () => seen.new.push(take()),
+			onStart: () => seen.old.push(takePalette()),
+			onSnapshot: () => seen.new.push(takePalette()),
 		});
 		mockLayoutBoxes();
 		onTestFinished(restoreViewTransitions);

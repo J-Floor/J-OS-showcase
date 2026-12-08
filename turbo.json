@@ -1,75 +1,91 @@
 {
-  "$schema": "https://turbo.build/schema.json",
-  "agentGuidance": false,
-  "globalDependencies": ["bunfig.toml", "**/bunfig.toml"],
-  "tasks": {
-    "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**"],
-      "env": ["VITE_CONVEX_URL", "VITE_CONVEX_SITE_URL", "VITE_RECAPTCHA_SITE_KEY", "VITE_VAPID_PUBLIC_KEY", "WEBSITE_EVENTS_URL"]
-    },
-    "build:demo": { "outputs": ["demo/dist/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "lint": {
-      "outputs": [],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/config-eslint/**",
-        "$TURBO_ROOT$/packages/eslint-plugin-thin-view/**",
-        "$TURBO_ROOT$/packages/config-stylelint/**",
-        "$TURBO_ROOT$/packages/result/**"
-      ]
-    },
-    "lint:logic": {
-      "outputs": [],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/config-eslint/**",
-        "$TURBO_ROOT$/packages/eslint-plugin-thin-view/**",
-        "$TURBO_ROOT$/packages/result/**"
-      ]
-    },
-    "lint:style": {
-      "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config-stylelint/**"]
-    },
-    "lint:bundles": { "outputs": [] },
-    "lint:style:ci": {
-      "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config-stylelint/**"]
-    },
-    "typecheck": { "outputs": [] },
-    "icons:check": {
-      "outputs": [],
-      "inputs": [
-        "package.json",
-        "scripts/**",
-        "src/styles/icons.txt",
-        "src/styles/*.woff2",
-        "$TURBO_ROOT$/apps/*/src/**",
-        "$TURBO_ROOT$/apps/web/convex/**"
-      ]
-    },
-    "test": {
-      "outputs": [".vitest/blob/**"],
-      "env": ["CODE_HEALTH"],
-      "passThroughEnv": ["GITHUB_ACTIONS"]
-    },
-    "format": { "outputs": [] },
-    "email:check": {
-      "outputs": [],
-      "inputs": ["package.json", "emails/**", "convex/emails/generated/**"]
-    },
-    "agreements:check": {
-      "outputs": [],
-      "inputs": [
-        "package.json",
-        "agreements/build.ts",
-        "agreements/**",
-        "src/modules/inventory/print/letterhead.*",
-        "public/agreements/**",
-        "convex/agreements/generated/**"
-      ]
-    }
-  }
+	"$schema": "https://turbo.build/schema.json",
+	"agentGuidance": false,
+	"globalDependencies": ["bunfig.toml", "**/bunfig.toml"],
+	"tasks": {
+		"build": {
+			"dependsOn": ["^build"],
+			"outputs": ["dist/**"],
+			"env": [
+				"VITE_CONVEX_URL",
+				"VITE_CONVEX_SITE_URL",
+				"VITE_RECAPTCHA_SITE_KEY",
+				"VITE_VAPID_PUBLIC_KEY",
+				"WEBSITE_EVENTS_URL"
+			]
+		},
+		"build:demo": { "outputs": ["demo/dist/**"] },
+		"dev": { "cache": false, "persistent": true },
+		"lint": {
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/config-oxlint/**",
+				"$TURBO_ROOT$/packages/config-stylelint/**",
+				"$TURBO_ROOT$/packages/lint-typed/**",
+				"$TURBO_ROOT$/packages/result/**"
+			]
+		},
+		"lint:logic": {
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/config-oxlint/**",
+				"$TURBO_ROOT$/packages/lint-typed/**",
+				"$TURBO_ROOT$/packages/result/**"
+			]
+		},
+		"lint:style": {
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/config-stylelint/**"
+			]
+		},
+		"lint:bundles": { "outputs": [] },
+		"lint:style:ci": {
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/config-stylelint/**"
+			]
+		},
+		"typecheck": { "outputs": [] },
+		"icons:check": {
+			"outputs": [],
+			"inputs": [
+				"package.json",
+				"scripts/**",
+				"src/styles/icons.txt",
+				"src/styles/*.woff2",
+				"$TURBO_ROOT$/apps/*/src/**",
+				"$TURBO_ROOT$/apps/web/convex/**"
+			]
+		},
+		"test": {
+			"outputs": [".vitest/blob/**"],
+			"env": ["CODE_HEALTH"],
+			"passThroughEnv": ["GITHUB_ACTIONS"]
+		},
+		"format": { "outputs": [] },
+		"email:check": {
+			"outputs": [],
+			"inputs": [
+				"package.json",
+				"emails/**",
+				"convex/emails/generated/**"
+			]
+		},
+		"agreements:check": {
+			"outputs": [],
+			"inputs": [
+				"package.json",
+				"agreements/build.ts",
+				"agreements/**",
+				"src/modules/inventory/print/letterhead.*",
+				"public/agreements/**",
+				"convex/agreements/generated/**"
+			]
+		}
+	}
 }

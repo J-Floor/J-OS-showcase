@@ -1,7 +1,7 @@
 import { Button, CommandPalette } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const FIRST_NAMES = [
 	"Ada",
@@ -26,13 +26,14 @@ const LAST_NAMES = [
 
 // A list big enough to hit the per-group cap — the case the palette is built
 // for, and the one a three-name fixture never shows.
-const RECORDS = FIRST_NAMES.flatMap((first, f) =>
-	LAST_NAMES.map((last, l) => ({
-		value: `r:${String(f)}-${String(l)}`,
+const RECORDS = FIRST_NAMES.flatMap((first, firstIndex) =>
+	LAST_NAMES.map((last, lastIndex) => ({
+		value: `r:${String(firstIndex)}-${String(lastIndex)}`,
 		label: `${first} ${last}`,
 		group: "Records",
 		icon: "description",
-		detail: l % 2 === 0 ? "Draft" : "Final",
+		detail: lastIndex % 2 === 0 ? "Draft" : "Final",
+		// oxlint-disable-next-line eslint/no-restricted-properties -- the email's local part is data, not UI text
 		keywords: [`${first.toLowerCase()}@example.com`],
 		searchOnly: true,
 		onSelect: () => {},
@@ -87,9 +88,9 @@ const TASKS = [
 	},
 ];
 
-export default {
+export const commandPaletteDemo = defineDemo({
 	title: "CommandPalette",
-	render: (p) => {
+	render: (props) => {
 		const [open, setOpen] = createSignal(true);
 		return (
 			<>
@@ -105,8 +106,10 @@ export default {
 					onOpenChange={setOpen}
 					items={[...PAGES, ...RECORDS, ...TASKS]}
 					placeholder="Search pages, records, tasks…"
-					maxPerGroup={p.maxPerGroup}
-					recentsKey={p.recents ? "demo:palette:recents" : undefined}
+					maxPerGroup={props.maxPerGroup}
+					recentsKey={
+						props.recents ? "demo:palette:recents" : undefined
+					}
 				/>
 			</>
 		);
@@ -123,4 +126,4 @@ export default {
 		// the heading owns up to how many were left out.
 		"Tight cap": { maxPerGroup: 3 },
 	},
-} satisfies Demo;
+});

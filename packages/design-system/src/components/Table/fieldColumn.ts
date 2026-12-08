@@ -3,7 +3,7 @@ import type { DistributiveOmit } from "../../utils/types.ts";
 
 import type { JfColumnDefinition } from "./types.ts";
 
-type WithoutIdentity<T> = DistributiveOmit<T, "id" | "header">;
+type WithoutIdentity<Source> = DistributiveOmit<Source, "id" | "header">;
 
 /**
  * The column showing `field`: its id is the field's key and its header the

@@ -11,10 +11,10 @@ export type SheetNavState = {
 
 /** Hook that computes prev/next navigation over an ordered list of items,
  * identified by `_id`. Disable arrows at the ends (no wrap). */
-export function createSheetNav<T extends EntityRow>(options: {
-	items: () => readonly T[];
+export function createSheetNav<Value extends EntityRow>(options: {
+	items: () => readonly Value[];
 	currentId: () => string | undefined;
-	onSelect: (item: T) => void;
+	onSelect: (item: Value) => void;
 }): SheetNavState {
 	function index(): number {
 		return options

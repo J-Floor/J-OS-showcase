@@ -87,7 +87,7 @@ export async function runAction<Target>(
 	// An action reports a refusal in its outcome. A rejection (a denied
 	// clipboard write, say) still reaches the caller, after the key is freed.
 	if (settled.isErr())
-		// eslint-disable-next-line no-restricted-syntax -- runAction's callers are promised the action's own rejection, after the key is freed
+		// oxlint-disable-next-line eslint/no-restricted-properties -- runAction's callers are promised the action's own rejection, after the key is freed
 		return Promise.reject(
 			settled.error instanceof Error
 				? settled.error

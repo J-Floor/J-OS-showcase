@@ -1548,29 +1548,31 @@ test("the rows leave room at their end for a floating toolbar", () => {
 	);
 });
 
+type Member = { id: string; name: string; team: string };
+
+function teamColumns(
+	label: string,
+	teams: readonly string[]
+): JfColumnDefinition<Member>[] {
+	return [
+		{ accessorKey: "name", header: label, dataType: "string" },
+		{
+			accessorKey: "team",
+			header: "Team",
+			dataType: "enum",
+			enumOptions: teams.map((team) => ({
+				label: team,
+				value: team,
+			})),
+		},
+	];
+}
+
 describe("columns that change after mount", () => {
-	type Member = { id: string; name: string; team: string };
 	const members: Member[] = [
 		{ id: "m1", name: "Ann", team: "red" },
 		{ id: "m2", name: "Bob", team: "blue" },
 	];
-	function teamColumns(
-		label: string,
-		teams: readonly string[]
-	): JfColumnDefinition<Member>[] {
-		return [
-			{ accessorKey: "name", header: label, dataType: "string" },
-			{
-				accessorKey: "team",
-				header: "Team",
-				dataType: "enum",
-				enumOptions: teams.map((team) => ({
-					label: team,
-					value: team,
-				})),
-			},
-		];
-	}
 
 	test("the header and an enum filter's options built from data follow new columns, and the rows and cells stay the same nodes", async () => {
 		const [current, setCurrent] = createSignal(

@@ -258,9 +258,9 @@ export const apply = internalMutation({
 			const fields = withoutSystemFields(naming.doc);
 			const { value, changed } = replacePersonId(fields, dropId, keepId);
 			if (!changed) continue;
-			if (await isKeptAlreadyHolding(context, naming, keepId))
-				await context.db.delete(_id);
-			else await context.db.replace(_id, value);
+			await ((await isKeptAlreadyHolding(context, naming, keepId))
+				? context.db.delete(_id)
+				: context.db.replace(_id, value));
 			moved += 1;
 		}
 		// Signature rows moved without going through insertSignature.

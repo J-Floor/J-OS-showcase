@@ -1,17 +1,17 @@
 import { Button, Popover } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const popoverDemo = defineDemo({
 	title: "Popover",
-	render: (p) => (
+	render: (props) => (
 		<Popover.Root>
 			<Popover.ClickTrigger>
-				<Button variant="secondary">{p.label}</Button>
+				<Button variant="secondary">{props.label}</Button>
 			</Popover.ClickTrigger>
 			<Popover.Content>
-				<Popover.Title>{p.title}</Popover.Title>
-				<Popover.Description>{p.description}</Popover.Description>
+				<Popover.Title>{props.title}</Popover.Title>
+				<Popover.Description>{props.description}</Popover.Description>
 			</Popover.Content>
 		</Popover.Root>
 	),
@@ -23,4 +23,4 @@ export default {
 			default: "Some descriptive content shown inside the popover.",
 		},
 	},
-} satisfies Demo;
+});

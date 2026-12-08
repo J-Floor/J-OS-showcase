@@ -1,29 +1,31 @@
+import { Button, Deferred } from "@j-os/design-system";
 import { createSignal, For, Show } from "solid-js";
 
-import { Button, Deferred } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Deferred.demo.module.scss";
 
-const ROWS = Array.from({ length: 2000 }, (_, i) => i);
+const ROW_COUNT = 2000;
+const ROWS = Array.from({ length: ROW_COUNT }, (_, index) => index);
 
 function SlowList() {
 	// Deliberately heavy: 2 000 rows built synchronously, so the "build" half
 	// of Deferred's paint-first-build-second contract is visible.
 	return (
 		<ul class={styles.list}>
-			<For each={ROWS}>{(i) => <li class={styles.item}>Row {i}</li>}</For>
+			<For each={ROWS}>
+				{(row) => <li class={styles.item}>Row {row}</li>}
+			</For>
 		</ul>
 	);
 }
 
 function DeferredDemo() {
 	const [visible, setVisible] = createSignal(true);
-	const remount = () => {
+	function remount() {
 		setVisible(false);
 		requestAnimationFrame(() => setVisible(true));
-	};
+	}
 
 	return (
 		<div class={styles.wrap}>
@@ -37,8 +39,8 @@ function DeferredDemo() {
 	);
 }
 
-export default {
+export const deferredDemo = defineDemo({
 	title: "Deferred",
 	render: () => <DeferredDemo />,
 	controls: {},
-} satisfies Demo;
+});

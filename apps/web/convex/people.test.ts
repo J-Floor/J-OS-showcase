@@ -1,5 +1,5 @@
-import { ConvexError } from "convex/values";
 import { convexTest, type TestConvex } from "convex-test";
+import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
@@ -140,7 +140,7 @@ describe("admin has board-level access", () => {
 		expect(
 			members
 				.map((person) => person.email)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual(["m@example.com", "ops@example.com"]);
 	});
@@ -235,7 +235,7 @@ describe("listMembers / listGuests", () => {
 		expect(
 			members
 				.map((person) => person.email)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual(["boss@example.com", "m@example.com"]);
 		expect(guests.map((guest) => guest.email)).toEqual(["g@example.com"]);
@@ -304,7 +304,7 @@ describe("roster former split", () => {
 		expect(
 			members
 				.map((person) => person.email)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"boss@example.com",
@@ -493,7 +493,7 @@ describe("listBoardLevel", () => {
 		expect(
 			boardLevel
 				.map((person) => person.tier)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual(["admin", "board"]);
 		expect(boardLevel.map((person) => person.tier)).not.toContain("staff");
@@ -526,7 +526,7 @@ describe("listBoardLevel", () => {
 			.query(api.people.listBoardLevel, {});
 		expect(boardLevel).toHaveLength(1);
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			Object.keys(boardLevel[0]).sort((a, b) => a.localeCompare(b))
 		).toEqual(["_id", "firstName", "lastName", "tier"]);
 	});
@@ -1368,7 +1368,7 @@ describe("the machine owns every member and guest write", () => {
 		const guests = guestRows.map((row) => row.email);
 		const members = memberRows.map((row) => row.email);
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			guests.toSorted((a, b) => a.localeCompare(b))
 		).toEqual(["exguest@example.com", "expired@example.com"]);
 		expect(members).toContain("exmember@example.com");
@@ -1994,7 +1994,7 @@ describe("a person's own row never carries board-only data", () => {
 			.query(api.people.getCurrentPerson, {});
 		expect(me).not.toBeNull();
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			Object.keys(me).sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"_creationTime",

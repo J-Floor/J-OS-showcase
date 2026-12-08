@@ -1,5 +1,5 @@
-import { createFunctionHandle } from "convex/server";
 import { convexTest } from "convex-test";
+import { createFunctionHandle } from "convex/server";
 import { describe, expect, it } from "vitest";
 
 import { withAuthComponents } from "../test-stubs/authComponents.ts";

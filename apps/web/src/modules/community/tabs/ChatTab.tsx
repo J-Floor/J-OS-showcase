@@ -42,7 +42,7 @@ export function ChatTab(props: {
 		const loaded = props.suggestions();
 		return loaded && ranked(loaded);
 	});
-	// eslint-disable-next-line solid/reactivity -- the page's stable selection, read lazily below
+	// tsgolint-disable-next-line solid-reactivity -- the page's stable selection, read lazily below
 	const { selection } = props;
 
 	return (

@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/no-magic-numbers -- intro timings and motion values are the design's own numbers, tuned by eye */
 /** Checkpoints are percentages of the automatic word sequence. */
 export const introWords = {
 	a: "a",

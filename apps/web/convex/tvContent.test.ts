@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- these tests call the legacy tvSlides mutations on purpose, to pin that they refuse once a config is saved */
+/* tsgolint-disable no-deprecated -- these tests call the legacy tvSlides mutations on purpose, to pin that they refuse once a config is saved */
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 

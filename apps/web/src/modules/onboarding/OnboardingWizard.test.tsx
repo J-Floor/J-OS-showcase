@@ -30,7 +30,7 @@ test("renders the first incomplete step and its progress", () => {
 				welcome: { completedAt: 1 },
 				document: { completedAt: 1 },
 			})}
-			onComplete={() => Promise.resolve(ok(undefined))}
+			onComplete={() => Promise.resolve(ok())}
 			onResume={() => Promise.resolve(ok({ activated: false }))}
 		/>
 	));
@@ -51,7 +51,7 @@ test("with no step left, resumes once and never says All done", async () => {
 	render(() => (
 		<OnboardingWizardView
 			person={personWith(ALL_DONE)}
-			onComplete={() => Promise.resolve(ok(undefined))}
+			onComplete={() => Promise.resolve(ok())}
 			onResume={() => {
 				calls += 1;
 				return Promise.resolve(ok({ activated: false }));
@@ -67,7 +67,7 @@ test("a failed resume shows the same message and the server's reason", async () 
 	render(() => (
 		<OnboardingWizardView
 			person={personWith(ALL_DONE)}
-			onComplete={() => Promise.resolve(ok(undefined))}
+			onComplete={() => Promise.resolve(ok())}
 			onResume={() =>
 				Promise.resolve(
 					err({ code: "NotOnboarding", message: "Not onboarding." })
@@ -106,7 +106,7 @@ test("an activated resume keeps the loading screen for the redirect, never Almos
 	render(() => (
 		<OnboardingWizardView
 			person={personWith(ALL_DONE)}
-			onComplete={() => Promise.resolve(ok(undefined))}
+			onComplete={() => Promise.resolve(ok())}
 			onResume={() => {
 				calls += 1;
 				return Promise.resolve(ok({ activated: true }));
@@ -122,7 +122,7 @@ test("an activated resume keeps the loading screen for the redirect, never Almos
 });
 
 const REST = {
-	onComplete: () => Promise.resolve(ok(undefined)),
+	onComplete: () => Promise.resolve(ok()),
 	onResume: () => Promise.resolve(ok({ activated: false })),
 };
 

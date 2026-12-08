@@ -13,7 +13,7 @@ import { assemblePage } from "../src/prerenderPage.ts";
 // The server build is made just before this script runs, so it is imported by
 // URL and typed here.
 /** @type {ServerEntry} */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- a dynamic import by URL is untyped; ServerEntry types it
+// tsgolint-disable-next-line no-unsafe-assignment -- a dynamic import by URL is untyped; ServerEntry types it
 const server = await import(
 	new URL("../dist-ssr/entry-server.js", import.meta.url).href
 );

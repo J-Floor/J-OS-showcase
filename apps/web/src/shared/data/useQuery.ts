@@ -1,5 +1,6 @@
-import type { FunctionArgs, FunctionReference } from "convex/server";
+/* oxlint-disable eslint/no-restricted-imports -- this module is the wrapper the rule points to: it must import convex-solidjs's useQuery to keep the query warm after unmount */
 import { useQuery as useConvexQuery } from "convex-solidjs";
+import type { FunctionArgs, FunctionReference } from "convex/server";
 import {
 	createComputed,
 	createMemo,
@@ -10,24 +11,27 @@ import {
 
 import { LINGER_TTL, retain } from "./queryKeeper.ts";
 
-type MaybeAccessor<T> = T | Accessor<T>;
+type MaybeAccessor<Value> = Value | Accessor<Value>;
 
 /** convex-solidjs's options (`enabled`, `initialData`, `keepPreviousData`),
  *  read off its signature: the parameter is `T | Accessor<T>`, and this is `T`. */
-type ConvexQueryOptions<Q extends FunctionReference<"query">> = ReturnType<
-	Extract<NonNullable<Parameters<typeof useConvexQuery<Q>>[2]>, () => unknown>
+type ConvexQueryOptions<Query extends FunctionReference<"query">> = ReturnType<
+	Extract<
+		NonNullable<Parameters<typeof useConvexQuery<Query>>[2]>,
+		() => unknown
+	>
 >;
 
 /** The app's options: convex-solidjs's, plus the keeper's `linger`. */
-type QueryOptions<Q extends FunctionReference<"query">> =
-	ConvexQueryOptions<Q> & {
+type QueryOptions<Query extends FunctionReference<"query">> =
+	ConvexQueryOptions<Query> & {
 		/** Hand the query to the keeper when its reader goes away. Off for a
 		 *  one-shot read nobody comes back to. @default true */
 		linger?: boolean;
 	};
 
-function resolve<T>(value: MaybeAccessor<T>): T {
-	return typeof value === "function" ? (value as Accessor<T>)() : value;
+function resolve<Value>(value: MaybeAccessor<Value>): Value {
+	return typeof value === "function" ? (value as Accessor<Value>)() : value;
 }
 
 /**
@@ -36,10 +40,10 @@ function resolve<T>(value: MaybeAccessor<T>): T {
  * new args), the query is handed to the keeper for `LINGER_TTL`, so coming
  * back reads it at once; `linger: false` skips that.
  */
-export function useQuery<Q extends FunctionReference<"query">>(
-	query: Q,
-	args: MaybeAccessor<FunctionArgs<Q>>,
-	options?: MaybeAccessor<QueryOptions<Q>>
+export function useQuery<Query extends FunctionReference<"query">>(
+	query: Query,
+	args: MaybeAccessor<FunctionArgs<Query>>,
+	options?: MaybeAccessor<QueryOptions<Query>>
 ) {
 	const resolvedOptions = createMemo(() => ({
 		keepPreviousData: true,

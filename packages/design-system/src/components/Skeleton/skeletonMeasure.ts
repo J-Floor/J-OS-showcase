@@ -68,13 +68,13 @@ type Size = { width: number; height: number };
 type LeafBox = { rect: DOMRect; size: Size; isIcon: boolean };
 
 function isLeafElement(element: Element): boolean {
-	// eslint-disable-next-line no-restricted-syntax -- tag-name matching, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- tag-name matching, not UI text
 	const tag = element.tagName.toLowerCase();
 	return (
 		ALWAYS_LEAF.includes(tag) ||
 		element.hasAttribute("data-icon") ||
 		Array.from(element.children).every((child) =>
-			// eslint-disable-next-line no-restricted-syntax -- tag-name matching, not UI text
+			// oxlint-disable-next-line eslint/no-restricted-properties -- tag-name matching, not UI text
 			INLINE_TAGS.includes(child.tagName.toLowerCase())
 		)
 	);

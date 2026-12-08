@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-// eslint-disable-next-line unicorn/name-replacements -- the exported name is the package contract
+// tsgolint-disable-next-line unicorn-name-replacements -- the exported name is the package contract
 import { rewriteAssetRefs } from "./assetRefs.ts";
 
 const MAP: Record<string, string> = {
@@ -111,7 +111,7 @@ describe("rewriteAssetRefs", () => {
 	it("matches a srcset path in any letter case of the folder name", () => {
 		expect(
 			rewriteAssetRefs(`<img srcset="ASSETS/logo.png 1x">`, (path) =>
-				// eslint-disable-next-line no-restricted-syntax -- a path is looked up, not shown
+				// oxlint-disable-next-line eslint/no-restricted-properties -- a path is looked up, not shown
 				resolve(path.toLowerCase())
 			)
 		).toBe(`<img srcset="data:image/png;base64,AAA 1x">`);

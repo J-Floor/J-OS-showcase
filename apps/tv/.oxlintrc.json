@@ -1,0 +1,13 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"extends": [
+		"../../packages/config-oxlint/base.json",
+		"../../packages/config-oxlint/chrome76.json"
+	],
+	"ignorePatterns": [
+		"**/dist/**",
+		"**/stylelint.config.js",
+		"**/vite.config.ts",
+		"**/*.d.ts"
+	]
+}

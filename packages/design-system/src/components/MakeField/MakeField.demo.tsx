@@ -1,20 +1,19 @@
 import { Field } from "@ark-ui/solid/field";
-
 import { MakeField } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const makeFieldDemo = defineDemo({
 	title: "MakeField",
-	render: (p) => (
+	render: (props) => (
 		<MakeField
-			label={p.label}
-			labelHidden={p.labelHidden}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
+			label={props.label}
+			labelHidden={props.labelHidden}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			invalid={props.invalid}
+			required={props.required}
+			disabled={props.disabled}
 			disabledReason="Not editable right now"
 		>
 			<Field.Input placeholder="A bare control inside the field" />
@@ -37,4 +36,4 @@ export default {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

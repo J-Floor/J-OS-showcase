@@ -1,16 +1,17 @@
 import { Button, Icon, PermissionDenied } from "@j-os/design-system";
+import { Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const permissionDeniedDemo = defineDemo({
 	title: "PermissionDenied",
-	render: (p) => (
-		<PermissionDenied title={p.title} description={p.description}>
-			{p.showAction ? (
+	render: (props) => (
+		<PermissionDenied title={props.title} description={props.description}>
+			<Show when={props.showAction}>
 				<Button>
 					<Icon>login</Icon>Sign in
 				</Button>
-			) : undefined}
+			</Show>
 		</PermissionDenied>
 	),
 	controls: {
@@ -27,4 +28,4 @@ export default {
 			description: "Sign in to continue.",
 		},
 	},
-} satisfies Demo;
+});

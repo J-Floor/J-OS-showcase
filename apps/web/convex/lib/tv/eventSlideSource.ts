@@ -386,7 +386,7 @@ export async function commitEventSlideFiles(
 		source.isPictureDropped ? NO_PICTURE_DETAIL : undefined
 	);
 	if (source.isPictureDropped)
-		// eslint-disable-next-line no-console -- the operator reads a slide shown without its picture in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a slide shown without its picture in the Convex logs
 		console.warn(
 			`tvEvents: event ${eventId} is on the TV without its picture: the pack is nearly full`
 		);

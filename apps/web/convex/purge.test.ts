@@ -835,7 +835,7 @@ describe("exportPerson", () => {
 		// Only their own records come back whole: one of each, plus their
 		// own door row (the legacy one is listed below, by address).
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			Object.keys(records).toSorted((a, b) => a.localeCompare(b))
 		).toEqual([
 			"confirmTokens",
@@ -876,7 +876,7 @@ describe("exportPerson", () => {
 		// Their earlier address is included; the legacy door row under the
 		// current one comes back, the person who stays's row does not.
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			out.addresses.toSorted((a, b) => a.localeCompare(b))
 		).toEqual(["old@example.com", GONE.email]);
 		expect(out.legacyDoorLog).toHaveLength(1);
@@ -1049,7 +1049,7 @@ describe("purgeEmail erases every address the person used", () => {
 		});
 
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			result.addresses.toSorted((a, b) => a.localeCompare(b))
 		).toEqual(["old@example.com", GONE.email]);
 		expect(

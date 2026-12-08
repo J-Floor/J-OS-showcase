@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- cohesive module kept whole: splitting it would only move code, not clarify it */
 // Pure Nuki Web API client. `fetch` is injected so it is unit-testable and can
 // run inside the Node action without any node-only APIs. No "use node" here.
 import { invariant } from "@j-os/result";
@@ -514,7 +515,7 @@ export function revokeAuthIds(
 	authIds: string[]
 ): ResultAsync<void, DoorError> {
 	return authIds.length === 0
-		? okAsync(undefined)
+		? okAsync()
 		: request(deps, "DELETE", "/smartlock/auth", { body: authIds }).map(
 				() => {}
 			);
@@ -636,7 +637,7 @@ function positionOf(slot: LockSlot, lock: Smartlock): DoorPosition {
 	if ((lock.serverState ?? 0) !== 0) return "offline";
 	const position = positionFor(lock.type, lock.state?.state);
 	if (position === "unknown")
-		// eslint-disable-next-line no-console -- the only trace of which state code the lock reported
+		// oxlint-disable-next-line eslint/no-console -- the only trace of which state code the lock reported
 		console.warn(
 			`position: ${slot} reports Nuki state ${lock.state?.state} (serverState ${lock.serverState})`
 		);

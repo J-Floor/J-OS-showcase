@@ -364,7 +364,7 @@ export function eventLabel(event: string | undefined): string {
 // sentence is worse than lowercasing them here. Not a CSS transform — this
 // string is data the Timeline renders, not a styled element of its own.
 function nowIn(tierLabel: string, stageLabel: string): string {
-	// eslint-disable-next-line no-restricted-syntax -- sentence-casing data strings, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- sentence-casing data strings, not UI text
 	return `Now ${tierLabel.toLowerCase()}, ${stageLabel.toLowerCase()}`;
 }
 

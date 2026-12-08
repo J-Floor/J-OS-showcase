@@ -31,11 +31,11 @@ type ExportRow = ExportedPersonFields & {
 };
 
 /** Bucket rows into `{ groupKey: rows[] }`. */
-function groupBy<T>(
-	rows: readonly T[],
-	keyFunction: (row: T) => string
-): Record<string, T[]> {
-	const out: Record<string, T[]> = {};
+function groupBy<Value>(
+	rows: readonly Value[],
+	keyFunction: (row: Value) => string
+): Record<string, Value[]> {
+	const out: Record<string, Value[]> = {};
 	for (const row of rows) {
 		const key = keyFunction(row);
 		out[key] ??= [];
@@ -81,7 +81,7 @@ export function toExportRow(row: PersonRow): ExportRow {
 		tier: row.tier,
 		stage: row.stage,
 		// Stale after re-admission (see derive.ts); only meaningful on formers.
-		// eslint-disable-next-line thin-view/no-domain-decisions -- exports formerReason only on former rows, where derive.ts says it means something
+		// tsgolint-disable-next-line no-domain-decisions -- exports formerReason only on former rows, where derive.ts says it means something
 		formerReason: row.tier === "former" ? row.formerReason : undefined,
 		accessFrom: iso(row.accessFrom),
 		accessUntil: iso(row.accessUntil),
@@ -95,11 +95,11 @@ export function toExportRow(row: PersonRow): ExportRow {
 	return compact(out);
 }
 
-function mapGroups<T, U>(
-	rows: readonly T[],
-	keyFunction: (row: T) => string,
-	mapRow: (row: T) => U
-): Record<string, U[]> {
+function mapGroups<Value, Mapped>(
+	rows: readonly Value[],
+	keyFunction: (row: Value) => string,
+	mapRow: (row: Value) => Mapped
+): Record<string, Mapped[]> {
 	return Object.fromEntries(
 		Object.entries(groupBy(rows, keyFunction)).map(([key, value]) => [
 			key,

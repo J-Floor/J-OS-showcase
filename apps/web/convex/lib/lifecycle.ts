@@ -298,10 +298,10 @@ const EXPIRE: Rule = {
  * The machine. Typed `Partial<Record<StateId, Partial<Record<EventType, Rule>>>>`
  * — NOT `Record<string, Record<string, Rule>>`.
  *
- * eslint resolves `convex/**` against `convex/tsconfig.json`, which is strict but
+ * The typed lint resolves `convex/**` against `convex/tsconfig.json`, which is strict but
  * has `noUncheckedIndexedAccess` off. Under a total `Record<string, …>` index
  * signature `TABLE[from]` is non-nullish, so `reduce`'s `TABLE[from]?.[…]` and
- * `if (!rule)` both raise `@typescript-eslint/no-unnecessary-condition`, and both
+ * `if (!rule)` both raise `no-unnecessary-condition`, and both
  * packages lint at `--max-warnings 0`. The `Partial` makes the lookups genuinely
  * possibly-undefined, which is the truth anyway.
  */
@@ -473,9 +473,10 @@ export const ALL_STATES: StateId[] = [
  * intersection member resolves to `never` — making the call itself a type
  * error — as soon as an event exists in the union but not in the array.
  */
-function allEvents<const T extends readonly EventType[]>(
-	events: T & (Exclude<EventType, T[number]> extends never ? unknown : never)
-): T {
+function allEvents<const Value extends readonly EventType[]>(
+	events: Value &
+		(Exclude<EventType, Value[number]> extends never ? unknown : never)
+): Value {
 	return events;
 }
 

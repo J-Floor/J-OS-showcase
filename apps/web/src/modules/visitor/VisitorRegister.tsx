@@ -1,7 +1,7 @@
 import { Button, Icon, Input, Logo } from "@j-os/design-system";
 import { useSearchParams } from "@solidjs/router";
-import type { FunctionReturnType } from "convex/server";
 import { useAction, useMutation } from "convex-solidjs";
+import type { FunctionReturnType } from "convex/server";
 import {
 	createEffect,
 	createMemo,

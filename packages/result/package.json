@@ -10,19 +10,18 @@
 		"test": "bun test",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.ts\"",
 		"lint": "bun run lint:logic",
-		"lint:logic": "eslint \"*.ts\" --cache --max-warnings 0",
-		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit"
+		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives . && bun ../../packages/lint-typed/src/cli.ts",
+		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
 	},
 	"dependencies": {
 		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
-		"@j-os/config-eslint": "workspace:*",
+		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
 		"@types/bun": "1.4.2",
-		"eslint": "catalog:",
-		"typescript": "catalog:",
-		"typescript-eslint": "catalog:",
-		"typescript7": "catalog:"
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
 	}
 }

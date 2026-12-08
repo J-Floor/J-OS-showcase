@@ -316,7 +316,7 @@ describe("repairGuestWithoutAgreement", () => {
 			expect(row?.stage).toBe("onboarding");
 			// The wizard must have the agreement left to ask for.
 			expect(
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				Object.keys(row?.onboarding?.steps ?? {}).sort((a, b) =>
 					a.localeCompare(b)
 				)

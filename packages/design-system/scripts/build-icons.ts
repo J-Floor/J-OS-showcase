@@ -65,7 +65,7 @@ function check(): Result<void, Error> {
 								`${displayPath(SUBSET_FONT)} does not render: ${unrendered.join(", ")}. Run \`bun run icons:build\`.`
 							)
 						)
-					: ok(undefined);
+					: ok();
 			});
 		}
 	);

@@ -289,7 +289,7 @@ test("inside a group the newest request comes first, whatever order the rows arr
 	// Oldest first: the reverse of the query's order. Only the table's own
 	// sort can then put Ada's r2 (25 October) above her r3 (20 October), in
 	// her status group and in her requester group alike.
-	setRows([...ROWS].reverse());
+	setRows(ROWS.toReversed());
 	renderTab();
 	await waitFor(() => {
 		expect(rowSelects()).toEqual([

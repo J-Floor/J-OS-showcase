@@ -18,6 +18,13 @@ import {
 
 import { Tabs } from "./Tabs.tsx";
 
+afterEach(async () => {
+	// A transition keeps absorbing updates until its settle cap passes; let it
+	// end so the next test starts its own.
+	await transitionSettled();
+	restoreViewTransitions();
+});
+
 test("switches panel on tab click", async () => {
 	render(() => (
 		<Tabs.Root defaultValue="a">
@@ -306,13 +313,6 @@ test("on a phone the active tab's actions join the floating stack and follow the
 	} finally {
 		vi.unstubAllGlobals();
 	}
-});
-
-afterEach(async () => {
-	// A transition keeps absorbing updates until its settle cap passes; let it
-	// end so the next test starts its own.
-	await transitionSettled();
-	restoreViewTransitions();
 });
 
 /** data-vt as each transition starts. */

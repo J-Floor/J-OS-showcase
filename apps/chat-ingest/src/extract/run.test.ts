@@ -237,8 +237,8 @@ describe("runNight", () => {
 						)
 					: (
 							base as unknown as (
-								s: string,
-								q: unknown
+								text: string,
+								extra: unknown
 							) => Promise<unknown>
 						)(state, questions)
 		) as unknown as SystemOne;

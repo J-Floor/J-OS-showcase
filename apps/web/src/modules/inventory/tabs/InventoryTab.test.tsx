@@ -146,7 +146,7 @@ test("openRow opens the row's sheet with no prefill tag", async () => {
 });
 
 test("a deep-link ?item= opens the sheet instantly, showing loading (not the create form) until the row arrives", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/inventory?item=i1", replace: true });
 	const bag = renderHarness({ rows, history });
@@ -165,7 +165,7 @@ test("a deep-link ?item= opens the sheet instantly, showing loading (not the cre
 });
 
 test("a deep-link for a nonexistent id closes once the row's absence is confirmed by a loaded list", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();
 	history.set({ value: "/inventory?item=missing", replace: true });
 	const bag = renderHarness({ rows, history });
@@ -344,7 +344,7 @@ test("clicking a row checkbox does not open the sheet", async () => {
 });
 
 test("shows a table skeleton while data is undefined, real rows once loaded", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>(undefined);
+	const [rows, setRows] = createSignal<Row[] | undefined>();
 	renderHarness({ rows });
 	expect(
 		document.querySelectorAll("[data-skeleton-row]").length

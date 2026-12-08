@@ -44,7 +44,7 @@ function DraggableCard(props: {
 	onClick: () => void;
 	onHoverIntent?: () => void;
 }): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- solid-dnd takes a stable id at creation time
+	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
 	const draggable = createDraggable(props.task._id);
 	function offset(): Vec {
 		return props.transformFor(props.task._id, draggable.transform);
@@ -82,11 +82,11 @@ function Column(props: {
 	isSelected: (id: string) => boolean;
 	isGrouped: (id: string) => boolean;
 	transformFor: (id: string, own: Vec) => Vec;
-	onCardClick: (t: Task) => void;
-	onCardHoverIntent?: (t: Task) => void;
+	onCardClick: (task: Task) => void;
+	onCardHoverIntent?: (task: Task) => void;
 	onAdd: () => void;
 }): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- solid-dnd takes a stable id at creation time
+	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
 	const droppable = createDroppable(props.id);
 	return (
 		<div
@@ -200,9 +200,9 @@ function MarqueeOutline(props: {
 type KanbanBoardProps = {
 	tasks: Task[] | undefined;
 	projects: Project[];
-	onCardClick: (t: Task) => void;
+	onCardClick: (task: Task) => void;
 	/** The pointer rested on a card: its sheet is about to open. */
-	onCardHoverIntent?: (t: Task) => void;
+	onCardHoverIntent?: (task: Task) => void;
 	onAddTask: (status: TaskStatus) => void;
 	/** The selected cards and their Delete: the tab owns them, so its bar
 	 *  can hold the Delete. */
@@ -215,7 +215,7 @@ function Board(props: KanbanBoardProps): JSX.Element {
 		return props.tasks;
 	}
 	const overrides = createStatusOverrides({ tasks });
-	// eslint-disable-next-line solid/reactivity -- created once by the tab
+	// tsgolint-disable-next-line solid-reactivity -- created once by the tab
 	const { selection, bulkDelete } = props.cards;
 	const groupDrag = createGroupDrag({ context, selection });
 	const batch = useTaskBatchActions();

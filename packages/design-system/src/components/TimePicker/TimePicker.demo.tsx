@@ -1,8 +1,7 @@
+import { TimePicker } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import { TimePicker } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo, emptyAsUndefined } from "../../../demo/types.ts";
 
 function TimePickerDemo(props: {
 	label: string;
@@ -20,21 +19,21 @@ function TimePickerDemo(props: {
 			disabled={props.disabled}
 			shamefullyOmitDisabledReason
 			required={props.required}
-			minTime={props.minTime || undefined}
-			maxTime={props.maxTime || undefined}
+			minTime={emptyAsUndefined(props.minTime)}
+			maxTime={emptyAsUndefined(props.maxTime)}
 		/>
 	);
 }
 
-export default {
+export const timePickerDemo = defineDemo({
 	title: "TimePicker",
-	render: (p) => (
+	render: (props) => (
 		<TimePickerDemo
-			label={p.label}
-			disabled={p.disabled}
-			required={p.required}
-			minTime={p.minTime}
-			maxTime={p.maxTime}
+			label={props.label}
+			disabled={props.disabled}
+			required={props.required}
+			minTime={props.minTime}
+			maxTime={props.maxTime}
 		/>
 	),
 	controls: {
@@ -48,4 +47,4 @@ export default {
 		Disabled: { disabled: true },
 		"Business hours (09:00–18:00)": { minTime: "09:00", maxTime: "18:00" },
 	},
-} satisfies Demo;
+});

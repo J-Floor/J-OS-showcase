@@ -12,16 +12,18 @@ import type { Role } from "./ability.tsx";
 
 // Compile-time type-equality assertion. `Expect<Equal<A, B>>` only typechecks
 // when A and B are mutually assignable, i.e. exactly the same union.
-type Expect<T extends true> = T;
+type Expect<Value extends true> = Value;
 // The single-use `<T>` params are the whole point of this idiom: it compares two
 // generic function signatures for structural identity, which is how TS reaches
 // strict (invariant) type equality. Hence the rule disable.
-/* eslint-disable @typescript-eslint/no-unnecessary-type-parameters -- the Equal<> trick needs generic signatures for invariant type equality */
-type Equal<A, B> =
-	(<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+/* tsgolint-disable no-unnecessary-type-parameters -- the Equal<> trick needs generic signatures for invariant type equality */
+type Equal<Left, Right> =
+	(<Value>() => Value extends Left ? 1 : 2) extends <
+		Value,
+	>() => Value extends Right ? 1 : 2
 		? true
 		: false;
-/* eslint-enable @typescript-eslint/no-unnecessary-type-parameters -- restore after the Equal<> helper */
+/* tsgolint-enable no-unnecessary-type-parameters -- restore after the Equal<> helper */
 
 // These are `export`ed only so `noUnusedLocals` (TS6196) doesn't flag them — a
 // failed `Expect<Equal<…>>` is a compile error regardless of whether the alias
@@ -39,6 +41,6 @@ export type _RoleSync = Expect<
 test("schema-sync unions are guarded at compile time", () => {
 	// The real assertions are the `Expect<Equal<…>>` types above; they fail the
 	// typecheck if any union drifts from its schema validator.
-	// eslint-disable-next-line sonarjs/no-trivial-assertions -- the guard is the compile-time types above; Vitest only needs one runtime assertion to count the file
+	// tsgolint-disable-next-line no-trivial-assertions -- the guard is the compile-time types above; Vitest only needs one runtime assertion to count the file
 	expect(true).toBe(true);
 });

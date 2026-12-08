@@ -88,7 +88,7 @@ export async function sendEmail(
 	const provider = emailProvider();
 	const isWithheld = isLeftOffAllowlist(options.to);
 	if (!provider || isWithheld) {
-		// eslint-disable-next-line no-console -- not sent: surface in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- not sent: surface in the Convex logs
 		console.log(
 			isWithheld || process.env.EMAIL_DEV_LOG === "1"
 				? options.devLog
@@ -104,7 +104,7 @@ export async function sendEmail(
 		limits,
 	});
 	if (!isReserved) {
-		// eslint-disable-next-line no-console -- surface a quota refusal in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface a quota refusal in the Convex logs
 		console.warn(`[email] quota: ${options.priority} refused`);
 		return false;
 	}
@@ -120,7 +120,7 @@ export async function sendEmail(
 		() => "QuotaSyncFailed"
 	);
 	if (synced.isErr()) {
-		// eslint-disable-next-line no-console -- surface a failed quota sync in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface a failed quota sync in the Convex logs
 		console.error("[email] quota sync failed");
 		// A counter that lags must not turn a delivered email into a failure.
 	}
@@ -129,7 +129,7 @@ export async function sendEmail(
 		outcome.kind === "rejected"
 			? `rejected (${String(outcome.status)})`
 			: "quota exceeded";
-	// eslint-disable-next-line no-console -- surface delivery failures in the Convex logs
+	// oxlint-disable-next-line eslint/no-console -- surface delivery failures in the Convex logs
 	console.error(
 		`[email] provider ${reason} to ${options.to}: ${options.subject}`
 	);

@@ -1,21 +1,24 @@
 import { Button, Tooltip } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const tooltipDemo = defineDemo({
 	title: "Tooltip",
-	render: (p) => {
+	render: (props) => {
 		const [clicks, setClicks] = createSignal(0);
 		return (
 			<>
 				<Tooltip
-					tooltipContent={p.tooltipContent}
-					disabled={p.disabled}
+					tooltipContent={props.tooltipContent}
+					disabled={props.disabled}
 				>
-					<Button variant="secondary">{p.label}</Button>
+					<Button variant="secondary">{props.label}</Button>
 				</Tooltip>
-				<Tooltip.Anchor label={p.tooltipContent} disabled={p.disabled}>
+				<Tooltip.Anchor
+					label={props.tooltipContent}
+					disabled={props.disabled}
+				>
 					<Button
 						variant="secondary"
 						onClick={() => {
@@ -44,4 +47,4 @@ export default {
 		disabled: { type: "boolean", default: false },
 	},
 	presets: { Disabled: { disabled: true } },
-} satisfies Demo;
+});

@@ -1,23 +1,23 @@
 import { Checkbox } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const checkboxDemo = defineDemo({
 	title: "Checkbox",
-	render: (p) => (
+	render: (props) => (
 		<Checkbox
 			checked={
-				p.state === "indeterminate"
+				props.state === "indeterminate"
 					? "indeterminate"
-					: p.state === "checked"
+					: props.state === "checked"
 			}
-			disabled={p.disabled}
-			disabledReason={p.disabledReason}
-			invalid={p.invalid}
-			required={p.required}
-			readOnly={p.readOnly}
+			disabled={props.disabled}
+			disabledReason={props.disabledReason}
+			invalid={props.invalid}
+			required={props.required}
+			readOnly={props.readOnly}
 		>
-			{p.label}
+			{props.label}
 		</Checkbox>
 	),
 	controls: {
@@ -38,4 +38,4 @@ export default {
 		Disabled: { disabled: true },
 		Invalid: { invalid: true },
 	},
-} satisfies Demo;
+});

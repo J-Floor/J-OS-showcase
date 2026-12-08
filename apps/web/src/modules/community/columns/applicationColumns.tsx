@@ -43,9 +43,8 @@ import { ventureColumns } from "./ventureColumns.tsx";
 type CurrentPerson =
 	| FunctionReturnType<typeof api.people.getCurrentPerson>
 	| undefined;
-function noCurrentPerson(): CurrentPerson {
-	return;
-}
+// oxlint-disable-next-line eslint/no-empty-function -- the declared type is undefined; `return undefined` trips no-useless-undefined
+function noCurrentPerson(): undefined {}
 export const CurrentPersonContext =
 	createContext<Accessor<CurrentPerson>>(noCurrentPerson);
 

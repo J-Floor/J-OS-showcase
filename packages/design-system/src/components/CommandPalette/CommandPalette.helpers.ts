@@ -14,7 +14,7 @@ const KEYWORD_SCALE = 0.4;
 
 /** Scores one string. Exact beats word-start beats mid-word. */
 function scoreOne(value: string, search: string): number {
-	// eslint-disable-next-line no-restricted-syntax -- case-insensitive matching, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- case-insensitive matching, not UI text
 	const lowered = value.toLowerCase();
 	const index = lowered.indexOf(search);
 	if (index === -1) return 0;
@@ -37,7 +37,7 @@ export function scoreMatch(
 	search: string,
 	keywords?: string[]
 ): number {
-	// eslint-disable-next-line no-restricted-syntax -- case-insensitive matching, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- case-insensitive matching, not UI text
 	const needle = search.trim().toLowerCase();
 	if (!needle) return 1;
 
@@ -66,7 +66,7 @@ export function addRecent(
 export function readRecents(key: string): string[] {
 	const raw = readStored("local", key).unwrapOr(null);
 	if (raw === null) return [];
-	const parsed = parseJson(raw).unwrapOr(undefined);
+	const parsed = parseJson(raw).unwrapOr(null);
 	return Array.isArray(parsed)
 		? parsed.filter((entry): entry is string => typeof entry === "string")
 		: [];

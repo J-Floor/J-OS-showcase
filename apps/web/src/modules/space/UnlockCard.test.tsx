@@ -123,7 +123,7 @@ const LOCK_ATTEMPT = "attempt-lock";
 const [attemptRowsById, setAttemptRows] = createSignal<
 	Record<string, AttemptRow>
 >({});
-// eslint-disable-next-line solid/reactivity -- called from the card's tracked scope, which re-runs on a row change
+// tsgolint-disable-next-line solid-reactivity -- called from the card's tracked scope, which re-runs on a row change
 attemptRows.read = (id) => attemptRowsById()[id];
 
 function attemptRow(
@@ -653,7 +653,7 @@ async function settle() {
 
 function pendingPosition() {
 	const pending: {
-		resolve: (v: DoorPosition) => void;
+		resolve: (position: DoorPosition) => void;
 	} = { resolve() {} };
 	positionAsync.mockReturnValueOnce(
 		new Promise((resolve) => {
@@ -1323,7 +1323,7 @@ test("a refresh keeps the last button, still tappable, while it reads", async ()
 
 test("the refresh button sits in the card header and is disabled while the upstairs action runs", async () => {
 	const pending: {
-		resolve: (v: { status: "ok"; attemptId: string }) => void;
+		resolve: (result: { status: "ok"; attemptId: string }) => void;
 	} = { resolve() {} };
 	mutateAsync.mockReturnValue(
 		new Promise((resolve) => {
@@ -1595,7 +1595,7 @@ test("unmounting while the action is in flight leaves no timer and never follows
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	try {
 		const pending: {
-			resolve: (v: { status: "ok"; attemptId: string }) => void;
+			resolve: (result: { status: "ok"; attemptId: string }) => void;
 		} = { resolve() {} };
 		mutateAsync.mockReturnValue(
 			new Promise((resolve) => {

@@ -1,6 +1,6 @@
 import { Checkbox, Query, Skeleton } from "@j-os/design-system";
-import type { FunctionReturnType } from "convex/server";
 import { useMutation } from "convex-solidjs";
+import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";

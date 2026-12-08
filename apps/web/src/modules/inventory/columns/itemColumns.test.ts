@@ -35,13 +35,15 @@ const rows = [
 
 const NO_OPTIONS = { types: [], categories: [] };
 
-type ItemRows = Parameters<typeof createItemColumns>[0] extends () => infer R
-	? R
+type ItemRows = Parameters<
+	typeof createItemColumns
+>[0] extends () => infer Output
+	? Output
 	: never;
 type TypeRows = Parameters<
 	typeof createItemTypeColumns
->[0] extends () => infer R
-	? R
+>[0] extends () => infer Output
+	? Output
 	: never;
 
 test("item columns expose type and category as enum filters", () => {

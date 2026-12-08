@@ -68,14 +68,14 @@ afterEach(() => {
 });
 
 /** A promise settled from outside, for holding a request open. */
-function deferred<T>() {
-	const settle: { resolve?: (value: T) => void } = {};
-	const promise = new Promise<T>((done) => {
+function deferred<Value>() {
+	const settle: { resolve?: (value: Value) => void } = {};
+	const promise = new Promise<Value>((done) => {
 		settle.resolve = done;
 	});
 	return {
 		promise,
-		resolve(value: T) {
+		resolve(value: Value) {
 			settle.resolve?.(value);
 		},
 	};

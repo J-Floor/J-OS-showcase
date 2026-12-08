@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { ConvexProvider } from "convex-solidjs";
 import type { ConvexClient } from "convex/browser";
 import { getFunctionName } from "convex/server";
-import { ConvexProvider } from "convex-solidjs";
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -9,6 +9,10 @@ import { api } from "../../../convex/_generated/api";
 
 import { bindQueryKeeper, keptCount, setKeeperActive } from "./queryKeeper.ts";
 import { useQuery } from "./useQuery.ts";
+
+function keyOf(query: Parameters<ConvexClient["onUpdate"]>[0], args: unknown) {
+	return getFunctionName(query) + JSON.stringify(args);
+}
 
 /**
  * The keeper only helps if its subscription opens BEFORE convex-solidjs's own
@@ -19,12 +23,6 @@ import { useQuery } from "./useQuery.ts";
 function fakeClient() {
 	const counts = new Map<string, number>();
 	const minAfterFirst = new Map<string, number>();
-	function keyOf(
-		query: Parameters<ConvexClient["onUpdate"]>[0],
-		args: unknown
-	) {
-		return getFunctionName(query) + JSON.stringify(args);
-	}
 	const client = {
 		disabled: false,
 		client: { localQueryResult: () => {} },
@@ -49,9 +47,9 @@ function fakeClient() {
 	return { client: client as unknown as ConvexClient, minAfterFirst };
 }
 
-function mount<T>(client: ConvexClient, body: () => T) {
+function mount<Value>(client: ConvexClient, body: () => Value) {
 	return createRoot((dispose) => {
-		let value!: T;
+		let value!: Value;
 		ConvexProvider({
 			client,
 			get children() {

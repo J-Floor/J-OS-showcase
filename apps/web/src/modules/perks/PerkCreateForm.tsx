@@ -1,6 +1,6 @@
 import { DatePicker, Input, TextArea } from "@j-os/design-system";
-import type { FunctionArgs } from "convex/server";
 import { useMutation } from "convex-solidjs";
+import type { FunctionArgs } from "convex/server";
 import { createSignal, type JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";

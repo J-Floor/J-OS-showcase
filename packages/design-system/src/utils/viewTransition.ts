@@ -211,7 +211,7 @@ const owner = new WeakMap<HTMLElement, Session>();
 
 export function canAnimate(): boolean {
 	return typeof document === "undefined" ||
-		// eslint-disable-next-line no-restricted-properties -- the one place allowed to touch the View Transitions API
+		// oxlint-disable-next-line eslint/no-restricted-properties -- the one place allowed to touch the View Transitions API
 		typeof document.startViewTransition !== "function"
 		? false
 		: !(
@@ -287,7 +287,7 @@ function writeKinds(session: Session): void {
 function warnDuplicate(session: Session, name: TransitionName): void {
 	if (!import.meta.env.DEV || session.warnedDuplicates.has(name)) return;
 	session.warnedDuplicates.add(name);
-	// eslint-disable-next-line no-console -- a warning for the developer, not the user
+	// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 	console.warn(
 		`viewTransition: "${name}" is already assigned in this transition; the second element keeps no name (a duplicate would skip the transition).`
 	);
@@ -438,7 +438,7 @@ function runWithoutTransition(update: Update): Promise<void> {
 
 function warnStartFailed(error: unknown): void {
 	if (!import.meta.env.DEV) return;
-	// eslint-disable-next-line no-console -- a warning for the developer, not the user
+	// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 	console.warn(
 		"viewTransition: startViewTransition threw; ran the update without animating.",
 		error
@@ -447,7 +447,7 @@ function warnStartFailed(error: unknown): void {
 
 const startTransition = Result.fromThrowable(
 	(update: () => Promise<void>): ViewTransition =>
-		// eslint-disable-next-line no-restricted-properties -- the one place allowed to call the View Transitions API
+		// oxlint-disable-next-line eslint/no-restricted-properties -- the one place allowed to call the View Transitions API
 		document.startViewTransition(update)
 );
 

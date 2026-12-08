@@ -59,9 +59,9 @@ function Settle(props: {
 
 export type QueryRootProps = { data: unknown; children: JSX.Element };
 
-export type QueryContentProps<T> = {
-	of: T | null | undefined;
-	children: (data: Accessor<NonNullable<T>>) => JSX.Element;
+export type QueryContentProps<Data> = {
+	of: Data | null | undefined;
+	children: (data: Accessor<NonNullable<Data>>) => JSX.Element;
 };
 
 /** `Query.Empty` and `Query.Skeleton`: their content, shown verbatim. */
@@ -90,7 +90,7 @@ function Root(props: QueryRootProps): JSX.Element {
 
 /** The loaded content. Takes its own `of` (the same value as Root's `data`)
  *  so `rows` is typed: context cannot carry Root's type. */
-function Content<T>(props: QueryContentProps<T>): JSX.Element {
+function Content<Data>(props: QueryContentProps<Data>): JSX.Element {
 	const state = useQueryState("Content");
 	return (
 		<Show when={state.settled()}>
@@ -103,7 +103,9 @@ function Content<T>(props: QueryContentProps<T>): JSX.Element {
 				}
 			>
 				<Show when={!(state.hasEmpty() && isEmpty(props.of))}>
-					<Show when={props.of as NonNullable<T> | null | undefined}>
+					<Show
+						when={props.of as NonNullable<Data> | null | undefined}
+					>
 						{(data) => props.children(data)}
 					</Show>
 				</Show>

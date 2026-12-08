@@ -266,7 +266,7 @@ describe("invariants.check", () => {
 		expect(result.violations).toBe(2);
 		const expected = ids
 			.map((id) => `active-without-agreement:${id}`)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.localeCompare(b))
 			.join(",");
 		expect(await claimFingerprint(backend)).toBe(expected);

@@ -1,5 +1,3 @@
-import { createSignal, Show } from "solid-js";
-
 import {
 	Button,
 	Input,
@@ -7,8 +5,9 @@ import {
 	PropertyRow,
 	useSaveTracker,
 } from "@j-os/design-system";
+import { createSignal, Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 /** Placeholder markup shaped like the demo's loaded body, for the "custom
  *  skeleton" preset: what a real sheet puts in its `Sheet.Skeleton`. */
@@ -119,7 +118,7 @@ function SheetDemo(props: {
 						/>
 					</Show>
 				</Sheet.Body>
-				{props.withFooter ? (
+				<Show when={props.withFooter}>
 					<Sheet.Footer>
 						<Button
 							onClick={() => {
@@ -129,23 +128,23 @@ function SheetDemo(props: {
 							Save
 						</Button>
 					</Sheet.Footer>
-				) : null}
+				</Show>
 			</Sheet.Root>
 		</>
 	);
 }
 
-export default {
+export const sheetDemo = defineDemo({
 	title: "Sheet",
-	render: (p) => (
+	render: (props) => (
 		<SheetDemo
-			title={p.title}
-			body={p.body}
-			withFooter={p.withFooter}
-			loading={p.loading}
-			customSkeleton={p.customSkeleton}
-			mode={p.mode}
-			failSaves={p.failSaves}
+			title={props.title}
+			body={props.body}
+			withFooter={props.withFooter}
+			loading={props.loading}
+			customSkeleton={props.customSkeleton}
+			mode={props.mode}
+			failSaves={props.failSaves}
 		/>
 	),
 	controls: {
@@ -177,4 +176,4 @@ export default {
 			title: "New item",
 		},
 	},
-} satisfies Demo;
+});

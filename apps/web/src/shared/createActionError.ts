@@ -65,10 +65,10 @@ export function createActionError(key?: () => string | undefined) {
 	// A refetch hands over a new row for the same key: only a new key clears.
 	const currentKey = createMemo(() => key?.());
 	if (key) createEffect(on(currentKey, clear, { defer: true }));
-	async function trackResult<T>(
-		action: PromiseLike<Result<T, ClientError>>,
+	async function trackResult<Value>(
+		action: PromiseLike<Result<Value, ClientError>>,
 		scope: string = DEFAULT_SCOPE
-	): Promise<Result<T, ClientError>> {
+	): Promise<Result<Value, ClientError>> {
 		clearScope(scope);
 		const attempt = (latestAttempts.get(scope) ?? 0) + 1;
 		latestAttempts.set(scope, attempt);

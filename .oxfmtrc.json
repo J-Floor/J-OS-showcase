@@ -7,6 +7,19 @@
 	"trailingComma": "es5",
 	"printWidth": 80,
 	"sortPackageJson": true,
+	"sortImports": {
+		"groups": [
+			"builtin",
+			"external",
+			"internal",
+			"parent",
+			"sibling",
+			"index"
+		],
+		"newlinesBetween": true,
+		"order": "asc",
+		"ignoreCase": true
+	},
 	"ignorePatterns": [
 		"**/convex/emails/generated/",
 		"**/convex/agreements/generated/",

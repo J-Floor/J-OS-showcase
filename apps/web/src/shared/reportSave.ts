@@ -41,7 +41,7 @@ export function reportSave(
 		failure.then((error) =>
 			error === null
 				? null
-				: // eslint-disable-next-line no-restricted-syntax -- the field tracker's contract: a failed save is a rejected promise
+				: // oxlint-disable-next-line eslint/no-restricted-properties -- the field tracker's contract: a failed save is a rejected promise
 					Promise.reject(new Error(error.message))
 		),
 		() => {

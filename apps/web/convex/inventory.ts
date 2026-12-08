@@ -80,21 +80,21 @@ const NOT_FOUND = {
 	items: "Item not found.",
 } as const;
 
-async function requireRow<T extends keyof typeof NOT_FOUND>(
+async function requireRow<TableName extends keyof typeof NOT_FOUND>(
 	context: QueryCtx,
-	table: T,
-	id: Id<T>
-): Promise<Doc<T>> {
+	table: TableName,
+	id: Id<TableName>
+): Promise<Doc<TableName>> {
 	const row = await context.db.get(id);
 	invariant(row, NOT_FOUND[table]);
 	return row;
 }
 
-/* eslint-disable id-length -- conventional comparator parameter names */
+/* oxlint-disable eslint/id-length -- conventional comparator parameter names */
 function byName<T extends { name: string }>(a: T, b: T): number {
 	return a.name.localeCompare(b.name);
 }
-/* eslint-enable id-length -- conventional comparator parameter names */
+/* oxlint-enable eslint/id-length -- conventional comparator parameter names */
 
 /** A sheet just lists what belongs to its parent — bound the read so a
  *  category/type with a huge number of children can't blow a query's read
@@ -308,7 +308,7 @@ export const listItems = can("view")
 				const enriched = await enrichItem(context, row);
 				if (enriched) out.push(enriched);
 			}
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			return out.sort((a, b) => a.assetTag.localeCompare(b.assetTag));
 		},
 	});
@@ -328,7 +328,7 @@ export const listItemsByType = can("view")
 			return (
 				rows
 					.map((row) => ({ _id: row._id, assetTag: row.assetTag }))
-					// eslint-disable-next-line id-length -- conventional comparator parameter names
+					// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 					.sort((a, b) => a.assetTag.localeCompare(b.assetTag))
 			);
 		},

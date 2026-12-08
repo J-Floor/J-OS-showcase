@@ -1,7 +1,7 @@
 import { invariant } from "@j-os/result";
 import { createPlayer, type Player } from "@j-os/tv-player";
-
 import "@j-os/tv-player/player.css";
+
 import "./app.css";
 import { initMenu, registerRemoteKeys } from "./menu.ts";
 import { runPairing, type Pairing } from "./pairing.ts";

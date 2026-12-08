@@ -109,7 +109,7 @@ jobs:
       # generated-file checks and the deploy builds (web, landing, design
       # playground) execute concurrently. The builds run here because Deploy
       # only runs after merge: a broken build would otherwise pass its PR and
-      # turn main red. ESLint runs in its own job.
+      # turn main red. Lint runs in its own job.
       - name: Stylelint, bundle check, typecheck, generated-file checks, builds
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run lint:style:ci lint:bundles typecheck email:check agreements:check build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
@@ -133,10 +133,10 @@ jobs:
           echo "::error::Formatting changed files. Dependabot PRs cannot take the auto-fix commit. Run 'bun run format' and push to this branch."
           exit 1
 
-  # Separate job: on 2-vCPU runners type-aware ESLint and tsc contend for CPU
-  # when run together, so each gets its own runner.
-  eslint:
-    name: ESLint, audit, secret scan
+  # Separate job: on 2-vCPU runners the lint:typed type program and tsc
+  # contend for CPU when run together, so each gets its own runner.
+  lint:
+    name: Lint, audit, secret scan
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -196,13 +196,23 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # One task at a time: each type-aware lint peaks near 4 GB, and the
-      # private-repo runner has 7 GB. Three at once got the runner killed.
-      - name: ESLint
+      # The pinned tsgolint fork binary that lint:typed downloads and checks;
+      # keyed by the pin, so it downloads once per release.
+      - name: tsgolint binary cache
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tsgolint
+          key: tsgolint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+
+      # One task at a time: the private-repo runner has 7 GB, and each
+      # package's lint:typed leg builds a type program (the typed rules run
+      # in the tsgolint fork only, never a second program through oxlint).
+      - name: Lint (oxlint and lint:typed)
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --concurrency=1
 
-      - name: ESLint (root scripts)
+      - name: Lint (root scripts)
         if: steps.scope.outputs.docs-only != 'true'
         run: bun run lint:scripts
 

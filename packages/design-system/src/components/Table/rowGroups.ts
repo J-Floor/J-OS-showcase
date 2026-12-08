@@ -76,7 +76,7 @@ function bucketRows<Data extends Record<string, unknown>>(
 			)
 		);
 		order.sort(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			(a, b) =>
 				(rank.get(a) ?? Number.POSITIVE_INFINITY) -
 				(rank.get(b) ?? Number.POSITIVE_INFINITY)

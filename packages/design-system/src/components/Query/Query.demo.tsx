@@ -1,8 +1,7 @@
+import { Button, Query, SkeletonList } from "@j-os/design-system";
 import { createSignal, For } from "solid-js";
 
-import { Button, Query, SkeletonList } from "@j-os/design-system";
-
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Query.demo.module.scss";
 
@@ -29,7 +28,7 @@ function DemoRows(props: { data: Item[] | null | undefined }) {
 		<Query.Content of={props.data}>
 			{(rows) => (
 				<ul class={styles.list}>
-					<For each={rows()}>{(r) => <li>{r.name}</li>}</For>
+					<For each={rows()}>{(row) => <li>{row.name}</li>}</For>
 				</ul>
 			)}
 		</Query.Content>
@@ -38,7 +37,9 @@ function DemoRows(props: { data: Item[] | null | undefined }) {
 
 function QueryDemo() {
 	const [state, setState] = createSignal("loading");
-	const data = (): Item[] | null | undefined => STATES[state()];
+	function data(): Item[] | null | undefined {
+		return STATES[state()];
+	}
 
 	return (
 		<div class={styles.stack}>
@@ -76,8 +77,8 @@ function QueryDemo() {
 	);
 }
 
-export default {
+export const queryDemo = defineDemo({
 	title: "Query",
 	render: () => <QueryDemo />,
 	controls: {},
-} satisfies Demo;
+});

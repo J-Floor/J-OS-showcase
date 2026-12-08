@@ -49,6 +49,10 @@ test("leaves the fields blank and editable when there is no navigation state", (
 	expect(screen.getByLabelText("First name")).toHaveValue("Changed");
 });
 
+function type(label: string, value: string) {
+	fireEvent.input(screen.getByLabelText(label), { target: { value } });
+}
+
 test("after submit, the pending screen says the email explains what to do for someone already in", async () => {
 	locationState = null;
 	mutateAsync.mockResolvedValue({ status: "pending" });
@@ -61,9 +65,6 @@ test("after submit, the pending screen says the email explains what to do for so
 
 	render(() => <SignUp />);
 
-	function type(label: string, value: string) {
-		fireEvent.input(screen.getByLabelText(label), { target: { value } });
-	}
 	type("First name", "Ada");
 	type("Last name", "Lovelace");
 	type("Email", "ada@example.com");

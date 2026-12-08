@@ -1,0 +1,565 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"categories": {
+		"correctness": "off"
+	},
+	"plugins": [
+		"eslint",
+		"typescript",
+		"unicorn",
+		"import",
+		"oxc",
+		"vitest",
+		"react",
+		"jsx-a11y"
+	],
+	"rules": {
+		"eslint/id-length": [
+			"error",
+			{
+				"exceptionPatterns": [],
+				"exceptions": ["_", "x", "y"],
+				"min": 2,
+				"properties": "never"
+			}
+		],
+		"eslint/complexity": ["error", 10],
+		"eslint/eqeqeq": ["error", "always"],
+		"eslint/for-direction": "error",
+		"eslint/func-style": [
+			"warn",
+			"declaration",
+			{
+				"allowArrowFunctions": false,
+				"allowTypeAnnotation": false,
+				"overrides": {}
+			}
+		],
+		"eslint/max-depth": ["error", 3],
+		"eslint/max-lines": [
+			"error",
+			{
+				"max": 400,
+				"skipBlankLines": true,
+				"skipComments": true
+			}
+		],
+		"eslint/max-lines-per-function": [
+			"error",
+			{
+				"max": 80,
+				"skipBlankLines": true,
+				"skipComments": true
+			}
+		],
+		"eslint/max-params": ["error", 4],
+		"eslint/no-array-constructor": "error",
+		"eslint/no-async-promise-executor": "error",
+		"eslint/no-case-declarations": "error",
+		"eslint/no-compare-neg-zero": "error",
+		"eslint/no-cond-assign": ["error", "except-parens"],
+		"eslint/no-console": ["warn", {}],
+		"eslint/no-constant-binary-expression": [
+			"error",
+			{
+				"checkRelationalComparisons": false
+			}
+		],
+		"eslint/no-constant-condition": [
+			"error",
+			{
+				"checkLoops": "allExceptWhileTrue"
+			}
+		],
+		"eslint/no-control-regex": "error",
+		"eslint/no-debugger": "error",
+		"eslint/no-delete-var": "error",
+		"eslint/no-dupe-else-if": "error",
+		"eslint/no-duplicate-case": "error",
+		"eslint/no-empty": [
+			"error",
+			{
+				"allowEmptyCatch": false
+			}
+		],
+		"eslint/no-empty-character-class": "error",
+		"eslint/no-empty-function": [
+			"error",
+			{
+				"allow": ["arrowFunctions"]
+			}
+		],
+		"eslint/no-empty-pattern": [
+			"error",
+			{
+				"allowObjectPatternsAsParameters": false
+			}
+		],
+		"eslint/no-empty-static-block": "error",
+		"eslint/no-ex-assign": "error",
+		"eslint/no-extra-boolean-cast": ["error", {}],
+		"eslint/no-fallthrough": [
+			"error",
+			{
+				"allowEmptyCase": false,
+				"reportUnusedFallthroughComment": false
+			}
+		],
+		"eslint/no-global-assign": [
+			"error",
+			{
+				"exceptions": []
+			}
+		],
+		"eslint/no-implicit-coercion": [
+			"warn",
+			{
+				"allow": ["!!"],
+				"boolean": true,
+				"disallowTemplateShorthand": false,
+				"number": true,
+				"string": true
+			}
+		],
+		"eslint/no-invalid-regexp": ["error", {}],
+		"eslint/no-irregular-whitespace": [
+			"error",
+			{
+				"skipComments": false,
+				"skipJSXText": false,
+				"skipRegExps": false,
+				"skipStrings": true,
+				"skipTemplates": false
+			}
+		],
+		"eslint/no-loss-of-precision": "error",
+		"eslint/no-magic-numbers": [
+			"error",
+			{
+				"detectObjects": false,
+				"enforceConst": true,
+				"ignore": [0, 1, -1, 2],
+				"ignoreArrayIndexes": true,
+				"ignoreEnums": true,
+				"ignoreNumericLiteralTypes": true,
+				"ignoreReadonlyClassProperties": true,
+				"ignoreTypeIndexes": true,
+				"ignoreDefaultValues": true
+			}
+		],
+		"eslint/no-misleading-character-class": [
+			"error",
+			{
+				"allowEscape": false
+			}
+		],
+		"eslint/no-nested-ternary": "error",
+		"eslint/no-nonoctal-decimal-escape": "error",
+		"eslint/no-prototype-builtins": "error",
+		"eslint/no-redeclare": "warn",
+		"eslint/no-regex-spaces": "error",
+		"eslint/no-restricted-imports": [
+			"error",
+			{
+				"patterns": [
+					{
+						"group": ["../**/*.module.scss"],
+						"message": "Import only your own .module.scss. Share styles through a SCSS partial or mixin (`@use`), or render the other component."
+					}
+				]
+			}
+		],
+		"eslint/no-restricted-properties": [
+			"error",
+			{
+				"object": "document",
+				"property": "startViewTransition",
+				"message": "Use viewTransition (or morph) from @j-os/design-system instead of calling the View Transitions API directly."
+			},
+			{
+				"property": "_unsafeUnwrap",
+				"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+			},
+			{
+				"property": "_unsafeUnwrapErr",
+				"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+			},
+			{
+				"property": "toUpperCase",
+				"message": "Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+			},
+			{
+				"property": "toLowerCase",
+				"message": "Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+			},
+			{
+				"object": "Promise",
+				"property": "reject",
+				"message": "Don't reject. Wrap a throwing call with Result.fromThrowable or ResultAsync.fromPromise, return err(...) for an expected failure, or call invariant(...) from @j-os/result for a bug."
+			}
+		],
+		"eslint/no-self-assign": [
+			"error",
+			{
+				"props": true
+			}
+		],
+		"eslint/no-shadow-restricted-names": [
+			"error",
+			{
+				"reportGlobalThis": true
+			}
+		],
+		"eslint/no-sparse-arrays": "error",
+		"eslint/no-unsafe-finally": "error",
+		"eslint/no-unsafe-optional-chaining": [
+			"error",
+			{
+				"disallowArithmeticOperators": false
+			}
+		],
+		"eslint/no-unused-expressions": [
+			"error",
+			{
+				"allowShortCircuit": false,
+				"allowTaggedTemplates": false,
+				"allowTernary": false
+			}
+		],
+		"eslint/no-unused-labels": "error",
+		"eslint/no-unused-private-class-members": "error",
+		"eslint/no-unused-vars": [
+			"warn",
+			{
+				"args": "after-used",
+				"caughtErrors": "all",
+				"fix": {
+					"imports": "safe-fix"
+				}
+			}
+		],
+		"eslint/no-useless-assignment": "error",
+		"eslint/no-useless-backreference": "error",
+		"eslint/no-useless-catch": "error",
+		"eslint/no-useless-constructor": "error",
+		"eslint/no-useless-escape": [
+			"error",
+			{
+				"allowRegexCharacters": []
+			}
+		],
+		"eslint/no-var": "error",
+		"eslint/prefer-const": [
+			"error",
+			{
+				"destructuring": "any",
+				"ignoreReadBeforeAssign": false
+			}
+		],
+		"eslint/prefer-rest-params": "error",
+		"eslint/prefer-spread": "error",
+		"eslint/preserve-caught-error": [
+			"error",
+			{
+				"requireCatchParameter": false
+			}
+		],
+		"eslint/require-yield": "error",
+		"eslint/use-isnan": [
+			"error",
+			{
+				"enforceForIndexOf": false,
+				"enforceForSwitchCase": true
+			}
+		],
+		"eslint/valid-typeof": [
+			"error",
+			{
+				"requireStringLiterals": false
+			}
+		],
+		"import/extensions": [
+			"error",
+			"always",
+			{
+				"ignorePackages": true,
+				"checkTypeImports": true,
+				"pathGroupOverrides": [
+					{
+						"pattern": "./**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../../../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../../../../../**/_generated/*",
+						"action": "ignore"
+					},
+					{
+						"pattern": "../../../../../../../../**/_generated/*",
+						"action": "ignore"
+					}
+				]
+			}
+		],
+		"import/no-default-export": "warn",
+		"oxc/bad-bitwise-operator": "error",
+		"react/jsx-no-duplicate-props": "error",
+		"react/jsx-no-script-url": "error",
+		"react/jsx-no-undef": "error",
+		"react/self-closing-comp": "warn",
+		"typescript/adjacent-overload-signatures": "error",
+		"typescript/array-type": "error",
+		"typescript/ban-ts-comment": [
+			"error",
+			{
+				"minimumDescriptionLength": 10
+			}
+		],
+		"typescript/ban-tslint-comment": "error",
+		"typescript/class-literal-property-style": "error",
+		"typescript/consistent-generic-constructors": "error",
+		"typescript/consistent-indexed-object-style": "error",
+		"typescript/consistent-type-assertions": "error",
+		"typescript/consistent-type-definitions": ["warn", "type"],
+		"typescript/no-confusing-non-null-assertion": "error",
+		"typescript/no-duplicate-enum-values": "error",
+		"typescript/no-dynamic-delete": "error",
+		"typescript/no-empty-object-type": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-extra-non-null-assertion": "error",
+		"typescript/no-extraneous-class": "error",
+		"typescript/no-inferrable-types": "warn",
+		"typescript/no-invalid-void-type": "error",
+		"typescript/no-misused-new": "error",
+		"typescript/no-namespace": "error",
+		"typescript/no-non-null-asserted-nullish-coalescing": "error",
+		"typescript/no-non-null-asserted-optional-chain": "error",
+		"typescript/no-require-imports": "error",
+		"typescript/no-this-alias": "error",
+		"typescript/no-unnecessary-type-constraint": "error",
+		"typescript/no-unsafe-declaration-merging": "error",
+		"typescript/no-unsafe-function-type": "error",
+		"typescript/no-wrapper-object-types": "error",
+		"typescript/prefer-as-const": "error",
+		"typescript/prefer-for-of": "error",
+		"typescript/prefer-function-type": "error",
+		"typescript/prefer-literal-enum-member": "error",
+		"typescript/prefer-namespace-keyword": "error",
+		"typescript/triple-slash-reference": "error",
+		"typescript/unified-signatures": "error",
+		"unicorn/consistent-function-scoping": [
+			"error",
+			{
+				"checkArrowFunctions": true
+			}
+		],
+		"unicorn/no-array-callback-reference": "error",
+		"unicorn/no-useless-undefined": [
+			"error",
+			{
+				"checkArguments": false,
+				"checkArrowFunctionBody": true
+			}
+		],
+		"unicorn/prefer-string-replace-all": "error",
+		"unicorn/prefer-ternary": ["error", "always"],
+		"unicorn/no-array-reverse": [
+			"error",
+			{
+				"allowExpressionStatement": true
+			}
+		],
+		"unicorn/no-await-expression-member": "error",
+		"unicorn/no-negated-condition": "error",
+		"vitest/no-standalone-expect": "error",
+		"vitest/expect-expect": [
+			"error",
+			{
+				"assertFunctionNames": ["expect*"]
+			}
+		],
+		"vitest/valid-expect": [
+			"error",
+			{
+				"maxArgs": 2
+			}
+		],
+		"vitest/prefer-hooks-on-top": "error",
+		"vitest/no-identical-title": "error",
+		"vitest/valid-title": "error",
+		"vitest/no-focused-tests": "error",
+		"vitest/no-disabled-tests": "error",
+		"vitest/no-interpolation-in-snapshots": "error",
+		"vitest/prefer-to-have-length": "error",
+		"vitest/prefer-to-contain": "error",
+		"vitest/hoisted-apis-on-top": "error",
+		"eslint/no-unexpected-multiline": "error",
+		"eslint/no-new": "error",
+		"oxc/missing-throw": "error",
+		"eslint/no-warning-comments": [
+			"error",
+			{
+				"terms": ["todo", "fixme"]
+			}
+		],
+		"eslint/no-loop-func": "error",
+		"eslint/no-labels": "error",
+		"eslint/no-unmodified-loop-condition": "error",
+		"eslint/no-self-compare": "error",
+		"oxc/const-comparisons": "error",
+		"eslint/no-param-reassign": "error",
+		"eslint/no-new-wrappers": "error",
+		"unicorn/new-for-builtins": "error",
+		"eslint/default-case-last": "error",
+		"eslint/no-useless-return": "error",
+		"eslint/no-eval": "error",
+		"eslint/no-new-func": "error",
+		"jsx-a11y/alt-text": "error",
+		"react/forbid-component-props": [
+			"error",
+			{
+				"forbid": ["unmountOnExit"]
+			}
+		]
+	},
+	"overrides": [
+		{
+			"files": ["**/*.js", "**/*.mjs"],
+			"env": {
+				"browser": true,
+				"node": true,
+				"es2024": true
+			},
+			"rules": {
+				"eslint/constructor-super": "error",
+				"eslint/getter-return": [
+					"error",
+					{
+						"allowImplicit": false
+					}
+				],
+				"eslint/no-class-assign": "error",
+				"eslint/no-const-assign": "error",
+				"eslint/no-dupe-class-members": "error",
+				"eslint/no-dupe-keys": "error",
+				"eslint/no-func-assign": "error",
+				"eslint/no-import-assign": "error",
+				"eslint/no-new-native-nonconstructor": "error",
+				"eslint/no-obj-calls": "error",
+				"eslint/no-setter-return": "error",
+				"eslint/no-this-before-super": "error",
+				"eslint/no-undef": [
+					"error",
+					{
+						"typeof": false
+					}
+				],
+				"eslint/no-unreachable": "error",
+				"eslint/no-unsafe-negation": [
+					"error",
+					{
+						"enforceForOrderingRelations": false
+					}
+				],
+				"eslint/no-with": "error",
+				"eslint/no-var": "off",
+				"eslint/prefer-const": "off",
+				"eslint/prefer-rest-params": "off",
+				"eslint/prefer-spread": "off"
+			}
+		},
+		{
+			"files": [
+				"**/*.test.*",
+				"**/test-stubs/**",
+				"**/src/test/**",
+				"**/test-helpers.ts"
+			],
+			"rules": {
+				"eslint/no-restricted-properties": [
+					"error",
+					{
+						"object": "document",
+						"property": "startViewTransition",
+						"message": "Use viewTransition (or morph) from @j-os/design-system instead of calling the View Transitions API directly."
+					},
+					{
+						"property": "toUpperCase",
+						"message": "Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					},
+					{
+						"property": "toLowerCase",
+						"message": "Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"**/*.test.{ts,tsx}",
+				"**/vitest.setup.{ts,tsx}",
+				"**/test/**",
+				"**/test-stubs/**"
+			],
+			"rules": {
+				"eslint/no-empty-function": [
+					"error",
+					{
+						"allow": ["arrowFunctions", "methods"]
+					}
+				],
+				"eslint/no-magic-numbers": "off",
+				"eslint/max-lines-per-function": "off",
+				"eslint/max-lines": "off",
+				"eslint/complexity": "off",
+				"eslint/max-params": "off",
+				"eslint/no-restricted-properties": [
+					"error",
+					{
+						"property": "toUpperCase",
+						"message": "Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					},
+					{
+						"property": "toLowerCase",
+						"message": "Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"**/convex/schema.ts",
+				"**/convex/http.ts",
+				"**/convex/crons.ts",
+				"**/convex/convex.config.ts",
+				"**/convex/auth.config.ts"
+			],
+			"rules": {
+				"import/no-default-export": "off"
+			}
+		}
+	]
+}

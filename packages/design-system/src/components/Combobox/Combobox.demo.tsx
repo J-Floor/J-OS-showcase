@@ -2,24 +2,24 @@ import { Combobox } from "@j-os/design-system";
 import { For } from "solid-js";
 
 import { FRAMEWORKS } from "../../../demo/fixtures.ts";
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const frameworks = FRAMEWORKS;
 
-export default {
+export const comboboxDemo = defineDemo({
 	title: "Combobox",
-	render: (p) => (
+	render: (props) => (
 		<Combobox.Root
-			label={p.label}
-			placeholder={p.placeholder}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			allowClearing={p.allowClearing}
-			positioning={{ sameWidth: p.sameWidth }}
-			multiple={p.multiple}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
+			label={props.label}
+			placeholder={props.placeholder}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			allowClearing={props.allowClearing}
+			positioning={{ sameWidth: props.sameWidth }}
+			multiple={props.multiple}
+			invalid={props.invalid}
+			required={props.required}
+			disabled={props.disabled}
 		>
 			<For each={frameworks}>
 				{(framework) => (
@@ -33,7 +33,7 @@ export default {
 					</Combobox.Option>
 				)}
 			</For>
-			<Combobox.Empty>{p.emptyText}</Combobox.Empty>
+			<Combobox.Empty>{props.emptyText}</Combobox.Empty>
 		</Combobox.Root>
 	),
 	controls: {
@@ -54,4 +54,4 @@ export default {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

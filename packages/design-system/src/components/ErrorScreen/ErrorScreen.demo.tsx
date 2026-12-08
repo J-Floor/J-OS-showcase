@@ -1,14 +1,14 @@
 import { ErrorScreen } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const errorScreenDemo = defineDemo({
 	title: "ErrorScreen",
-	render: (p) => (
+	render: (props) => (
 		<ErrorScreen
-			message={p.message}
+			message={props.message}
 			onRetry={() => {
-				// eslint-disable-next-line no-console -- the demo shows the callback firing
+				// oxlint-disable-next-line eslint/no-console -- the demo shows the callback firing
 				console.info("onRetry");
 			}}
 		/>
@@ -23,4 +23,4 @@ export default {
 	presets: {
 		"Render error": { message: "Demo error: the component exploded." },
 	},
-} satisfies Demo;
+});

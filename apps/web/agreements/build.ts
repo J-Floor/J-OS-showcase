@@ -67,7 +67,7 @@ function failTypst(message: string, detail?: string): never {
 }
 
 function assertTypstVersion(): void {
-	// eslint-disable-next-line sonarjs/no-os-command-from-path -- typst is a pinned dev-time tool found on PATH; assertTypstVersion verifies the version
+	// tsgolint-disable-next-line no-os-command-from-path -- typst is a pinned dev-time tool found on PATH; assertTypstVersion verifies the version
 	const result = spawnSync("typst", ["--version"], {
 		cwd: WEB,
 		encoding: "utf8",
@@ -87,7 +87,7 @@ function assertTypstVersion(): void {
 
 function compile(source: string, out: string): void {
 	const result = spawnSync(
-		// eslint-disable-next-line sonarjs/no-os-command-from-path -- typst is a pinned dev-time tool found on PATH; assertTypstVersion verifies the version
+		// tsgolint-disable-next-line no-os-command-from-path -- typst is a pinned dev-time tool found on PATH; assertTypstVersion verifies the version
 		"typst",
 		[
 			"compile",

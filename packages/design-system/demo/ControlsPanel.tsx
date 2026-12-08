@@ -1,6 +1,5 @@
-import { For, Match, Switch, type JSX } from "solid-js";
-
 import { Checkbox, Input, NumberInput, Select } from "@j-os/design-system";
+import { For, Match, Switch, type JSX } from "solid-js";
 
 import styles from "./playground.module.scss";
 import type { Control, Demo } from "./types.ts";

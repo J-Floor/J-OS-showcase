@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- cohesive module kept whole: splitting it would only move code, not clarify it */
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 
@@ -837,8 +838,9 @@ async function didCreateMemberTester(
 		accessFrom: now - DAY_MS,
 		accessUntil: now + MEMBER_TESTER_ACCESS_DAYS * DAY_MS,
 	};
-	if (existing) await context.db.patch(existing._id, profile);
-	else await context.db.insert("people", { email: memberEmail, ...profile });
+	await (existing
+		? context.db.patch(existing._id, profile)
+		: context.db.insert("people", { email: memberEmail, ...profile }));
 	return !existing;
 }
 

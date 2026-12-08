@@ -25,7 +25,7 @@ function CachedPage() {
 }
 
 test("shows PageSkeleton until the loader resolves, then renders the page", async () => {
-	let resolveLoad!: (c: Component) => void;
+	let resolveLoad!: (component: Component) => void;
 	const promise = new Promise<Component>((resolve) => {
 		resolveLoad = resolve;
 	});

@@ -1,24 +1,26 @@
+import { IconButton, type IconButtonProps, Menu } from "@j-os/design-system";
 import { Show } from "solid-js";
 
-import { IconButton, type IconButtonProps, Menu } from "@j-os/design-system";
+import {
+	defineDemo,
+	disabling,
+	emptyAsUndefined,
+} from "../../../demo/types.ts";
 
-import type { Demo } from "../../../demo/types.ts";
-
-export default {
+export const iconButtonDemo = defineDemo({
 	title: "IconButton",
-	render: (p) => (
+	render: (props) => (
 		<Show
-			when={p.asMenuTrigger}
+			when={props.asMenuTrigger}
 			fallback={
 				<IconButton
-					tooltipLabel={p.tooltipLabel}
-					disabled={p.disabled}
-					disabledReason={p.disabledReason || undefined}
-					isLoading={p.isLoading}
-					badge={p.badge || undefined}
-					badgeLabel={p.badgeLabel || undefined}
+					tooltipLabel={props.tooltipLabel}
+					{...disabling(props.disabled, props.disabledReason)}
+					isLoading={props.isLoading}
+					badge={emptyAsUndefined(props.badge)}
+					badgeLabel={emptyAsUndefined(props.badgeLabel)}
 				>
-					{p.icon}
+					{props.icon}
 				</IconButton>
 			}
 		>
@@ -26,17 +28,16 @@ export default {
 				<Menu.Trigger
 					asChild={(triggerProps) => (
 						<IconButton
-							tooltipLabel={p.tooltipLabel}
-							disabled={p.disabled}
-							disabledReason={p.disabledReason || undefined}
-							isLoading={p.isLoading}
-							badge={p.badge || undefined}
-							badgeLabel={p.badgeLabel || undefined}
+							tooltipLabel={props.tooltipLabel}
+							{...disabling(props.disabled, props.disabledReason)}
+							isLoading={props.isLoading}
+							badge={emptyAsUndefined(props.badge)}
+							badgeLabel={emptyAsUndefined(props.badgeLabel)}
 							triggerProps={
 								triggerProps() as IconButtonProps["triggerProps"]
 							}
 						>
-							{p.icon}
+							{props.icon}
 						</IconButton>
 					)}
 				/>
@@ -86,4 +87,4 @@ export default {
 			asMenuTrigger: true,
 		},
 	},
-} satisfies Demo;
+});

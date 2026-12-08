@@ -39,7 +39,7 @@ export async function historyFor(
 	const sourced = await Promise.all(sourcesFor(context, readers, scope));
 	const entries = sourced
 		.flat()
-		// eslint-disable-next-line id-length -- conventional comparator parameter names
+		// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 		.toSorted((a, b) => b.at - a.at);
 	return asyncMap(entries, async (entry) => ({
 		...entry,

@@ -80,7 +80,7 @@ describe("MessageStore", () => {
 		store.add({ ...message("a", 1), text: "purged-marker-text" });
 		store.purgeOlderThan(2);
 		store.close();
-		expect(readFileSync(path).includes("purged-marker-text")).toBe(false);
+		expect(readFileSync(path, "utf8")).not.toContain("purged-marker-text");
 		store = new MessageStore(path);
 	});
 	it("marks a batch processed in one transaction", () => {

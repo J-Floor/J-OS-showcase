@@ -83,10 +83,10 @@ const SERVER_TIMEOUT: ClientError = {
 };
 
 /** A browser push API call, as a Result carrying `message` on failure. */
-function fromBrowser<T>(
-	promise: PromiseLike<T>,
+function fromBrowser<Value>(
+	promise: PromiseLike<Value>,
 	message: string
-): ResultAsync<T, ClientError> {
+): ResultAsync<Value, ClientError> {
 	return ResultAsync.fromPromise(
 		Promise.resolve(promise),
 		(): ClientError => ({ code: "PushBrowserFailed", message })
@@ -263,7 +263,7 @@ function currentKeyBytes(): Uint8Array | undefined {
 	if (key === undefined) return undefined;
 	const decoded = decodeKey(key);
 	if (decoded.isErr())
-		// eslint-disable-next-line no-console -- an undecodable key means a broken build; surface it for debugging
+		// oxlint-disable-next-line eslint/no-console -- an undecodable key means a broken build; surface it for debugging
 		console.warn("[push] the VAPID public key could not be decoded");
 	return decoded.unwrapOr(undefined);
 }

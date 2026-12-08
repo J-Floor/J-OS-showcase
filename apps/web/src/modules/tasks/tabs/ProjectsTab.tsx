@@ -149,9 +149,9 @@ function createProjectSelection(options: {
  *  draw. */
 function UndatedProjects(props: {
 	projects: Project[];
-	leaderName: (p: Project) => string | undefined;
-	taskCount: (p: Project) => number | undefined;
-	onOpen: (p: Project) => void;
+	leaderName: (project: Project) => string | undefined;
+	taskCount: (project: Project) => number | undefined;
+	onOpen: (project: Project) => void;
 	onHoverIntent: () => void;
 }) {
 	return (

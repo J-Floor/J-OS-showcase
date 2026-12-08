@@ -105,7 +105,7 @@ export async function mayPublicSubmit(
 ): Promise<boolean> {
 	const { ok } = await rateLimiter.limit(context, "publicSubmit");
 	if (!ok) {
-		// eslint-disable-next-line no-console -- surface a tripped global cap in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface a tripped global cap in the Convex logs
 		console.warn(
 			`[publicSubmit] global cap reached; ${form} submission dropped`
 		);

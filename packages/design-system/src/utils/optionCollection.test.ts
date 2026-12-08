@@ -52,7 +52,7 @@ function recordsOf(
 	).records();
 }
 
-function inRoot<T>(run: () => T): T {
+function inRoot<Value>(run: () => Value): Value {
 	return createRoot((dispose) => {
 		const result = run();
 		dispose();

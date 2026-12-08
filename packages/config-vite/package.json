@@ -14,14 +14,14 @@
 	},
 	"scripts": {
 		"lint": "bun run lint:logic",
-		"lint:logic": "eslint index.js --cache --max-warnings 0",
+		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives index.js && bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
 	},
 	"devDependencies": {
-		"@j-os/config-eslint": "workspace:*",
-		"eslint": "catalog:",
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"oxlint": "catalog:",
 		"typescript": "catalog:",
-		"typescript-eslint": "catalog:",
 		"vite": "catalog:",
 		"vite-plugin-solid": "catalog:"
 	},

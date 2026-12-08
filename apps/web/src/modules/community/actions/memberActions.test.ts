@@ -54,13 +54,13 @@ test("a selection where nothing applies narrows to nothing", () => {
 // @solidjs/testing-library. The root is disposed right after `actions()` is
 // read; the returned descriptors are plain closures over mocked, non-reactive
 // functions, so calling `run`/`can` on them afterwards is fine.
-function withRoot<T>(function_: () => T): T {
-	let result: T | undefined;
+function withRoot<Value>(function_: () => Value): Value {
+	let result: Value | undefined;
 	createRoot((dispose) => {
 		result = function_();
 		dispose();
 	});
-	return result as T;
+	return result as Value;
 }
 
 const { kickOutMock, upgradeToMemberMock, moveManyMock } = vi.hoisted(() => ({
@@ -133,7 +133,7 @@ test("useMemberActions offers R/change role, K/kick out, A/view agreement, with 
 	expect(
 		actions
 			.map((action) => [action.id, action.hotkey])
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a[0].localeCompare(b[0]))
 	).toEqual([
 		["agreement", "A"],
@@ -258,7 +258,7 @@ test("useGuestActions offers M/upgrade, K/kick out and A/view agreement, with no
 	expect(
 		actions
 			.map((action) => [action.id, action.hotkey])
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a[0].localeCompare(b[0]))
 	).toEqual([
 		["agreement", "A"],

@@ -106,7 +106,7 @@ export function SuggestionSheet(
 					<Sheet.Body loading={props.loading}>{null}</Sheet.Body>
 				}
 			>
-				{/* eslint-disable-next-line @typescript-eslint/no-unused-vars -- Show needs the key param to rebuild */}
+				{/* oxlint-disable-next-line eslint/no-unused-vars -- Show needs the key param to rebuild */}
 				{(_key) => {
 					// Live row for this id; the keyed Show is disposed when the
 					// id goes away, so the row is always there while it runs.

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- TV remotes report Back (10009) only through keyCode; `key` is unreliable on Tizen */
+/* tsgolint-disable no-deprecated -- TV remotes report Back (10009) only through keyCode; `key` is unreliable on Tizen */
 /** Remote-control menu: any key opens it, Exit leaves the app. Pure DOM, Chrome 76. */
 import { ignore } from "@j-os/result";
 import { Result } from "neverthrow";

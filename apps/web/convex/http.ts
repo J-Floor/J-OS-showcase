@@ -90,10 +90,10 @@ type HttpContext = Parameters<Parameters<typeof httpAction>[0]>[0];
  * a person. It must carry the shared secret; with no secret configured it
  * answers 404.
  */
-function chatRoute<T>(
+function chatRoute<Value>(
 	route: keyof typeof CHAT_PATHS,
-	parse: (value: unknown) => T | null,
-	apply: (context: HttpContext, value: T) => Promise<unknown>
+	parse: (value: unknown) => Value | null,
+	apply: (context: HttpContext, value: Value) => Promise<unknown>
 ) {
 	http.route({
 		path: CHAT_PATHS[route],
@@ -115,7 +115,7 @@ function chatRoute<T>(
 chatRoute("suggestions", parseBatch, async (context, batch) => {
 	// The count only: a skipped suggestion may quote the chat text.
 	if (batch.skipped > 0)
-		// eslint-disable-next-line no-console -- the operator reads skipped suggestions in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads skipped suggestions in the Convex logs
 		console.warn(
 			`[chat-ingest] skipped ${String(batch.skipped)} invalid suggestion(s)`
 		);

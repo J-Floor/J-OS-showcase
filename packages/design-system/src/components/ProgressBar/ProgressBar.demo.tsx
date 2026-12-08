@@ -1,10 +1,12 @@
 import { ProgressBar } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const progressBarDemo = defineDemo({
 	title: "ProgressBar",
-	render: (p) => <ProgressBar value={p.value} max={p.max} label="Progress" />,
+	render: (props) => (
+		<ProgressBar value={props.value} max={props.max} label="Progress" />
+	),
 	controls: {
 		value: { type: "number", default: 3 },
 		max: { type: "number", default: 8 },
@@ -13,4 +15,4 @@ export default {
 		Done: { value: 8, max: 8 },
 		"Nothing to do": { value: 0, max: 0 },
 	},
-} satisfies Demo;
+});

@@ -1,9 +1,8 @@
-import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Button, EmptyState, Icon, Table } from "@j-os/design-system";
-
 import type { JfColumnDefinition } from "@j-os/design-system";
+import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Table.demo.module.scss";
 
@@ -18,18 +17,18 @@ const endlessColumns: JfColumnDefinition<Entry>[] = [
 		id: "batch",
 		header: "Batch",
 		dataType: "string",
-		accessorFn: (r) => r.batchId,
-		groupLabel: (r) => r.batchName,
+		accessorFn: (row) => row.batchId,
+		groupLabel: (row) => row.batchName,
 	},
 	{ accessorKey: "id", header: "Entry", dataType: "string" },
 ];
 
 function entries(from: number): Entry[] {
-	return Array.from({ length: ENDLESS_CHUNK }, (_, i) => {
-		const n = from + i;
-		const batch = String(Math.floor(n / ENDLESS_CHUNK) + 1);
+	return Array.from({ length: ENDLESS_CHUNK }, (_, offset) => {
+		const entry = from + offset;
+		const batch = String(Math.floor(entry / ENDLESS_CHUNK) + 1);
 		return {
-			id: `Entry ${String(n + 1)}`,
+			id: `Entry ${String(entry + 1)}`,
 			batchId: `batch-${batch}`,
 			batchName: `Batch ${batch}`,
 		};
@@ -110,7 +109,7 @@ const columns: JfColumnDefinition<Item>[] = [
 		dataType: "boolean",
 		size: "content",
 		cell: (info) => (info.row.original.onSite ? "Yes" : "No"),
-		measureText: (r) => (r.onSite ? "Yes" : "No"),
+		measureText: (row) => (row.onSite ? "Yes" : "No"),
 	},
 	{
 		accessorKey: "bio",
@@ -178,20 +177,20 @@ function SelectionActions(): JSX.Element {
 	return (
 		<>
 			<Button
-				onClick={() =>
-					// eslint-disable-next-line no-console -- demo action
+				onClick={() => {
+					// oxlint-disable-next-line eslint/no-console -- demo action
 					console.log(
 						"Promote:",
 						selection.rows().map((row) => row.name)
-					)
-				}
+					);
+				}}
 			>
 				<Icon>arrow_upward</Icon>Promote {selection.count()}
 			</Button>
 			<Button
 				variant="secondary"
 				onClick={() => {
-					// eslint-disable-next-line no-console -- demo action
+					// oxlint-disable-next-line eslint/no-console -- demo action
 					console.log("Export:", selection.rows());
 					selection.clear();
 				}}
@@ -202,45 +201,45 @@ function SelectionActions(): JSX.Element {
 	);
 }
 
-function tableData(p: { loading?: boolean; empty?: boolean }) {
-	if (p.loading) return undefined;
-	return p.empty ? [] : data;
+function tableData(state: { loading?: boolean; empty?: boolean }) {
+	if (state.loading) return;
+	return state.empty ? [] : data;
 }
 
-export default {
+export const tableDemo = defineDemo({
 	title: "Table",
 	// `enableRowSelection`, `groupBy` and `headerColumn` are read once when
 	// `Table.Root` builds its table; the keyed <Show> remounts the table when
 	// those controls change so the preview reflects them (real usage passes
 	// these statically).
-	render: (p) => (
+	render: (props) => (
 		<Show
-			when={!p.endless}
+			when={!props.endless}
 			fallback={
-				<Show when={String(p.grouped)} keyed>
-					<EndlessTable grouped={p.grouped} />
+				<Show when={String(props.grouped)} keyed>
+					<EndlessTable grouped={props.grouped} />
 				</Show>
 			}
 		>
 			<Show
-				when={`${String(p.enableRowSelection)}|${String(p.grouped)}|${String(p.headerColumn)}`}
+				when={`${String(props.enableRowSelection)}|${String(props.grouped)}|${String(props.headerColumn)}`}
 				keyed
 			>
 				<Table.Root
 					columns={columns}
-					data={tableData(p)}
+					data={tableData(props)}
 					getRowId={(row) => row.name}
-					enableRowSelection={p.enableRowSelection}
-					stickyHeader={p.stickyHeader}
-					headerColumn={p.headerColumn}
-					groupBy={p.grouped ? "role" : undefined}
+					enableRowSelection={props.enableRowSelection}
+					stickyHeader={props.stickyHeader}
+					headerColumn={props.headerColumn}
+					groupBy={props.grouped ? "role" : undefined}
 				>
 					{/* The bar shows only while a row is checked; its actions
 					    read the selection with Table.useSelection. */}
 					<Table.BatchActions>
 						<SelectionActions />
 					</Table.BatchActions>
-					<Show when={p.customEmpty}>
+					<Show when={props.customEmpty}>
 						<Table.Empty>
 							<EmptyState
 								icon="add"
@@ -273,4 +272,4 @@ export default {
 		"Load more at the end": { endless: true, grouped: true },
 		"Windowed flat rows": { endless: true },
 	},
-} satisfies Demo;
+});

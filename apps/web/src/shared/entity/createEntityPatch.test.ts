@@ -37,9 +37,9 @@ function refused(): Promise<never> {
 	return Promise.reject(new ConvexError(REFUSAL));
 }
 
-function deferred<T>() {
-	let resolve!: (value: T) => void;
-	const promise = new Promise<T>((resolvePromise) => {
+function deferred<Value>() {
+	let resolve!: (value: Value) => void;
+	const promise = new Promise<Value>((resolvePromise) => {
 		resolve = resolvePromise;
 	});
 	return { promise, resolve };

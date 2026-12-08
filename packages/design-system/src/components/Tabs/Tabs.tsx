@@ -75,7 +75,7 @@ function createActionsRegistry(): ActionsRegistry {
 		checkBar: () => {
 			if (!import.meta.env.DEV || hasWarned || hasBar()) return;
 			hasWarned = true;
-			// eslint-disable-next-line no-console -- a warning for the developer, not the user
+			// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 			console.warn(
 				"Tabs.Actions render inside a Tabs.Bar, and this Tabs.Root has none."
 			);
@@ -88,19 +88,19 @@ const ROOT_SELECTOR = '[data-scope="tabs"][data-part="root"]';
 /**
  * Binds the active tab to a URL search param. The component owns the
  * read/validate/write logic; the consumer injects the router primitives
- * (`get`/`set`), so `Tabs` itself stays router-agnostic. `K` is the union of
+ * (`get`/`set`), so `Tabs` itself stays router-agnostic. `Key` is the union of
  * valid tab values, so `fallback`/`keys`/`set` are all checked against it.
  */
-export type TabsUrlParameter<K extends string = string> = {
+export type TabsUrlParameter<Key extends string = string> = {
 	/** Reads the current raw param value (a router getter). A repeated param
 	 * (`string[]`) or absent param falls back. */
 	get: () => string | string[] | undefined;
 	/** Writes the param (a router setter). */
-	set: (value: K) => void;
+	set: (value: Key) => void;
 	/** Value used when the param is absent or not listed in `keys`. */
-	fallback: K;
+	fallback: Key;
 	/** Allowed values. A param outside this set falls back. */
-	keys?: readonly K[];
+	keys?: readonly Key[];
 };
 
 /** The parts of THIS root, not of a Tabs nested inside one of its panels. */
@@ -163,9 +163,9 @@ function swipeBetweenTabs(
 	});
 }
 
-export type TabsRootProps<K extends string = string> = ArkTabs.RootProps & {
-	value?: K;
-	urlParam?: TabsUrlParameter<K>;
+export type TabsRootProps<Key extends string = string> = ArkTabs.RootProps & {
+	value?: Key;
+	urlParam?: TabsUrlParameter<Key>;
 };
 
 /**
@@ -179,7 +179,7 @@ export type TabsRootProps<K extends string = string> = ArkTabs.RootProps & {
  * the URL param as a click does. See `utils/swipe.ts` for what never starts
  * a swipe.
  */
-function Root<K extends string = string>(props: TabsRootProps<K>) {
+function Root<Key extends string = string>(props: TabsRootProps<Key>) {
 	const [local, rest] = splitProps(props, [
 		"urlParam",
 		"value",
@@ -210,7 +210,7 @@ function Root<K extends string = string>(props: TabsRootProps<K>) {
 		const root = rootElement;
 		function apply(): void {
 			setInner(next);
-			urlParameter?.set(next as K);
+			urlParameter?.set(next as Key);
 			onChange?.(details);
 		}
 		if (!root || previous === undefined) {

@@ -64,7 +64,7 @@ export function PerksList(props: PerksListProps) {
 	// New perk is the page's, bound here since the list knows when a sheet
 	// is open: N must not start a second perk over the one on screen. Only
 	// where the page offers create.
-	// eslint-disable-next-line solid/reactivity -- handed over once, like a ref
+	// tsgolint-disable-next-line solid-reactivity -- handed over once, like a ref
 	const handOver = props.newPerkRef;
 	if (handOver !== undefined)
 		handOver(

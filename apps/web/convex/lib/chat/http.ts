@@ -13,11 +13,11 @@ const HTTP_TOO_LARGE = 413;
 const HTTP_TOO_MANY = 429;
 const HTTP_SERVER_ERROR = 500;
 
-export type ChatPostDeps<T> = {
+export type ChatPostDeps<Value> = {
 	secret: string | undefined;
 	limit: () => Promise<boolean>;
-	parse: (value: unknown) => T | null;
-	apply: (value: T) => Promise<unknown>;
+	parse: (value: unknown) => Value | null;
+	apply: (value: Value) => Promise<unknown>;
 };
 
 function status(code: number): Response {
@@ -25,9 +25,9 @@ function status(code: number): Response {
 }
 
 /** A chat bot POST: 404 until the secret is set, then auth, rate limit, size, shape; 500 when applying fails. Never echoes the body. */
-export async function handleChatPost<T>(
+export async function handleChatPost<Value>(
 	request: Request,
-	deps: ChatPostDeps<T>
+	deps: ChatPostDeps<Value>
 ): Promise<Response> {
 	if (!deps.secret) return status(HTTP_NOT_FOUND);
 	const header = request.headers.get("authorization");
@@ -50,7 +50,7 @@ export async function handleChatPost<T>(
 	if (applied.isErr()) {
 		// A fixed line only: the error may quote the chat text. 500 so the
 		// bot retries.
-		// eslint-disable-next-line no-console -- the operator reads a failed batch in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a failed batch in the Convex logs
 		console.error("[chat-ingest] apply failed");
 		return status(HTTP_SERVER_ERROR);
 	}

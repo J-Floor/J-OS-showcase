@@ -4,9 +4,9 @@
 import { v, type Infer } from "convex/values";
 import type { ResultAsync } from "neverthrow";
 
-/* eslint-disable @typescript-eslint/no-magic-numbers -- the range literals are the ranges' values */
+/* oxlint-disable eslint/no-magic-numbers -- the range literals are the ranges' values */
 export const WEB_ANALYTICS_RANGES = [7, 30, 90] as const;
-/* eslint-enable @typescript-eslint/no-magic-numbers -- end of range literals */
+/* oxlint-enable eslint/no-magic-numbers -- end of range literals */
 export const webAnalyticsRangeValidator = v.union(
 	...WEB_ANALYTICS_RANGES.map((days) => v.literal(days))
 );

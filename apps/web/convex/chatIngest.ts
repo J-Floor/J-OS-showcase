@@ -1,5 +1,5 @@
-import { v } from "convex/values";
 import { getOneFrom } from "convex-helpers/server/relationships";
+import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -195,16 +195,15 @@ export const recordHeartbeat = internalMutation({
 	args: { heartbeat: chatHeartbeat, now: v.number() },
 	handler: async (context, { heartbeat, now }) => {
 		const existing = await context.db.query("chatIngestStatus").first();
-		if (existing)
-			await context.db.replace(existing._id, {
-				...heartbeat,
-				receivedAt: now,
-			});
-		else
-			await context.db.insert("chatIngestStatus", {
-				...heartbeat,
-				receivedAt: now,
-			});
+		await (existing
+			? context.db.replace(existing._id, {
+					...heartbeat,
+					receivedAt: now,
+				})
+			: context.db.insert("chatIngestStatus", {
+					...heartbeat,
+					receivedAt: now,
+				}));
 		return null;
 	},
 });

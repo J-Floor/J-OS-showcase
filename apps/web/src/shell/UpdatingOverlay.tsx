@@ -21,6 +21,11 @@ function InertRoot() {
 	return null;
 }
 
+function isReady() {
+	const progress = updateProgress();
+	return progress !== undefined && progress.done >= progress.total;
+}
+
 /**
  * Full-screen "Updating the app…" cover, shown while a new build installs
  * over the running one. The reload onto the new build removes it; without
@@ -30,10 +35,6 @@ function InertRoot() {
  * report arrives, and a spinner until then (or when the browser sends none).
  */
 export function UpdatingOverlay() {
-	function isReady() {
-		const progress = updateProgress();
-		return progress !== undefined && progress.done >= progress.total;
-	}
 	return (
 		<Show when={isUpdating()}>
 			<InertRoot />

@@ -1,14 +1,14 @@
 import { Highlight } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const highlightDemo = defineDemo({
 	title: "Highlight",
-	render: (p) => (
+	render: (props) => (
 		<p>
 			<Highlight
 				text="Ada Lovelace wrote the first algorithm for the Analytical Engine"
-				query={p.query as string}
+				query={props.query}
 			/>
 		</p>
 	),
@@ -21,4 +21,4 @@ export default {
 		"Case-insensitive": { query: "ada" },
 		"Several words": { query: "the" },
 	},
-} satisfies Demo;
+});

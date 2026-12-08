@@ -289,9 +289,12 @@ test("a sheet's keys, bound inside it, answer while it is on top, and not under 
 });
 
 /** A run that stays in flight until `settle` is called. */
-function inFlight<T>(value: T): { promise: Promise<T>; settle: () => void } {
-	let resolve: ((settled: T) => void) | undefined;
-	const promise = new Promise<T>((done) => {
+function inFlight<Value>(value: Value): {
+	promise: Promise<Value>;
+	settle: () => void;
+} {
+	let resolve: ((settled: Value) => void) | undefined;
+	const promise = new Promise<Value>((done) => {
 		resolve = done;
 	});
 	return {
@@ -710,7 +713,7 @@ test("a batch keeps its guard and spinner while its rows land and leave the sele
 		person("two"),
 	]);
 	const { batches } = setupBatch(
-		// eslint-disable-next-line solid/reactivity -- handed on as an accessor, read by the keys and the button
+		// tsgolint-disable-next-line solid-reactivity -- handed on as an accessor, read by the keys and the button
 		() => selected(),
 		() => run.promise
 	);

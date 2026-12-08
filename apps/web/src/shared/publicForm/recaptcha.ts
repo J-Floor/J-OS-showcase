@@ -11,7 +11,7 @@ export const SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string;
 export function useRecaptchaScript(purpose: string) {
 	onMount(() => {
 		if (!SITE_KEY) {
-			// eslint-disable-next-line no-console -- dev hint for a missing required env var
+			// oxlint-disable-next-line eslint/no-console -- dev hint for a missing required env var
 			console.warn(
 				`VITE_RECAPTCHA_SITE_KEY is not set — ${purpose} captcha will fail`
 			);

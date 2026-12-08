@@ -100,6 +100,31 @@ async function opens(): Promise<void> {
 	await screen.findByRole("dialog", { name: "More pages" });
 }
 
+function renderBar(
+	role: Role,
+	pages?: ModuleManifest[],
+	route = "/",
+	isPhone = true
+): void {
+	stubViewport(isPhone);
+	registry.override = pages;
+	const history = createMemoryHistory();
+	history.set({ value: route });
+	render(() => (
+		<MemoryRouter history={history}>
+			<Route
+				path="*"
+				component={() => (
+					<AbilityProvider role={role}>
+						<Sidebar />
+						<Where />
+					</AbilityProvider>
+				)}
+			/>
+		</MemoryRouter>
+	));
+}
+
 // happy-dom applies no media queries, so these assert the markup the phone
 // layout styles; the layout itself is Sidebar.module.scss.
 describe("the phone bar's more item", () => {
@@ -109,31 +134,6 @@ describe("the phone bar's more item", () => {
 		...modules.slice(0, 5),
 		{ ...modules[0], id: "extra", label: "Extra", path: "/extra" },
 	];
-
-	function renderBar(
-		role: Role,
-		pages?: ModuleManifest[],
-		route = "/",
-		isPhone = true
-	): void {
-		stubViewport(isPhone);
-		registry.override = pages;
-		const history = createMemoryHistory();
-		history.set({ value: route });
-		render(() => (
-			<MemoryRouter history={history}>
-				<Route
-					path="*"
-					component={() => (
-						<AbilityProvider role={role}>
-							<Sidebar />
-							<Where />
-						</AbilityProvider>
-					)}
-				/>
-			</MemoryRouter>
-		));
-	}
 
 	test("a core member's five pages fit the five slots, with no more item", () => {
 		renderBar("core");
@@ -226,7 +226,7 @@ describe("the phone bar's more item", () => {
 		});
 	});
 
-	async function closes(close: () => void): Promise<void> {
+	async function expectCloses(close: () => void): Promise<void> {
 		renderBar("board", sixPages);
 		await opens();
 		// Ark starts listening for Escape and a press outside some time after
@@ -241,13 +241,13 @@ describe("the phone bar's more item", () => {
 	}
 
 	test("Escape closes it and returns focus to more", async () => {
-		await closes(() => {
+		await expectCloses(() => {
 			fireEvent.keyDown(sheet(), { key: "Escape" });
 		});
 	});
 
 	test("a press outside closes it", async () => {
-		await closes(() => {
+		await expectCloses(() => {
 			const backdrop = document.querySelector(
 				'[data-scope="dialog"][data-part="backdrop"]'
 			);
@@ -259,7 +259,7 @@ describe("the phone bar's more item", () => {
 	});
 
 	test("Close closes it", async () => {
-		await closes(() => {
+		await expectCloses(() => {
 			fireEvent.click(
 				within(sheet()).getByRole("button", { name: "Close" })
 			);
@@ -267,14 +267,14 @@ describe("the phone bar's more item", () => {
 	});
 
 	test("picking a page closes it and navigates", async () => {
-		await closes(() => {
+		await expectCloses(() => {
 			fireEvent.click(within(sheet()).getByText("Extra"));
 		});
 		expect(screen.getByTestId("where").textContent).toBe("/extra");
 	});
 
 	test("picking a page of the bar's row closes it and navigates", async () => {
-		await closes(() => {
+		await expectCloses(() => {
 			fireEvent.click(
 				within(sheet()).getByRole("link", {
 					name: new RegExp(`${modules[1]?.label ?? ""}$`),

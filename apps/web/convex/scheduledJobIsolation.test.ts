@@ -15,6 +15,11 @@ const SETTLE_MS = 150;
 // once counted 6 instead of 1). These two tests run in order: the first
 // leaves jobs behind, the second must not see them.
 describe("scheduled jobs stay inside their test", { shuffle: false }, () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		delete process.env.RESEND_API_KEY;
+	});
+
 	it("leaves an armed job and a running job behind", async () => {
 		const backend = convexTest(schema, modules);
 		const rejection = {
@@ -40,11 +45,6 @@ describe("scheduled jobs stay inside their test", { shuffle: false }, () => {
 			context.db.system.query("_scheduled_functions").collect()
 		);
 		expect(jobs).toHaveLength(2);
-	});
-
-	afterEach(() => {
-		vi.unstubAllGlobals();
-		delete process.env.RESEND_API_KEY;
 	});
 
 	it("a later test never receives an earlier test's emails", async () => {

@@ -31,7 +31,7 @@ vi.mock("convex-solidjs", async () => {
 	function signalFor(name: string) {
 		const existing = signals.get(name);
 		if (existing) return existing;
-		const created = createSignal<unknown>(undefined);
+		const created = createSignal<unknown>();
 		signals.set(name, created);
 		return created;
 	}
@@ -74,7 +74,7 @@ vi.mock("@thisbeyond/solid-dnd", async (importOriginal) => {
 		DragDropProvider: (
 			props: Parameters<typeof actual.DragDropProvider>[0]
 		) => {
-			// eslint-disable-next-line solid/reactivity -- a test double keeping the handler to call it
+			// tsgolint-disable-next-line solid-reactivity -- a test double keeping the handler to call it
 			dnd.onDragEnd = props.onDragEnd as typeof dnd.onDragEnd;
 			return actual.DragDropProvider(props);
 		},

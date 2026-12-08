@@ -40,7 +40,7 @@ test("renders label and a single button per trigger (no nested buttons)", () => 
 	expect(screen.getByText("Count")).toBeInTheDocument();
 	expect(screen.getByLabelText("Increment")).toBeInTheDocument();
 	expect(screen.getByLabelText("Decrement")).toBeInTheDocument();
-	expect(container.querySelectorAll("button button").length).toBe(0);
+	expect(container.querySelectorAll("button button")).toHaveLength(0);
 });
 
 test("onlyAllowTyping hides the increment/decrement control", () => {

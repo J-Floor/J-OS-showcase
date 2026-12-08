@@ -53,7 +53,7 @@ function Root(props: SegmentRootProps): JSX.Element {
 			!props.label?.trim() &&
 			!props["aria-label"]?.trim()
 		) {
-			// eslint-disable-next-line no-console -- a warning for the developer, not the user
+			// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 			console.warn(
 				"Segment.Root: the radiogroup has no name. Pass a non-empty label or aria-label."
 			);

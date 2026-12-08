@@ -6,8 +6,8 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
-import { ConvexError } from "convex/values";
 import { useQuery } from "convex-solidjs";
+import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api } from "../../../../convex/_generated/api";
@@ -35,7 +35,7 @@ vi.mock("convex-solidjs", async () => {
 	function signalFor(name: string) {
 		const existing = signals.get(name);
 		if (existing) return existing;
-		const created = createSignal<unknown>(undefined);
+		const created = createSignal<unknown>();
 		signals.set(name, created);
 		return created;
 	}

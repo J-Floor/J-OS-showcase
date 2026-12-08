@@ -15,15 +15,15 @@ import type { KindName, PayloadOf } from "./registry.ts";
  * run reads `silent`. Accepted loss: the fault alert already told the board.
  * `Err` when the notification itself failed, after the claim is given back.
  */
-export async function alertOnChange<K extends KindName>(
+export async function alertOnChange<Kind extends KindName>(
 	context: ActionCtx,
 	alert: {
 		key: string;
 		fingerprint: string;
-		kind: K;
+		kind: Kind;
 		payloadFor: (
 			decision: Exclude<AlertDecision, "silent">
-		) => PayloadOf<K>;
+		) => PayloadOf<Kind>;
 	}
 ): Promise<Result<AlertDecision, NotifyError>> {
 	const { key, fingerprint, kind, payloadFor } = alert;
@@ -45,7 +45,7 @@ export async function alertOnChange<K extends KindName>(
 	)();
 	if (result.isErr()) {
 		await releaseClaim();
-		// eslint-disable-next-line no-console -- the operator reads why an ops alert did not go out in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads why an ops alert did not go out in the Convex logs
 		console.error(`[alert] ${key} not sent`, result.error);
 		return err({ type: "AlertNotSent" });
 	}

@@ -148,7 +148,7 @@ describe("seed.run", () => {
 		expect(
 			categories
 				.map((category) => category.name)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual(["AV", "Furniture", "Kitchen"]);
 		expect(types.length).toBeGreaterThanOrEqual(4);

@@ -23,6 +23,7 @@ export async function setPersonLastPath(
 ): Promise<void> {
 	const state = await personStateOf(context, personId);
 	if (state?.lastPath === path) return;
-	if (state) await context.db.patch(state._id, { lastPath: path });
-	else await context.db.insert("personState", { personId, lastPath: path });
+	await (state
+		? context.db.patch(state._id, { lastPath: path })
+		: context.db.insert("personState", { personId, lastPath: path }));
 }

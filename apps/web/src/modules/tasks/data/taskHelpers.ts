@@ -20,11 +20,11 @@ export const ASSIGNEE_FILTER_ME = "me";
  * assigned to that person id. A `"me"` filter with no resolved current person
  * matches nothing (rather than leaking everyone's tasks while it loads).
  */
-export function filterTasksByAssignee<T extends Pick<Task, "assigneeIds">>(
-	tasks: readonly T[],
+export function filterTasksByAssignee<Value extends Pick<Task, "assigneeIds">>(
+	tasks: readonly Value[],
 	filter: string,
 	currentPersonId: Id<"people"> | undefined
-): T[] {
+): Value[] {
 	if (filter === ASSIGNEE_FILTER_ALL) return [...tasks];
 	const id = filter === ASSIGNEE_FILTER_ME ? currentPersonId : filter;
 	return id === undefined
@@ -43,8 +43,10 @@ export function msToIso(ms: number | undefined): string | undefined {
 }
 
 // Due date ascending; undated tasks sink to the bottom; ties broken by creation.
-export function sortColumn<T extends TaskLike>(tasks: readonly T[]): T[] {
-	// eslint-disable-next-line id-length -- conventional comparator parameter names
+export function sortColumn<Value extends TaskLike>(
+	tasks: readonly Value[]
+): Value[] {
+	// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 	return [...tasks].sort((a, b) => {
 		const ad = a.dueDate ?? Infinity;
 		const bd = b.dueDate ?? Infinity;

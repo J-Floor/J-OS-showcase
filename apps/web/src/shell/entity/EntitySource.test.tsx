@@ -130,8 +130,8 @@ test("onHighlight prefetches the descriptor's module and extras with the ability
 	expect(prefetch).toHaveBeenCalledTimes(1);
 	expect(prefetch.mock.calls[0][0]).toEqual(rowB);
 	const canPerform = prefetch.mock.calls[0][1] as (
-		a: string,
-		s: string
+		action: string,
+		subject: string
 	) => boolean;
 	expect(canPerform("view", "Inventory")).toBe(true);
 });

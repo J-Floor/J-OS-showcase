@@ -134,7 +134,7 @@ describe("nextChange", () => {
 		expect(new Date(2026, 2, 29, 12, 0).getTimezoneOffset()).toBe(-120);
 		const schedule: Schedule = [
 			{ closed: false, onMinute: 480, offMinute: 1320 },
-			...Array<undefined>(6).fill(undefined),
+			...Array.from<undefined>({ length: 6 }),
 		];
 		const from = new Date(2026, 2, 28, 12, 0);
 		expect(nextChange(schedule, from)).toBe(

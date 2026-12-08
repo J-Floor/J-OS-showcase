@@ -1,8 +1,8 @@
 import { Button, FloatingToolbar, Icon } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const floatingToolbarDemo = defineDemo({
 	title: "FloatingToolbar",
 	render: () => (
 		<FloatingToolbar>
@@ -14,4 +14,4 @@ export default {
 	),
 	controls: {},
 	presets: {},
-} satisfies Demo;
+});

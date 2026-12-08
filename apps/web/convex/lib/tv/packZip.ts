@@ -37,7 +37,7 @@ const unzip = fromThrowable(
 	() => NOT_A_ZIP
 );
 
-/* eslint-disable @typescript-eslint/no-magic-numbers -- the zip and CRC-32 binary layouts: field offsets and masks from the format specs */
+/* oxlint-disable eslint/no-magic-numbers -- the zip and CRC-32 binary layouts: field offsets and masks from the format specs */
 const END_OF_DIRECTORY = 0x06_05_4b_50;
 const DIRECTORY_ENTRY = 0x02_01_4b_50;
 const LOCAL_HEADER = 0x04_03_4b_50;
@@ -130,11 +130,8 @@ function inflateExactly(
 	});
 	const pushed = fromThrowable(
 		() => {
-			for (
-				let at = 0;
-				at < data.length && filled <= size;
-				at += INFLATE_CHUNK
-			) {
+			for (let at = 0; at < data.length; at += INFLATE_CHUNK) {
+				if (filled > size) break;
 				const next = at + INFLATE_CHUNK;
 				inflater.push(data.subarray(at, next), next >= data.length);
 			}
@@ -162,7 +159,7 @@ function entryBytes(
 		? bytes
 		: undefined;
 }
-/* eslint-enable @typescript-eslint/no-magic-numbers -- end of the binary-layout section */
+/* oxlint-enable eslint/no-magic-numbers -- end of the binary-layout section */
 
 const readRecords = fromThrowable(readDirectoryRecords, () => NOT_A_ZIP);
 
@@ -339,7 +336,7 @@ export function readPackZip(zip: Uint8Array): Result<PackContents, string[]> {
 				listed.map(({ entry }) => entry),
 				entryCount
 			);
-			return problems.length > 0 ? err(problems) : ok(undefined);
+			return problems.length > 0 ? err(problems) : ok();
 		})
 		.andThen(() => directoryRecords(zip))
 		.andThen((records) =>

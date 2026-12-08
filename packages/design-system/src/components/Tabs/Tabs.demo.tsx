@@ -1,14 +1,21 @@
 import { Button, Icon, IconButton, Tabs } from "@j-os/design-system";
-import { Show } from "solid-js";
+import { type ComponentProps, Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 /** Each tab declares its own actions inside its panel; the bar shows the
  *  active tab's. */
-export default {
+export const tabsDemo = defineDemo({
 	title: "Tabs",
-	render: (p) => (
-		<Tabs.Root defaultValue="overview" orientation={p.orientation}>
+	render: (props) => (
+		<Tabs.Root
+			defaultValue="overview"
+			orientation={
+				props.orientation as ComponentProps<
+					typeof Tabs.Root
+				>["orientation"]
+			}
+		>
 			<Tabs.Bar>
 				<Tabs.List>
 					<Tabs.Trigger value="overview">Overview</Tabs.Trigger>
@@ -17,7 +24,7 @@ export default {
 				</Tabs.List>
 			</Tabs.Bar>
 			<Tabs.Content value="overview">
-				<Show when={p.actions}>
+				<Show when={props.actions}>
 					<Tabs.Actions value="overview">
 						<IconButton tooltipLabel="Print">print</IconButton>
 						<Button>
@@ -28,7 +35,7 @@ export default {
 				Overview panel content.
 			</Tabs.Content>
 			<Tabs.Content value="details">
-				<Show when={p.actions}>
+				<Show when={props.actions}>
 					<Tabs.Actions value="details">
 						<Button variant="secondary">Export</Button>
 					</Tabs.Actions>
@@ -52,4 +59,4 @@ export default {
 		Vertical: { orientation: "vertical", actions: false },
 		"Without actions": { actions: false },
 	},
-} satisfies Demo;
+});

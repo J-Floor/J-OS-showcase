@@ -1,12 +1,11 @@
+import { Button, Icon, Menu } from "@j-os/design-system";
 import { Show } from "solid-js";
 
-import { Button, Icon, Menu } from "@j-os/design-system";
+import { defineDemo } from "../../../demo/types.ts";
 
-import type { Demo } from "../../../demo/types.ts";
-
-export default {
+export const menuDemo = defineDemo({
 	title: "Menu",
-	render: (p) => (
+	render: (props) => (
 		<Menu.Root>
 			<Menu.Trigger
 				asChild={(triggerProps) => (
@@ -17,7 +16,7 @@ export default {
 			/>
 			<Menu.Content>
 				<Menu.ItemGroup>
-					<Show when={p.withGroupLabel}>
+					<Show when={props.withGroupLabel}>
 						<Menu.ItemGroupLabel>Manage</Menu.ItemGroupLabel>
 					</Show>
 					<Menu.Item value="edit">
@@ -37,4 +36,4 @@ export default {
 	controls: {
 		withGroupLabel: { type: "boolean", default: true },
 	},
-} satisfies Demo;
+});

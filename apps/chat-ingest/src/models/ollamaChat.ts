@@ -11,11 +11,11 @@ export function createOllamaChat(
 	model: string,
 	fetcher: typeof fetch = fetch
 ) {
-	return async <T>(
+	return async <Value>(
 		system: string,
 		user: string,
 		schema: object
-	): Promise<Result<T | null, ModelError>> => {
+	): Promise<Result<Value | null, ModelError>> => {
 		const sent = await ResultAsync.fromPromise(
 			fetcher(`${baseUrl}/api/chat`, {
 				method: "POST",
@@ -44,7 +44,7 @@ export function createOllamaChat(
 		};
 		return ok(
 			parseJson(body.message?.content ?? "")
-				.map((parsed) => parsed as T)
+				.map((parsed) => parsed as Value)
 				.unwrapOr(null)
 		);
 	};

@@ -1,16 +1,16 @@
 import { Button, createToaster, Toast } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 const toaster = createToaster();
 
-export default {
+export const toastDemo = defineDemo({
 	title: "Toast",
-	render: (p) => (
+	render: (props) => (
 		<>
 			<Button
 				onClick={() => {
-					toaster.create({ type: "error", title: p.title });
+					toaster.create({ type: "error", title: props.title });
 				}}
 			>
 				Error toast
@@ -18,7 +18,7 @@ export default {
 			<Button
 				variant="secondary"
 				onClick={() => {
-					toaster.create({ type: "success", title: p.title });
+					toaster.create({ type: "success", title: props.title });
 				}}
 			>
 				Success toast
@@ -28,8 +28,8 @@ export default {
 				onClick={() => {
 					toaster.create({
 						type: "info",
-						title: p.title,
-						description: p.description,
+						title: props.title,
+						description: props.description,
 					});
 				}}
 			>
@@ -42,4 +42,4 @@ export default {
 		title: { type: "text", default: "Could not save the note." },
 		description: { type: "text", default: "Check your connection." },
 	},
-} satisfies Demo;
+});

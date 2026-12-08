@@ -42,7 +42,7 @@ export const poll = internalAction({
 	args: {},
 	handler: async (context): Promise<null> => {
 		if (!doorProviderConfigured()) {
-			// eslint-disable-next-line no-console -- door provider not configured on this deployment: surface the skipped poll in the Convex logs
+			// oxlint-disable-next-line eslint/no-console -- door provider not configured on this deployment: surface the skipped poll in the Convex logs
 			console.log("[door-poll] door provider is not configured; skipped");
 			return null;
 		}
@@ -50,7 +50,7 @@ export const poll = internalAction({
 		const locks = unwrap(await provider.readLockStatus());
 		const offline = locks
 			.filter((lock) => !lock.online)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.lockId.localeCompare(b.lockId));
 		unwrap(
 			await alertOnChange(context, {

@@ -1,19 +1,20 @@
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 import { Button } from "../Button/Button.tsx";
 import { FloatingToolbar } from "../FloatingToolbar/FloatingToolbar.tsx";
 
-import { FloatingStack } from "./FloatingStack.tsx";
+import "./FloatingStack.module.scss";
 import styles from "./FloatingStack.demo.module.scss";
+import { FloatingStack } from "./FloatingStack.tsx";
 
-export default {
+export const floatingStackDemo = defineDemo({
 	title: "FloatingStack",
-	render: (p) => (
+	render: (props) => (
 		<div class={styles.box}>
 			<FloatingStack>
-				<Button variant="secondary">{p.pill}</Button>
+				<Button variant="secondary">{props.pill}</Button>
 				{/* On a phone the toolbar joins the stack, below the pill. */}
 				<FloatingToolbar>
-					<Button>{p.action}</Button>
+					<Button>{props.action}</Button>
 				</FloatingToolbar>
 			</FloatingStack>
 		</div>
@@ -22,4 +23,4 @@ export default {
 		pill: { type: "text", default: "A prompt" },
 		action: { type: "text", default: "Save" },
 	},
-} satisfies Demo;
+});

@@ -1,31 +1,45 @@
 import { Icon, Select } from "@j-os/design-system";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { FRAMEWORKS } from "../../../demo/fixtures.ts";
-import type { Demo } from "../../../demo/types.ts";
+import {
+	DEMO_DISABLED_REASON,
+	defineDemo,
+	disabling,
+} from "../../../demo/types.ts";
 
 const frameworks = FRAMEWORKS.map((framework) =>
 	framework.value === "svelte" ? { ...framework, disabled: true } : framework
 );
 
-export default {
+export const selectDemo = defineDemo({
 	title: "Select",
-	render: (p) => (
+	render: (props) => (
 		<Select.Root
-			label={p.label}
-			placeholder={p.placeholder}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			allowClearing={p.allowClearing}
-			multiple={p.multiple}
-			positioning={{ sameWidth: p.sameWidth }}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
+			label={props.label}
+			placeholder={props.placeholder}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			allowClearing={props.allowClearing}
+			multiple={props.multiple}
+			positioning={{ sameWidth: props.sameWidth }}
+			invalid={props.invalid}
+			required={props.required}
+			{...disabling(props.disabled, DEMO_DISABLED_REASON)}
 		>
 			<For each={frameworks}>
-				{(framework) =>
-					p.rich ? (
+				{(framework) => (
+					<Show
+						when={props.rich}
+						fallback={
+							<Select.Option
+								value={framework.value}
+								disabled={framework.disabled}
+							>
+								{framework.name}
+							</Select.Option>
+						}
+					>
 						<Select.Option
 							value={framework.value}
 							disabled={framework.disabled}
@@ -38,15 +52,8 @@ export default {
 								{framework.note}
 							</Select.OptionDescription>
 						</Select.Option>
-					) : (
-						<Select.Option
-							value={framework.value}
-							disabled={framework.disabled}
-						>
-							{framework.name}
-						</Select.Option>
-					)
-				}
+					</Show>
+				)}
 			</For>
 		</Select.Root>
 	),
@@ -69,4 +76,4 @@ export default {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

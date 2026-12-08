@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
 import legacy from "@vitejs/plugin-legacy";
 import { loadEnv, defineConfig, type Plugin } from "vite";
@@ -45,7 +46,7 @@ export default defineConfig(({ command, mode }) => {
 		const env = loadEnv(mode, process.cwd(), "VITE_");
 		for (const name of REQUIRED) {
 			if (!env[name])
-				// eslint-disable-next-line no-restricted-syntax -- Vite stops a build only on a throw from its config
+				// tsgolint-disable-next-line no-throw -- Vite stops a build only on a throw from its config
 				throw new Error(`${name} must be set to build the TV app`);
 		}
 	}

@@ -1,8 +1,9 @@
+import { SwapIconButton } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import { SwapIconButton } from "@j-os/design-system";
+import { defineDemo } from "../../../demo/types.ts";
 
-import type { Demo } from "../../../demo/types.ts";
+const SUCCESS_MS = 1500;
 
 function SwapIconButtonDemo(props: {
 	tooltipLabel: string;
@@ -14,7 +15,7 @@ function SwapIconButtonDemo(props: {
 		setSuccess(true);
 		setTimeout(() => {
 			setSuccess(false);
-		}, 1500);
+		}, SUCCESS_MS);
 	}
 	return (
 		<SwapIconButton
@@ -27,13 +28,13 @@ function SwapIconButtonDemo(props: {
 	);
 }
 
-export default {
+export const swapIconButtonDemo = defineDemo({
 	title: "SwapIconButton",
-	render: (p) => (
+	render: (props) => (
 		<SwapIconButtonDemo
-			tooltipLabel={p.tooltipLabel}
-			idleIcon={p.idleIcon}
-			successIcon={p.successIcon}
+			tooltipLabel={props.tooltipLabel}
+			idleIcon={props.idleIcon}
+			successIcon={props.successIcon}
 		/>
 	),
 	controls: {
@@ -44,4 +45,4 @@ export default {
 	presets: {
 		Save: { tooltipLabel: "Save", idleIcon: "save", successIcon: "check" },
 	},
-} satisfies Demo;
+});

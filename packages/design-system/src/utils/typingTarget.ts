@@ -110,7 +110,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 	)
 		return true;
 	if (target instanceof HTMLInputElement) {
-		// eslint-disable-next-line no-restricted-syntax -- input type, not UI copy
+		// oxlint-disable-next-line eslint/no-restricted-properties -- input type, not UI copy
 		const type = target.type.toLowerCase();
 		return (
 			TEXTUAL_INPUT_TYPES.has(type) ||

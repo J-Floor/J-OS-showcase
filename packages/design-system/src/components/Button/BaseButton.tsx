@@ -35,7 +35,7 @@ export type BaseButtonProps = {
 	/** Controlled loading state. */
 	isLoading?: boolean;
 	/** A returned promise keeps the button loading until it settles. */
-	// eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- it's a return type
+	// oxlint-disable-next-line typescript/no-invalid-void-type -- it's a return type
 	onClick?: (event: ButtonClickEvent) => void | Promise<unknown>;
 	/** The rendered element, which `as` can make something other than a button. */
 	ref?: JSX.HTMLAttributes<HTMLElement>["ref"];

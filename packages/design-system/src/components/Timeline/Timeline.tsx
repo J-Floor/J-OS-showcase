@@ -156,7 +156,7 @@ export function Timeline(props: TimelineProps): JSX.Element {
 
 	const visible = createMemo(() =>
 		[...props.entries]
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => b.at - a.at)
 			.filter((entry) => on(entry.kind))
 	);

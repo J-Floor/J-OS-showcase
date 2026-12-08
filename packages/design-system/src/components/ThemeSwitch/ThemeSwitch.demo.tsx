@@ -1,9 +1,9 @@
 import { ThemeSwitch } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const themeSwitchDemo = defineDemo({
 	title: "ThemeSwitch",
 	render: () => <ThemeSwitch />,
 	controls: {},
-} satisfies Demo;
+});

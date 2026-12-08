@@ -11,6 +11,6 @@ const ASSET_TAG_RE = /^[A-Z]\d{5}$/;
  * UI can show it as-is.
  */
 export function parseAssetTag(raw: string): Result<string, InputError> {
-	const tag = raw.trim().toUpperCase(); // eslint-disable-line no-restricted-syntax -- canonical identity key, not UI text
+	const tag = raw.trim().toUpperCase(); // oxlint-disable-line eslint/no-restricted-properties -- canonical identity key, not UI text
 	return ASSET_TAG_RE.test(tag) ? ok(tag) : err({ type: "InvalidAssetTag" });
 }

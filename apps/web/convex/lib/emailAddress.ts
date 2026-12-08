@@ -9,7 +9,7 @@ import type { QueryCtx } from "../_generated/server";
  * casing variants of one inbox share one bucket.
  */
 export function normalizeEmail(email: string): string {
-	// eslint-disable-next-line no-restricted-syntax -- identity / rate-limit key (business logic), not UI display text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- identity / rate-limit key (business logic), not UI display text
 	return email.trim().toLowerCase();
 }
 
@@ -50,10 +50,10 @@ export function validEmail(email: string): boolean {
 }
 
 /** The groups of rows sharing one email once normalized; singletons left out. */
-export function groupByNormalizedEmail<T extends { email: string }>(
-	rows: T[]
-): Map<string, T[]> {
-	const groups = new Map<string, T[]>();
+export function groupByNormalizedEmail<Value extends { email: string }>(
+	rows: Value[]
+): Map<string, Value[]> {
+	const groups = new Map<string, Value[]>();
 	for (const row of rows) {
 		const key = normalizeEmail(row.email);
 		groups.set(key, [...(groups.get(key) ?? []), row]);

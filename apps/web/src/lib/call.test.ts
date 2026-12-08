@@ -48,7 +48,7 @@ describe("call", () => {
 	});
 
 	it("falls back for a rejected non-Error value", async () => {
-		// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test is a non-Error rejection
+		// tsgolint-disable-next-line prefer-promise-reject-errors -- the case under test is a non-Error rejection
 		const result = await call(Promise.reject("boom"), "Could not save.");
 		expect(result.isErr() && result.error.code).toBe("Unknown");
 	});

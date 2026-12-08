@@ -1,24 +1,31 @@
 import { Button, Icon } from "@j-os/design-system";
+import { type ComponentProps, Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 function isPill(variant: string): boolean {
 	return variant === "pill" || variant === "pill-light";
 }
 
-export default {
+export const buttonDemo = defineDemo({
 	title: "Button",
-	render: (p) => (
+	render: (props) => (
 		<Button
-			variant={p.variant}
-			disabled={p.disabled}
-			disabledReason={p.disabledReason}
-			isLoading={p.isLoading}
-			as={isPill(p.variant) ? "a" : undefined}
-			href={isPill(p.variant) ? "https://example.com/sign-up" : undefined}
+			variant={props.variant as ComponentProps<typeof Button>["variant"]}
+			disabled={props.disabled}
+			disabledReason={props.disabledReason}
+			isLoading={props.isLoading}
+			as={isPill(props.variant) ? "a" : undefined}
+			href={
+				isPill(props.variant)
+					? "https://example.com/sign-up"
+					: undefined
+			}
 		>
-			{p.label}
-			{p.showArrow ? <Icon>arrow_outward</Icon> : null}
+			{props.label}
+			<Show when={props.showArrow}>
+				<Icon>arrow_outward</Icon>
+			</Show>
 		</Button>
 	),
 	controls: {
@@ -41,4 +48,4 @@ export default {
 		Loading: { isLoading: true },
 		Disabled: { disabled: true, disabledReason: "Not available right now" },
 	},
-} satisfies Demo;
+});

@@ -1,6 +1,6 @@
 import { Input, PropertyRow, Query, SkeletonList } from "@j-os/design-system";
-import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useMutation } from "convex-solidjs";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Show, type Accessor } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";

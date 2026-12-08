@@ -8,7 +8,7 @@ export function invariant(
 	condition: unknown,
 	message: string
 ): asserts condition {
-	// eslint-disable-next-line no-restricted-syntax -- invariant is the one throw for a bug; every other failure is a Result
+	// tsgolint-disable-next-line no-throw -- invariant is the one throw for a bug; every other failure is a Result
 	if (!condition) throw new Error(message);
 }
 
@@ -17,10 +17,10 @@ export function invariant(
  * `toError(cause)`; a Result `run` returns is passed through. Use it at the
  * boundary of a step that must not take its caller down.
  */
-export async function guarded<T, E, X>(
-	run: () => Promise<Result<T, E>>,
-	toError: (cause: unknown) => X
-): Promise<Result<T, E | X>> {
+export async function guarded<Value, Failure, Mapped>(
+	run: () => Promise<Result<Value, Failure>>,
+	toError: (cause: unknown) => Mapped
+): Promise<Result<Value, Failure | Mapped>> {
 	const settled = await ResultAsync.fromPromise(
 		(async () => run())(),
 		toError
@@ -57,5 +57,5 @@ export const parseUrl = Result.fromThrowable(
  *  this call as its use, when the Result is passed in directly; a Result
  *  first stored in a variable is still reported. */
 export function ignore(result: Result<unknown, unknown>): void {
-	result.unwrapOr(undefined);
+	result.unwrapOr(null);
 }

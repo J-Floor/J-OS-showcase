@@ -21,7 +21,7 @@ function alphabetical(first: string, second: string) {
 }
 
 function setup(states: string[] = ["member.active"]) {
-	const onMove = vi.fn(() => Promise.resolve(ok(undefined)));
+	const onMove = vi.fn(() => Promise.resolve(ok()));
 	render(() => (
 		<ChangeRoleDialog
 			open
@@ -127,7 +127,7 @@ describe("ChangeRoleDialog", () => {
 	});
 
 	it("Cancel requests close and dispatches nothing", async () => {
-		const onMove = vi.fn(() => Promise.resolve(ok(undefined)));
+		const onMove = vi.fn(() => Promise.resolve(ok()));
 		const onOpenChange = vi.fn();
 		render(() => (
 			<ChangeRoleDialog
@@ -154,7 +154,7 @@ describe("ChangeRoleDialog", () => {
 		// (`choice() === undefined` is false) while `eventFor` now returns
 		// undefined for it, so `confirm()` bailed — nothing happened and the
 		// dialog didn't even close.
-		const onMove = vi.fn(() => Promise.resolve(ok(undefined)));
+		const onMove = vi.fn(() => Promise.resolve(ok()));
 		const [open, setOpen] = createSignal(true);
 		const [states, setStates] = createSignal<string[]>(["former.active"]);
 		render(() => (

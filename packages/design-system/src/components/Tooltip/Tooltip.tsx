@@ -57,7 +57,7 @@ function TriggerBehaviours(props: { disabled: () => boolean }): JSX.Element {
 		);
 		if (!trigger) {
 			if (import.meta.env.DEV) {
-				// eslint-disable-next-line no-console -- a warning for the developer, not the user
+				// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 				console.warn(
 					"Tooltip: trigger element not found, long press and hover guard are off."
 				);

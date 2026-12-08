@@ -100,7 +100,7 @@ async function fetchThreatMatches(
 	)();
 	if (response.isErr()) return logRequestFailed(response.error);
 	if (!response.value.ok) {
-		// eslint-disable-next-line no-console -- surface API failures in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- surface API failures in the Convex logs
 		console.error(
 			`[linkSafety] Safe Browsing returned ${String(response.value.status)}`
 		);
@@ -114,7 +114,7 @@ async function fetchThreatMatches(
 }
 
 function logRequestFailed(name: string): null {
-	// eslint-disable-next-line no-console -- surface API failures in the Convex logs
+	// oxlint-disable-next-line eslint/no-console -- surface API failures in the Convex logs
 	console.error(`[linkSafety] Safe Browsing request failed: ${name}`);
 	return null;
 }
@@ -135,7 +135,7 @@ function threatsByUrl(data: SafeBrowsingResponse): Map<string, string> {
 async function checkUrls(context: ActionCtx, urls: string[]): Promise<boolean> {
 	const key = process.env.SAFE_BROWSING_API_KEY;
 	if (!key) {
-		// eslint-disable-next-line no-console -- deployment misconfiguration, surface in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- deployment misconfiguration, surface in the Convex logs
 		console.warn(
 			"[linkSafety] SAFE_BROWSING_API_KEY not set; links unchecked"
 		);

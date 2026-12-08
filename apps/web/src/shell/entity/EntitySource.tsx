@@ -34,9 +34,9 @@ function EntitySourceRows<Row extends EntityRow>(props: {
 	// child), and `useRows()` is a hook factory that must be called exactly
 	// once during setup, like `useQuery` itself.
 	const openEntity = useOpenEntity();
-	// eslint-disable-next-line solid/reactivity -- one-time hook-factory call, not a reactive prop read
+	// tsgolint-disable-next-line solid-reactivity -- one-time hook-factory call, not a reactive prop read
 	const rows = props.descriptor.useRows();
-	// eslint-disable-next-line solid/reactivity -- the descriptor is fixed for this instance
+	// tsgolint-disable-next-line solid-reactivity -- the descriptor is fixed for this instance
 	const prefetchRow = useRowPrefetch(props.descriptor);
 
 	createEffect(() => {

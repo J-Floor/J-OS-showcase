@@ -35,7 +35,7 @@ vi.mock("convex-solidjs", async () => {
 			mutateAsync: () => {
 				if (getFunctionName(reference) === "doorHealth:doorHealth")
 					doorHealthCalls.count++;
-				return Promise.resolve(undefined);
+				return Promise.resolve();
 			},
 			isLoading: () => false,
 			data: () => {},

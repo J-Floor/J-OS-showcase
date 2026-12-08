@@ -1,35 +1,36 @@
 import { List } from "@j-os/design-system";
+import { Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const listDemo = defineDemo({
 	title: "List",
-	render: (p) => (
+	render: (props) => (
 		<List.Root>
-			<List.Item onClick={p.clickable ? () => undefined : undefined}>
-				{p.showIcons ? (
+			<List.Item onClick={props.clickable ? () => {} : undefined}>
+				<Show when={props.showIcons}>
 					<List.ItemLeftIcon>counter_1</List.ItemLeftIcon>
-				) : null}
+				</Show>
 				<List.ItemTitle>Inbox</List.ItemTitle>
-				<List.ItemDescription wrap={p.wrap}>
+				<List.ItemDescription wrap={props.wrap}>
 					3 new messages
 				</List.ItemDescription>
 			</List.Item>
-			<List.Item onClick={p.clickable ? () => undefined : undefined}>
-				{p.showIcons ? (
+			<List.Item onClick={props.clickable ? () => {} : undefined}>
+				<Show when={props.showIcons}>
 					<List.ItemLeftIcon>counter_2</List.ItemLeftIcon>
-				) : null}
+				</Show>
 				<List.ItemTitle>Drafts</List.ItemTitle>
-				<List.ItemDescription wrap={p.wrap}>
+				<List.ItemDescription wrap={props.wrap}>
 					1 saved draft
 				</List.ItemDescription>
 			</List.Item>
-			<List.Item onClick={p.clickable ? () => undefined : undefined}>
-				{p.showIcons ? (
+			<List.Item onClick={props.clickable ? () => {} : undefined}>
+				<Show when={props.showIcons}>
 					<List.ItemLeftIcon>counter_3</List.ItemLeftIcon>
-				) : null}
+				</Show>
 				<List.ItemTitle>Archive</List.ItemTitle>
-				<List.ItemDescription wrap={p.wrap}>
+				<List.ItemDescription wrap={props.wrap}>
 					All older items
 				</List.ItemDescription>
 			</List.Item>
@@ -44,4 +45,4 @@ export default {
 		"No icons": { showIcons: false },
 		Clickable: { clickable: true },
 	},
-} satisfies Demo;
+});

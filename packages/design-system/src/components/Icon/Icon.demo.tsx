@@ -1,6 +1,6 @@
 import { Icon } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Icon.demo.module.scss";
 
@@ -20,12 +20,12 @@ const SIZES: Record<string, string> = {
 	"body-tech": styles.bodyTech,
 };
 
-export default {
+export const iconDemo = defineDemo({
 	title: "Icon",
-	render: (p) => (
-		<span class={`${styles.sample} ${SIZES[p.size]}`}>
-			<Icon fill={p.fill}>{p.icon}</Icon>
-			{p.showText ? "Sample text" : null}
+	render: (props) => (
+		<span class={`${styles.sample} ${SIZES[props.size]}`}>
+			<Icon fill={props.fill}>{props.icon}</Icon>
+			{props.showText ? "Sample text" : null}
 		</span>
 	),
 	controls: {
@@ -43,4 +43,4 @@ export default {
 		"Large (h1)": { size: "h1" },
 		"Small (body-small)": { size: "body-small" },
 	},
-} satisfies Demo;
+});

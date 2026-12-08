@@ -105,7 +105,7 @@ function createTimelineModel(props: ProjectTimelineProps) {
 export function ProjectTimeline(props: ProjectTimelineProps): JSX.Element {
 	const { mode, timeline, scroll, barDrag, newDrag, taskCount } =
 		createTimelineModel(props);
-	// eslint-disable-next-line solid/reactivity -- a ref callback is called once, at setup
+	// tsgolint-disable-next-line solid-reactivity -- a ref callback is called once, at setup
 	props.ref?.({ scrollToToday: scroll.scrollToToday });
 
 	return (

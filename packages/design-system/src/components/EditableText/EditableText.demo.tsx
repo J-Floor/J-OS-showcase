@@ -1,16 +1,16 @@
 import { EditableText } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const editableTextDemo = defineDemo({
 	title: "EditableText",
-	render: (p) => (
+	render: (props) => (
 		<EditableText
-			label={p.label}
+			label={props.label}
 			value="Edit me"
-			placeholder={p.placeholder}
-			multiline={p.multiline}
-			maxLength={p.maxLength}
+			placeholder={props.placeholder}
+			multiline={props.multiline}
+			maxLength={props.maxLength}
 			onCommit={() => {}}
 		/>
 	),
@@ -23,4 +23,4 @@ export default {
 	presets: {
 		Multiline: { multiline: true },
 	},
-} satisfies Demo;
+});

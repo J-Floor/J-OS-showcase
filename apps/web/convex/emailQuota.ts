@@ -56,13 +56,13 @@ async function setUsed(
 ): Promise<void> {
 	const key = windowKeys(now)[window];
 	const row = await rowFor(context, key);
-	if (row) await context.db.patch(row._id, { used: used(row.used) });
-	else
-		await context.db.insert("emailQuota", {
-			window: key,
-			startsAt: windowStart(window, now),
-			used: used(0),
-		});
+	await (row
+		? context.db.patch(row._id, { used: used(row.used) })
+		: context.db.insert("emailQuota", {
+				window: key,
+				startsAt: windowStart(window, now),
+				used: used(0),
+			}));
 }
 
 function limitedWindows(limits: ProviderLimits): [QuotaWindow, number][] {

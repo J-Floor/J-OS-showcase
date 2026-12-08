@@ -1,9 +1,9 @@
 import { ErrorBoundary } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 function boom(): never {
-	// eslint-disable-next-line no-restricted-syntax -- the demo's point: the boundary needs a render error to catch
+	// tsgolint-disable-next-line no-throw -- the demo's point: the boundary needs a render error to catch
 	throw new Error("Demo error: the component exploded.");
 }
 
@@ -17,16 +17,16 @@ function Boom(props: { explode: boolean }) {
 	);
 }
 
-export default {
+export const errorBoundaryDemo = defineDemo({
 	title: "ErrorBoundary",
-	render: (p) => (
+	render: (props) => (
 		<ErrorBoundary
 			onError={(error) => {
-				// eslint-disable-next-line no-console -- the demo shows the callback firing
+				// oxlint-disable-next-line eslint/no-console -- the demo shows the callback firing
 				console.info("onError:", error);
 			}}
 		>
-			<Boom explode={p.explode} />
+			<Boom explode={props.explode} />
 		</ErrorBoundary>
 	),
 	controls: {
@@ -35,4 +35,4 @@ export default {
 	presets: {
 		Error: { explode: true },
 	},
-} satisfies Demo;
+});

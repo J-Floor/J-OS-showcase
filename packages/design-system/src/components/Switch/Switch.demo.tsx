@@ -1,16 +1,16 @@
 import { Switch } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo, emptyAsUndefined } from "../../../demo/types.ts";
 
-export default {
+export const switchDemo = defineDemo({
 	title: "Switch",
-	render: (p) => (
+	render: (props) => (
 		<Switch
-			label={p.label}
-			description={p.description || undefined}
-			defaultChecked={p.checked}
-			disabled={p.disabled}
-			disabledReason={p.disabledReason}
+			label={props.label}
+			description={emptyAsUndefined(props.description)}
+			defaultChecked={props.checked}
+			disabled={props.disabled}
+			disabledReason={props.disabledReason}
 		/>
 	),
 	controls: {
@@ -35,4 +35,4 @@ export default {
 			description: "Push notifications aren't set up yet.",
 		},
 	},
-} satisfies Demo;
+});

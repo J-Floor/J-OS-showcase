@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/no-magic-numbers -- intro timings and motion values are the design's own numbers, tuned by eye */
 import { createIntroPlayback } from "./introPlayback.ts";
 import { introState, type IntroWord } from "./introTimeline.ts";
 

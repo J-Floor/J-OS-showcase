@@ -14,7 +14,7 @@ import { type AppError, messageFor } from "./errors/index.ts";
 export type ConvexErrorData = { code: AppError["type"]; message: string };
 
 /** Handler edge: the value of an Ok, or a ConvexError the client can show. */
-export function unwrap<T>(result: Result<T, AppError>): T {
+export function unwrap<Value>(result: Result<Value, AppError>): Value {
 	if (result.isErr()) refuse(result.error);
 	return result.value;
 }
@@ -22,7 +22,7 @@ export function unwrap<T>(result: Result<T, AppError>): T {
 /** Handler edge, for a refusal decided on the spot: a ConvexError carrying
  *  the error's code and its mapped message. */
 export function refuse(error: AppError): never {
-	// eslint-disable-next-line no-restricted-syntax -- a thrown ConvexError is the only way a Convex mutation rolls back
+	// tsgolint-disable-next-line no-throw -- a thrown ConvexError is the only way a Convex mutation rolls back
 	throw new ConvexError<ConvexErrorData>({
 		code: error.type,
 		message: messageFor(error),
@@ -33,7 +33,7 @@ export function refuse(error: AppError): never {
  *  ConvexError a mutation raised, or a failed run with its cause attached.
  *  Inside a handler, return `err(...)` instead. */
 export function rethrow(cause: unknown): never {
-	// eslint-disable-next-line no-restricted-syntax -- the Convex handler edge: only a throw fails the function or keeps a ConvexError's code
+	// tsgolint-disable-next-line no-throw -- the Convex handler edge: only a throw fails the function or keeps a ConvexError's code
 	throw cause;
 }
 
@@ -56,13 +56,16 @@ export async function getOrRefuse<Table extends TableNames>(
 export function refuseLogged(error: AppError, label: string): never {
 	const { type, ...detail } = error;
 	if (Object.keys(detail).length > 0)
-		// eslint-disable-next-line no-console -- the operator reads a refusal's detail in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a refusal's detail in the Convex logs
 		console.warn(`${label} refused (${type}): ${JSON.stringify(detail)}`);
 	return refuse(error);
 }
 
 /** {@link unwrap}, logging the refusal's fields as {@link refuseLogged} does. */
-export function unwrapLogged<T>(result: Result<T, AppError>, label: string): T {
+export function unwrapLogged<Value>(
+	result: Result<Value, AppError>,
+	label: string
+): Value {
 	if (result.isErr()) refuseLogged(result.error, label);
 	return result.value;
 }

@@ -6,9 +6,10 @@ import type { MakeFieldProps } from "../components/MakeField/MakeField.tsx";
 /** `Omit` that distributes over a union: the built-in `Omit` keeps only the
  *  keys common to every member, so a union (a `PropsWithDisabling` props
  *  type) flattens and no longer spreads back into its component. */
-export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-	? Omit<T, K>
-	: never;
+export type DistributiveOmit<
+	Source,
+	Keys extends PropertyKey,
+> = Source extends unknown ? Omit<Source, Keys> : never;
 
 /**
  * The props MakeField adds around a control, shared by every field.
@@ -28,5 +29,6 @@ export type MakeFieldOwnProps = Omit<
 export type ShortcutHint = Hotkey | Modifier;
 
 /** The input event Solid hands an <input>/<textarea> handler. */
-export type FieldInputEvent<E extends HTMLInputElement | HTMLTextAreaElement> =
-	Parameters<JSX.InputEventHandler<E, globalThis.InputEvent>>[0];
+export type FieldInputEvent<
+	Target extends HTMLInputElement | HTMLTextAreaElement,
+> = Parameters<JSX.InputEventHandler<Target, globalThis.InputEvent>>[0];

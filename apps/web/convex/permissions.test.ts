@@ -7,13 +7,13 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { convexSources, scrub } from "../test-stubs/convexSources.ts";
+
 import {
 	CHAIN_METHODS,
 	KIND_BUILDERS,
 	PERMISSION_BUILDER,
-} from "../eslint/functionBuilders.js";
-import { convexSources, scrub } from "../test-stubs/convexSources.ts";
-
+} from "./lib/functionBuilders.ts";
 import { PERMISSION_ENTRIES, PERMISSIONS } from "./lib/permissions.ts";
 
 type Gate = string[] | "handler" | "public";

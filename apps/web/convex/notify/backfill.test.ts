@@ -11,7 +11,7 @@ const modules = import.meta.glob("/convex/**/*.*s");
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-type T = TestConvex<typeof schema>;
+type Value = TestConvex<typeof schema>;
 
 // The backfill re-schedules itself with `runAfter(0)`. convex-test backs every
 // scheduled job with a real `setTimeout`, so the continuation would fire on its
@@ -27,13 +27,13 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function allJobs(backend: T) {
+async function allJobs(backend: Value) {
 	return backend.run((context) =>
 		context.db.system.query("_scheduled_functions").collect()
 	);
 }
 
-async function jobNames(backend: T, prefix: string) {
+async function jobNames(backend: Value, prefix: string) {
 	const jobs = await allJobs(backend);
 	return jobs.filter((job) => job.name.startsWith(prefix));
 }
@@ -42,7 +42,7 @@ async function jobNames(backend: T, prefix: string) {
  *  by hand (running every scheduled job would also fire the reminders it just
  *  scheduled), summing the per-page counts. Jobs left by an earlier run are
  *  not replayed. */
-async function runBackfill(backend: T) {
+async function runBackfill(backend: Value) {
 	const total = { events: 0, guests: 0, pages: 0 };
 	const ran = new Set<string>();
 	const existingJobs = await allJobs(backend);
@@ -76,7 +76,7 @@ async function runBackfill(backend: T) {
 }
 
 async function insertPerson(
-	backend: T,
+	backend: Value,
 	email: string,
 	fields: {
 		tier: "guest" | "member";
@@ -98,7 +98,7 @@ async function insertPerson(
 }
 
 async function insertEvent(
-	backend: T,
+	backend: Value,
 	createdBy: Id<"people">,
 	startsAt: number,
 	extra: {

@@ -46,7 +46,7 @@ const phase = values.phase;
 const now = Object.hasOwn(MOMENTS, phase) ? MOMENTS[phase] : undefined;
 const out = resolve(values.out ?? join(tmpdir(), "event-slide"));
 const extension = values.picture
-	? // eslint-disable-next-line no-restricted-syntax -- file extension matching, not UI text
+	? // oxlint-disable-next-line eslint/no-restricted-properties -- file extension matching, not UI text
 		imageExtension(packContentType(values.picture.toLowerCase()))
 	: undefined;
 const SAMPLE_EVENT = "sampleevent00000000000000000000";

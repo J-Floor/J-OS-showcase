@@ -1,3 +1,4 @@
+import { asyncMap } from "convex-helpers";
 // One-off: the Notion import dated every approval and signature 2025-12-31.
 //
 // 111 events (26 APPROVE_GUEST, 29 APPROVE_MEMBER, 56 SIGN_AGREEMENT) and the
@@ -18,7 +19,6 @@
 //
 // Idempotent: a row is only touched while it still falls on the bad day.
 import { v } from "convex/values";
-import { asyncMap } from "convex-helpers";
 
 import type { Doc } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";

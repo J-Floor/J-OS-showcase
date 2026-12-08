@@ -1,6 +1,4 @@
-import { createHotkey } from "@tanstack/solid-hotkeys";
-import { For, createSignal, type JSX } from "solid-js";
-
+/* oxlint-disable eslint/max-lines -- one demo file: every Morph variant of one component, kept together for the playground */
 import {
 	Badge,
 	Button,
@@ -20,14 +18,15 @@ import {
 	morphPart,
 	morphTitle,
 } from "@j-os/design-system";
-
 import type {
 	JfColumnDefinition,
 	OverlayOpenProps,
 	TStatus,
 } from "@j-os/design-system";
+import { createHotkey } from "@tanstack/solid-hotkeys";
+import { For, createSignal, type JSX } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Morph.demo.module.scss";
 
@@ -381,7 +380,9 @@ function MorphDemo() {
 	const [isPrebuilt, setPrebuilt] = createSignal(false);
 	const [renaming, setRenaming] = createSignal<Item>();
 	const [isRenameOpen, setRenameOpen] = createSignal(false);
-	const all = () => [...cards(), ...rows()];
+	function all() {
+		return [...cards(), ...rows()];
+	}
 	const on: Handlers = {
 		open: (item) => {
 			setShownId(item.id);
@@ -437,8 +438,8 @@ function MorphDemo() {
 	);
 }
 
-export default {
+export const morphDemo = defineDemo({
 	title: "Morph",
 	render: () => <MorphDemo />,
 	controls: {},
-} satisfies Demo;
+});

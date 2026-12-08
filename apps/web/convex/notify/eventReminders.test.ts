@@ -61,7 +61,7 @@ describe("event reminders", () => {
 		expect(
 			pending
 				.map((job) => job.name)
-				// eslint-disable-next-line id-length -- conventional comparator parameter names
+				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"notify/eventReminders:endingSoon",

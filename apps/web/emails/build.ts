@@ -14,7 +14,7 @@ const ROOT = resolve(import.meta.dirname);
 const OUT_DIR = resolve(ROOT, "../convex/emails/generated");
 
 function sentinel(field: string): string {
-	// eslint-disable-next-line no-restricted-syntax -- builds a sentinel token, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- builds a sentinel token, not UI text
 	return `__JF_${field.replaceAll(/[A-Z]/g, "_$&").toUpperCase()}__`;
 }
 
@@ -23,7 +23,7 @@ function header(): string {
 }
 
 function constName(field: string, part: "HTML" | "TEXT"): string {
-	// eslint-disable-next-line no-restricted-syntax -- builds an identifier, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- builds an identifier, not UI text
 	return `${field.toUpperCase()}_${part}`;
 }
 
@@ -110,7 +110,7 @@ ${textSubs},
 }
 
 function cap(text: string): string {
-	// eslint-disable-next-line no-restricted-syntax -- builds an identifier, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- builds an identifier, not UI text
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

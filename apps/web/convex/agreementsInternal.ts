@@ -1,8 +1,8 @@
+import { getManyFrom } from "convex-helpers/server/relationships";
 // apps/web/convex/agreementsInternal.ts
 // Internal query and mutation for signAgreement — runs in the default Convex
 // runtime (no "use node") so mutations/queries are allowed here.
 import { v } from "convex/values";
-import { getManyFrom } from "convex-helpers/server/relationships";
 
 import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
@@ -121,7 +121,7 @@ export const recordSignature = internalMutation({
 		// on every re-onboarding). A native signature (has `fileId`) is never
 		// touched here — a genuine double-sign is already blocked upstream by
 		// `signingContext.alreadySigned`.
-		// eslint-disable-next-line convex/no-collect-in-mutation -- one person's signatures: a handful of rows
+		// tsgolint-disable-next-line no-collect-in-mutation -- one person's signatures: a handful of rows
 		const prior = await context.db
 			.query("signatures")
 			.withIndex("by_person", (range) =>

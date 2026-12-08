@@ -1,17 +1,20 @@
 import { Button, ExceptionDisplay, type TStatus } from "@j-os/design-system";
+import { Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const exceptionDisplayDemo = defineDemo({
 	title: "ExceptionDisplay",
-	render: (p) => (
+	render: (props) => (
 		<ExceptionDisplay
-			status={p.status as TStatus}
-			icon={p.icon}
-			title={p.title}
-			description={p.description}
+			status={props.status as TStatus}
+			icon={props.icon}
+			title={props.title}
+			description={props.description}
 		>
-			{p.showAction ? <Button>Try again</Button> : undefined}
+			<Show when={props.showAction}>
+				<Button>Try again</Button>
+			</Show>
 		</ExceptionDisplay>
 	),
 	controls: {
@@ -43,4 +46,4 @@ export default {
 			showAction: false,
 		},
 	},
-} satisfies Demo;
+});

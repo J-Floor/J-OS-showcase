@@ -44,7 +44,9 @@ export const KINDS = {
 export type KindName = keyof typeof KINDS;
 
 /** The payload `notify(ctx, kind, payload)` must pass for `kind`. */
-export type PayloadOf<K extends KindName> = Infer<(typeof KINDS)[K]["payload"]>;
+export type PayloadOf<Kind extends KindName> = Infer<
+	(typeof KINDS)[Kind]["payload"]
+>;
 
 const KIND_NAMES = Object.keys(KINDS) as KindName[];
 

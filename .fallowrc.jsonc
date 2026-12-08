@@ -2,8 +2,6 @@
 	"$schema": "./node_modules/fallow/schema.json",
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
-		"packages/config-eslint/rules/fixtures/**/*.{ts,tsx}",
-		"packages/eslint-plugin-thin-view/rules/fixtures/**/*.{ts,tsx}",
 		"apps/web/vitest.stryker.config.ts",
 		"apps/landing-page-legacy/src/entry-server.tsx",
 		"apps/landing-page/src/entry-server.tsx",
@@ -12,28 +10,28 @@
 		// Built by the service worker plugin, not imported.
 		"apps/web/src/sw/sw.ts",
 		// vitest type tests.
-		"**/*.test-d.ts"
+		"**/*.test-d.ts",
+		// Each package's lint scope, loaded by the lint-typed runner by path.
+		"**/lint-typed.config.ts",
 	],
 	// Repo tooling run by `bun test scripts` and `bun scripts/...`; never
 	// deployed, so its dependencies may stay devDependencies.
 	"supportEntry": ["scripts/**/*.ts"],
-	"ignoreFindings": [
-		"packages/design-system/scripts/morph-probe.js"
-	],
+	"ignoreFindings": ["packages/design-system/scripts/morph-probe.js"],
 	"ignoreDependencies": [
 		// Used only through --custom-formatter in the lint:style:ci scripts.
 		"@csstools/stylelint-formatter-github",
 		// The icon font ships as a local subset file; nothing imports the package.
 		"@fontsource-variable/material-symbols-sharp",
-		// The typecheck and build scripts run it as node node_modules/typescript7/bin/tsc.
-		"typescript7"
+		// Each package's .oxlintrc.json extends it. Fallow does not read oxlint extends.
+		"@j-os/config-oxlint",
 	],
 	// The agreements build runs the typst system binary.
 	"ignoreBinaries": ["typst"],
 	// Lazy edges (import() inside a function, lazy import.meta.glob) cannot
 	// cause initialisation-order bugs. Static cycles stay detected.
 	"circularDependencies": { "ignoreLazyImports": true },
-	// No boundaries or rule packs are configured; ESLint boundaries owns layering.
+	// No boundaries or rule packs are configured; the boundaries rules in lint:typed own layering.
 	"rules": { "boundary-violation": "off", "policy-violation": "off" },
 	"duplicates": {
 		"minTokens": 60,
@@ -42,7 +40,7 @@
 			"**/_generated/**",
 			"**/emails/generated/**",
 			"**/dist/**",
-			"**/node_modules/**"
-		]
-	}
+			"**/node_modules/**",
+		],
+	},
 }

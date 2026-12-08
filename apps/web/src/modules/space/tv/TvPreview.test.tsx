@@ -22,7 +22,7 @@ const previewMock = vi.hoisted(() => ({
 
 vi.mock("convex-solidjs", async () => {
 	const { createSignal: signal } = await import("solid-js");
-	const [data, setData] = signal<unknown>(undefined);
+	const [data, setData] = signal<unknown>();
 	previewMock.set.mockImplementation((value) => {
 		setData(() => value);
 	});

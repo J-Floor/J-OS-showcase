@@ -9,9 +9,9 @@ import {
 } from "./fakeDoorProvider.ts";
 
 /** The value of an Ok, for tests that expect success. */
-async function valueOf<T>(
-	pending: PromiseLike<Result<T, DoorError>>
-): Promise<T> {
+async function valueOf<Value>(
+	pending: PromiseLike<Result<Value, DoorError>>
+): Promise<Value> {
 	const result = await pending;
 	return result._unsafeUnwrap();
 }

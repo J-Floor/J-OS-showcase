@@ -1,12 +1,16 @@
 import { Input, PropertyRow } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const propertyRowDemo = defineDemo({
 	title: "PropertyRow",
-	render: (p) => (
-		<PropertyRow icon={p.icon} label={p.label}>
-			<Input label={p.label} labelHidden placeholder={p.placeholder} />
+	render: (props) => (
+		<PropertyRow icon={props.icon} label={props.label}>
+			<Input
+				label={props.label}
+				labelHidden
+				placeholder={props.placeholder}
+			/>
 		</PropertyRow>
 	),
 	controls: {
@@ -18,4 +22,4 @@ export default {
 		"Due date": { icon: "calendar_month", label: "Due date" },
 		Status: { icon: "flag", label: "Status" },
 	},
-} satisfies Demo;
+});

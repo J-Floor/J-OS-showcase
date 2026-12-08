@@ -16,5 +16,5 @@ const confetti: ConfettiFunction = Object.assign(fire, {
 	reset: () => {},
 });
 
-// eslint-disable-next-line import-x/no-default-export -- stands in for canvas-confetti, whose API is its default export
+// oxlint-disable-next-line import/no-default-export -- stands in for canvas-confetti, whose API is its default export
 export default confetti;

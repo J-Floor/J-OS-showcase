@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
-import type { WithoutSystemFields } from "convex/server";
 import { convexTest } from "convex-test";
+import type { WithoutSystemFields } from "convex/server";
 import { describe, expect, it } from "vitest";
 
 import { internal } from "./_generated/api";

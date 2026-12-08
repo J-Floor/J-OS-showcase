@@ -2,9 +2,9 @@
 const PHONE_BAR_SLOTS = 5;
 
 /** The pages the bar shows and the ones that overflow, in priority order. */
-export function splitPhoneBar<T>(pages: readonly T[]): {
-	bar: T[];
-	overflow: T[];
+export function splitPhoneBar<Value>(pages: readonly Value[]): {
+	bar: Value[];
+	overflow: Value[];
 } {
 	if (pages.length <= PHONE_BAR_SLOTS)
 		return { bar: [...pages], overflow: [] };

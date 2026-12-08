@@ -1,7 +1,7 @@
+import { asyncMap } from "convex-helpers";
 // Board-only reads and edits of the TV's config.xml pack. `tv.ts` keeps the
 // legacy tvSlides API (removed in a cleanup PR) and the TV devices.
 import { v } from "convex/values";
-import { asyncMap } from "convex-helpers";
 
 import type { QueryCtx } from "./_generated/server";
 import { can } from "./lib/functions.ts";

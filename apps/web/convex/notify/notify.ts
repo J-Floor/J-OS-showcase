@@ -9,10 +9,10 @@ import type { DispatchResult } from "./types.ts";
  * so the caller stays fast and the send only happens if its transaction
  * commits. The payload is type-checked against the kind.
  */
-export async function notify<K extends KindName>(
+export async function notify<Kind extends KindName>(
 	context: MutationCtx,
-	kind: K,
-	payload: PayloadOf<K>
+	kind: Kind,
+	payload: PayloadOf<Kind>
 ): Promise<void> {
 	await context.scheduler.runAfter(0, internal.notify.dispatch.run, {
 		kind,
@@ -24,10 +24,10 @@ export async function notify<K extends KindName>(
  * Send a notification from an action and wait for the result. Used by the
  * door alerts, which give their `opsAlerts` claim back when nothing went out.
  */
-export async function notifyNow<K extends KindName>(
+export async function notifyNow<Kind extends KindName>(
 	context: ActionCtx,
-	kind: K,
-	payload: PayloadOf<K>
+	kind: Kind,
+	payload: PayloadOf<Kind>
 ): Promise<DispatchResult> {
 	return context.runAction(internal.notify.dispatch.run, { kind, payload });
 }

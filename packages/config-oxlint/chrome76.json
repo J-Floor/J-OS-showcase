@@ -1,0 +1,66 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"overrides": [
+		{
+			"files": ["src/**/*.ts"],
+			"excludeFiles": ["src/**/*.test.ts"],
+			"rules": {
+				"eslint/no-restricted-properties": [
+					"error",
+					{
+						"property": "_unsafeUnwrap",
+						"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+					},
+					{
+						"property": "_unsafeUnwrapErr",
+						"message": "Handle the Result instead. Return it, unwrap() it at the handler edge, or check isErr() / match(). Never _unsafeUnwrap."
+					},
+					{
+						"property": "replaceChildren",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API. Use el.textContent = \"\" then el.append(...)."
+					},
+					{
+						"object": "AbortSignal",
+						"property": "timeout",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API. Use an AbortController and setTimeout."
+					},
+					{
+						"object": "AbortSignal",
+						"property": "any",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API."
+					},
+					{
+						"property": "showModal",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API."
+					},
+					{
+						"property": "requestSubmit",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API."
+					},
+					{
+						"object": "document",
+						"property": "startViewTransition",
+						"message": "No View Transitions API on the TV."
+					},
+					{
+						"property": "randomUUID",
+						"message": "The Tizen TV runs Chrome 76, which lacks this API."
+					},
+					{
+						"property": "toUpperCase",
+						"message": "Avoid .toUpperCase() for UI text; use 'text-transform: uppercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					},
+					{
+						"property": "toLowerCase",
+						"message": "Avoid .toLowerCase() for UI text; use 'text-transform: lowercase' in the CSS module file instead. If this is purely for business logic, you can disable this rule (oxlint-disable-next-line eslint/no-restricted-properties)."
+					},
+					{
+						"object": "Promise",
+						"property": "reject",
+						"message": "Don't reject. Wrap a throwing call with Result.fromThrowable or ResultAsync.fromPromise, return err(...) for an expected failure, or call invariant(...) from @j-os/result for a bug."
+					}
+				]
+			}
+		}
+	]
+}

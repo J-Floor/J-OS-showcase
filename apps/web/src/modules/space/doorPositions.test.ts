@@ -17,7 +17,9 @@ afterEach(() => {
 });
 
 function pending() {
-	const read: { resolve: (v: DoorPosition) => void } = { resolve() {} };
+	const read: { resolve: (position: DoorPosition) => void } = {
+		resolve() {},
+	};
 	positionAsync.mockReturnValueOnce(
 		new Promise<DoorPosition>((resolve) => {
 			read.resolve = resolve;

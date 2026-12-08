@@ -1,16 +1,16 @@
 import { MakeDisablable } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const makeDisablableDemo = defineDemo({
 	title: "MakeDisablable",
-	render: (p) => (
+	render: (props) => (
 		<MakeDisablable
-			disabled={p.disabled}
-			disabledReason={p.withReason ? p.disabledReason : undefined}
-			shamefullyOmitDisabledReason={!p.withReason}
+			disabled={props.disabled}
+			disabledReason={props.withReason ? props.disabledReason : undefined}
+			shamefullyOmitDisabledReason={!props.withReason}
 		>
-			<button type="button" disabled={p.disabled}>
+			<button type="button" disabled={props.disabled}>
 				A plain control
 			</button>
 		</MakeDisablable>
@@ -25,4 +25,4 @@ export default {
 		"Dim only": { disabled: true, withReason: false },
 		Enabled: { disabled: false },
 	},
-} satisfies Demo;
+});

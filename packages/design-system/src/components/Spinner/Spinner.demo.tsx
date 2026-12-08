@@ -1,14 +1,14 @@
 import { Spinner } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const spinnerDemo = defineDemo({
 	title: "Spinner",
-	render: (p) => <Spinner size={p.size} />,
+	render: (props) => <Spinner size={props.size} />,
 	controls: {
 		size: { type: "text", default: "2rem" },
 	},
 	presets: {
 		Large: { size: "4rem" },
 	},
-} satisfies Demo;
+});

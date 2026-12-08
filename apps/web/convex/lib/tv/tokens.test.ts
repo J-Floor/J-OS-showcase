@@ -19,12 +19,13 @@ describe("hashTvSecret", () => {
 	});
 });
 
+function make(value?: string): Request {
+	return new Request("https://example.com/tv/manifest", {
+		headers: value === undefined ? {} : { Authorization: value },
+	});
+}
+
 describe("bearerToken", () => {
-	function make(value?: string): Request {
-		return new Request("https://example.com/tv/manifest", {
-			headers: value === undefined ? {} : { Authorization: value },
-		});
-	}
 	it("reads a Bearer token", () => {
 		expect(bearerToken(make("Bearer abc123"))).toBe("abc123");
 	});

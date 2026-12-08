@@ -48,7 +48,7 @@ function recipient(personId: string, firstName = "Ada"): Recipient {
 }
 
 function sorted(ids: string[]): string[] {
-	// eslint-disable-next-line id-length -- conventional comparator parameter names
+	// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 	return [...ids].sort((a, b) => a.localeCompare(b));
 }
 

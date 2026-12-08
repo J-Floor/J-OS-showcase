@@ -98,7 +98,7 @@ function pointer(
 }
 
 const disposers: (() => void)[] = [];
-function inRoot<T>(make: () => T): T {
+function inRoot<Value>(make: () => Value): Value {
 	return createRoot((done) => {
 		disposers.push(done);
 		return make();

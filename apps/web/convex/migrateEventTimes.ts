@@ -197,20 +197,18 @@ export const runTimezoneMigration = internalMutation({
 			const next = isLegacy
 				? remeanGuestExpiry(ms, SITE_TIMEZONE)
 				: preserveAsZoned(ms, SITE_TIMEZONE);
-			if (isLegacy) {
-				// The old windowExpired job (if any) was scheduled at the OLD
-				// instant — re-meaning the expiry orphans it (it fires as a
-				// no-op against the now-later accessUntil). Schedule a fresh
-				// precise expiry at the new instant so door revocation stays
-				// exact instead of falling back to the nightly sweep cron. Only
-				// for re-meaned (legacyExpiry) guests — a `preserve` guest keeps
-				// its instant and its existing job unchanged.
-				await moveGuestExpiry(context, person._id, next);
-			} else {
-				await context.db.patch(person._id, {
-					accessUntilLocal: next.local,
-				});
-			}
+			// The old windowExpired job (if any) was scheduled at the OLD
+			// instant — re-meaning the expiry orphans it (it fires as a
+			// no-op against the now-later accessUntil). Schedule a fresh
+			// precise expiry at the new instant so door revocation stays
+			// exact instead of falling back to the nightly sweep cron. Only
+			// for re-meaned (legacyExpiry) guests — a `preserve` guest keeps
+			// its instant and its existing job unchanged.
+			await (isLegacy
+				? moveGuestExpiry(context, person._id, next)
+				: context.db.patch(person._id, {
+						accessUntilLocal: next.local,
+					}));
 			guestResults.push({
 				id: person._id,
 				name: displayName(person),

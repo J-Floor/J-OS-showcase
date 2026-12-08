@@ -2,10 +2,10 @@ import type { UpdateProgress } from "../lib/updateProgress.ts";
 
 export const PRECACHE_CONCURRENCY = 6;
 
-type PrecacheInParallelOptions<T> = {
-	entries: readonly T[];
-	isCached: (entry: T) => Promise<boolean>;
-	fetchOne: (entry: T) => Promise<void>;
+type PrecacheInParallelOptions<Value> = {
+	entries: readonly Value[];
+	isCached: (entry: Value) => Promise<boolean>;
+	fetchOne: (entry: Value) => Promise<void>;
 	concurrency: number;
 	onProgress: (progress: UpdateProgress) => void;
 };
@@ -17,8 +17,8 @@ type PrecacheInParallelOptions<T> = {
  * per changed file. The first failed download rejects the whole install, as
  * Workbox's does.
  */
-export async function precacheInParallel<T>(
-	options: PrecacheInParallelOptions<T>
+export async function precacheInParallel<Value>(
+	options: PrecacheInParallelOptions<Value>
 ): Promise<void> {
 	const { entries, isCached, fetchOne, concurrency, onProgress } = options;
 	const cached = await Promise.all(entries.map((entry) => isCached(entry)));
@@ -29,23 +29,28 @@ export async function precacheInParallel<T>(
 	let isFailed = false;
 	onProgress({ done, total });
 
+	// Registered before the await, so these reactions run first: the
+	// counts and `isFailed` are up to date when the loop resumes, and the
+	// await still rejects with the original error.
+	function settle(pending: Promise<unknown>): void {
+		void pending.then(
+			() => {
+				if (isFailed) return;
+				done++;
+				onProgress({ done, total });
+			},
+			() => {
+				isFailed = true;
+			}
+		);
+	}
+
 	async function worker(): Promise<void> {
-		while (!isFailed && next < missing.length) {
+		while (next < missing.length) {
+			if (isFailed) break;
 			const entry = missing[next++];
 			const pending = fetchOne(entry);
-			// Registered before the await, so these reactions run first: the
-			// counts and `isFailed` are up to date when the loop resumes, and the
-			// await still rejects with the original error.
-			void pending.then(
-				() => {
-					if (isFailed) return;
-					done++;
-					onProgress({ done, total });
-				},
-				() => {
-					isFailed = true;
-				}
-			);
+			settle(pending);
 			await pending;
 		}
 	}

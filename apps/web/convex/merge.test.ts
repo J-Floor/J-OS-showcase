@@ -18,9 +18,9 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-type T = ReturnType<typeof convexTest>;
+type Value = ReturnType<typeof convexTest>;
 
-async function seed(backend: T) {
+async function seed(backend: Value) {
 	return backend.run(async (context) => {
 		const keep = await context.db.insert("people", {
 			email: "keep@example.com",
@@ -314,7 +314,7 @@ describe("merge", () => {
 		});
 		const kept = await backend.run((context) => context.db.get(keep));
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			[...(kept?.signedVariants ?? [])].sort((a, b) => a.localeCompare(b))
 		).toEqual(["guest", "member"]);
 	});
@@ -978,7 +978,10 @@ function setupWithAuth() {
 	return withAuthComponents(convexTest(schema, modules));
 }
 
-async function seedPair(backend: T, logins: { keep?: string; drop?: string }) {
+async function seedPair(
+	backend: Value,
+	logins: { keep?: string; drop?: string }
+) {
 	return backend.run(async (context) => {
 		const base = {
 			firstName: "L",

@@ -56,7 +56,7 @@ function Harness(props: { onResult: (isConfirmed: boolean) => void }) {
  *
  * Re-verify by hand if `initialFocusEl` in confirm.tsx changes.
  */
-// eslint-disable-next-line sonarjs/assertions-in-tests -- skipped browser-only test, the reason is documented above
+// oxlint-disable-next-line vitest/no-disabled-tests -- skipped browser-only test, the reason is documented above
 test.skip("the confirm button takes initial focus (browser-only, see comment)", () => {
 	// Intentionally empty: see the comment above.
 });

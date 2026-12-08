@@ -1,5 +1,5 @@
-import { v } from "convex/values";
 import { convexTest } from "convex-test";
+import { v } from "convex/values";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { installFakeEmailProvider } from "../../test-stubs/fakeEmailProvider.ts";
@@ -43,10 +43,10 @@ vi.mock("./registry.ts", async (importOriginal) => {
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
-type T = ReturnType<typeof convexTest>;
+type Value = ReturnType<typeof convexTest>;
 
 async function seedPerson(
-	backend: T,
+	backend: Value,
 	email: string,
 	tier: "member" | "board" = "member",
 	notificationPrefs?: Partial<
@@ -67,7 +67,7 @@ async function seedPerson(
 }
 
 async function seedSubscription(
-	backend: T,
+	backend: Value,
 	personId: Id<"people">,
 	endpoint: string
 ) {
@@ -84,7 +84,7 @@ async function seedSubscription(
 }
 
 async function seedTask(
-	backend: T,
+	backend: Value,
 	createdBy: Id<"people">
 ): Promise<Id<"tasks">> {
 	return backend.run((context) =>
@@ -97,7 +97,7 @@ async function seedTask(
 	);
 }
 
-async function outcomePayload(backend: T, personId: Id<"people">) {
+async function outcomePayload(backend: Value, personId: Id<"people">) {
 	return backend.run(async (context) => {
 		const perkId = await context.db.insert("perks", {
 			partner: "Acme",
@@ -468,11 +468,11 @@ describe("history", () => {
 		const rows = await backend.run((context) =>
 			context.db.query("notifications").collect()
 		);
-		// eslint-disable-next-line id-length -- conventional comparator parameter names
+		// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 		const expectedIds = [b1, b2].sort((a, b) => a.localeCompare(b));
 		const gotIds = rows
 			.map((row) => row.personId)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.localeCompare(b));
 		expect(gotIds).toEqual(expectedIds);
 		for (const row of rows) {
@@ -608,7 +608,7 @@ describe("history", () => {
 	});
 });
 
-async function fillQuotaTo60(backend: T) {
+async function fillQuotaTo60(backend: Value) {
 	await backend.mutation(internal.emailQuota.sync, {
 		limits: { daily: 100, monthly: null },
 		dailyUsed: 60,

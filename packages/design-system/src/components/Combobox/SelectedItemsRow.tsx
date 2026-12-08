@@ -16,15 +16,15 @@ import { IconButton } from "../IconButton/IconButton.tsx";
 
 import styles from "./Combobox.module.scss";
 
-export type SelectedItemsRowProps<T> = {
+export type SelectedItemsRowProps<Item> = {
 	/** The selected items, earliest first. */
-	items: T[];
+	items: Item[];
 
 	/** The value identifying an item, used as its key and to remove it. */
-	getValue: (item: T) => string;
+	getValue: (item: Item) => string;
 
 	/** The text the default chip shows for an item. */
-	getLabel: (item: T) => string;
+	getLabel: (item: Item) => string;
 
 	/** Drops a single value from the selection. */
 	onRemove: (value: string) => void;
@@ -86,9 +86,9 @@ function SelectedChip(props: {
 
 /** Hidden copy of the full row: its children's widths are what the visible
  *  row fits to. */
-function MeasureCopy<T>(props: {
-	items: T[];
-	renderItem: (item: T) => JSX.Element;
+function MeasureCopy<Item>(props: {
+	items: Item[];
+	renderItem: (item: Item) => JSX.Element;
 	setElement: (element: HTMLDivElement) => void;
 }): JSX.Element {
 	return (
@@ -130,8 +130,8 @@ function hiddenItemCount(itemCount: number, visibleCount: number): number {
  * `container.clientWidth` reads 0 there; `measure()` treats that as "cannot
  * measure" and leaves every item visible instead of collapsing to one.
  */
-export function SelectedItemsRow<T>(
-	props: SelectedItemsRowProps<T>
+export function SelectedItemsRow<Item>(
+	props: SelectedItemsRowProps<Item>
 ): JSX.Element {
 	let containerElement: HTMLDivElement | undefined;
 	let measureElement: HTMLDivElement | undefined;
@@ -139,7 +139,7 @@ export function SelectedItemsRow<T>(
 	// Everything is visible until the first measurement, so the row does not
 	// flash a `+X` badge on mount. Read once as the signal's initial value,
 	// not a tracked dependency (later changes flow through `measure()`).
-	// eslint-disable-next-line solid/reactivity -- initial value only, read once at setup
+	// tsgolint-disable-next-line solid-reactivity -- initial value only, read once at setup
 	const [visibleCount, setVisibleCount] = createSignal(props.items.length);
 
 	function measure(): void {
@@ -187,13 +187,13 @@ export function SelectedItemsRow<T>(
 		return hiddenItemCount(props.items.length, visibleCount());
 	}
 
-	function visibleItems(): T[] {
+	function visibleItems(): Item[] {
 		return props.items.slice(hiddenCount());
 	}
 
 	// Not a component: the row's own markup for one selection, rendered
 	// twice (hidden and visible).
-	function renderItem(item: T): JSX.Element {
+	function renderItem(item: Item): JSX.Element {
 		const value = props.getValue(item);
 		return (
 			<SelectedChip

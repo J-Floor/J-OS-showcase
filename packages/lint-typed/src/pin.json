@@ -1,0 +1,15 @@
+{
+	"repo": "J-Floor/tsgolint",
+	"tag": "jos-v7.0.2009-5",
+	"typescript": "7.0.2",
+	"platforms": {
+		"linux-x64": {
+			"asset": "tsgolint-linux-amd64",
+			"sha256": "43ea27232e2f625b542b5c8c46843e7442c4882f2e89aae4c85c0bca4ac134c1"
+		},
+		"darwin-arm64": {
+			"asset": "tsgolint-darwin-arm64",
+			"sha256": "9987cc7c142fc369e45903d9020e35625d91a4492ed0b2b7ad0c38dd37300e96"
+		}
+	}
+}

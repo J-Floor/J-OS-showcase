@@ -8,9 +8,9 @@ import type { DataType, EnumOption, EnumValue } from "./types.ts";
  * filters hold the input's text, date filters ISO `YYYY-MM-DD` days in local
  * time, and time filters 24-hour `HH:MM`.
  */
-export type RangeFilterValue<T> =
-	| { mode: "exact"; value: T | undefined }
-	| { mode: "range"; from: T | undefined; to: T | undefined };
+export type RangeFilterValue<Value> =
+	| { mode: "exact"; value: Value | undefined }
+	| { mode: "range"; from: Value | undefined; to: Value | undefined };
 
 /** The two modes of a number, date or time filter. */
 export type FilterMode = RangeFilterValue<unknown>["mode"];
@@ -201,7 +201,11 @@ export function enumIncludesColumnFilter<Data extends Record<string, unknown>>(
 ): boolean {
 	if (!Array.isArray(filterValue) || filterValue.length === 0) return true;
 
-	const wanted = new Set(filterValue.filter(isEnumValue).map(String));
+	const wanted = new Set(
+		filterValue
+			.filter((entry) => isEnumValue(entry))
+			.map((entry) => String(entry))
+	);
 	const rowValue = row.getValue(columnId);
 	const candidates: unknown[] = Array.isArray(rowValue)
 		? rowValue
@@ -225,7 +229,7 @@ export function textContainsColumnFilter<Data extends Record<string, unknown>>(
 
 	const rowValue = row.getValue(columnId);
 
-	/* eslint-disable no-restricted-syntax -- case-insensitive filter matching is business logic, not UI text */
+	/* oxlint-disable eslint/no-restricted-properties -- case-insensitive filter matching is business logic, not UI text */
 	return (
 		isEnumValue(rowValue) &&
 		isEnumValue(filterValue) &&
@@ -233,7 +237,7 @@ export function textContainsColumnFilter<Data extends Record<string, unknown>>(
 			.toLowerCase()
 			.includes(String(filterValue).toLowerCase())
 	);
-	/* eslint-enable no-restricted-syntax -- re-enable after the filter comparison */
+	/* oxlint-enable eslint/no-restricted-properties -- re-enable after the filter comparison */
 }
 
 /**
@@ -301,7 +305,11 @@ export function selectedEnumOptionIds(
 	if (!Array.isArray(filterValue))
 		return options.map((option) => enumOptionId(option));
 
-	const present = new Set(filterValue.filter(isEnumValue).map(String));
+	const present = new Set(
+		filterValue
+			.filter((entry) => isEnumValue(entry))
+			.map((entry) => String(entry))
+	);
 	return options
 		.filter((option) =>
 			enumOptionValues(option).every((value) => present.has(value))
@@ -356,17 +364,17 @@ export function filterIsActive(
 }
 
 /** An exact filter, or no filter when the value is empty. */
-export function exactFilter<T>(
-	value: T | undefined
-): RangeFilterValue<T> | undefined {
+export function exactFilter<Value>(
+	value: Value | undefined
+): RangeFilterValue<Value> | undefined {
 	return value === undefined ? undefined : { mode: "exact", value };
 }
 
 /** A range filter, or no filter when both bounds are empty. */
-export function rangeFilter<T>(
-	from: T | undefined,
-	to: T | undefined
-): RangeFilterValue<T> | undefined {
+export function rangeFilter<Value>(
+	from: Value | undefined,
+	to: Value | undefined
+): RangeFilterValue<Value> | undefined {
 	return from === undefined && to === undefined
 		? undefined
 		: { mode: "range", from, to };
@@ -374,10 +382,10 @@ export function rangeFilter<T>(
 
 /** Switch a filter's mode, carrying the value across: an exact value becomes
  *  the range's upper bound, and a range's upper bound the exact value. */
-export function switchRangeMode<T>(
-	current: RangeFilterValue<T> | undefined,
+export function switchRangeMode<Value>(
+	current: RangeFilterValue<Value> | undefined,
 	mode: FilterMode
-): RangeFilterValue<T> {
+): RangeFilterValue<Value> {
 	return mode === "range"
 		? {
 				mode: "range",

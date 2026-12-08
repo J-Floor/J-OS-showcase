@@ -116,7 +116,7 @@ describe("event publishing", () => {
 	});
 	it("sorts upcoming and recent gatherings independently of input order", () => {
 		const grouped = eventGroups(
-			[upcomingA, pastB, upcomingB, pastA].reverse(),
+			[upcomingA, pastB, upcomingB, pastA].toReversed(),
 			now
 		);
 		expect(grouped.upcoming.map((item) => item.title)).toEqual([

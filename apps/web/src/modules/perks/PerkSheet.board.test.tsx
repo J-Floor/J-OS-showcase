@@ -867,7 +867,7 @@ test("requests (board): a refused status change shows the reason", async () => {
 // server pushing an update.
 const [liveRequests, setLiveRequests] = createSignal<unknown[]>([]);
 
-// eslint-disable-next-line solid/reactivity -- the signal stands in for a live query; the mocked useQuery reads it inside the sheet's tracked scopes
+// tsgolint-disable-next-line solid-reactivity -- the signal stands in for a live query; the mocked useQuery reads it inside the sheet's tracked scopes
 test("requests (board): a live update to another request keeps this one's refusal", async () => {
 	setLiveRequests([REQUEST, OTHER_REQUEST]);
 	backend.queries.set("perkRequests:listRequestsForPerk", liveRequests);

@@ -1,24 +1,29 @@
 import { NumberInput } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import {
+	DEMO_DISABLED_REASON,
+	defineDemo,
+	disabling,
+	emptyAsUndefined,
+} from "../../../demo/types.ts";
 
-export default {
+export const numberInputDemo = defineDemo({
 	title: "NumberInput",
-	render: (p) => (
+	render: (props) => (
 		<NumberInput
-			label={p.label}
-			placeholder={p.placeholder}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			leadingIconName={p.leadingIconName || undefined}
-			min={p.min}
-			max={p.max}
-			step={p.step}
-			onlyAllowTyping={p.onlyAllowTyping}
-			allowClearing={p.allowClearing}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
+			label={props.label}
+			placeholder={props.placeholder}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			leadingIconName={emptyAsUndefined(props.leadingIconName)}
+			min={props.min}
+			max={props.max}
+			step={props.step}
+			onlyAllowTyping={props.onlyAllowTyping}
+			allowClearing={props.allowClearing}
+			invalid={props.invalid}
+			required={props.required}
+			{...disabling(props.disabled, DEMO_DISABLED_REASON)}
 		/>
 	),
 	controls: {
@@ -42,4 +47,4 @@ export default {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

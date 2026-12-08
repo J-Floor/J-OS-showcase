@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- an empty string from the server falls back like a missing one */
+/* tsgolint-disable prefer-nullish-coalescing -- an empty string from the server falls back like a missing one */
 /** Push handlers: show the server's PushMessage `{ title, body, url, tag }`
  * as a notification, and open its page on click. */
 import { parseJson } from "@j-os/result";

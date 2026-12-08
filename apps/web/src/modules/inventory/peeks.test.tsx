@@ -17,17 +17,14 @@ vi.mock("convex-solidjs", () => ({
 	useQuery: () => ({ data: () => {} }),
 }));
 
-/* eslint-disable func-style -- hoisted mock factories */
-const { none, actions } = vi.hoisted(() => {
-	const none = () => ({ data: () => [] as unknown[] });
-	const actions = () => ({
+const { none, actions } = vi.hoisted(() => ({
+	none: () => ({ data: () => [] as unknown[] }),
+	actions: () => ({
 		create: vi.fn(),
 		update: vi.fn().mockResolvedValue(undefined),
 		remove: vi.fn(),
-	});
-	return { none, actions };
-});
-/* eslint-enable func-style -- end of hoisted mock factories */
+	}),
+}));
 
 vi.mock("./data/inventoryData.ts", () => ({
 	useItems: none,

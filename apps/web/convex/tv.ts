@@ -1,6 +1,6 @@
-/* eslint-disable max-lines -- the board's whole TV admin surface (pairing, slides, config, devices) in one cohesive module */
-import { v } from "convex/values";
+/* oxlint-disable eslint/max-lines -- the board's whole TV admin surface (pairing, slides, config, devices) in one cohesive module */
 import { asyncMap } from "convex-helpers";
+import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

@@ -20,7 +20,7 @@ const QR_DOWNLOAD_FAILED = "Could not download the QR code. Try again.";
  * its own (the button sits in a table row), so it is a toast.
  */
 function QrDownload(props: EntityQrLink & { onDone: () => void }): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- one QR per mount: the download is for the url it was mounted with
+	// tsgolint-disable-next-line solid-reactivity -- one QR per mount: the download is for the url it was mounted with
 	const qr = useQrCode({ value: props.url });
 	onMount(() => {
 		void qr()

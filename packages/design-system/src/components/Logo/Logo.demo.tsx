@@ -1,18 +1,26 @@
 import { Logo } from "@j-os/design-system";
+import type { ComponentProps } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Logo.demo.module.scss";
 
-export default {
+export const logoDemo = defineDemo({
 	title: "Logo",
-	render: (p) => (
-		<span style={{ "--demo-size": `${p.size}px`, "--demo-color": p.color }}>
+	render: (props) => (
+		<span
+			style={{
+				"--demo-size": `${props.size}px`,
+				"--demo-color": props.color,
+			}}
+		>
 			<Logo
 				class={styles.logo}
-				variant={p.variant}
-				animated={p.animated}
-				title={p.labelled ? "J floor" : undefined}
+				variant={
+					props.variant as ComponentProps<typeof Logo>["variant"]
+				}
+				animated={props.animated}
+				title={props.labelled ? "J floor" : undefined}
 			/>
 		</span>
 	),
@@ -36,4 +44,4 @@ export default {
 		// at splash size any seam or offset between them would show.
 		"Splash size": { animated: true, size: 88, labelled: false },
 	},
-} satisfies Demo;
+});

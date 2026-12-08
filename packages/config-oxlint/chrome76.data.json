@@ -1,0 +1,69 @@
+{
+	"$comment": "Chrome 76 (Tizen TV) data shared by the oxlint config, the test setup and the compat tests. target: the Chrome version the TV runs. domApis: DOM APIs the TV lacks and nothing polyfills; object and property feed no-restricted-properties; owners are the runtime prototypes the test setup removes the API from. polyfills: the ECMAScript and web APIs the build polyfills, in compat names; the typed compat rule reads them.",
+	"target": 76,
+	"domApis": [
+		{
+			"property": "replaceChildren",
+			"owners": [
+				"Element.prototype",
+				"Document.prototype",
+				"DocumentFragment.prototype"
+			],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API. Use el.textContent = \"\" then el.append(...)."
+		},
+		{
+			"object": "AbortSignal",
+			"property": "timeout",
+			"owners": ["AbortSignal"],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API. Use an AbortController and setTimeout."
+		},
+		{
+			"object": "AbortSignal",
+			"property": "any",
+			"owners": ["AbortSignal"],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API."
+		},
+		{
+			"property": "showModal",
+			"owners": ["HTMLDialogElement.prototype"],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API."
+		},
+		{
+			"property": "requestSubmit",
+			"owners": ["HTMLFormElement.prototype"],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API."
+		},
+		{
+			"object": "document",
+			"property": "startViewTransition",
+			"owners": ["Document.prototype"],
+			"message": "No View Transitions API on the TV."
+		},
+		{
+			"property": "randomUUID",
+			"owners": ["Crypto.prototype"],
+			"message": "The Tizen TV runs Chrome 76, which lacks this API."
+		}
+	],
+	"polyfills": [
+		"Object.hasOwn",
+		"Object.groupBy",
+		"Map.groupBy",
+		"Promise.any",
+		"Promise.try",
+		"Promise.withResolvers",
+		"Array.fromAsync",
+		"structuredClone",
+		"Array.at",
+		"Array.findLast",
+		"Array.findLastIndex",
+		"Array.toReversed",
+		"Array.toSorted",
+		"Array.toSpliced",
+		"Array.with",
+		"String.at",
+		"String.replaceAll",
+		"String.isWellFormed",
+		"String.toWellFormed"
+	]
+}

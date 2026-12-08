@@ -68,12 +68,9 @@ async function upsertSnapshot(
 	fields: Partial<Omit<SnapshotDoc, "_id" | "_creationTime" | "days">>
 ): Promise<void> {
 	const row = await snapshotRow(context.db, days);
-	if (row) await context.db.patch(row._id, fields);
-	else
-		await context.db.insert("websiteAnalyticsSnapshots", {
-			days,
-			...fields,
-		});
+	await (row
+		? context.db.patch(row._id, fields)
+		: context.db.insert("websiteAnalyticsSnapshots", { days, ...fields }));
 }
 
 export const snapshot = can("view")

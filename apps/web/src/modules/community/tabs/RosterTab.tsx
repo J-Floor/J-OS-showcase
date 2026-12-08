@@ -113,7 +113,7 @@ function RosterSheetKeys<Row extends PersonRow>(props: {
 		place: RowKeysPlace
 	) => void;
 }): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- bound once at setup; the keys read the accessor
+	// tsgolint-disable-next-line solid-reactivity -- bound once at setup; the keys read the accessor
 	props.focusedRowKeys?.(props.shown, "sheet");
 	return (
 		<ActionKeys<Row>
@@ -293,7 +293,7 @@ function RosterTabSheet<Row extends PersonRow>(props: {
 function RosterTabRoot<Row extends PersonRow>(
 	props: RosterTabProps<Row>
 ): JSX.Element {
-	// eslint-disable-next-line solid/reactivity -- the page's stable props object, read lazily inside
+	// tsgolint-disable-next-line solid-reactivity -- the page's stable props object, read lazily inside
 	const { selection, selected, open } = useRosterSelection(props.tab, () =>
 		props.data()
 	);

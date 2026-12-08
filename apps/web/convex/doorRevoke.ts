@@ -159,7 +159,7 @@ export const revokeUnlessBreakGlass = internalAction({
 		{ personId, trigger, detail, spareEmail }
 	): Promise<RevokeUnlessBreakGlassResult> => {
 		if (!isRevokeAllowed()) {
-			// eslint-disable-next-line no-console -- the only trace of a revoke this deployment deliberately skipped
+			// oxlint-disable-next-line eslint/no-console -- the only trace of a revoke this deployment deliberately skipped
 			console.warn("doorRevoke.revokeUnlessBreakGlass:", WRITES_DISABLED);
 			return { outcome: "disabled" };
 		}

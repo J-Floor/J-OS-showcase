@@ -1,0 +1,27 @@
+{
+	"name": "@j-os/lint-typed",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./define": "./src/define.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives . && bun src/cli.ts",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\" \"*.ts\"",
+		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
+	},
+	"dependencies": {
+		"neverthrow": "catalog:",
+		"oxc-parser": "catalog:"
+	},
+	"devDependencies": {
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@types/bun": "1.4.2",
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
+	}
+}

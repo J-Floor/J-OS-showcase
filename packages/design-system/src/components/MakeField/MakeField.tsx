@@ -64,7 +64,7 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 
 	createEffect(() => {
 		if (import.meta.env.DEV && !props.label.trim()) {
-			// eslint-disable-next-line no-console -- a warning for the developer, not the user
+			// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 			console.warn(
 				"MakeField: an empty label leaves the control unnamed. Pass a real label, with labelHidden if it should not show."
 			);

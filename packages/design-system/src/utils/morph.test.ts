@@ -356,32 +356,37 @@ function rootVariable(name: string): string {
 	return document.documentElement.style.getPropertyValue(name);
 }
 
+type SurfaceSnapshot = {
+	names: Record<string, string>;
+	kinds: string;
+	from: string;
+	to: string;
+	ghosts: number;
+	pins: number;
+	classes: Record<string, string>;
+};
+
+function takeSurface(): SurfaceSnapshot {
+	return {
+		names: heldNames(),
+		kinds: document.documentElement.dataset.vt ?? "",
+		from: rootVariable(SURFACE_FROM_VARS.background),
+		to: rootVariable(SURFACE_TO_VARS.background),
+		ghosts: document.querySelectorAll(`[${MORPH_GHOST}]`).length,
+		pins: document.querySelectorAll(`[${MORPH_PINNED}]`).length,
+		classes: heldClasses(),
+	};
+}
+
 /** Names, data-vt, the surface vars and the ghost at each snapshot. */
 function recordSurface() {
-	type Snapshot = {
-		names: Record<string, string>;
-		kinds: string;
-		from: string;
-		to: string;
-		ghosts: number;
-		pins: number;
-		classes: Record<string, string>;
+	const seen = {
+		old: [] as SurfaceSnapshot[],
+		new: [] as SurfaceSnapshot[],
 	};
-	const seen = { old: [] as Snapshot[], new: [] as Snapshot[] };
-	function take(): Snapshot {
-		return {
-			names: heldNames(),
-			kinds: document.documentElement.dataset.vt ?? "",
-			from: rootVariable(SURFACE_FROM_VARS.background),
-			to: rootVariable(SURFACE_TO_VARS.background),
-			ghosts: document.querySelectorAll(`[${MORPH_GHOST}]`).length,
-			pins: document.querySelectorAll(`[${MORPH_PINNED}]`).length,
-			classes: heldClasses(),
-		};
-	}
 	fakeViewTransitions({
-		onStart: () => seen.old.push(take()),
-		onSnapshot: () => seen.new.push(take()),
+		onStart: () => seen.old.push(takeSurface()),
+		onSnapshot: () => seen.new.push(takeSurface()),
 	});
 	return seen;
 }
@@ -1229,14 +1234,16 @@ function ruleIndex(selector: string): number {
 }
 
 /** The compiled rule listing `selector`; fails the test when there is none. */
-function compiledRule(selector: string): CompiledRule {
+function expectCompiledRule(selector: string): CompiledRule {
 	const rule = RULES[ruleIndex(selector)];
 	expect(rule, `a compiled rule for ${selector}`).toBeDefined();
 	return rule;
 }
 
 function zIndexOf(selector: string): number {
-	return Number(/z-index: ([^;]+);/.exec(compiledRule(selector).body)?.[1]);
+	return Number(
+		/z-index: ([^;]+);/.exec(expectCompiledRule(selector).body)?.[1]
+	);
 }
 
 // --- The hover pin ------------------------------------------------------------
@@ -1732,7 +1739,7 @@ test("the scrim paints under the source, the source under the surface, the flyin
 });
 
 test("the ghost is a box that paints nothing: no fill, border, ring or corner", () => {
-	const { body } = compiledRule(`[${MORPH_GHOST}]`);
+	const { body } = expectCompiledRule(`[${MORPH_GHOST}]`);
 	expect(body).toContain("position: fixed");
 	expect(body).not.toMatch(/background|border|box-shadow|outline/);
 });
@@ -1762,7 +1769,7 @@ test("the ghost and the morph's groups have their rules", () => {
 		":root[data-vt~=morph-shrink]::view-transition-image-pair(jf-morph)",
 		":root[data-vt~=morph-handoff]::view-transition-image-pair(jf-morph)",
 	]) {
-		compiledRule(selector);
+		expectCompiledRule(selector);
 	}
 });
 
@@ -1775,7 +1782,7 @@ test("a handoff fades the closer out fast and the claimant in at the end, as the
 		)
 	).toContainEqual(expect.stringContaining("jf-vt-morph-surface-grow"));
 	expect(
-		compiledRule(
+		expectCompiledRule(
 			":root[data-vt~=morph-handoff]::view-transition-new(jf-morph)"
 		).body
 	).toContain("jf-vt-contents-in");
@@ -1793,7 +1800,7 @@ test("a handoff fades the closer out fast and the claimant in at the end, as the
 });
 
 test("the stylesheet styles every part flight by its class, never a fixed list of names", () => {
-	compiledRule(`::view-transition-group(*.${PART_CLASS})`);
+	expectCompiledRule(`::view-transition-group(*.${PART_CLASS})`);
 	expect(COMPILED).not.toMatch(/jf-morph-part-\d|part-flights/);
 });
 
@@ -1858,24 +1865,26 @@ function boxVariables(): Record<string, string> {
 	return held;
 }
 
+type BoxSnapshot = {
+	names: Record<string, string>;
+	classes: Record<string, string>;
+	vars: Record<string, string>;
+};
+
+function takeBoxes(): BoxSnapshot {
+	return {
+		names: heldNames(),
+		classes: heldClasses(),
+		vars: boxVariables(),
+	};
+}
+
 /** Names, view-transition classes and box vars at each snapshot. */
 function recordBoxes() {
-	type Snapshot = {
-		names: Record<string, string>;
-		classes: Record<string, string>;
-		vars: Record<string, string>;
-	};
-	const seen = { old: [] as Snapshot[], new: [] as Snapshot[] };
-	function take(): Snapshot {
-		return {
-			names: heldNames(),
-			classes: heldClasses(),
-			vars: boxVariables(),
-		};
-	}
+	const seen = { old: [] as BoxSnapshot[], new: [] as BoxSnapshot[] };
 	fakeViewTransitions({
-		onStart: () => seen.old.push(take()),
-		onSnapshot: () => seen.new.push(take()),
+		onStart: () => seen.old.push(takeBoxes()),
+		onSnapshot: () => seen.new.push(takeBoxes()),
 	});
 	return seen;
 }
@@ -2117,7 +2126,7 @@ test.each(["open", "close"] as const)(
 test("the stylesheet draws a box flight's surface for every slot, and fades its snapshots like the card's content", () => {
 	for (let slot = 0; slot < MORPH_BOX_SLOTS; slot += 1) {
 		// Whitespace dropped: a custom property keeps its value's line breaks.
-		const body = compiledRule(
+		const body = expectCompiledRule(
 			`::view-transition-image-pair(*.${boxSlotClass(slot)})`
 		).body.replaceAll(/\s+/g, "");
 		const { from, to } = BOX_SLOT_VARS[slot];
@@ -2141,10 +2150,14 @@ test("the stylesheet draws a box flight's surface for every slot, and fades its 
 		expect(bodies.join("")).toContain(`jf-vt-morph-surface-${kind}`);
 	}
 	expect(
-		compiledRule(`:root[data-vt]::view-transition-old(*.${BOX_CLASS})`).body
+		expectCompiledRule(
+			`:root[data-vt]::view-transition-old(*.${BOX_CLASS})`
+		).body
 	).toContain("jf-vt-fade-out var(--jf-animation-duration-fast)");
 	expect(
-		compiledRule(`:root[data-vt]::view-transition-new(*.${BOX_CLASS})`).body
+		expectCompiledRule(
+			`:root[data-vt]::view-transition-new(*.${BOX_CLASS})`
+		).body
 	).toContain("jf-vt-contents-in var(--jf-animation-duration-morph)");
 });
 
@@ -2268,7 +2281,7 @@ test("an overlay under the morph moves on the morph's duration and curve, under 
 	expect(zIndexOf(group)).toBeLessThan(
 		zIndexOf("::view-transition-group(jf-morph-scrim)")
 	);
-	const { body } = compiledRule(group);
+	const { body } = expectCompiledRule(group);
 	expect(body).toContain(
 		"animation-duration: var(--jf-animation-duration-morph)"
 	);

@@ -54,7 +54,7 @@ async function trimToCap(context: MutationCtx, personId: Id<"people">) {
 	const excess = rows.length - MAX_SUBSCRIPTIONS_PER_PERSON;
 	if (excess <= 0) return;
 	const oldest = [...rows]
-		// eslint-disable-next-line id-length -- conventional comparator parameter names
+		// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 		.sort((a, b) => a.createdAt - b.createdAt)
 		.slice(0, excess);
 	for (const row of oldest) await context.db.delete(row._id);
@@ -89,21 +89,19 @@ export const subscribe = can("view")
 		handler: async (context, args): Promise<null> => {
 			unwrap(checkSubscription(args));
 			const existing = await byEndpoint(context, args.endpoint);
-			if (existing) {
-				await context.db.patch(existing._id, {
-					personId: context.viewer._id,
-					p256dh: args.p256dh,
-					auth: args.auth,
-					userAgent: args.userAgent,
-					createdAt: Date.now(),
-				});
-			} else {
-				await context.db.insert("pushSubscriptions", {
-					personId: context.viewer._id,
-					...args,
-					createdAt: Date.now(),
-				});
-			}
+			await (existing
+				? context.db.patch(existing._id, {
+						personId: context.viewer._id,
+						p256dh: args.p256dh,
+						auth: args.auth,
+						userAgent: args.userAgent,
+						createdAt: Date.now(),
+					})
+				: context.db.insert("pushSubscriptions", {
+						personId: context.viewer._id,
+						...args,
+						createdAt: Date.now(),
+					}));
 			await trimToCap(context, context.viewer._id);
 			return null;
 		},

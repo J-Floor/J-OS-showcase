@@ -92,8 +92,8 @@ function readConfigRow(backend: Backend) {
 	return backend.run((context) => context.db.query("tvConfig").first());
 }
 async function rowField<
-	K extends "packFileId" | "packVersion" | "transition" | "version",
->(backend: Backend, key: K) {
+	Kind extends "packFileId" | "packVersion" | "transition" | "version",
+>(backend: Backend, key: Kind) {
 	const row = await readConfigRow(backend);
 	return row?.[key];
 }

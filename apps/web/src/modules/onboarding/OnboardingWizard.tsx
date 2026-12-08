@@ -1,7 +1,7 @@
 import { Logo, PHONE_QUERY, createMediaQuery } from "@j-os/design-system";
 import { Navigate } from "@solidjs/router";
-import type { FunctionReturnType } from "convex/server";
 import { useMutation } from "convex-solidjs";
+import type { FunctionReturnType } from "convex/server";
 import { ok, type Result } from "neverthrow";
 import { Show, createEffect } from "solid-js";
 import { Dynamic } from "solid-js/web";
@@ -133,7 +133,7 @@ export function OnboardingWizard() {
 					completeStep.mutateAsync({ stepId: id }),
 					"Could not save that step."
 				)
-			: ok(undefined);
+			: ok();
 	}
 
 	return (

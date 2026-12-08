@@ -42,7 +42,7 @@ export type ApiError =
 	| { kind: "http"; status: number }
 	| { kind: "network" };
 
-export type ApiResult<T> = Result<T, ApiError>;
+export type ApiResult<Value> = Result<Value, ApiError>;
 
 const NETWORK: ApiError = { kind: "network" };
 
@@ -90,11 +90,11 @@ const PACK_TIMEOUT_MS = PACK_TIMEOUT_MINUTES * MS_PER_MINUTE;
  * timer and listener are released on every path. A fetch, body or abort
  * failure inside `run` becomes `network`.
  */
-async function withTimeout<T>(
+async function withTimeout<Value>(
 	ms: number,
 	outer: AbortSignal | undefined,
-	run: (signal: AbortSignal) => Promise<ApiResult<T>>
-): Promise<ApiResult<T>> {
+	run: (signal: AbortSignal) => Promise<ApiResult<Value>>
+): Promise<ApiResult<Value>> {
 	const controller = new AbortController();
 	function abort(): void {
 		controller.abort();
@@ -165,11 +165,11 @@ export async function fetchManifest(
 }
 
 /** A bearer GET of a resource that may be gone: 401 and 404 mapped, any other non-2xx an `http` error, else `read` takes the response. */
-async function getResource<T>(
+async function getResource<Value>(
 	request: { target: string; token: string; timeoutMs: number },
 	stop: AbortSignal | undefined,
-	read: (response: Response) => Promise<T>
-): Promise<ApiResult<T>> {
+	read: (response: Response) => Promise<Value>
+): Promise<ApiResult<Value>> {
 	const { target, token, timeoutMs } = request;
 	return withTimeout(timeoutMs, stop, async (signal) => {
 		const response = await fetch(target, {

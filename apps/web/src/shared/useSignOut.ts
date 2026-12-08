@@ -34,7 +34,7 @@ export function useSignOut(options?: {
 			(error) => error
 		).andThen((result) => result);
 		if (unsubscribed.isErr()) {
-			// eslint-disable-next-line no-console -- a failed unsubscribe must not block signing out; surface it for debugging
+			// oxlint-disable-next-line eslint/no-console -- a failed unsubscribe must not block signing out; surface it for debugging
 			console.error(
 				"[push] could not remove this device's subscription",
 				unsubscribed.error

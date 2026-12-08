@@ -1,12 +1,12 @@
 import { Chip, Icon } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const chipDemo = defineDemo({
 	title: "Chip",
-	render: (p) => (
+	render: (props) => (
 		<Chip>
-			{p.label}
+			{props.label}
 			<Icon>close</Icon>
 		</Chip>
 	),
@@ -17,4 +17,4 @@ export default {
 		Healthcare: { label: "Healthcare" },
 		SaaS: { label: "SaaS" },
 	},
-} satisfies Demo;
+});

@@ -3,7 +3,7 @@ import type { Result } from "neverthrow";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 const { mutation } = vi.hoisted(() => ({
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- typed args let toHaveBeenCalledWith see the call shape
+	// oxlint-disable-next-line eslint/no-unused-vars -- typed args let toHaveBeenCalledWith see the call shape
 	mutation: vi.fn((..._args: unknown[]) => Promise.resolve(null)),
 }));
 vi.mock("./data/convex.ts", () => ({ convex: { mutation } }));
@@ -29,15 +29,15 @@ import {
 	resyncPush,
 } from "./push.ts";
 
-async function valueOf<T>(
-	pending: PromiseLike<Result<T, ClientError>>
-): Promise<T> {
+async function valueOf<Value>(
+	pending: PromiseLike<Result<Value, ClientError>>
+): Promise<Value> {
 	const result = await pending;
 	return result._unsafeUnwrap();
 }
 
-async function errorOf<T>(
-	pending: PromiseLike<Result<T, ClientError>>
+async function errorOf<Value>(
+	pending: PromiseLike<Result<Value, ClientError>>
 ): Promise<ClientError> {
 	const result = await pending;
 	return result._unsafeUnwrapErr();
@@ -72,7 +72,7 @@ function installPush(options: {
 	const created = fakeSubscription();
 	const pushManager = {
 		getSubscription: vi.fn(() => Promise.resolve(options.existing ?? null)),
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars -- typed args let toHaveBeenCalledWith see the call shape
+		// oxlint-disable-next-line eslint/no-unused-vars -- typed args let toHaveBeenCalledWith see the call shape
 		subscribe: vi.fn((..._args: unknown[]) => Promise.resolve(created)),
 	};
 	const registration = { pushManager };
@@ -81,7 +81,7 @@ function installPush(options: {
 		ready: Promise.resolve(registration),
 		getRegistration: vi.fn(() => Promise.resolve(registration)),
 	});
-	// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- stand-in for the PushManager global, only its presence matters
+	// oxlint-disable-next-line typescript/no-extraneous-class -- stand-in for the PushManager global, only its presence matters
 	vi.stubGlobal("PushManager", class {});
 	vi.stubGlobal("Notification", {
 		permission: options.permission,
@@ -197,7 +197,7 @@ describe("VAPID key rotation", () => {
 		await resyncPush();
 		expect(existing.unsubscribe).toHaveBeenCalledOnce();
 		expect(pushManager.subscribe).toHaveBeenCalledOnce();
-		// eslint-disable-next-line @typescript-eslint/unbound-method -- the stubbed Notification global is a vi.fn spy
+		// tsgolint-disable-next-line unbound-method -- the stubbed Notification global is a vi.fn spy
 		expect(Notification.requestPermission).not.toHaveBeenCalled();
 		expect(mutation).toHaveBeenCalledWith("subscribe", expect.anything());
 	});

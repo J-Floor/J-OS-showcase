@@ -97,9 +97,9 @@ vi.mock("@j-os/design-system", async (importOriginal) => {
 		Table: {
 			...actual.Table,
 			Root: (props: RootProps) => {
-				// eslint-disable-next-line solid/reactivity -- test double: hands the live prop to the test, which calls it
+				// tsgolint-disable-next-line solid-reactivity -- test double: hands the live prop to the test, which calls it
 				table.onEndReached = () => props.onEndReached?.();
-				// eslint-disable-next-line solid/reactivity -- test double: the columns are static config, read once
+				// tsgolint-disable-next-line solid-reactivity -- test double: the columns are static config, read once
 				table.columns = props.columns;
 				return actual.Table.Root(props);
 			},

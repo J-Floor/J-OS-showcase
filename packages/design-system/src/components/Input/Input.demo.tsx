@@ -1,20 +1,26 @@
 import { Input } from "@j-os/design-system";
 
-import { FIELD_STATE_CONTROLS, type Demo } from "../../../demo/types.ts";
+import {
+	DEMO_DISABLED_REASON,
+	defineDemo,
+	disabling,
+	emptyAsUndefined,
+	FIELD_STATE_CONTROLS,
+} from "../../../demo/types.ts";
 
-export default {
+export const inputDemo = defineDemo({
 	title: "Input",
-	render: (p) => (
+	render: (props) => (
 		<Input
-			label={p.label}
-			placeholder={p.placeholder}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			leadingIconName={p.leadingIconName || undefined}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
-			readOnly={p.readOnly}
+			label={props.label}
+			placeholder={props.placeholder}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			leadingIconName={emptyAsUndefined(props.leadingIconName)}
+			invalid={props.invalid}
+			required={props.required}
+			{...disabling(props.disabled, DEMO_DISABLED_REASON)}
+			readOnly={props.readOnly}
 		/>
 	),
 	controls: {
@@ -30,4 +36,4 @@ export default {
 		Required: { required: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

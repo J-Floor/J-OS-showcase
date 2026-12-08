@@ -154,7 +154,9 @@ test("opening a task writes ?task=<id>", async () => {
 	await waitFor(() => {
 		expect(kanbanProps.length).toBeGreaterThan(0);
 	});
-	const onCardClick = kanbanProps.at(-1)?.onCardClick as (t: unknown) => void;
+	const onCardClick = kanbanProps.at(-1)?.onCardClick as (
+		card: unknown
+	) => void;
 	onCardClick(TASK1);
 	await waitFor(() => {
 		expect(history.get()).toContain("task=task1");
@@ -230,7 +232,9 @@ test("switching tabs by hand abandons the open task: URL and sheet both clear", 
 	await waitFor(() => {
 		expect(kanbanProps.length).toBeGreaterThan(0);
 	});
-	const onCardClick = kanbanProps.at(-1)?.onCardClick as (t: unknown) => void;
+	const onCardClick = kanbanProps.at(-1)?.onCardClick as (
+		card: unknown
+	) => void;
 	onCardClick(TASK1);
 	await waitFor(() => {
 		expect(history.get()).toContain("task=task1");

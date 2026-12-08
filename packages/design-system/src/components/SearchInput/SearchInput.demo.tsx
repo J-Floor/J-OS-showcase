@@ -1,19 +1,19 @@
 import { SearchInput } from "@j-os/design-system";
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const searchInputDemo = defineDemo({
 	title: "SearchInput",
-	render: (p) => {
-		const [q, setQ] = createSignal(p.value);
+	render: (props) => {
+		const [query, setQuery] = createSignal(untrack(() => props.value));
 		return (
 			<SearchInput
 				label="Search"
 				labelHidden
-				placeholder={p.placeholder}
-				value={q()}
-				onValueChange={setQ}
+				placeholder={props.placeholder}
+				value={query()}
+				onValueChange={setQuery}
 			/>
 		);
 	},
@@ -24,4 +24,4 @@ export default {
 	presets: {
 		Filled: { value: "dishwasher" },
 	},
-} satisfies Demo;
+});

@@ -11,23 +11,22 @@
 		"test": "vitest run",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "eslint \"src/**/*.ts\" --cache --max-warnings 0",
+		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives src && bun ../../packages/lint-typed/src/cli.ts",
 		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
-		"typecheck": "node node_modules/typescript7/bin/tsc --noEmit"
+		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
 	},
 	"devDependencies": {
 		"@csstools/stylelint-formatter-github": "^2.0.0",
-		"@j-os/config-eslint": "workspace:*",
+		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
 		"@vitest/coverage-v8": "catalog:",
-		"eslint": "catalog:",
 		"happy-dom": "catalog:",
+		"oxlint": "catalog:",
 		"stylelint": "catalog:",
 		"typescript": "catalog:",
-		"typescript-eslint": "catalog:",
-		"typescript7": "catalog:",
 		"vitest": "catalog:"
 	},
 	"browserslist": [

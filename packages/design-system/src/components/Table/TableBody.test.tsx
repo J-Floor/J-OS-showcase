@@ -71,7 +71,7 @@ test("a reorder moves each row's node with its text", () => {
 	));
 	const [ada, grace] = dataRows(container);
 
-	setData(rows("Ada B").reverse());
+	setData(rows("Ada B").toReversed());
 
 	const after = dataRows(container);
 	expect(after[0]).toBe(grace);

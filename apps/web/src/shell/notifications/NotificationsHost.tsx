@@ -39,7 +39,7 @@ export function NotificationsHost(): JSX.Element {
 	onMount(() => {
 		void resyncPush().then((result) => {
 			if (result.isErr())
-				// eslint-disable-next-line no-console -- a failed background re-sync must not break the shell; surface it for debugging
+				// oxlint-disable-next-line eslint/no-console -- a failed background re-sync must not break the shell; surface it for debugging
 				console.error(
 					"[push] could not re-sync this device",
 					result.error

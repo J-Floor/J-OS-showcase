@@ -87,7 +87,7 @@ function SecondPeek(props: PeekProps<Row>) {
 
 const [rows, setRows] = createSignal([{ _id: "r1", name: "Alpha" }]);
 // A kind whose list has not answered yet.
-const [lateRows, setLateRows] = createSignal<Row[] | undefined>(undefined);
+const [lateRows, setLateRows] = createSignal<Row[] | undefined>();
 
 function useLateRows() {
 	return lateRows;

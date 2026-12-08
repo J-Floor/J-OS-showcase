@@ -18,7 +18,7 @@ afterEach(cleanup);
 // Typed via generics to accept one arg (not `()`) so `mutateAsync.mock.calls[0][0]`
 // below indexes a non-empty tuple — `vi.fn(() => ...)` infers `Parameters` as `[]`,
 // which fails to typecheck at that index. Generics avoid an unused named param
-// (this repo's eslint has no underscore-arg ignore, so `--max-warnings 0` rejects one).
+// (this repo's lint has no underscore-arg ignore, so `--max-warnings 0` rejects one).
 const mutateAsync = vi.fn<(args: unknown) => Promise<string>>(() =>
 	Promise.resolve("event2")
 );
@@ -123,6 +123,11 @@ function renderSheet(role: Role, props: Record<string, unknown>) {
 		</ConfirmProvider>
 	));
 }
+
+afterEach(() => {
+	mutateAsync.mockImplementation(() => Promise.resolve("event2"));
+	vi.unstubAllGlobals();
+});
 
 test("detail (board): shows name, attendees and delete, with no visitor QR or link", () => {
 	renderSheet("board", { event });
@@ -836,20 +841,15 @@ const PICTURE_REFUSED = new ConvexError({
 	message: "That is not an image.",
 });
 
-afterEach(() => {
-	mutateAsync.mockImplementation(() => Promise.resolve("event2"));
-	vi.unstubAllGlobals();
-});
-
 /** A promise settled from outside, for holding a request open. */
-function deferred<T>() {
-	const settle: { resolve?: (value: T) => void } = {};
-	const promise = new Promise<T>((done) => {
+function deferred<Value>() {
+	const settle: { resolve?: (value: Value) => void } = {};
+	const promise = new Promise<Value>((done) => {
 		settle.resolve = done;
 	});
 	return {
 		promise,
-		resolve(value: T) {
+		resolve(value: Value) {
 			settle.resolve?.(value);
 		},
 	};

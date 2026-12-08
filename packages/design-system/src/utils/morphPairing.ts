@@ -26,9 +26,9 @@ export function findMorphTarget(of: string): HTMLElement | null {
 		...document.querySelectorAll<HTMLElement>(
 			`[${MORPH_OF}="${CSS.escape(of)}"]`
 		),
-	].filter(hasLayoutBox);
+	].filter((box) => hasLayoutBox(box));
 	if (matches.length > 1 && import.meta.env.DEV) {
-		// eslint-disable-next-line no-console -- a warning for the developer, not the user
+		// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 		console.warn(
 			`Several elements show ${of}; closing into the first.`,
 			matches
@@ -97,7 +97,7 @@ function keyOf(element: HTMLElement): string {
 
 function warnDuplicateKey(key: string): void {
 	if (!import.meta.env.DEV) return;
-	// eslint-disable-next-line no-console -- a warning for the developer, not the user
+	// oxlint-disable-next-line eslint/no-console -- a warning for the developer, not the user
 	console.warn(
 		`morph: the field "${key}" is marked twice in one morph end; only the first flies.`
 	);

@@ -10,17 +10,18 @@ import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-	CHAIN_METHODS,
-	KIND_BUILDERS,
-	PERMISSION_BUILDER,
-	RAW_BUILDERS,
-} from "../eslint/functionBuilders.js";
-import {
 	codeOf,
 	convexSources,
 	scrub,
 	type Sources,
 } from "../test-stubs/convexSources.ts";
+
+import {
+	CHAIN_METHODS,
+	KIND_BUILDERS,
+	PERMISSION_BUILDER,
+	RAW_BUILDERS,
+} from "./lib/functionBuilders.ts";
 
 // ---------------------------------------------------------------------------
 // Rule data
@@ -221,7 +222,7 @@ function enclosingFunctions(blocks: FunctionBlock[], index: number): string[] {
 	return (
 		blocks
 			.filter((block) => block.start < index && index < block.end)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => b.start - a.start)
 			.map((block) => block.name)
 	);
@@ -271,7 +272,7 @@ function internalReference(file: string, name: string): string {
 }
 
 function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // ---------------------------------------------------------------------------
@@ -907,7 +908,7 @@ describe("security invariants self-checks", () => {
 			],
 		]);
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			ungatedPublicFunctions(sample).sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"http.ts:route SECRET_PATH",
@@ -937,7 +938,7 @@ describe("security invariants self-checks", () => {
 			],
 		]);
 		expect(
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			hiddenPublicBuilders(sample).sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"sample.ts:3 calls mutation outside export const",

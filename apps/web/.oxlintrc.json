@@ -1,0 +1,80 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"extends": ["../../packages/config-oxlint/base.json"],
+	"ignorePatterns": [
+		"**/dist/**",
+		"**/stylelint.config.js",
+		"**/vite.config.ts",
+		"**/*.d.ts",
+		"convex/_generated/**",
+		"test-stubs/**/*.tsx"
+	],
+	"settings": {
+		"import/resolver": {
+			"typescript": true
+		}
+	},
+	"overrides": [
+		{
+			"files": ["emails/**", "agreements/**"],
+			"rules": {
+				"eslint/no-console": "off"
+			}
+		},
+		{
+			"files": ["emails/**"],
+			"rules": {
+				"react/jsx-no-duplicate-props": "off",
+				"react/jsx-no-undef": "off",
+				"react/jsx-no-script-url": "off",
+				"react/self-closing-comp": "off"
+			}
+		},
+		{
+			"files": ["src/**/*.{ts,tsx}"],
+			"excludeFiles": ["src/**/*.test.{ts,tsx}"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": ["../**/*.module.scss"],
+								"message": "Import only your own .module.scss. Share styles through a SCSS partial or mixin (`@use`), or render the other component."
+							}
+						],
+						"paths": [
+							{
+								"name": "convex-solidjs",
+								"importNames": ["useQuery"],
+								"message": "Use useQuery from src/shared/data/useQuery.ts: it keeps the query warm after unmount."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["convex/**/*.ts"],
+			"excludeFiles": ["convex/**/*.test.ts"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": ["../**/*.module.scss"],
+								"message": "Import only your own .module.scss. Share styles through a SCSS partial or mixin (`@use`), or render the other component."
+							},
+							{
+								"group": ["**/_generated/server"],
+								"importNames": ["mutation", "internalMutation"],
+								"message": "Import mutation / internalMutation from lib/functions.ts: the raw builders skip the triggers."
+							}
+						]
+					}
+				]
+			}
+		}
+	]
+}

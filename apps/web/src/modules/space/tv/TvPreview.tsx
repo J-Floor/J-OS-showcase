@@ -52,7 +52,7 @@ function PreviewStage(): JSX.Element {
 					fetch(url).then((response) =>
 						response.ok
 							? response.text()
-							: // eslint-disable-next-line no-restricted-syntax -- previewSlides takes a fetch-shaped loader: a missing slide is a rejection it turns into a skipped slide
+							: // oxlint-disable-next-line eslint/no-restricted-properties -- previewSlides takes a fetch-shaped loader: a missing slide is a rejection it turns into a skipped slide
 								Promise.reject(new Error("slide not loaded"))
 					)
 				)

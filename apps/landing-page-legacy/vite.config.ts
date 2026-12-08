@@ -1,11 +1,11 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
 import {
 	codeHealthCoverage,
 	codeHealthReporters,
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
+import { defineConfig } from "vite";
 
 export default defineConfig(({ mode }) => ({
 	// `ssr: true` compiles hydratable output: pages are prerendered at build

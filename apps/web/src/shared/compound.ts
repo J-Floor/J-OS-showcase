@@ -15,11 +15,11 @@ import {
 
 /** A compound part's context, or a throw naming `part` and the `root` it
  *  must sit inside. */
-export function useRequiredContext<T>(
-	context: Context<T | undefined>,
+export function useRequiredContext<Value>(
+	context: Context<Value | undefined>,
 	part: string,
 	root: string
-): T {
+): Value {
 	const value = useContext(context);
 	invariant(value, `${part} must sit inside ${root}.`);
 	return value;
@@ -27,17 +27,17 @@ export function useRequiredContext<T>(
 
 /** Something a root shows that one of its parts supplies from wherever it
  *  sits (a header's help icon, a footer's lead). */
-export type PartSlot<T> = {
-	value: Accessor<T | undefined>;
+export type PartSlot<Value> = {
+	value: Accessor<Value | undefined>;
 	/** Called by the part: shows `value` while the part is mounted. An
 	 *  unmount clears the slot only if it still holds this part's value, so
 	 *  it never clears a value another part has since put there. */
-	fill: (value: Accessor<T>) => void;
+	fill: (value: Accessor<Value>) => void;
 };
 
-export function createPartSlot<T>(): PartSlot<T> {
-	const [value, setValue] = createSignal<T>();
-	function fill(next: Accessor<T>): void {
+export function createPartSlot<Value>(): PartSlot<Value> {
+	const [value, setValue] = createSignal<Value>();
+	function fill(next: Accessor<Value>): void {
 		createRenderEffect(() => {
 			const current = next();
 			// Wrapped: a value that is itself a function would be called as

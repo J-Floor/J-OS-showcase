@@ -149,7 +149,7 @@ function createSlideDraft(options: FormOptions) {
 		setMode(detail.kind);
 		setTitle(detail.title);
 		setDuration(String(detail.durationSec));
-		// eslint-disable-next-line thin-view/no-domain-decisions -- renders the html slide variant: only an html slide has a file to fill the editor from
+		// tsgolint-disable-next-line no-domain-decisions -- renders the html slide variant: only an html slide has a file to fill the editor from
 		if (detail.kind !== "html" || detail.url === null) return;
 		fillFromFile(detail._id, detail.url, options, {
 			htmlText,
@@ -217,9 +217,9 @@ function createSlideDraft(options: FormOptions) {
 
 type SlideDraft = ReturnType<typeof createSlideDraft>;
 
-type Track = <T>(
-	action: PromiseLike<Result<T, ClientError>>
-) => Promise<Result<T, ClientError>>;
+type Track = <Value>(
+	action: PromiseLike<Result<Value, ClientError>>
+) => Promise<Result<Value, ClientError>>;
 
 /** Uploads a file, then saves a slide that points at it. A save the server
  *  refuses deletes the upload, so a refusal leaves no orphaned blob. A save

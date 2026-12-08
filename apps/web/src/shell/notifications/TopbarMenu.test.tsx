@@ -67,6 +67,10 @@ function actions() {
 	};
 }
 
+beforeEach(() => {
+	localStorage.clear();
+});
+
 test("each menu item runs its own action", () => {
 	const mockActions = actions();
 	runTopbarAction("notifications", mockActions);
@@ -279,10 +283,6 @@ test("confirming Sign out from the menu signs out", async () => {
 		expect(signOut).toHaveBeenCalledOnce();
 	});
 	expect(navigate).toHaveBeenCalledWith("/signin", { replace: true });
-});
-
-beforeEach(() => {
-	localStorage.clear();
 });
 
 async function openMenu(): Promise<void> {

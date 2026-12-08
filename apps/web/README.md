@@ -32,7 +32,7 @@ in the repo README (`bunx convex login` on first create, then `bun run dev` from
 | `bun run preview`   | Serve the production build locally     |
 | `bun run typecheck` | TS 7 `tsc -b --noEmit` (caveat below)  |
 | `bun run test`      | Vitest                                 |
-| `bun run lint`      | ESLint + Stylelint, `--max-warnings 0` |
+| `bun run lint`      | oxlint + lint:typed + Stylelint, `--max-warnings 0` |
 | `bun run format`    | oxfmt write                            |
 
 > `bun run typecheck` does **not** check `convex/` the way `convex deploy` does —

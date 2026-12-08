@@ -1,8 +1,7 @@
+import { TextArea } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
-import { TextArea } from "@j-os/design-system";
-
-import { FIELD_STATE_CONTROLS, type Demo } from "../../../demo/types.ts";
+import { defineDemo, FIELD_STATE_CONTROLS } from "../../../demo/types.ts";
 
 function TextAreaDemo(props: {
 	label: string;
@@ -32,18 +31,18 @@ function TextAreaDemo(props: {
 	);
 }
 
-export default {
+export const textAreaDemo = defineDemo({
 	title: "TextArea",
-	render: (p) => (
+	render: (props) => (
 		<TextAreaDemo
-			label={p.label}
-			placeholder={p.placeholder}
-			helperText={p.helperText}
-			errorText={p.errorText}
-			invalid={p.invalid}
-			required={p.required}
-			disabled={p.disabled}
-			readOnly={p.readOnly}
+			label={props.label}
+			placeholder={props.placeholder}
+			helperText={props.helperText}
+			errorText={props.errorText}
+			invalid={props.invalid}
+			required={props.required}
+			disabled={props.disabled}
+			readOnly={props.readOnly}
 		/>
 	),
 	controls: {
@@ -57,4 +56,4 @@ export default {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 	},
-} satisfies Demo;
+});

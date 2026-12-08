@@ -20,7 +20,7 @@ export async function previewSlides(
 				kind: slide.kind,
 				durationSec: slide.durationSec,
 			};
-			// eslint-disable-next-line thin-view/no-domain-decisions -- renders the image slide variant; the player takes its image URL, html slides are fetched
+			// tsgolint-disable-next-line no-domain-decisions -- renders the image slide variant; the player takes its image URL, html slides are fetched
 			if (slide.kind === "image") return { ...base, imageUrl: slide.url };
 			const html = await ResultAsync.fromThrowable(
 				async () =>

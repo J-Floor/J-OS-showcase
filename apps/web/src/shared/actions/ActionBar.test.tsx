@@ -21,9 +21,12 @@ type Target = { id: string; status: "open" | "done" };
 const OPEN: Target = { id: "a", status: "open" };
 
 /** A run that stays in flight until `settle` is called. */
-function inFlight<T>(value: T): { promise: Promise<T>; settle: () => void } {
-	let resolve: ((settled: T) => void) | undefined;
-	const promise = new Promise<T>((done) => {
+function inFlight<Value>(value: Value): {
+	promise: Promise<Value>;
+	settle: () => void;
+} {
+	let resolve: ((settled: Value) => void) | undefined;
+	const promise = new Promise<Value>((done) => {
 		resolve = done;
 	});
 	return {

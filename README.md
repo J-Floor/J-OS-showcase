@@ -13,7 +13,7 @@ and door access, built on [SolidJS](https://solidjs.com) +
 | [`apps/landing-page-legacy`](apps/landing-page-legacy)     | The earlier landing site, no longer deployed                      |
 | [`packages/design-system`](packages/design-system)         | `@j-os/design-system` — SolidJS + Ark UI components and tokens    |
 | [`packages/config-vite`](packages/config-vite)             | Shared Vite helpers: the Solid plugin and Solid test inlining     |
-| [`packages/config-eslint`](packages/config-eslint)         | Shared ESLint config                                              |
+| [`packages/config-oxlint`](packages/config-oxlint)         | Shared oxlint config and the Chrome 76 data                       |
 | [`packages/config-stylelint`](packages/config-stylelint)   | Shared Stylelint config                                           |
 | [`packages/config-typescript`](packages/config-typescript) | Shared `tsconfig` bases                                           |
 | [`scripts`](scripts)                                       | Repo tooling: quality gates, the public-mirror leak gate, staging |
@@ -50,14 +50,17 @@ fails a PR that adds no dated spec or plan.
 **Formatting.** [oxfmt](https://oxc.rs/docs/guide/usage/formatter) formats
 every package and sorts `package.json` keys. CI runs it and commits the fix.
 
-**Lint.** ESLint and Stylelint run with `--max-warnings 0`.
+**Lint.** oxlint, `bun run lint:typed` and Stylelint fail on any warning.
 
-- ESLint: `sonarjs`, `unicorn`, `solid`, `import-x`, `unused-imports`, and
-  `eslint-comments` (every disable needs a reason). `boundaries` enforces the
-  module layering in `apps/web`.
-- Custom rules in [`apps/web/eslint`](apps/web/eslint): an unhandled
-  `neverthrow` `Result` is an error, and an unbounded `.collect()` inside a
-  Convex mutation is an error.
+- oxlint: the native rules in each package's `.oxlintrc.json`, which extends
+  `packages/config-oxlint/base.json`. oxlint runs no type-aware rules.
+- `lint:typed`: a Go tsgolint fork, one type program per package. It runs the
+  type-aware `typescript/*` rules (`packages/lint-typed/src/presets.ts`) and the
+  rules ported from the old ESLint setup (`sonarjs`, `solid`, `unicorn`,
+  `boundaries`, `compat`). Every disable needs a reason; `tsgolint-disable`
+  comments that suppress nothing are findings.
+- Custom rules, run by `lint:typed`: an unhandled `neverthrow` `Result` is an
+  error, and an unbounded `.collect()` inside a Convex mutation is an error.
 - Stylelint: SCSS standard config plus defensive-CSS, logical-properties,
   strict-value (colors, spacing, type and shadows must use tokens), and
   high-performance-animation plugins.
@@ -78,13 +81,13 @@ the public-mirror leak gate, and the push hook runs it before every
 ## Runtime
 
 Bun is the package manager and the runtime for all repo tooling: Vite, Vitest,
-tsc, ESLint, Stylelint, oxfmt, the Convex CLI and wrangler. Every package with
+tsc, oxlint, Stylelint, oxfmt, the Convex CLI and wrangler. Every package with
 scripts has a `bunfig.toml` with `[run] bun = true`, so `bun run <script>` runs
 a tool on Bun even when its binary asks for `node`. One-off CLIs run with
 `bunx`; add `--bun` to force Bun on a machine that also has Node (CI does).
 No repo tool runs on Node.
 
-Editor integrations (Vitest extension, ESLint, tsserver) start their own Node
+Editor integrations (Vitest extension, the oxc extension, tsserver) start their own Node
 process; that is expected.
 
 ## Dev Container

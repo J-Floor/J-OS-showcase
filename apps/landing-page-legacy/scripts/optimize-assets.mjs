@@ -17,7 +17,7 @@ if (inputs.length === 0) {
 }
 
 for (const input of inputs) {
-	// eslint-disable-next-line no-restricted-syntax -- file extension matching, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- file extension matching, not UI text
 	const extension = extname(input).toLowerCase();
 	const out = join(dirname(input), `${basename(input, extension)}.webp`);
 	const pipe = sharp(input).resize({ width: 2560, withoutEnlargement: true });

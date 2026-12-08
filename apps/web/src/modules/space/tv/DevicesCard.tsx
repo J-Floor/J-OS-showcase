@@ -1,6 +1,6 @@
 import { Badge, EmptyState, IconButton } from "@j-os/design-system";
-import type { FunctionReturnType } from "convex/server";
 import { useMutation } from "convex-solidjs";
+import type { FunctionReturnType } from "convex/server";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";

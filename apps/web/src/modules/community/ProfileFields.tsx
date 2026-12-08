@@ -86,7 +86,7 @@ export function DescriptionRow(props: TextFieldProps) {
 
 export function TeamSizeField(props: {
 	value?: number;
-	onCommit: (n: number | undefined) => void;
+	onCommit: (value: number | undefined) => void;
 }) {
 	return (
 		<PropertyRow field={personFields.teamSize}>
@@ -111,7 +111,7 @@ export function TeamSizeField(props: {
 
 export function VerticalField(props: {
 	value?: Vertical[];
-	onCommit: (v: Vertical[]) => void;
+	onCommit: (values: Vertical[]) => void;
 }) {
 	return (
 		<PropertyRow icon={ICONS.vertical} label="Verticals">
@@ -140,7 +140,7 @@ export function VerticalField(props: {
 
 export function ProductStageField(props: {
 	value?: ProductStage;
-	onCommit: (v: ProductStage | undefined) => void;
+	onCommit: (stage: ProductStage | undefined) => void;
 }) {
 	return (
 		<PropertyRow field={personFields.productStage}>
@@ -159,7 +159,7 @@ export function ProductStageField(props: {
 
 export function FundingStageField(props: {
 	value?: FundingStage;
-	onCommit: (v: FundingStage | undefined) => void;
+	onCommit: (stage: FundingStage | undefined) => void;
 }) {
 	return (
 		<PropertyRow field={personFields.fundingStage}>

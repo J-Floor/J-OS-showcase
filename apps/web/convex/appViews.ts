@@ -120,13 +120,13 @@ async function addOne(
 	bucket: RoleBucket
 ) {
 	const row = await dailyRow(context, view.day, view.key);
-	if (row) await context.db.patch(row._id, { [bucket]: row[bucket] + 1 });
-	else
-		await context.db.insert("viewDaily", {
-			...view,
-			...NO_VIEWS,
-			[bucket]: 1,
-		});
+	await (row
+		? context.db.patch(row._id, { [bucket]: row[bucket] + 1 })
+		: context.db.insert("viewDaily", {
+				...view,
+				...NO_VIEWS,
+				[bucket]: 1,
+			}));
 }
 
 async function withinRateLimit(
@@ -298,13 +298,9 @@ export const writeSnapshot = internalMutation({
 			.query("viewSnapshots")
 			.withIndex("by_days", (range) => range.eq("days", days))
 			.unique();
-		if (row) await context.db.patch(row._id, { builtAt, summary });
-		else
-			await context.db.insert("viewSnapshots", {
-				days,
-				builtAt,
-				summary,
-			});
+		await (row
+			? context.db.patch(row._id, { builtAt, summary })
+			: context.db.insert("viewSnapshots", { days, builtAt, summary }));
 		return null;
 	},
 });

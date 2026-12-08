@@ -47,7 +47,7 @@ function showCode(root: HTMLElement, code: string): void {
 	const screen = element("div", "screen");
 	const qr = element("div", "qr");
 	qr.append(renderQr(`${appBase()}/tv/pair?code=${code}`));
-	// eslint-disable-next-line no-restricted-syntax -- the check code is a value compared with the phone, not UI text
+	// oxlint-disable-next-line eslint/no-restricted-properties -- the check code is a value compared with the phone, not UI text
 	const checkCode = code.slice(0, CHECK_CODE_LENGTH).toUpperCase();
 	screen.append(
 		element("h1", "title", "Scan to connect this TV"),

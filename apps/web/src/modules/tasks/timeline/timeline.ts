@@ -130,7 +130,7 @@ function datedProjects(projects: readonly Project[]): DatedProject[] {
 					project.endDate !== undefined &&
 					project.endDate >= project.startDate
 			)
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.startDate - b.startDate)
 	);
 }

@@ -5,7 +5,7 @@ function uniqueEnum(values: readonly string[]): EnumOption[] {
 	return (
 		[...new Set(values)]
 			.filter((value) => value !== "")
-			// eslint-disable-next-line id-length -- conventional comparator parameter names
+			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			.sort((a, b) => a.localeCompare(b))
 			.map((value) => ({ label: value, value }))
 	);

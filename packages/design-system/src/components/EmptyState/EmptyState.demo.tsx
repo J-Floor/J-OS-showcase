@@ -1,16 +1,21 @@
 import { Button, EmptyState, Icon } from "@j-os/design-system";
+import { Show } from "solid-js";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const emptyStateDemo = defineDemo({
 	title: "EmptyState",
-	render: (p) => (
-		<EmptyState icon={p.icon} title={p.title} description={p.description}>
-			{p.showAction ? (
+	render: (props) => (
+		<EmptyState
+			icon={props.icon}
+			title={props.title}
+			description={props.description}
+		>
+			<Show when={props.showAction}>
 				<Button>
 					<Icon>add</Icon>Create one
 				</Button>
-			) : undefined}
+			</Show>
 		</EmptyState>
 	),
 	controls: {
@@ -30,4 +35,4 @@ export default {
 			showAction: false,
 		},
 	},
-} satisfies Demo;
+});

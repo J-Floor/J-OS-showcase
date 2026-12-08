@@ -1,7 +1,6 @@
+import { JFloorProvider, ThemeSwitch } from "@j-os/design-system";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-
-import { JFloorProvider, ThemeSwitch } from "@j-os/design-system";
 
 import { ControlsPanel } from "./ControlsPanel.tsx";
 import styles from "./playground.module.scss";
@@ -14,7 +13,7 @@ const modules = import.meta.glob("../src/components/**/*.demo.tsx", {
 });
 
 const demos: Demo[] = Object.values(modules)
-	.map((module) => (module as { default: Demo }).default)
+	.flatMap((module) => Object.values(module as Record<string, Demo>))
 	.sort((left, right) => left.title.localeCompare(right.title));
 
 /** Bare control defaults for a demo. */
@@ -23,14 +22,14 @@ function defaultsOf(story: Demo): Record<string, ControlValue> {
 		Object.entries(story.controls).map(([key, control]) => [
 			key,
 			control.default,
-		]),
+		])
 	);
 }
 
 /** Preset names always include a leading "Default" (= bare defaults). */
 function presetNamesOf(story: Demo): string[] {
 	const declared = Object.keys(story.presets ?? {}).filter(
-		(name) => name !== "Default",
+		(name) => name !== "Default"
 	);
 	return ["Default", ...declared];
 }
@@ -38,7 +37,7 @@ function presetNamesOf(story: Demo): string[] {
 export function Playground(): JSX.Element {
 	const [selected, setSelected] = createSignal<Demo | undefined>(demos[0]);
 	const [state, setState] = createStore<Record<string, ControlValue>>(
-		demos[0] ? defaultsOf(demos[0]) : {},
+		demos[0] ? defaultsOf(demos[0]) : {}
 	);
 
 	// Seed control defaults SYNCHRONOUSLY, then switch. A post-render effect
@@ -52,7 +51,9 @@ export function Playground(): JSX.Element {
 	}
 
 	function applyPreset(story: Demo, name: string): void {
-		const preset = name === "Default" ? {} : (story.presets?.[name] ?? {});
+		const preset = (
+			name === "Default" ? {} : (story.presets?.[name] ?? {})
+		) as Record<string, ControlValue>;
 		setState(reconcile({ ...defaultsOf(story), ...preset }));
 	}
 

@@ -262,13 +262,17 @@ test("a fresh createBodyNeeds leaves out a column every row leaves empty", () =>
 	).toEqual({});
 });
 
+function makeItem(name: string): Item {
+	return { name, count: 0, tags: [], state: "ok", at: 0 };
+}
+
 test("createBodyNeeds re-measures a row only when its id is new or its fields changed", () => {
 	const measure = vi.fn((text: string) => text.length * 10);
 	const fold = createBodyNeeds<Item>();
-	function item(name: string): Item {
-		return { name, count: 0, tags: [], state: "ok", at: 0 };
-	}
-	const first = [rowOf(item("Ada"), "a"), rowOf(item("Grace Hopper"), "b")];
+	const first = [
+		rowOf(makeItem("Ada"), "a"),
+		rowOf(makeItem("Grace Hopper"), "b"),
+	];
 	expect(
 		fold([byKey], first, { measure, paddingInline: 0, columnsKey: "k" })
 	).toEqual({ name: 121 });
@@ -279,7 +283,7 @@ test("createBodyNeeds re-measures a row only when its id is new or its fields ch
 	).toEqual({ name: 121 });
 	expect(measure).not.toHaveBeenCalled();
 	// "b" leaves: its width stays. "a" changes: only it is measured again.
-	const changed = [rowOf(item("Ada L"), "a")];
+	const changed = [rowOf(makeItem("Ada L"), "a")];
 	expect(
 		fold([byKey], changed, { measure, paddingInline: 0, columnsKey: "k" })
 	).toEqual({ name: 121 });

@@ -18,16 +18,18 @@ export function isTimeout(error: unknown): error is TimeoutError {
 /** Settle with `work`'s Result, or with a `Timeout` error once `ms` is up.
  *  `work` must not reject. The timer is always cleared, so a settled race
  *  leaves nothing pending. */
-export function withTimeout<T, E>(
-	work: PromiseLike<Result<T, E>>,
+export function withTimeout<Value, Failure>(
+	work: PromiseLike<Result<Value, Failure>>,
 	ms: number
-): ResultAsync<T, E | TimeoutError> {
+): ResultAsync<Value, Failure | TimeoutError> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const timeout = new Promise<Result<T, E | TimeoutError>>((resolve) => {
-		timer = setTimeout(() => {
-			resolve(err({ code: "Timeout" }));
-		}, ms);
-	});
+	const timeout = new Promise<Result<Value, Failure | TimeoutError>>(
+		(resolve) => {
+			timer = setTimeout(() => {
+				resolve(err({ code: "Timeout" }));
+			}, ms);
+		}
+	);
 	const settled = Promise.race([Promise.resolve(work), timeout]).finally(
 		() => {
 			clearTimeout(timer);

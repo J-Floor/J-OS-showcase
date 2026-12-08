@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- the extractor is a CLI job; it logs stage names and error messages, never chat text */
+/* oxlint-disable eslint/no-console -- the extractor is a CLI job; it logs stage names and error messages, never chat text */
 import { guarded } from "@j-os/result";
 import { err, Result } from "neverthrow";
 

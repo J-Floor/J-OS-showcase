@@ -1,15 +1,15 @@
 import { Button, Confetti } from "@j-os/design-system";
 
-import type { Demo } from "../../../demo/types.ts";
+import { defineDemo } from "../../../demo/types.ts";
 
-export default {
+export const confettiDemo = defineDemo({
 	title: "Confetti",
-	render: (p) => (
+	render: (props) => (
 		<Confetti>
-			<Button>{p.label}</Button>
+			<Button>{props.label}</Button>
 		</Confetti>
 	),
 	controls: {
 		label: { type: "text", default: "Celebrate" },
 	},
-} satisfies Demo;
+});

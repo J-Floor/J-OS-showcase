@@ -164,7 +164,6 @@ export function DocumentStep(props: OnboardingStepProps) {
 				Read privacy policy
 			</Button>
 			<Show when={showPdf()}>
-				{/* eslint-disable-next-line sonarjs/object-alt-content -- the Download PDF button beside it is the fallback; the embed is only an inline preview */}
 				<object
 					class={styles.doc}
 					data={docUrl()}

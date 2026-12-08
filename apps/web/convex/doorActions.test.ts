@@ -847,9 +847,12 @@ describe("unlockDoor", () => {
 			arrange(provider);
 			setDoorProviderForTests(provider);
 			const run = unlock(backend, "downstairs");
-			await (label === "thrown"
-				? expect(run).rejects.toThrow(/DoorProviderFailed/)
-				: expect(run).resolves.toEqual({ status: label }));
+			// oxlint-disable-next-line unicorn/prefer-ternary -- each branch awaits its own assertion; a ternary hides the await from valid-expect
+			if (label === "thrown") {
+				await expect(run).rejects.toThrow(/DoorProviderFailed/);
+			} else {
+				await expect(run).resolves.toEqual({ status: label });
+			}
 			const [row] = await logRows(backend);
 			expect(row).not.toHaveProperty("actuation");
 			expect(row).not.toHaveProperty("requestedAt");

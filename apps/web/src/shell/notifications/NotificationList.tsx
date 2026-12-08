@@ -225,6 +225,12 @@ function useWarmKinds(rows: () => Map<string, InboxRow>): void {
 	});
 }
 
+/** The peek must be loaded in time to morph out of the row. */
+function warm(row: InboxRow): void {
+	const link = descriptorForLink(row.url, entityDescriptors);
+	if (link) warmPeek(link.desc);
+}
+
 /**
  * The sheet's notification history: rows grouped by day, unread ones
  * marked. A click opens the row's entity over the sheet (or closes the sheet
@@ -256,12 +262,6 @@ export function NotificationList(props: {
 			props.onClose();
 		}
 	);
-
-	/** The peek must be loaded in time to morph out of the row. */
-	function warm(row: InboxRow): void {
-		const link = descriptorForLink(row.url, entityDescriptors);
-		if (link) warmPeek(link.desc);
-	}
 
 	useWarmKinds(() => rows());
 

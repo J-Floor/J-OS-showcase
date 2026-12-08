@@ -87,7 +87,7 @@ export const doorActionContext = internalQuery({
 });
 
 /** Whether the caller may read door positions: the door opens for them. */
-// eslint-disable-next-line unicorn/consistent-boolean-name -- registered Convex function: the name is its deployed path (internal.doorInternal.canSeeDoorPosition)
+// tsgolint-disable-next-line unicorn-consistent-boolean-name -- a Convex query reference, not a boolean: the name reads as the question it answers
 export const canSeeDoorPosition = internalQuery({
 	args: {},
 	handler: async (context): Promise<boolean> =>
@@ -123,12 +123,12 @@ export const writeDoorPositionCache = internalMutation({
 	args: { slot: lockSlot, position: doorPosition, checkedAt: v.number() },
 	handler: async (context, args): Promise<null> => {
 		const row = await cachedPositionRow(context, args.slot);
-		if (row)
-			await context.db.patch(row._id, {
-				position: args.position,
-				checkedAt: args.checkedAt,
-			});
-		else await context.db.insert("doorPositionCache", args);
+		await (row
+			? context.db.patch(row._id, {
+					position: args.position,
+					checkedAt: args.checkedAt,
+				})
+			: context.db.insert("doorPositionCache", args));
 		return null;
 	},
 });

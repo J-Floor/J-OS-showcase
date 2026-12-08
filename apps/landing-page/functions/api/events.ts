@@ -62,5 +62,5 @@ export async function onRequestGet(context: Context): Promise<Response> {
 		key,
 		`${base}${UPSTREAM_PATH}`
 	);
-	return result.unwrapOr(undefined) ?? unavailable();
+	return result.unwrapOr(null) ?? unavailable();
 }

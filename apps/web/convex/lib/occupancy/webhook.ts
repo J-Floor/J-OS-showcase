@@ -58,7 +58,7 @@ export async function readWebhook(
 		return { status: HTTP_UNAUTHORIZED };
 	const parsed = provider.parseWebhook(await request.text(), request.headers);
 	if (parsed.isErr()) {
-		// eslint-disable-next-line no-console -- the operator reads a rejected delivery in the Convex logs
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a rejected delivery in the Convex logs
 		console.warn(
 			`[occupancy-webhook] ${occupancyErrorDetail(parsed.error)}`
 		);
