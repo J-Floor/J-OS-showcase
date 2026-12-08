@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { unlinkSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { chrome76DomApis, resolveOwner } from "./chrome76.ts";
 
@@ -65,11 +65,13 @@ function lintTyped(path: string): Diagnostic[] {
 
 /** Lints `code` as src/FIXTURE of `root`, through `root`'s .oxlintrc.json and the typed rules. */
 function lintFixture(root: string, code: string): Diagnostic[] {
-	const path = `${root}/src/${FIXTURE}`;
+	const path = fixturePath(root);
 	writeFileSync(path, code);
-	const found = [...lintOxlint(root, FIXTURE), ...lintTyped(path)];
-	unlinkSync(path);
-	return found;
+	return [...lintOxlint(root, FIXTURE), ...lintTyped(path)];
+}
+
+function fixturePath(root: string): string {
+	return `${root}/src/${FIXTURE}`;
 }
 
 function hasDiagnostic(diagnostics: Diagnostic[], code: string): boolean {
@@ -176,6 +178,10 @@ function describeBans(root: string): void {
  * merges the findings, and removes the file.
  */
 export function describeChrome76Oxlint(root: string): void {
+	// After every test, also a failed one, so no fixture stays in the checkout.
+	afterEach(() => {
+		rmSync(fixturePath(root), { force: true });
+	});
 	describeCompat(root);
 	describeBans(root);
 }
