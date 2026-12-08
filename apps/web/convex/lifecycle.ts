@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- the lifecycle write path (applyEvent, its effects and the batch entry points) is one cohesive module; splitting it would scatter the single writer */
 // apps/web/convex/lifecycle.ts
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
@@ -16,10 +15,10 @@ import { can, internalMutation } from "./lib/functions.ts";
 import {
 	factsFor,
 	isMembershipActive,
-	onboardingWithoutStep,
 	reduce,
 	stateOf,
 } from "./lib/lifecycle.ts";
+import { runEffect } from "./lib/lifecycleEffects.ts";
 import {
 	type Effect,
 	type Facts,
@@ -27,18 +26,14 @@ import {
 	type StateId,
 	type Tier,
 } from "./lib/lifecycleTypes.ts";
-import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
-import { formerOfTier, ROLE_TIERS } from "./lib/roles.ts";
-import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
+import { ROLE_TIERS } from "./lib/roles.ts";
 import { checkBatch } from "./lib/validate.ts";
 import {
 	notifyGuestAccessChanged,
 	notifyGuestExpired,
 	notifyGuestWindowChanged,
-	scheduleGuestExpiringSoon,
 } from "./notify/guests.ts";
-import { notify } from "./notify/notify.ts";
 
 /** The tier `loadFacts` reads compliance and steps against (see there). */
 function targetTier(person: Doc<"people">, event: LifecycleEvent): Tier {
@@ -116,210 +111,6 @@ export async function loadFacts(
 		targetTier(person, event),
 		Date.now()
 	);
-}
-
-type EffectOf<T extends Effect["type"]> = Extract<Effect, { type: T }>;
-
-type EffectHandler<T extends Effect["type"]> = (
-	context: MutationCtx,
-	person: Doc<"people">,
-	effect: EffectOf<T>,
-	event: LifecycleEvent
-) => Promise<void>;
-
-async function scheduleEffectEmail(
-	context: MutationCtx,
-	person: Doc<"people">,
-	template: EffectOf<"EMAIL">["template"]
-): Promise<void> {
-	switch (template) {
-		case "rejection":
-			await context.scheduler.runAfter(
-				0,
-				internal.notifications.sendRejectionEmail,
-				{
-					email: person.email,
-					name: person.firstName,
-					venture: person.venture?.name ?? "your venture",
-				}
-			);
-			return;
-		case "memberUpgrade":
-			await context.scheduler.runAfter(
-				0,
-				internal.notifications.sendMemberUpgradeEmail,
-				{ email: person.email }
-			);
-			return;
-		case "applicationReceived":
-			await context.scheduler.runAfter(
-				0,
-				internal.notifications.sendApplicationReceivedEmail,
-				{ email: person.email }
-			);
-			return;
-		case "approval":
-			await context.scheduler.runAfter(
-				0,
-				internal.notifications.sendApprovalEmail,
-				{
-					email: person.email,
-				}
-			);
-			return;
-	}
-}
-
-const EFFECT_HANDLERS: { [T in Effect["type"]]: EffectHandler<T> } = {
-	EMAIL: async (context, person, effect) => {
-		// Every lifecycle email is auditable: one row per send, kind "email",
-		// with the template in `meta`.
-		await context.db.insert("personEvents", {
-			personId: person._id,
-			at: Date.now(),
-			kind: "email",
-			meta: effect.template,
-		});
-		await scheduleEffectEmail(context, person, effect.template);
-	},
-	NOTIFY_BOARD: async (context, person) => {
-		await notify(context, "newApplication", {
-			personId: person._id,
-			applicantName: displayName(person),
-			venture: person.venture?.name ?? "—",
-		});
-	},
-	RESET_STEP: async (context, person, effect) => {
-		// Nothing to reset: a fresh applicant keeps having no onboarding record.
-		if (!person.onboarding || !(effect.step in person.onboarding.steps))
-			return;
-		await context.db.patch(person._id, {
-			onboarding: onboardingWithoutStep(person.onboarding, effect.step),
-		});
-	},
-	SET_WINDOW: async (context, person, effect) => {
-		await context.db.patch(person._id, {
-			// Only STAMP the start when there isn't one. `EXTEND_WINDOW` reuses
-			// this effect; re-stamping `accessFrom` on every extension rewrites
-			// the window start and, with it, the "from" date in the guest
-			// approval email and the Guests tab's "joined" column.
-			accessFrom: person.accessFrom ?? Date.now(),
-			// `undefined` here is an OPEN-ENDED grant, and Convex reads it as
-			// "remove the field" — which is exactly right: `windowOpen` treats a
-			// missing `accessUntil` as a window that never closes, and
-			// `sendApprovalEmail` switches to its windowless variant.
-			accessUntil: effect.until,
-			// Model B source-of-truth: the wall-clock+zone the epoch represents,
-			// so a future IANA rule change can be recomputed. undefined =
-			// open-ended grant.
-			accessUntilLocal:
-				effect.until === undefined
-					? undefined
-					: zonedLocalFromEpoch(effect.until, SITE_TIMEZONE),
-		});
-	},
-	CLEAR_WINDOW: async (context, person) => {
-		await context.db.patch(person._id, {
-			accessFrom: undefined,
-			accessUntil: undefined,
-			accessUntilLocal: undefined,
-		});
-	},
-	SET_HOST: async (context, person, effect) => {
-		await context.db.patch(person._id, { hostedById: effect.hostedById });
-	},
-	SCHEDULE_WINDOW_EXPIRY: async (context, person, effect) => {
-		await context.scheduler.runAt(
-			effect.at,
-			internal.lifecycle.windowExpired,
-			{
-				personId: person._id,
-			}
-		);
-		await scheduleGuestExpiringSoon(
-			context,
-			person._id,
-			effect.at,
-			person.accessUntil
-		);
-	},
-	// `revokeUnlessBreakGlass` returns a discriminated
-	// `RevokeUnlessBreakGlassResult` and REJECTS on a door-provider error.
-	// Scheduling discards both: the promise here
-	// resolves once the job is queued, so there is nothing to read and
-	// nothing to catch — it must not fail the transition that caused it.
-	// There is no nightly sweep behind it any more: a failed revoke shows
-	// as a failed scheduled run in the dashboard and is re-run by hand
-	// (README, door access section). A grant needs nothing — the app opens
-	// the door off `access()` directly.
-	RECONCILE_DOOR: async (context, person, _effect, event) => {
-		await context.scheduler.runAfter(
-			0,
-			internal.doorRevoke.revokeUnlessBreakGlass,
-			{
-				personId: person._id,
-				trigger: "lifecycle",
-				detail: event.type,
-			}
-		);
-	},
-	SET_DENIED_AT: async (context, person) => {
-		await context.db.patch(person._id, { deniedAt: Date.now() });
-	},
-	CLEAR_DENIED_AT: async (context, person) => {
-		await context.db.patch(person._id, { deniedAt: undefined });
-	},
-	RESET_SCORE: async (context, person) => {
-		// Skip the patch entirely when there is no `board` object to clear —
-		// a fresh prospect who was never scored has none, and patching one in
-		// just to hold `{ score: undefined }` is dashboard noise with no
-		// observable effect.
-		if (person.board === undefined) return;
-		await context.db.patch(person._id, {
-			board: { ...person.board, score: undefined },
-		});
-	},
-	SET_FORMER: async (context, person, effect) => {
-		await context.db.patch(person._id, {
-			formerOf: formerOfTier(person.tier),
-			formerReason: effect.reason,
-			accessFrom: undefined,
-			accessUntil: undefined,
-			accessUntilLocal: undefined,
-		});
-	},
-};
-
-/**
- * Execute one declarative effect. Every database and scheduler write lives here.
- *
- * `person` is the PRE-PATCH document. That matters: `SET_FORMER` has to read the
- * tier the person is leaving, and every other effect either uses only `_id` or
- * reads a field (`onboarding`, `board`, `email`) that the tier/stage patch does
- * not touch. Handing effects the post-patch row is what made `SET_FORMER` store
- * `formerOf: undefined` for everyone.
- *
- * Every effect also reads that SAME pre-patch `person` — none of them re-fetch
- * between calls. That is fine today because no rule's effect list writes the
- * same field twice, but it does not compose: two effects in one rule that both
- * patch the same field would have the second clobber the first rather than
- * building on it (each one's patch is computed from the field's ORIGINAL
- * value, not whatever the previous effect in the same `effects` array just
- * wrote). Keep that in mind before adding a rule with two effects on one
- * field.
- */
-async function runEffect(
-	context: MutationCtx,
-	person: Doc<"people">,
-	effect: Effect,
-	event: LifecycleEvent
-): Promise<void> {
-	// TypeScript cannot correlate `effect.type` with its handler's narrowed
-	// argument, so the lookup is widened to accept any effect.
-	const handler = EFFECT_HANDLERS[effect.type] as EffectHandler<
-		Effect["type"]
-	>;
-	await handler(context, person, effect, event);
 }
 
 /** Board member behind the current call, or undefined for system events. */

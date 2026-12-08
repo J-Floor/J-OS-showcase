@@ -91,7 +91,6 @@ export function HostSelectCell(props: { row: PersonRow }): JSX.Element {
 					}
 				>
 					<HostSelect
-						autofocus
 						// Opened either way: both routes here are deliberate (a click,
 						// or Enter/Space), so there is no case where the picker should
 						// appear already mounted but closed.

@@ -11,6 +11,7 @@ import {
 	createMemo,
 	For,
 	type JSX,
+	onMount,
 	Show,
 	splitProps,
 } from "solid-js";
@@ -192,6 +193,24 @@ function Popup(props: { parts: (OptionPart | GroupPart)[] }): JSX.Element {
 }
 
 /**
+ * zag starts a `defaultOpen` select already open and skips `setInitialFocus`,
+ * so the list would open unfocused. Open it through the machine instead.
+ */
+function openOnMount(
+	wanted: Accessor<boolean | undefined>,
+	focusTrigger: () => void,
+	clickTrigger: () => void
+): void {
+	onMount(() => {
+		if (!wanted()) {
+			return;
+		}
+		focusTrigger();
+		clickTrigger();
+	});
+}
+
+/**
  * Select field. Ported from EmboUI's Select (options as children). The options
  * are `Select.Option` children of `Root`: they declare the collection (value,
  * label, disabled) and render in the list. Ark's `Select.*` is never exposed.
@@ -218,6 +237,7 @@ function Root(props: SelectRootProps): JSX.Element {
 		"placeholder",
 		"children",
 		"onPointerDownOutside",
+		"defaultOpen",
 	]);
 	// MakeField props (label/helper/error + semantics + the full disabling set,
 	// incl. disabledReason → the dim + reason tooltip) route to MakeField; the
@@ -251,6 +271,8 @@ function Root(props: SelectRootProps): JSX.Element {
 	function clickTrigger(): void {
 		triggerElement?.click();
 	}
+
+	openOnMount(() => own.defaultOpen, focusTrigger, clickTrigger);
 
 	return (
 		<SelectRootContext.Provider value={state}>

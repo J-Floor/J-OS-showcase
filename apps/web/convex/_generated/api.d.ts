@@ -122,6 +122,7 @@ import type * as lib_functions from "../lib/functions.js";
 import type * as lib_invariants from "../lib/invariants.js";
 import type * as lib_lifecycle from "../lib/lifecycle.js";
 import type * as lib_lifecycleDiagram from "../lib/lifecycleDiagram.js";
+import type * as lib_lifecycleEffects from "../lib/lifecycleEffects.js";
 import type * as lib_lifecycleTypes from "../lib/lifecycleTypes.js";
 import type * as lib_linkSources from "../lib/linkSources.js";
 import type * as lib_linkTriggers from "../lib/linkTriggers.js";
@@ -375,6 +376,7 @@ declare const fullApi: ApiFromModules<{
   "lib/invariants": typeof lib_invariants;
   "lib/lifecycle": typeof lib_lifecycle;
   "lib/lifecycleDiagram": typeof lib_lifecycleDiagram;
+  "lib/lifecycleEffects": typeof lib_lifecycleEffects;
   "lib/lifecycleTypes": typeof lib_lifecycleTypes;
   "lib/linkSources": typeof lib_linkSources;
   "lib/linkTriggers": typeof lib_linkTriggers;

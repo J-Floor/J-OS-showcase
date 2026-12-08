@@ -285,4 +285,19 @@ describe("Select", () => {
 			screen.getByRole("option", { name: "Basic" })
 		);
 	});
+
+	test("a select opened by default takes focus into its list", async () => {
+		render(() => (
+			<Select.Root label="Plan" defaultOpen>
+				<Select.Option value="basic">Basic</Select.Option>
+				<Select.Option value="pro">Pro</Select.Option>
+			</Select.Root>
+		));
+		const listbox = await screen.findByRole("listbox");
+		await waitFor(() => {
+			expect(listbox).toContainElement(
+				document.activeElement as HTMLElement
+			);
+		});
+	});
 });

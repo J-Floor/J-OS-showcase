@@ -16,9 +16,7 @@ import { personFields } from "../fields.ts";
  * unresolved name, pass it as `placeholder` so the board sees who to re-pick.
  * Commits immediately on change (clear = null). */
 export function HostSelect(
-	props: Partial<
-		Pick<SelectRootProps, "label" | "defaultOpen" | "autofocus">
-	> & {
+	props: Partial<Pick<SelectRootProps, "label" | "defaultOpen">> & {
 		value: Id<"people"> | null;
 		/** The guest's legacy host name, when nobody has resolved it to a host
 		 *  yet: shown as the placeholder so the board sees who to re-pick. */
@@ -46,7 +44,6 @@ export function HostSelect(
 								: "Pick a host"
 						}
 						defaultOpen={props.defaultOpen}
-						autofocus={props.autofocus}
 						allowClearing
 						value={props.value ? [props.value] : []}
 						onValueChange={(details) => {
