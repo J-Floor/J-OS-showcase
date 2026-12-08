@@ -31,25 +31,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/quality/coverage-scores.sh
 
-      - name: Restore earlier mutation results
+      - name: Mutation report (fallow)
         if: ${{ !cancelled() }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/reports/mutation/incremental.json
-          key: mutation-incremental-${{ github.run_id }}
-          restore-keys: mutation-incremental-
-
-      - name: Mutation report (Stryker)
-        if: ${{ !cancelled() }}
-        working-directory: apps/web
-        run: bunx stryker run
-
-      - name: Save mutation results
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/reports/mutation/incremental.json
-          key: mutation-incremental-${{ github.run_id }}
+        run: bash scripts/quality/mutation.sh
 
       - name: Upload mutation report
         if: ${{ !cancelled() }}

@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/fallow/schema.json",
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
-		"apps/web/vitest.stryker.config.ts",
+		"apps/web/vitest.mutation.config.ts",
 		"apps/landing-page-legacy/src/entry-server.tsx",
 		"apps/landing-page/src/entry-server.tsx",
 		// The playground loads every *.demo.tsx through import.meta.glob.
@@ -41,6 +41,37 @@
 			"**/emails/generated/**",
 			"**/dist/**",
 			"**/node_modules/**",
+		],
+	},
+	// `fallow mutation`, run from apps/web (scripts/quality/mutation.sh).
+	"mutation": {
+		"runnerConfig": "vitest.mutation.config.ts",
+		"concurrency": 2,
+		// Every operator of fallow 3.50: the default set and the opt-in ones.
+		"operators": [
+			"arithmetic-operator",
+			"relational-operator",
+			"logical-operator",
+			"negate-condition",
+			"unary-operator",
+			"update-operator",
+			"removed-call",
+			"return-value",
+			"boolean-literal",
+			"string-literal",
+			"optional-chaining",
+			"regex-literal",
+			"removed-chain-link",
+			"block-statement",
+			"array-literal",
+			"object-literal",
+			"method-expression",
+			"switch-case",
+			"call-expression",
+			"throw-statement",
+			"regex-constructor",
+			"regex-assertion",
+			"nullish-fallback",
 		],
 	},
 }

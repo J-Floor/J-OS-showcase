@@ -18,7 +18,6 @@ coverage/
 .cache/tsgolint/
 .vitest/
 .metrics/
-.stryker-tmp/
 **/reports/mutation/
 
 # Written by `uv run` in local development; the server installs the sidecar from pyproject.toml

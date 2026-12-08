@@ -72,8 +72,6 @@
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
 		"@solidjs/testing-library": "catalog:",
-		"@stryker-mutator/core": "catalog:",
-		"@stryker-mutator/vitest-runner": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
 		"@types/node": "^26.6.11",
 		"@types/node-forge": "^1.3.14",

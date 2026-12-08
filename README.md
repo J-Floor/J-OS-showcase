@@ -70,7 +70,7 @@ Vitest runs sharded in CI, with `convex-test` for backend functions.
 
 **Code health.** [fallow](https://github.com/fallow-rs/fallow) fails CI on
 dead code and duplication. A weekly sweep adds structural duplication
-(dryer), CRAP risk scores from coverage (crapper), and a Stryker mutation
+(dryer), CRAP risk scores from coverage (crapper), and a fallow mutation
 report. `bun run quality` runs the same checks locally, without the mutation
 report.
 
