@@ -106,16 +106,15 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 					>
 						{props.label}
 					</Field.Label>
-					<Field.RequiredIndicator
+					<RequiredText
 						class={getPartStyles(
 							styles,
 							props,
 							"requiredIndicator"
 						)}
+						labelHidden={props.labelHidden}
 						onClick={() => props.focusField?.()}
-					>
-						Required
-					</Field.RequiredIndicator>
+					/>
 					{props.children}
 					<Show when={props.helperText && !props.invalid}>
 						<Field.HelperText
@@ -132,5 +131,25 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 				</Status>
 			</Field.Root>
 		</MakeDisablable>
+	);
+}
+
+/** The "Required" text at the end of the label row. With the label hidden
+ *  there is no row, so it would cover the control: it is left out, and the
+ *  control still carries aria-required. */
+function RequiredText(props: {
+	class: string;
+	labelHidden: boolean | undefined;
+	onClick: () => void;
+}) {
+	return (
+		<Show when={!props.labelHidden}>
+			<Field.RequiredIndicator
+				class={props.class}
+				onClick={props.onClick}
+			>
+				Required
+			</Field.RequiredIndicator>
+		</Show>
 	);
 }

@@ -75,6 +75,25 @@ test("labelHidden hides the label and keeps it as the control's name", () => {
 	expect(screen.getByText("Email")).toHaveAttribute("data-hidden");
 });
 
+test("a required field with a hidden label shows no required text", () => {
+	render(() => (
+		<MakeField label="Email" labelHidden required>
+			<Field.Input />
+		</MakeField>
+	));
+	expect(screen.getByRole("textbox", { name: "Email" })).toBeRequired();
+	expect(screen.queryByText("Required")).not.toBeInTheDocument();
+});
+
+test("a required field with a visible label shows the required text", () => {
+	render(() => (
+		<MakeField label="Email" required>
+			<Field.Input />
+		</MakeField>
+	));
+	expect(screen.getByText("Required")).toBeInTheDocument();
+});
+
 test("a visible label carries no hidden marker", () => {
 	render(() => (
 		<MakeField label="Email">
