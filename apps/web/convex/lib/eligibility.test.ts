@@ -18,7 +18,12 @@ function person(
 	stage: Doc<"people">["stage"],
 	accessUntil?: number
 ) {
-	return { tier, stage, stageSince: 0, accessUntil };
+	return {
+		tier,
+		stage,
+		stageSince: 0,
+		...(accessUntil !== undefined && { accessUntil }),
+	};
 }
 
 describe("canHost", () => {

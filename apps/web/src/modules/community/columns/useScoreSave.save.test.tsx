@@ -12,7 +12,7 @@ vi.mock("convex-solidjs", () => ({
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 
-import { useScoreDraft } from "./useScoreDraft.ts";
+import { useScoreSave } from "./useScoreSave.ts";
 
 afterEach(() => {
 	cleanup();
@@ -20,12 +20,12 @@ afterEach(() => {
 });
 
 /** The score draft inside an open sheet that shows its save status. */
-function renderDraft() {
-	let draft!: ReturnType<typeof useScoreDraft>;
+function renderDraft(isScored = true) {
+	let draft!: ReturnType<typeof useScoreSave>;
 	function Grab() {
-		draft = useScoreDraft({
+		draft = useScoreSave({
 			personId: () => "p1" as Id<"people">,
-			currentScore: () => 3,
+			currentScore: () => (isScored ? 3 : undefined),
 			canScore: () => true,
 		});
 		return null;
@@ -56,8 +56,7 @@ test("a committed score is Saving… until the server has it, then Changes saved
 		})
 	);
 	const draft = renderDraft();
-	draft.setDraft("7");
-	draft.commit();
+	void draft.save(7, "p1" as Id<"people">);
 	expect(status()).toHaveAttribute("data-state", "pending");
 	resolve(null);
 	await vi.waitFor(() => {
@@ -71,8 +70,7 @@ test("a refused score reads Couldn't save, and Retry sends it again", async () =
 	);
 	setScore.mockResolvedValueOnce(null);
 	const draft = renderDraft();
-	draft.setDraft("7");
-	draft.commit();
+	void draft.save(7, "p1" as Id<"people">);
 	await vi.waitFor(() => {
 		expect(status()).toHaveAttribute("data-state", "failed");
 	});
@@ -83,10 +81,9 @@ test("a refused score reads Couldn't save, and Retry sends it again", async () =
 	expect(setScore).toHaveBeenLastCalledWith({ personId: "p1", value: 7 });
 });
 
-test("a score that changes nothing reports nothing", () => {
-	const draft = renderDraft();
-	draft.setDraft("3");
-	draft.commit();
+test("clearing an unscored applicant sends nothing and reports nothing", () => {
+	const draft = renderDraft(false);
+	void draft.save(null, "p1" as Id<"people">);
 	expect(setScore).not.toHaveBeenCalled();
 	expect(status()).toHaveAttribute("data-state", "idle");
 });

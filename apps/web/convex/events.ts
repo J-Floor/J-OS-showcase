@@ -7,6 +7,8 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type MutationCtx } from "./_generated/server";
 import { eventLive } from "./lib/attendance.ts";
+import type { DocPatch } from "./lib/docPatch.ts";
+import type { EventsError } from "./lib/errors/events.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import { checkSiteZone, insertEvent } from "./lib/events/insertEvent.ts";
 import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
@@ -25,9 +27,12 @@ import { checkImage } from "./lib/tv/checkImage.ts";
 import { scheduleEventTvSync, touchesTv } from "./lib/tv/eventSync.ts";
 import {
 	checkLength,
+	clearable,
 	DESCRIPTION_MAX,
 	EVENT_LINK_MAX,
 	NAME_MAX,
+	normalizeText,
+	requiredText,
 } from "./lib/validate.ts";
 import { currentActorId } from "./lifecycle.ts";
 import { scheduleEventReminders } from "./notify/eventReminders.ts";
@@ -180,7 +185,7 @@ const RAW_LINK_MAX = 4000;
 
 /** The link as stored: http(s) only, scheme defaulted, capped after normalising; blank clears it. */
 function eventLinkPatch(link: string): Result<string | undefined, InputError> {
-	if (link.trim() === "") return ok(undefined);
+	if (normalizeText(link) === null) return ok(undefined);
 	// Cheap guard before normalising: absurd input is never worth the work.
 	if (link.length > RAW_LINK_MAX) return err({ type: "LinkTooLong" });
 	const normalized = normalizeHttpUrl(link);
@@ -191,11 +196,11 @@ function eventLinkPatch(link: string): Result<string | undefined, InputError> {
 }
 
 type TvFieldArgs = {
-	description?: string;
-	link?: string | null;
-	pictureId?: Id<"_storage"> | null;
-	showOnTv?: boolean;
-	tvUntilLocal?: string | null;
+	description?: string | null | undefined;
+	link?: string | null | undefined;
+	pictureId?: Id<"_storage"> | null | undefined;
+	showOnTv?: boolean | undefined;
+	tvUntilLocal?: string | null | undefined;
 };
 
 /**
@@ -225,10 +230,10 @@ async function tvFieldsPatch(
 	context: MutationCtx,
 	existing: Doc<"events">,
 	args: TvFieldArgs
-): Promise<Partial<Doc<"events">>> {
-	const patch: Partial<Doc<"events">> = {};
+): Promise<DocPatch<Doc<"events">>> {
+	const patch: DocPatch<Doc<"events">> = {};
 	if (args.description !== undefined)
-		patch.description = args.description.trim() || undefined;
+		patch.description = normalizeText(args.description) ?? undefined;
 	if (args.link === null) patch.link = undefined;
 	else if (args.link !== undefined)
 		patch.link = unwrap(eventLinkPatch(args.link));
@@ -272,15 +277,16 @@ export const updateEvent = can("manage")
 			name: v.optional(v.string()),
 			startsAtLocal: v.optional(v.string()),
 			endsAtLocal: v.optional(v.string()),
-			description: v.optional(v.string()),
+			// Blank or null removes it
+			description: clearable(v.string()),
 			// An http(s) registration page; null (or blank) removes it
-			link: v.optional(v.union(v.string(), v.null())),
+			link: clearable(v.string()),
 			// null removes the picture
-			pictureId: v.optional(v.union(v.id("_storage"), v.null())),
+			pictureId: clearable(v.id("_storage")),
 			showOnTv: v.optional(v.boolean()),
 			showOnWebsite: v.optional(v.boolean()),
 			// Zoned IXDTF; null resets the cutoff to the default
-			tvUntilLocal: v.optional(v.union(v.string(), v.null())),
+			tvUntilLocal: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<void> => {
 			const { eventId, showOnWebsite, ...changes } = args;
@@ -293,16 +299,23 @@ export const updateEvent = can("manage")
 				...fields
 			} = changes;
 			unwrap(checkLength(fields.name, NAME_MAX));
-			unwrap(checkLength(description, DESCRIPTION_MAX));
+			unwrap(
+				checkLength(
+					normalizeText(description) ?? undefined,
+					DESCRIPTION_MAX
+				)
+			);
 			const existing = await getOrRefuse(context.db, eventId, {
 				type: "EventNotFound",
 			});
 			// Each sheet field commits on its own, so merge the supplied field(s)
 			// over the current row and validate the RESULT — a lone Starts edit must
 			// not be allowed to invert the interval, and the name must not go blank.
-			const name =
-				fields.name === undefined ? existing.name : fields.name.trim();
-			if (name === "") refuse({ type: "EventNameRequired" });
+			const name = unwrap(
+				requiredText<EventsError>(fields.name ?? existing.name, {
+					type: "EventNameRequired",
+				})
+			);
 			// Patch a time field only when the caller supplied its `*Local`: each
 			// sheet field autosaves on its own, so a lone Starts edit must leave
 			// Ends (and its cached epoch) exactly as they were, and vice versa.

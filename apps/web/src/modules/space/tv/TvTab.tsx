@@ -18,15 +18,14 @@ import {
 	type DragEvent,
 } from "@thisbeyond/solid-dnd";
 import { useMutation } from "convex-solidjs";
+import { err, type Result } from "neverthrow";
 import {
 	type Accessor,
 	createComputed,
-	createEffect,
 	createSignal,
 	For,
 	Show,
 	type JSX,
-	on,
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
@@ -35,7 +34,7 @@ import {
 	TV_LIMITS,
 	TV_MIGRATING_MESSAGE,
 } from "../../../../convex/lib/tv/constants.ts";
-import { call } from "../../../lib/call.ts";
+import { call, type ClientError } from "../../../lib/call.ts";
 import { useConfirm } from "../../../shared/confirm.tsx";
 import { createActionError } from "../../../shared/createActionError.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
@@ -91,15 +90,10 @@ function createSlideActions() {
 				)
 			);
 		},
-		setDuration: async (
-			id: string,
-			durationSec: number
-		): Promise<boolean> => {
-			const result = await trackResult(
+		setDuration: (id: string, durationSec: number) =>
+			trackResult(
 				call(updateSlide.mutateAsync({ id, durationSec }), FAILED)
-			);
-			return result.isOk();
-		},
+			),
 		move: async (id: string, direction: "up" | "down"): Promise<void> => {
 			await trackResult(
 				call(moveSlide.mutateAsync({ id, direction }), FAILED)
@@ -134,62 +128,41 @@ function createSlideActions() {
 type SlideActions = ReturnType<typeof createSlideActions>;
 
 /** A slide's seconds on screen: typed freely, saved when the field is left
- *  or Enter is pressed. A value that cannot be saved stays in the field with
- *  the reason beside it; a saved one is held until the list shows it, so the
- *  field does not flick back to the old number meanwhile. */
+ *  or Enter is pressed. A value that cannot be saved, or a save the server
+ *  refuses, reverts the field to the saved seconds; the reason shows beside it. */
 function DurationField(props: {
 	seconds: number;
 	title: string;
-	onCommit: (seconds: number) => Promise<boolean>;
+	slideId: string;
+	onCommit: (
+		seconds: number,
+		slideId: string
+	) => PromiseLike<Result<unknown, ClientError>>;
 }): JSX.Element {
-	const [draft, setDraft] = createSignal<string>();
-	const [pending, setPending] = createSignal<number>();
 	const [problem, setProblem] = createSignal<string | null>(null);
-	createEffect(
-		on(
-			() => props.seconds,
-			() => {
-				setPending(undefined);
-			},
-			{ defer: true }
-		)
-	);
-	function shown(): string {
-		return draft() ?? String(pending() ?? props.seconds);
-	}
-	function commit(): void {
-		const text = shown();
-		const found = durationProblem(text);
+	function commit(seconds: number, slideId: string | undefined) {
+		const found = durationProblem(String(seconds));
 		setProblem(found);
-		if (found !== null) return;
-		const value = Number(text);
-		setDraft(undefined);
-		if (value === (pending() ?? props.seconds)) return;
-		setPending(value);
-		void props.onCommit(value).then((isSaved) => {
-			if (!isSaved) setPending(undefined);
-		});
+		if (found !== null) return err({ message: found });
+		if (slideId === undefined) return err({ message: FAILED });
+		return props.onCommit(seconds, slideId);
 	}
 	return (
 		<NumberInput
 			label={`Seconds on screen for ${props.title}`}
 			labelHidden
+			required
 			min={TV_LIMITS.durationMin}
 			max={TV_LIMITS.durationMax}
 			clampValueOnBlur={false}
-			value={shown()}
+			value={String(props.seconds)}
+			resetKey={props.slideId}
 			invalid={problem() !== null}
 			errorText={problem() ?? undefined}
-			onValueChange={(details) => {
-				setDraft(details.value);
+			onValueChange={() => {
 				setProblem(null);
 			}}
-			onKeyDown={(event) => {
-				if (event.key === "Enter") commit();
-			}}
-			onFocusChange={(details) => {
-				if (!details.focused) commit();
-			}}
+			onCommit={commit}
 		/>
 	);
 }
@@ -310,8 +283,9 @@ function SlideRow(props: {
 			<DurationField
 				seconds={props.slide.durationSec}
 				title={props.slide.title}
-				onCommit={(seconds) =>
-					props.actions.setDuration(props.slide._id, seconds)
+				slideId={props.slide._id}
+				onCommit={(seconds, slideId) =>
+					props.actions.setDuration(slideId, seconds)
 				}
 			/>
 			<Show when={!props.slide.fromEvent}>

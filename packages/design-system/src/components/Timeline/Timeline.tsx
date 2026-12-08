@@ -13,21 +13,21 @@ export type TimelineEntry = {
 	/** Epoch ms. */
 	at: number;
 	/** Material Symbols ligature. Default `ICONS.event`. */
-	icon?: IconProps["children"];
+	icon?: IconProps["children"] | undefined;
 	title: string;
-	detail?: string;
-	actor?: string;
+	detail?: string | undefined;
+	actor?: string | undefined;
 	/** Filter bucket. One toggle is rendered per distinct kind. */
 	kind: string;
 	/** Low-signal entries (e.g. field edits): de-emphasised, and their kind
 	 *  starts filtered out. */
-	muted?: boolean;
+	muted?: boolean | undefined;
 };
 
 export type TimelineProps = {
 	entries: TimelineEntry[];
 	/** Start with every `muted` kind filtered out. Default true. */
-	collapseMuted?: boolean;
+	collapseMuted?: boolean | undefined;
 	/** Parts: a `Timeline.Empty` replaces the default empty state. */
 	children?: JSX.Element;
 };

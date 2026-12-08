@@ -79,10 +79,10 @@ function SheetHeaderActions<Row extends { _id: string }>(props: {
  */
 export function InventorySheetHeader<Row extends { _id: string }>(props: {
 	title: string;
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 	/** Views counted under this key; `undefined` on a create form. */
-	viewKey?: string;
+	viewKey?: string | undefined;
 	actions: InventorySheetActions<Row>;
 	isOpen: boolean;
 	placeholderFields: readonly (FieldDefinition & { icon: string })[];

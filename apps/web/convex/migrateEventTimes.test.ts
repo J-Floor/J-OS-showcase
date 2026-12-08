@@ -22,6 +22,13 @@ const modules = import.meta.glob("./**/*.*s");
 const ZURICH = "Europe/Zurich";
 const DAY_MS = 86_400_000;
 
+/** The arguments that resume a paged `recomputeEpochs` run after `page`. */
+function resumeArgs(page: { cursor?: string | undefined }): {
+	cursor?: string;
+} {
+	return page.cursor === undefined ? {} : { cursor: page.cursor };
+}
+
 // --- Pure transforms -------------------------------------------------------
 
 describe("isLegacyExpiry", () => {
@@ -319,7 +326,7 @@ describe("recomputeEpochs / previewRecompute", () => {
 		const second = await backend.mutation(
 			internal.migrateEventTimes.recomputeEpochs,
 			{
-				cursor: first.cursor,
+				...resumeArgs(first),
 			}
 		);
 		expect(second.changed).toBe(0);
@@ -371,7 +378,7 @@ describe("recomputeEpochs / previewRecompute", () => {
 		const second = await backend.mutation(
 			internal.migrateEventTimes.recomputeEpochs,
 			{
-				cursor: first.cursor,
+				...resumeArgs(first),
 			}
 		);
 		expect(second.done).toBe(true);
@@ -415,7 +422,7 @@ describe("recomputeEpochs / previewRecompute", () => {
 			internal.migrateEventTimes.recomputeEpochs,
 			{
 				limit: 1,
-				cursor: first.cursor,
+				...resumeArgs(first),
 			}
 		);
 		expect(second.changed).toBe(1);
@@ -449,7 +456,7 @@ describe("recomputeEpochs / previewRecompute", () => {
 		expect(first.done).toBe(false);
 		const second = await backend.mutation(
 			internal.migrateEventTimes.recomputeEpochs,
-			{ cursor: first.cursor }
+			resumeArgs(first)
 		);
 		expect(second.done).toBe(true);
 		expect(second.changed).toBe(1);

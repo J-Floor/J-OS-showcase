@@ -18,6 +18,7 @@
 	},
 	"devDependencies": {
 		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
 		"@types/node": "^26.6.11",

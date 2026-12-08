@@ -13,14 +13,14 @@ import styles from "./Kbd.module.scss";
 const SEPARATOR = " ";
 
 type KbdShared = {
-	class?: string;
+	class?: string | undefined;
 	/**
 	 * A chip sitting inside a button rather than in its tooltip. Inline chips
 	 * appear only while peeking (Alt held, or a peek toggle latched):
 	 * always-on chips would add a keyboard hint to every button on screen, in
 	 * rows of buttons that have little width to spare.
 	 */
-	inline?: boolean;
+	inline?: boolean | undefined;
 	/**
 	 * What the shortcut does, in words ("to open"). The chip and its words
 	 * become one hint that shows and hides together: on a touch screen the

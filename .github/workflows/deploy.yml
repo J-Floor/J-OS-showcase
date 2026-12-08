@@ -50,6 +50,12 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
+      # The build runs vite only; this step is the type gate. Turbo restores
+      # it from the Checks run of the same commit when that run cached it.
+      - name: Typecheck
+        if: steps.scope.outputs.affected == 'true'
+        run: bunx --bun turbo run typecheck --filter=@j-os/web
+
       # Deploy the Convex backend (cloud-to-cloud) and, via --cmd, build the SPA
       # with the deployed prod URL injected as VITE_CONVEX_URL. The build inherits
       # VITE_CONVEX_SITE_URL, VITE_RECAPTCHA_SITE_KEY and VITE_VAPID_PUBLIC_KEY

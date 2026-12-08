@@ -1,8 +1,6 @@
 {
+	"extends": "@j-os/config-typescript/base.json",
 	"compilerOptions": {
-		"target": "ESNext",
-		"module": "ESNext",
-		"moduleResolution": "bundler",
 		"jsx": "preserve",
 		"jsxImportSource": "solid-js",
 		"types": [
@@ -10,11 +8,9 @@
 			"@testing-library/jest-dom/vitest",
 			"vite/client"
 		],
-		"strict": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"verbatimModuleSyntax": true,
-		"skipLibCheck": true,
 		"paths": {
 			"@j-os/design-system": ["./src/index.ts"]
 		}

@@ -29,7 +29,7 @@ export type SelectedItemsRowProps<Item> = {
 	/** Drops a single value from the selection. */
 	onRemove: (value: string) => void;
 
-	class?: string;
+	class?: string | undefined;
 };
 
 /** How many of the most recent items fit the container's single line, given

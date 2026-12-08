@@ -245,8 +245,7 @@ export const createSlide = can("manage")
 			const id = await context.db.insert("tvSlides", {
 				title,
 				kind: args.kind,
-				htmlText: args.htmlText,
-				fileId: args.fileId,
+				...contentFieldsOf(args),
 				durationSec,
 				position: last ? last.position + 1 : 0,
 				enabled: true,
@@ -263,6 +262,17 @@ export const createSlide = can("manage")
  * real change to either bumps `updatedAt`, the manifest `rev` the TV
  * re-downloads on: a title, duration or enabled edit must not.
  */
+/** The stored content of a new slide: whichever of its two sources was given. */
+function contentFieldsOf(args: {
+	htmlText?: string | undefined;
+	fileId?: Id<"_storage"> | undefined;
+}): { htmlText?: string; fileId?: Id<"_storage"> } {
+	return {
+		...(args.htmlText !== undefined && { htmlText: args.htmlText }),
+		...(args.fileId !== undefined && { fileId: args.fileId }),
+	};
+}
+
 async function applyContent(
 	context: MutationCtx,
 	current: { slide: Doc<"tvSlides">; slides: Doc<"tvSlides">[] },

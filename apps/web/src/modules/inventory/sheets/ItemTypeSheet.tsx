@@ -1,21 +1,17 @@
-import {
-	PropertyRow,
-	Sheet,
-	createSaveTracker,
-	type SaveTracker,
-} from "@j-os/design-system";
-import { Show, createSignal, type JSX } from "solid-js";
+import { PropertyRow, Sheet } from "@j-os/design-system";
+import { type Accessor, createSignal, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
 import { OptionSelect } from "../../../shared/components/OptionSelect.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
-import { createSyncedField } from "../../../shared/createSyncedField.ts";
+import { createLocalForm } from "../../../shared/createLocalForm.ts";
+import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
 import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import type { SaveWrite } from "../../../shared/reportSave.ts";
+import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { ItemType, ItemTypePatch } from "../data/inventoryData.ts";
@@ -44,46 +40,16 @@ const DELETE_ITEM_TYPE_CONFIRM: ConfirmOptions = {
 };
 
 type ItemTypeSheetProps = SheetOpenProps & {
-	itemType?: ItemType;
+	itemType?: ItemType | undefined;
 	/** True when the sheet is open for a real row (`requestedId()` set) whose
 	 *  data hasn't loaded yet — distinct from create, where there is no id at
 	 *  all. Wins over `itemType` (which is undefined in both states). */
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 };
 
-/** The item type's three fields, each saved as it is typed. */
-function createItemTypeFields(
-	props: ItemTypeSheetProps,
-	patch: (change: ItemTypePatch) => ReturnType<SaveWrite>,
-	tracker: SaveTracker
-) {
-	function key() {
-		return `${String(props.open)}:${props.itemType?._id ?? "new"}`;
-	}
-	const sync = { key, open: () => props.open, tracker };
-
-	const name = createSyncedField({
-		remote: () => props.itemType?.name ?? "",
-		...sync,
-		write: (value) => patch({ name: value }),
-	});
-	const categoryId = createSyncedField<Id<"itemCategories"> | undefined>({
-		remote: () => props.itemType?.categoryId,
-		...sync,
-		write: (value) => (value ? patch({ categoryId: value }) : undefined),
-		debounceMs: 0,
-	});
-	const description = createSyncedField({
-		remote: () => props.itemType?.description ?? "",
-		...sync,
-		write: (value) =>
-			patch({ description: value.trim() === "" ? null : value }),
-	});
-	return { name, categoryId, description };
-}
-
-/** The item type's fields and the actions that create and delete it. */
+/** The item type's actions, and its create form's local fields. A create
+ *  form keeps its text locally; only Create writes. */
 function createItemTypeForm(props: ItemTypeSheetProps) {
 	const actions = useItemTypeActions();
 
@@ -99,42 +65,48 @@ function createItemTypeForm(props: ItemTypeSheetProps) {
 		},
 	});
 
-	const saves = createSaveTracker();
-	const fields = createItemTypeFields(props, commands.patch, saves);
+	const local = createLocalForm(() => (props.open ? true : undefined));
+	const name = local.field(() => "");
+	const categoryId = local.field<Id<"itemCategories"> | null>(() => null);
+	const description = local.field<string | null>(() => null);
 	const draft = createEntityDraft(
 		props,
 		() => props.itemType !== undefined,
-		fields,
+		{
+			name: name.field,
+			categoryId: categoryId.field,
+			description: description.field,
+		},
 		"new item type"
 	);
 
 	return {
-		...fields,
+		name,
+		categoryId,
+		description,
 		/** Spread onto the `Sheet.Root`. */
 		sheet: {
 			...draft.sheet,
-			saveTracker: saves,
-			/** Forwards the sheet's open state, dropping a stale error on
-			 *  close. */
-			onOpenChange: (isOpen: boolean) => {
-				if (!isOpen) commands.failure.clear();
-				draft.onOpenChange(isOpen);
-			},
+			onOpenChange: commands.onOpenChange(draft.onOpenChange),
 		},
 		formError: commands.failure.error,
+		update: actions.update,
 		async createItemType() {
-			const selected = fields.categoryId.value();
-			if (!fields.name.value().trim() || selected === undefined) return;
+			const selected = categoryId.value();
+			if (!name.value().trim() || selected === null) return;
+			const text = description.value();
 			await commands.create({
-				name: fields.name.value(),
+				name: name.value(),
 				categoryId: selected,
-				description: fields.description.value().trim() || undefined,
+				...(text !== null && { description: text }),
 			});
 		},
 		/** Deletes the open row (asked first, by its Delete). */
 		remove: commands.remove,
 	};
 }
+
+type ItemTypeForm = ReturnType<typeof createItemTypeForm>;
 
 /** The open type's items. Subscribes only while the sheet is open AND an
  *  existing (saved) type is selected: closed or create-mode passes
@@ -145,11 +117,12 @@ function useOpenTypeItems(props: ItemTypeSheetProps) {
 	);
 }
 
-/** The type's category picker. */
-function CategoryRow(props: {
-	categoryId: ReturnType<typeof createItemTypeForm>["categoryId"];
+/** The type's category picker. Clearing is refused: a type always has one. */
+function CategoryRow<Key = unknown>(props: {
+	categoryId: SyncedField<Id<"itemCategories"> | null, Key>;
+	resetKey?: Key | undefined;
 	/** The category's name, shown in place of the picker while locked. */
-	lockedLabel?: string;
+	lockedLabel?: string | undefined;
 	locked: boolean;
 }): JSX.Element {
 	const categories = useCategories();
@@ -159,7 +132,7 @@ function CategoryRow(props: {
 				when={!props.locked}
 				fallback={<span>{props.lockedLabel}</span>}
 			>
-				<OptionSelect
+				<OptionSelect<Id<"itemCategories">, Key>
 					label={itemTypeFields.categoryName.label}
 					labelHidden
 					placeholder="Choose a category"
@@ -168,38 +141,103 @@ function CategoryRow(props: {
 						label: category.name,
 					}))}
 					value={props.categoryId.value()}
-					onChange={(value) => {
-						props.categoryId.set(value);
-					}}
+					resetKey={props.resetKey}
+					required
+					onCommit={(value, key) =>
+						props.categoryId.commit(value, key)
+					}
 				/>
 			</Show>
 		</PropertyRow>
 	);
 }
 
-/** The sheet's actions: Delete and the edit lock on a type, Create on the
- *  form. */
-function createItemTypeActions(
-	props: ItemTypeSheetProps,
-	form: ReturnType<typeof createItemTypeForm>
-) {
-	return createInventorySheetActions({
-		scope: "item-type-sheet",
-		noun: "item type",
-		confirm: DELETE_ITEM_TYPE_CONFIRM,
-		isOpen: () => props.open,
-		isLoading: () => props.loading,
-		row: () => props.itemType,
-		remove: form.remove,
-		error: form.formError,
-		create: {
-			can: () =>
-				form.name.value().trim() !== "" &&
-				form.categoryId.value() !== undefined,
-			disabledReason: () => "Add a name and category first",
-			run: () => form.createItemType(),
-		},
-	});
+/** The saved fields of an existing item type. Each change is written at once,
+ *  to the row it was made on. Mounted only while a row exists. */
+function ItemTypeSavedFields(props: {
+	id: Accessor<Id<"itemTypes">>;
+	itemType: Accessor<ItemType | undefined>;
+	locked: Accessor<boolean>;
+	isOpen: Accessor<boolean>;
+	update: ItemTypeForm["update"];
+	formError: ItemTypeForm["formError"];
+	nameRef: (element: HTMLInputElement) => void;
+}): JSX.Element {
+	const { patch, error } = createSavedPatch<Id<"itemTypes">, ItemTypePatch>(
+		props
+	);
+	const name: SyncedField<string, Id<"itemTypes">> = {
+		value: () => props.itemType()?.name ?? "",
+		commit: (value, key) => patch({ name: value }, key),
+	};
+	const categoryId: SyncedField<
+		Id<"itemCategories"> | null,
+		Id<"itemTypes">
+	> = {
+		value: () => props.itemType()?.categoryId ?? null,
+		// A required select never commits null; the guard narrows the type.
+		commit: (value, key) =>
+			value === null ? undefined : patch({ categoryId: value }, key),
+	};
+	const description: SyncedField<string | null, Id<"itemTypes">> = {
+		value: () => props.itemType()?.description ?? null,
+		commit: (value, key) => patch({ description: value }, key),
+	};
+	return (
+		<>
+			<NameField
+				name={name}
+				resetKey={props.id()}
+				locked={props.locked()}
+				ref={props.nameRef}
+			/>
+			<CategoryRow
+				categoryId={categoryId}
+				resetKey={props.id()}
+				locked={props.locked()}
+				lockedLabel={props.itemType()?.categoryName}
+			/>
+			<DescriptionField
+				field={itemTypeFields.description}
+				value={description.value()}
+				onCommit={(value, key) => description.commit(value, key)}
+				resetKey={props.id()}
+				readOnly={props.locked()}
+			/>
+			<InlineError message={error() ?? props.formError()} />
+		</>
+	);
+}
+
+/** The create form's own fields: name, category and description, then the last
+ *  action's failure. Nothing here is written until Create. */
+function ItemTypeNewFields(props: {
+	form: ItemTypeForm;
+	nameRef: (element: HTMLInputElement) => void;
+}): JSX.Element {
+	return (
+		<>
+			<NameField
+				name={props.form.name.field}
+				onInput={props.form.name.set}
+				invalid={props.form.formError() !== null}
+				ref={props.nameRef}
+			/>
+			<CategoryRow
+				categoryId={props.form.categoryId.field}
+				locked={false}
+			/>
+			<DescriptionField
+				field={itemTypeFields.description}
+				value={props.form.description.value()}
+				onCommit={(value, key) =>
+					props.form.description.field.commit(value, key)
+				}
+				onInput={props.form.description.set}
+			/>
+			<InlineError message={props.form.formError()} />
+		</>
+	);
 }
 
 export function ItemTypeSheet(props: ItemTypeSheetProps): JSX.Element {
@@ -245,24 +283,31 @@ export function ItemTypeSheet(props: ItemTypeSheetProps): JSX.Element {
 				]}
 			/>
 			<Sheet.Body loading={props.loading}>
-				<NameField
-					form={form}
-					locked={actions.isLocked()}
-					ref={(element) => {
-						nameElement = element;
-					}}
-				/>
-				<CategoryRow
-					categoryId={form.categoryId}
-					locked={actions.isLocked()}
-					lockedLabel={props.itemType?.categoryName}
-				/>
-				<DescriptionField
-					field={itemTypeFields.description}
-					description={form.description}
-					readOnly={actions.isLocked()}
-				/>
-				<InlineError message={form.formError()} />
+				<Show
+					when={props.itemType?._id}
+					fallback={
+						<ItemTypeNewFields
+							form={form}
+							nameRef={(element) => {
+								nameElement = element;
+							}}
+						/>
+					}
+				>
+					{(id) => (
+						<ItemTypeSavedFields
+							id={id}
+							itemType={() => props.itemType}
+							locked={() => actions.isLocked()}
+							isOpen={() => props.open}
+							update={form.update}
+							formError={form.formError}
+							nameRef={(element) => {
+								nameElement = element;
+							}}
+						/>
+					)}
+				</Show>
 				<Show when={isEdit()}>
 					<RelatedListSection
 						value="items"
@@ -281,4 +326,26 @@ export function ItemTypeSheet(props: ItemTypeSheetProps): JSX.Element {
 			/>
 		</Sheet.Root>
 	);
+}
+
+/** The sheet's actions: Delete and the edit lock on a type, Create on the
+ *  form. */
+function createItemTypeActions(props: ItemTypeSheetProps, form: ItemTypeForm) {
+	return createInventorySheetActions({
+		scope: "item-type-sheet",
+		noun: "item type",
+		confirm: DELETE_ITEM_TYPE_CONFIRM,
+		isOpen: () => props.open,
+		isLoading: () => props.loading,
+		row: () => props.itemType,
+		remove: form.remove,
+		error: form.formError,
+		create: {
+			can: () =>
+				form.name.value().trim() !== "" &&
+				form.categoryId.value() !== null,
+			disabledReason: () => "Add a name and category first",
+			run: () => form.createItemType(),
+		},
+	});
 }

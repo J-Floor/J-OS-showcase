@@ -25,7 +25,7 @@ env:
 
 jobs:
   format-and-static:
-    name: Format, styles, types
+    name: Format, styles
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -105,14 +105,13 @@ jobs:
             git push origin HEAD:${{ github.ref_name }}
           fi
 
-      # One turbo run so Stylelint, the design-system bundle check, tsc, the
-      # generated-file checks and the deploy builds (web, landing, design
-      # playground) execute concurrently. The builds run here because Deploy
-      # only runs after merge: a broken build would otherwise pass its PR and
-      # turn main red. Lint runs in its own job.
-      - name: Stylelint, bundle check, typecheck, generated-file checks, builds
+      # One turbo run so Stylelint, the design-system bundle check and the
+      # generated-file checks execute concurrently. Typecheck and builds run
+      # in their own jobs, so the three jobs execute in parallel. Lint runs in
+      # its own job too.
+      - name: Stylelint, bundle check, generated-file checks
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:style:ci lint:bundles typecheck email:check agreements:check build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
+        run: bunx --bun turbo run lint:style:ci lint:bundles email:check agreements:check${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
 
       # Outside --affected on purpose: icons:check belongs to the design system
       # but scans the apps' sources for icon names, so a PR that only touches
@@ -122,10 +121,14 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run icons:check
 
+      - name: Turbo task times
+        if: always() && steps.scope.outputs.docs-only != 'true'
+        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
+
       # Dependabot PRs get a read-only token, so the auto-fix commit above
       # cannot push to them. Fail instead; run `bun run format` locally and
-      # push the result to the Dependabot branch. Last in the job so
-      # typecheck, builds and the icon check still report on the same run.
+      # push the result to the Dependabot branch. Last in the job so the icon
+      # check still reports on the same run.
       - name: Fail on unformatted Dependabot PR
         if: steps.check-changes.outputs.changes == 'true' && github.event.pull_request.user.login == 'dependabot[bot]'
         run: |
@@ -133,8 +136,94 @@ jobs:
           echo "::error::Formatting changed files. Dependabot PRs cannot take the auto-fix commit. Run 'bun run format' and push to this branch."
           exit 1
 
-  # Separate job: on 2-vCPU runners the lint:typed type program and tsc
-  # contend for CPU when run together, so each gets its own runner.
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Non-PR runs skip this step; its empty output leaves every step on.
+      - name: Detect Markdown-only change
+        id: scope
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/docs-only
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install dependencies
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/install
+
+      # Turborepo remote cache backed by the GitHub Actions cache: one cache
+      # shared by every job, workflow and branch, keyed by turbo's task hash.
+      - name: Turborepo remote cache
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+        with:
+          # A fixed port fails the job when the runner already holds it (EADDRINUSE).
+          server-port: 0
+
+      - name: Typecheck
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+
+      - name: Turbo task times
+        if: always() && steps.scope.outputs.docs-only != 'true'
+        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
+
+  builds:
+    name: Builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Non-PR runs skip this step; its empty output leaves every step on.
+      - name: Detect Markdown-only change
+        id: scope
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/docs-only
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install dependencies
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/install
+
+      # Turborepo remote cache backed by the GitHub Actions cache: one cache
+      # shared by every job, workflow and branch, keyed by turbo's task hash.
+      - name: Turborepo remote cache
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+        with:
+          # A fixed port fails the job when the runner already holds it (EADDRINUSE).
+          server-port: 0
+
+      # Builds run on every PR because Deploy only runs after merge: a broken
+      # build would otherwise pass its PR and turn main red.
+      - name: Builds
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bunx --bun turbo run build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+
+      - name: Turbo task times
+        if: always() && steps.scope.outputs.docs-only != 'true'
+        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
+
+  # Separate job: the lint:typed type program needs its own runner's memory
+  # and CPU.
   lint:
     name: Lint, audit, secret scan
     runs-on: ubuntu-latest

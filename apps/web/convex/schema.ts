@@ -272,7 +272,7 @@ export const ventureValidator = v.object({
 export const reapplyPayload = v.object({
 	firstName: v.string(),
 	lastName: v.string(),
-	phone: v.string(),
+	phone: v.optional(v.string()),
 	vertical: v.array(vertical),
 	venture: ventureValidator,
 	submittedAt: v.number(),

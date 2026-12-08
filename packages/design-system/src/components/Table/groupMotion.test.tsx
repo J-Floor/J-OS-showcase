@@ -66,7 +66,7 @@ function rowNames(): string[] {
 /** Records the row names in each snapshot, and the kinds of the
  *  transition. */
 function recordSnapshots() {
-	const seen: { old: string[]; new: string[]; kinds?: string } = {
+	const seen: { old: string[]; new: string[]; kinds?: string | undefined } = {
 		old: [],
 		new: [],
 	};

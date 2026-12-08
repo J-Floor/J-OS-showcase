@@ -70,6 +70,17 @@ export function useTaskActions() {
 	);
 }
 
+/** The task update mutation, for a keyed save (`createEntityPatch`), which
+ *  takes the raw promise: a refusal rejects it. */
+export function useTaskUpdate() {
+	return useMutation(api.tasks.update);
+}
+
+/** The project update mutation, for a keyed save (`createEntityPatch`). */
+export function useProjectUpdate() {
+	return useMutation(api.projects.update);
+}
+
 export function useProjectActions() {
 	return tableActions(
 		useMutation(api.projects.create),

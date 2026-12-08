@@ -23,7 +23,7 @@ export function toDoorText(
 			return "No response";
 		case "accepted":
 			return "Waiting…";
-		case undefined:
+		default:
 			return "";
 	}
 }

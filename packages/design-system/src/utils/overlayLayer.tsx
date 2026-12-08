@@ -75,15 +75,17 @@ type OverlayRootProps = Omit<ArkDialog.RootProps, OverlayOwnedProps> &
 	Pick<OverlayOpenProps, "open"> &
 	Partial<Pick<OverlayOpenProps, "onOpenChange">> & {
 		/** What the overlay shows; see `createMorphPresence`'s `shows`. */
-		shows?: () => unknown;
+		shows?: (() => unknown) | undefined;
 		/** Build the parts before the first open, so that open's morph finds
 		 *  them (a sheet's values fly into their fields). */
-		prebuild?: boolean;
+		prebuild?: boolean | undefined;
 		/** Where focus lands on open when `initialFocusEl` names nothing;
 		 *  the content panel itself when this names nothing either. */
-		defaultFocus?: (content: HTMLElement | null) => HTMLElement | null;
+		defaultFocus?:
+			| ((content: HTMLElement | null) => HTMLElement | null)
+			| undefined;
 		/** See `createMorphPresence`'s `handsOnSource`. */
-		handsOnSource?: () => boolean;
+		handsOnSource?: (() => boolean) | undefined;
 	};
 
 type Showing = { count: number; isShown: boolean };
@@ -376,7 +378,7 @@ export function OverlayContent(props: ArkDialog.ContentProps): JSX.Element {
 /** The title, the morph's title. A `loading` one is not: nothing flies
  *  into a shimmer bar. */
 export function OverlayTitle(
-	props: ArkDialog.TitleProps & { loading?: boolean }
+	props: ArkDialog.TitleProps & { loading?: boolean | undefined }
 ): JSX.Element {
 	const [local, rest] = splitProps(props, ["loading"]);
 	return (

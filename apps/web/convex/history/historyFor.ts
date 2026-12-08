@@ -41,8 +41,8 @@ export async function historyFor(
 		.flat()
 		// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 		.toSorted((a, b) => b.at - a.at);
-	return asyncMap(entries, async (entry) => ({
-		...entry,
-		actorName: await nameOf(readers, entry.actorId),
-	}));
+	return asyncMap(entries, async (entry) => {
+		const actorName = await nameOf(readers, entry.actorId);
+		return { ...entry, ...(actorName !== undefined && { actorName }) };
+	});
 }

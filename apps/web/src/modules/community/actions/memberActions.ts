@@ -42,7 +42,9 @@ export function useMemberActions(options: {
 			run: (person) => {
 				options.onChangeRole(person);
 			},
-			runBatch: options.onChangeRoles,
+			...(options.onChangeRoles !== undefined && {
+				runBatch: options.onChangeRoles,
+			}),
 		},
 		kickOut,
 		agreementAction(agreement),

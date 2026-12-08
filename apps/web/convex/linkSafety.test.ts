@@ -697,8 +697,9 @@ describe("backfillLinkReferences.run", () => {
 			seen.push(out.table);
 			found += out.refs;
 			if (out.isDone) break;
+			const nextTable = out.nextTable ?? undefined;
 			next = {
-				table: out.nextTable ?? undefined,
+				...(nextTable !== undefined && { table: nextTable }),
 				cursor: out.continueCursor,
 			};
 		}

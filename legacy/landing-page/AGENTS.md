@@ -1,4 +1,8 @@
-# Working in apps/landing-page-legacy
+# Working in legacy/landing-page
+
+Kept for reference only: this site is no longer deployed, and nothing here is
+installed, built, tested or linted. `apps/landing-page` replaced it. The notes
+below describe it as it was.
 
 thejfloor.com: a static Solid site, prerendered at build time and served by
 Cloudflare Pages (project `jfloor-landing`). No backend, no auth. It does not

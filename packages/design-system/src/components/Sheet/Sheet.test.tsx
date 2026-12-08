@@ -33,6 +33,7 @@ import {
 	transitionSettled,
 } from "../../test/viewTransitionFakes.ts";
 import { trackActivation } from "../../utils/activation.ts";
+import { DIRTY_DRAFT_ATTRIBUTE } from "../../utils/commitDraft.ts";
 import { defineFields } from "../../utils/fields.ts";
 import {
 	MORPH_HIDDEN,
@@ -53,6 +54,7 @@ import {
 import { canAnimate, stackedName } from "../../utils/viewTransition.ts";
 import { setDeferredImmediate } from "../Deferred/Deferred.tsx";
 import { Dialog } from "../Dialog/Dialog.tsx";
+import { NumberInput } from "../NumberInput/NumberInput.tsx";
 import { PropertyRow } from "../PropertyRow/PropertyRow.tsx";
 
 import { SHEET_SKELETON_ROW, Sheet } from "./Sheet.tsx";
@@ -1407,5 +1409,42 @@ describe("a sheet over one that goes away", () => {
 		await waitFor(() => {
 			expect(pair.onAboveChange).toHaveBeenCalledWith(false);
 		});
+	});
+});
+
+/** A cancelable Escape keydown, as a field's keys arrive. Returns the event,
+ *  so a test can see whether an overlay's handler prevented it. */
+function pressEscape(target: Element): KeyboardEvent {
+	const event = new KeyboardEvent("keydown", {
+		key: "Escape",
+		bubbles: true,
+		cancelable: true,
+	});
+	target.dispatchEvent(event);
+	return event;
+}
+
+test("Escape in a field with a dirty draft is kept by the sheet, and a clean field closes it", async () => {
+	const onOpenChange = vi.fn();
+	render(() => (
+		<Sheet.Root open onOpenChange={onOpenChange}>
+			<Sheet.Body>
+				<NumberInput label="N" value="3" onCommit={vi.fn()} />
+			</Sheet.Body>
+		</Sheet.Root>
+	));
+	const input = screen.getByRole<HTMLInputElement>("spinbutton");
+	input.focus();
+	// Dirty: marked the way the field marks a dirty draft. Ark binds its Escape
+	// listener some time after open, so presses repeat until one is seen.
+	input.setAttribute(DIRTY_DRAFT_ATTRIBUTE, "");
+	await waitFor(() => {
+		expect(pressEscape(input).defaultPrevented).toBe(true);
+	});
+	expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	input.removeAttribute(DIRTY_DRAFT_ATTRIBUTE);
+	await waitFor(() => {
+		pressEscape(input);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 });

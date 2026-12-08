@@ -12,6 +12,7 @@ import type { JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
 import { ICONS } from "../../icons.ts";
+import { holdsDirtyDraft } from "../../utils/commitDraft.ts";
 import { useRequiredContext } from "../../utils/context.ts";
 import { SHEET_SKELETON } from "../../utils/morphPairing.ts";
 import { type MorphOverlayProps } from "../../utils/morphPresence.ts";
@@ -74,27 +75,29 @@ export type SheetRootProps = OverlayOpenProps &
 		 * sign the sheet is about to open (a row's hover intent). Its content
 		 * stays hidden while closed.
 		 */
-		prebuild?: boolean;
+		prebuild?: boolean | undefined;
 		/**
 		 * Asked before any close the sheet hears (its close button, Escape,
 		 * an outside click): true keeps the sheet's draft and asks first, in
 		 * the discard dialog the sheet morphs into. Discard then closes it;
 		 * Keep editing morphs back into the sheet.
 		 */
-		confirmClose?: () => boolean;
+		confirmClose?: (() => boolean) | undefined;
 		/** What the discard dialog would throw away: "new event" asks
 		 *  "Discard new event?". */
-		discardLabel?: string;
+		discardLabel?: string | undefined;
 		/**
 		 * Hands over `ask(onDiscard)`, which opens the discard dialog for a
 		 * way out the sheet cannot hear itself (the router leaving the
 		 * page): Discard runs `onDiscard` instead of closing, Keep editing
 		 * drops it. `onDiscard` is expected to close the sheet.
 		 */
-		discardRef?: (ask: (onDiscard: () => void) => void) => void;
+		discardRef?:
+			| ((ask: (onDiscard: () => void) => void) => void)
+			| undefined;
 		/** The tracker its parts report saves to, for fields built outside
 		 *  the sheet; one of its own otherwise. */
-		saveTracker?: SaveTracker;
+		saveTracker?: SaveTracker | undefined;
 	} & MorphOverlayProps &
 	WithPartClasses<"backdrop" | "positioner" | "content">;
 
@@ -112,6 +115,12 @@ export type SheetRootProps = OverlayOpenProps &
  * renders inside `Root`'s Dialog, so `Title` and `Close` reach the Ark dialog
  * context they need.
  */
+/** Escape in a field with a dirty draft belongs to the field: it reverts,
+ *  and the sheet stays open. */
+function keepDirtyFieldEscape(event: KeyboardEvent): void {
+	if (holdsDirtyDraft(event.target)) event.preventDefault();
+}
+
 function Root(props: SheetRootProps): JSX.Element {
 	/**
 	 * The panel focuses ITSELF when it opens, not the first thing inside it.
@@ -154,6 +163,7 @@ function Root(props: SheetRootProps): JSX.Element {
 						prebuild={props.prebuild}
 						onOpenChange={guard.onOpenChange}
 						handsOnSource={guard.isAside}
+						onEscapeKeyDown={keepDirtyFieldEscape}
 						// A deferred `Body` means an `initialFocusEl` target (a field inside
 						// it) may not exist yet when Ark runs this on open; the layer then
 						// focuses the panel, and `onBodyReady` moves focus on once it mounts.
@@ -286,7 +296,7 @@ function Header(props: { children: JSX.Element }): JSX.Element {
  *  arrived. */
 function Title(props: {
 	children: JSX.Element;
-	loading?: boolean;
+	loading?: boolean | undefined;
 }): JSX.Element {
 	return (
 		// No flight into a shimmer bar: the title flies once it has text.
@@ -359,7 +369,7 @@ const SheetSkeleton: (props: { children: JSX.Element }) => JSX.Element =
 export type SheetBodyProps = {
 	children: JSX.Element;
 	/** Holds the skeleton while what the body shows has not arrived. */
-	loading?: boolean;
+	loading?: boolean | undefined;
 };
 
 /**

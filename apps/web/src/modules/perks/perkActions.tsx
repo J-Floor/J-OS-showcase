@@ -73,7 +73,10 @@ function requestAction(form: PerkRequestForm): ActionDescriptor<PerkRow> {
  * quiet while something is shown over it.
  */
 export function createPerkSheetActions(
-	sheet: OpenProps & { perk?: PerkRow; loading?: boolean },
+	sheet: OpenProps & {
+		perk?: PerkRow | undefined;
+		loading?: boolean | undefined;
+	},
 	options: { form: PerkRequestForm; createForm: PerkCreateFormState }
 ) {
 	const deletePerk = useMutation(api.perks.deletePerk);

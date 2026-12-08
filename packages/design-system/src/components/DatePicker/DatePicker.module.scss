@@ -64,6 +64,11 @@
 	}
 }
 
+/* The clear button sits after the segments and keeps its own size. */
+.clearTrigger {
+	flex: 0 0 auto;
+}
+
 /* Calendar popover */
 .content {
 	position: relative;

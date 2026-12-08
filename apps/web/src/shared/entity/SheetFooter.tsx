@@ -12,7 +12,7 @@ import styles from "./SheetFooter.module.scss";
  */
 export function SheetFooter(props: {
 	lead?: JSX.Element;
-	error?: string | null;
+	error?: string | null | undefined;
 	children: JSX.Element;
 }): JSX.Element {
 	return (

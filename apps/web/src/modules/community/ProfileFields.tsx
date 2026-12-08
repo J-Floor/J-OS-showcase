@@ -1,9 +1,10 @@
 import {
-	Combobox,
+	type CommitResult,
 	EditableText,
-	type EditableTextProps,
+	MultiSelect,
 	NumberInput,
 	PropertyRow,
+	Select,
 } from "@j-os/design-system";
 import { For } from "solid-js";
 
@@ -32,18 +33,22 @@ import { personFields } from "./fields.ts";
  * owns (board `people.update` in the sheet, `updateOwnProfile` in MyProfile).
  * Extracted so the two editors cannot drift — they must offer the same fields. */
 
-/** A text row: the field's current value (absent until set) and the commit. */
-type TextFieldProps = Pick<EditableTextProps, "onCommit"> & {
-	value?: EditableTextProps["value"];
+/** A text row: the field's current value (absent until set), the record it
+ * shows (`resetKey`) and the commit. A clear commits `null`. */
+type TextFieldProps<Key = unknown> = {
+	value?: string | null | undefined;
+	resetKey?: Key | undefined;
+	onCommit: (value: string | null, key: Key | undefined) => CommitResult;
 };
 
-export function PhoneField(props: TextFieldProps) {
+export function PhoneField<Key = unknown>(props: TextFieldProps<Key>) {
 	return (
 		<PropertyRow field={personFields.phone}>
 			<EditableText
 				label={personFields.phone.label}
-				value={props.value ?? ""}
+				value={props.value}
 				maxLength={PHONE_MAX}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
@@ -53,7 +58,9 @@ export function PhoneField(props: TextFieldProps) {
 /** The venture-name row. The board sheet shows it as the roster's Venture
  * field (so it pairs with that column); the member profile passes its own
  * `label`, "Company" — same editor, different surface copy. */
-export function CompanyField(props: TextFieldProps & { label?: string }) {
+export function CompanyField<Key = unknown>(
+	props: TextFieldProps<Key> & { label?: string }
+) {
 	return (
 		<PropertyRow
 			{...(props.label === undefined
@@ -62,31 +69,34 @@ export function CompanyField(props: TextFieldProps & { label?: string }) {
 		>
 			<EditableText
 				label={props.label ?? personFields.ventureName.label}
-				value={props.value ?? ""}
+				value={props.value}
 				maxLength={VENTURE_NAME_MAX}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function DescriptionRow(props: TextFieldProps) {
+export function DescriptionRow<Key = unknown>(props: TextFieldProps<Key>) {
 	return (
 		<PropertyRow field={personFields.description}>
 			<EditableText
 				label={personFields.description.label}
 				multiline
 				maxLength={TEXT_MAX}
-				value={props.value ?? ""}
+				value={props.value}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function TeamSizeField(props: {
-	value?: number;
-	onCommit: (value: number | undefined) => void;
+export function TeamSizeField<Key = unknown>(props: {
+	value?: number | undefined;
+	resetKey?: Key | undefined;
+	onCommit: (value: number | null, key: Key | undefined) => CommitResult;
 }) {
 	return (
 		<PropertyRow field={personFields.teamSize}>
@@ -97,50 +107,50 @@ export function TeamSizeField(props: {
 				value={
 					typeof props.value === "number" ? String(props.value) : ""
 				}
-				onValueChange={(details) => {
-					props.onCommit(
-						Number.isFinite(details.valueAsNumber)
-							? details.valueAsNumber
-							: undefined
-					);
-				}}
+				{...(props.resetKey === undefined
+					? {}
+					: { resetKey: props.resetKey })}
+				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
+/** The verticals. The picks commit once, when the list closes; Escape reverts
+ *  them. */
 export function VerticalField(props: {
-	value?: Vertical[];
-	onCommit: (values: Vertical[]) => void;
+	value?: Vertical[] | undefined;
+	onCommit: (values: Vertical[]) => CommitResult;
 }) {
 	return (
 		<PropertyRow icon={ICONS.vertical} label="Verticals">
-			<Combobox.Root
+			<MultiSelect
 				label="Verticals"
 				labelHidden
 				placeholder="Pick one or more"
-				multiple
-				allowClearing
 				value={props.value ?? []}
-				onValueChange={(details) => {
-					props.onCommit(details.value as Vertical[]);
-				}}
+				values={verticalOptions.map((option) => option.value)}
+				onCommit={(values) => props.onCommit([...values])}
 			>
 				<For each={verticalOptions}>
 					{(option) => (
-						<Combobox.Option value={option.value}>
+						<Select.Option value={option.value}>
 							{option.label}
-						</Combobox.Option>
+						</Select.Option>
 					)}
 				</For>
-			</Combobox.Root>
+			</MultiSelect>
 		</PropertyRow>
 	);
 }
 
-export function ProductStageField(props: {
-	value?: ProductStage;
-	onCommit: (stage: ProductStage | undefined) => void;
+export function ProductStageField<Key = unknown>(props: {
+	value?: ProductStage | undefined;
+	resetKey?: Key | undefined;
+	onCommit: (
+		stage: ProductStage | null,
+		key: Key | undefined
+	) => CommitResult;
 }) {
 	return (
 		<PropertyRow field={personFields.productStage}>
@@ -148,18 +158,25 @@ export function ProductStageField(props: {
 				label={personFields.productStage.label}
 				labelHidden
 				placeholder="Pick one"
+				allowClearing
 				options={productStageOptions}
 				value={props.value}
-				clearable
-				onChange={props.onCommit}
+				{...(props.resetKey === undefined
+					? {}
+					: { resetKey: props.resetKey })}
+				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function FundingStageField(props: {
-	value?: FundingStage;
-	onCommit: (stage: FundingStage | undefined) => void;
+export function FundingStageField<Key = unknown>(props: {
+	value?: FundingStage | undefined;
+	resetKey?: Key | undefined;
+	onCommit: (
+		stage: FundingStage | null,
+		key: Key | undefined
+	) => CommitResult;
 }) {
 	return (
 		<PropertyRow field={personFields.fundingStage}>
@@ -167,47 +184,53 @@ export function FundingStageField(props: {
 				label={personFields.fundingStage.label}
 				labelHidden
 				placeholder="Pick one"
+				allowClearing
 				options={fundingStageOptions}
 				value={props.value}
-				clearable
-				onChange={props.onCommit}
+				{...(props.resetKey === undefined
+					? {}
+					: { resetKey: props.resetKey })}
+				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function WhyJoinField(props: TextFieldProps) {
+export function WhyJoinField<Key = unknown>(props: TextFieldProps<Key>) {
 	return (
 		<PropertyRow field={personFields.whyJoin}>
 			<EditableText
 				label={personFields.whyJoin.label}
 				multiline
-				value={props.value ?? ""}
+				value={props.value}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function PastBuiltField(props: TextFieldProps) {
+export function PastBuiltField<Key = unknown>(props: TextFieldProps<Key>) {
 	return (
 		<PropertyRow field={personFields.pastBuilt}>
 			<EditableText
 				label={personFields.pastBuilt.label}
 				multiline
-				value={props.value ?? ""}
+				value={props.value}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>
 	);
 }
 
-export function ReferralField(props: TextFieldProps) {
+export function ReferralField<Key = unknown>(props: TextFieldProps<Key>) {
 	return (
 		<PropertyRow field={personFields.referral}>
 			<EditableText
 				label={personFields.referral.label}
-				value={props.value ?? ""}
+				value={props.value}
+				resetKey={props.resetKey}
 				onCommit={props.onCommit}
 			/>
 		</PropertyRow>

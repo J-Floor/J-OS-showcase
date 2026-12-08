@@ -40,16 +40,16 @@ export type ChartProps = {
 	 */
 	label: string;
 	/** Format a value for the tooltip and the accessible table. */
-	format?: (value: number) => string;
+	format?: ((value: number) => string) | undefined;
 	/**
 	 * Hide the legend. Only legitimate for a single series, where the chart's
 	 * own heading already names it — which is why the legend is suppressed
 	 * automatically in that case and this prop is rarely needed.
 	 */
-	hideLegend?: boolean;
+	hideLegend?: boolean | undefined;
 	/** Parts: a `Chart.Empty` replaces the default empty message. */
 	children?: JSX.Element;
-	class?: string;
+	class?: string | undefined;
 };
 
 /** `Chart.Empty`: shown in place of the plot when `data` is empty, instead

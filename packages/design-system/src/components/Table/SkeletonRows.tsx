@@ -15,7 +15,7 @@ const DEFAULT_COLUMNS = 4;
 export function SkeletonRows(props: {
 	columns: number;
 	hasActions: boolean;
-	rows?: number;
+	rows?: number | undefined;
 }): JSX.Element {
 	return (
 		<Index each={Array.from({ length: props.rows ?? DEFAULT_ROWS })}>
@@ -56,8 +56,8 @@ export function SkeletonRows(props: {
 /** Standalone table-shaped skeleton for places with no `Table` yet: a page
  *  whose chunk is loading, or a panel waiting to learn which tab to mount. */
 export function TableSkeleton(props: {
-	rows?: number;
-	columns?: number;
+	rows?: number | undefined;
+	columns?: number | undefined;
 }): JSX.Element {
 	return (
 		<div class={styles.skeletonTable} role="status" aria-label="Loading">

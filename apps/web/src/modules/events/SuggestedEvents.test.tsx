@@ -77,7 +77,7 @@ function renderAs(
 	history?: ReturnType<typeof createMemoryHistory>
 ) {
 	return render(() => (
-		<MemoryRouter history={history}>
+		<MemoryRouter {...(history !== undefined && { history })}>
 			<Route
 				path="*"
 				component={() => (

@@ -37,10 +37,10 @@ export type CommandPaletteItem = {
 	group: string;
 	/** Extra terms that should find this item but are not a better name for it —
 	 *  an email address, a synonym. Ranked below the label, always. */
-	keywords?: string[];
-	icon?: IconProps["children"];
+	keywords?: string[] | undefined;
+	icon?: IconProps["children"] | undefined;
 	/** Secondary line: a role, a project, a path. */
-	detail?: string;
+	detail?: string | undefined;
 	/**
 	 * Keep this out of the blank palette; offer it only once there is a query.
 	 *
@@ -51,7 +51,7 @@ export type CommandPaletteItem = {
 	 * destinations and what you reached for last; everything else is found by
 	 * typing.
 	 */
-	searchOnly?: boolean;
+	searchOnly?: boolean | undefined;
 	onSelect: () => void;
 	/**
 	 * Called once this row has stayed highlighted for a beat: the user's
@@ -59,7 +59,7 @@ export type CommandPaletteItem = {
 	 * the row. Not called while the search is blank, so opening the palette
 	 * does not prefetch for its auto-highlighted first row.
 	 */
-	onHighlight?: () => void;
+	onHighlight?: (() => void) | undefined;
 };
 
 export type CommandPaletteProps = Pick<OverlayOpenProps, "open"> & {
@@ -70,27 +70,27 @@ export type CommandPaletteProps = Pick<OverlayOpenProps, "open"> & {
 	 */
 	onOpenChange: OverlayOpenProps["onOpenChange"];
 	items: CommandPaletteItem[];
-	placeholder?: string;
+	placeholder?: string | undefined;
 	/** Parts: a `CommandPalette.Empty` replaces the default "No matches.". */
 	children?: JSX.Element;
 	/** `localStorage` key for the recent list. Omit to not keep recents. */
-	recentsKey?: string;
+	recentsKey?: string | undefined;
 	/** @default 5 */
-	maxRecents?: number;
+	maxRecents?: number | undefined;
 	/**
 	 * Most rows to show under any one heading. The rest are counted in the
 	 * heading rather than rendered: nobody scrolls to the sixtieth name, they
 	 * type another letter, and rendering all sixty costs the same whether or not
 	 * anyone looks. @default 8
 	 */
-	maxPerGroup?: number;
+	maxPerGroup?: number | undefined;
 	/**
 	 * Bound here rather than by the caller, and rendered in the footer from the
 	 * same object — a hint that says one key while another opens the palette is
 	 * worse than no hint. @default mod+K
 	 */
-	shortcut?: Hotkey;
-	class?: string;
+	shortcut?: Hotkey | undefined;
+	class?: string | undefined;
 } & MorphOverlayProps;
 
 const DEFAULT_SHORTCUT: Hotkey = "Mod+K";

@@ -29,6 +29,7 @@ import {
 import { unwrap } from "./lib/result.ts";
 import { ROLE_TIERS } from "./lib/roles.ts";
 import { checkBatch } from "./lib/validate.ts";
+import { clearable } from "./lib/validate.ts";
 import {
 	notifyGuestAccessChanged,
 	notifyGuestExpired,
@@ -187,7 +188,7 @@ export async function applyEvent(
 	await context.db.insert("personEvents", {
 		personId,
 		at: Date.now(),
-		actorId,
+		...(actorId !== undefined && { actorId }),
 		kind: "transition",
 		event: event.type,
 		from,
@@ -279,14 +280,14 @@ export async function logFieldEdit(
 		field: string;
 		before: unknown;
 		after: unknown;
-		actorId?: Id<"people">;
+		actorId?: Id<"people"> | undefined;
 	}
 ): Promise<void> {
 	if (before === after) return;
 	await context.db.insert("personEvents", {
 		personId,
 		at: Date.now(),
-		actorId,
+		...(actorId !== undefined && { actorId }),
 		kind: "field_edit",
 		field,
 		before,
@@ -393,7 +394,7 @@ export const SWEEP_BATCH = 100;
  * overrunning one transaction.
  */
 export const sweepExpiredWindows = internalMutation({
-	args: { cursor: v.optional(v.union(v.string(), v.null())) },
+	args: { cursor: clearable(v.string()) },
 	handler: async (context, { cursor }): Promise<{ expired: number }> => {
 		const page = await context.db
 			.query("people")

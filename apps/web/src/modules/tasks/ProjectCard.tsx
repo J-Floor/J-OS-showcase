@@ -12,11 +12,11 @@ import styles from "./ProjectCard.module.scss";
 export function ProjectCard(props: {
 	id: Id<"projects">;
 	name: string;
-	leaderName?: string;
+	leaderName?: string | undefined;
 	taskCount: number | undefined;
 	onClick: () => void;
 	/** The pointer rested on the card: a sign its sheet is about to open. */
-	onHoverIntent?: () => void;
+	onHoverIntent?: (() => void) | undefined;
 	/** Draws the card's own box. A box around the card belongs here, not on
 	 *  a wrapper: the card is what morphs into the sheet, and a wrapper's box
 	 *  would stay behind. */

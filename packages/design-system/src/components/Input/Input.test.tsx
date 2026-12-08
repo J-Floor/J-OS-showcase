@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { vi } from "vitest";
+import { err } from "neverthrow";
+import { createSignal } from "solid-js";
+import { describe, vi } from "vitest";
+
+import { DIRTY_DRAFT_ATTRIBUTE } from "../../utils/commitDraft.ts";
 
 import { Input } from "./Input.tsx";
 
@@ -104,4 +108,118 @@ test("a click on a button in the trailing slot leaves the input alone", () => {
 	fireEvent.click(screen.getByRole("button", { name: "x" }));
 	expect(screen.getByRole("textbox")).not.toHaveFocus();
 	expect(onClick).not.toHaveBeenCalled();
+});
+
+function field(): HTMLInputElement {
+	return screen.getByRole<HTMLInputElement>("textbox");
+}
+function type(text: string): void {
+	fireEvent.input(field(), { target: { value: text } });
+}
+function settle(): Promise<unknown> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+describe("commit contract", () => {
+	test("Enter commits the trimmed text once, and the blur after it does not repeat", () => {
+		const onCommit = vi.fn();
+		render(() => <Input label="T" value="a" onCommit={onCommit} />);
+		field().focus();
+		type("  b  ");
+		fireEvent.keyDown(field(), { key: "Enter" });
+		fireEvent.blur(field());
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
+	});
+
+	test("Enter during IME composition does not commit", () => {
+		const onCommit = vi.fn();
+		render(() => <Input label="T" value="a" onCommit={onCommit} />);
+		field().focus();
+		type("b");
+		fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+		expect(onCommit).not.toHaveBeenCalled();
+		fireEvent.keyDown(field(), { key: "Enter" });
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
+	});
+
+	test("Escape reverts and commits nothing", () => {
+		const onCommit = vi.fn();
+		render(() => <Input label="T" value="a" onCommit={onCommit} />);
+		field().focus();
+		type("b");
+		fireEvent.keyDown(field(), { key: "Escape" });
+		fireEvent.blur(field());
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(field().value).toBe("a");
+	});
+
+	test("a cleared optional field commits null", () => {
+		const onCommit = vi.fn();
+		render(() => <Input label="T" value="a" onCommit={onCommit} />);
+		type("   ");
+		fireEvent.blur(field());
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
+	});
+
+	test("a null value shows an empty field", () => {
+		render(() => <Input label="T" value={null} onCommit={vi.fn()} />);
+		expect(field().value).toBe("");
+	});
+
+	test("a cleared required field reverts and says Required", () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<Input label="T" value="a" required onCommit={onCommit} />
+		));
+		type("");
+		fireEvent.blur(field());
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(field().value).toBe("a");
+		expect(screen.getByText("Required.")).toBeInTheDocument();
+	});
+
+	test("the committed text shows until the server answers", () => {
+		render(() => <Input label="T" value="a" onCommit={vi.fn()} />);
+		type("b");
+		fireEvent.blur(field());
+		expect(field().value).toBe("b");
+	});
+
+	test("a refused save reverts", async () => {
+		render(() => (
+			<Input
+				label="T"
+				value="a"
+				onCommit={() => Promise.resolve(err({ message: "No." }))}
+			/>
+		));
+		type("b");
+		fireEvent.blur(field());
+		await settle();
+		expect(field().value).toBe("a");
+	});
+
+	test("a dirty draft marks the input until it commits", () => {
+		render(() => <Input label="T" value="a" onCommit={vi.fn()} />);
+		type("b");
+		expect(field()).toHaveAttribute(DIRTY_DRAFT_ATTRIBUTE);
+		fireEvent.blur(field());
+		expect(field()).not.toHaveAttribute(DIRTY_DRAFT_ATTRIBUTE);
+	});
+
+	test("without onCommit the value prop is shown as given", () => {
+		render(() => <Input label="T" value="  a " />);
+		expect(field().value).toBe("  a ");
+	});
+
+	test("a resetKey change commits the dirty draft under the key it began on", () => {
+		const onCommit = vi.fn();
+		const [id, setId] = createSignal("r1");
+		render(() => (
+			<Input label="T" value="a" resetKey={id()} onCommit={onCommit} />
+		));
+		type("b");
+		setId("r2");
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", "r1");
+	});
 });

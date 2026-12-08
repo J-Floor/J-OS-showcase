@@ -19,8 +19,8 @@ export type OutgoingEmail = {
 	to: string;
 	subject: string;
 	html: string;
-	text?: string;
-	attachments?: { filename: string; content: string }[];
+	text?: string | undefined;
+	attachments?: { filename: string; content: string }[] | undefined;
 };
 
 export const providerLimitsValidator = v.object({

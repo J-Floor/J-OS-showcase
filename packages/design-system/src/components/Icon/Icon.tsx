@@ -6,8 +6,8 @@ export type IconProps = {
 	/** Material Symbols ligature name, e.g. "check", "warning". */
 	children: string;
 	/** Render the filled variant. */
-	fill?: boolean;
-	class?: string;
+	fill?: boolean | undefined;
+	class?: string | undefined;
 };
 
 /**

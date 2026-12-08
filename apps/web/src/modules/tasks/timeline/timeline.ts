@@ -40,7 +40,7 @@ export const DEFAULT_PAD: Record<ViewMode, number> = {
 export type TimelineBar = Pick<Project, "name"> & {
 	id: Project["_id"];
 	/** The project's leader, for the label card. */
-	leaderName?: string;
+	leaderName?: string | undefined;
 	/** Days from the timeline's left edge to the bar's start. */
 	offset: number;
 	/** Bar length in days, inclusive of both endpoints. */

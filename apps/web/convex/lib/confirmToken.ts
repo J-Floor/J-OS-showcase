@@ -79,9 +79,9 @@ export async function issueToken(
 		tokenHash: await hashConfirmToken(args.token),
 		purpose: args.purpose,
 		personId: args.personId,
-		eventId: args.eventId,
+		...(args.eventId !== undefined && { eventId: args.eventId }),
 		expiresAt: Date.now() + args.ttlMs,
-		payload: args.payload,
+		...(args.payload !== undefined && { payload: args.payload }),
 	});
 }
 

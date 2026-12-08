@@ -129,9 +129,12 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 			<TriggerBehaviours disabled={isDisabled} />
 			<ArkTooltip.Trigger
 				class={clsx(styles.trigger, props.class)}
-				onClick={props.onClick}
-				tabIndex={props.triggerTabIndex}
-				asChild={props.asChild}
+				/* A key is set only when its prop is given at mount: zag's mergeProps reads keys once, so callers pass these as constants. */
+				{...(props.onClick && { onClick: props.onClick })}
+				{...(props.triggerTabIndex !== undefined && {
+					tabIndex: props.triggerTabIndex,
+				})}
+				{...(props.asChild && { asChild: props.asChild })}
 			>
 				{props.children}
 			</ArkTooltip.Trigger>

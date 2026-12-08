@@ -27,7 +27,7 @@ import { internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { mayPublicSubmit, rateLimiter } from "./lib/rateLimit.ts";
 import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { EMAIL_MAX, NAME_MAX } from "./lib/validate.ts";
+import { EMAIL_MAX, NAME_MAX, requiredText } from "./lib/validate.ts";
 import type { Wifi } from "./lib/wifi.ts";
 
 /**
@@ -39,15 +39,26 @@ function validateVisitorInput(input: {
 	firstName: string;
 	lastName: string;
 	email: string;
-}): Result<void, InputError | PeopleError> {
+}): Result<{ firstName: string; lastName: string }, InputError | PeopleError> {
 	const email = input.email.trim();
 	if (!validEmail(email) || email.length > EMAIL_MAX)
 		return err({ type: "InvalidEmail" });
-	if (input.firstName.trim() === "" || input.firstName.length > NAME_MAX)
-		return err({ type: "FirstNameRequired" });
-	return input.lastName.trim() === "" || input.lastName.length > NAME_MAX
-		? err({ type: "LastNameRequired" })
-		: ok();
+	return checkedName(input.firstName, { type: "FirstNameRequired" }).andThen(
+		(firstName) =>
+			checkedName(input.lastName, { type: "LastNameRequired" }).map(
+				(lastName) => ({ firstName, lastName })
+			)
+	);
+}
+
+/** A name as stored: trimmed, and refused when blank or over the cap. */
+function checkedName(
+	raw: string,
+	refusal: InputError
+): Result<string, InputError> {
+	return requiredText(raw, refusal).andThen((text) =>
+		text.length > NAME_MAX ? err(refusal) : ok(text)
+	);
 }
 
 /**
@@ -78,7 +89,7 @@ export const registerVisitor = publicEndpoint.action({
 		// real visitors out. Exhausted looks exactly like delivered (parity).
 		if (!(await mayPublicSubmit(context, "visitor")))
 			return { status: "pending" };
-		unwrap(validateVisitorInput(args));
+		const names = unwrap(validateVisitorInput(args));
 
 		const event = await context.runQuery(api.events.getEventPublic, {
 			eventId: args.eventId,
@@ -105,8 +116,8 @@ export const registerVisitor = publicEndpoint.action({
 		const result = await context.runMutation(
 			internal.visitors.insertOrResendVisitor,
 			{
-				firstName: args.firstName,
-				lastName: args.lastName,
+				firstName: names.firstName,
+				lastName: names.lastName,
 				email: args.email,
 				eventId: args.eventId,
 				token,
@@ -203,7 +214,6 @@ export const insertOrResendVisitor = internalMutation({
 			door: { override: "none" },
 			board: {},
 			submittedAt: Date.now(),
-			verifiedAt: undefined,
 		});
 		await issueToken(context, {
 			token: args.token,

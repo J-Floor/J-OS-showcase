@@ -31,7 +31,7 @@ function recordSnapshots() {
 	const seen: {
 		old?: Record<string, string>;
 		new?: Record<string, string>;
-		kinds?: string;
+		kinds?: string | undefined;
 		vars?: [string, string];
 	} = {};
 	const root = document.documentElement;

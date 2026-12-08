@@ -11,7 +11,7 @@ type PartClasses<Part extends string> = {
 /** Mixin: adds an optional `classOverride` map for the given parts to a props type. */
 export type WithPartClasses<Part extends string> = {
 	// tsgolint-disable-next-line no-generated-empty-object-type -- generic: `{}` only while `Part` is unresolved; every use names its parts
-	classOverride?: PartClasses<Part>;
+	classOverride?: PartClasses<Part> | undefined;
 };
 
 /**

@@ -102,15 +102,17 @@ export const record = internalMutation({
 				at,
 				operation: row.operation,
 				trigger: row.trigger,
-				detail: row.detail,
+				...(row.detail !== undefined && { detail: row.detail }),
 				personId: row.personId,
 				email: row.email,
 				name: row.name,
 				lockNames: row.lockNames,
 				outcome: row.outcome,
-				actorId: row.actorId,
-				slot: row.slot,
-				durationMs: row.durationMs,
+				...(row.actorId !== undefined && { actorId: row.actorId }),
+				...(row.slot !== undefined && { slot: row.slot }),
+				...(row.durationMs !== undefined && {
+					durationMs: row.durationMs,
+				}),
 			});
 		}
 		return null;
@@ -162,7 +164,9 @@ export const recordAttempt = internalMutation({
 			durationMs: args.durationMs,
 			actuation: args.actuation,
 			requestedAt: args.requestedAt,
-			actuatedAt: args.actuatedAt,
+			...(args.actuatedAt !== undefined && {
+				actuatedAt: args.actuatedAt,
+			}),
 		});
 		if (args.actuation === "accepted") {
 			const chain: AttemptChain = {
@@ -211,7 +215,7 @@ async function advanceAttempt(
 		{
 			actuation: row.actuation,
 			requestedAt: row.requestedAt,
-			actuatedAt: row.actuatedAt,
+			...(row.actuatedAt !== undefined && { actuatedAt: row.actuatedAt }),
 		},
 		chain.action,
 		chain.positionBefore
@@ -294,7 +298,7 @@ export const attempt = gatedInHandler.query({
 			actuation: row.actuation,
 			durationMs: row.durationMs,
 			requestedAt: row.requestedAt,
-			actuatedAt: row.actuatedAt,
+			...(row.actuatedAt !== undefined && { actuatedAt: row.actuatedAt }),
 		};
 	},
 });

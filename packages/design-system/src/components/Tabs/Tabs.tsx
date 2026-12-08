@@ -100,7 +100,7 @@ export type TabsUrlParameter<Key extends string = string> = {
 	/** Value used when the param is absent or not listed in `keys`. */
 	fallback: Key;
 	/** Allowed values. A param outside this set falls back. */
-	keys?: readonly Key[];
+	keys?: readonly Key[] | undefined;
 };
 
 /** The parts of THIS root, not of a Tabs nested inside one of its panels. */
@@ -164,8 +164,8 @@ function swipeBetweenTabs(
 }
 
 export type TabsRootProps<Key extends string = string> = ArkTabs.RootProps & {
-	value?: Key;
-	urlParam?: TabsUrlParameter<Key>;
+	value?: Key | undefined;
+	urlParam?: TabsUrlParameter<Key> | undefined;
 };
 
 /**
@@ -285,7 +285,7 @@ function Content(props: ArkTabs.ContentProps) {
 
 export type TabsActionsProps = {
 	/** The tab these actions belong to. Omitted, they show on every tab. */
-	value?: ArkTabs.ContentProps["value"];
+	value?: ArkTabs.ContentProps["value"] | undefined;
 	children: JSX.Element;
 };
 

@@ -7,15 +7,15 @@ import styles from "./Logo.module.scss";
 export type LogoProps = {
 	/** "monogram" = the standalone J mark (square); "logo" = the framed full
 	 * lockup (tall). Defaults to the full logo. */
-	variant?: "monogram" | "logo";
+	variant?: "monogram" | "logo" | undefined;
 	/** Accessible label. When set the mark is exposed as an image with this
 	 * name; when omitted (default) it is decorative (`aria-hidden`). */
-	title?: string;
+	title?: string | undefined;
 	/** Play a one-shot reveal on mount: a rectangle mask grows up from the
 	 * bottom, its top edge rising, revealing the (fixed, undistorted) mark
 	 * inside. No-op under `prefers-reduced-motion`. Defaults to static. */
-	animated?: boolean;
-	class?: string;
+	animated?: boolean | undefined;
+	class?: string | undefined;
 };
 
 /** The frame in viewBox units: its width (the drawn path's, so the frame

@@ -9,8 +9,8 @@ export function quoteIsVerbatim(
 /** An event suggestion can become an event once it has a name and both times. */
 export function canApproveEvent(fields: {
 	name: string;
-	startsAtLocal?: string;
-	endsAtLocal?: string;
+	startsAtLocal?: string | undefined;
+	endsAtLocal?: string | undefined;
 }): boolean {
 	return (
 		fields.name.trim() !== "" &&

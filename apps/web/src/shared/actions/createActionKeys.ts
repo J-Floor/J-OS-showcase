@@ -1,4 +1,8 @@
-import { isTypingTarget, useOverlayCovered } from "@j-os/design-system";
+import {
+	holdsDirtyDraft,
+	isTypingTarget,
+	useOverlayCovered,
+} from "@j-os/design-system";
 import { createHotkeys } from "@tanstack/solid-hotkeys";
 import { onCleanup, type JSX } from "solid-js";
 
@@ -38,15 +42,20 @@ function isHeldByPopup(target: EventTarget | null): boolean {
 /** The keys a popup or dialog held when they arrived; see `noteHeld`. */
 const heldOnArrival = new WeakSet<Event>();
 
+/** The keys that arrived in a field with a dirty draft; see `noteHeld`. */
+const dirtyOnArrival = new WeakSet<Event>();
+
 /** How many bindings are mounted: the window listener lives while any is. */
 let bindingCount = 0;
 
-/** Notes a key a popup or dialog holds as it arrives, before any of them
- *  reacts. A select's list handles Enter or Escape on itself and closes at
- *  once, so by the time the key bubbles up to the bindings the list reads
- *  closed and the key would also run the form's action. */
+/** Notes what a key's target holds as it arrives, before any of them reacts.
+ *  A select's list handles Enter or Escape on itself and closes at once, so
+ *  by the time the key bubbles up to the bindings the list reads closed and
+ *  the key would also run the form's action. A field with a dirty draft
+ *  reverts on Escape the same way, and clears its dirty mark. */
 function noteHeld(event: KeyboardEvent): void {
 	if (isHeldByPopup(event.target)) heldOnArrival.add(event);
+	if (holdsDirtyDraft(event.target)) dirtyOnArrival.add(event);
 }
 
 /**
@@ -74,14 +83,36 @@ function shareHeldTracking(): void {
  *  or a dialog or popup over the scope. A key that types nothing
  *  (`Mod+Enter`, `Escape`) fires from inside a field, so a form's Create or
  *  Save works while typing; it still yields to a dialog or popup, held when
- *  the key arrived (`heldOnArrival`) or now. */
+ *  the key arrived (`heldOnArrival`) or now. An Escape yields to a field
+ *  with a dirty draft too: the field reverts it, and the sheet stays open. */
 function isClaimed(
 	action: ActionDescriptor<never>,
 	event: KeyboardEvent
 ): boolean {
-	return typesNothing(action.hotkey)
-		? heldOnArrival.has(event) || isHeldByPopup(event.target)
-		: isTypingTarget(event.target);
+	if (!typesNothing(action.hotkey)) return isTypingTarget(event.target);
+	if (
+		action.hotkey === "Escape" &&
+		(dirtyOnArrival.has(event) || holdsDirtyDraft(event.target))
+	) {
+		return true;
+	}
+	return heldOnArrival.has(event) || isHeldByPopup(event.target);
+}
+
+/** A key that types nothing, fired from a typing target, blurs that target
+ *  before its action runs. A blur commits the field's draft, so the action
+ *  reads the committed value (and a sheet's Create reads the typed text). */
+function commitTypingTarget(
+	action: ActionDescriptor<never>,
+	event: KeyboardEvent
+): void {
+	if (
+		typesNothing(action.hotkey) &&
+		isTypingTarget(event.target) &&
+		event.target instanceof HTMLElement
+	) {
+		event.target.blur();
+	}
 }
 
 /** What `createActionKeys` binds. */
@@ -152,7 +183,10 @@ async function runOnChecked<Target>(
  *
  * A key that types nothing (`Mod+Enter`, `Escape`; see `typesNothing`) also
  * fires while typing in a field, so a form's footer action needs no binding
- * of its own. A run still in flight swallows a second press (`runAction`).
+ * of its own. Such a key blurs the field first, so the field commits its
+ * draft before the action runs. An Escape in a field with a dirty draft is
+ * the field's: it reverts the draft, and the action does not run. A run
+ * still in flight swallows a second press (`runAction`).
  *
  * Where it is called decides what can cover the keys (`useOverlayCovered`):
  * called inside a sheet's parts, an overlay shown above that sheet (a peek, a
@@ -182,6 +216,7 @@ export function createActionKeys<Target>(
 		// A press the row's run in flight swallows decides nothing: the
 		// ring stays put, or it would leave the row before its run lands.
 		if (isRunning(action, row)) return;
+		commitTypingTarget(action, event);
 		// Advance on RESOLVE, not on fire: a rejected mutation means the
 		// row did not move, and moving the ring would say it had.
 		void (async () => {
@@ -207,6 +242,7 @@ export function createActionKeys<Target>(
 			if (shown !== undefined) {
 				if (!action.can(shown)) return;
 				event.preventDefault();
+				commitTypingTarget(action, event);
 				// The action reports its own failure.
 				void runAction(action, shown);
 				return;
@@ -217,6 +253,7 @@ export function createActionKeys<Target>(
 				const targets = eligible(action, checked);
 				if (targets.length === 0) return;
 				event.preventDefault();
+				commitTypingTarget(action, event);
 				void (async () => {
 					if (await runOnChecked(action, targets)) onClearSelection();
 				})();

@@ -1,10 +1,11 @@
 import { useMutation } from "convex-solidjs";
+import type { Result } from "neverthrow";
 import { Show, createSignal, type JSX } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { PersonRow } from "../../../../convex/people.ts";
-import { call } from "../../../lib/call.ts";
+import { type ClientError, call } from "../../../lib/call.ts";
 import { createActionError } from "../../../shared/createActionError.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 
@@ -40,16 +41,18 @@ export function HostSelectCell(props: { row: PersonRow }): JSX.Element {
 		setEngaged(true);
 	}
 
-	async function commitHost(value: Id<"people"> | null): Promise<void> {
+	async function commitHost(
+		value: Id<"people"> | null
+	): Promise<Result<unknown, ClientError>> {
 		const result = await trackResult(
 			call(
 				setHost.mutateAsync({ id: props.row._id, hostedById: value }),
 				"Could not change the host."
 			)
 		);
-		if (result.isOk()) return;
 		// Back to the plain cell, which shows the host the server still has.
-		setEngaged(false);
+		if (result.isErr()) setEngaged(false);
+		return result;
 	}
 
 	return (
@@ -95,11 +98,9 @@ export function HostSelectCell(props: { row: PersonRow }): JSX.Element {
 						// or Enter/Space), so there is no case where the picker should
 						// appear already mounted but closed.
 						defaultOpen
-						value={props.row.hostedById ?? null}
+						value={props.row.hostedById}
 						legacyHost={props.row.hostedBy}
-						onCommit={(value: Id<"people"> | null) => {
-							void commitHost(value);
-						}}
+						onCommit={commitHost}
 					/>
 				</Show>
 				<InlineError message={error()} />

@@ -5,7 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite --host 0.0.0.0 --port 5174 --strictPort",
-		"build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.mjs",
+		"build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.mjs",
 		"preview": "vite preview --host 0.0.0.0 --port 5174 --strictPort",
 		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
 		"test": "vitest run",
@@ -24,6 +24,7 @@
 		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
 		"@solidjs/testing-library": "catalog:",

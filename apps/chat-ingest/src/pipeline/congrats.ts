@@ -78,6 +78,7 @@ export async function extractCongrats(
 		const quote =
 			snapFirst(message.text, stringField(extracted, "quote")) ??
 			firstCodePoints(message.text, QUOTE_FALLBACK_LENGTH);
+		const ask = snapFirst(message.text, stringField(extracted, "ask"));
 		suggestions.push({
 			kind: "congrats",
 			sourceKey: sourceKey("congrats", [message.id]),
@@ -86,7 +87,7 @@ export async function extractCongrats(
 			payload: {
 				founderName: message.senderName,
 				quote,
-				ask: snapFirst(message.text, stringField(extracted, "ask")),
+				...(ask !== undefined && { ask }),
 				milestoneType: milestone.type,
 			},
 		});

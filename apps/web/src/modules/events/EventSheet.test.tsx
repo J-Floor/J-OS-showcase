@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { MORPH_OF, Sheet, ShortcutPeekProvider } from "@j-os/design-system";
+import {
+	Accordion,
+	MORPH_OF,
+	Sheet,
+	ShortcutPeekProvider,
+} from "@j-os/design-system";
 import { MemoryRouter, Route, createMemoryHistory } from "@solidjs/router";
 import {
 	cleanup,
@@ -73,7 +78,9 @@ import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
 
 import { eventColumns } from "./eventColumns.tsx";
+import { EventDetailsItem } from "./EventDetails.tsx";
 import { EventSheet } from "./EventSheet.tsx";
+import { editBase } from "./EventTimeRange.tsx";
 
 // 2026-10-01 is CEST (Europe/Zurich, UTC+02:00): 18:00Z/20:00Z above are
 // 20:00/22:00 local. The `*Local` fields are fixed IXDTF literals (not
@@ -955,4 +962,170 @@ test("a picture save reports to the save status like the other fields", async ()
 	gate.resolve("event1");
 	expect(await screen.findByText("Changes saved")).toBeInTheDocument();
 	vi.unstubAllGlobals();
+});
+
+// --- details: name, description, and the time range ----------------------
+
+/** Pastes a whole date into a date field (its first editable segment). */
+function pasteWholeDate(field: HTMLElement, iso: string): void {
+	const segment = field.querySelector<HTMLElement>(
+		'[data-part="segment"][data-editable]'
+	);
+	if (!segment) throw new Error("no date segment");
+	segment.focus();
+	fireEvent.paste(segment, {
+		clipboardData: { getData: () => iso } as unknown as DataTransfer,
+	});
+}
+
+test("blanking the name and blurring sends nothing and shows Required.", async () => {
+	renderSheet("board", { event });
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	const field = await waitFor(() =>
+		screen.getByRole("textbox", { name: "Name" })
+	);
+	fireEvent.input(field, { target: { value: "" } });
+	fireEvent.blur(field);
+	expect(await screen.findByText("Required.")).toBeInTheDocument();
+	expect(mutateAsync).not.toHaveBeenCalled();
+});
+
+test("clearing the description and blurring sends description null", async () => {
+	renderSheet("board", {
+		event: {
+			...(event as Record<string, unknown>),
+			description: "Bring a friend",
+		},
+	});
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	const field = await waitFor(() =>
+		screen.getByRole("textbox", { name: "Description" })
+	);
+	fireEvent.input(field, { target: { value: "" } });
+	fireEvent.blur(field);
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith({
+			eventId: "event1",
+			description: null,
+		});
+	});
+});
+
+test("a start date after the end sends nothing on blur and says so", async () => {
+	renderSheet("board", { event });
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	await waitFor(() => screen.getByRole("textbox", { name: "Name" }));
+	pasteWholeDate(propertyRowValue("Starts"), "2026-10-05");
+	const outside = typingInput();
+	outside.focus();
+	expect(
+		await screen.findByText("Starts after the end.")
+	).toBeInTheDocument();
+	expect(mutateAsync).not.toHaveBeenCalled();
+});
+
+test("a full start date sends one update on blur, not one per segment", async () => {
+	renderSheet("board", { event });
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	await waitFor(() => screen.getByRole("textbox", { name: "Name" }));
+	pasteWholeDate(propertyRowValue("Starts"), "2026-09-30");
+	expect(mutateAsync).not.toHaveBeenCalled();
+	const outside = typingInput();
+	outside.focus();
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledTimes(1);
+	});
+	expect(mutateAsync).toHaveBeenCalledWith({
+		eventId: "event1",
+		startsAtLocal: "2026-09-30T20:00:00+02:00[Europe/Zurich]",
+	});
+});
+
+test("an end time before the start reverts, and says so on the time picker", async () => {
+	renderSheet("board", { event });
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	await waitFor(() => screen.getByRole("textbox", { name: "Name" }));
+	const endsValue = propertyRowValue("Ends");
+	const hour = endsValue.querySelector<HTMLElement>('[data-type="hour"]');
+	if (!hour) throw new Error("time segments not found");
+	// 22:00 down to 19:00: the start is 20:00, so the last step is refused.
+	adjustSegment(hour, "ArrowDown");
+	adjustSegment(hour, "ArrowDown");
+	adjustSegment(hour, "ArrowDown");
+	const outside = typingInput();
+	outside.focus();
+
+	const message = await screen.findByText("Ends before the start.");
+	const described = document.querySelector<HTMLElement>(
+		`[aria-describedby~="${message.id}"]`
+	);
+	if (!described) throw new Error("no field describes the message");
+	// The message belongs to the time picker, not the date beside it.
+	expect(described.contains(hour)).toBe(true);
+	expect(
+		described.contains(
+			endsValue.querySelector<HTMLElement>(
+				'[data-part="segment"][data-editable]'
+			)
+		)
+	).toBe(false);
+	// Blur commits the refused 19:00 and nothing is saved: the steps made no save.
+	expect(mutateAsync).not.toHaveBeenCalled();
+	// The refused value reverts: the end shows its saved hour again.
+	expect(hour).toHaveAttribute("data-value", "22");
+});
+
+const OTHER_EVENT = {
+	...(event as Record<string, unknown>),
+	_id: "event2",
+	name: "Second Night",
+	startsAt: Date.parse("2026-11-02T08:30:00Z"),
+	endsAt: Date.parse("2026-11-02T10:00:00Z"),
+	startsAtLocal: "2026-11-02T09:30:00+01:00[Europe/Zurich]",
+	endsAtLocal: "2026-11-02T11:00:00+01:00[Europe/Zurich]",
+} as never;
+
+/** The details section, editing, over a signal the test can move to another event. */
+function renderEditingDetails() {
+	const [current, setCurrent] = createSignal<Doc<"events">>(event);
+	render(() => (
+		<Accordion.Root multiple value={["details"]}>
+			<EventDetailsItem
+				event={current}
+				isEditing={() => true}
+				isOpen={() => true}
+				canManage={true}
+			/>
+		</Accordion.Root>
+	));
+	return setCurrent;
+}
+
+test("a write for the event the edit began on keeps that event's times", () => {
+	const shown = OTHER_EVENT as Doc<"events">;
+	const began = event as Doc<"events">;
+	expect(editBase(shown, began._id, began)).toBe(began);
+	expect(editBase(shown, shown._id, began)).toBe(shown);
+	expect(editBase(shown, undefined, began)).toBe(shown);
+});
+
+test("a refused end time is cleared when the sheet moves to another event", async () => {
+	const setCurrent = renderEditingDetails();
+	const hour =
+		propertyRowValue("Ends").querySelector<HTMLElement>(
+			'[data-type="hour"]'
+		);
+	if (!hour) throw new Error("time segments not found");
+	adjustSegment(hour, "ArrowDown");
+	adjustSegment(hour, "ArrowDown");
+	adjustSegment(hour, "ArrowDown");
+	const outside = typingInput();
+	outside.focus();
+	expect(
+		await screen.findByText("Ends before the start.")
+	).toBeInTheDocument();
+	setCurrent(OTHER_EVENT);
+	await waitFor(() => {
+		expect(screen.queryByText("Ends before the start.")).toBeNull();
+	});
 });

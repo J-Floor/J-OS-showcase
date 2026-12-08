@@ -1,16 +1,12 @@
 {
+	"extends": "@j-os/config-typescript/base.json",
 	"compilerOptions": {
-		"target": "ESNext",
-		"module": "ESNext",
-		"moduleResolution": "bundler",
 		"lib": ["ESNext"],
 		"types": ["vitest/globals", "node"],
-		"strict": true,
 		"noUncheckedIndexedAccess": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
-		"verbatimModuleSyntax": true,
-		"skipLibCheck": true
+		"verbatimModuleSyntax": true
 	},
 	"include": ["src", "*.config.*"]
 }

@@ -43,8 +43,8 @@ export type BatchActionsProps = {
 	/** The bar's actions. They read the selection with `Table.useSelection`. */
 	children?: JSX.Element;
 	/** Clear the selection after a batch action's button is clicked. @default false */
-	unselectOnActionCompleted?: boolean;
-	class?: string;
+	unselectOnActionCompleted?: boolean | undefined;
+	class?: string | undefined;
 };
 
 /**

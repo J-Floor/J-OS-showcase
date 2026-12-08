@@ -21,7 +21,7 @@ export function withRowDecisions<
 	return {
 		...row,
 		...rowDecisions(row),
-		hostName: names.hostName,
+		...(names.hostName !== undefined && { hostName: names.hostName }),
 		noteAuthorNames: names.noteAuthorNames ?? {},
 	};
 }

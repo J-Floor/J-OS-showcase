@@ -22,19 +22,21 @@ export const solidTestInline = [
 const isCodeHealthRun = process.env.CODE_HEALTH === "1";
 
 /**
- * Test reporters for the sharded PR run that feeds the Code health job. Use
- * it as `test.reporters`. It is unset outside that run (`CODE_HEALTH=1`), so
- * Vitest keeps its own default reporters.
+ * Test reporters for the sharded run that feeds the Code health job. Spread it
+ * into `test`. Outside that run (`CODE_HEALTH=1`) it is empty, so Vitest keeps
+ * its own default reporters.
  */
-export const codeHealthReporters = isCodeHealthRun
-	? [
-			"default",
-			...(process.env.GITHUB_ACTIONS === "true"
-				? ["github-actions"]
-				: []),
-			"blob",
-		]
-	: undefined;
+export const codeHealthReporting = isCodeHealthRun
+	? {
+			reporters: [
+				"default",
+				...(process.env.GITHUB_ACTIONS === "true"
+					? ["github-actions"]
+					: []),
+				"blob",
+			],
+		}
+	: {};
 
 /**
  * The `test.coverage` block for a package. A Code health shard turns coverage

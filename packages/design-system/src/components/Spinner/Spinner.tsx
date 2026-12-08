@@ -4,8 +4,8 @@ import styles from "./Spinner.module.scss";
 
 export type SpinnerProps = {
 	/** Overrides the spinner box size (defaults to a `--jf-spacing-*` step). */
-	size?: string;
-	class?: string;
+	size?: string | undefined;
+	class?: string | undefined;
 };
 
 export function Spinner(props: SpinnerProps): JSX.Element {

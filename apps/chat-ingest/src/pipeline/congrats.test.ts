@@ -118,8 +118,8 @@ describe("extractCongrats", () => {
 				deps({ funding: 0.9, none: 0.1 }, null)
 			)
 		);
-		expect(withAsk?.payload).toMatchObject({ ask: undefined });
+		expect(withAsk?.payload).not.toHaveProperty("ask");
 		expect(nullReply?.payload).toMatchObject({ quote: TEXT });
-		expect(nullReply?.payload).toMatchObject({ ask: undefined });
+		expect(nullReply?.payload).not.toHaveProperty("ask");
 	});
 });

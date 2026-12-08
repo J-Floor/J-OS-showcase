@@ -1,23 +1,11 @@
-import {
-	Sheet,
-	Input,
-	PropertyRow,
-	Select,
-	createSaveTracker,
-	type SaveTracker,
-} from "@j-os/design-system";
-import { For, Show, type JSX } from "solid-js";
+import { PropertyRow, Sheet, createSaveTracker } from "@j-os/design-system";
+import { type JSX, Show } from "solid-js";
 
-import { NAME_MAX, TEXT_MAX } from "../../../../convex/lib/validate.ts";
-import { celebrate } from "../../../lib/celebrate.ts";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { RowActionButton } from "../../../shared/actions/RowActions.tsx";
 import { createSheetActions } from "../../../shared/actions/sheetActions.tsx";
-import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
-import {
-	createSyncedField,
-	shallowArrayEquals,
-} from "../../../shared/createSyncedField.ts";
+import { createLocalForm } from "../../../shared/createLocalForm.ts";
 import { useBoardLevel } from "../../../shared/data/boardLevel.tsx";
 import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import {
@@ -30,16 +18,20 @@ import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
-import type { Person, Project, Task } from "../data/tasksData.tsx";
-import { useProjects, useTaskActions } from "../data/tasksData.tsx";
+import type { Task } from "../data/tasksData.tsx";
+import {
+	useProjects,
+	useTaskActions,
+	useTaskUpdate,
+} from "../data/tasksData.tsx";
 import { taskEntity } from "../entity.ts";
 import { taskFields } from "../fields.ts";
-import { TASK_STATUSES } from "../kanban/onDrop.ts";
 
-import { AssigneeSelect } from "./fields/AssigneeSelect.tsx";
-import { DateField } from "./fields/DateField.tsx";
-import { ProjectSelect } from "./fields/ProjectSelect.tsx";
-import styles from "./TaskSheet.module.scss";
+import {
+	TaskRows,
+	TaskSavedFields,
+	type TaskRowFields,
+} from "./TaskFieldRows.tsx";
 
 const DELETE_TASK_CONFIRM: ConfirmOptions = {
 	title: "Delete task?",
@@ -80,202 +72,74 @@ function TaskFieldsPlaceholder() {
 }
 
 type TaskSheetProps = SheetOpenProps & {
-	task?: Task;
+	task?: Task | undefined;
 	/** Status the form starts with in create mode (e.g. a column's "+" prefills it). */
-	initialStatus?: Task["status"];
+	initialStatus?: Task["status"] | undefined;
 	/** True when the sheet is open for a real row (`requestedId()` set) whose
 	 *  data hasn't loaded yet — distinct from create, where there is no id at
 	 *  all. Wins over `task` (which is undefined in both states). */
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 };
 
-/** The sheet's writes to its task, and the failure they report through.
- *  `onClose` closes the sheet after a create or a delete. */
-function createTaskSheetCommands(props: TaskSheetProps, onClose: () => void) {
-	return createEntityCommands({
-		id: () => props.task?._id,
-		actions: useTaskActions(),
-		onClose,
-	});
-}
-
-type TaskSheetCommands = ReturnType<typeof createTaskSheetCommands>;
-
-/**
- * Each field is a draft synced to its Convex value via createSyncedField: the
- * local draft drives the input (no echo race on fast typing), edits push to
- * Convex (debounced for free text, immediately for discrete controls), and
- * remote changes are adopted while the field is idle. `key` includes `open`
- * so the form re-seeds every time the sheet opens — in create mode `remote`
- * is the empty/initial value, so it resets; the `write`s no-op (patch guards
- * on `props.task`) and createTask reads the drafts directly.
- */
-function createTaskFields(
-	props: TaskSheetProps,
-	patch: TaskSheetCommands["patch"],
-	tracker: SaveTracker
-) {
-	function key() {
-		return `${String(props.open)}:${props.task?._id ?? "new"}`;
-	}
-	const sync = { key, open: () => props.open, tracker };
-
+/** The create form's values, each a local field: nothing is written until
+ *  Create. The form starts over each time the sheet opens. */
+function createTaskForm(props: TaskSheetProps) {
+	const local = createLocalForm(() => (props.open ? true : undefined));
+	const fields = {
+		title: local.field(() => ""),
+		status: local.field<Task["status"]>(
+			() => props.initialStatus ?? "backlog"
+		),
+		assignees: local.field<Id<"people">[]>(() => []),
+		projectId: local.field<Id<"projects"> | null>(() => null),
+		dueDate: local.field<number | null>(() => null),
+		description: local.field<string | null>(() => null),
+	};
 	return {
-		title: createSyncedField({
-			remote: () => props.task?.title ?? "",
-			...sync,
-			write: (value) => patch({ title: value }),
-		}),
-		status: createSyncedField<Task["status"]>({
-			remote: () =>
-				props.task?.status ?? props.initialStatus ?? "backlog",
-			...sync,
-			write: (value) => patch({ status: value }),
-			debounceMs: 0,
-		}),
-		assignees: createSyncedField({
-			remote: () => props.task?.assigneeIds ?? [],
-			...sync,
-			write: (value) => patch({ assigneeIds: value }),
-			debounceMs: 0,
-			equals: shallowArrayEquals,
-		}),
-		projectId: createSyncedField({
-			remote: () => props.task?.projectId,
-			...sync,
-			write: (value) => patch({ projectId: value ?? null }),
-			debounceMs: 0,
-		}),
-		dueDate: createSyncedField({
-			remote: () => props.task?.dueDate,
-			...sync,
-			write: (value) => patch({ dueDate: value ?? null }),
-			debounceMs: 0,
-		}),
-		description: createSyncedField({
-			remote: () => props.task?.description ?? "",
-			...sync,
-			write: (value) => patch({ description: value }),
-		}),
+		fields: {
+			title: fields.title.field,
+			status: fields.status.field,
+			assignees: fields.assignees.field,
+			projectId: fields.projectId.field,
+			dueDate: fields.dueDate.field,
+			description: fields.description.field,
+		} satisfies TaskRowFields,
+		/** A keystroke in a text field: the Create button follows it. */
+		onInput: (name: "title" | "description", text: string) => {
+			if (name === "title") fields.title.set(text);
+			else fields.description.set(text);
+		},
 	};
 }
 
-type TaskFields = ReturnType<typeof createTaskFields>;
+/** The sheet's create and delete, the create form, and the failure they
+ *  report through. */
+function createTaskSheet(props: TaskSheetProps, isEdit: () => boolean) {
+	const saves = createSaveTracker();
+	const commands = createEntityCommands({
+		id: () => props.task?._id,
+		actions: useTaskActions(),
+		onClose: () => {
+			draft.onOpenChange(false);
+		},
+	});
+	const form = createTaskForm(props);
+	const draft = createEntityDraft(props, isEdit, form.fields, "new task");
 
-/** The status picker. Completing a task bursts confetti from its row — set
- *  first, since the status write must never depend on the decorative
- *  confetti, which can fail. */
-function StatusRow(props: { status: TaskFields["status"] }) {
-	// Anchors the completion confetti to the Status row.
-	let statusRowElement: HTMLDivElement | undefined;
-	return (
-		<PropertyRow
-			field={taskFields.status}
-			ref={(element) => {
-				statusRowElement = element;
-			}}
-		>
-			<Select.Root
-				label={taskFields.status.label}
-				labelHidden
-				value={[props.status.value()]}
-				positioning={{ sameWidth: true }}
-				onValueChange={(details) => {
-					const next = details.value[0] as Task["status"];
-					const isCompleted =
-						next === "done" && props.status.value() !== "done";
-					// Set first — the status write must never depend on the
-					// decorative confetti, which can fail.
-					props.status.set(next);
-					if (isCompleted) {
-						// Decorative only: a failure is ignored.
-						celebrate(statusRowElement);
-					}
-				}}
-			>
-				<For each={TASK_STATUSES}>
-					{(status) => (
-						<Select.Option value={status.id}>
-							{status.label}
-						</Select.Option>
-					)}
-				</For>
-			</Select.Root>
-		</PropertyRow>
-	);
-}
-
-/** Assignees, project and due date. */
-function TaskDetailRows(props: {
-	fields: TaskFields;
-	people: Person[];
-	projects: Project[];
-}) {
-	return (
-		<>
-			<PropertyRow field={taskFields.assigneeIds}>
-				<AssigneeSelect
-					label={taskFields.assigneeIds.label}
-					people={props.people}
-					value={props.fields.assignees.value()}
-					onChange={(ids) => {
-						props.fields.assignees.set(ids);
-					}}
-				/>
-			</PropertyRow>
-
-			<PropertyRow field={taskFields.projectId}>
-				<ProjectSelect
-					label={taskFields.projectId.label}
-					projects={props.projects}
-					value={props.fields.projectId.value()}
-					onChange={(id) => {
-						props.fields.projectId.set(id);
-					}}
-				/>
-			</PropertyRow>
-
-			<PropertyRow field={taskFields.dueDate}>
-				<DateField
-					label={taskFields.dueDate.label}
-					value={props.fields.dueDate.value()}
-					onChange={(ms) => {
-						props.fields.dueDate.set(ms);
-					}}
-				/>
-			</PropertyRow>
-		</>
-	);
-}
-
-/** Creating a task from the drafts. */
-function createTaskCommands(fields: TaskFields, commands: TaskSheetCommands) {
 	async function createTask() {
+		const { fields } = form;
 		if (!fields.title.value().trim()) return;
 		await commands.create({
-			title: fields.title.value().trim(),
+			title: fields.title.value(),
 			status: fields.status.value(),
 			assigneeIds: fields.assignees.value(),
 			projectId: fields.projectId.value(),
 			dueDate: fields.dueDate.value(),
-			description: fields.description.value().trim() || undefined,
+			description: fields.description.value(),
 		});
 	}
 
-	return { createTask };
-}
-
-/** The sheet's fields, what they save, and the create form's draft
- *  guard. */
-function createTaskSheet(props: TaskSheetProps, isEdit: () => boolean) {
-	const saves = createSaveTracker();
-	const commands = createTaskSheetCommands(props, () => {
-		draft.onOpenChange(false);
-	});
-	const fields = createTaskFields(props, commands.patch, saves);
-	const draft = createEntityDraft(props, isEdit, fields, "new task");
-	const { createTask } = createTaskCommands(fields, commands);
 	const actions = createSheetActions<Task>({
 		scope: "task-sheet",
 		noun: "task",
@@ -286,7 +150,7 @@ function createTaskSheet(props: TaskSheetProps, isEdit: () => boolean) {
 		remove: commands.remove,
 		error: commands.failure.error,
 		create: {
-			can: () => fields.title.value().trim() !== "",
+			can: () => form.fields.title.value().trim() !== "",
 			disabledReason: () => "Add a title first",
 			run: createTask,
 		},
@@ -294,9 +158,10 @@ function createTaskSheet(props: TaskSheetProps, isEdit: () => boolean) {
 	return {
 		actions,
 		failure: commands.failure,
-		fields,
+		form,
 		saves,
 		draft,
+		updateTask: useTaskUpdate(),
 	};
 }
 
@@ -304,10 +169,8 @@ export function TaskSheet(props: TaskSheetProps): JSX.Element {
 	function isEdit() {
 		return props.task !== undefined;
 	}
-	const { actions, failure, fields, saves, draft } = createTaskSheet(
-		props,
-		isEdit
-	);
+	const { actions, failure, form, saves, draft, updateTask } =
+		createTaskSheet(props, isEdit);
 	const boardLevel = useBoardLevel();
 	const projects = useProjects();
 
@@ -341,32 +204,39 @@ export function TaskSheet(props: TaskSheetProps): JSX.Element {
 				<TaskFieldsPlaceholder />
 			</Sheet.Skeleton>
 			<Sheet.Body loading={props.loading}>
-				<Input
-					label="Title"
-					maxLength={NAME_MAX}
-					required
-					ref={(element: HTMLInputElement) => {
-						titleElement = element;
-					}}
-					class={styles.titleInput}
-					placeholder="Task title"
-					value={fields.title.value()}
-					onInput={(event) => {
-						fields.title.set(event.currentTarget.value);
-					}}
-					onBlur={fields.title.flush}
-				/>
-				<StatusRow status={fields.status} />
-				<TaskDetailRows
-					fields={fields}
-					people={boardLevel.data() ?? []}
-					projects={projects.data() ?? []}
-				/>
-				<DescriptionField
-					description={fields.description}
-					maxLength={TEXT_MAX}
-				/>
-				<InlineError message={failure.error()} />
+				<Show
+					when={props.task?._id}
+					fallback={
+						<>
+							<TaskRows
+								fields={form.fields}
+								resetKey={undefined}
+								people={boardLevel.data() ?? []}
+								projects={projects.data() ?? []}
+								onInput={form.onInput}
+								setTitleElement={(element) => {
+									titleElement = element;
+								}}
+							/>
+							<InlineError message={failure.error()} />
+						</>
+					}
+				>
+					{(id) => (
+						<TaskSavedFields
+							id={id}
+							task={() => props.task}
+							update={(args) => updateTask.mutate(args)}
+							isOpen={() => props.open}
+							formError={failure.error}
+							people={boardLevel.data() ?? []}
+							projects={projects.data() ?? []}
+							setTitleElement={(element) => {
+								titleElement = element;
+							}}
+						/>
+					)}
+				</Show>
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

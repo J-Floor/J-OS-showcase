@@ -32,13 +32,13 @@ export type ProjectTimelineApi = { scrollToToday: () => void };
 
 type ProjectTimelineProps = {
 	/** Receives the timeline's imperative API once, when it is created. */
-	ref?: (api: ProjectTimelineApi) => void;
+	ref?: ((api: ProjectTimelineApi) => void) | undefined;
 	projects: Project[] | undefined;
 	tasks: Task[] | undefined;
 	mode: ViewMode;
 	onSelect: (id: Id<"projects">) => void;
 	/** The pointer rested on a project: its sheet is about to open. */
-	onHoverIntent?: () => void;
+	onHoverIntent?: (() => void) | undefined;
 	/** Drag across the "New" row to create a project with that date range,
 	 *  out of `from` (the dragged range). */
 	onCreateRange: (

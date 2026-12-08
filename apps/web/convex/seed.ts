@@ -564,7 +564,7 @@ function signUpRows({
 			kind: "transition",
 			event: "SET_SCORE",
 			to: "prospect.queued",
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		});
 	return rows;
 }
@@ -585,7 +585,7 @@ function approvalRows({
 			event: approved,
 			from: "prospect.queued",
 			to: `${tier === "former" ? "member" : tier}.onboarding`,
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		},
 		{ at: approvedAt + ONE_SECOND, kind: "email", meta: "approval" },
 	];
@@ -606,7 +606,7 @@ function signedRows(
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.boardTask),
 			kind: "board_task",
 			meta: "Add to WhatsApp group",
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		},
 	];
 }
@@ -623,7 +623,7 @@ function doorRows({
 			kind: "door",
 			after: entry.door.override,
 			meta: entry.door.reason,
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		},
 	];
 }
@@ -641,7 +641,7 @@ function formerRows({
 			event:
 				entry.person.formerReason === "left" ? "MARK_LEFT" : "KICK_OUT",
 			to: "former.active",
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		},
 	];
 }
@@ -680,7 +680,7 @@ async function seedHistory(
 			field: "phone",
 			before: undefined,
 			after: "+1 555 0100",
-			actorId,
+			...(actorId !== undefined && { actorId }),
 		},
 	];
 
@@ -702,10 +702,12 @@ function agreementVariantOf(entry: SeedEntry): SignedVariant {
 function accessWindowOf(
 	entry: SeedEntry,
 	now: number
-): { accessFrom: number | undefined; accessUntil: number | undefined } {
+): { accessFrom?: number; accessUntil?: number } {
+	const accessFrom = offsetByDays(now, entry.person?.accessFromDays);
+	const accessUntil = offsetByDays(now, entry.person?.accessUntilDays);
 	return {
-		accessFrom: offsetByDays(now, entry.person?.accessFromDays),
-		accessUntil: offsetByDays(now, entry.person?.accessUntilDays),
+		...(accessFrom !== undefined && { accessFrom }),
+		...(accessUntil !== undefined && { accessUntil }),
 	};
 }
 
@@ -717,8 +719,8 @@ function doorOf(
 	if (!entry.door) return { override: "none" as const };
 	return {
 		override: entry.door.override,
-		reason: entry.door.reason,
-		byId: actorId,
+		...(entry.door.reason !== undefined && { reason: entry.door.reason }),
+		...(actorId !== undefined && { byId: actorId }),
 		at: now - DAY_MS,
 	};
 }
@@ -728,7 +730,7 @@ function ventureOf(entry: SeedEntry) {
 		name: entry.ventureName,
 		productStage: entry.productStage,
 		fundingStage: entry.fundingStage,
-		links: entry.links,
+		...(entry.links !== undefined && { links: entry.links }),
 		// Synthesised exactly as the old applications insert did.
 		description: `${entry.ventureName} — building in ${entry.vertical.join(", ")}.`,
 		whyJoin: `Joining J Floor to grow ${entry.ventureName}.`,
@@ -743,6 +745,18 @@ type EntryPlacement = {
 	stageSince: number;
 };
 
+/** The former-member fields, present only for a person who has them. */
+function formerFieldsOf(entry: SeedEntry) {
+	return {
+		...(entry.person?.formerOf !== undefined && {
+			formerOf: entry.person.formerOf,
+		}),
+		...(entry.person?.formerReason !== undefined && {
+			formerReason: entry.person.formerReason,
+		}),
+	};
+}
+
 function personRowOf({
 	entry,
 	index,
@@ -751,24 +765,24 @@ function personRowOf({
 	stageSince,
 }: EntryPlacement) {
 	const [firstName, ...lastParts] = entry.name.split(" ");
+	const deniedAt = offsetByDays(now, entry.deniedAtDays);
 	return {
 		email: normalizeEmail(entry.email),
 		firstName,
 		lastName: lastParts.join(" "),
 		tier: entry.person?.tier ?? ("prospect" as const),
 		stage: entry.person?.stage ?? entry.stage ?? ("verified" as const),
-		formerOf: entry.person?.formerOf,
-		formerReason: entry.person?.formerReason,
+		...formerFieldsOf(entry),
 		stageSince,
 		provenance: "seed" as const,
 		door: doorOf(entry, now, actorId),
 		...accessWindowOf(entry, now),
-		deniedAt: offsetByDays(now, entry.deniedAtDays),
+		...(deniedAt !== undefined && { deniedAt }),
 		vertical: entry.vertical,
 		venture: ventureOf(entry),
 		// ONE shared score now, not one per board member: `toScores` and its
 		// `{ boardMemberId, value }[]` shape die with the applications table.
-		board: { score: entry.score },
+		board: { ...(entry.score !== undefined && { score: entry.score }) },
 		// Spread submission dates a few days apart (deterministic) so the
 		// Date column and the date sort have something to show.
 		submittedAt: now - index * SUBMISSION_SPACING_DAYS * DAY_MS,

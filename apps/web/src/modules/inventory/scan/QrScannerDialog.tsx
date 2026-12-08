@@ -17,7 +17,7 @@ const HINT = "Point the camera at the QR code";
 
 type QrScannerDialogProps = OpenProps & {
 	onDetect: (raw: string) => void;
-	error?: string;
+	error?: string | undefined;
 };
 
 type ScannerProps = Pick<QrScannerDialogProps, "open" | "onDetect" | "error">;

@@ -171,6 +171,52 @@ describe("registerVisitor", () => {
 		expect(ok).toBe(true);
 	});
 
+	it("stores the names trimmed", async () => {
+		process.env.RECAPTCHA_SECRET = "secret";
+		passFetch();
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await backend.action(api.visitors.registerVisitor, {
+			...VISITOR_INPUT,
+			firstName: "  Ada ",
+			lastName: " Lovelace  ",
+			eventId,
+		});
+		const doc = await backend.run((context) =>
+			context.db
+				.query("people")
+				.withIndex("by_email", (range) =>
+					range.eq("email", VISITOR_INPUT.email)
+				)
+				.unique()
+		);
+		expect(doc?.firstName).toBe("Ada");
+		expect(doc?.lastName).toBe("Lovelace");
+	});
+
+	it("refuses a blank first name and writes no person row", async () => {
+		process.env.RECAPTCHA_SECRET = "secret";
+		passFetch();
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await expect(
+			backend.action(api.visitors.registerVisitor, {
+				...VISITOR_INPUT,
+				firstName: "   ",
+				eventId,
+			})
+		).rejects.toThrow("FirstNameRequired");
+		const visitors = await backend.run((context) =>
+			context.db
+				.query("people")
+				.withIndex("by_email", (range) =>
+					range.eq("email", VISITOR_INPUT.email)
+				)
+				.collect()
+		);
+		expect(visitors).toEqual([]);
+	});
+
 	it("new email creates a visitor/unverified person with a visitor confirm token for the event, and sends the confirm email", async () => {
 		process.env.RECAPTCHA_SECRET = "secret";
 		passFetch();

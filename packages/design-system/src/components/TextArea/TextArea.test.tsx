@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { describe, vi } from "vitest";
 
 import { TextArea } from "./TextArea.tsx";
 
@@ -56,4 +57,49 @@ test("helper text stays off the textarea's attributes", () => {
 	));
 	expect(screen.getByText("Markdown works")).toBeInTheDocument();
 	expect(container.querySelector("textarea[helpertext]")).toBeNull();
+});
+
+function field(): HTMLTextAreaElement {
+	return screen.getByRole<HTMLTextAreaElement>("textbox");
+}
+function type(text: string): void {
+	fireEvent.input(field(), { target: { value: text } });
+}
+
+describe("commit contract", () => {
+	test("Enter inserts a newline and does not commit", () => {
+		const onCommit = vi.fn();
+		render(() => <TextArea label="Notes" value="a" onCommit={onCommit} />);
+		field().focus();
+		type("  b  ");
+		fireEvent.keyDown(field(), { key: "Enter" });
+		expect(onCommit).not.toHaveBeenCalled();
+		fireEvent.blur(field());
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
+	});
+
+	test("Escape reverts and commits nothing", () => {
+		const onCommit = vi.fn();
+		render(() => <TextArea label="Notes" value="a" onCommit={onCommit} />);
+		type("b");
+		fireEvent.keyDown(field(), { key: "Escape" });
+		fireEvent.blur(field());
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(field().value).toBe("a");
+	});
+
+	test("a cleared optional field commits null", () => {
+		const onCommit = vi.fn();
+		render(() => <TextArea label="Notes" value="a" onCommit={onCommit} />);
+		type("   ");
+		fireEvent.blur(field());
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
+	});
+
+	test("a null value shows an empty field", () => {
+		render(() => (
+			<TextArea label="Notes" value={null} onCommit={vi.fn()} />
+		));
+		expect(field().value).toBe("");
+	});
 });

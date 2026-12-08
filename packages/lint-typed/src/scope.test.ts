@@ -356,7 +356,6 @@ describe("the rules every linted file gets", () => {
 		for (const file of [
 			"apps/web/scripts/gen-icons.mjs",
 			"apps/landing-page/scripts/prerender.mjs",
-			"apps/landing-page-legacy/scripts/optimize-assets.mjs",
 			"packages/config-vite/index.js",
 		]) {
 			expect(rulesFor(file)).toContain("must-use-result");

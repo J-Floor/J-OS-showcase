@@ -26,6 +26,7 @@ import {
 	personStatus,
 	type PersonStatus,
 } from "./lib/derive.ts";
+import type { DocPatch } from "./lib/docPatch.ts";
 import { sendEmail } from "./lib/email.ts";
 import {
 	normalizeEmail,
@@ -39,6 +40,7 @@ import {
 	legacyDoorRows,
 	ownedBy,
 } from "./lib/erasure.ts";
+import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
 import { can, gatedInHandler, internalMutation } from "./lib/functions.ts";
 import { nameOf } from "./lib/names.ts";
@@ -65,6 +67,9 @@ import {
 	TEXT_MAX,
 	VENTURE_NAME_MAX,
 	checkLength,
+	clearable,
+	normalizeText,
+	requiredText,
 } from "./lib/validate.ts";
 import {
 	applyEvent,
@@ -221,7 +226,16 @@ export const addDirect = internalMutation({
 		lastName: v.string(),
 		tier: roleTier,
 	},
-	handler: async (context, { email, firstName, lastName, tier }) => {
+	handler: async (
+		context,
+		{ email, firstName: rawFirst, lastName: rawLast, tier }
+	) => {
+		const firstName = unwrap(
+			requiredText<InputError>(rawFirst, { type: "FirstNameRequired" })
+		);
+		const lastName = unwrap(
+			requiredText<InputError>(rawLast, { type: "LastNameRequired" })
+		);
 		const normalized = normalizeEmail(email);
 		if (!validEmail(normalized)) refuse({ type: "InvalidEmail" });
 		const existing = await personByEmail(context, normalized);
@@ -286,11 +300,55 @@ function isSameValue(before: unknown, after: unknown): boolean {
 		: before === after;
 }
 
+/** Free text as stored: trimmed, blank clears (null), and refused past its
+ *  cap. Not given stays undefined. */
+function storedText(
+	raw: string | null | undefined,
+	max: number
+): string | null | undefined {
+	const text = normalizeText(raw);
+	unwrap(checkLength(text ?? undefined, max));
+	return text;
+}
+
+/** A required name as stored: trimmed, and refused when blank. Not given
+ *  stays undefined. */
+function storedName(
+	raw: string | undefined,
+	refusal: InputError
+): string | undefined {
+	return raw === undefined ? undefined : unwrap(requiredText(raw, refusal));
+}
+
+/** The top-level fields a profile edit writes, as stored. A blank phone is
+ *  undefined, which removes it; a key not given stays out. */
+function topFieldEdits(fields: {
+	firstName?: string | undefined;
+	lastName?: string | undefined;
+	phone?: string | null | undefined;
+	vertical?: Doc<"people">["vertical"];
+}): DocPatch<Doc<"people">> {
+	const firstName = storedName(fields.firstName, {
+		type: "FirstNameRequired",
+	});
+	const lastName = storedName(fields.lastName, {
+		type: "LastNameRequired",
+	});
+	return {
+		...(firstName !== undefined && { firstName }),
+		...(lastName !== undefined && { lastName }),
+		...(fields.phone !== undefined && {
+			phone: fields.phone ?? undefined,
+		}),
+		...(fields.vertical !== undefined && { vertical: fields.vertical }),
+	};
+}
+
 /** Log every changed top-level field to the timeline, then write them. */
 async function applyFieldEdits(
 	context: MutationCtx,
 	person: Doc<"people">,
-	edits: Partial<Doc<"people">>,
+	edits: DocPatch<Doc<"people">>,
 	actorId: Id<"people"> | undefined
 ): Promise<void> {
 	for (const [field, after] of Object.entries(edits)) {
@@ -329,11 +387,15 @@ async function logVentureEdits(
 	};
 	const venturePatch: Record<string, unknown> = {};
 	for (const [key, after] of Object.entries(edits)) {
+		// undefined: not given, leave it. null: clear it.
 		if (after === undefined) continue;
+		const before = ventureBefore[key];
+		// Clearing a field that was never set changes nothing: no log, no write.
+		if (after === null && before === undefined) continue;
 		await logFieldEdit(context, {
 			personId: person._id,
 			field: `venture.${key}`,
-			before: ventureBefore[key],
+			before,
 			after,
 			actorId,
 		});
@@ -342,16 +404,20 @@ async function logVentureEdits(
 	return venturePatch;
 }
 
-/** Merge a venture patch into the person's venture, when there is one. */
+/** Merge a venture patch into the person's venture, when there is one. A null
+ *  value deletes its key, so the stored venture has no null fields. */
 async function patchVenture(
 	context: MutationCtx,
 	person: Doc<"people">,
 	venturePatch: Record<string, unknown>
 ): Promise<void> {
 	if (Object.keys(venturePatch).length === 0) return;
-	await context.db.patch(person._id, {
-		venture: { ...(person.venture ?? {}), ...venturePatch },
-	});
+	const merged: Record<string, unknown> = {
+		...(person.venture ?? {}),
+		...venturePatch,
+	};
+	const kept = Object.entries(merged).filter(([, value]) => value !== null);
+	await context.db.patch(person._id, { venture: Object.fromEntries(kept) });
 }
 
 /**
@@ -400,38 +466,38 @@ export const update = can("manage")
 			firstName: v.optional(v.string()),
 			lastName: v.optional(v.string()),
 			email: v.optional(v.string()),
-			phone: v.optional(v.string()),
+			phone: clearable(v.string()),
 			vertical: v.optional(v.array(vertical)),
 			// venture.*
-			ventureName: v.optional(v.string()),
-			description: v.optional(v.string()),
-			whyJoin: v.optional(v.string()),
-			pastBuilt: v.optional(v.string()),
-			referral: v.optional(v.string()),
-			teamSize: v.optional(v.number()),
-			productStage: v.optional(productStage),
-			fundingStage: v.optional(fundingStage),
+			ventureName: clearable(v.string()),
+			description: clearable(v.string()),
+			whyJoin: clearable(v.string()),
+			pastBuilt: clearable(v.string()),
+			referral: clearable(v.string()),
+			teamSize: clearable(v.number()),
+			productStage: clearable(productStage),
+			fundingStage: clearable(fundingStage),
 		},
 		handler: async (context, args): Promise<void> => {
-			unwrap(checkLength(args.phone, PHONE_MAX));
-			unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
-			unwrap(checkLength(args.description, TEXT_MAX));
-			unwrap(checkLength(args.whyJoin, TEXT_MAX));
-			unwrap(checkLength(args.pastBuilt, TEXT_MAX));
-			unwrap(checkLength(args.referral, REFERRAL_MAX));
+			const phone = storedText(args.phone, PHONE_MAX);
+			const ventureName = storedText(args.ventureName, VENTURE_NAME_MAX);
+			const description = storedText(args.description, TEXT_MAX);
+			const whyJoin = storedText(args.whyJoin, TEXT_MAX);
+			const pastBuilt = storedText(args.pastBuilt, TEXT_MAX);
+			const referral = storedText(args.referral, REFERRAL_MAX);
 			const {
 				id,
 				email,
-				ventureName,
-				description,
-				whyJoin,
-				pastBuilt,
-				referral,
 				teamSize,
 				productStage: nextProductStage,
 				fundingStage: nextFundingStage,
-				...top
 			} = args;
+			const top = topFieldEdits({
+				firstName: args.firstName,
+				lastName: args.lastName,
+				phone,
+				vertical: args.vertical,
+			});
 			const person = await context.db.get(id);
 			invariant(person, "Person not found");
 			const actorId = await currentActorId(context);
@@ -517,32 +583,30 @@ export const updateOwnProfile = can("view")
 	.the("App")
 	.mutation({
 		args: {
-			phone: v.optional(v.string()),
+			phone: clearable(v.string()),
 			vertical: v.optional(v.array(vertical)),
 			// venture.*
-			ventureName: v.optional(v.string()),
-			description: v.optional(v.string()),
-			teamSize: v.optional(v.number()),
-			productStage: v.optional(productStage),
-			fundingStage: v.optional(fundingStage),
+			ventureName: clearable(v.string()),
+			description: clearable(v.string()),
+			teamSize: clearable(v.number()),
+			productStage: clearable(productStage),
+			fundingStage: clearable(fundingStage),
 			links: v.optional(
 				v.array(v.object({ label: v.string(), url: v.string() }))
 			),
 		},
 		handler: async (context, args) => {
-			unwrap(checkLength(args.phone, PHONE_MAX));
-			unwrap(checkLength(args.ventureName, VENTURE_NAME_MAX));
-			unwrap(checkLength(args.description, TEXT_MAX));
+			const phone = storedText(args.phone, PHONE_MAX);
+			const ventureName = storedText(args.ventureName, VENTURE_NAME_MAX);
+			const description = storedText(args.description, TEXT_MAX);
 
 			const {
-				ventureName,
-				description,
 				teamSize,
 				productStage: nextProductStage,
 				fundingStage: nextFundingStage,
 				links,
-				...top
 			} = args;
+			const top = topFieldEdits({ phone, vertical: args.vertical });
 			const actorId = await currentActorId(context);
 
 			await applyFieldEdits(context, context.viewer, top, actorId);
@@ -592,7 +656,9 @@ export const addNote = can("manage")
 						noteLog: [
 							...(board.noteLog ?? []),
 							{
-								authorId: actorId ?? undefined,
+								...(actorId !== undefined && {
+									authorId: actorId,
+								}),
 								text: trimmed,
 								at: Date.now(),
 							},
@@ -638,7 +704,7 @@ export const setHost = can("manage")
 	.mutation({
 		args: {
 			id: v.id("people"),
-			hostedById: v.optional(v.union(v.id("people"), v.null())),
+			hostedById: clearable(v.id("people")),
 		},
 		handler: async (context, { id, hostedById }) => {
 			const now = Date.now();
@@ -659,7 +725,7 @@ export const setHost = can("manage")
 			}
 			const actorId = await currentActorId(context);
 
-			const patch: Partial<Doc<"people">> = {};
+			const patch: DocPatch<Doc<"people">> = {};
 			if (hostedById !== undefined) {
 				patch.hostedById = hostedById ?? undefined;
 				// Setting a host id clears the legacy display-name fallback: the id
@@ -809,6 +875,8 @@ export async function withStatus(
 	const readers = readOnce(context);
 	return asyncMap(rows, async (person) => {
 		const signedVariants = person.signedVariants ?? [];
+		const hostName =
+			(await nameOf(readers, person.hostedById)) ?? person.hostedBy;
 		return {
 			...person,
 			status: personStatus(
@@ -819,8 +887,7 @@ export async function withStatus(
 			),
 			hasAgreement: signedVariants.length > 0,
 			...rowDecisions(person),
-			hostName:
-				(await nameOf(readers, person.hostedById)) ?? person.hostedBy,
+			...(hostName !== undefined && { hostName }),
 			noteAuthorNames: await noteAuthorNames(readers, person),
 		};
 	});
@@ -981,7 +1048,10 @@ export const completeBoardStep = can("manage")
 			const actorId = await currentActorId(context);
 			const boardSteps = {
 				...(person.onboarding?.boardSteps ?? {}),
-				[stepId]: { completedAt: Date.now(), byId: actorId },
+				[stepId]: {
+					completedAt: Date.now(),
+					...(actorId !== undefined && { byId: actorId }),
+				},
 			};
 			await context.db.patch(personId, {
 				onboarding: {
@@ -992,7 +1062,7 @@ export const completeBoardStep = can("manage")
 			await context.db.insert("personEvents", {
 				personId,
 				at: Date.now(),
-				actorId,
+				...(actorId !== undefined && { actorId }),
 				kind: "board_task",
 				meta: stepId,
 			});

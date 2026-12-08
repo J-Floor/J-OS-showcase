@@ -1,36 +1,33 @@
 import {
-	DatePicker,
 	EditableText,
 	EmptyState,
 	PropertyRow,
 	Query,
-	TimePicker,
 } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { For, Show, type Accessor } from "solid-js";
+import type { Result } from "neverthrow";
+import {
+	type Accessor,
+	type ComponentProps,
+	For,
+	type JSX,
+	Show,
+} from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import {
-	SITE_TIMEZONE,
-	type ZonedValue,
-	composeZoned,
-	formatZoned,
-	zonedDate,
-	zonedTime,
-} from "../../../convex/lib/time.ts";
 import {
 	DESCRIPTION_MAX,
 	EVENT_LINK_MAX,
 	NAME_MAX,
 } from "../../../convex/lib/validate.ts";
+import { type ClientError, ignoreFailure } from "../../lib/call.ts";
 import { PersonListItem } from "../../shared/components/PersonListItem.tsx";
 import { createEntityPatch } from "../../shared/entity/createEntityPatch.ts";
 import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
 import { useOpenPeek } from "../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
-import { END_TIME_LABEL, START_TIME_LABEL } from "../../shared/eventTimes.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { InlineError } from "../../shared/InlineError.tsx";
 import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
@@ -39,6 +36,7 @@ import { personEntity } from "../community/entity.ts";
 
 import { EventPicture } from "./EventPicture.tsx";
 import styles from "./EventSheet.module.scss";
+import { EventBoundaryRow } from "./EventTimeRange.tsx";
 import { EventTvSection } from "./EventTvSection.tsx";
 import { EventWebsiteSection } from "./EventWebsiteSection.tsx";
 import { eventFields } from "./fields.ts";
@@ -54,154 +52,90 @@ export type EventPatch = Omit<
 	"eventId"
 >;
 
-/** The zoned IXDTF source for an event's start/end. Required on the schema (the
- *  prod backfill populated every row and `createEvent` always writes both), so
- *  these are plain field reads — named for the call sites that compose/display
- *  them below. */
-function startLocal(event: Doc<"events">): string {
-	return event.startsAtLocal;
-}
-function endLocal(event: Doc<"events">): string {
-	return event.endsAtLocal;
-}
+/** Saves a change to the event. `key` is the event the edit began on (the
+ *  control's `resetKey`); without it, the event on screen. */
+export type PatchEvent = (
+	patch: EventPatch,
+	key?: Id<"events">
+) => Promise<Result<unknown, ClientError>>;
 
-/** What differs between an event's start and its end: where its zoned value
- *  lives, the patch that writes it, and the other end it may not cross. */
-const BOUNDARIES = {
-	start: {
-		field: eventFields.startsAt,
-		timeLabel: START_TIME_LABEL,
-		local: startLocal,
-		patch: (local: string): EventPatch => ({ startsAtLocal: local }),
-		isAllowed: (composed: ZonedValue, event: Doc<"events">): boolean =>
-			composed.utc <= event.endsAt,
-	},
-	end: {
-		field: eventFields.endsAt,
-		timeLabel: END_TIME_LABEL,
-		local: endLocal,
-		patch: (local: string): EventPatch => ({ endsAtLocal: local }),
-		isAllowed: (composed: ZonedValue, event: Doc<"events">): boolean =>
-			composed.utc >= event.startsAt,
-	},
+/** One text row of an event: what it shows and how it saves. */
+type TextField = {
+	label: string;
+	icon: NonNullable<ComponentProps<typeof PropertyRow>["icon"]>;
+	maxLength: number;
+	/** A required row refuses a blank, so it never commits `null`. */
+	required?: true;
+	multiline?: true;
+	/** The value the row edits, read from the event. */
+	value: (event: Doc<"events">) => string | undefined;
+	/** The patch that saves an edited value; a clear is `null`. */
+	patch: (value: string | null) => EventPatch;
+	/** How the value reads while the sheet is not editing. */
+	display: (event: Doc<"events">) => JSX.Element;
 };
 
-/** One end of an event's time range: its zoned date and time, editable while
- *  the sheet is. A change that would put the start after the end is
- *  ignored. */
-function EventBoundaryRow(props: {
-	boundary: keyof typeof BOUNDARIES;
-	event: Accessor<Doc<"events">>;
-	isEditing: Accessor<boolean>;
-	onPatch: (patch: EventPatch) => void;
-}) {
-	function boundary() {
-		return BOUNDARIES[props.boundary];
-	}
-	function local(): string {
-		return boundary().local(props.event());
-	}
-	function commit(composed: ZonedValue) {
-		if (boundary().isAllowed(composed, props.event()))
-			props.onPatch(boundary().patch(composed.local));
-	}
-	return (
-		<PropertyRow field={boundary().field}>
-			<Show
-				when={props.isEditing()}
-				fallback={<span>{formatZoned(local())}</span>}
-			>
-				<div class={styles.fieldRow}>
-					<DatePicker
-						label={boundary().field.label}
-						labelHidden
-						value={zonedDate(local())}
-						onValueChange={(iso) => {
-							if (!iso) return;
-							commit(
-								composeZoned(
-									iso,
-									zonedTime(local()),
-									SITE_TIMEZONE
-								)
-							);
-						}}
-					/>
-					<TimePicker
-						label={boundary().timeLabel}
-						value={zonedTime(local())}
-						onValueChange={(time) => {
-							if (!time) return;
-							commit(
-								composeZoned(
-									zonedDate(local()),
-									time,
-									SITE_TIMEZONE
-								)
-							);
-						}}
-					/>
-				</div>
-			</Show>
-		</PropertyRow>
-	);
-}
+/** Spread into an `EditableText` that must not be blank. */
+const REQUIRED = { required: true } satisfies { required: true };
 
-/** An event's description: the copy shown with it, editable while the sheet is. */
-function EventDescriptionRow(props: {
-	event: Accessor<Doc<"events">>;
-	isEditing: Accessor<boolean>;
-	onPatch: (patch: EventPatch) => void;
-}) {
-	return (
-		<PropertyRow
-			label={eventFields.description.label}
-			icon={eventFields.description.icon}
-		>
-			<Show
-				when={props.isEditing()}
-				fallback={<LinkifiedText text={props.event().description} />}
-			>
-				<EditableText
-					label={eventFields.description.label}
-					multiline
-					value={props.event().description ?? ""}
-					maxLength={DESCRIPTION_MAX}
-					onCommit={(value) => {
-						props.onPatch({ description: value });
-					}}
-				/>
-			</Show>
-		</PropertyRow>
-	);
-}
+/** The event's name, editable while the sheet is. A blank name is refused. */
+const NAME_FIELD: TextField = {
+	label: "Name",
+	icon: ICONS.name,
+	maxLength: NAME_MAX,
+	required: true,
+	value: (event) => event.name,
+	patch: (value) => (value === null ? {} : { name: value }),
+	display: (event) => <span>{event.name}</span>,
+};
+
+/** An event's description: the copy shown with it. */
+const DESCRIPTION_FIELD: TextField = {
+	label: eventFields.description.label,
+	icon: eventFields.description.icon,
+	maxLength: DESCRIPTION_MAX,
+	multiline: true,
+	value: (event) => event.description,
+	patch: (value) => ({ description: value }),
+	display: (event) => <LinkifiedText text={event.description} />,
+};
 
 /** Where people register (a Luma-style page); the TV slide's QR opens it. Board only: the row is absent for everyone else. */
-function EventLinkRow(props: {
+const LINK_FIELD: TextField = {
+	label: eventFields.link.label,
+	icon: eventFields.link.icon,
+	maxLength: EVENT_LINK_MAX,
+	value: (event) => event.link,
+	patch: (value) => ({ link: value }),
+	display: (event) => (
+		<Show when={event.link}>{(link) => <SafeLink url={link()} />}</Show>
+	),
+};
+
+/** A text row of an event: it shows its value, and while the sheet is
+ *  editing, edits it in place. The edit saves to the event it began on. */
+function EventTextRow(props: {
+	field: TextField;
 	event: Accessor<Doc<"events">>;
 	isEditing: Accessor<boolean>;
-	onPatch: (patch: EventPatch) => void;
+	onPatch: PatchEvent;
 }) {
 	return (
-		<PropertyRow
-			label={eventFields.link.label}
-			icon={eventFields.link.icon}
-		>
+		<PropertyRow label={props.field.label} icon={props.field.icon}>
 			<Show
 				when={props.isEditing()}
-				fallback={
-					<Show when={props.event().link}>
-						{(link) => <SafeLink url={link()} />}
-					</Show>
-				}
+				fallback={props.field.display(props.event())}
 			>
 				<EditableText
-					label={eventFields.link.label}
-					value={props.event().link ?? ""}
-					maxLength={EVENT_LINK_MAX}
-					onCommit={(value) => {
-						props.onPatch({ link: value });
-					}}
+					label={props.field.label}
+					multiline={props.field.multiline}
+					{...(props.field.required ? REQUIRED : {})}
+					resetKey={props.event()._id}
+					value={props.field.value(props.event())}
+					maxLength={props.field.maxLength}
+					onCommit={(value, key) =>
+						props.onPatch(props.field.patch(value), key)
+					}
 				/>
 			</Show>
 		</PropertyRow>
@@ -231,21 +165,12 @@ export function EventDetailsItem(props: {
 	return (
 		<>
 			<SheetSection value="details" title="Details">
-				<PropertyRow icon={ICONS.name} label="Name">
-					<Show
-						when={props.isEditing()}
-						fallback={<span>{props.event().name}</span>}
-					>
-						<EditableText
-							label="Name"
-							value={props.event().name}
-							maxLength={NAME_MAX}
-							onCommit={(value) => {
-								patch({ name: value });
-							}}
-						/>
-					</Show>
-				</PropertyRow>
+				<EventTextRow
+					field={NAME_FIELD}
+					event={props.event}
+					isEditing={props.isEditing}
+					onPatch={patch}
+				/>
 				<EventBoundaryRow
 					boundary="start"
 					event={props.event}
@@ -258,13 +183,15 @@ export function EventDetailsItem(props: {
 					isEditing={props.isEditing}
 					onPatch={patch}
 				/>
-				<EventDescriptionRow
+				<EventTextRow
+					field={DESCRIPTION_FIELD}
 					event={props.event}
 					isEditing={props.isEditing}
 					onPatch={patch}
 				/>
 				<Show when={props.canManage}>
-					<EventLinkRow
+					<EventTextRow
+						field={LINK_FIELD}
 						event={props.event}
 						isEditing={props.isEditing}
 						onPatch={patch}
@@ -273,7 +200,9 @@ export function EventDetailsItem(props: {
 				<EventPicture
 					event={props.event}
 					isEditing={props.isEditing}
-					onPatch={patch}
+					onPatch={(change, onAttempt) => {
+						ignoreFailure(patch(change, undefined, onAttempt));
+					}}
 				/>
 				<InlineError message={error()} />
 			</SheetSection>

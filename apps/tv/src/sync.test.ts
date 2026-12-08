@@ -118,7 +118,13 @@ afterEach(() => {
 function start(onUnauthorized = vi.fn(), onTick?: () => void) {
 	return {
 		onUnauthorized,
-		sync: runSync({ token: "tok", root, player, onUnauthorized, onTick }),
+		sync: runSync({
+			token: "tok",
+			root,
+			player,
+			onUnauthorized,
+			...(onTick !== undefined && { onTick }),
+		}),
 	};
 }
 

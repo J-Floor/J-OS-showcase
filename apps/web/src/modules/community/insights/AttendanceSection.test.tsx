@@ -33,13 +33,13 @@ const CAPACITY = 40;
 const PEAK = 12;
 const HOURS_AS_MINUTES = 180;
 
-function today(entries: number | undefined) {
+function today(entries?: number) {
 	return {
 		day: dayKey(Date.now()),
 		peak: PEAK,
 		peakAt: Date.now(),
 		personMinutes: HOURS_AS_MINUTES,
-		entries,
+		...(entries !== undefined && { entries }),
 	};
 }
 

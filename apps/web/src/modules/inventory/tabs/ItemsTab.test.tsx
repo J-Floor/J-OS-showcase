@@ -53,7 +53,6 @@ function item(id: string, assetTag: string, extra?: Partial<Item>): Item {
 		typeName: "Chair",
 		categoryId: CATEGORY,
 		categoryName: "Furniture",
-		description: extra?.description,
 		...extra,
 	};
 }

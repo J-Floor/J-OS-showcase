@@ -382,7 +382,7 @@ export const attendance = can("view")
 						peak,
 						peakAt,
 						personMinutes,
-						entries,
+						...(entries !== undefined && { entries }),
 					})
 				),
 			};

@@ -45,9 +45,9 @@ export type SkeletonProps =
 			visible?: never;
 			children?: never;
 			/** Share of the parent's width. @default "medium" */
-			width?: "short" | "medium" | "long" | "full";
+			width?: "short" | "medium" | "long" | "full" | undefined;
 			/** Sets the bar's own dimensions instead of a preset. */
-			class?: string;
+			class?: string | undefined;
 	  };
 
 export function Skeleton(props: SkeletonProps): JSX.Element {

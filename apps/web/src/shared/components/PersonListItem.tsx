@@ -11,17 +11,17 @@ import styles from "./PersonListItem.module.scss";
 
 type PersonListItemProps = {
 	name: string;
-	detail?: string;
+	detail?: string | undefined;
 	/** Opens what the row shows (the person, their request). The avatar and
 	 *  name become a button; the trailing slot stays outside it. */
-	open?: () => void;
+	open?: (() => void) | undefined;
 	/** Readies what `open` shows (loads its peek) ahead of the open: once the
 	 *  pointer rests on the person, and on the press itself, since a touch
 	 *  has no hover. Without it, a first open has nothing to morph into. */
-	warm?: () => void;
+	warm?: (() => void) | undefined;
 	/** The id of the record `open` shows: the row morphs into its sheet and
 	 *  the sheet back into the row. */
-	morphOf?: string;
+	morphOf?: string | undefined;
 	children?: JSX.Element;
 };
 

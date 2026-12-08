@@ -1,8 +1,13 @@
 {
 	"$schema": "https://turbo.build/schema.json",
 	"agentGuidance": false,
-	"globalDependencies": ["bunfig.toml", "**/bunfig.toml"],
+	"globalDependencies": [
+		"bunfig.toml",
+		"apps/*/bunfig.toml",
+		"packages/*/bunfig.toml"
+	],
 	"tasks": {
+		"transit": { "dependsOn": ["^transit"] },
 		"build": {
 			"dependsOn": ["^build"],
 			"outputs": ["dist/**"],
@@ -17,6 +22,7 @@
 		"build:demo": { "outputs": ["demo/dist/**"] },
 		"dev": { "cache": false, "persistent": true },
 		"lint": {
+			"dependsOn": ["transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
@@ -27,6 +33,7 @@
 			]
 		},
 		"lint:logic": {
+			"dependsOn": ["transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
@@ -50,7 +57,7 @@
 				"$TURBO_ROOT$/packages/config-stylelint/**"
 			]
 		},
-		"typecheck": { "outputs": [] },
+		"typecheck": { "dependsOn": ["transit"], "outputs": [] },
 		"icons:check": {
 			"outputs": [],
 			"inputs": [

@@ -181,10 +181,12 @@ export const legacyShow = internalQuery({
 				kind: row.kind,
 				durationSec: row.durationSec,
 				enabled: row.enabled,
-				htmlText: row.htmlText,
-				fileId: row.fileId,
-				contentType: meta?.contentType,
-				size: meta?.size,
+				...(row.htmlText !== undefined && { htmlText: row.htmlText }),
+				...(row.fileId !== undefined && { fileId: row.fileId }),
+				...(meta?.contentType !== undefined && {
+					contentType: meta.contentType,
+				}),
+				...(meta?.size !== undefined && { size: meta.size }),
 				isBlobMissing: row.fileId !== undefined && !meta,
 			};
 		});

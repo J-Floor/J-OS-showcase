@@ -1,5 +1,5 @@
 // Helpers for neverthrow Results shared by every package.
-import { Result, ResultAsync } from "neverthrow";
+import { err, ok, Result, ResultAsync } from "neverthrow";
 
 /** A bug, not an expected failure: stops with `message`, as Rust's `panic!`
  *  does. An expected failure returns `err(...)` instead. In a Convex function
@@ -58,4 +58,24 @@ export const parseUrl = Result.fromThrowable(
  *  first stored in a variable is still reported. */
 export function ignore(result: Result<unknown, unknown>): void {
 	result.unwrapOr(null);
+}
+
+/** Free text as stored and shown: trimmed; blank or null clears it (null),
+ *  and not given (undefined) leaves it. The one text rule the server and the
+ *  inputs share. */
+export function normalizeText(
+	raw: string | null | undefined
+): string | null | undefined {
+	if (raw === undefined) return undefined;
+	const text = raw?.trim() ?? "";
+	return text === "" ? null : text;
+}
+
+/** A required text: trimmed, and refused with `error` when blank. */
+export function requiredText<Failure>(
+	raw: string,
+	error: Failure
+): Result<string, Failure> {
+	const text = raw.trim();
+	return text === "" ? err(error) : ok(text);
 }

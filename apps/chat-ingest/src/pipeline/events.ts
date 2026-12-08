@@ -260,10 +260,11 @@ function pickDraft(
 			? (normaliseTime(stringField(extracted, "time")) ??
 				normaliseTime(spanText(signals.spans, message.id, "time")))
 			: undefined);
+	const endTime = normaliseTime(stringField(extracted, "end_time"));
 	return {
-		date: chosen.date,
-		time,
-		endTime: normaliseTime(stringField(extracted, "end_time")),
+		...(chosen.date !== undefined && { date: chosen.date }),
+		...(time !== undefined && { time }),
+		...(endTime !== undefined && { endTime }),
 		agreed: chosen.agreed,
 	};
 }
@@ -271,18 +272,20 @@ function pickDraft(
 /** Name and place in the message's own words: the LLM's reading first, then GLiNER2's. */
 function buildDraft(message: StoredMessage, signals: Signals): EventDraft {
 	const extracted = signals.llm.get(message.id);
+	const name = snapFirst(
+		message.text,
+		stringField(extracted, "title"),
+		spanText(signals.spans, message.id, "title")
+	);
+	const place = snapFirst(
+		message.text,
+		stringField(extracted, "place"),
+		spanText(signals.spans, message.id, "place")
+	);
 	return {
 		...pickDraft(message, signals),
-		name: snapFirst(
-			message.text,
-			stringField(extracted, "title"),
-			spanText(signals.spans, message.id, "title")
-		),
-		place: snapFirst(
-			message.text,
-			stringField(extracted, "place"),
-			spanText(signals.spans, message.id, "place")
-		),
+		...(name !== undefined && { name }),
+		...(place !== undefined && { place }),
 	};
 }
 
@@ -292,10 +295,10 @@ function freshPayload(item: Flagged, draft: EventDraft): EventPayload {
 		name:
 			draft.name ??
 			firstCodePoints(item.message.text, TITLE_FALLBACK_LENGTH),
-		date: times.date,
-		startTime: times.startTime,
-		endTime: times.endTime,
-		place: draft.place,
+		...(times.date !== undefined && { date: times.date }),
+		...(times.startTime !== undefined && { startTime: times.startTime }),
+		...(times.endTime !== undefined && { endTime: times.endTime }),
+		...(draft.place !== undefined && { place: draft.place }),
 		eventKind: item.eventKind,
 		dateAgreed: draft.agreed,
 		timeGuessed: times.timeGuessed,

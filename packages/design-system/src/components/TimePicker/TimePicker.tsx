@@ -1,27 +1,35 @@
-import {
-	DateInput,
-	useDateInput,
-	type UseDateInputContext,
-} from "@ark-ui/solid/date-input";
-import { type Time } from "@internationalized/date";
-import {
-	type JSX,
-	Index,
-	createEffect,
-	createMemo,
-	createSignal,
-} from "solid-js";
+import { DateInput, useDateInput } from "@ark-ui/solid/date-input";
+import { type DateValue, type Time } from "@internationalized/date";
+import { type JSX, createMemo, createUniqueId } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
 import {
+	type CommitProps,
+	createCommitDraft,
+	dirtyDraftAttribute,
+	NOT_A_VALUE,
+} from "../../utils/commitDraft.ts";
+import { problemErrorText } from "../../utils/commitProblem.ts";
+import {
+	createSegmentField,
 	firstEditableSegment,
+	INCOMPLETE,
 	isEditableSegment,
+	type SegmentDraft,
+	shownText,
+	valueOrNull,
 } from "../../utils/dateSegments.ts";
 import { type PropsWithDisabling } from "../../utils/disablingProps.ts";
 import {
 	fieldBoxHandlers,
 	splitMakeFieldProps,
 } from "../../utils/makeFieldProps.ts";
+import {
+	clearSegmentField,
+	SegmentClearButton,
+	SegmentGroup,
+	segmentDescribedBy,
+} from "../../utils/segmentParts.tsx";
 import { splitArkProps } from "../../utils/splitArkProps.ts";
 import type { MakeFieldOwnProps } from "../../utils/types.ts";
 import { Icon } from "../Icon/Icon.tsx";
@@ -45,51 +53,55 @@ const LOCALE = "en-GB";
 
 const DEFAULT_OUT_OF_RANGE_TEXT = "This time is outside the allowed range.";
 
-export type TimePickerProps = PropsWithDisabling<
-	MakeFieldOwnProps &
+const TIME_PROBLEMS = { required: "Required.", invalid: "Enter a full time." };
+
+export type TimePickerProps<Key = unknown> = PropsWithDisabling<
+	Omit<MakeFieldOwnProps, "required"> &
 		Pick<MakeFieldProps, "class"> & {
 			/** Controlled value as a 24-hour `"HH:MM"` string, or `null` when empty. */
-			value?: string | null;
+			value?: string | null | undefined;
 			/** Fired with the selected time as `"HH:MM"` (or `null` when cleared). */
-			onValueChange?: (value: string | null) => void;
+			onValueChange?: ((value: string | null) => void) | undefined;
 			/**
 			 * Earliest selectable time (inclusive), as `"HH:MM"`. An out-of-window
 			 * entry marks the field invalid rather than being clamped/rejected.
 			 */
-			minTime?: string;
+			minTime?: string | undefined;
 			/** Latest selectable time (inclusive), as `"HH:MM"` (see `minTime`). */
-			maxTime?: string;
+			maxTime?: string | undefined;
+			/** Changing this drops the draft, so the field shows `value` again.
+			 *  A dirty draft is committed first, under the key it began on. */
+			resetKey?: Key | undefined;
+			/** Shows a button that clears the time while one is set. Hidden on a
+			 *  required field. */
+			allowClearing?: boolean | undefined;
+			/** The clear button's tooltip and accessible name. */
+			clearLabel?: string | undefined;
 		}
->;
+> &
+	CommitProps<string, Key>;
 
 const OWN_KEYS = [
 	"value",
 	"onValueChange",
 	"minTime",
 	"maxTime",
+	"onCommit",
+	"resetKey",
+	"allowClearing",
+	"clearLabel",
 ] as const satisfies readonly (keyof TimePickerProps)[];
 
-/** Parses a controlled `"HH:MM"` prop into the machine's `DateValue[]` shape. */
-function toControlledValue(value: string | null | undefined) {
-	if (!value) return;
-	const time = parseHHMM(value);
-	return time ? [timeToValue(time, "minute")] : undefined;
+/** The machine's value for a `"HH:MM"` draft. `null` (an empty value) is an
+ *  empty array, so a controlled `null` clears the time shown. */
+function toControlledValue(value: string | null): DateValue[] {
+	const time = value ? parseHHMM(value) : null;
+	return time ? [timeToValue(time, "minute")] : [];
 }
 
 /** `HH:MM` as a time, or `undefined` for no value or an unparseable one. */
 function parseOptionalHHMM(value: string | null | undefined): Time | undefined {
 	return value ? (parseHHMM(value) ?? undefined) : undefined;
-}
-
-/** The editable segments, rendered through `Index` so they stay reactive. */
-function Segments(props: { api: UseDateInputContext }): JSX.Element {
-	return (
-		<Index each={props.api().getSegments()}>
-			{(segment) => (
-				<DateInput.Segment class={styles.segment} segment={segment()} />
-			)}
-		</Index>
-	);
 }
 
 /**
@@ -105,44 +117,73 @@ function Segments(props: { api: UseDateInputContext }): JSX.Element {
  * deliberately NOT forwarded to the machine, which would silently clamp an
  * out-of-range entry; instead an out-of-window value marks the field invalid
  * (mirroring EmboUI).
+ *
+ * Commits: a segment edit changes the draft only, and the draft commits once
+ * on blur or Enter; a clear button press commits null; Escape reverts a dirty
+ * field. An out-of-window time is never committed: it reverts on blur. The
+ * segment rules live in `createSegmentField`.
  */
-export function TimePicker(props: TimePickerProps): JSX.Element {
+// oxlint-disable-next-line eslint/max-lines-per-function -- one field's wiring: the label, helper and error ids are shared by MakeField and the date-input machine, so they stay in one function
+export function TimePicker<Key = unknown>(
+	props: TimePickerProps<Key>
+): JSX.Element {
 	let controlElement: HTMLDivElement | undefined;
+	// MakeField's label names the segment group; the helper or error text
+	// describes it.
+	const generatedIds = {
+		label: createUniqueId(),
+		helperText: createUniqueId(),
+		errorText: createUniqueId(),
+	};
+	// A consumer-passed id wins over the generated one.
+	function ids() {
+		return { ...generatedIds, ...props.ids };
+	}
 
 	const [own, rest] = splitArkProps(props, OWN_KEYS);
 	const [makeFieldProps] = splitMakeFieldProps(rest);
 
 	const minTime = createMemo(() => parseOptionalHHMM(own.minTime));
 	const maxTime = createMemo(() => parseOptionalHHMM(own.maxTime));
-	// Memoized by the string value, not recomputed identity — mirrors
-	// DatePicker's minDate/maxDate memoization. `toControlledValue` mints a
-	// fresh DateValue[] each call; without memoizing, every reactive
-	// re-evaluation of this config (e.g. from an unrelated `disabled` change)
-	// would hand the machine a new-but-equal array, which it reads as a
-	// changed controlled value and resyncs to — silently reverting whatever
-	// the user was mid-typing.
-	const controlledValue = createMemo(() => toControlledValue(own.value));
 
-	// Tracks the most recently ATTEMPTED time — including one the range guard
-	// below rejected — separately from the machine's own `dateInput().value`.
-	// For a controlled instance, `@ark-ui/solid`'s date-input treats `value` as
-	// authoritative: its internal "value" bindable keeps returning `own.value`
-	// regardless of what gets committed internally, so an out-of-range edit
-	// that we deliberately decline to propagate to `own.onValueChange` would
-	// otherwise never show up in `dateInput().value` either — the field would
-	// look invalid only until the NEXT re-render, and never at all if the
-	// consumer's `value` prop stays static. Seeded from the initial `value`
-	// prop; re-synced whenever that prop changes from OUTSIDE (the effect
-	// below); updated directly from every attempted edit (in the machine's
-	// onValueChange, below) so a rejected out-of-range entry is still visible.
-	const [attemptedTime, setAttemptedTime] = createSignal<Time | undefined>(
-		parseOptionalHHMM(own.value)
-	);
-	createEffect(() => {
-		setAttemptedTime(parseOptionalHHMM(own.value));
+	/** A typed time inside the window. An out-of-window time is never committed
+	 *  (the field reverts on blur), and an incomplete entry is not a time. */
+	function isCommittable(text: SegmentDraft): text is string {
+		if (text === INCOMPLETE || text === null) return false;
+		const time = parseHHMM(text);
+		return time !== null && isWithinWindow(time, minTime(), maxTime());
+	}
+
+	function fromDraft(
+		current: SegmentDraft
+	): string | null | typeof NOT_A_VALUE {
+		if (current === null) return null;
+		return isCommittable(current) ? current : NOT_A_VALUE;
+	}
+
+	const draft = createCommitDraft<SegmentDraft, string, Key>({
+		committed: () => valueOrNull(own.value),
+		toDraft: (value) => value,
+		fromDraft,
+		props,
+		resetKey: () => props.resetKey,
+	});
+	const field = createSegmentField({
+		draft,
+		committed: () => valueOrNull(own.value),
+		root: () => controlElement,
+		refuses: (text) => {
+			const time = parseHHMM(text);
+			return time !== null && !isWithinWindow(time, minTime(), maxTime());
+		},
+		toMachineValue: toControlledValue,
+		clearSegments: () => {
+			dateInput().clearValue();
+		},
 	});
 
 	const dateInput = useDateInput(() => ({
+		ids: { label: () => ids().label },
 		formatter: buildTimeFormatter(LOCALE, "minute"),
 		granularity: "minute",
 		locale: LOCALE,
@@ -161,45 +202,67 @@ export function TimePicker(props: TimePickerProps): JSX.Element {
 		// MakeField/MakeDisablable only blocks pointer events, not keyboard.
 		disabled: makeFieldProps.disabled,
 		defaultPlaceholderValue: EPOCH_PLACEHOLDER,
-		value: controlledValue(),
+		value: field.controlled(),
 		onValueChange: (details) => {
+			// zag echoes the segments it is redrawing: those are not edits.
+			if (field.isReverting()) return;
 			const next =
 				details.value.length > 0
 					? (valueToTime(details.value[0]) ?? null)
 					: null;
-			// Track every attempted commit — valid or not — so an out-of-range
-			// entry still marks the field invalid below (see `attemptedTime`).
-			setAttemptedTime(next ?? undefined);
-			// Don't commit an out-of-range value: the field stays visibly
-			// invalid, but the value never reaches the consumer's
-			// onValueChange. Clearing to null always propagates.
+			const iso = next ? formatHHMM(next) : null;
+			draft.edit(iso);
+			// Don't pass an out-of-range value to the consumer: the field stays
+			// visibly invalid, and the draft reverts on blur. Clearing to null
+			// always propagates.
 			if (next && !isWithinWindow(next, minTime(), maxTime())) return;
-			own.onValueChange?.(next ? formatHHMM(next) : null);
+			own.onValueChange?.(iso);
 		},
 	}));
 
-	// Derive validity from the most recently attempted time. An out-of-range
-	// time marks the field invalid rather than being clamped.
+	// Invalid while the shown time (the draft, else the committed value) is out
+	// of the window. It clears with the draft: a revert takes it away.
 	const isRangeInvalid = createMemo(() => {
-		const time = attemptedTime();
+		const text = shownText(draft.shown());
+		const time = text ? parseHHMM(text) : null;
 		return time ? !isWithinWindow(time, minTime(), maxTime()) : false;
 	});
 	const isInvalid = createMemo(
-		() => Boolean(makeFieldProps.invalid) || isRangeInvalid()
+		() =>
+			Boolean(makeFieldProps.invalid) ||
+			isRangeInvalid() ||
+			draft.problem() !== null
 	);
 	const errorText = createMemo(() =>
 		isRangeInvalid()
 			? (makeFieldProps.errorText ?? DEFAULT_OUT_OF_RANGE_TEXT)
-			: makeFieldProps.errorText
+			: problemErrorText(
+					draft.problem(),
+					TIME_PROBLEMS,
+					makeFieldProps.errorText
+				)
 	);
+
+	function clearValue(): void {
+		clearSegmentField(draft, own.onValueChange);
+	}
 
 	function focusInput(): void {
 		firstEditableSegment(controlElement)?.focus();
 	}
 
+	function describedBy(): string | undefined {
+		return segmentDescribedBy(isInvalid(), makeFieldProps.helperText, {
+			error: ids().errorText,
+			helper: ids().helperText,
+		});
+	}
+
 	return (
 		<MakeField
 			{...makeFieldProps}
+			ids={ids()}
+			required={makeFieldProps.required === true}
 			invalid={isInvalid()}
 			errorText={errorText()}
 			onLabelClicked={focusInput}
@@ -209,20 +272,31 @@ export function TimePicker(props: TimePickerProps): JSX.Element {
 				<DateInput.Control
 					ref={(element) => {
 						controlElement = element;
+						field.bind(element);
 					}}
 					class={styles.control}
 					data-invalid={isInvalid() ? "true" : undefined}
+					{...dirtyDraftAttribute(draft.isDirty())}
 					{...fieldBoxHandlers(
 						() => firstEditableSegment(controlElement),
 						isEditableSegment
 					)}
 				>
 					<Icon class={styles.icon}>{ICONS.time}</Icon>
-					<DateInput.SegmentGroup class={styles.segmentGroup}>
-						<DateInput.Context>
-							{(api) => <Segments api={api} />}
-						</DateInput.Context>
-					</DateInput.SegmentGroup>
+					<SegmentGroup
+						class={styles.segmentGroup}
+						segmentClass={styles.segment}
+						describedBy={describedBy()}
+					/>
+					<SegmentClearButton
+						class={styles.clearTrigger}
+						label={own.clearLabel}
+						allowClearing={own.allowClearing}
+						shown={draft.shown()}
+						required={makeFieldProps.required}
+						disabled={makeFieldProps.disabled}
+						onClear={clearValue}
+					/>
 				</DateInput.Control>
 				<DateInput.HiddenInput />
 			</DateInput.RootProvider>

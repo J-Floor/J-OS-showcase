@@ -52,12 +52,13 @@ async function boardSigners(context: ActionCtx) {
 			(candidate) => candidate.slug === signatory.signatureSlug
 		);
 		const blob = file ? await context.storage.get(file.fileId) : null;
+		const signaturePng = blob
+			? new Uint8Array(await blob.arrayBuffer())
+			: undefined;
 		return {
 			name: signatory.name,
 			role: signatory.role,
-			signaturePng: blob
-				? new Uint8Array(await blob.arrayBuffer())
-				: undefined,
+			...(signaturePng !== undefined && { signaturePng }),
 		};
 	});
 }
@@ -139,7 +140,7 @@ export const signAgreement = gatedInHandler.action({
 			email,
 			variant,
 			signedName: name,
-			company,
+			...(company !== undefined && { company }),
 			agreementVersion: AGREEMENT_VERSION[variant],
 			agreementHash: TEMPLATES[variant].sha256,
 			signedAt: now,
@@ -206,7 +207,9 @@ export const verifyAgreement = can("view")
 				ok: actualHash === rec.signedPdfHash,
 				recordedHash: rec.signedPdfHash,
 				actualHash,
-				certFingerprint: rec.certFingerprint,
+				...(rec.certFingerprint !== undefined && {
+					certFingerprint: rec.certFingerprint,
+				}),
 			};
 		},
 	});

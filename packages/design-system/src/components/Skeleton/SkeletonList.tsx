@@ -6,8 +6,8 @@ import styles from "./SkeletonList.module.scss";
 
 export type SkeletonListProps = {
 	/** @default 3 */
-	rows?: number;
-	class?: string;
+	rows?: number | undefined;
+	class?: string | undefined;
 };
 
 const WIDTHS = ["long", "medium", "short"] as const;

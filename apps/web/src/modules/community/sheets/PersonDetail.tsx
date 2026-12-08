@@ -104,8 +104,8 @@ function useSheetSections(isOpen: Accessor<boolean>, person: () => PersonRow) {
 
 function StatusSectionItem(props: {
 	person: PersonRow;
-	editing?: boolean;
-	shortcut?: Hotkey;
+	editing?: boolean | undefined;
+	shortcut?: Hotkey | undefined;
 }) {
 	const completeBoardStep = useMutation(api.people.completeBoardStep);
 	const { error: stepError, trackResult } = createActionError(
@@ -169,7 +169,7 @@ function StatusSectionItem(props: {
  */
 export function PersonDetail(props: {
 	person: PersonRow;
-	editing?: boolean;
+	editing?: boolean | undefined;
 	/** The sheet is open: its section keys are live, and an edit failing
 	 *  once it closed toasts. */
 	isOpen: Accessor<boolean>;

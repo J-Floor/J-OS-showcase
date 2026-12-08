@@ -12,7 +12,10 @@ function DatePickerDemo(props: {
 	required: boolean;
 	disabled: boolean;
 	readOnly: boolean;
+	allowClearing: boolean;
 }) {
+	// The field shows what it last committed: a segment edit commits on blur
+	// or Enter, a calendar pick at once.
 	const [value, setValue] = createSignal<string | null>(null);
 	return (
 		<DatePicker
@@ -23,7 +26,10 @@ function DatePickerDemo(props: {
 			invalid={props.invalid}
 			required={props.required}
 			value={value()}
-			onValueChange={setValue}
+			onCommit={(next: string | null) => {
+				setValue(next);
+			}}
+			allowClearing={props.allowClearing}
 			disabled={props.disabled}
 			disabledReason="Not editable right now"
 			readOnly={props.readOnly}
@@ -43,6 +49,7 @@ export const datePickerDemo = defineDemo({
 			required={props.required}
 			disabled={props.disabled}
 			readOnly={props.readOnly}
+			allowClearing={props.allowClearing}
 		/>
 	),
 	controls: {
@@ -58,10 +65,12 @@ export const datePickerDemo = defineDemo({
 		required: { type: "boolean", default: false },
 		disabled: { type: "boolean", default: false },
 		readOnly: { type: "boolean", default: false },
+		allowClearing: { type: "boolean", default: false },
 	},
 	presets: {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
 		"US format": { locale: "en-US" },
+		Required: { required: true },
 	},
 });

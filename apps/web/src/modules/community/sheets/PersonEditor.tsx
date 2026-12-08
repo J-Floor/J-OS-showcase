@@ -1,20 +1,16 @@
-import { EditableText, PropertyRow, useSaveTracker } from "@j-os/design-system";
+import { EditableText, PropertyRow } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import type { FunctionArgs } from "convex/server";
+import type { Result } from "neverthrow";
 import { type Accessor, Show } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { PersonRow } from "../../../../convex/people.ts";
-import { call } from "../../../lib/call.ts";
-import {
-	createActionError,
-	type ActionErrorState,
-} from "../../../shared/createActionError.ts";
+import type { ClientError } from "../../../lib/call.ts";
 import { createEntityPatch } from "../../../shared/entity/createEntityPatch.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { reportSave } from "../../../shared/reportSave.ts";
 import { HostSelect } from "../columns/HostSelect.tsx";
 import { personFields } from "../fields.ts";
 import {
@@ -33,86 +29,66 @@ import {
 export type PersonPatch = Omit<FunctionArgs<typeof api.people.update>, "id">;
 
 /** The email row. An email edit saves at once; a refused change shows its
- * reason beside the field. */
+ * reason beside the field, under the row it was made for. */
 function EmailEditor(props: { person: PersonRow; isOpen: Accessor<boolean> }) {
 	function person() {
 		return props.person;
 	}
-	const tracker = useSaveTracker();
 	const update = useMutation(api.people.update);
-	// The sheet is re-used as the board steps through rows, so a clash error
-	// for one person must not linger on the next, and a refusal that arrives
-	// after stepping on belongs to the person it was made for.
-	const { error: emailError, trackResult } = createActionError(
-		() => person()._id
-	);
-	function commitEmail(next: string): void {
-		const id = person()._id;
-		reportSave(
-			tracker?.track(EMAIL_SCOPE),
-			() =>
-				trackResult(
-					call(
-						update.mutateAsync({ id, email: next }),
-						"Could not change the email."
-					)
-				),
-			props.isOpen
-		);
-	}
+	// The sheet is re-used as the board steps through rows, so a refusal for
+	// one person never shows on the next, and a late one for a previous row
+	// never shows here.
+	const email = createEntityPatch<{ email: string }, Id<"people">>({
+		key: () => person()._id,
+		write: (id, change) => update.mutateAsync({ id, ...change }),
+		isOpen: () => props.isOpen(),
+		failedMessage: "Could not change the email.",
+	});
 	return (
 		<>
 			<PropertyRow field={personFields.email}>
 				<EditableText
 					label={personFields.email.label}
 					value={person().email}
-					onCommit={(value) => {
-						commitEmail(value);
-					}}
+					required
+					resetKey={person()._id}
+					onCommit={(value, key) =>
+						email.patch({ email: value }, key)
+					}
 				/>
 			</PropertyRow>
-			<InlineError message={emailError()} />
+			<InlineError message={email.error()} />
 		</>
 	);
 }
 
-/** A guest's host, re-picked here; a refusal shows in the field list's
- *  `saveError`. */
-const HOST_SCOPE = "host";
-
-/** The email's own save, beside the field list's. */
-const EMAIL_SCOPE = "email";
-
-function HostedByRow(props: {
-	person: PersonRow;
-	saveError: ActionErrorState;
-	isOpen: Accessor<boolean>;
-}) {
+/** A guest's host, re-picked here. The write is `people.setHost`, not
+ *  `people.update`, so the row has its own save; a refusal shows beside it. */
+function HostedByRow(props: { person: PersonRow; isOpen: Accessor<boolean> }) {
 	const setHost = useMutation(api.people.setHost);
-	const tracker = useSaveTracker();
+	const host = createEntityPatch<
+		{ hostedById: Id<"people"> | null },
+		Id<"people">
+	>({
+		key: () => props.person._id,
+		write: (id, change) => setHost.mutateAsync({ id, ...change }),
+		isOpen: () => props.isOpen(),
+		failedMessage: "Could not change the host.",
+	});
 	return (
-		<PropertyRow field={personFields.hostedById}>
-			<HostSelect
-				value={props.person.hostedById ?? null}
-				legacyHost={props.person.hostedBy}
-				onCommit={(hostedById) => {
-					const id = props.person._id;
-					const saveError = props.saveError;
-					reportSave(
-						tracker?.track(HOST_SCOPE),
-						() =>
-							saveError.trackResult(
-								call(
-									setHost.mutateAsync({ id, hostedById }),
-									"Could not change the host."
-								),
-								HOST_SCOPE
-							),
-						props.isOpen
-					);
-				}}
-			/>
-		</PropertyRow>
+		<>
+			<PropertyRow field={personFields.hostedById}>
+				<HostSelect
+					value={props.person.hostedById}
+					legacyHost={props.person.hostedBy}
+					resetKey={props.person._id}
+					onCommit={(hostedById, key) =>
+						host.patch({ hostedById }, key)
+					}
+				/>
+			</PropertyRow>
+			<InlineError message={host.error()} />
+		</>
 	);
 }
 
@@ -128,7 +104,7 @@ export function EditableDetail(props: {
 	function person() {
 		return props.person;
 	}
-	// One error area for the sheet: the host row reports into it too.
+	// One error area for the sheet's field list.
 	const saveError = createEntityPatch<PersonPatch, Id<"people">>({
 		key: () => person()._id,
 		write: (id, fields) => update.mutateAsync({ id, ...fields }),
@@ -142,31 +118,29 @@ export function EditableDetail(props: {
 				<EditableText
 					label={personFields.firstName.label}
 					value={person().firstName}
-					onCommit={(value) => {
-						patch({ firstName: value });
-					}}
+					required
+					resetKey={person()._id}
+					onCommit={(value, key) => patch({ firstName: value }, key)}
 				/>
 			</PropertyRow>
 			<PropertyRow icon={ICONS.name} label="Last name">
 				<EditableText
 					label={personFields.lastName.label}
 					value={person().lastName}
-					onCommit={(value) => {
-						patch({ lastName: value });
-					}}
+					required
+					resetKey={person()._id}
+					onCommit={(value, key) => patch({ lastName: value }, key)}
 				/>
 			</PropertyRow>
 			<PhoneField
 				value={person().phone}
-				onCommit={(value) => {
-					patch({ phone: value });
-				}}
+				resetKey={person()._id}
+				onCommit={(value, key) => patch({ phone: value }, key)}
 			/>
 			<CompanyField
 				value={person().venture?.name}
-				onCommit={(value) => {
-					patch({ ventureName: value });
-				}}
+				resetKey={person()._id}
+				onCommit={(value, key) => patch({ ventureName: value }, key)}
 			/>
 			{/* Hosting stays here — board-managed, not a shared field. Editable
 			    where the backend says a host can be set (`canSetHost`); a host
@@ -183,17 +157,11 @@ export function EditableDetail(props: {
 					</Show>
 				}
 			>
-				<HostedByRow
-					person={person()}
-					saveError={saveError}
-					isOpen={props.isOpen}
-				/>
+				<HostedByRow person={person()} isOpen={props.isOpen} />
 			</Show>
 			<VerticalField
 				value={person().vertical}
-				onCommit={(value) => {
-					patch({ vertical: value });
-				}}
+				onCommit={(value) => patch({ vertical: value })}
 			/>
 			<VentureEditor person={person()} patch={patch} />
 			<InlineError message={saveError.error()} />
@@ -209,7 +177,10 @@ export function EditableDetail(props: {
  */
 function VentureEditor(props: {
 	person: PersonRow;
-	patch: (fields: PersonPatch) => void;
+	patch: (
+		change: PersonPatch,
+		key?: Id<"people">
+	) => Promise<Result<unknown, ClientError>>;
 }) {
 	function venture() {
 		return props.person.venture;
@@ -218,39 +189,41 @@ function VentureEditor(props: {
 		<>
 			<DescriptionRow
 				value={venture()?.description}
-				onCommit={(value) => {
-					props.patch({ description: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) =>
+					props.patch({ description: value }, key)
+				}
 			/>
 			<PastBuiltField
 				value={venture()?.pastBuilt}
-				onCommit={(value) => {
-					props.patch({ pastBuilt: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) =>
+					props.patch({ pastBuilt: value }, key)
+				}
 			/>
 			<WhyJoinField
 				value={venture()?.whyJoin}
-				onCommit={(value) => {
-					props.patch({ whyJoin: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) => props.patch({ whyJoin: value }, key)}
 			/>
 			<ProductStageField
 				value={venture()?.productStage}
-				onCommit={(value) => {
-					props.patch({ productStage: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) =>
+					props.patch({ productStage: value }, key)
+				}
 			/>
 			<FundingStageField
 				value={venture()?.fundingStage}
-				onCommit={(value) => {
-					props.patch({ fundingStage: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) =>
+					props.patch({ fundingStage: value }, key)
+				}
 			/>
 			<ReferralField
 				value={venture()?.referral}
-				onCommit={(value) => {
-					props.patch({ referral: value });
-				}}
+				resetKey={props.person._id}
+				onCommit={(value, key) => props.patch({ referral: value }, key)}
 			/>
 		</>
 	);

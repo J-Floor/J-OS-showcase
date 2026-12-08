@@ -235,12 +235,13 @@ function landed(
 		(effect): effect is Extract<Effect, { type: "SET_FORMER" }> =>
 			effect.type === "SET_FORMER"
 	);
+	const formerOf = leaving
+		? fromTier && formerOfTier(fromTier)
+		: facts.formerOf;
 	const former =
 		tier === "former"
 			? {
-					formerOf: leaving
-						? fromTier && formerOfTier(fromTier)
-						: facts.formerOf,
+					...(formerOf !== undefined && { formerOf }),
 					formerReason: leaving?.reason ?? "kicked",
 				}
 			: {};
@@ -249,8 +250,9 @@ function landed(
 			tier,
 			stage,
 			onboarding: { steps },
-			activatedAt:
-				facts.everActive || isMembershipActive(next) ? 1 : undefined,
+			...(facts.everActive || isMembershipActive(next)
+				? { activatedAt: 1 }
+				: {}),
 			...former,
 		}),
 		sigs: facts.complianceMet && variant ? [variant] : [],

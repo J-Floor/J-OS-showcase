@@ -15,8 +15,9 @@ const MINUTE_MS = 60_000;
 
 async function seed(
 	backend: ReturnType<typeof convexTest>,
-	over: { submittedAt?: number } = {}
+	over: { submittedAt?: number | undefined } = {}
 ): Promise<Id<"people">> {
+	const submittedAt = "submittedAt" in over ? over.submittedAt : SUBMITTED;
 	return backend.run(async (context) =>
 		context.db.insert("people", {
 			email: "grace@example.com",
@@ -25,7 +26,7 @@ async function seed(
 			tier: "member",
 			stage: "active",
 			stageSince: 0,
-			submittedAt: "submittedAt" in over ? over.submittedAt : SUBMITTED,
+			...(submittedAt !== undefined && { submittedAt }),
 		})
 	);
 }

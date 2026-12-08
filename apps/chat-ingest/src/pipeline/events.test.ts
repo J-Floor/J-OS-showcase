@@ -284,10 +284,8 @@ describe("extractEvents", () => {
 			})
 		);
 		expect(suggestion?.payload).toMatchObject({ name: TEXT.slice(0, 60) });
-		expect(suggestion?.payload).toMatchObject({
-			date: undefined,
-			place: undefined,
-		});
+		expect(suggestion?.payload).not.toHaveProperty("date");
+		expect(suggestion?.payload).not.toHaveProperty("place");
 	});
 
 	it("reuses a known sourceKey and asks the model with the known names", async () => {

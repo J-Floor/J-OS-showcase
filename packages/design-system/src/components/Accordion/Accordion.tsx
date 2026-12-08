@@ -80,7 +80,7 @@ export type AccordionItemTitleProps = Omit<
 	 * latched), like every other inline shortcut hint. The chip is display only;
 	 * the binding itself lives with whoever owns the section's open state.
 	 */
-	shortcut?: ShortcutHint;
+	shortcut?: ShortcutHint | undefined;
 } & WithPartClasses<"itemTrigger" | "itemIndicator" | "itemTitle">;
 
 function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
@@ -140,7 +140,7 @@ function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 
 export type AccordionItemSubtitleProps = {
 	children: JSX.Element;
-	class?: string;
+	class?: string | undefined;
 };
 
 /** A secondary line under the title. Goes inside {@link ItemTitle}. */

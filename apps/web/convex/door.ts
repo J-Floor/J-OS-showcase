@@ -45,20 +45,22 @@ export async function applyDoorOverride(
 	await context.db.patch(personId, {
 		door: {
 			override,
-			reason,
-			byId: actorId,
+			...(reason !== undefined && { reason }),
+			...(actorId !== undefined && { byId: actorId }),
 			at: now,
-			doorUserId: person.door?.doorUserId,
+			...(person.door?.doorUserId !== undefined && {
+				doorUserId: person.door.doorUserId,
+			}),
 		},
 	});
 	await context.db.insert("personEvents", {
 		personId,
 		at: now,
-		actorId,
+		...(actorId !== undefined && { actorId }),
 		kind: "door",
 		before: person.door?.override ?? "none",
 		after: override,
-		meta: reason,
+		...(reason !== undefined && { meta: reason }),
 	});
 	await context.scheduler.runAfter(
 		0,
@@ -66,7 +68,7 @@ export async function applyDoorOverride(
 		{
 			personId,
 			trigger: "override",
-			detail: reason,
+			...(reason !== undefined && { detail: reason }),
 		}
 	);
 }

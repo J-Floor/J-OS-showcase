@@ -1,0 +1,11 @@
+{
+	"extends": "./base.json",
+	"compilerOptions": {
+		"types": ["bun"],
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"noUncheckedIndexedAccess": true
+	},
+	"include": ["*.ts"]
+}

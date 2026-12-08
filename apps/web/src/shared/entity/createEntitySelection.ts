@@ -58,7 +58,7 @@ type EntitySelectionOptions<Row extends EntityRow> = {
 	onNeedTab?: (slug: string) => void;
 	/** How a row is identified in the URL — `slugOf(desc, row)`. Default
 	 *  `_id`. */
-	slugOf?: (row: Row) => string;
+	slugOf?: ((row: Row) => string) | undefined;
 };
 
 type EntitySelectionApi<Row> = {

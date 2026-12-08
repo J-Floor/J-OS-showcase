@@ -18,41 +18,36 @@ export class FakeOccupancyProvider implements OccupancyProvider {
 	updates: OccupancyUpdate[] | undefined;
 	/** When set, every call fails with this error. */
 	failure: OccupancyError | undefined;
-	readonly maxSilenceMs: number | undefined;
+	readonly maxSilenceMs?: number;
 	calls: { reads: number; bodies: string[] } = { reads: 0, bodies: [] };
-	readCount: (() => ResultAsync<number, OccupancyError>) | undefined;
-	parseWebhook:
-		| ((
-				body: string,
-				headers: Headers
-		  ) => Result<OccupancyUpdate[], OccupancyError>)
-		| undefined;
+	readCount?: () => ResultAsync<number, OccupancyError>;
+	parseWebhook?: (
+		body: string,
+		headers: Headers
+	) => Result<OccupancyUpdate[], OccupancyError>;
 
 	constructor(options: {
 		count?: number;
 		updates?: OccupancyUpdate[];
 		maxSilenceMs?: number;
 	}) {
-		this.maxSilenceMs = options.maxSilenceMs;
+		if (options.maxSilenceMs !== undefined)
+			this.maxSilenceMs = options.maxSilenceMs;
 		this.count = options.count;
 		this.updates = options.updates;
-		this.readCount =
-			options.count === undefined
-				? undefined
-				: () => {
-						this.calls.reads++;
-						return this.failure
-							? errAsync(this.failure)
-							: okAsync(this.count ?? 0);
-					};
-		this.parseWebhook =
-			options.updates === undefined
-				? undefined
-				: (body) => {
-						this.calls.bodies.push(body);
-						return this.failure
-							? err(this.failure)
-							: ok(this.updates ?? []);
-					};
+		if (options.count !== undefined)
+			this.readCount = () => {
+				this.calls.reads++;
+				return this.failure
+					? errAsync(this.failure)
+					: okAsync(this.count ?? 0);
+			};
+		if (options.updates !== undefined)
+			this.parseWebhook = (body) => {
+				this.calls.bodies.push(body);
+				return this.failure
+					? err(this.failure)
+					: ok(this.updates ?? []);
+			};
 	}
 }

@@ -1,7 +1,10 @@
-import { v } from "convex/values";
+import { normalizeText, requiredText } from "@j-os/result";
+import { v, type Validator } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import type { InputError } from "./errors/input.ts";
+
+export { normalizeText, requiredText };
 
 export const NAME_MAX = 200;
 export const EMAIL_MAX = 254;
@@ -35,19 +38,21 @@ export function checkLength(
 		: ok();
 }
 
-/** An optional text argument a patch can clear: a string sets it, null
- *  clears it, and leaving it out keeps it. */
-export const clearableText = v.optional(v.union(v.string(), v.null()));
+/** An optional argument a patch can clear: a value sets it, null clears it,
+ *  and leaving it out keeps it. */
+export function clearable<
+	Member extends Validator<unknown, "required", string>,
+>(validator: Member) {
+	return v.optional(v.union(validator, v.null()));
+}
 
 /** Optional free text: trimmed, capped at `max`, and undefined when blank. */
 export function optionalCappedText(
 	raw: string | undefined,
 	max: number
 ): Result<string | undefined, InputError> {
-	const trimmed = raw?.trim() ?? "";
-	return checkLength(trimmed, max).map(() =>
-		trimmed === "" ? undefined : trimmed
-	);
+	const text = normalizeText(raw) ?? undefined;
+	return checkLength(text, max).map(() => text);
 }
 
 /** A batch's ids: at most `max`, each once. Checked before any write. */

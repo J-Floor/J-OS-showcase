@@ -1,18 +1,5 @@
 @use "@j-os/design-system/typography" as typo;
 
-// The end date and its clear button side by side; the picker takes the room.
-.dateRow {
-	display: flex;
-	flex-wrap: nowrap;
-	gap: var(--jf-spacing-near);
-	align-items: center;
-
-	> :first-child {
-		flex: 1;
-		min-inline-size: 0;
-	}
-}
-
 .hint {
 	@include typo.jf-typo-body-tech;
 

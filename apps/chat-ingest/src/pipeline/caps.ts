@@ -42,10 +42,11 @@ function citedWithinCaps(cited: CitedMessage[]): CitedMessage[] {
 }
 
 function eventWithinCaps(payload: EventPayload): EventPayload {
+	const { place, ...rest } = payload;
 	return {
-		...payload,
+		...rest,
 		name: clip(payload.name, NAME_FIELD_MAX),
-		place: clipOptional(payload.place, NAME_FIELD_MAX),
+		...(place !== undefined && { place: clip(place, NAME_FIELD_MAX) }),
 	};
 }
 
@@ -59,13 +60,14 @@ function payloadWithinCaps(suggestion: ChatSuggestion): ChatSuggestion {
 		}
 		case "congrats": {
 			const { payload } = suggestion;
+			const ask = clipOptional(payload.ask, DESCRIPTION_MAX);
 			return {
 				...suggestion,
 				payload: {
 					...payload,
 					founderName: clip(payload.founderName, NAME_FIELD_MAX),
 					quote: clip(payload.quote, DESCRIPTION_MAX),
-					ask: clipOptional(payload.ask, DESCRIPTION_MAX),
+					...(ask !== undefined && { ask }),
 				},
 			};
 		}

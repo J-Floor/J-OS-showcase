@@ -1,27 +1,35 @@
-import { Select, type SelectRootProps } from "@j-os/design-system";
+import {
+	type CommitResult,
+	type SelectRootProps,
+	SingleSelect,
+	Select,
+} from "@j-os/design-system";
 import { For, type JSX } from "solid-js";
 
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import type { Project } from "../../data/tasksData.tsx";
 
-export function ProjectSelect(
+/** The task's project, or none. A pick or a clear commits at once. */
+export function ProjectSelect<Key = unknown>(
 	props: Pick<SelectRootProps, "label"> & {
 		projects: Project[];
-		value?: Id<"projects">;
-		onChange: (id: Id<"projects"> | undefined) => void;
+		value?: Id<"projects"> | null | undefined;
+		resetKey?: Key | undefined;
+		onCommit: (
+			id: Id<"projects"> | null,
+			key: Key | undefined
+		) => CommitResult;
 	}
 ): JSX.Element {
 	return (
-		<Select.Root
+		<SingleSelect
 			label={props.label}
-			labelHidden
-			value={props.value ? [props.value] : []}
+			value={props.value}
+			values={props.projects.map((project) => project._id)}
+			resetKey={props.resetKey}
+			onCommit={props.onCommit}
 			placeholder="No project"
 			allowClearing
-			positioning={{ sameWidth: true }}
-			onValueChange={(details) => {
-				props.onChange(details.value[0] as Id<"projects"> | undefined);
-			}}
 		>
 			<For each={props.projects}>
 				{(project) => (
@@ -30,6 +38,6 @@ export function ProjectSelect(
 					</Select.Option>
 				)}
 			</For>
-		</Select.Root>
+		</SingleSelect>
 	);
 }

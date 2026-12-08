@@ -38,8 +38,8 @@ export function isoToMs(iso: string | null): number | undefined {
 	return isoToUtcMidnight(iso);
 }
 
-export function msToIso(ms: number | undefined): string | undefined {
-	return utcMidnightToIso(ms);
+export function msToIso(ms: number | null | undefined): string | undefined {
+	return ms === null ? undefined : utcMidnightToIso(ms);
 }
 
 // Due date ascending; undated tasks sink to the bottom; ties broken by creation.

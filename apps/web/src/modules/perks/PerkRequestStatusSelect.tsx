@@ -29,8 +29,8 @@ export function PerkRequestStatusSelect(props: {
 	// Requests tab's virtualised table keeps each row by its request id; a
 	// row scrolled out of its window unmounts its picker, refusal and all.
 	const { error, trackResult } = createActionError(() => props.requestId);
-	function commit(status: PerkRequestStatus): void {
-		void trackResult(
+	function commit(status: PerkRequestStatus) {
+		return trackResult(
 			call(
 				setPerkRequestStatus.mutateAsync({
 					requestId: props.requestId,
@@ -47,7 +47,8 @@ export function PerkRequestStatusSelect(props: {
 				labelHidden
 				options={PERK_REQUEST_STATUS_OPTIONS}
 				value={props.status}
-				onChange={commit}
+				required
+				onCommit={commit}
 			/>
 			<InlineError message={error()} />
 		</>

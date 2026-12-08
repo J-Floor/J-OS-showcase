@@ -23,10 +23,10 @@ export function useStatusIcon(): Accessor<string> {
 }
 
 export type StatusProps = {
-	status?: TStatus;
+	status?: TStatus | undefined;
 	/** Icon ligature to use when status is "neutral". */
-	neutralIconName?: string;
-	class?: string;
+	neutralIconName?: string | undefined;
+	class?: string | undefined;
 	children: JSX.Element;
 };
 

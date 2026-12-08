@@ -24,11 +24,11 @@ import {
 export function ActionButton<Target>(props: {
 	action: ActionDescriptor<Target>;
 	target: Target;
-	variant?: "primary" | "secondary" | "tertiary";
+	variant?: "primary" | "secondary" | "tertiary" | undefined;
 	/** On the button's content, for a bar that lays its buttons out. */
 	contentClass?: string;
 	/** Shown in the label's place; the label names the button. */
-	compactLabel?: string;
+	compactLabel?: string | undefined;
 	/** How a run the button started ended (a selection bar clears its
 	 *  rows once their batch went through). */
 	onSettled?: (outcome: ActionOutcome) => void;
@@ -38,7 +38,11 @@ export function ActionButton<Target>(props: {
 		return (
 			<Button
 				variant={props.variant}
-				classOverride={{ contentClass: props.contentClass }}
+				classOverride={
+					props.contentClass === undefined
+						? undefined
+						: { contentClass: props.contentClass }
+				}
 				triggerProps={triggerProps}
 				aria-label={
 					props.compactLabel === undefined

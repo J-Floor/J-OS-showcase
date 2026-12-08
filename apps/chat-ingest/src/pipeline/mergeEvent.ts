@@ -36,20 +36,34 @@ function usableDate(
 	return isWeakerDate && item.eventKind !== "change" ? undefined : draft.date;
 }
 
+/** Times on the date this message settles: a kept start stays when the message gives no new time. */
+function timesOnDate(
+	known: EventPayload,
+	draft: EventDraft,
+	date: string
+): Times {
+	const isStartKept =
+		!draft.time && !known.timeGuessed && known.startTime !== undefined;
+	if (!isStartKept) {
+		return {
+			...fillTimes(date, draft.time, draft.endTime),
+			dateAgreed: draft.agreed,
+		};
+	}
+	const endTime = draft.endTime ?? known.endTime;
+	return {
+		date,
+		...(known.startTime !== undefined && { startTime: known.startTime }),
+		...(endTime !== undefined && { endTime }),
+		timeGuessed: false,
+		dateAgreed: draft.agreed,
+	};
+}
+
 function mergeTimes(known: EventPayload, draft: EventDraft, item: Item): Times {
 	const date = usableDate(known, draft, item);
 	if (date) {
-		const isStartKept =
-			!draft.time && !known.timeGuessed && known.startTime !== undefined;
-		const filled = isStartKept
-			? {
-					date,
-					startTime: known.startTime,
-					endTime: draft.endTime ?? known.endTime,
-					timeGuessed: false,
-				}
-			: fillTimes(date, draft.time, draft.endTime);
-		return { ...filled, dateAgreed: draft.agreed };
+		return timesOnDate(known, draft, date);
 	}
 	if (draft.time && known.date) {
 		return {
@@ -58,9 +72,9 @@ function mergeTimes(known: EventPayload, draft: EventDraft, item: Item): Times {
 		};
 	}
 	return {
-		date: known.date,
-		startTime: known.startTime,
-		endTime: known.endTime,
+		...(known.date !== undefined && { date: known.date }),
+		...(known.startTime !== undefined && { startTime: known.startTime }),
+		...(known.endTime !== undefined && { endTime: known.endTime }),
 		dateAgreed: known.dateAgreed,
 		timeGuessed: known.timeGuessed,
 	};
@@ -96,10 +110,11 @@ export function mergePayload(
 	draft: EventDraft,
 	item: Item
 ): EventPayload {
+	const place = draft.place ?? known.place;
 	return {
 		...known,
 		name: draft.name ?? known.name,
-		place: draft.place ?? known.place,
+		...(place !== undefined && { place }),
 		...mergeTimes(known, draft, item),
 		eventKind: mergeKind(baseKind, item.eventKind),
 		atJfloorScore: Math.max(known.atJfloorScore, item.atJfloorScore),

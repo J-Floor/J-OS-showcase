@@ -33,7 +33,7 @@ export type OptionRecord = {
 /** The field props Select and Combobox share. */
 export type SelectionFieldProps = {
 	/** Show a clear control when a value is selected. */
-	allowClearing?: boolean;
+	allowClearing?: boolean | undefined;
 	/** Placeholder shown while nothing is selected. */
 	placeholder?: ValueTextProps["placeholder"];
 };
@@ -47,9 +47,9 @@ export type OptionPartProps = {
 	 * option's own text (its `OptionText`, or its plain text children), so
 	 * it is only needed when that text is not a string.
 	 */
-	label?: string;
+	label?: string | undefined;
 	/** The option cannot be picked. */
-	disabled?: boolean;
+	disabled?: boolean | undefined;
 	children?: JSX.Element;
 };
 

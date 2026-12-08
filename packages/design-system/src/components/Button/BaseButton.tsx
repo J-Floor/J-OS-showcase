@@ -31,12 +31,11 @@ export type BaseButtonProps = {
 	 * `as="a"` gets `aria-disabled`, loses its `href` (no middle click or
 	 * context menu opens it) and has its click prevented instead.
 	 */
-	as?: ValidComponent;
+	as?: ValidComponent | undefined;
 	/** Controlled loading state. */
-	isLoading?: boolean;
+	isLoading?: boolean | undefined;
 	/** A returned promise keeps the button loading until it settles. */
-	// oxlint-disable-next-line typescript/no-invalid-void-type -- it's a return type
-	onClick?: (event: ButtonClickEvent) => void | Promise<unknown>;
+	onClick?: ((event: ButtonClickEvent) => unknown) | undefined;
 	/** The rendered element, which `as` can make something other than a button. */
 	ref?: JSX.HTMLAttributes<HTMLElement>["ref"];
 } & PropsWithDisabling &

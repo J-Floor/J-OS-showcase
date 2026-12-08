@@ -1,12 +1,20 @@
 import { Input, PropertyRow, Query, SkeletonList } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { createSignal, For, Show, type Accessor } from "solid-js";
+import type { Result } from "neverthrow";
+import {
+	type Accessor,
+	createEffect,
+	createSignal,
+	For,
+	on,
+	Show,
+} from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import { displayName } from "../../../convex/lib/names.ts";
 import { MAX_LINKS } from "../../../convex/lib/safeUrl.ts";
-import { call } from "../../lib/call.ts";
+import { type ClientError, call } from "../../lib/call.ts";
 import { createActionError } from "../../shared/createActionError.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { ICONS } from "../../shared/icons.ts";
@@ -44,6 +52,13 @@ function sanitizePhone(value: string): string {
 	return value.replaceAll(/[^\d+()\s-]/g, "");
 }
 
+/** A cleared phone, or one with nothing phone-like left, is `null`, never "". */
+function phoneOrNull(value: string | null): string | null {
+	if (value === null) return null;
+	const cleaned = sanitizePhone(value).trim();
+	return cleaned === "" ? null : cleaned;
+}
+
 /**
  * A non-board member's own editable profile. Reads the caller's live row from
  * `getCurrentPerson` each render (never a snapshot — apps/web/AGENTS.md's
@@ -56,8 +71,11 @@ export function MyProfile() {
 	const me = useQuery(api.people.getCurrentPerson, {});
 	const update = useMutation(api.people.updateOwnProfile);
 	const { error, trackResult } = createActionError();
-	async function patch(fields: ProfilePatch): Promise<void> {
-		await trackResult(
+	/** Resolves with the save's Result, so the field reverts on a refusal. */
+	function patch(
+		fields: ProfilePatch
+	): Promise<Result<unknown, ClientError>> {
+		return trackResult(
 			call(update.mutateAsync(fields), "Could not save your profile.")
 		);
 	}
@@ -72,10 +90,7 @@ export function MyProfile() {
 			<Query.Content of={me.data()}>
 				{(person) => (
 					<>
-						<ProfileForm
-							person={person}
-							onPatch={(fields) => void patch(fields)}
-						/>
+						<ProfileForm person={person} onPatch={patch} />
 						<InlineError message={error()} />
 					</>
 				)}
@@ -88,7 +103,7 @@ export function MyProfile() {
  *  the person as an accessor so a query push updates the fields in place. */
 function ProfileForm(props: {
 	person: Accessor<OwnPerson>;
-	onPatch: (fields: ProfilePatch) => void;
+	onPatch: (fields: ProfilePatch) => Promise<Result<unknown, ClientError>>;
 }) {
 	function person() {
 		return props.person();
@@ -103,53 +118,39 @@ function ProfileForm(props: {
 			</PropertyRow>
 			<PhoneField
 				value={person().phone}
-				onCommit={(value) => {
-					props.onPatch({ phone: sanitizePhone(value) });
-				}}
+				onCommit={(value) =>
+					props.onPatch({ phone: phoneOrNull(value) })
+				}
 			/>
 			<CompanyField
 				label="Company"
 				value={person().venture?.name}
-				onCommit={(value) => {
-					props.onPatch({ ventureName: value });
-				}}
+				onCommit={(value) => props.onPatch({ ventureName: value })}
 			/>
 			<DescriptionRow
 				value={person().venture?.description}
-				onCommit={(value) => {
-					props.onPatch({ description: value });
-				}}
+				onCommit={(value) => props.onPatch({ description: value })}
 			/>
 			<VerticalField
 				value={person().vertical}
-				onCommit={(value) => {
-					props.onPatch({ vertical: value });
-				}}
+				onCommit={(value) => props.onPatch({ vertical: value })}
 			/>
 			<ProductStageField
 				value={person().venture?.productStage}
-				onCommit={(value) => {
-					props.onPatch({ productStage: value });
-				}}
+				onCommit={(value) => props.onPatch({ productStage: value })}
 			/>
 			<FundingStageField
 				value={person().venture?.fundingStage}
-				onCommit={(value) => {
-					props.onPatch({ fundingStage: value });
-				}}
+				onCommit={(value) => props.onPatch({ fundingStage: value })}
 			/>
 			<TeamSizeField
 				value={person().venture?.teamSize}
-				onCommit={(value) => {
-					props.onPatch({ teamSize: value });
-				}}
+				onCommit={(value) => props.onPatch({ teamSize: value })}
 			/>
 			<PropertyRow icon={ICONS.link} label="Links">
 				<LinksEditor
 					initial={person().venture?.links ?? []}
-					onSave={(links) => {
-						props.onPatch({ links });
-					}}
+					onSave={(links) => props.onPatch({ links })}
 				/>
 			</PropertyRow>
 		</div>
@@ -160,28 +161,48 @@ function ProfileForm(props: {
  * Up to 4 URL slots with the sign-up form's progressive reveal
  * (`SignUp.tsx:551-586`): each optional slot appears once the previous has a
  * value, and only the contiguous filled prefix is saved (via the shared
- * `buildLinks`). Seeded once from the member's current links at mount; on blur
- * it rebuilds the array and calls `onSave`. The parent `Query.Content` is
- * non-keyed (see `MyProfile`), so this mounts once and `slots` persists in
- * place across saves — a query push after saving one field no longer remounts
- * this editor and drops whatever the user is mid-typing into another slot.
+ * `buildLinks`). Seeded from the member's links at mount, and re-seeded when a
+ * query push changes them. A push is held back only while the member has typed
+ * into a slot and not yet left it, so it never replaces that typing. On blur it
+ * saves the typed links, and only when the URL list differs from the saved one.
+ * A refused save leaves the refused URLs in the slots, with the error shown
+ * beside them: the editor does not revert them. The parent `Query.Content` is
+ * non-keyed (see `MyProfile`), so this editor mounts once and keeps its place
+ * across saves.
  */
 function LinksEditor(props: {
 	initial: VentureLinkValue[];
-	onSave: (links: NonNullable<ProfilePatch["links"]>) => void;
+	onSave: (links: NonNullable<ProfilePatch["links"]>) => unknown;
 }) {
-	const seed = LINK_SLOTS.map((index) => props.initial[index]?.url ?? "");
-	const [slots, setSlots] = createSignal<string[]>(seed);
+	const [slots, setSlots] = createSignal<string[]>(seedSlots(props.initial));
+	const [typed, setTyped] = createSignal(false);
+	createEffect(
+		on(
+			() => props.initial,
+			(links) => {
+				if (!typed()) setSlots(seedSlots(links));
+			},
+			{ defer: true }
+		)
+	);
 	function setSlot(index: number, value: string): void {
+		setTyped(true);
 		setSlots((prev) => {
 			const next = [...prev];
 			next[index] = value;
 			return next;
 		});
 	}
-	function commit(): void {
-		// Pass the member's existing links so an unchanged slot keeps its label.
-		props.onSave(buildLinks(slots(), props.initial));
+	function blur(): void {
+		// Nothing typed: the slots show the saved links, so there is nothing to
+		// send, and a push that arrived meanwhile has already been applied.
+		if (typed()) {
+			const links = buildLinks(slots(), props.initial);
+			const before = props.initial.map((link) => link.url);
+			// Compare the URLs: a changed label alone is not something a slot edits.
+			if (!sameUrls(links, before)) void props.onSave(links);
+		}
+		setTyped(false);
 	}
 	return (
 		<div class={styles.links}>
@@ -195,7 +216,7 @@ function LinksEditor(props: {
 				onValueChange={(event) => {
 					setSlot(0, event.currentTarget.value);
 				}}
-				onBlur={commit}
+				onBlur={blur}
 			/>
 			<For each={OPTIONAL_LINK_SLOTS}>
 				{(index) => (
@@ -210,11 +231,25 @@ function LinksEditor(props: {
 							onValueChange={(event) => {
 								setSlot(index, event.currentTarget.value);
 							}}
-							onBlur={commit}
+							onBlur={blur}
 						/>
 					</Show>
 				)}
 			</For>
 		</div>
+	);
+}
+
+function seedSlots(links: VentureLinkValue[]): string[] {
+	return LINK_SLOTS.map((index) => links[index]?.url ?? "");
+}
+
+function sameUrls(
+	links: readonly { url: string }[],
+	urls: readonly string[]
+): boolean {
+	return (
+		links.length === urls.length &&
+		links.every((link, index) => link.url === urls[index])
 	);
 }

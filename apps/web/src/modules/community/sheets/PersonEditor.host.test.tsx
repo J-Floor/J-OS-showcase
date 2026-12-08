@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { ok } from "neverthrow";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { PersonRow } from "../../../../convex/people.ts";
 import { withRowDecisions } from "../../../../test-stubs/personRow.ts";
+import { personFields } from "../fields.ts";
 
+const { mutateAsync } = vi.hoisted(() => ({
+	mutateAsync: vi.fn(() => Promise.resolve(ok(undefined))),
+}));
 vi.mock("convex-solidjs", () => ({
-	useMutation: () => ({ mutateAsync: vi.fn() }),
+	useMutation: () => ({ mutateAsync }),
 }));
 
 vi.mock("../data/communityData.tsx", () => ({
@@ -21,6 +26,7 @@ import { EditableDetail } from "./PersonEditor.tsx";
 
 afterEach(() => {
 	cleanup();
+	mutateAsync.mockClear();
 });
 
 function guestRow(fields: {
@@ -68,4 +74,20 @@ test("no host row at all where no host can be set and none is named", () => {
 	));
 	expect(screen.queryByText("Pick a host")).toBeNull();
 	expect(screen.queryByText("Hosted by")).toBeNull();
+});
+
+test("blanking the first name and blurring sends nothing and says it is required", () => {
+	render(() => (
+		<EditableDetail
+			person={guestRow({ canSetHost: false })}
+			isOpen={() => true}
+		/>
+	));
+	const firstName = screen.getByRole("textbox", {
+		name: personFields.firstName.label,
+	});
+	fireEvent.input(firstName, { target: { value: "" } });
+	fireEvent.blur(firstName);
+	expect(mutateAsync).not.toHaveBeenCalled();
+	expect(screen.getByText("Required.")).toBeInTheDocument();
 });

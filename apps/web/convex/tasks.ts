@@ -7,13 +7,23 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authorizeEdit } from "./lib/authGuard.ts";
 import { TASK_BATCH_MAX } from "./lib/constants.ts";
 import { isActiveBoardLevel } from "./lib/derive.ts";
+import { presentFields } from "./lib/docPatch.ts";
+import type { InputError } from "./lib/errors/input.ts";
 import type { TasksError } from "./lib/errors/tasks.ts";
 import { can } from "./lib/functions.ts";
 import { nameOf } from "./lib/names.ts";
 import { checkPersonReference } from "./lib/peopleRefs.ts";
 import { readOnce } from "./lib/readOnce.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
-import { checkBatch, checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
+import {
+	checkBatch,
+	checkLength,
+	clearable,
+	normalizeText,
+	NAME_MAX,
+	requiredText,
+	TEXT_MAX,
+} from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { taskStatus } from "./schema.ts";
 
@@ -97,20 +107,28 @@ export const list = can("view")
 		},
 	});
 
+/** The task fields both create and update take; only the title differs. */
+const TASK_FIELD_ARGS = {
+	description: clearable(v.string()),
+	status: v.optional(taskStatus),
+	assigneeIds: v.optional(v.array(v.id("people"))),
+	projectId: clearable(v.id("projects")),
+	dueDate: clearable(v.number()),
+};
+
 export const create = can("manage")
 	.the("Tasks")
 	.mutation({
-		args: {
-			title: v.string(),
-			description: v.optional(v.string()),
-			status: v.optional(taskStatus),
-			assigneeIds: v.optional(v.array(v.id("people"))),
-			projectId: v.optional(v.id("projects")),
-			dueDate: v.optional(v.number()),
-		},
+		args: { title: v.string(), ...TASK_FIELD_ARGS },
 		handler: async (context, args) => {
-			unwrap(checkLength(args.title, NAME_MAX));
-			unwrap(checkLength(args.description, TEXT_MAX));
+			const title = unwrap(
+				requiredText<InputError>(args.title, {
+					type: "TaskTitleRequired",
+				})
+			);
+			const description = normalizeText(args.description);
+			unwrap(checkLength(title, NAME_MAX));
+			unwrap(checkLength(description ?? undefined, TEXT_MAX));
 			unwrap(
 				await checkNewAssignees(
 					context,
@@ -121,17 +139,19 @@ export const create = can("manage")
 			);
 			const assigneeIds = args.assigneeIds ?? [];
 			const id = await context.db.insert("tasks", {
-				title: args.title,
-				description: args.description,
+				title,
+				...presentFields({ description }),
 				status: args.status ?? "backlog",
 				assigneeIds,
-				projectId: args.projectId,
-				dueDate: args.dueDate,
+				...(args.projectId !== undefined &&
+					args.projectId !== null && { projectId: args.projectId }),
+				...(args.dueDate !== undefined &&
+					args.dueDate !== null && { dueDate: args.dueDate }),
 				createdBy: context.viewer._id,
 			});
 			await notifyNewTaskAssignees(context, {
 				taskId: id,
-				title: args.title,
+				title,
 				before: [],
 				after: assigneeIds,
 				actorId: context.viewer._id,
@@ -146,11 +166,7 @@ export const update = can("manage")
 		args: {
 			id: v.id("tasks"),
 			title: v.optional(v.string()),
-			description: v.optional(v.string()),
-			status: v.optional(taskStatus),
-			assigneeIds: v.optional(v.array(v.id("people"))),
-			projectId: v.optional(v.union(v.id("projects"), v.null())),
-			dueDate: v.optional(v.union(v.number(), v.null())),
+			...TASK_FIELD_ARGS,
 		},
 		handler: async (context, { id, ...patch }) => {
 			const { clean } = authorizeEdit(patch, "title");

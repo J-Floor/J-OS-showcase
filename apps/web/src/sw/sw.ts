@@ -41,7 +41,7 @@ precache.addToCacheList(manifest);
 
 function requestFor(entry: PrecacheEntry): Request {
 	return new Request(entry.url, {
-		integrity: entry.integrity,
+		...(entry.integrity !== undefined && { integrity: entry.integrity }),
 		cache: entry.revision ? "reload" : "default",
 		credentials: "same-origin",
 	});

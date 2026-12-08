@@ -29,21 +29,27 @@ export type ButtonProps = {
 	 * Both read their font from `--button-pill-font`, falling back to the
 	 * design-system sans.
 	 */
-	variant?: "primary" | "secondary" | "tertiary" | "pill" | "pill-light";
+	variant?:
+		| "primary"
+		| "secondary"
+		| "tertiary"
+		| "pill"
+		| "pill-light"
+		| undefined;
 	/**
 	 * Trigger props from an outer Ark `asChild` (a Dialog, Menu or Tour
 	 * trigger). Pass the bag here rather than spreading it: its attributes
 	 * land on the button, and its `onClick` runs before the Button's own,
 	 * behind the same loading guard.
 	 */
-	triggerProps?: TriggerProps;
+	triggerProps?: TriggerProps | undefined;
 	/**
 	 * The key that fires this button, named in `aria-keyshortcuts` (a bare
 	 * modifier names none). That is how a shortcut press finds the button
 	 * it fires, so an overlay it opens grows out of it. Attribute only: to
 	 * show the key, pass a `<Kbd>` child.
 	 */
-	shortcut?: ShortcutHint;
+	shortcut?: ShortcutHint | undefined;
 } & BaseButtonProps &
 	WithPartClasses<"content" | "loadingSpinner">;
 

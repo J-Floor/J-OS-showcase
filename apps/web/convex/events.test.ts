@@ -1490,3 +1490,56 @@ describe("listWebsiteEvents", () => {
 		]);
 	});
 });
+
+describe("updateEvent description clear", () => {
+	it("a null description removes the description", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			description: "Bring a laptop",
+		});
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			description: null,
+		});
+		const doc = await backend.run(async (context) =>
+			context.db.get(eventId)
+		);
+		expect("description" in (doc ?? {})).toBe(false);
+	});
+});
+
+describe("createEvent text rules", () => {
+	it("trims the name it stores", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(api.events.createEvent, {
+			...eventInput,
+			name: "  Padded Night  ",
+		});
+		const doc = await backend.run(async (context) =>
+			context.db.get(eventId)
+		);
+		expect(doc?.name).toBe("Padded Night");
+	});
+
+	it("refuses a blank name and writes no event", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		await expect(
+			asBoard.mutation(api.events.createEvent, {
+				...eventInput,
+				name: "   ",
+			})
+		).rejects.toThrow(/EventNameRequired/);
+		const rows = await backend.run(async (context) =>
+			context.db.query("events").collect()
+		);
+		expect(rows).toEqual([]);
+	});
+});

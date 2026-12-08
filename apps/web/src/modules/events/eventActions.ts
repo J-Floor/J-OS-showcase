@@ -57,7 +57,10 @@ export function createEventsPageActions(options: {
  * (`Mod+Enter`) submits the create form.
  */
 export function createEventSheetActions(
-	sheet: OpenProps & { event?: Doc<"events">; loading?: boolean },
+	sheet: OpenProps & {
+		event?: Doc<"events"> | undefined;
+		loading?: boolean | undefined;
+	},
 	form: EventCreateFormState
 ) {
 	const can = useCan();

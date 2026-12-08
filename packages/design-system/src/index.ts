@@ -248,6 +248,12 @@ export {
 	type NumberInputProps,
 } from "./components/NumberInput/NumberInput.tsx";
 export {
+	type CommitProps,
+	type CommitResult,
+	createCommitDraft,
+	holdsDirtyDraft,
+} from "./utils/commitDraft.ts";
+export {
 	Checkbox,
 	type CheckboxProps,
 } from "./components/Checkbox/Checkbox.tsx";
@@ -260,6 +266,14 @@ export {
 	type SelectRootProps,
 	type SelectSelectedOptionsProps,
 } from "./components/Select/Select.tsx";
+export {
+	SingleSelect,
+	type SingleSelectProps,
+} from "./components/SingleSelect/SingleSelect.tsx";
+export {
+	MultiSelect,
+	type MultiSelectProps,
+} from "./components/MultiSelect/MultiSelect.tsx";
 export { Table, type TableRootProps } from "./components/Table/Table.tsx";
 export { TableSkeleton } from "./components/Table/SkeletonRows.tsx";
 export {

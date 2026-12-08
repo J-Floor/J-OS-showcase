@@ -18,8 +18,10 @@ import {
 	restoreViewTransitions,
 	transitionSettled,
 } from "../../test/viewTransitionFakes.ts";
+import { DIRTY_DRAFT_ATTRIBUTE } from "../../utils/commitDraft.ts";
 import { MORPH_SCRIM, MORPH_TITLE } from "../../utils/morphNames.ts";
 import { SWIPE_MIN_DISTANCE } from "../../utils/swipe.ts";
+import { NumberInput } from "../NumberInput/NumberInput.tsx";
 
 import { Dialog } from "./Dialog.tsx";
 
@@ -565,4 +567,36 @@ test("flush marks the card to drop its padding", () => {
 test("a card is padded unless it asks to be flush", () => {
 	renderPlaced();
 	expect(screen.getByRole("dialog")).not.toHaveAttribute("data-flush");
+});
+
+test("Escape in a dialog field with a dirty draft is kept by the dialog, and a clean field closes it", async () => {
+	const onOpenChange = vi.fn();
+	render(() => (
+		<Dialog.Root open onOpenChange={onOpenChange}>
+			<Dialog.Content>
+				<NumberInput label="N" value="3" onCommit={vi.fn()} />
+			</Dialog.Content>
+		</Dialog.Root>
+	));
+	const input = screen.getByRole<HTMLInputElement>("spinbutton");
+	input.focus();
+	function press(): KeyboardEvent {
+		const event = new KeyboardEvent("keydown", {
+			key: "Escape",
+			bubbles: true,
+			cancelable: true,
+		});
+		input.dispatchEvent(event);
+		return event;
+	}
+	input.setAttribute(DIRTY_DRAFT_ATTRIBUTE, "");
+	await waitFor(() => {
+		expect(press().defaultPrevented).toBe(true);
+	});
+	expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	input.removeAttribute(DIRTY_DRAFT_ATTRIBUTE);
+	await waitFor(() => {
+		press();
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
 });

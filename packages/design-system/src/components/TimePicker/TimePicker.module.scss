@@ -20,6 +20,11 @@
 	}
 }
 
+/* The clear button sits after the segments and keeps its own size. */
+.clearTrigger {
+	flex: 0 0 auto;
+}
+
 .icon[data-icon] {
 	color: var(--jf-fg-muted);
 	pointer-events: none;

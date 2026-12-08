@@ -51,6 +51,12 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
+      # The build runs vite only; this step is the type gate. Turbo restores
+      # it from the Checks run of the same commit when that run cached it.
+      - name: Typecheck
+        if: steps.scope.outputs.affected == 'true'
+        run: bunx --bun turbo run typecheck --filter=@j-os/landing-page
+
       - name: Build website
         if: steps.scope.outputs.affected == 'true'
         env:

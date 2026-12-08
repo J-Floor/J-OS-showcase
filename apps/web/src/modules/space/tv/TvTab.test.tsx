@@ -8,6 +8,7 @@ import {
 	waitFor,
 	within,
 } from "@solidjs/testing-library";
+import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ConfirmProvider } from "../../../shared/confirm.tsx";
@@ -106,7 +107,10 @@ const SLIDES = [
 
 beforeEach(() => {
 	convexMock.mutate.mockClear();
-	convexMock.set("tvContent:listConfigSlides", SLIDES);
+	convexMock.set(
+		"tvContent:listConfigSlides",
+		SLIDES.map((slide) => ({ ...slide }))
+	);
 	convexMock.set("tv:getConfig", { transition: "fade", version: 1 });
 	convexMock.set("tv:listDevices", []);
 	convexMock.set("tvContent:getPackState", {
@@ -282,7 +286,18 @@ async function typeDuration(
 	return input;
 }
 
-test("a valid duration is saved when the field is left, and the field keeps it until the list shows it", async () => {
+test("a valid duration is saved when the field is left, and the box shows it once the list does", async () => {
+	// Convex order: the refetch that carries the write lands before the
+	// mutation's promise resolves.
+	convexMock.mutate.mockImplementationOnce(() => {
+		convexMock.set(
+			"tvContent:listConfigSlides",
+			SLIDES.map((slide) =>
+				slide._id === "welcome" ? { ...slide, durationSec: 40 } : slide
+			)
+		);
+		return Promise.resolve(null);
+	});
 	renderTab();
 	const input = await typeDuration("Welcome", "40");
 	input.blur();
@@ -295,14 +310,6 @@ test("a valid duration is saved when the field is left, and the field keeps it u
 			}
 		);
 	});
-	// The list has not refetched: the old 15 must not flick back.
-	expect(durationField("Welcome")).toHaveValue("40");
-	convexMock.set(
-		"tvContent:listConfigSlides",
-		SLIDES.map((slide) =>
-			slide._id === "welcome" ? { ...slide, durationSec: 40 } : slide
-		)
-	);
 	await waitFor(() => {
 		expect(durationField("Welcome")).toHaveValue("40");
 	});
@@ -323,13 +330,31 @@ test("Enter saves a valid duration", async () => {
 	});
 });
 
+test("a refused duration puts the old seconds back in the box", async () => {
+	convexMock.mutate.mockRejectedValueOnce(
+		new ConvexError({ code: "Forbidden", message: "Not allowed." })
+	);
+	renderTab();
+	const input = await typeDuration("Welcome", "40");
+	input.blur();
+	await waitFor(() => {
+		expect(convexMock.mutate).toHaveBeenCalledWith(
+			"tvContent:updateConfigSlide",
+			{ id: "welcome", durationSec: 40 }
+		);
+	});
+	await waitFor(() => {
+		expect(durationField("Welcome")).toHaveValue("15");
+	});
+});
+
 test.each([
-	["", "Enter the seconds"],
+	["", "Required."],
 	["4", "whole number of seconds"],
 	["301", "whole number of seconds"],
 	["12.5", "whole number of seconds"],
 ])(
-	"an invalid duration %j is explained and not saved",
+	"an invalid duration %j is explained, not saved, and reverted to the saved seconds",
 	async (value, message) => {
 		renderTab();
 		const input = await typeDuration("Welcome", value);
@@ -341,7 +366,7 @@ test.each([
 			"tvContent:updateConfigSlide",
 			expect.anything()
 		);
-		expect(input).toHaveValue(value);
+		expect(input).toHaveValue("15");
 	}
 );
 

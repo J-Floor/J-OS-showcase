@@ -42,7 +42,7 @@ function DraggableCard(props: {
 	grouped: boolean;
 	transformFor: (id: string, own: Vec) => Vec;
 	onClick: () => void;
-	onHoverIntent?: () => void;
+	onHoverIntent?: (() => void) | undefined;
 }): JSX.Element {
 	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
 	const draggable = createDraggable(props.task._id);
@@ -83,7 +83,7 @@ function Column(props: {
 	isGrouped: (id: string) => boolean;
 	transformFor: (id: string, own: Vec) => Vec;
 	onCardClick: (task: Task) => void;
-	onCardHoverIntent?: (task: Task) => void;
+	onCardHoverIntent?: ((task: Task) => void) | undefined;
 	onAdd: () => void;
 }): JSX.Element {
 	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
@@ -202,7 +202,7 @@ type KanbanBoardProps = {
 	projects: Project[];
 	onCardClick: (task: Task) => void;
 	/** The pointer rested on a card: its sheet is about to open. */
-	onCardHoverIntent?: (task: Task) => void;
+	onCardHoverIntent?: ((task: Task) => void) | undefined;
 	onAddTask: (status: TaskStatus) => void;
 	/** The selected cards and their Delete: the tab owns them, so its bar
 	 *  can hold the Delete. */

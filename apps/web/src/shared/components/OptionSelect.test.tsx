@@ -8,6 +8,8 @@ import {
 } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { pickOption } from "../../../test-stubs/uiHelpers.ts";
+
 import { OptionSelect } from "./OptionSelect.tsx";
 
 afterEach(cleanup);
@@ -17,11 +19,6 @@ const OPTIONS = [
 	{ value: "b", label: "Beta" },
 ] as const;
 
-async function pick(option: string): Promise<void> {
-	fireEvent.click(screen.getByRole("combobox", { name: "Letter" }));
-	fireEvent.click(await screen.findByRole("option", { name: option }));
-}
-
 test("shows the placeholder with no value", () => {
 	render(() => (
 		<OptionSelect
@@ -29,7 +26,7 @@ test("shows the placeholder with no value", () => {
 			placeholder="Pick one"
 			options={OPTIONS}
 			value={undefined}
-			onChange={() => {}}
+			onCommit={() => {}}
 		/>
 	));
 	expect(screen.getByRole("combobox", { name: "Letter" })).toHaveTextContent(
@@ -37,59 +34,90 @@ test("shows the placeholder with no value", () => {
 	);
 });
 
-test("a new pick sends the value", async () => {
-	const onChange = vi.fn();
+test("a new pick commits the value", async () => {
+	const onCommit = vi.fn();
 	render(() => (
 		<OptionSelect
 			label="Letter"
 			options={OPTIONS}
 			value="a"
-			onChange={onChange}
+			onCommit={onCommit}
 		/>
 	));
-	await pick("Beta");
-	expect(onChange).toHaveBeenCalledExactlyOnceWith("b");
+	await pickOption("Letter", "Beta");
+	expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
 });
 
-test("picking the current value again sends nothing", async () => {
-	const onChange = vi.fn();
+test("picking the current value again commits nothing", async () => {
+	const onCommit = vi.fn();
 	render(() => (
 		<OptionSelect
 			label="Letter"
 			options={OPTIONS}
 			value="a"
-			onChange={onChange}
+			onCommit={onCommit}
 		/>
 	));
-	await pick("Alpha");
-	expect(onChange).not.toHaveBeenCalled();
+	await pickOption("Letter", "Alpha");
+	expect(onCommit).not.toHaveBeenCalled();
 });
 
-test("a clearable select sends undefined when emptied", async () => {
-	const onChange = vi.fn();
+test("a select commits null when emptied, if it allows clearing", async () => {
+	const onCommit = vi.fn();
 	render(() => (
 		<OptionSelect
 			label="Letter"
 			options={OPTIONS}
 			value="a"
-			clearable
-			onChange={onChange}
+			allowClearing
+			onCommit={onCommit}
 		/>
 	));
 	fireEvent.click(screen.getByRole("button", { name: /clear/i }));
 	await waitFor(() => {
-		expect(onChange).toHaveBeenCalledExactlyOnceWith(undefined);
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
 	});
 });
 
-test("a select that is not clearable has no clear control", () => {
+test("a select has no clear control unless it allows clearing", () => {
 	render(() => (
 		<OptionSelect
 			label="Letter"
 			options={OPTIONS}
 			value="a"
-			onChange={() => {}}
+			onCommit={() => {}}
 		/>
 	));
 	expect(screen.queryByRole("button", { name: /clear/i })).toBeNull();
+});
+
+test("a required select has no clear control", () => {
+	render(() => (
+		<OptionSelect
+			label="Letter"
+			options={OPTIONS}
+			value="a"
+			required
+			onCommit={() => {}}
+		/>
+	));
+	expect(screen.queryByRole("button", { name: /clear/i })).toBeNull();
+});
+
+test("re-picking the old value during a save is sent", async () => {
+	const onCommit = vi.fn(() => new Promise<never>(() => {}));
+	render(() => (
+		<OptionSelect
+			label="Letter"
+			options={OPTIONS}
+			value="a"
+			onCommit={onCommit}
+		/>
+	));
+	await pickOption("Letter", "Beta");
+	await pickOption("Letter", "Alpha");
+	expect(onCommit.mock.calls).toEqual([
+		["b", undefined],
+		["a", undefined],
+	]);
 });

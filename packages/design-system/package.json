@@ -54,6 +54,7 @@
 		"@fontsource-variable/material-symbols-sharp": "^5.3.9",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
 		"@solidjs/testing-library": "catalog:",

@@ -54,17 +54,17 @@ function PersonTitle(props: {
 export function RosterSheet<Row extends PersonRow>(props: {
 	isOpen: boolean;
 	/** Build the sheet ahead of its first open (a row's hover intent). */
-	prebuild?: boolean;
+	prebuild?: boolean | undefined;
 	isLoading: boolean;
 	selected: Row | undefined;
 	isEditing: boolean;
 	onToggleEditing: () => void;
-	nav?: SheetNavState;
+	nav?: SheetNavState | undefined;
 	onClose: () => void;
 	actions: ActionDescriptor<Row>[];
 	scope: ShortcutScope;
 	/** Rendered above the decision buttons (Applications' score field). */
-	footerLead?: FooterLead;
+	footerLead?: FooterLead | undefined;
 	/** The sheet's keys (`ActionKeys`), bound inside it so they yield to
 	 *  what is shown over it. */
 	children?: JSX.Element;

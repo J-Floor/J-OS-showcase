@@ -20,9 +20,9 @@ export function MetricTile(props: {
 	label: string;
 	value: JSX.Element;
 	/** Show a skeleton in place of the value while it is still loading. */
-	loading?: boolean;
-	detail?: string;
-	tone?: MetricTone;
+	loading?: boolean | undefined;
+	detail?: string | undefined;
+	tone?: MetricTone | undefined;
 }): JSX.Element {
 	return (
 		<div class={styles.tile}>

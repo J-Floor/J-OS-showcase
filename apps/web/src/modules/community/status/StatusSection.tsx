@@ -6,7 +6,7 @@ import {
 	PropertyRow,
 	Status,
 } from "@j-os/design-system";
-import { For, Match, Show, Switch, type JSX } from "solid-js";
+import { For, Index, Match, Show, Switch, type JSX } from "solid-js";
 
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import type {
@@ -36,7 +36,7 @@ import styles from "./StatusSection.module.scss";
  */
 function StatusValue(props: {
 	line: FactLine;
-	field?: FieldDefinition;
+	field?: FieldDefinition | undefined;
 }): JSX.Element {
 	return (
 		<Status status={props.line.tone}>
@@ -100,6 +100,29 @@ function AgreementValue(props: {
 }
 
 /**
+ * The access-until control. It reads the fact through an accessor, so a query
+ * push updates `value` in place: the control keeps its mounted draft (and its
+ * focus) instead of remounting, which would commit a half-typed date on unmount.
+ */
+function AccessUntilField(props: {
+	fact: StatusFact;
+	person: Doc<"people">;
+}): JSX.Element {
+	return (
+		<Show when={accessAt(props.fact)}>
+			{(access) => (
+				<AccessUntilControl
+					personId={props.person._id}
+					value={access().at}
+					accessUntilLocal={props.person.accessUntilLocal}
+					name={displayName(props.person)}
+				/>
+			)}
+		</Show>
+	);
+}
+
+/**
  * One fact's value: text, or the control that changes it.
  *
  * Two of these lines are board DECISIONS rather than consequences of one — the
@@ -110,7 +133,7 @@ function AgreementValue(props: {
 function FactValue(props: {
 	fact: StatusFact;
 	person: Doc<"people">;
-	editing?: boolean;
+	editing?: boolean | undefined;
 }): JSX.Element {
 	function name(): string {
 		return displayName(props.person);
@@ -159,20 +182,12 @@ function FactValue(props: {
 			</Match>
 			<Match
 				when={
-					props.editing === true && canExtendWindow(props.person)
-						? accessAt(props.fact)
-						: undefined
+					props.editing === true &&
+					props.fact.id === "access_until" &&
+					canExtendWindow(props.person)
 				}
-				keyed
 			>
-				{(access) => (
-					<AccessUntilControl
-						personId={props.person._id}
-						value={access.at}
-						accessUntilLocal={props.person.accessUntilLocal}
-						name={name()}
-					/>
-				)}
+				<AccessUntilField fact={props.fact} person={props.person} />
 			</Match>
 		</Switch>
 	);
@@ -198,28 +213,28 @@ export function StatusSection(props: {
 	/** The person, for the lines that are editable rather than derived. */
 	person: Doc<"people">;
 	/** In edit mode the door and access-until lines become their controls. */
-	editing?: boolean;
+	editing?: boolean | undefined;
 	/** Receives the board step ID, not its label — the handler dispatches it. */
-	onCompleteBoardTask?: (stepId: BoardTask["id"]) => void;
+	onCompleteBoardTask?: ((stepId: BoardTask["id"]) => void) | undefined;
 }): JSX.Element {
 	return (
 		<div>
-			<For each={props.status.facts}>
+			<Index each={props.status.facts}>
 				{(fact) => {
 					function line(): FactLine {
-						return factLine(fact);
+						return factLine(fact());
 					}
 					return (
 						<PropertyRow icon={line().icon} label={line().label}>
 							<FactValue
-								fact={fact}
+								fact={fact()}
 								person={props.person}
 								editing={props.editing}
 							/>
 						</PropertyRow>
 					);
 				}}
-			</For>
+			</Index>
 			<For each={props.status.boardTasks}>
 				{(task) => (
 					<PropertyRow icon="pending_actions" label="Board to do">

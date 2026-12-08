@@ -1,9 +1,9 @@
 {
 	"$schema": "./node_modules/fallow/schema.json",
+	"ignorePatterns": ["legacy/**"],
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
 		"apps/web/vitest.mutation.config.ts",
-		"apps/landing-page-legacy/src/entry-server.tsx",
 		"apps/landing-page/src/entry-server.tsx",
 		// The playground loads every *.demo.tsx through import.meta.glob.
 		"packages/design-system/demo/main.tsx",

@@ -27,6 +27,7 @@ import {
 	onboardingWithoutStep,
 	stateOf,
 } from "./lib/lifecycle.ts";
+import { clearable } from "./lib/validate.ts";
 import { appendPerkEvent } from "./perkRequests.ts";
 
 /**
@@ -119,7 +120,7 @@ async function peoplePage(
  * Pass `continueCursor` back as `cursor` until `isDone`.
  */
 export const previewEmailCase = internalQuery({
-	args: { cursor: v.optional(v.union(v.string(), v.null())) },
+	args: { cursor: clearable(v.string()) },
 	handler: async (context, { cursor }) => {
 		const page = await peoplePage(context, cursor);
 		return {
@@ -169,7 +170,7 @@ export const findEmailCollisions = internalQuery({
  * page's only; `previewEmailCase` shows what is left.
  */
 export const migrateEmailCase = internalMutation({
-	args: { cursor: v.optional(v.union(v.string(), v.null())) },
+	args: { cursor: clearable(v.string()) },
 	handler: async (context, { cursor }) => {
 		const page = await peoplePage(context, cursor);
 		let peoplePatched = 0;
@@ -308,7 +309,9 @@ function perkStepsOf(
 		{
 			event: request.status,
 			at: request.statusAt,
-			actorId: request.statusById,
+			...(request.statusById !== undefined && {
+				actorId: request.statusById,
+			}),
 		},
 	];
 }
@@ -336,7 +339,7 @@ async function missingPerkSteps(
 /** Arguments of a paged migration: where the last page ended, and whether
  *  to only report. */
 const PAGED_MIGRATION_ARGS = {
-	cursor: v.optional(v.union(v.string(), v.null())),
+	cursor: clearable(v.string()),
 	dryRun: v.optional(v.boolean()),
 };
 

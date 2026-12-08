@@ -50,7 +50,7 @@ async function insertProspect(
 			stage,
 			stageSince: Date.now(),
 			venture: { name: "Engine Co" },
-			verifiedAt: stage === "verified" ? Date.now() : undefined,
+			...(stage === "verified" && { verifiedAt: Date.now() }),
 		})
 	);
 }

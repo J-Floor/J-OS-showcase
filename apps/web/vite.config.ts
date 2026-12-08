@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import {
 	codeHealthCoverage,
-	codeHealthReporters,
+	codeHealthReporting,
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
@@ -13,6 +13,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 import { APP_NAME } from "./src/lib/constants.ts";
 import { importMapPlugin } from "./vite/importMap.ts";
+import { manifestWithoutThemeColorPlugin } from "./vite/manifestThemeColor.ts";
 
 export default defineConfig(({ mode }) => ({
 	// solid-devtools transforms are dev-only; skip under test to avoid touching
@@ -53,11 +54,8 @@ export default defineConfig(({ mode }) => ({
 							start_url: "/",
 							scope: "/",
 							display: "standalone",
-							// No theme_color: Android then colours an installed app's
-							// navigation bar from the phone's light or dark setting. The
-							// plugin fills in a default when the key is missing, so it is
-							// set to undefined, which JSON leaves out.
-							theme_color: undefined,
+							// No theme_color: manifestWithoutThemeColorPlugin removes the
+							// plugin's default.
 							background_color: "#ffffff",
 							icons: [
 								{
@@ -102,6 +100,7 @@ export default defineConfig(({ mode }) => ({
 							globIgnores: ["agreements/**", "email/**"],
 						},
 					}),
+					manifestWithoutThemeColorPlugin(),
 				]),
 	],
 	resolve: {
@@ -134,7 +133,7 @@ export default defineConfig(({ mode }) => ({
 	},
 	test: {
 		environment: "edge-runtime",
-		reporters: codeHealthReporters,
+		...codeHealthReporting,
 		coverage: codeHealthCoverage({
 			include: ["convex/**/*.ts", "src/**/*.{ts,tsx}"],
 			exclude: ["**/_generated/**", "**/emails/generated/**"],

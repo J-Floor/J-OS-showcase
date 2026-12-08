@@ -10,7 +10,7 @@ export type BadgeProps = Omit<
 	"children"
 > & {
 	/** Status colour. Default "neutral". */
-	status?: TStatus;
+	status?: TStatus | undefined;
 	children: JSX.Element;
 };
 

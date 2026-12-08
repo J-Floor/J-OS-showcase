@@ -96,10 +96,14 @@ export async function applyPreset(
 		await context.db.patch(existing._id, fields);
 		return { person: existing._id };
 	}
+	const { accessFrom, accessUntil, onboarding, ...rest } = fields;
 	const id = await context.db.insert("people", {
 		email: addr,
 		...name,
-		...fields,
+		...rest,
+		...(accessFrom !== undefined && { accessFrom }),
+		...(accessUntil !== undefined && { accessUntil }),
+		...(onboarding !== undefined && { onboarding }),
 	});
 	return { person: id };
 }

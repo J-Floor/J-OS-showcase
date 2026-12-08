@@ -69,9 +69,9 @@ type HandedOn = {
 };
 
 type Handoff = {
-	claimedTarget?: () => HTMLElement | null;
+	claimedTarget?: (() => HTMLElement | null) | undefined;
 	open: boolean;
-	handedOn?: HandedOn;
+	handedOn?: HandedOn | undefined;
 };
 
 /** A claimed handoff: what the closer handed on, if anything. */
@@ -463,10 +463,10 @@ type MorphOptions = {
 	update: () => unknown;
 	/** An overlay opening (the default) or closing. A close offers its
 	 *  handoff (see {@link claimHandoff}). */
-	direction?: "open" | "close";
+	direction?: "open" | "close" | undefined;
 	/** A close's source and opener, handed to the overlay that claims its
 	 *  handoff. */
-	handsOn?: HandedOn;
+	handsOn?: HandedOn | undefined;
 };
 
 /** Animating, and not joining a running transition: its old snapshot is

@@ -113,7 +113,11 @@ function renderHarness(options?: {
 	}
 	render(() => (
 		<AbilityProvider role="board">
-			<MemoryRouter history={options?.history}>
+			<MemoryRouter
+				{...(options?.history !== undefined && {
+					history: options.history,
+				})}
+			>
 				<Route path="*" component={Harness} />
 			</MemoryRouter>
 		</AbilityProvider>

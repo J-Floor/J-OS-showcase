@@ -85,11 +85,9 @@ export function Events(props: { now: number; events: HouseEvent[] }) {
 							<EventRow
 								event={event}
 								now={props.now}
-								order={
-									index() < MAX_ENTRANCE_ROWS
-										? index()
-										: undefined
-								}
+								{...(index() < MAX_ENTRANCE_ROWS
+									? { order: index() }
+									: {})}
 							/>
 						)}
 					</For>

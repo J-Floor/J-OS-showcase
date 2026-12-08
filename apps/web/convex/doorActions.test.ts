@@ -329,7 +329,7 @@ describe("unlockDoor", () => {
 				trigger: "app",
 				email: BOARD,
 				name: "Bo Ard",
-				personId: person?._id,
+				...(person !== undefined && { personId: person._id }),
 				lockNames: ["J Floor City - Downstairs"],
 				operation: "unlock",
 				outcome: "ok",

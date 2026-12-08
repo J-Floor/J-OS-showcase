@@ -36,7 +36,7 @@ const CORNER_VAR = "--jf-brand-corner";
  */
 export type BrandLanding = {
 	box: HTMLElement;
-	mark?: HTMLElement | null;
+	mark?: HTMLElement | null | undefined;
 	kind: TransitionKind;
 };
 
@@ -46,12 +46,12 @@ export type BrandRevealProps = {
 	ready: boolean;
 	/** False: the swap is instant (nothing worth revealing). Read when the
 	 *  swap happens. Default true. */
-	animate?: boolean;
+	animate?: boolean | undefined;
 	/** The splash's content: a full `Logo`, centred on the page background. */
 	splash: JSX.Element;
 	/** A landing for the logo, looked up just before the new snapshot, so it
 	 *  finds what the children rendered; null when none shows. */
-	landing?: () => BrandLanding | null;
+	landing?: (() => BrandLanding | null) | undefined;
 	children: JSX.Element;
 };
 

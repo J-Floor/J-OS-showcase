@@ -60,12 +60,13 @@ export function httpLink(link: string | undefined) {
 		.unwrapOr(undefined);
 }
 export function toHouseEvent(item: WebsiteEvent): HouseEvent {
+	const registration = httpLink(item.link);
 	return {
 		title: item.name,
 		start: new Date(item.startsAt).toISOString(),
 		end: new Date(item.endsAt).toISOString(),
 		description: item.description ?? "",
-		registration: httpLink(item.link),
+		...(registration !== undefined && { registration }),
 	};
 }
 /** A number `Date` can format: finite and inside its range. */

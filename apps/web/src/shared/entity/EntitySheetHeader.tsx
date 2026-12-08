@@ -11,15 +11,15 @@ import { EntitySheetNav } from "./EntitySheetNav.tsx";
  *  and close. */
 export function EntitySheetHeader(props: {
 	title: string;
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 	/** Shows what the fields have saved: an existing row's sheet, never a
 	 *  create form's. */
 	saveStatus?: boolean;
 	/** What views of this entity are counted under (`rowViewKey`): an
 	 *  existing, loaded row's sheet, never a create form's. Shown to the
 	 *  board as an eye with today's count. */
-	viewKey?: string;
+	viewKey?: string | undefined;
 	children?: JSX.Element;
 }): JSX.Element {
 	return (

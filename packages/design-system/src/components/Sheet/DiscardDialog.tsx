@@ -6,7 +6,7 @@ import { Dialog } from "../Dialog/Dialog.tsx";
 type DiscardDialogProps = {
 	open: boolean;
 	/** What would be thrown away: "new event" asks "Discard new event?". */
-	label?: string;
+	label?: string | undefined;
 	/** Keep editing, Escape, an outside click or the close button. */
 	onKeep: () => void;
 	onDiscard: () => void;

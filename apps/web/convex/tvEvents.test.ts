@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import type { DocPatch } from "./lib/docPatch.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import { PACK_FILE_BYTES_MAX } from "./lib/tv/configStore.ts";
 import {
@@ -90,7 +91,7 @@ async function seedConfig(
 
 async function seedEvent(
 	backend: Backend,
-	fields: Partial<Doc<"events">> = {},
+	fields: DocPatch<Doc<"events">> = {},
 	pictureBytes = PICTURE_BYTES
 ): Promise<Id<"events">> {
 	const startsAt = Date.now() + DAY_MS;
@@ -99,7 +100,7 @@ async function seedEvent(
 		const pictureId = await context.storage.store(
 			new Blob([new Uint8Array(pictureBytes)], { type: PNG })
 		);
-		return context.db.insert("events", {
+		const eventId = await context.db.insert("events", {
 			name: "Demo night",
 			description: "Ten teams show what they built.",
 			link: "https://example.com/demo-night",
@@ -110,8 +111,10 @@ async function seedEvent(
 			createdAt: Date.now(),
 			showOnTv: true,
 			pictureId,
-			...fields,
 		});
+		// Patched on top, so an `undefined` override clears the default field.
+		await context.db.patch(eventId, fields);
+		return eventId;
 	});
 }
 

@@ -22,6 +22,7 @@ vi.mock("@j-os/design-system", () => ({
 const toasts = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("../toaster.ts", () => ({ toaster: toasts }));
 
+import { flush } from "../../../test-stubs/uiHelpers.ts";
 import type { ClientError } from "../../lib/call.ts";
 
 import { createEntityPatch } from "./createEntityPatch.ts";
@@ -62,18 +63,14 @@ function setup(
 	});
 }
 
-function flush(): Promise<unknown> {
-	return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 test("a failing save shows its message, and a later success clears it", async () => {
 	let isFailing = true;
 	const entity = setup(() => (isFailing ? refused() : Promise.resolve(null)));
-	entity.patch({ name: "A" });
+	void entity.patch({ name: "A" });
 	await flush();
 	expect(entity.error()).toBe("Not allowed.");
 	isFailing = false;
-	entity.patch({ name: "B" });
+	void entity.patch({ name: "B" });
 	await flush();
 	expect(entity.error()).toBeNull();
 	entity.dispose();
@@ -84,9 +81,9 @@ test("saves to the row the change was made on, and reports each change once", as
 		Promise.resolve({ key, change })
 	);
 	const entity = setup(write);
-	entity.patch({ name: "A" });
+	void entity.patch({ name: "A" });
 	entity.setKey("row2");
-	entity.patch({ name: "B" });
+	void entity.patch({ name: "B" });
 	await flush();
 	expect(write.mock.calls).toEqual([
 		["row1", { name: "A" }],
@@ -100,7 +97,7 @@ test("saves to the row the change was made on, and reports each change once", as
 test("a refusal that lands after the key changed is dropped", async () => {
 	const late = deferred<null>();
 	const entity = setup(() => late.promise.then(refused));
-	entity.patch({ name: "A" });
+	void entity.patch({ name: "A" });
 	entity.setKey("row2");
 	late.resolve(null);
 	await flush();
@@ -110,7 +107,7 @@ test("a refusal that lands after the key changed is dropped", async () => {
 
 test("a failure once the sheet has closed toasts", async () => {
 	const entity = setup(refused, false);
-	entity.patch({ name: "A" });
+	void entity.patch({ name: "A" });
 	await flush();
 	expect(toasts.create).toHaveBeenCalledWith(
 		expect.objectContaining({ title: "Not allowed." })
@@ -121,10 +118,64 @@ test("a failure once the sheet has closed toasts", async () => {
 test("onAttempt hears the Result of the save", async () => {
 	const entity = setup(() => refused());
 	const heard = vi.fn<(result: Result<unknown, ClientError>) => void>();
-	entity.patch({ name: "A" }, heard);
+	void entity.patch({ name: "A" }, undefined, heard);
 	await flush();
 	expect(heard).toHaveBeenCalledTimes(1);
 	expect(heard.mock.calls[0][0].isErr()).toBe(true);
 	expect(heard.mock.calls[0][0]._unsafeUnwrapErr().code).toBe("Forbidden");
+	entity.dispose();
+});
+
+test("patch resolves with an Ok when the write succeeds", async () => {
+	const entity = setup(() => Promise.resolve(null));
+	const result = await entity.patch({ name: "x" });
+	expect(result.isOk()).toBe(true);
+	entity.dispose();
+});
+
+test("patch with an explicit key writes to that row, even after the current key moved", async () => {
+	const write = vi.fn((key: string, change: Patch) =>
+		Promise.resolve({ key, change })
+	);
+	const entity = setup(write);
+	entity.setKey("row2");
+	await entity.patch({ name: "A" }, "row1");
+	expect(write).toHaveBeenCalledExactlyOnceWith("row1", { name: "A" });
+	expect(tracked.track).toHaveBeenCalledWith("name");
+	entity.dispose();
+});
+
+test("a refusal for an explicit row that is no longer shown stays out of the error area", async () => {
+	const entity = setup(refused);
+	entity.setKey("row2");
+	const result = await entity.patch({ name: "A" }, "row1");
+	expect(result.isErr()).toBe(true);
+	expect(entity.error()).toBeNull();
+	entity.dispose();
+});
+
+test("patch resolves with an Err when the write is refused", async () => {
+	const entity = setup(refused);
+	const result = await entity.patch({ name: "x" });
+	expect(result.isErr()).toBe(true);
+	expect(result._unsafeUnwrapErr().code).toBe("Forbidden");
+	entity.dispose();
+});
+
+test("a failure the server did not explain reads as failedMessage", async () => {
+	const entity = createRoot((dispose) => {
+		const built = createEntityPatch<Patch>({
+			key: () => "row1",
+			write: () => Promise.reject(new Error("socket closed")),
+			isOpen: () => true,
+			failedMessage: "Could not change the email.",
+		});
+		return { ...built, dispose };
+	});
+	const result = await entity.patch({ name: "A" });
+	expect(result._unsafeUnwrapErr().message).toBe(
+		"Could not change the email."
+	);
+	expect(entity.error()).toBe("Could not change the email.");
 	entity.dispose();
 });

@@ -28,7 +28,7 @@ in the repo README (`bunx convex login` on first create, then `bun run dev` from
 | Command             | What                                   |
 | ------------------- | -------------------------------------- |
 | `bun run dev`       | Vite UI + `convex dev`, together       |
-| `bun run build`     | TS 7 `tsc -b && vite build` → `dist/`  |
+| `bun run build`     | `vite build` → `dist/` (no type check) |
 | `bun run preview`   | Serve the production build locally     |
 | `bun run typecheck` | TS 7 `tsc -b --noEmit` (caveat below)  |
 | `bun run test`      | Vitest                                 |

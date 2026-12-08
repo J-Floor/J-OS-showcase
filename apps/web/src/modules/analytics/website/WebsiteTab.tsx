@@ -133,7 +133,9 @@ function CountryValue(props: { name: string }): JSX.Element {
 	);
 }
 
-function Tiles(props: { summary?: WebAnalyticsSummary }): JSX.Element {
+function Tiles(props: {
+	summary?: WebAnalyticsSummary | undefined;
+}): JSX.Element {
 	function isLoading(): boolean {
 		return props.summary === undefined;
 	}
@@ -181,7 +183,9 @@ function rowsFor(
 		: rows;
 }
 
-function Traffic(props: { summary?: WebAnalyticsSummary }): JSX.Element {
+function Traffic(props: {
+	summary?: WebAnalyticsSummary | undefined;
+}): JSX.Element {
 	return (
 		<>
 			<ChartCard

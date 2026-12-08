@@ -36,17 +36,17 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 *  renders its header and skeleton rows. */
 	data: Data[] | undefined;
 	/** Force the loading skeleton even when `data` is defined. */
-	loading?: boolean;
+	loading?: boolean | undefined;
 	/** Append skeleton rows after the last row while the next page loads.
 	 *  Ignored while `loading`: the first-load skeleton covers the body. With
 	 *  zero rows the empty row shows and no skeleton rows render. */
-	loadingMore?: boolean;
-	initialColumnSorting?: SortingState;
-	initialColumnFilters?: ColumnFiltersState;
+	loadingMore?: boolean | undefined;
+	initialColumnSorting?: SortingState | undefined;
+	initialColumnFilters?: ColumnFiltersState | undefined;
 	/** Group rows natively by this column id. */
-	groupBy?: string;
+	groupBy?: string | undefined;
 	/** Enable a leading selection column + tri-state select-all. */
-	enableRowSelection?: boolean;
+	enableRowSelection?: boolean | undefined;
 	/**
 	 * A row's stable id (TanStack's `row.id`), keying its selection, its
 	 * column measurement, its focus (`activeRowId`, `aria-activedescendant`)
@@ -57,12 +57,12 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 */
 	getRowId: NonNullable<TableOptions<Data>["getRowId"]>;
 	/** Make the header stick to the top on scroll. @default true */
-	stickyHeader?: boolean;
+	stickyHeader?: boolean | undefined;
 	/**
 	 * Mark each row's first visible column (after the selection column) as its
 	 * row header, so screen readers name the row by it. @default false
 	 */
-	headerColumn?: boolean;
+	headerColumn?: boolean | undefined;
 	/**
 	 * Render only the rows near the viewport, with spacer rows standing in for
 	 * the rest. Off by default — it costs a scroll listener and per-row
@@ -73,7 +73,7 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 * while one with a picker and three icon buttons per row does not. Grouped
 	 * or flat; the rows must scroll in a bounded box.
 	 */
-	virtualize?: boolean;
+	virtualize?: boolean | undefined;
 	/**
 	 * Called when the rendered window comes within
 	 * `END_REACHED_THRESHOLD_ROWS` (virtualRows.ts) rows of the last row, which includes a table
@@ -92,17 +92,17 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 * reads the virtualiser's window, so an unvirtualised table, or one with
 	 * no height to window against, never calls it.
 	 */
-	onEndReached?: () => void;
-	onRowClick?: (row: Data, event: MouseEvent) => void;
+	onEndReached?: (() => void) | undefined;
+	onRowClick?: ((row: Data, event: MouseEvent) => void) | undefined;
 	/** Called when a mouse or pen pointer has rested on a row for
 	 * `HOVER_INTENT_MS` (utils/hoverIntent.ts); a hover-intent hook for warming
 	 * the data behind it. Leaving sooner cancels
 	 * it, so sweeping across rows fires none. A touch is a tap, not intent, so
 	 * it is ignored. Passes the row's original data object. */
-	onRowHoverIntent?: (row: Data) => void;
+	onRowHoverIntent?: ((row: Data) => void) | undefined;
 	/** Called whenever the set of on-screen (displayed) rows changes, in render order.
 	 * Passes the original data objects so consumers can navigate the visible list. */
-	onDisplayedRowsChange?: (rows: Data[]) => void;
+	onDisplayedRowsChange?: ((rows: Data[]) => void) | undefined;
 	/**
 	 * Called whenever the checked-row selection changes. Passes the original
 	 * data objects, empty when nothing is checked.
@@ -111,21 +111,21 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 * children (a `Table.BatchActions` bar's actions) reads it with
 	 * `Table.useSelection` instead.
 	 */
-	onSelectedRowsChange?: (rows: Data[]) => void;
+	onSelectedRowsChange?: ((rows: Data[]) => void) | undefined;
 	/**
 	 * Opt into keyboard row focus. The table becomes a focusable grid, and while
 	 * it has focus ↑/↓ move a focus ring row to row and Enter activates. Keys
 	 * pressed elsewhere on the page never reach it. Off by default — a read-only
 	 * table has nothing to activate.
 	 */
-	focusableRows?: boolean;
+	focusableRows?: boolean | undefined;
 	/**
 	 * Put the ring on the first row as soon as there is one, instead of waiting
 	 * for the first ↑/↓. For a work queue you land on ready to act; a plain
 	 * data table would rather open with nothing selected, so this is off by
 	 * default and only meaningful alongside `focusableRows`.
 	 */
-	autofocusFirstRow?: boolean;
+	autofocusFirstRow?: boolean | undefined;
 	/**
 	 * Clear and disable the row-focus ring while true. For when something else owns
 	 * the keyboard and the row it acts on — an open detail view, say: a ring
@@ -133,7 +133,7 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 * Enter would reopen it stacked on top. Mutually exclusive with the ring the
 	 * same way a checkbox selection is.
 	 */
-	suppressFocus?: boolean;
+	suppressFocus?: boolean | undefined;
 	/**
 	 * Pin the ring to a specific row by its id (see `getRowId`) — the row an
 	 * open detail view is showing — so the table stays visually in sync as the
@@ -143,18 +143,18 @@ export type TableRootProps<Data extends Record<string, unknown>> = {
 	 * set. When the pin releases (`undefined`), the ring stays where it landed,
 	 * so closing the view leaves you on that row. Accessor so it stays live.
 	 */
-	activeRowId?: () => string | undefined;
+	activeRowId?: (() => string | undefined) | undefined;
 	/** The row the focus ring is on, or `undefined` when it is nowhere. */
 	onFocusedRowChange?: (row: Data | undefined) => void;
 	/** Enter on the focused row. */
-	onRowActivate?: (row: Data) => void;
+	onRowActivate?: ((row: Data) => void) | undefined;
 	/**
 	 * Hands the consumer a small focus API. Call `advance()` after an action
 	 * resolves: focus moves to whichever row now occupies the index the acted-on
 	 * row held, so triaging the top of a queue walks you down it.
 	 */
-	focusApi?: (api: { advance: () => void }) => void;
-	class?: string;
+	focusApi?: ((api: { advance: () => void }) => void) | undefined;
+	class?: string | undefined;
 	/** Parts (`Table.BatchActions`, `Table.Empty`) and anything else, rendered
 	 *  below the table. `Table.Empty` renders in the body instead. */
 	children?: JSX.Element;

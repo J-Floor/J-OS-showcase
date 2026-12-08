@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import {
 	DatePicker,
+	Input,
 	Select,
 	Sheet,
 	useOverlayCovered,
@@ -352,6 +353,63 @@ test("Escape fires from inside a field: it types nothing", () => {
 	const ran = bindOne("Escape");
 	fireEvent.keyDown(fieldIn(), { key: "Escape" });
 	expect(ran).toEqual(["form"]);
+});
+
+/** A sheet-target scope whose one action is `hotkey`, beside a title input
+ *  that commits to `calls`. Both the input and the action record into `calls`. */
+function bindWithField(
+	hotkey: ActionDescriptor<Person>["hotkey"],
+	calls: string[]
+) {
+	function Probe() {
+		createActionKeys<Person>({
+			scope: "sheet",
+			actions: () => [
+				{
+					id: "submit",
+					label: "Submit",
+					icon: "check",
+					hotkey,
+					can: () => true,
+					run: () => {
+						calls.push("run");
+						return Promise.resolve(undefined);
+					},
+				},
+			],
+			target: () => person("form"),
+			active: () => true,
+		});
+		return (
+			<Input
+				label="Title"
+				value=""
+				onCommit={() => {
+					calls.push("commit");
+				}}
+			/>
+		);
+	}
+	render(() => <Probe />);
+}
+
+test("Escape on a field with a dirty draft reverts the field and does not run", () => {
+	const calls: string[] = [];
+	bindWithField("Escape", calls);
+	const box = screen.getByRole("textbox", { name: "Title" });
+	fireEvent.input(box, { target: { value: "typed" } });
+	fireEvent.keyDown(box, { key: "Escape" });
+	expect(calls).toEqual([]);
+	expect(box).toHaveValue("");
+});
+
+test("Mod+Enter from a field typed into commits the field before the action runs", () => {
+	const calls: string[] = [];
+	bindWithField("Mod+Enter", calls);
+	const box = screen.getByRole("textbox", { name: "Title" });
+	fireEvent.input(box, { target: { value: "typed" } });
+	fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+	expect(calls).toEqual(["commit", "run"]);
 });
 
 test("a key that deletes text stays the field's while typing", () => {

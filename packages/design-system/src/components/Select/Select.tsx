@@ -142,7 +142,10 @@ function Control(
 				    chips that show a selection. */}
 				<Show when={!props.chips || select().value.length === 0}>
 					<ArkSelect.ValueText
-						placeholder={props.placeholder}
+						/* A key is set only when its prop is given at mount: zag's mergeProps reads keys once, so callers pass these as constants. */
+						{...(props.placeholder !== undefined && {
+							placeholder: props.placeholder,
+						})}
 						class={styles.value}
 					/>
 				</Show>

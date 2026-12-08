@@ -65,7 +65,7 @@ export function registerPushHandlers(): void {
 		event.waitUntil(
 			self.registration.showNotification(data.title || APP_NAME, {
 				body: data.body || "",
-				tag: data.tag,
+				...(data.tag !== undefined && { tag: data.tag }),
 				icon: "/pwa-192x192.png",
 				badge: "/pwa-64x64.png",
 				data: { url: data.url || "/" },

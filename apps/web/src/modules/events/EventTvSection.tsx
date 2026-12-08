@@ -1,4 +1,4 @@
-import { Button, DatePicker, PropertyRow, Switch } from "@j-os/design-system";
+import { DatePicker, PropertyRow, Switch } from "@j-os/design-system";
 import { Show, type Accessor, type JSX } from "solid-js";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
@@ -11,10 +11,11 @@ import {
 } from "../../../convex/lib/time.ts";
 import { tvCutoff } from "../../../convex/lib/tv/eventCutoff.ts";
 import { NO_PICTURE_DETAIL } from "../../../convex/lib/tv/eventTvStatus.ts";
+import { ignoreFailure } from "../../lib/call.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { END_OF_DAY_TIME } from "../../shared/eventTimes.ts";
 
-import type { EventPatch } from "./EventDetails.tsx";
+import type { PatchEvent } from "./EventDetails.tsx";
 import styles from "./EventSheet.module.scss";
 import { eventFields } from "./fields.ts";
 
@@ -43,7 +44,7 @@ function tvStatusText(
 export function EventTvSection(props: {
 	event: Accessor<Doc<"events">>;
 	isEditing: Accessor<boolean>;
-	onPatch: (patch: EventPatch) => void;
+	onPatch: PatchEvent;
 }): JSX.Element {
 	function cutoffLocal(): string {
 		return zonedLocalFromEpoch(tvCutoff(props.event()), SITE_TIMEZONE);
@@ -64,7 +65,9 @@ export function EventTvSection(props: {
 						label="Shown on TV"
 						checked={props.event().showOnTv ?? false}
 						onCheckedChange={(details) => {
-							props.onPatch({ showOnTv: details.checked });
+							ignoreFailure(
+								props.onPatch({ showOnTv: details.checked })
+							);
 						}}
 					/>
 				</Show>
@@ -81,28 +84,25 @@ export function EventTvSection(props: {
 						<DatePicker
 							label={eventFields.tvUntil.label}
 							labelHidden
+							resetKey={props.event()._id}
 							value={zonedDate(cutoffLocal())}
-							onValueChange={(iso) => {
-								if (!iso) return;
-								props.onPatch({
-									tvUntilLocal: composeZoned(
-										iso,
-										END_OF_DAY_TIME,
-										SITE_TIMEZONE
-									).local,
-								});
-							}}
+							allowClearing={props.event().tvUntil !== undefined}
+							clearLabel="Use the default date"
+							onCommit={(iso, key) =>
+								props.onPatch(
+									iso === null
+										? { tvUntilLocal: null }
+										: {
+												tvUntilLocal: composeZoned(
+													iso,
+													END_OF_DAY_TIME,
+													SITE_TIMEZONE
+												).local,
+											},
+									key
+								)
+							}
 						/>
-						<Show when={props.event().tvUntil !== undefined}>
-							<Button
-								variant="secondary"
-								onClick={() => {
-									props.onPatch({ tvUntilLocal: null });
-								}}
-							>
-								Use default
-							</Button>
-						</Show>
 					</div>
 				</Show>
 			</PropertyRow>

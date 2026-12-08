@@ -167,9 +167,9 @@ const EFFECT_HANDLERS: { [Kind in Effect["type"]]: EffectHandler<Kind> } = {
 		// just to hold `{ score: undefined }` is dashboard noise with no
 		// observable effect.
 		if (person.board === undefined) return;
-		await context.db.patch(person._id, {
-			board: { ...person.board, score: undefined },
-		});
+		const board = { ...person.board };
+		delete board.score;
+		await context.db.patch(person._id, { board });
 	},
 	SET_FORMER: async (context, person, effect) => {
 		await context.db.patch(person._id, {

@@ -43,6 +43,7 @@ import type {
 	EnumValue,
 	JfColumnDefinition,
 	NoDataType,
+	RowAgnosticColumnDefinition,
 } from "./types.ts";
 
 /**
@@ -52,8 +53,8 @@ import type {
  * caller gave the column its own `cell` (TanStack merges a default one too).
  */
 type TableColumnMeta = (DataType | NoDataType) & {
-	size?: ColumnSize;
-	customCell?: boolean;
+	size?: ColumnSize | undefined;
+	customCell?: boolean | undefined;
 	/** The column's authored `groupLabel`; takes the row type it was written for. */
 	groupLabel?: (row: never) => string;
 };
@@ -102,7 +103,7 @@ function filterFunctionFor<Data extends Record<string, unknown>>(
  * so every filter is wired explicitly.
  */
 function processColumn<Data extends Record<string, unknown>>(
-	column: JfColumnDefinition<Data>
+	column: RowAgnosticColumnDefinition<Data>
 ): ColumnDef<Data> {
 	const { size, ...rest } = column;
 	const filterFunction = filterFunctionFor<Data>(column.dataType);

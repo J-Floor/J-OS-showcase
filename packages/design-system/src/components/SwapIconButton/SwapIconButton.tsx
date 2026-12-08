@@ -13,7 +13,7 @@ export type SwapIconButtonProps = Pick<
 	/** Material Symbols ligature shown at rest. */
 	idleIcon: IconButtonProps["children"];
 	/** Ligature shown while `success` is true. @default "check" */
-	successIcon?: IconButtonProps["children"];
+	successIcon?: IconButtonProps["children"] | undefined;
 	/** Controlled success state — swaps to `successIcon` + pops. */
 	success: boolean;
 };

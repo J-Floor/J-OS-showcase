@@ -34,7 +34,9 @@ function rowsOf(
 	}));
 }
 
-function Breakdowns(props: { summary?: ShownViewSummary }): JSX.Element {
+function Breakdowns(props: {
+	summary?: ShownViewSummary | undefined;
+}): JSX.Element {
 	return (
 		<div class={styles.breakdowns}>
 			<BreakdownCard
@@ -51,7 +53,7 @@ function Breakdowns(props: { summary?: ShownViewSummary }): JSX.Element {
 	);
 }
 
-function Tiles(props: { summary?: ShownViewSummary }): JSX.Element {
+function Tiles(props: { summary?: ShownViewSummary | undefined }): JSX.Element {
 	function isLoading(): boolean {
 		return props.summary === undefined;
 	}

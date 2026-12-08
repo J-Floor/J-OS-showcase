@@ -13,6 +13,7 @@ import {
 } from "./lib/linkSources.ts";
 import { syncLinkReferences } from "./lib/linkTriggers.ts";
 import { verdictFor } from "./lib/linkVerdicts.ts";
+import { clearable } from "./lib/validate.ts";
 
 const PAGE_SIZE = 20;
 const REFERENCES_PER_DOCUMENT = MAX_URLS_PER_SOURCE + 1;
@@ -38,7 +39,7 @@ export const run = internalMutation({
 	args: {
 		dryRun: v.boolean(),
 		table: v.optional(v.string()),
-		cursor: v.optional(v.union(v.string(), v.null())),
+		cursor: clearable(v.string()),
 	},
 	handler: async (
 		context,
@@ -145,8 +146,8 @@ async function seedVentureVerdicts(
 		}
 		await context.db.insert("linkVerdicts", {
 			url: link.url,
-			threat: link.threat,
-			checkedAt: link.checkedAt,
+			...(link.threat !== undefined && { threat: link.threat }),
+			...(link.checkedAt !== undefined && { checkedAt: link.checkedAt }),
 		});
 	}
 }

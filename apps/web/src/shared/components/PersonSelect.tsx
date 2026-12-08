@@ -1,5 +1,9 @@
-import { Select, type SelectRootProps } from "@j-os/design-system";
-import type { JSX } from "solid-js";
+import {
+	type CommitProps,
+	type SelectRootProps,
+	SingleSelect,
+} from "@j-os/design-system";
+import { type JSX, splitProps } from "solid-js";
 
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { BoardLevelPerson } from "../../../convex/lib/personViews.ts";
@@ -10,35 +14,48 @@ import { PersonOptions } from "./PersonOptions.tsx";
  * Picks one person from `people` (the board level, `useBoardLevel`): a
  * project's leader, a perk's contact. The label is hidden unless
  * `labelHidden` is false, for a `PropertyRow` that already names the field.
- * The pick can be cleared unless `allowClearing` is false, for a field that
- * must always name someone.
+ * A pick commits at once. With `allowClearing`, a clear commits `null`; a
+ * `required` field has no clear control, whatever `allowClearing` says.
  */
-export function PersonSelect(
+export function PersonSelect<Key = unknown>(
 	props: Pick<
 		SelectRootProps,
-		"label" | "labelHidden" | "placeholder" | "allowClearing"
+		"label" | "labelHidden" | "placeholder" | "defaultOpen"
 	> & {
 		people: readonly Pick<
 			BoardLevelPerson,
 			"_id" | "firstName" | "lastName"
 		>[];
-		value?: Id<"people">;
-		onChange: (id: Id<"people"> | undefined) => void;
-	}
+		value?: Id<"people"> | null | undefined;
+		/** The record shown, for a select reused across rows. */
+		resetKey?: Key | undefined;
+		/** Offers a clear control, which commits `null`. Off by default. */
+		allowClearing?: boolean;
+	} & CommitProps<Id<"people">, Key>
 ): JSX.Element {
+	const [own, commitProps] = splitProps(props, [
+		"label",
+		"labelHidden",
+		"placeholder",
+		"defaultOpen",
+		"people",
+		"value",
+		"resetKey",
+		"allowClearing",
+	]);
 	return (
-		<Select.Root
-			label={props.label}
-			labelHidden={props.labelHidden ?? true}
-			value={props.value ? [props.value] : []}
-			placeholder={props.placeholder ?? "Select…"}
-			allowClearing={props.allowClearing ?? true}
-			positioning={{ sameWidth: true }}
-			onValueChange={(details) => {
-				props.onChange(details.value[0] as Id<"people"> | undefined);
-			}}
+		<SingleSelect<Id<"people">, Key>
+			label={own.label}
+			labelHidden={own.labelHidden ?? true}
+			value={own.value}
+			values={own.people.map((person) => person._id)}
+			placeholder={own.placeholder ?? "Select…"}
+			defaultOpen={own.defaultOpen}
+			resetKey={own.resetKey}
+			allowClearing={own.allowClearing === true}
+			{...commitProps}
 		>
-			<PersonOptions people={props.people} />
-		</Select.Root>
+			<PersonOptions people={own.people} />
+		</SingleSelect>
 	);
 }

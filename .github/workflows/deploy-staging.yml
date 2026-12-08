@@ -60,6 +60,12 @@ jobs:
         with:
           server-port: 0
 
+      # The build runs vite only; this step is the type gate. Turbo restores
+      # it from the Checks run of the same commit when that run cached it.
+      - name: Typecheck
+        working-directory: target
+        run: bunx --bun turbo run typecheck --filter=@j-os/web
+
       # Same as prod's deploy step, against the staging backend: its functions
       # become the ref's. The staging site URL is the cloud URL's .convex.site
       # twin. The staging backend's SITE_URL is the staging origin, so sign-in

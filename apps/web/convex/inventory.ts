@@ -5,10 +5,11 @@ import { err, ok, type Result } from "neverthrow";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { parseAssetTag } from "./lib/assetTag.ts";
+import type { DocPatch } from "./lib/docPatch.ts";
 import type { InventoryError } from "./lib/errors/inventory.ts";
 import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
-import { clearableText } from "./lib/validate.ts";
+import { clearable, normalizeText, requiredText } from "./lib/validate.ts";
 
 export type ItemTypeRow = Doc<"itemTypes"> & { categoryName: string };
 export type ItemRow = Doc<"items"> & {
@@ -18,14 +19,7 @@ export type ItemRow = Doc<"items"> & {
 };
 
 function requireName(raw: string): Result<string, InventoryError> {
-	const name = raw.trim();
-	return name === "" ? err({ type: "NameRequired" }) : ok(name);
-}
-
-function optionalText(raw: string | null | undefined): string | undefined {
-	if (raw === null || raw === undefined) return undefined;
-	const text = raw.trim();
-	return text === "" ? undefined : text;
+	return requiredText<InventoryError>(raw, { type: "NameRequired" });
 }
 
 // dry-ignore -- different table, index and error from assertAssetTagFree
@@ -140,9 +134,10 @@ export const createCategory = can("manage")
 		handler: async (context, args): Promise<Id<"itemCategories">> => {
 			const name = unwrap(requireName(args.name));
 			unwrap(await assertCategoryNameFree(context, name));
+			const description = normalizeText(args.description) ?? undefined;
 			return context.db.insert("itemCategories", {
 				name,
-				description: optionalText(args.description),
+				...(description !== undefined && { description }),
 			});
 		},
 	});
@@ -153,21 +148,21 @@ export const updateCategory = can("manage")
 		args: {
 			id: v.id("itemCategories"),
 			name: v.optional(v.string()),
-			description: clearableText,
+			description: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<null> => {
 			await requireRow(context, "itemCategories", args.id);
-			const patch: {
-				name?: string;
-				description?: string;
-			} = {};
+			const patch: DocPatch<
+				Pick<Doc<"itemCategories">, "name" | "description">
+			> = {};
 			if (args.name !== undefined) {
 				const name = unwrap(requireName(args.name));
 				unwrap(await assertCategoryNameFree(context, name, args.id));
 				patch.name = name;
 			}
 			if (args.description !== undefined)
-				patch.description = optionalText(args.description);
+				patch.description =
+					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
 			return null;
 		},
@@ -237,10 +232,11 @@ export const createItemType = can("manage")
 			await requireRow(context, "itemCategories", args.categoryId);
 			const name = unwrap(requireName(args.name));
 			unwrap(await assertTypeNameFree(context, args.categoryId, name));
+			const description = normalizeText(args.description) ?? undefined;
 			return context.db.insert("itemTypes", {
 				name,
 				categoryId: args.categoryId,
-				description: optionalText(args.description),
+				...(description !== undefined && { description }),
 			});
 		},
 	});
@@ -252,7 +248,7 @@ export const updateItemType = can("manage")
 			id: v.id("itemTypes"),
 			name: v.optional(v.string()),
 			categoryId: v.optional(v.id("itemCategories")),
-			description: clearableText,
+			description: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<null> => {
 			const existing = await requireRow(context, "itemTypes", args.id);
@@ -267,15 +263,14 @@ export const updateItemType = can("manage")
 				unwrap(
 					await assertTypeNameFree(context, categoryId, name, args.id)
 				);
-			const patch: {
-				name?: string;
-				categoryId?: Id<"itemCategories">;
-				description?: string;
-			} = {};
+			const patch: DocPatch<
+				Pick<Doc<"itemTypes">, "name" | "categoryId" | "description">
+			> = {};
 			if (args.name !== undefined) patch.name = name;
 			if (args.categoryId !== undefined) patch.categoryId = categoryId;
 			if (args.description !== undefined)
-				patch.description = optionalText(args.description);
+				patch.description =
+					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
 			return null;
 		},
@@ -362,10 +357,11 @@ export const createItem = can("manage")
 			await requireRow(context, "itemTypes", args.typeId);
 			const assetTag = unwrap(parseAssetTag(args.assetTag));
 			unwrap(await assertAssetTagFree(context, assetTag));
+			const description = normalizeText(args.description) ?? undefined;
 			return context.db.insert("items", {
 				typeId: args.typeId,
 				assetTag,
-				description: optionalText(args.description),
+				...(description !== undefined && { description }),
 			});
 		},
 	});
@@ -377,17 +373,15 @@ export const updateItem = can("manage")
 			id: v.id("items"),
 			typeId: v.optional(v.id("itemTypes")),
 			assetTag: v.optional(v.string()),
-			description: clearableText,
+			description: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<null> => {
 			await requireRow(context, "items", args.id);
 			if (args.typeId !== undefined)
 				await requireRow(context, "itemTypes", args.typeId);
-			const patch: {
-				typeId?: Id<"itemTypes">;
-				assetTag?: string;
-				description?: string;
-			} = {};
+			const patch: DocPatch<
+				Pick<Doc<"items">, "typeId" | "assetTag" | "description">
+			> = {};
 			if (args.typeId !== undefined) patch.typeId = args.typeId;
 			if (args.assetTag !== undefined) {
 				const assetTag = unwrap(parseAssetTag(args.assetTag));
@@ -395,7 +389,8 @@ export const updateItem = can("manage")
 				patch.assetTag = assetTag;
 			}
 			if (args.description !== undefined)
-				patch.description = optionalText(args.description);
+				patch.description =
+					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
 			return null;
 		},

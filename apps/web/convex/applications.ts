@@ -26,9 +26,11 @@ import {
 	type ConfirmStatus,
 } from "./lib/confirmToken.ts";
 import { VERIFY_TTL_MS } from "./lib/constants.ts";
+import { definedFields } from "./lib/docPatch.ts";
 import { sendEmail } from "./lib/email.ts";
 import { validEmail } from "./lib/emailAddress.ts";
 import { normalizeEmail, personByEmail } from "./lib/emailAddress.ts";
+import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
 import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { legalEvents, stateOf } from "./lib/lifecycle.ts";
@@ -46,8 +48,10 @@ import { parseSafeLinks } from "./lib/safeUrl.ts";
 import {
 	EMAIL_MAX,
 	NAME_MAX,
+	normalizeText,
 	PHONE_MAX,
 	REFERRAL_MAX,
+	requiredText,
 	TEXT_MAX,
 	VENTURE_NAME_MAX,
 } from "./lib/validate.ts";
@@ -59,7 +63,12 @@ import {
 	logFieldEdit,
 } from "./lifecycle.ts";
 import { withStatus } from "./people.ts";
-import { fundingStage, productStage, vertical } from "./schema.ts";
+import {
+	fundingStage,
+	productStage,
+	ventureValidator,
+	vertical,
+} from "./schema.ts";
 
 // Shared input validators for a public application submission. The `action`
 // verifies a reCAPTCHA token alongside these; the internal mutation writes them.
@@ -67,10 +76,10 @@ const applicationInput = {
 	firstName: v.string(),
 	lastName: v.string(),
 	email: v.string(),
-	phone: v.string(),
-	pastBuilt: v.string(),
-	ventureName: v.string(),
-	description: v.string(),
+	phone: v.optional(v.string()),
+	pastBuilt: v.optional(v.string()),
+	ventureName: v.optional(v.string()),
+	description: v.optional(v.string()),
 	productStage: v.optional(productStage),
 	fundingStage: v.optional(fundingStage),
 	vertical: v.array(vertical),
@@ -78,7 +87,7 @@ const applicationInput = {
 	links: v.optional(
 		v.array(v.object({ label: v.string(), url: v.string() }))
 	),
-	whyJoin: v.string(),
+	whyJoin: v.optional(v.string()),
 	referral: v.optional(v.string()),
 };
 
@@ -86,18 +95,43 @@ type ApplicationInputFields = {
 	firstName: string;
 	lastName: string;
 	email: string;
-	phone: string;
-	pastBuilt: string;
-	ventureName: string;
-	description: string;
-	productStage?: string;
-	fundingStage?: string;
-	vertical: string[];
+	phone?: string | undefined;
+	pastBuilt?: string | undefined;
+	ventureName?: string | undefined;
+	description?: string | undefined;
+	productStage?: Infer<typeof productStage>;
+	fundingStage?: Infer<typeof fundingStage>;
+	vertical: Infer<typeof vertical>[];
 	teamSize: number;
 	links?: { label: string; url: string }[];
-	whyJoin: string;
-	referral?: string;
+	whyJoin?: string | undefined;
+	referral?: string | undefined;
 };
+
+/** The application as stored: names trimmed and refused when blank; every
+ *  optional text trimmed, with a blank one absent (an old client's `""`
+ *  included). */
+function storedApplication(
+	input: ApplicationInputFields
+): Result<ApplicationInputFields, InputError> {
+	return requiredText<InputError>(input.firstName, {
+		type: "FirstNameRequired",
+	}).andThen((firstName) =>
+		requiredText<InputError>(input.lastName, {
+			type: "LastNameRequired",
+		}).map((lastName) => ({
+			...input,
+			firstName,
+			lastName,
+			phone: normalizeText(input.phone) ?? undefined,
+			pastBuilt: normalizeText(input.pastBuilt) ?? undefined,
+			ventureName: normalizeText(input.ventureName) ?? undefined,
+			description: normalizeText(input.description) ?? undefined,
+			whyJoin: normalizeText(input.whyJoin) ?? undefined,
+			referral: normalizeText(input.referral) ?? undefined,
+		}))
+	);
+}
 
 type CappedField =
 	| "firstName"
@@ -140,6 +174,43 @@ export function validateApplicationInput(
 		!validEmail(fields.email) ||
 		FIELD_LIMITS.some(([field, max]) => !isWithinLimit(fields[field], max));
 	return isInvalid ? err({ type: "InvalidApplication" }) : ok();
+}
+
+/** The person fields and venture one submission writes, from its stored text.
+ *  A blank optional text is left out, so nothing is stored as `""`. */
+function applicationFields(
+	input: ApplicationInputFields,
+	links: Infer<typeof ventureValidator>["links"],
+	submittedAt: number
+) {
+	return {
+		firstName: input.firstName,
+		lastName: input.lastName,
+		...(input.phone !== undefined && { phone: input.phone }),
+		// The one vertical field: top-level on the person, which is what the
+		// tables and the CSV export read.
+		vertical: input.vertical,
+		venture: {
+			...(input.ventureName !== undefined && { name: input.ventureName }),
+			...(input.productStage !== undefined && {
+				productStage: input.productStage,
+			}),
+			...(input.fundingStage !== undefined && {
+				fundingStage: input.fundingStage,
+			}),
+			teamSize: input.teamSize,
+			...(input.description !== undefined && {
+				description: input.description,
+			}),
+			...(input.whyJoin !== undefined && { whyJoin: input.whyJoin }),
+			...(input.pastBuilt !== undefined && {
+				pastBuilt: input.pastBuilt,
+			}),
+			...(links !== undefined && { links }),
+			...(input.referral !== undefined && { referral: input.referral }),
+		},
+		submittedAt,
+	};
 }
 
 type BlockedDecision = Extract<ReapplyDecision, { kind: "blocked" }>;
@@ -255,9 +326,11 @@ export const setScore = can("manage")
 					after: value,
 					actorId,
 				});
-				await context.db.patch(personId, {
-					board: { ...(person.board ?? {}), score: value },
-				});
+				// Clearing must drop the score, not keep the old one.
+				const board = { ...(person.board ?? {}) };
+				if (value === undefined) delete board.score;
+				else board.score = value;
+				await context.db.patch(personId, { board });
 				// Clearing is not a scoring event — only a real score drives the queue.
 				if (value !== undefined) {
 					await applyEventIfLegal(
@@ -301,8 +374,10 @@ function eventForDecision(decision: BoardDecisionArgs): LifecycleEvent {
 		case "guest":
 			return {
 				type: "APPROVE_GUEST",
-				until: decision.until,
-				hostedById: decision.hostedById,
+				...(decision.until !== undefined && { until: decision.until }),
+				...(decision.hostedById !== undefined && {
+					hostedById: decision.hostedById,
+				}),
 			};
 	}
 }
@@ -414,7 +489,9 @@ export const insertApplication = internalMutation({
 	args: { ...applicationInput, token: v.string() },
 	handler: async (context, args): Promise<Id<"people">> => {
 		const { token, ...raw } = args;
-		const input = { ...raw, email: normalizeEmail(raw.email) };
+		const input = unwrap(
+			storedApplication({ ...raw, email: normalizeEmail(raw.email) })
+		);
 		unwrap(validateApplicationInput(input));
 		const links = input.links
 			? unwrap(parseSafeLinks(input.links))
@@ -425,26 +502,7 @@ export const insertApplication = internalMutation({
 		if (decision.kind === "blocked") refuse({ type: "ApplicationBlocked" });
 
 		const submittedAt = Date.now();
-		const fields = {
-			firstName: input.firstName,
-			lastName: input.lastName,
-			phone: input.phone,
-			// The one vertical field: top-level on the person, which is what the
-			// tables and the CSV export read.
-			vertical: input.vertical,
-			venture: {
-				name: input.ventureName,
-				productStage: input.productStage,
-				fundingStage: input.fundingStage,
-				teamSize: input.teamSize,
-				description: input.description,
-				whyJoin: input.whyJoin,
-				pastBuilt: input.pastBuilt,
-				links,
-				referral: input.referral,
-			},
-			submittedAt,
-		};
+		const fields = applicationFields(input, links, submittedAt);
 
 		if (existing && existing.stage !== "unverified") {
 			await issueToken(context, {
@@ -462,8 +520,10 @@ export const insertApplication = internalMutation({
 			// Re-application reuses the row: personEvents keeps every prior
 			// denial, approval and kick, the machine resets the score, and the
 			// board's written notes survive on purpose.
+			// A blank phone clears the stored one: the form is the whole answer.
 			await context.db.patch(existing._id, {
 				...fields,
+				phone: input.phone,
 				verifiedAt: undefined,
 			});
 			unwrap(
@@ -511,7 +571,9 @@ export const submitApplication = publicEndpoint.action({
 		if (!(await mayPublicSubmit(context, "application"))) {
 			return { status: "pending" };
 		}
-		const fields = { ...typed, email: normalizeEmail(typed.email) };
+		const fields = unwrap(
+			storedApplication({ ...typed, email: normalizeEmail(typed.email) })
+		);
 
 		// Before the membership lookup: invalid input must fail the same way for
 		// every address, or the error itself tells a prober who is already in.
@@ -564,7 +626,12 @@ export const submitApplication = publicEndpoint.action({
 
 		const confirmToken = newConfirmToken();
 		await context.runMutation(internal.applications.insertApplication, {
-			...fields,
+			...definedFields(fields),
+			email: fields.email,
+			firstName: fields.firstName,
+			lastName: fields.lastName,
+			vertical: fields.vertical,
+			teamSize: fields.teamSize,
 			token: confirmToken,
 		});
 		const { html, text } = verifyApplication({

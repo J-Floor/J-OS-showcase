@@ -7,6 +7,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
+import { ok } from "neverthrow";
 import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -33,7 +34,7 @@ const BASE = {
 function renderSection(
 	overrides: Partial<Doc<"events">>,
 	isEditing: boolean,
-	onPatch = vi.fn()
+	onPatch = vi.fn(() => Promise.resolve(ok(undefined)))
 ) {
 	const event = { ...BASE, ...overrides } as Doc<"events">;
 	render(() => (
@@ -84,19 +85,23 @@ test("with no cutoff set the date shows the derived default and no Use default a
 			.sort((first, second) => first - second);
 		expect(numbers).toEqual([6, 10, 2026]);
 	});
-	expect(screen.queryByRole("button", { name: "Use default" })).toBeNull();
+	expect(
+		screen.queryByRole("button", { name: "Use the default date" })
+	).toBeNull();
 });
 
-test("with a cutoff set, Use default clears it", () => {
+test("with a cutoff set, the picker's clear sends tvUntilLocal null", () => {
 	const onPatch = renderSection(
 		{ tvUntil: Date.parse("2026-10-10T21:59:00Z") },
 		true
 	);
-	fireEvent.click(screen.getByRole("button", { name: "Use default" }));
-	expect(onPatch).toHaveBeenCalledWith({ tvUntilLocal: null });
+	fireEvent.click(
+		screen.getByRole("button", { name: "Use the default date" })
+	);
+	expect(onPatch).toHaveBeenCalledWith({ tvUntilLocal: null }, "event1");
 });
 
-test("choosing a date patches the end of that day in Zurich", async () => {
+test("choosing a date patches the end of that day in Zurich, once, on blur", async () => {
 	const onPatch = renderSection({}, true);
 	const segment = dateRoot().querySelector<HTMLElement>(
 		'[data-part="segment"][data-editable]'
@@ -108,24 +113,32 @@ test("choosing a date patches the end of that day in Zurich", async () => {
 			getData: () => "2026-10-10",
 		} as unknown as DataTransfer,
 	});
+	expect(onPatch).not.toHaveBeenCalled();
+	const outside = document.createElement("input");
+	document.body.append(outside);
+	outside.focus();
 	await waitFor(() => {
-		expect(onPatch).toHaveBeenCalledWith({
-			tvUntilLocal: "2026-10-10T23:59:00+02:00[Europe/Zurich]",
-		});
+		expect(onPatch).toHaveBeenCalledExactlyOnceWith(
+			{ tvUntilLocal: "2026-10-10T23:59:00+02:00[Europe/Zurich]" },
+			"event1"
+		);
 	});
+	outside.remove();
 });
 
 test("read-only shows text, no controls", () => {
 	renderSection({ showOnTv: true }, false);
 	expect(screen.queryByRole("switch")).toBeNull();
-	expect(screen.queryByRole("button", { name: "Use default" })).toBeNull();
+	expect(
+		screen.queryByRole("button", { name: "Use the default date" })
+	).toBeNull();
 	expect(screen.getByText("Yes")).toBeInTheDocument();
 	expect(screen.getByText(/6 Oct 2026/)).toBeInTheDocument();
 });
 
 test("moving the event's end with no cutoff set does not write the default", async () => {
 	const [event, setEvent] = createSignal({ ...BASE } as Doc<"events">);
-	const onPatch = vi.fn();
+	const onPatch = vi.fn(() => Promise.resolve(ok(undefined)));
 	render(() => (
 		<Accordion.Root multiple value={["tv"]}>
 			<EventTvSection

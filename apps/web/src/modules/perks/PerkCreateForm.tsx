@@ -36,7 +36,7 @@ function createPerkFields() {
 	const [partner, setPartner] = createSignal("");
 	const [title, setTitle] = createSignal("");
 	const [category, setCategory] = createSignal<PerkCategory>();
-	const [contactId, setContactId] = createSignal<Id<"people">>();
+	const [contactId, setContactId] = createSignal<Id<"people"> | null>(null);
 	const [terms, setTerms] = createSignal("");
 	const [link, setLink] = createSignal("");
 	const [validUntil, setValidUntil] = createSignal<string | null>(null);
@@ -60,7 +60,7 @@ function createPerkFields() {
 			setPartner("");
 			setTitle("");
 			setCategory(undefined);
-			setContactId(undefined);
+			setContactId(null);
 			setTerms("");
 			setLink("");
 			setValidUntil(null);
@@ -82,18 +82,20 @@ function createArgs(
 	const terms = fields.terms().trim();
 	if (
 		category === undefined ||
-		contactId === undefined ||
+		contactId === null ||
 		[partner, title, terms].includes("")
 	)
 		return null;
+	const linkText = fields.link().trim();
+	const endsOn = fields.validUntil();
 	return {
 		partner,
 		title,
 		terms,
 		category,
 		contactId,
-		link: fields.link().trim() || undefined,
-		validUntil: fields.validUntil() ?? undefined,
+		...(linkText !== "" && { link: linkText }),
+		...(endsOn !== null && { validUntil: endsOn }),
 	};
 }
 
@@ -169,7 +171,8 @@ function PerkOfferFields(props: { form: PerkCreateFormState }): JSX.Element {
 				placeholder="Pick a category"
 				options={PERK_CATEGORY_OPTIONS}
 				value={props.form.category()}
-				onChange={(category) => {
+				required
+				onCommit={(category) => {
 					props.form.setCategory(category);
 				}}
 			/>
@@ -198,7 +201,8 @@ function PerkHandlingFields(props: { form: PerkCreateFormState }): JSX.Element {
 				placeholder="Pick a contact"
 				people={boardLevel.data() ?? []}
 				value={props.form.contactId()}
-				onChange={(contactId) => {
+				required
+				onCommit={(contactId) => {
 					props.form.setContactId(contactId);
 				}}
 			/>

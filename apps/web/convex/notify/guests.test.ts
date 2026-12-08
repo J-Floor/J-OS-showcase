@@ -45,7 +45,7 @@ async function insertGuest(
 			stageSince: Date.now(),
 			accessFrom: Date.now() - DAY,
 			accessUntil,
-			hostedById,
+			...(hostedById !== undefined && { hostedById }),
 		})
 	);
 }

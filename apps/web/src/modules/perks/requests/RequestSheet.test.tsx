@@ -58,6 +58,15 @@ import { perksEntity } from "../entity.ts";
 
 import { RequestSheet } from "./RequestSheet.tsx";
 
+/** REQUEST without its optional fields: they are left out, not set to undefined. */
+function bareRequest(): PerkRequestRow {
+	const row: PerkRequestRow = { ...REQUEST };
+	delete row.contactName;
+	delete row.ventureName;
+	delete row.note;
+	return row;
+}
+
 const REQUEST: PerkRequestRow = {
 	_id: "request1" as Id<"perkRequests">,
 	perkId: "perk1" as Id<"perks">,
@@ -198,12 +207,7 @@ test("keeps the note as written, line breaks and all, read-only", () => {
 
 test("says so when there is no contact, no venture and no note", () => {
 	renderSheet({
-		request: {
-			...REQUEST,
-			contactName: undefined,
-			ventureName: undefined,
-			note: undefined,
-		},
+		request: bareRequest(),
 	});
 	expect(within(sheet()).getByText("No contact")).toBeInTheDocument();
 	expect(within(sheet()).getByText("No venture")).toBeInTheDocument();

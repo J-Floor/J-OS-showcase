@@ -31,7 +31,7 @@ export function TimelineLabels(
 	props: TimelineProps & {
 		taskCount: (bar: TimelineBar) => number | undefined;
 		onSelect: (id: Id<"projects">) => void;
-		onHoverIntent?: () => void;
+		onHoverIntent?: (() => void) | undefined;
 		scrollToOffset: (offset: number, dayWidth: number) => void;
 	}
 ) {

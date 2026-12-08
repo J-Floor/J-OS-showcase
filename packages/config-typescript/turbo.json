@@ -1,0 +1,15 @@
+{
+	"$schema": "https://turbo.build/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/apps/**/tsconfig*.json",
+				"$TURBO_ROOT$/packages/**/tsconfig*.json",
+				"$TURBO_ROOT$/scripts/tsconfig*.json",
+				"!$TURBO_ROOT$/**/node_modules/**"
+			]
+		}
+	}
+}

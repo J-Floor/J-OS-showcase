@@ -18,7 +18,7 @@ import styles from "./Morph.module.scss";
 export type Morphable = {
 	/** The id that pairs this element with the overlay it morphs into (a
 	 *  row, card or list item and the sheet of the same record). */
-	morphId?: string;
+	morphId?: string | undefined;
 };
 
 /**
@@ -26,7 +26,7 @@ export type Morphable = {
  * without an id. A getter, so a spread follows the id as it changes.
  */
 export function morphAttributes(props: Morphable): {
-	[MORPH_OF]?: string;
+	[MORPH_OF]?: string | undefined;
 } {
 	return {
 		get [MORPH_OF]() {

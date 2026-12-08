@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
@@ -12,17 +13,17 @@ const extendWindow = vi.fn().mockResolvedValue(undefined);
 vi.mock("../actions/triage.ts", () => ({
 	useTriage: () => ({ extendWindow }),
 }));
-function answerYes() {
-	return Promise.resolve(true);
-}
+const confirm = vi.fn().mockResolvedValue(true);
 vi.mock("../../../shared/confirm.tsx", () => ({
-	useConfirm: () => answerYes,
+	useConfirm: () => confirm,
 }));
 const agreementQuery = vi.fn().mockResolvedValue("https://files.example/a.pdf");
 vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync: () => Promise.resolve() }),
 	useConvexClient: () => ({ query: agreementQuery }),
 }));
+
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 
 import { StatusSection } from "./StatusSection.tsx";
 
@@ -147,4 +148,41 @@ test("an unsigned agreement is not offered as a link", () => {
 	));
 	expect(screen.getByText("Not signed")).toBeInTheDocument();
 	expect(screen.queryByRole("button", { name: "Not signed" })).toBeNull();
+});
+
+/** Types into a date segment the way the field receives it. */
+function typeInto(type: string, text: string): void {
+	const element = document.querySelector<HTMLElement>(
+		`[data-part="segment"][data-editable][data-type="${type}"]`
+	);
+	if (!element) throw new Error(`segment "${type}" not found`);
+	element.focus();
+	for (const char of text) {
+		fireEvent(
+			element,
+			new InputEvent("beforeinput", {
+				data: char,
+				inputType: "insertText",
+				bubbles: true,
+				cancelable: true,
+			})
+		);
+	}
+}
+
+test("a query push while a complete date is typed opens no confirm and sends nothing", async () => {
+	confirm.mockClear();
+	extendWindow.mockClear();
+	const [current, setCurrent] = createSignal(status());
+	render(() => <StatusSection status={current()} person={guest()} editing />);
+	// A complete date, typed and not yet left: the field holds it as a draft.
+	typeInto("day", "02");
+	typeInto("month", "07");
+	typeInto("year", "2028");
+	await flush();
+	// The same window arrives in a fresh query result.
+	setCurrent(status());
+	await flush();
+	expect(confirm).not.toHaveBeenCalled();
+	expect(extendWindow).not.toHaveBeenCalled();
 });

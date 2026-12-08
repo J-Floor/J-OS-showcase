@@ -7,7 +7,10 @@ const TIME = /^(\d{1,2})[:.h](\d{2})$/;
 function split(value: string | null): { date?: string; time?: string } {
 	if (!value) return {};
 	const [date, time] = value.split("T");
-	return time ? { date, time } : { date };
+	return {
+		...(date !== undefined && { date }),
+		...(time ? { time } : {}),
+	};
 }
 
 /** `9.30`, `9h30` and `09:30` become `HH:MM`; anything else, or an impossible time, is undefined. */

@@ -22,7 +22,9 @@ function ViewInButton(props: { label: string; href: string }): JSX.Element {
 
 /** A sheet header's way along: prev/next arrows on a page's own sheet, the
  *  link to the entity's page on a peek. */
-export function EntitySheetNav(props: { nav?: SheetNavState }): JSX.Element {
+export function EntitySheetNav(props: {
+	nav?: SheetNavState | undefined;
+}): JSX.Element {
 	const peek = usePeek();
 	return (
 		<Show

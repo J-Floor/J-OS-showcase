@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
+import { codeHealthCoverage, codeHealthReporting } from "@j-os/config-vite";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
@@ -20,7 +20,7 @@ export default defineConfig({
 	resolve: { conditions: ["development", "browser"] },
 	test: {
 		environment: "jsdom",
-		reporters: codeHealthReporters,
+		...codeHealthReporting,
 		maxWorkers: "100%",
 		globals: true,
 		coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),

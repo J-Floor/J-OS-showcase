@@ -95,7 +95,10 @@ function audienceOf(
 	contactId?: Id<"people">
 ): Promise<Id<"people">[]> {
 	return backend.run((context) =>
-		KINDS.perkRequested.audience(context, { ...REQUEST, contactId })
+		KINDS.perkRequested.audience(context, {
+			...REQUEST,
+			...(contactId !== undefined && { contactId }),
+		})
 	);
 }
 

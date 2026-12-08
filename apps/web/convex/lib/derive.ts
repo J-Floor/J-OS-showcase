@@ -262,6 +262,11 @@ function boardTasksFor(person: LifecyclePerson): BoardTask[] {
  * Exceptions only. Anything the tab, the group header or another column
  * already says is deliberately absent — see StatusFlag.
  */
+/** The door actor's name as a field, absent when nobody set the door. */
+function actorFields(actorName: string | undefined): { actorName?: string } {
+	return actorName === undefined ? {} : { actorName };
+}
+
 function statusFlags(
 	person: LifecyclePerson,
 	signatureVariants: string[],
@@ -280,10 +285,11 @@ function statusFlags(
 	// the "invisible until you go looking" problem the column exists to fix.
 	for (const task of boardTasks)
 		flags.push({ id: "board_task_pending", step: task.id });
+	const actor = actorFields(doorActorName);
 	if (override === "force_off")
-		flags.push({ id: "door_suspended", actorName: doorActorName });
+		flags.push({ id: "door_suspended", ...actor });
 	if (override === "force_on")
-		flags.push({ id: "door_forced_open", actorName: doorActorName });
+		flags.push({ id: "door_forced_open", ...actor });
 	return flags;
 }
 
@@ -306,12 +312,12 @@ function statusFacts(
 		{
 			id: "agreement",
 			state: agreementFactState(required, isMet),
-			variant: required ?? undefined,
+			...(required !== null && { variant: required }),
 		},
 		{
 			id: "door",
 			state: doorFactState(person, now),
-			actorName: doorActorName,
+			...actorFields(doorActorName),
 		},
 	];
 	// Only when there is one. Most people have no end date, and a line reading
@@ -321,7 +327,9 @@ function statusFacts(
 		facts.push({
 			id: "access_until",
 			at: person.accessUntil,
-			local: person.accessUntilLocal,
+			...(person.accessUntilLocal !== undefined && {
+				local: person.accessUntilLocal,
+			}),
 		});
 	if (formerReason !== undefined)
 		facts.push({ id: "former", reason: formerReason });

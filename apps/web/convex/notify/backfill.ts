@@ -4,6 +4,7 @@ import { internal } from "../_generated/api";
 import { type MutationCtx } from "../_generated/server";
 import { isLiveStage } from "../lib/derive.ts";
 import { internalMutation } from "../lib/functions.ts";
+import { clearable } from "../lib/validate.ts";
 
 import { scheduleEventReminders } from "./eventReminders.ts";
 import { scheduleGuestExpiringSoon, THREE_DAYS } from "./guests.ts";
@@ -94,7 +95,7 @@ async function scheduleGuestsPage(
 export const scheduleExisting = internalMutation({
 	args: {
 		phase: v.optional(v.union(v.literal("events"), v.literal("guests"))),
-		cursor: v.optional(v.union(v.string(), v.null())),
+		cursor: clearable(v.string()),
 	},
 	handler: async (context, args): Promise<BackfillPage> => {
 		const phase: Phase = args.phase ?? "events";

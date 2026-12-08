@@ -79,6 +79,7 @@ vi.mock("convex-solidjs", () => ({
 import { SITE_TIMEZONE } from "../../../convex/lib/time.ts";
 import type { PerkRequestRow } from "../../../convex/perkRequests.ts";
 import { askToDiscard } from "../../../test-stubs/askToDiscard.ts";
+import { pickOption } from "../../../test-stubs/uiHelpers.ts";
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { formatDateIn } from "../../shared/time.ts";
@@ -207,11 +208,6 @@ function fill(label: string, value: string): void {
 }
 
 /** Opens the picker named `label` and chooses `option` in its list. */
-async function pick(label: string, option: string): Promise<void> {
-	fireEvent.click(screen.getByRole("combobox", { name: label }));
-	fireEvent.click(await screen.findByRole("option", { name: option }));
-}
-
 /** Unlocks the sheet's fields, as the board's padlock does. */
 async function unlock(): Promise<void> {
 	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
@@ -294,10 +290,10 @@ test("create: Create stays disabled, saying what is missing, until every require
 	fill("Partner", "Acme Cloud");
 	fill("Perk", "Cloud credits");
 	fill("Terms", "Credits for the first year.");
-	await pick("Category", "Cloud");
+	await pickOption("Category", "Cloud");
 	// Everything but the contact.
 	expect(createButton()).toBeDisabled();
-	await pick("Contact", "Grace Hopper");
+	await pickOption("Contact", "Grace Hopper");
 	// The link and the end date stay optional.
 	await waitFor(() => {
 		expect(createButton()).not.toBeDisabled();
@@ -316,8 +312,8 @@ test("create: a filled form sends createPerk with every field, then closes", asy
 	fill("Partner", "  Acme Cloud ");
 	fill("Perk", "Cloud credits");
 	fill("Terms", "Credits for the first year.");
-	await pick("Category", "Cloud");
-	await pick("Contact", "Grace Hopper");
+	await pickOption("Category", "Cloud");
+	await pickOption("Contact", "Grace Hopper");
 	fill("Link", "example.com/credits");
 	await pasteDate("Valid until", "2099-12-31");
 	await waitFor(() => {
@@ -418,7 +414,7 @@ test("edit: the refetch after an autosave leaves the fields unlocked", async () 
 test("edit: another category saves at once", async () => {
 	renderSheet("board", { perk: perkRow() });
 	await unlock();
-	await pick("Category", "Software");
+	await pickOption("Category", "Software");
 	await waitFor(() => {
 		expect(backend.updatePerk).toHaveBeenCalledTimes(1);
 	});
@@ -431,7 +427,7 @@ test("edit: another category saves at once", async () => {
 test("edit: picking another contact saves their id", async () => {
 	renderSheet("board", { perk: perkRow() });
 	await unlock();
-	await pick("Contact", "Alan Turing");
+	await pickOption("Contact", "Alan Turing");
 	await waitFor(() => {
 		expect(backend.updatePerk).toHaveBeenCalledTimes(1);
 	});
@@ -544,6 +540,21 @@ test("edit: the contact can be changed but not cleared", async () => {
 	expect(
 		within(control).queryByRole("button", { name: "Clear value" })
 	).toBeNull();
+});
+
+test("edit: clearing the partner and blurring sends nothing and says Required.", async () => {
+	renderSheet("board", { perk: perkRow() });
+	await unlock();
+	commitText("Partner", "   ");
+	expect(await screen.findByText("Required.")).toBeInTheDocument();
+	expect(backend.updatePerk).not.toHaveBeenCalled();
+});
+
+test("edit: picking the contact already set sends nothing", async () => {
+	renderSheet("board", { perk: perkRow() });
+	await unlock();
+	await pickOption("Contact", "Grace Hopper");
+	expect(backend.updatePerk).not.toHaveBeenCalled();
 });
 
 test("no contact: the board is told to pick one; a member is not", () => {
@@ -701,14 +712,14 @@ test("create: Mod+Enter creates the perk from inside a field, once it is filled"
 	fill("Partner", "Acme Cloud");
 	fill("Perk", "Cloud credits");
 	fill("Terms", "Credits for the first year.");
-	await pick("Category", "Cloud");
+	await pickOption("Category", "Cloud");
 	// Not filled yet: the contact is missing.
 	fireEvent.keyDown(screen.getByLabelText(/Partner/), {
 		key: "Enter",
 		ctrlKey: true,
 	});
 	expect(backend.createPerk).not.toHaveBeenCalled();
-	await pick("Contact", "Grace Hopper");
+	await pickOption("Contact", "Grace Hopper");
 	fireEvent.keyDown(screen.getByLabelText(/Partner/), {
 		key: "Enter",
 		ctrlKey: true,
@@ -723,8 +734,8 @@ async function fillCreateForm(): Promise<void> {
 	fill("Partner", "Acme Cloud");
 	fill("Perk", "Cloud credits");
 	fill("Terms", "Credits for the first year.");
-	await pick("Category", "Cloud");
-	await pick("Contact", "Grace Hopper");
+	await pickOption("Category", "Cloud");
+	await pickOption("Contact", "Grace Hopper");
 	await waitFor(() => {
 		expect(createButton()).not.toBeDisabled();
 	});
@@ -842,7 +853,7 @@ test("requests (board): none yet shows the empty copy", () => {
 
 test("requests (board): picking a status calls setPerkRequestStatus", async () => {
 	renderSheet("board", { perk: perkRow() });
-	await pick("Status", "Contacted");
+	await pickOption("Status", "Contacted");
 	await waitFor(() => {
 		expect(backend.setPerkRequestStatus).toHaveBeenCalledTimes(1);
 	});
@@ -852,10 +863,21 @@ test("requests (board): picking a status calls setPerkRequestStatus", async () =
 	});
 });
 
+test("requests (board): the status has no clear control", () => {
+	renderSheet("board", { perk: perkRow() });
+	const control = screen
+		.getByRole("combobox", { name: "Status" })
+		.closest<HTMLElement>('[data-part="control"]');
+	if (!control) throw new Error("no control around the Status picker");
+	expect(
+		within(control).queryByRole("button", { name: "Clear value" })
+	).toBeNull();
+});
+
 test("requests (board): a refused status change shows the reason", async () => {
 	backend.setPerkRequestStatus.mockRejectedValueOnce(REFUSED);
 	renderSheet("board", { perk: perkRow() });
-	await pick("Status", "Granted");
+	await pickOption("Status", "Granted");
 	expect(await screen.findByText("You can't do that.")).toBeInTheDocument();
 	// The picker shows the server's status, which the refusal left as it was.
 	expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent(

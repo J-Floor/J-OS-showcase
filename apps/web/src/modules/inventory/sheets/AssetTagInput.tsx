@@ -6,11 +6,11 @@ import {
 	on,
 	Show,
 	untrack,
+	type Accessor,
 	type JSX,
 } from "solid-js";
 
 import { parseAssetTag } from "../../../../convex/lib/assetTag.ts";
-import type { SyncedField } from "../../../shared/createSyncedField.ts";
 
 import styles from "./AssetTagInput.module.scss";
 
@@ -65,14 +65,18 @@ function nextLetter(raw: string, previous: string): string {
 }
 
 type AssetTagInputProps = {
-	field: SyncedField<string>;
+	/** The tag as the form holds it. */
+	value: Accessor<string>;
+	/** Each keystroke's combined tag. The tag is create-only: nothing else
+	 *  is written from here. */
+	onInput: (tag: string) => void;
 	hasError: boolean;
 	onElement?: (element: HTMLInputElement) => void;
 };
 
-/** The two fields' state and handlers; the combined tag goes to the field's `set`. */
+/** The two fields' state and handlers; the combined tag goes to `onInput`. */
 function createAssetTagFields(props: AssetTagInputProps) {
-	const initial = splitTag(untrack(() => props.field.value()));
+	const initial = splitTag(untrack(() => props.value()));
 	const [letter, setLetter] = createSignal(initial.letter);
 	const [digits, setDigits] = createSignal(initial.digits);
 	const [isLeft, setLeft] = createSignal(false);
@@ -87,7 +91,7 @@ function createAssetTagFields(props: AssetTagInputProps) {
 	// prefilled; adopt that, but never overwrite what is being typed.
 	createEffect(
 		on(
-			() => props.field.value(),
+			() => props.value(),
 			(value) => {
 				if (value === untrack(combined)) return;
 				const parts = splitTag(value);
@@ -101,7 +105,7 @@ function createAssetTagFields(props: AssetTagInputProps) {
 	function change(parts: Partial<TagParts>) {
 		setLetter(parts.letter ?? letter());
 		setDigits(parts.digits ?? digits());
-		props.field.set(combined());
+		props.onInput(combined());
 	}
 
 	return {
@@ -152,15 +156,14 @@ function createAssetTagFields(props: AssetTagInputProps) {
 		onGroupFocusOut: (event: GroupFocusEvent) => {
 			if (!isLeavingGroup(event)) return;
 			setLeft(true);
-			props.field.flush();
 		},
 	};
 }
 
 /**
  * The asset tag as two fields (one letter, five digits) that only accept what
- * a tag is made of, so a wrong tag can't be typed. Leaving the group flushes
- * and, when the tag is partly filled, says what is missing.
+ * a tag is made of, so a wrong tag can't be typed. Leaving the group
+ * says what is missing when the tag is partly filled.
  */
 export function AssetTagInput(props: AssetTagInputProps): JSX.Element {
 	const fields = createAssetTagFields(props);

@@ -9,7 +9,7 @@ import styles from "./MakeDisablable.module.scss";
 export type MakeDisablableProps = DisablingState &
 	ParentProps & {
 		/** Class applied to the disabled wrapper / tooltip trigger. */
-		class?: string;
+		class?: string | undefined;
 	};
 
 /**

@@ -57,7 +57,7 @@ function createBatchDelete() {
  *  checked rows follow the selection. */
 function ItemBatch(props: {
 	active: boolean;
-	onSelectedCountChange?: (count: number) => void;
+	onSelectedCountChange?: ((count: number) => void) | undefined;
 }): JSX.Element {
 	const batch = Table.useSelection<Item>();
 	const batchDelete = createBatchDelete();
@@ -106,7 +106,7 @@ export function ItemsTab(props: {
 	/** The items tab is the one on screen: the batch keys are live only then. */
 	active: boolean;
 	/** Told how many rows are checked, so the page's Print list can step aside. */
-	onSelectedCountChange?: (count: number) => void;
+	onSelectedCountChange?: ((count: number) => void) | undefined;
 }): JSX.Element {
 	const items = useItems();
 	const can = useCan();

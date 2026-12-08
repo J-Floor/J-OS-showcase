@@ -7,6 +7,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
+import { ok } from "neverthrow";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
@@ -30,7 +31,7 @@ const BASE = {
 function renderSection(
 	overrides: Partial<Doc<"events">>,
 	isEditing: boolean,
-	onPatch = vi.fn()
+	onPatch = vi.fn(() => Promise.resolve(ok(undefined)))
 ) {
 	const event = { ...BASE, ...overrides } as Doc<"events">;
 	render(() => (
@@ -51,7 +52,7 @@ test("ticking the Show on website checkbox patches showOnWebsite", async () => {
 	expect(box).not.toBeChecked();
 	fireEvent.click(box);
 	await waitFor(() => {
-		expect(onPatch).toHaveBeenCalledWith({ showOnWebsite: true });
+		expect(onPatch).toHaveBeenCalledWith({ showOnWebsite: true }, "event1");
 	});
 });
 

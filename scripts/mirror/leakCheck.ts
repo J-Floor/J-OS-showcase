@@ -127,10 +127,11 @@ function run(
 			output,
 			cause: `${command} was stopped (${result.signal ?? "timeout"})`,
 		};
+	const cause = firstLines(result.stderr ?? "");
 	return {
 		status: result.status,
 		output,
-		cause: firstLines(result.stderr ?? "") || undefined,
+		...(cause ? { cause } : {}),
 	};
 	/* tsgolint-enable no-unnecessary-condition -- end of the null streams */
 }

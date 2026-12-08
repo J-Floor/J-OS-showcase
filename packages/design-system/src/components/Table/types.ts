@@ -106,9 +106,9 @@ type ColumnExtras<Data> = {
 	 * When true, clicking cells in this column will not trigger onRowClick.
 	 * Useful for columns with interactive elements (buttons, inputs, etc.).
 	 */
-	disableRowClick?: boolean;
+	disableRowClick?: boolean | undefined;
 	/** How wide the column is. Omitted means `{ min: "content" }`. */
-	size?: ColumnSize;
+	size?: ColumnSize | undefined;
 	/**
 	 * The text the cell shows for a row, for sizing a content column. `false`
 	 * measures the header only: for free text that wraps or a widget.
@@ -119,20 +119,20 @@ type ColumnExtras<Data> = {
 	 * its data changes, so text that also depends on the clock (a relative
 	 * "in 3 days") goes stale. Set `measureVolatile` for that.
 	 */
-	measureText?: ((row: Data) => string) | false;
+	measureText?: (((row: Data) => string) | false) | undefined;
 	/**
 	 * The column's text depends on more than the row (the current time), so
 	 * every row is measured again on every measuring pass, that is on every
 	 * data push, not on a timer. Widths still only grow.
 	 */
-	measureVolatile?: true;
+	measureVolatile?: true | undefined;
 	/**
 	 * The text that heads a group when the table groups by this column. Read
 	 * from the group's first row. Omitted, an enum column shows its option
 	 * label and any other column its raw value. Lets a column group on an id
 	 * while naming the group, so two rows that share a name stay two groups.
 	 */
-	groupLabel?: (row: Data) => string;
+	groupLabel?: ((row: Data) => string) | undefined;
 	/** Nested header columns are not supported. */
 	columns?: never;
 };
@@ -163,11 +163,47 @@ type NoAccessor = {
 export type JfColumnDefinition<
 	Data extends Record<string, unknown>,
 	Value = unknown,
+> = JfColumnDefinitionWithout<Data, never, Value>;
+
+/** The display arm of a column definition: `dataType` is optional there. */
+type DisplayColumnArm<
+	Data extends Record<string, unknown>,
+	Value = unknown,
+	Keys extends PropertyKey = never,
+> = DistributiveOmit<DisplayColumnDef<Data, Value>, TanStackSizingKeys | Keys> &
+	(DataType | NoDataType) &
+	NoAccessor &
+	ColumnExtras<Data>;
+
+/**
+ * A {@link JfColumnDefinition} without the TanStack keys `Keys`.
+ *
+ * The keys come off TanStack's definition before the row-bound `dataType`
+ * arms join it. An `Omit` over the joined type cannot resolve its properties
+ * while the row type is generic, so the result would no longer spread back
+ * into a {@link JfColumnDefinition}.
+ */
+export type JfColumnDefinitionWithout<
+	Data extends Record<string, unknown>,
+	Keys extends PropertyKey,
+	Value = unknown,
 > =
-	| (DistributiveOmit<AccessorColumnDef<Data, Value>, TanStackSizingKeys> &
+	| (DistributiveOmit<
+			AccessorColumnDef<Data, Value>,
+			TanStackSizingKeys | Keys
+	  > &
 			DataTypeFor<Data> &
 			ColumnExtras<Data>)
-	| (DistributiveOmit<DisplayColumnDef<Data, Value>, TanStackSizingKeys> &
-			(DataType | NoDataType) &
-			NoAccessor &
-			ColumnExtras<Data>);
+	| DisplayColumnArm<Data, Value, Keys>;
+
+/**
+ * A {@link JfColumnDefinition} with the row-agnostic {@link DataType} in
+ * place of the enum arm bound to the accessed field. Every column definition
+ * is one. The table reads columns through it: its properties resolve while
+ * the row type is generic, so a column spreads into a TanStack definition.
+ */
+export type RowAgnosticColumnDefinition<Data extends Record<string, unknown>> =
+	| (DistributiveOmit<AccessorColumnDef<Data>, TanStackSizingKeys> &
+			DataType &
+			ColumnExtras<Data>)
+	| DisplayColumnArm<Data>;

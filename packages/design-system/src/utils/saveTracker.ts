@@ -17,8 +17,8 @@ export const SAVED_VISIBLE_MS = 3000;
 
 export type SaveState = "idle" | "pending" | "saved" | "failed";
 
-/** One field's write: `pending()` as it starts waiting (the debounce, then
- *  the request), `settle` with the request and how to send it again. */
+/** One field's write: `pending()` as it starts waiting, `settle` with the
+ *  request and how to send it again. */
 export type TrackedField = {
 	pending: () => void;
 	settle: (write: Promise<unknown>, retry: () => void) => void;

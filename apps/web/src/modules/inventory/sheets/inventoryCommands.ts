@@ -20,7 +20,7 @@ export function createInventoryCommands<
 	onClose: () => void;
 }) {
 	const { actions } = options;
-	return createEntityCommands<CreateArgs, RowId, Patch>({
+	const commands = createEntityCommands<CreateArgs, RowId, Patch>({
 		id: options.id,
 		actions: {
 			create: (args) => call(actions.create(args), "Could not create."),
@@ -29,4 +29,15 @@ export function createInventoryCommands<
 		},
 		onClose: options.onClose,
 	});
+	return {
+		...commands,
+		/** A sheet's `onOpenChange`: a close drops a stale failure, then the
+		 *  draft guard (`draftOnOpenChange`) decides whether it may close. */
+		onOpenChange(draftOnOpenChange: (isOpen: boolean) => void) {
+			return (isOpen: boolean): void => {
+				if (!isOpen) commands.failure.clear();
+				draftOnOpenChange(isOpen);
+			};
+		},
+	};
 }

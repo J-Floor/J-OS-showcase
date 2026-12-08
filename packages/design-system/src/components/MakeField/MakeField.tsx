@@ -25,15 +25,15 @@ export type MakeFieldProps = Omit<FieldRootProps, "asChild"> & {
 	/** Field label: the control's accessible name, so it is required. */
 	label: string;
 	/** Hide the label visually; it stays in the DOM as the accessible name. */
-	labelHidden?: boolean;
+	labelHidden?: boolean | undefined;
 	/** Helper text shown below the field while it is valid. */
-	helperText?: string;
+	helperText?: string | undefined;
 	/** Error text shown below the field while it is invalid. */
-	errorText?: string;
+	errorText?: string | undefined;
 	/** Called when the label is clicked. */
-	onLabelClicked?: () => void;
+	onLabelClicked?: (() => void) | undefined;
 	/** Called to focus the underlying field (e.g. from the required indicator). */
-	focusField?: () => void;
+	focusField?: (() => void) | undefined;
 } & Omit<DisablingState, "disabled"> &
 	WithPartClasses<"label" | "helperText" | "errorText" | "requiredIndicator">;
 
@@ -60,6 +60,7 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 		"focusField",
 		"children",
 		"classOverride",
+		"disabled",
 	]);
 
 	createEffect(() => {
@@ -92,7 +93,9 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 			<Field.Root
 				{...rootProps}
 				id={sharedBaseId()}
-				disabled={disabling.disabled}
+				{...(disabling.disabled !== undefined && {
+					disabled: disabling.disabled,
+				})}
 				class={clsx(styles.field, rootProps.class)}
 			>
 				<Status status={props.invalid ? "error" : "neutral"}>

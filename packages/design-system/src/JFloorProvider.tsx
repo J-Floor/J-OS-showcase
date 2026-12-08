@@ -61,7 +61,7 @@ function schemeOf(query: MediaQueryList | undefined): Theme {
 }
 
 export type JFloorProviderProps = ParentProps & {
-	theme?: Theme;
+	theme?: Theme | undefined;
 };
 
 /**

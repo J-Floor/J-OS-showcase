@@ -1,20 +1,20 @@
 import {
+	type CommitResult,
 	DatePicker,
 	EditableText,
-	IconButton,
 	PropertyRow,
 } from "@j-os/design-system";
 import type { FunctionArgs } from "convex/server";
-import { Show, type Accessor, type JSX } from "solid-js";
+import type { Accessor, JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { NAME_MAX, TEXT_MAX } from "../../../convex/lib/validate.ts";
 import type { PerkRow } from "../../../convex/perks.ts";
 import { Can } from "../../lib/ability.tsx";
 import { OptionSelect } from "../../shared/components/OptionSelect.tsx";
 import { PersonSelect } from "../../shared/components/PersonSelect.tsx";
 import { useBoardLevel } from "../../shared/data/boardLevel.tsx";
-import { ICONS } from "../../shared/icons.ts";
 
 import { perkFields } from "./fields.ts";
 import styles from "./PerkEditor.module.scss";
@@ -30,9 +30,11 @@ export type PerkPatch = Omit<
  *  pick one. */
 const NO_CONTACT_HINT = "No contact. Pick one.";
 
+/** Saves `patch` to the perk `key` names: the row the edit began on, or
+ *  the one shown when no key is given. */
 type RowProps = {
 	perk: Accessor<PerkRow>;
-	onPatch: (patch: PerkPatch) => void;
+	onPatch: (patch: PerkPatch, key?: Id<"perks">) => CommitResult;
 };
 
 /** The required text fields: their row, their limit and the patch a commit
@@ -74,9 +76,11 @@ function TextRow(
 				value={props.perk()[props.name]}
 				maxLength={textField().maxLength}
 				multiline={textField().isMultiline}
-				onCommit={(value) => {
-					props.onPatch(textField().patch(value));
-				}}
+				required
+				resetKey={props.perk()._id}
+				onCommit={(value, key) =>
+					props.onPatch(textField().patch(value), key)
+				}
 			/>
 		</PropertyRow>
 	);
@@ -91,44 +95,30 @@ function CategoryRow(props: RowProps): JSX.Element {
 				labelHidden
 				options={PERK_CATEGORY_OPTIONS}
 				value={props.perk().category}
-				onChange={(category) => {
-					props.onPatch({ category });
-				}}
+				required
+				resetKey={props.perk()._id}
+				onCommit={(category, key) => props.onPatch({ category }, key)}
 			/>
 		</PropertyRow>
 	);
 }
 
-/** The end date, saved when another one is picked. The date field has no
- *  clear of its own, so a button beside it removes the date, and the perk
- *  then never expires. */
+/** The end date, saved when another one is picked. Its clear button removes
+ *  the date, and the perk then never expires. */
 function ValidUntilRow(props: RowProps): JSX.Element {
-	function current(): string | null {
-		return props.perk().validUntil ?? null;
-	}
 	return (
 		<PropertyRow field={perkFields.validUntil}>
-			<div class={styles.dateRow}>
-				<DatePicker
-					label={perkFields.validUntil.label}
-					labelHidden
-					value={current()}
-					onValueChange={(validUntil) => {
-						if (validUntil !== current())
-							props.onPatch({ validUntil });
-					}}
-				/>
-				<Show when={current() !== null}>
-					<IconButton
-						tooltipLabel="Clear the end date"
-						onClick={() => {
-							props.onPatch({ validUntil: null });
-						}}
-					>
-						{ICONS.close}
-					</IconButton>
-				</Show>
-			</div>
+			<DatePicker
+				label={perkFields.validUntil.label}
+				labelHidden
+				allowClearing
+				clearLabel="Clear the end date"
+				value={props.perk().validUntil}
+				resetKey={props.perk()._id}
+				onCommit={(validUntil, key) =>
+					props.onPatch({ validUntil }, key)
+				}
+			/>
 		</PropertyRow>
 	);
 }
@@ -140,12 +130,11 @@ function LinkRow(props: RowProps): JSX.Element {
 		<PropertyRow field={perkFields.link}>
 			<EditableText
 				label={perkFields.link.label}
-				value={props.perk().link ?? ""}
+				value={props.perk().link}
 				placeholder="https://…"
 				maxLength={TEXT_MAX}
-				onCommit={(value) => {
-					props.onPatch({ link: value.trim() === "" ? null : value });
-				}}
+				resetKey={props.perk()._id}
+				onCommit={(link, key) => props.onPatch({ link }, key)}
 			/>
 		</PropertyRow>
 	);
@@ -162,15 +151,9 @@ function ContactRow(props: RowProps): JSX.Element {
 				people={boardLevel.data() ?? []}
 				value={props.perk().contactId}
 				placeholder={NO_CONTACT_HINT}
-				allowClearing={false}
-				onChange={(contactId) => {
-					if (
-						contactId === undefined ||
-						contactId === props.perk().contactId
-					)
-						return;
-					props.onPatch({ contactId });
-				}}
+				required
+				resetKey={props.perk()._id}
+				onCommit={(contactId, key) => props.onPatch({ contactId }, key)}
 			/>
 		</PropertyRow>
 	);

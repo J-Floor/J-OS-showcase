@@ -113,7 +113,8 @@ function mergedRow(
 	patch: Partial<Doc<"people">>
 ): Doc<"people"> {
 	const merged = { ...keep, ...patch };
-	return { ...merged, authUserId: merged.authUserId ?? drop.authUserId };
+	const authUserId = merged.authUserId ?? drop.authUserId;
+	return { ...merged, ...(authUserId !== undefined && { authUserId }) };
 }
 
 /** The kept row as it will be after the merge, and what is wrong with it. */
@@ -212,6 +213,30 @@ export const check = internalQuery({
 	},
 });
 
+/** The audit row a merge leaves on the kept person. */
+async function recordMerge(
+	context: MutationCtx,
+	{
+		keepId,
+		dropId,
+		droppedEmail,
+		actorId,
+	}: {
+		keepId: Id<"people">;
+		dropId: Id<"people">;
+		droppedEmail: string;
+		actorId: Id<"people"> | undefined;
+	}
+): Promise<void> {
+	await context.db.insert("personEvents", {
+		personId: keepId,
+		at: Date.now(),
+		...(actorId !== undefined && { actorId }),
+		kind: "merge",
+		meta: { dropId, droppedEmail },
+	});
+}
+
 /**
  * Fold `dropId` into `keepId`: patch the kept row, move every reference to the
  * dropped row (found from the schema, not a hand list), audit, delete.
@@ -266,12 +291,11 @@ export const apply = internalMutation({
 		// Signature rows moved without going through insertSignature.
 		const keep = await context.db.get(keepId);
 		if (keep) await syncSignedVariants(context, keep);
-		await context.db.insert("personEvents", {
-			personId: keepId,
-			at: Date.now(),
+		await recordMerge(context, {
+			keepId,
+			dropId,
+			droppedEmail: result.drop.email,
 			actorId,
-			kind: "merge",
-			meta: { dropId, droppedEmail: result.drop.email },
 		});
 		await context.db.delete(dropId);
 		if (dryRun) refuse({ type: "DryRunRollback" });
@@ -319,7 +343,7 @@ export const run = internalAction({
 					personId,
 					trigger: "lifecycle",
 					detail: "MERGE",
-					spareEmail,
+					...(spareEmail !== undefined && { spareEmail }),
 				}
 			);
 		}

@@ -28,7 +28,7 @@ export type SignaturePadProps = Omit<
 > & {
 	/** Fires with a PNG data URL when a stroke ends, or null when cleared. */
 	onChange: (pngDataUrl: string | null) => void;
-	label?: string;
+	label?: string | undefined;
 };
 
 // The Clear button lives INSIDE ark's `control` element, which owns the native

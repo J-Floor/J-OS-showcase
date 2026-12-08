@@ -62,7 +62,7 @@ export function TaskCard(props: {
 	pointer?: boolean;
 	onClick: () => void;
 	/** The pointer rested on the card: a sign its sheet is about to open. */
-	onHoverIntent?: () => void;
+	onHoverIntent?: (() => void) | undefined;
 }): JSX.Element {
 	function names() {
 		return props.task.assigneeNames;

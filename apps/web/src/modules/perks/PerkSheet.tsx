@@ -59,10 +59,10 @@ function PerkFieldsPlaceholder() {
 /** What the sheet is open for: a perk, a row still loading, or (neither)
  *  a new perk. */
 type PerkSheetProps = SheetOpenProps & {
-	perk?: PerkRow;
+	perk?: PerkRow | undefined;
 	/** Open for a real row (`requestedId()` set) whose data hasn't loaded
 	 *  yet. Wins over `perk`. */
-	loading?: boolean;
+	loading?: boolean | undefined;
 };
 
 /** The perk's title over its sheet, what its fields have saved and, for

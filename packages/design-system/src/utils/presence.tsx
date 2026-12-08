@@ -33,7 +33,7 @@ type Registry = {
 type SlotProps = {
 	fallback: JSX.Element;
 	/** Wraps the content the part handed over. */
-	children?: (content: JSX.Element) => JSX.Element;
+	children?: ((content: JSX.Element) => JSX.Element) | undefined;
 };
 
 /** The three pieces of a component's slot part (its `.Empty`, say). */

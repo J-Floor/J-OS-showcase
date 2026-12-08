@@ -17,9 +17,9 @@ afterEach(cleanup);
 // inside an effect so a later change (the URL naming someone, a tab coming on
 // screen) is picked up rather than frozen at mount.
 type Recorded = {
-	selection?: PersonSelection;
-	requestedId?: string;
-	active?: boolean;
+	selection?: PersonSelection | undefined;
+	requestedId?: string | undefined;
+	active?: boolean | undefined;
 };
 const applicationsProps: Recorded = {};
 const membersProps: Recorded = {};

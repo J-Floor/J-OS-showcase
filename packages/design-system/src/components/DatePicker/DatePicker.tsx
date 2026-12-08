@@ -6,36 +6,43 @@ import {
 	useDatePicker,
 	type UseDatePickerProps,
 } from "@ark-ui/solid/date-picker";
-import {
-	type Accessor,
-	type ComponentProps,
-	type JSX,
-	Index,
-	createMemo,
-	createUniqueId,
-} from "solid-js";
-import { Portal } from "solid-js/web";
+import { type Accessor, type JSX, createMemo, createUniqueId } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
 import {
+	type CommitProps,
+	createCommitDraft,
+	dirtyDraftAttribute,
+	NOT_A_VALUE,
+} from "../../utils/commitDraft.ts";
+import { problemErrorText } from "../../utils/commitProblem.ts";
+import {
+	createSegmentField,
 	firstEditableSegment,
+	INCOMPLETE,
 	isEditableSegment,
+	type SegmentDraft,
+	valueOrNull,
 } from "../../utils/dateSegments.ts";
 import { type PropsWithDisabling } from "../../utils/disablingProps.ts";
 import {
 	fieldBoxHandlers,
 	splitMakeFieldProps,
 } from "../../utils/makeFieldProps.ts";
+import { type WithPartClasses } from "../../utils/partStyling.ts";
 import {
-	getPartStyles,
-	type WithPartClasses,
-} from "../../utils/partStyling.ts";
+	clearSegmentField,
+	SegmentClearButton,
+	SegmentGroup,
+	segmentDescribedBy,
+} from "../../utils/segmentParts.tsx";
 import { splitArkProps } from "../../utils/splitArkProps.ts";
 import type { MakeFieldOwnProps } from "../../utils/types.ts";
 import { Icon } from "../Icon/Icon.tsx";
 import { MakeField, type MakeFieldProps } from "../MakeField/MakeField.tsx";
 
 import styles from "./DatePicker.module.scss";
+import { CalendarPopover } from "./DatePickerCalendar.tsx";
 
 const DEFAULT_LOCALE = "en-GB";
 
@@ -54,8 +61,8 @@ const DEFAULT_LOCALE = "en-GB";
  *
  * `locale` keeps ark's type and defaults to `en-GB` (day/month/year).
  */
-export type DatePickerProps = PropsWithDisabling<
-	Omit<MakeFieldOwnProps, "ids"> &
+export type DatePickerProps<Key = unknown> = PropsWithDisabling<
+	Omit<MakeFieldOwnProps, "ids" | "required"> &
 		Pick<MakeFieldProps, "class"> &
 		Omit<
 			UseDatePickerProps,
@@ -71,18 +78,27 @@ export type DatePickerProps = PropsWithDisabling<
 			/** Controlled selected date as an ISO `YYYY-MM-DD` string (or
 			 *  null/undefined for empty). Kept in sync with the segmented
 			 *  input + calendar. */
-			value?: string | null;
+			value?: string | null | undefined;
 			/** Fired with the selected date as an ISO `YYYY-MM-DD` string (or
-			 *  null when cleared). */
-			onValueChange?: (value: string | null) => void;
+			 *  null when cleared). For create forms: a segment edit reports
+			 *  here as it is applied, before it commits. */
+			onValueChange?: ((value: string | null) => void) | undefined;
 			/** Earliest selectable date as an ISO `YYYY-MM-DD` string.
 			 *  Convenience over ark's `min` (which takes a `DateValue`);
 			 *  earlier dates are disabled in the calendar and rejected by the
 			 *  segmented input. */
-			minIso?: string;
+			minIso?: string | undefined;
 			/** Latest selectable date as an ISO `YYYY-MM-DD` string (see
 			 *  `minIso`). */
-			maxIso?: string;
+			maxIso?: string | undefined;
+			/** Changing this drops the draft, so the field shows `value` again.
+			 *  A dirty draft is committed first, under the key it began on. */
+			resetKey?: Key | undefined;
+			/** Shows a button that clears the date while one is set. Hidden
+			 *  on a required field. */
+			allowClearing?: boolean | undefined;
+			/** The clear button's tooltip and accessible name. */
+			clearLabel?: string | undefined;
 		} & WithPartClasses<
 			| "label"
 			| "helperText"
@@ -91,7 +107,8 @@ export type DatePickerProps = PropsWithDisabling<
 			| "content"
 			| "positioner"
 		>
->;
+> &
+	CommitProps<string, Key>;
 
 /** Props that belong to this wrapper, not forwarded to the ark machine. */
 const OWN_KEYS = [
@@ -100,15 +117,20 @@ const OWN_KEYS = [
 	"onValueChange",
 	"minIso",
 	"maxIso",
+	"onCommit",
+	"resetKey",
+	"allowClearing",
+	"clearLabel",
 ] as const satisfies readonly (keyof DatePickerProps)[];
 
-/** The machine's value for the ISO `value` prop: `undefined` (no prop)
- *  leaves the picker uncontrolled, `null` or `""` is a controlled empty. */
-function controlledValue(
-	value: string | null | undefined
-): DateValue[] | undefined {
-	if (value === undefined) return undefined;
-	return value ? [parseDate(value)] : [];
+const DATE_PROBLEMS = {
+	required: "Required.",
+	invalid: "Enter a full date.",
+};
+
+/** The machine's value for a shown ISO date: an empty list when there is none. */
+function machineValue(iso: string | null): DateValue[] {
+	return iso ? [parseDate(iso)] : [];
 }
 
 /**
@@ -129,6 +151,21 @@ function createIsoDate(
 	return date;
 }
 
+/** The draft and commit rules of the field, on `createCommitDraft`. */
+function createDateDraft<Key>(
+	props: DatePickerProps<Key>,
+	committed: () => string | null
+) {
+	return createCommitDraft<SegmentDraft, string, Key>({
+		committed,
+		toDraft: (value) => value,
+		fromDraft: (current) =>
+			current === INCOMPLETE ? NOT_A_VALUE : current,
+		props,
+		resetKey: () => props.resetKey,
+	});
+}
+
 /**
  * Date field combining a segmented date input (type the date directly) with a
  * calendar popover (pick it visually), inside `MakeField` (label, helper and
@@ -144,11 +181,22 @@ function createIsoDate(
  * `readOnly` are handed to both: the MakeField dim alone only blocks the
  * pointer. The calendar stays mounted once opened (`lazyMount` without
  * `unmountOnExit`) so it animates out.
+ *
+ * Commits: a segment edit changes the draft only, and the draft commits once
+ * on blur or Enter; a calendar pick commits at once; Escape reverts a dirty
+ * field; a clear button press commits null. The segment rules live in
+ * `createSegmentField`.
  */
-export function DatePicker(props: DatePickerProps): JSX.Element {
+// oxlint-disable-next-line eslint/max-lines-per-function -- one field's wiring: the label, helper and error ids are shared by MakeField and both machines, so they stay in one function
+export function DatePicker<Key = unknown>(
+	props: DatePickerProps<Key>
+): JSX.Element {
 	let segmentGroupElement: HTMLDivElement | undefined;
+	let contentElement: HTMLElement | undefined;
 	// MakeField's label names the segment group, so both machines share it.
 	const labelId = createUniqueId();
+	const helperId = createUniqueId();
+	const errorId = createUniqueId();
 
 	const [own, rest] = splitArkProps(props, OWN_KEYS);
 	const [makeFieldProps, arkProps] = splitMakeFieldProps(rest);
@@ -159,11 +207,27 @@ export function DatePicker(props: DatePickerProps): JSX.Element {
 	const minDate = createIsoDate(() => own.minIso);
 	const maxDate = createIsoDate(() => own.maxIso);
 
-	// Wired per ark's "date input with date picker": the DatePicker machine owns
-	// the value (controlled here by `own.value`) and emits ISO to the consumer;
-	// the DateInput segments mirror it (`value: datePicker().value`) and write
-	// selections back via `setValue`. The picker manages its own open state, so
-	// outside-click dismissal works without extra wiring.
+	const draft = createDateDraft(props, () => valueOrNull(own.value));
+
+	const field = createSegmentField({
+		draft,
+		committed: () => valueOrNull(own.value),
+		root: () => segmentGroupElement,
+		popup: () => contentElement,
+		toMachineValue: machineValue,
+		clearSegments: () => {
+			dateInput().clearValue();
+		},
+	});
+
+	function isInvalid(): boolean {
+		return makeFieldProps.invalid === true || draft.problem() !== null;
+	}
+
+	/** Wired per ark's "date input with date picker": the DatePicker machine owns
+	 *  the value (controlled by the draft) and the DateInput segments mirror it
+	 *  (`value: datePicker().value`). The picker manages its own open state, so
+	 *  outside-click dismissal works without extra wiring. */
 	const datePicker = useDatePicker(() => ({
 		...arkProps,
 		locale: locale(),
@@ -172,14 +236,15 @@ export function DatePicker(props: DatePickerProps): JSX.Element {
 		disabled: makeFieldProps.disabled,
 		invalid: makeFieldProps.invalid,
 		required: makeFieldProps.required,
-		// Only CONTROL the value when the consumer passes one: no `value` prop
-		// (`undefined`) lets the machine own its selection, while a controlled
-		// `null` is an empty value and must clear the shown date.
-		value: controlledValue(own.value),
+		value: field.controlled(),
+		// Only a calendar pick reaches here: the machine reports nothing for a
+		// segment edit, which the DateInput below applies to the draft.
 		onValueChange(details) {
 			// Emit ISO (YYYY-MM-DD) from the DateValue, not the localized display
 			// string, so a downstream ISO parser reads it correctly.
-			own.onValueChange?.(details.value[0]?.toString() ?? null);
+			const iso = details.value[0]?.toString() ?? null;
+			draft.commitValue(iso);
+			own.onValueChange?.(iso);
 		},
 	}));
 	const dateInput = useDateInput(() => ({
@@ -192,18 +257,40 @@ export function DatePicker(props: DatePickerProps): JSX.Element {
 		readOnly: arkProps.readOnly,
 		value: datePicker().value,
 		onValueChange(details) {
-			datePicker().setValue(details.value);
+			// zag echoes the segments it is redrawing: those are not edits.
+			if (field.isReverting()) return;
+			const iso = details.value[0]?.toString() ?? null;
+			draft.edit(iso);
+			own.onValueChange?.(iso);
 		},
 	}));
+
+	function clearValue(): void {
+		clearSegmentField(draft, own.onValueChange);
+	}
 
 	function focusFirstSegment(): void {
 		firstEditableSegment(segmentGroupElement)?.focus();
 	}
 
+	function describedBy(): string | undefined {
+		return segmentDescribedBy(isInvalid(), makeFieldProps.helperText, {
+			error: errorId,
+			helper: helperId,
+		});
+	}
+
 	return (
 		<MakeField
 			{...makeFieldProps}
-			ids={{ label: labelId }}
+			ids={{ label: labelId, helperText: helperId, errorText: errorId }}
+			required={makeFieldProps.required === true}
+			invalid={isInvalid()}
+			errorText={problemErrorText(
+				draft.problem(),
+				DATE_PROBLEMS,
+				makeFieldProps.errorText
+			)}
 			onLabelClicked={focusFirstSegment}
 			focusField={focusFirstSegment}
 		>
@@ -216,233 +303,47 @@ export function DatePicker(props: DatePickerProps): JSX.Element {
 					>
 						<ArkDatePicker.Control
 							class={styles.pickerControl}
+							ref={(element) => {
+								field.bind(element);
+							}}
 							{...fieldBoxHandlers(
 								() => firstEditableSegment(segmentGroupElement),
 								isEditableSegment
 							)}
-							data-invalid={
-								makeFieldProps.invalid ? "true" : undefined
-							}
+							{...dirtyDraftAttribute(draft.isDirty())}
+							data-invalid={isInvalid() ? "true" : undefined}
 						>
-							<Segments
+							<SegmentGroup
 								ref={(element) => {
 									segmentGroupElement = element;
 								}}
+								class={styles.segmentGroup}
+								segmentClass={styles.segment}
+								describedBy={describedBy()}
+							/>
+							<SegmentClearButton
+								class={styles.clearTrigger}
+								label={own.clearLabel}
+								allowClearing={own.allowClearing}
+								shown={draft.shown()}
+								required={makeFieldProps.required}
+								disabled={makeFieldProps.disabled}
+								onClear={clearValue}
 							/>
 							<ArkDatePicker.Trigger class={styles.trigger}>
 								<Icon>{ICONS.datePicker}</Icon>
 							</ArkDatePicker.Trigger>
 						</ArkDatePicker.Control>
-						<CalendarPopover classOverride={props.classOverride} />
+						<CalendarPopover
+							classOverride={props.classOverride}
+							setContent={(element) => {
+								contentElement = element;
+							}}
+						/>
 					</ArkDatePicker.RootProvider>
 				</DateInput.Control>
 				<DateInput.HiddenInput />
 			</DateInput.RootProvider>
 		</MakeField>
-	);
-}
-
-/**
- * The editable date segments, rendered through `Index` so they stay reactive.
- * NOT `DateInput.SegmentContext`: it passes each segment snapshot as a
- * function arg, which is non-reactive in Solid, so typed digits never
- * re-render (the value updates but segments stay on the placeholder). Reading
- * the Index accessor inside the `segment` JSX prop keeps it reactive.
- */
-function Segments(props: {
-	ref: (element: HTMLDivElement) => void;
-}): JSX.Element {
-	return (
-		<DateInput.SegmentGroup ref={props.ref} class={styles.segmentGroup}>
-			<DateInput.Context>
-				{(api) => (
-					<Index each={api().getSegments()}>
-						{(segment) => (
-							<DateInput.Segment
-								class={styles.segment}
-								segment={segment()}
-							/>
-						)}
-					</Index>
-				)}
-			</DateInput.Context>
-		</DateInput.SegmentGroup>
-	);
-}
-
-/** The calendar, portalled; it stays mounted once opened so it animates out. */
-function CalendarPopover(
-	props: WithPartClasses<"content" | "positioner">
-): JSX.Element {
-	return (
-		<Portal>
-			<ArkDatePicker.Positioner
-				class={getPartStyles(styles, props, "positioner")}
-			>
-				<ArkDatePicker.Content
-					class={getPartStyles(styles, props, "content")}
-				>
-					<Calendar />
-				</ArkDatePicker.Content>
-			</ArkDatePicker.Positioner>
-		</Portal>
-	);
-}
-
-/** The day view of the calendar. */
-function DayView(): JSX.Element {
-	return (
-		<ArkDatePicker.View view="day" class={styles.view}>
-			<ArkDatePicker.Context>
-				{(api) => (
-					<>
-						<ViewControl />
-						<ArkDatePicker.Table class={styles.table}>
-							<ArkDatePicker.TableHead>
-								<ArkDatePicker.TableRow>
-									<Index each={api().weekDays}>
-										{(weekDay) => (
-											<ArkDatePicker.TableHeader
-												class={styles.weekday}
-											>
-												{weekDay().short}
-											</ArkDatePicker.TableHeader>
-										)}
-									</Index>
-								</ArkDatePicker.TableRow>
-							</ArkDatePicker.TableHead>
-							<ArkDatePicker.TableBody>
-								<Index each={api().weeks}>
-									{(week) => (
-										<CellRow
-											cells={week()}
-											value={(day) => day}
-											label={(day) => day.day}
-										/>
-									)}
-								</Index>
-							</ArkDatePicker.TableBody>
-						</ArkDatePicker.Table>
-					</>
-				)}
-			</ArkDatePicker.Context>
-		</ArkDatePicker.View>
-	);
-}
-
-/** One row of a calendar view's grid: a pickable cell per day, month or
- *  year, carrying its `value` and showing its `label`. */
-function CellRow<Cell>(props: {
-	cells: Cell[];
-	value: (
-		cell: Cell
-	) => ComponentProps<typeof ArkDatePicker.TableCell>["value"];
-	label: (cell: Cell) => JSX.Element;
-}): JSX.Element {
-	return (
-		<ArkDatePicker.TableRow>
-			<Index each={props.cells}>
-				{(cell) => (
-					<ArkDatePicker.TableCell value={props.value(cell())}>
-						<ArkDatePicker.TableCellTrigger class={styles.cell}>
-							{props.label(cell())}
-						</ArkDatePicker.TableCellTrigger>
-					</ArkDatePicker.TableCell>
-				)}
-			</Index>
-		</ArkDatePicker.TableRow>
-	);
-}
-
-/** The month view of the calendar. */
-function MonthView(): JSX.Element {
-	return (
-		<ArkDatePicker.View view="month" class={styles.view}>
-			<ArkDatePicker.Context>
-				{(api) => (
-					<>
-						<ViewControl />
-						<ArkDatePicker.Table class={styles.table}>
-							<ArkDatePicker.TableBody>
-								<Index
-									each={api().getMonthsGrid({
-										columns: 4,
-										format: "short",
-									})}
-								>
-									{(months) => (
-										<CellRow
-											cells={months()}
-											value={(month) => month.value}
-											label={(month) => month.label}
-										/>
-									)}
-								</Index>
-							</ArkDatePicker.TableBody>
-						</ArkDatePicker.Table>
-					</>
-				)}
-			</ArkDatePicker.Context>
-		</ArkDatePicker.View>
-	);
-}
-
-/** The year view of the calendar. */
-function YearView(): JSX.Element {
-	return (
-		<ArkDatePicker.View view="year" class={styles.view}>
-			<ArkDatePicker.Context>
-				{(api) => (
-					<>
-						<ViewControl />
-						<ArkDatePicker.Table class={styles.table}>
-							<ArkDatePicker.TableBody>
-								<Index
-									each={api().getYearsGrid({
-										columns: 4,
-									})}
-								>
-									{(years) => (
-										<CellRow
-											cells={years()}
-											value={(year) => year.value}
-											label={(year) => year.label}
-										/>
-									)}
-								</Index>
-							</ArkDatePicker.TableBody>
-						</ArkDatePicker.Table>
-					</>
-				)}
-			</ArkDatePicker.Context>
-		</ArkDatePicker.View>
-	);
-}
-
-/** Day / month / year calendar views. */
-function Calendar(): JSX.Element {
-	return (
-		<>
-			<DayView />
-			<MonthView />
-			<YearView />
-		</>
-	);
-}
-
-/** Prev / view-switch / next header, shared across the three views. */
-function ViewControl(): JSX.Element {
-	return (
-		<div class={styles.viewControl}>
-			<ArkDatePicker.PrevTrigger class={styles.navTrigger}>
-				<Icon>chevron_left</Icon>
-			</ArkDatePicker.PrevTrigger>
-			<ArkDatePicker.ViewTrigger class={styles.viewTrigger}>
-				<ArkDatePicker.RangeText />
-			</ArkDatePicker.ViewTrigger>
-			<ArkDatePicker.NextTrigger class={styles.navTrigger}>
-				<Icon>chevron_right</Icon>
-			</ArkDatePicker.NextTrigger>
-		</div>
 	);
 }

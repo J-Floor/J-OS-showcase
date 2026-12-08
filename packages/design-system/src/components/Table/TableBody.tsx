@@ -54,7 +54,7 @@ function PadRow(rowProps: { height: number }): JSX.Element {
 /** Skeleton rows lined up with the visible columns. */
 function LoadingRows<Data extends Record<string, unknown>>(body: {
 	context: BodyContext<Data>;
-	rows?: number;
+	rows?: number | undefined;
 }): JSX.Element {
 	return (
 		<SkeletonRows

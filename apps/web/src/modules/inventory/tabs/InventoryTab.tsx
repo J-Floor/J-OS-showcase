@@ -54,16 +54,16 @@ function Root<Row extends Record<string, unknown> & EntityRow>(props: {
 	selection: EntitySelection<Row>;
 	/** This tab's entity descriptor; its `prefetch` warms the sheet's queries on
 	 *  row hover and keyboard focus. */
-	descriptor?: EntityDescriptor<Row>;
+	descriptor?: EntityDescriptor<Row> | undefined;
 	/** Asset-tag prefill for a create-mode open (items only). Read only while the
 	 *  sheet is open in create mode. */
-	newItemAssetTag?: () => string | undefined;
+	newItemAssetTag?: (() => string | undefined) | undefined;
 	/** Items tab only: checkboxes + header select-all. Types/categories omit this. */
-	enableRowSelection?: boolean;
+	enableRowSelection?: boolean | undefined;
 	/** Items tab only: render just the rows near the viewport. Its rows (a
 	 *  checkbox and two icon buttons each) grow with the item count, and
 	 *  building them all at once stalled the page open. */
-	virtualize?: boolean;
+	virtualize?: boolean | undefined;
 	/** `InventoryTab.Sheet`, and `Table.BatchActions` when row selection is on. */
 	children?: JSX.Element;
 }): JSX.Element {

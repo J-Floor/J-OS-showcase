@@ -79,51 +79,51 @@ export const BINARIES: readonly { path: string; sha256: string }[] = [
 		sha256: "0a5370848b54bc3b209f76dcded4a756d5b0ae31dfd76c154655d8f279c8230c",
 	},
 	{
-		path: "apps/landing-page-legacy/public/apple-touch-icon.png",
+		path: "legacy/landing-page/public/apple-touch-icon.png",
 		sha256: "b8df7f63c9dc2494e1086b43c64679136eb57d7da4393b1f817e28b1a7e01525",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/3cfLVdnEsG8wFh3JIG8cM4tzw0.webp",
+		path: "legacy/landing-page/public/assets/3cfLVdnEsG8wFh3JIG8cM4tzw0.webp",
 		sha256: "c32d34b6ddc18ce018a5da6ad879d92dbb24efd6a0786dee98982d284faf8142",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/8yCCNbDpN3ooyUeuVY6dWzytrB0.webp",
+		path: "legacy/landing-page/public/assets/8yCCNbDpN3ooyUeuVY6dWzytrB0.webp",
 		sha256: "f6a28e645cd3ad47ae1ddd99a276f03992aad6caefd4c8f98761d6952fe8a5b4",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/CsnGVvvq637deUILGhurxlplvug.webp",
+		path: "legacy/landing-page/public/assets/CsnGVvvq637deUILGhurxlplvug.webp",
 		sha256: "9389825f144fd4db2b4fe0f2b926bcf95bd8212ee971003408c85d0d3a26eca1",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/eZifvSGGqSh0Vwk5J71T7ubpijs.webp",
+		path: "legacy/landing-page/public/assets/eZifvSGGqSh0Vwk5J71T7ubpijs.webp",
 		sha256: "faf6bd34218db8f1f97e12095173508f3a4a58f6ba49ebbc533552bb35692f3a",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/gR3L2z4YQvhXAuZ2fzOicMdBq0.webp",
+		path: "legacy/landing-page/public/assets/gR3L2z4YQvhXAuZ2fzOicMdBq0.webp",
 		sha256: "144d43658eb3e6f97975c71d854178d7bcb213f0ee29d4700cab51c7cf4f3374",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/logos/arc-investors.webp",
+		path: "legacy/landing-page/public/assets/logos/arc-investors.webp",
 		sha256: "7c24e8d6d364549dd0a81807c20090c211f1efaa81f09303692893488e151a38",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/logos/earthling-vc.webp",
+		path: "legacy/landing-page/public/assets/logos/earthling-vc.webp",
 		sha256: "5d297ecd301cf8a0ae68145e2cca9e58cffd75655f8cc17afc95e814eae1cce3",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/logos/nemu-and-co.webp",
+		path: "legacy/landing-page/public/assets/logos/nemu-and-co.webp",
 		sha256: "350b2ef81fd9ca8cab5e3eecf8fc4dcb58a9882cf021a833aede9e5b61ac2e24",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/logos/project-a.webp",
+		path: "legacy/landing-page/public/assets/logos/project-a.webp",
 		sha256: "923df9c109a2d052db7329d88829b65e9f030b1f170cc3365e608a6d4c32ea7e",
 	},
 	{
-		path: "apps/landing-page-legacy/public/assets/logos/swisscom.webp",
+		path: "legacy/landing-page/public/assets/logos/swisscom.webp",
 		sha256: "5d5b310a1a8750b6302c5ca2e78a81ddbeaea45bfe0a5ba1d99651398d23dbdd",
 	},
 	{
-		path: "apps/landing-page-legacy/public/og-image.png",
+		path: "legacy/landing-page/public/og-image.png",
 		sha256: "195164e2225b6a1da55d754e87a8fad68da2d946707c30f302ee02b84bfcfdb0",
 	},
 	{

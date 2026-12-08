@@ -12,6 +12,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { definedFields, type DocPatch } from "./lib/docPatch.ts";
 import { can, internalMutation } from "./lib/functions.ts";
 import {
 	refreshOpensAt,
@@ -47,8 +48,12 @@ export type RefreshOutcome =
 
 function stored(row: SnapshotDoc | null): StoredSnapshot | null {
 	if (!row) return null;
-	const { fetchedAt, summary, lastError, attemptedAt } = row;
-	return { fetchedAt, summary, lastError, attemptedAt };
+	return {
+		...(row.fetchedAt !== undefined && { fetchedAt: row.fetchedAt }),
+		...(row.summary !== undefined && { summary: row.summary }),
+		...(row.lastError !== undefined && { lastError: row.lastError }),
+		...(row.attemptedAt !== undefined && { attemptedAt: row.attemptedAt }),
+	};
 }
 
 function snapshotRow(
@@ -65,12 +70,15 @@ function snapshotRow(
 async function upsertSnapshot(
 	context: MutationCtx,
 	days: WebAnalyticsRange,
-	fields: Partial<Omit<SnapshotDoc, "_id" | "_creationTime" | "days">>
+	fields: DocPatch<Omit<SnapshotDoc, "_id" | "_creationTime" | "days">>
 ): Promise<void> {
 	const row = await snapshotRow(context.db, days);
 	await (row
 		? context.db.patch(row._id, fields)
-		: context.db.insert("websiteAnalyticsSnapshots", { days, ...fields }));
+		: context.db.insert("websiteAnalyticsSnapshots", {
+				days,
+				...definedFields(fields),
+			}));
 }
 
 export const snapshot = can("view")

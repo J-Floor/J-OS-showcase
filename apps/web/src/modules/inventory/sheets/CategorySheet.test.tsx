@@ -66,6 +66,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { categoryColumns } from "../columns/categoryColumns.tsx";
 import type { Category } from "../data/inventoryData.ts";
@@ -336,4 +337,116 @@ test("category: the header Delete and unlock buttons name their keys in a chip w
 	fireEvent.click(screen.getByRole("button", { name: /shortcut/i }));
 	expect(remove.querySelector("kbd")).not.toBeNull();
 	expect(unlock.querySelector("kbd")).not.toBeNull();
+});
+
+test("category: typing a name sends no update until it is blurred", async () => {
+	render(() => (
+		<CategorySheet open onOpenChange={() => {}} category={furniture} />
+	));
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Seating" },
+	});
+	await flush();
+	expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+test("category: a blank name refused on blur sends nothing and says Required.", () => {
+	render(() => (
+		<CategorySheet open onOpenChange={() => {}} category={furniture} />
+	));
+	const name = screen.getByLabelText("Name");
+	fireEvent.input(name, { target: { value: "" } });
+	fireEvent.blur(name);
+	expect(mockUpdate).not.toHaveBeenCalled();
+	expect(screen.getByText("Required.")).toBeInTheDocument();
+});
+
+test("category: a cleared description saves null on blur", () => {
+	render(() => (
+		<CategorySheet open onOpenChange={() => {}} category={furniture} />
+	));
+	fireEvent.keyDown(document, { key: "e" });
+	const description = screen.getByLabelText("Description");
+	fireEvent.input(description, { target: { value: "" } });
+	fireEvent.blur(description);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: furniture._id,
+		description: null,
+	});
+});
+
+test("category: typing a name then closing sends one update to that category", () => {
+	const onOpenChange = vi.fn();
+	render(() => (
+		<CategorySheet open onOpenChange={onOpenChange} category={furniture} />
+	));
+	const name = screen.getByLabelText("Name");
+	name.focus();
+	fireEvent.input(name, {
+		target: { value: "Seating" },
+	});
+	// A real click moves focus to Close first, which blurs the name field.
+	const close = screen.getByRole("button", { name: "Close" });
+	close.focus();
+	fireEvent.click(close);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: furniture._id,
+		name: "Seating",
+	});
+});
+
+test("category: switching to another category without a blur saves only the first", () => {
+	const other: Category = {
+		...furniture,
+		_id: "itemCategories:lighting" as Category["_id"],
+		name: "Lighting",
+	};
+	const [shown, setShown] = createSignal<Category | undefined>(furniture);
+	render(() => (
+		<CategorySheet open onOpenChange={() => {}} category={shown()} />
+	));
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Seating" },
+	});
+	setShown(other);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: furniture._id,
+		name: "Seating",
+	});
+	expect(mockUpdate).not.toHaveBeenCalledWith(
+		expect.objectContaining({ id: other._id })
+	);
+});
+
+test("category: create mode: a name typed enables Create and writes nothing", () => {
+	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	expect(mockCreate).not.toHaveBeenCalled();
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Seating" },
+	});
+	expect(mockUpdate).not.toHaveBeenCalled();
+	expect(mockCreate).not.toHaveBeenCalled();
+	expect(screen.getByRole("button", { name: /Create/ })).toBeEnabled();
+});
+
+test("category: a delete refused by its item types says why, in edit mode", async () => {
+	mockRemove.mockRejectedValueOnce(
+		new ConvexError({
+			code: "Conflict",
+			message: "Item types still use this category.",
+		})
+	);
+	const onOpenChange = vi.fn();
+	render(() => (
+		<CategorySheet open onOpenChange={onOpenChange} category={furniture} />
+	));
+	fireEvent.keyDown(document, { key: "Delete" });
+	expect(
+		await screen.findByText("Item types still use this category.")
+	).toBeInTheDocument();
+	expect(mockRemove).toHaveBeenCalledWith(furniture._id);
+	expect(onOpenChange).not.toHaveBeenCalled();
 });

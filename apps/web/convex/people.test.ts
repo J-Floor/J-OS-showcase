@@ -179,9 +179,9 @@ describe("listGuests agreement from signedVariants", () => {
 					tier: "guest",
 					stage: "onboarding",
 					stageSince: Date.now(),
-					signedVariants: signedVariants
-						? [...signedVariants]
-						: undefined,
+					...(signedVariants && {
+						signedVariants: [...signedVariants],
+					}),
 				});
 		});
 		const guests = await asBoard(backend).query(api.people.listGuests, {});
@@ -1271,7 +1271,7 @@ describe("the machine owns every member and guest write", () => {
 				door: {
 					override: "force_off",
 					reason: "under review",
-					byId: boardId,
+					...(boardId !== undefined && { byId: boardId }),
 				},
 			})
 		);
@@ -1865,6 +1865,126 @@ async function seedWifiMember(backend: ReturnType<typeof convexTest>) {
 	);
 }
 
+async function giveVentureStages(
+	backend: ReturnType<typeof convexTest>,
+	id: Id<"people">
+) {
+	await backend.run(async (context) =>
+		context.db.patch(id, {
+			venture: {
+				name: "OldCo",
+				productStage: "mvp",
+				fundingStage: "seed",
+				teamSize: 3,
+				whyJoin: "KEEP why",
+				pastBuilt: "KEEP past",
+				referral: "KEEP ref",
+			},
+		})
+	);
+}
+
+async function fieldEdits(
+	backend: TestConvex<typeof schema>,
+	id: Id<"people">
+) {
+	return backend.run(async (context) =>
+		context.db
+			.query("personEvents")
+			.withIndex("by_personId_and_at", (range) =>
+				range.eq("personId", id)
+			)
+			.collect()
+	);
+}
+
+describe("null clears the venture stage fields", () => {
+	it("updateOwnProfile: null removes productStage, fundingStage and teamSize", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedOwnProfileMember(backend);
+		await giveVentureStages(backend, id);
+		await backend
+			.withIdentity({ email: "mia@example.com" })
+			.mutation(api.people.updateOwnProfile, {
+				productStage: null,
+				fundingStage: null,
+				teamSize: null,
+			});
+		const row = await backend.run(async (context) => context.db.get(id));
+		const keys = Object.keys(row?.venture ?? {});
+		expect(keys).not.toContain("productStage");
+		expect(keys).not.toContain("fundingStage");
+		expect(keys).not.toContain("teamSize");
+		expect(row?.venture?.whyJoin).toBe("KEEP why");
+		expect(row?.venture?.name).toBe("OldCo");
+		const events = await fieldEdits(backend, id);
+		function edit(field: string) {
+			return events.find((event) => event.field === field);
+		}
+		expect(edit("venture.productStage")?.before).toBe("mvp");
+		expect(edit("venture.productStage")?.after).toBeNull();
+		expect(edit("venture.fundingStage")?.before).toBe("seed");
+		expect(edit("venture.fundingStage")?.after).toBeNull();
+		expect(edit("venture.teamSize")?.before).toBe(3);
+		expect(edit("venture.teamSize")?.after).toBeNull();
+	});
+
+	it("updateOwnProfile: leaving the stage fields out keeps them", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedOwnProfileMember(backend);
+		await giveVentureStages(backend, id);
+		await backend
+			.withIdentity({ email: "mia@example.com" })
+			.mutation(api.people.updateOwnProfile, { ventureName: "NewCo" });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.venture?.productStage).toBe("mvp");
+		expect(row?.venture?.fundingStage).toBe("seed");
+		expect(row?.venture?.teamSize).toBe(3);
+	});
+
+	it("people.update: the board's null removes the same three fields", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await giveVentureStages(backend, id);
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			productStage: null,
+			fundingStage: null,
+			teamSize: null,
+		});
+		const row = await backend.run(async (context) => context.db.get(id));
+		const keys = Object.keys(row?.venture ?? {});
+		expect(keys).not.toContain("productStage");
+		expect(keys).not.toContain("fundingStage");
+		expect(keys).not.toContain("teamSize");
+		expect(row?.venture?.whyJoin).toBe("KEEP why");
+		const events = await fieldEdits(backend, id);
+		expect(
+			events.find((event) => event.field === "venture.productStage")
+				?.after
+		).toBeNull();
+	});
+
+	it("updateOwnProfile: clearing stage fields that were never set logs nothing", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedOwnProfileMember(backend);
+		await backend
+			.withIdentity({ email: "mia@example.com" })
+			.mutation(api.people.updateOwnProfile, {
+				productStage: null,
+				fundingStage: null,
+				teamSize: null,
+			});
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.venture?.name).toBe("OldCo");
+		expect(Object.keys(row?.venture ?? {})).not.toContain("productStage");
+		const events = await fieldEdits(backend, id);
+		expect(
+			events.filter((event) => event.field?.startsWith("venture."))
+		).toEqual([]);
+	});
+});
+
 describe("logWifiOpen", () => {
 	it("records the first Wi-Fi open once and is idempotent", async () => {
 		const backend = convexTest(schema, modules);
@@ -2363,5 +2483,134 @@ describe("input length caps", () => {
 				text: "n".repeat(5001),
 			})
 		).rejects.toThrow(/FieldTooLong/);
+	});
+});
+
+describe("people.update text rules", () => {
+	it("a blank phone clears it and logs the clear", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			phone: "0123",
+		});
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			phone: "  ",
+		});
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect("phone" in (row ?? {})).toBe(false);
+		const events = await fieldEdits(backend, id);
+		const clear = events.find(
+			(event) => event.field === "phone" && event.before === "0123"
+		);
+		expect(clear).toBeDefined();
+		expect(clear?.after).toBeUndefined();
+	});
+
+	it("a null venture name removes the key", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			ventureName: "Co",
+		});
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			ventureName: null,
+		});
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(Object.keys(row?.venture ?? {})).not.toContain("name");
+	});
+
+	it("trims a kept text value", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await asBoard(backend).mutation(api.people.update, {
+			id,
+			whyJoin: "  kept  ",
+		});
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.venture?.whyJoin).toBe("kept");
+	});
+
+	it("refuses a blank first name and keeps the stored one", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await expect(
+			asBoard(backend).mutation(api.people.update, {
+				id,
+				firstName: "  ",
+			})
+		).rejects.toThrow("First name is required.");
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.firstName).toBe("Mia");
+	});
+
+	it("refuses a blank last name and keeps the stored one", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await expect(
+			asBoard(backend).mutation(api.people.update, {
+				id,
+				lastName: "  ",
+			})
+		).rejects.toThrow("Last name is required.");
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.lastName).toBe("Chen");
+	});
+});
+
+describe("people.updateOwnProfile text rules", () => {
+	it("an empty phone removes it", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedOwnProfileMember(backend);
+		await backend
+			.withIdentity({ email: "mia@example.com" })
+			.mutation(api.people.updateOwnProfile, { phone: "" });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect("phone" in (row ?? {})).toBe(false);
+	});
+
+	it("a padded description is stored trimmed", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedOwnProfileMember(backend);
+		await backend
+			.withIdentity({ email: "mia@example.com" })
+			.mutation(api.people.updateOwnProfile, { description: "  x " });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.venture?.description).toBe("x");
+	});
+});
+
+describe("addDirect text rules", () => {
+	it("trims the names it stores", async () => {
+		const backend = convexTest(schema, modules);
+		await runAndCollectLogs(backend, async () => {
+			const id = await backend.mutation(internal.people.addDirect, {
+				email: "padded@example.com",
+				firstName: "  Hedy ",
+				lastName: " Lamarr  ",
+				tier: "staff",
+			});
+			const row = await backend.run(async (context) =>
+				context.db.get(id)
+			);
+			expect(row?.firstName).toBe("Hedy");
+			expect(row?.lastName).toBe("Lamarr");
+		});
+	});
+
+	it("refuses a blank first name and writes nothing", async () => {
+		const backend = convexTest(schema, modules);
+		await expect(
+			backend.mutation(internal.people.addDirect, {
+				email: "blank@example.com",
+				firstName: "  ",
+				lastName: "Lamarr",
+				tier: "staff",
+			})
+		).rejects.toThrow("First name is required.");
+		expect(await stateOfEmail(backend, "blank@example.com")).toBeNull();
 	});
 });

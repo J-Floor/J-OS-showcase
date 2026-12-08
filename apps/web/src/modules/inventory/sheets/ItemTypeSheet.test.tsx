@@ -7,6 +7,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
+import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -76,6 +77,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemTypeColumns } from "../columns/itemTypeColumns.tsx";
 import type { ItemType } from "../data/inventoryData.ts";
@@ -350,7 +352,7 @@ test("create mode: Create sends the name, category and description, then closes 
 	});
 });
 
-test("create mode: a blank description is left out of the new item type", async () => {
+test("create mode: the description is sent as typed; the server leaves a blank one out", async () => {
 	mockCreate.mockResolvedValue(undefined);
 	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
 	await fillCreateForm("   ");
@@ -365,7 +367,7 @@ test("create mode: a blank description is left out of the new item type", async 
 	expect(mockCreate).toHaveBeenCalledWith({
 		name: "Desk",
 		categoryId: CATEGORY_ID,
-		description: undefined,
+		description: "   ",
 	});
 });
 
@@ -393,4 +395,115 @@ test("create mode: a refused create shows the reason and keeps the sheet open", 
 	fireEvent.click(create);
 	expect(await screen.findByText("Could not create.")).toBeInTheDocument();
 	expect(onOpenChange).not.toHaveBeenCalledWith(false);
+});
+
+test("item type: typing a name sends no update until it is blurred", async () => {
+	render(() => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Armchair" },
+	});
+	await flush();
+	expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+test("item type: a blank name refused on blur sends nothing and says Required.", () => {
+	render(() => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	const name = screen.getByLabelText("Name");
+	fireEvent.input(name, { target: { value: "" } });
+	fireEvent.blur(name);
+	expect(mockUpdate).not.toHaveBeenCalled();
+	expect(screen.getByText("Required.")).toBeInTheDocument();
+});
+
+test("item type: a cleared description saves null on blur", () => {
+	render(() => (
+		<ItemTypeSheet
+			open
+			onOpenChange={() => {}}
+			itemType={{ ...chairType, description: "Oak" }}
+		/>
+	));
+	fireEvent.keyDown(document, { key: "e" });
+	const description = screen.getByLabelText("Description");
+	fireEvent.input(description, { target: { value: "" } });
+	fireEvent.blur(description);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: chairType._id,
+		description: null,
+	});
+});
+
+test("item type: typing a name then closing sends one update to that type", () => {
+	const onOpenChange = vi.fn();
+	render(() => (
+		<ItemTypeSheet open onOpenChange={onOpenChange} itemType={chairType} />
+	));
+	const name = screen.getByLabelText("Name");
+	name.focus();
+	fireEvent.input(name, { target: { value: "Armchair" } });
+	// A real click moves focus to Close first, which blurs the name field.
+	const close = screen.getByRole("button", { name: "Close" });
+	close.focus();
+	fireEvent.click(close);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: chairType._id,
+		name: "Armchair",
+	});
+});
+
+test("item type: switching to another type without a blur saves only the first type", () => {
+	const other: ItemType = {
+		...chairType,
+		_id: "itemTypes:stool" as ItemType["_id"],
+		name: "Stool",
+	};
+	const [shown, setShown] = createSignal<ItemType | undefined>(chairType);
+	render(() => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={shown()} />
+	));
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Armchair" },
+	});
+	setShown(other);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: chairType._id,
+		name: "Armchair",
+	});
+	expect(mockUpdate).not.toHaveBeenCalledWith(
+		expect.objectContaining({ id: other._id })
+	);
+});
+
+test("item type: a name typed in create mode enables Create without any write", () => {
+	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	expect(mockUpdate).not.toHaveBeenCalled();
+	fireEvent.input(screen.getByLabelText("Name"), {
+		target: { value: "Armchair" },
+	});
+	expect(mockUpdate).not.toHaveBeenCalled();
+	expect(screen.queryByText("Required.")).toBeNull();
+});
+
+test("item type: a delete refused by its items says why, in edit mode", async () => {
+	mockRemove.mockRejectedValueOnce(
+		new ConvexError({
+			code: "Conflict",
+			message: "Items still use this item type.",
+		})
+	);
+	render(() => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	fireEvent.keyDown(document, { key: "Delete" });
+	expect(
+		await screen.findByText("Items still use this item type.")
+	).toBeInTheDocument();
+	expect(mockRemove).toHaveBeenCalledWith(chairType._id);
 });

@@ -1,10 +1,11 @@
-import { Sheet, createSaveTracker } from "@j-os/design-system";
-import { Show, createSignal, type JSX } from "solid-js";
+import { Sheet } from "@j-os/design-system";
+import { type Accessor, createSignal, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
-import { createSyncedField } from "../../../shared/createSyncedField.ts";
+import { createLocalForm } from "../../../shared/createLocalForm.ts";
+import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
 import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
@@ -36,22 +37,18 @@ const DELETE_CATEGORY_CONFIRM: ConfirmOptions = {
 };
 
 type CategorySheetProps = SheetOpenProps & {
-	category?: Category;
+	category?: Category | undefined;
 	/** True when the sheet is open for a real row (`requestedId()` set) whose
 	 *  data hasn't loaded yet — distinct from create, where there is no id at
 	 *  all. Wins over `category` (which is undefined in both states). */
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 };
 
-/** The category's fields (saved as they are typed) and the actions that
- *  create and delete it. */
+/** The category's fields and the actions that create and delete it. A create
+ *  form keeps its text locally; only Create writes. */
 function createCategoryForm(props: CategorySheetProps) {
 	const actions = useCategoryActions();
-
-	function key() {
-		return `${String(props.open)}:${props.category?._id ?? "new"}`;
-	}
 
 	const commands = createInventoryCommands<
 		Parameters<typeof actions.create>[0],
@@ -65,29 +62,13 @@ function createCategoryForm(props: CategorySheetProps) {
 		},
 	});
 
-	const { patch } = commands;
-	const saves = createSaveTracker();
-	const sync = { key, open: () => props.open, tracker: saves };
-
-	const name = createSyncedField({
-		remote: () => props.category?.name ?? "",
-		...sync,
-		write: (value) => patch({ name: value }),
-	});
-	const description = createSyncedField({
-		remote: () => props.category?.description ?? "",
-		...sync,
-		write: (value) =>
-			patch({ description: value.trim() === "" ? null : value }),
-	});
-
+	const local = createLocalForm(() => (props.open ? true : undefined));
+	const name = local.field(() => "");
+	const description = local.field<string | null>(() => null);
 	const draft = createEntityDraft(
 		props,
 		() => props.category !== undefined,
-		{
-			name,
-			description,
-		},
+		{ name: name.field, description: description.field },
 		"new category"
 	);
 
@@ -97,25 +78,68 @@ function createCategoryForm(props: CategorySheetProps) {
 		/** Spread onto the `Sheet.Root`. */
 		sheet: {
 			...draft.sheet,
-			saveTracker: saves,
-			/** Forwards the sheet's open state, dropping a stale error on
-			 *  close. */
-			onOpenChange: (isOpen: boolean) => {
-				if (!isOpen) commands.failure.clear();
-				draft.onOpenChange(isOpen);
-			},
+			onOpenChange: commands.onOpenChange(draft.onOpenChange),
 		},
 		formError: commands.failure.error,
+		update: actions.update,
 		async createCategory() {
 			if (!name.value().trim()) return;
+			const text = description.value();
 			await commands.create({
 				name: name.value(),
-				description: description.value().trim() || undefined,
+				...(text !== null && { description: text }),
 			});
 		},
 		/** Deletes the open row (asked first, by its Delete). */
 		remove: commands.remove,
 	};
+}
+
+type CategoryForm = ReturnType<typeof createCategoryForm>;
+
+/** The saved fields of an existing category. Each change is written at once,
+ *  to the row it was made on. Mounted only while a row exists. */
+function CategorySavedFields(props: {
+	id: Accessor<Id<"itemCategories">>;
+	category: Accessor<Category | undefined>;
+	locked: Accessor<boolean>;
+	isOpen: Accessor<boolean>;
+	update: CategoryForm["update"];
+	formError: CategoryForm["formError"];
+	nameRef: (element: HTMLInputElement) => void;
+}): JSX.Element {
+	const { patch, error } = createSavedPatch<
+		Id<"itemCategories">,
+		CategoryPatch
+	>(props);
+	const name = {
+		value: () => props.category()?.name ?? "",
+		commit: (value: string, key?: Id<"itemCategories">) =>
+			patch({ name: value }, key),
+	};
+	const description = {
+		value: () => props.category()?.description ?? null,
+		commit: (value: string | null, key?: Id<"itemCategories">) =>
+			patch({ description: value }, key),
+	};
+	return (
+		<>
+			<NameField
+				name={name}
+				resetKey={props.id()}
+				locked={props.locked()}
+				ref={props.nameRef}
+			/>
+			<DescriptionField
+				field={categoryFields.description}
+				value={description.value()}
+				onCommit={(value, key) => description.commit(value, key)}
+				resetKey={props.id()}
+				readOnly={props.locked()}
+			/>
+			<InlineError message={error() ?? props.formError()} />
+		</>
+	);
 }
 
 /** The open category's item types. Subscribes only while the sheet is open
@@ -125,6 +149,57 @@ function useOpenCategoryTypes(props: CategorySheetProps) {
 	return useItemTypesByCategory(() =>
 		props.open && props.category ? props.category._id : undefined
 	);
+}
+
+/** The create form's own fields: name and description, then the last action's
+ *  failure. Nothing here is written until Create. */
+function CategoryNewFields(props: {
+	form: CategoryForm;
+	nameRef: (element: HTMLInputElement) => void;
+}): JSX.Element {
+	return (
+		<>
+			<NameField
+				name={props.form.name.field}
+				onInput={props.form.name.set}
+				invalid={props.form.formError() !== null}
+				ref={props.nameRef}
+			/>
+			<DescriptionField
+				field={categoryFields.description}
+				value={props.form.description.value()}
+				onCommit={(value, key) =>
+					props.form.description.field.commit(value, key)
+				}
+				onInput={props.form.description.set}
+			/>
+			<InlineError message={props.form.formError()} />
+		</>
+	);
+}
+
+/** The sheet's actions: Delete and the edit lock on a category, Create on the
+ *  form. */
+function createCategorySheetActions(
+	props: CategorySheetProps,
+	form: CategoryForm
+) {
+	const actions = createInventorySheetActions({
+		scope: "category-sheet",
+		noun: "category",
+		confirm: DELETE_CATEGORY_CONFIRM,
+		isOpen: () => props.open,
+		isLoading: () => props.loading,
+		row: () => props.category,
+		remove: form.remove,
+		error: form.formError,
+		create: {
+			can: () => form.name.value().trim() !== "",
+			disabledReason: () => "Add a name first",
+			run: () => form.createCategory(),
+		},
+	});
+	return actions;
 }
 
 export function CategorySheet(props: CategorySheetProps): JSX.Element {
@@ -142,21 +217,7 @@ export function CategorySheet(props: CategorySheetProps): JSX.Element {
 
 	const typesQuery = useOpenCategoryTypes(props);
 
-	const actions = createInventorySheetActions({
-		scope: "category-sheet",
-		noun: "category",
-		confirm: DELETE_CATEGORY_CONFIRM,
-		isOpen: () => props.open,
-		isLoading: () => props.loading,
-		row: () => props.category,
-		remove: form.remove,
-		error: form.formError,
-		create: {
-			can: () => form.name.value().trim() !== "",
-			disabledReason: () => "Add a name first",
-			run: () => form.createCategory(),
-		},
-	});
+	const actions = createCategorySheetActions(props, form);
 
 	let nameElement: HTMLInputElement | undefined;
 
@@ -181,19 +242,31 @@ export function CategorySheet(props: CategorySheetProps): JSX.Element {
 				]}
 			/>
 			<Sheet.Body loading={props.loading}>
-				<NameField
-					form={form}
-					locked={actions.isLocked()}
-					ref={(element) => {
-						nameElement = element;
-					}}
-				/>
-				<DescriptionField
-					field={categoryFields.description}
-					description={form.description}
-					readOnly={actions.isLocked()}
-				/>
-				<InlineError message={form.formError()} />
+				<Show
+					when={props.category?._id}
+					fallback={
+						<CategoryNewFields
+							form={form}
+							nameRef={(element) => {
+								nameElement = element;
+							}}
+						/>
+					}
+				>
+					{(id) => (
+						<CategorySavedFields
+							id={id}
+							category={() => props.category}
+							locked={() => actions.isLocked()}
+							isOpen={() => props.open}
+							update={form.update}
+							formError={form.formError}
+							nameRef={(element) => {
+								nameElement = element;
+							}}
+						/>
+					)}
+				</Show>
 				<Show when={isEdit()}>
 					<RelatedListSection
 						value="types"

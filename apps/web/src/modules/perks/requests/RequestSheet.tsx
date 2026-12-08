@@ -28,12 +28,12 @@ const REQUEST_SHEET_SCOPE = "request-sheet";
 
 /** What the sheet is open for: a request, or one still loading. */
 type RequestSheetProps = SheetOpenProps & {
-	request?: PerkRequestRow;
+	request?: PerkRequestRow | undefined;
 	/** Open for a request whose row hasn't loaded yet. Wins over
 	 *  `request`. */
-	loading?: boolean;
+	loading?: boolean | undefined;
 	/** The Requests tab's prev/next; a peek has none. */
-	nav?: SheetNavState;
+	nav?: SheetNavState | undefined;
 };
 
 /** `Sheet.Skeleton`'s placeholder while the request loads: shaped like the

@@ -145,10 +145,10 @@ async function checkUrls(context: ActionCtx, urls: string[]): Promise<boolean> {
 	if (data === null) return false;
 	const threats = threatsByUrl(data);
 	await context.runMutation(internal.linkSafety.recordVerdicts, {
-		results: urls.map((url) => ({
-			url,
-			threat: threats.get(url) ?? threats.get(`${url}/`),
-		})),
+		results: urls.map((url) => {
+			const threat = threats.get(url) ?? threats.get(`${url}/`);
+			return { url, ...(threat !== undefined && { threat }) };
+		}),
 		checkedAt: Date.now(),
 	});
 	return true;

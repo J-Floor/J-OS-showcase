@@ -1,6 +1,7 @@
 import { TextArea } from "@j-os/design-system";
 import { createSignal } from "solid-js";
 
+import { trackedSave } from "../../../demo/trackedSave.ts";
 import { defineDemo, FIELD_STATE_CONTROLS } from "../../../demo/types.ts";
 
 function TextAreaDemo(props: {
@@ -12,21 +13,27 @@ function TextAreaDemo(props: {
 	required: boolean;
 	disabled: boolean;
 	readOnly: boolean;
+	refuseSaves: boolean;
 }) {
-	const [value, setValue] = createSignal("");
+	const [saved, setSaved] = createSignal("");
+	const [last, setLast] = createSignal("none yet");
 	return (
 		<TextArea
 			label={props.label}
 			placeholder={props.placeholder}
-			helperText={props.helperText}
+			helperText={`${props.helperText} Last commit: ${last()}`}
 			errorText={props.errorText}
 			invalid={props.invalid}
 			required={props.required}
 			disabled={props.disabled}
 			disabledReason="Not editable right now"
 			readOnly={props.readOnly}
-			value={value()}
-			onInput={setValue}
+			value={saved()}
+			onCommit={trackedSave({
+				refuseSaves: props.refuseSaves,
+				onSent: setLast,
+				onStored: setSaved,
+			})}
 		/>
 	);
 }
@@ -43,6 +50,7 @@ export const textAreaDemo = defineDemo({
 			required={props.required}
 			disabled={props.disabled}
 			readOnly={props.readOnly}
+			refuseSaves={props.refuseSaves}
 		/>
 	),
 	controls: {
@@ -50,10 +58,12 @@ export const textAreaDemo = defineDemo({
 		placeholder: { type: "text", default: "Add a description…" },
 		helperText: { type: "text", default: "Markdown is supported." },
 		errorText: { type: "text", default: "This field is required." },
+		refuseSaves: { type: "boolean", default: false },
 		...FIELD_STATE_CONTROLS,
 	},
 	presets: {
 		Error: { invalid: true },
 		Disabled: { disabled: true },
+		"Refused save": { refuseSaves: true },
 	},
 });

@@ -7,7 +7,7 @@ import styles from "./ExceptionDisplay.module.scss";
 
 export type ExceptionDisplayProps = {
 	/** Drives the icon + text colour via the `<Status>` wrapper. */
-	status?: TStatus;
+	status?: TStatus | undefined;
 	/** Material Symbols ligature. */
 	icon: string;
 	/** Heading. */

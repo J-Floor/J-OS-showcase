@@ -9,6 +9,8 @@ export type InputError =
 	| { type: "LinkNotHttp" }
 	| { type: "FirstNameRequired" }
 	| { type: "LastNameRequired" }
+	| { type: "TaskTitleRequired" }
+	| { type: "ProjectNameRequired" }
 	| { type: "ProjectDatesOutOfOrder" }
 	| { type: "BatchTooLarge" }
 	| { type: "BatchDuplicateIds" };
@@ -26,6 +28,8 @@ export const inputMessages: Record<InputError["type"], string> = {
 	LinkNotHttp: "Links must use http or https.",
 	FirstNameRequired: "First name is required.",
 	LastNameRequired: "Last name is required.",
+	TaskTitleRequired: "Add a title.",
+	ProjectNameRequired: "Add a project name.",
 	ProjectDatesOutOfOrder:
 		"Project start date must be on or before its end date.",
 	BatchTooLarge: "Too many items at once. Select fewer and try again.",

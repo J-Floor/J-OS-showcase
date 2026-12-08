@@ -55,8 +55,9 @@ export function trustedSiteOrigins(): string[] {
 }
 
 export function createAuth(context: GenericCtx<DataModel>) {
+	const baseURL = process.env.CONVEX_SITE_URL;
 	return betterAuth({
-		baseURL: process.env.CONVEX_SITE_URL,
+		...(baseURL !== undefined && { baseURL }),
 		trustedOrigins: trustedSiteOrigins(),
 		database: authComponent.adapter(context),
 		session: { expiresIn: THIRTY_DAYS },

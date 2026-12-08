@@ -64,7 +64,7 @@ export type ListItemProps = Omit<ComponentProps<"div">, "onClick"> &
 		 * interactive children out of a clickable item: a control nested in a
 		 * button is invalid markup.
 		 */
-		onClick?: () => void;
+		onClick?: (() => void) | undefined;
 	};
 
 type RowSlots = {
@@ -186,7 +186,7 @@ function ListItemTitle(props: ListItemTitleProps): JSX.Element {
 
 export type ListItemDescriptionProps = ComponentProps<"span"> & {
 	/** Lets the text run over several lines instead of one truncated line. */
-	wrap?: boolean;
+	wrap?: boolean | undefined;
 };
 
 function ListItemDescription(props: ListItemDescriptionProps): JSX.Element {

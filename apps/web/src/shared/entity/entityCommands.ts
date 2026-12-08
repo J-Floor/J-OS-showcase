@@ -100,7 +100,7 @@ export function createEntityCommands<
  * values. `sheet` is what its `Sheet.Root` takes.
  */
 export function createEntityDraft(
-	props: SheetOpenProps & { loading?: boolean },
+	props: SheetOpenProps & { loading?: boolean | undefined },
 	isEdit: () => boolean,
 	fields: Record<string, { value: Accessor<unknown> }>,
 	/** What Discard throws away: "new task". */

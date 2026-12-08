@@ -44,7 +44,7 @@ async function seed(backend: Tester) {
 				title,
 				terms: "Terms",
 				category: "other",
-				validUntil,
+				...(validUntil !== undefined && { validUntil }),
 				createdAt: Date.now(),
 			});
 	});

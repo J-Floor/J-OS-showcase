@@ -15,7 +15,7 @@ export type DeferredProps = {
 	/** What shows until the children are built (a skeleton); `Show`'s own. */
 	fallback: Parameters<typeof Show>[0]["fallback"];
 	children: JSX.Element;
-	hold?: boolean;
+	hold?: boolean | undefined;
 };
 
 /**

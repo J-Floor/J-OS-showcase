@@ -1,5 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { err } from "neverthrow";
 import { createSignal } from "solid-js";
+import { vi } from "vitest";
+
+import {
+	clearSegment,
+	flush,
+	segment,
+	segmentText,
+	typeInto,
+} from "../../test/segments.ts";
 
 import { DatePicker } from "./DatePicker.tsx";
 
@@ -78,14 +88,7 @@ test("a locale changes the segment order", () => {
 });
 
 test("an ISO value fills the segments", () => {
-	const { container } = render(() => (
-		<DatePicker label="Due" value="2026-03-15" />
-	));
-	function segment(type: string): Element | null {
-		return container.querySelector(
-			`[data-part="segment"][data-type="${type}"]`
-		);
-	}
+	render(() => <DatePicker label="Due" value="2026-03-15" />);
 	expect(segment("day")).toHaveAttribute("data-value", "15");
 	expect(segment("month")).toHaveAttribute("data-value", "3");
 	expect(segment("year")).toHaveAttribute("data-value", "2026");
@@ -123,12 +126,18 @@ test("minIso and maxIso bound the calendar", async () => {
 	expect(dayCell(21)).toHaveAttribute("data-disabled");
 });
 
-test("without a value the picker keeps its own selection", async () => {
+test("without a value the field is empty", () => {
 	render(() => <DatePicker label="Due" />);
-	await open();
-	fireEvent.click(dayCell(12));
+	expect(segment("day")).toHaveAttribute("data-placeholder-shown");
+});
+
+test("an unset value after a set one clears the date", async () => {
+	const [value, setValue] = createSignal<string | undefined>("2026-03-15");
+	render(() => <DatePicker label="Due" value={value()} />);
+	expect(segment("day")).toHaveAttribute("data-value", "15");
+	setValue(undefined);
 	await waitFor(() => {
-		expect(dayCell(12)).toHaveAttribute("data-selected");
+		expect(segment("day")).toHaveAttribute("data-placeholder-shown");
 	});
 });
 
@@ -152,18 +161,13 @@ test("disabled reaches the calendar trigger", () => {
 
 test("a controlled value set to null clears the date", async () => {
 	const [value, setValue] = createSignal<string | null>("2026-03-15");
-	const { container } = render(() => (
+	render(() => (
 		<DatePicker label="Due" value={value()} onValueChange={setValue} />
 	));
-	function day(): Element | null {
-		return container.querySelector(
-			'[data-part="segment"][data-type="day"]'
-		);
-	}
-	expect(day()).toHaveAttribute("data-value", "15");
+	expect(segment("day")).toHaveAttribute("data-value", "15");
 	setValue(null);
 	await waitFor(() => {
-		expect(day()).toHaveAttribute("data-placeholder-shown");
+		expect(segment("day")).toHaveAttribute("data-placeholder-shown");
 	});
 });
 
@@ -211,4 +215,286 @@ test("a click on a segment keeps that segment focused", () => {
 	segments[1].focus();
 	fireEvent.click(segments[1]);
 	expect(segments[1]).toHaveFocus();
+});
+
+test("the segment group is named by the label", () => {
+	render(() => <DatePicker label="Due" value="2026-01-01" />);
+	expect(screen.getByRole("group", { name: "Due" })).toBeInTheDocument();
+});
+
+test("the error text describes the segment group", () => {
+	render(() => (
+		<DatePicker
+			label="Due"
+			value="2026-01-01"
+			invalid
+			errorText="Too late."
+		/>
+	));
+	expect(
+		screen.getByRole("group", { name: "Due" })
+	).toHaveAccessibleDescription("Too late.");
+});
+
+test("the helper text describes the segment group while valid", () => {
+	render(() => (
+		<DatePicker
+			label="Due"
+			value="2026-01-01"
+			helperText="Day, month, year."
+		/>
+	));
+	expect(
+		screen.getByRole("group", { name: "Due" })
+	).toHaveAccessibleDescription("Day, month, year.");
+});
+
+function typeDate(day: string, month: string, year: string): void {
+	typeInto("day", day);
+	typeInto("month", month);
+	typeInto("year", year);
+}
+
+describe("onCommit", () => {
+	test("typing a full date commits once, on group blur, not per segment", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker
+					label="Due"
+					value="2026-01-01"
+					onCommit={onCommit}
+				/>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		typeDate("15", "03", "2026");
+		expect(onCommit).not.toHaveBeenCalled();
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await flush();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			"2026-03-15",
+			undefined
+		);
+	});
+
+	test("Enter commits the typed date", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<DatePicker label="Due" value="2026-01-01" onCommit={onCommit} />
+		));
+		typeDate("15", "03", "2026");
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Enter",
+		});
+		await flush();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			"2026-03-15",
+			undefined
+		);
+	});
+
+	test("an incomplete entry reverts on blur and commits nothing", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker
+					label="Due"
+					value="2026-01-01"
+					onCommit={onCommit}
+				/>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		clearSegment("day");
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(segmentText("day")).toBe("01");
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+		await waitFor(() => {
+			expect(screen.getByText("Enter a full date.")).toBeInTheDocument();
+		});
+	});
+
+	test("picking a calendar day commits at once, before any blur", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<DatePicker label="Due" value="2026-03-15" onCommit={onCommit} />
+		));
+		fireEvent.click(trigger());
+		await waitFor(() => {
+			expect(content()).toHaveAttribute("data-state", "open");
+		});
+		fireEvent.click(dayCell(20));
+		await waitFor(() => {
+			expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+				"2026-03-20",
+				undefined
+			);
+		});
+	});
+
+	test("the clear button commits null", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<DatePicker
+				label="Due"
+				value="2026-01-01"
+				allowClearing
+				onCommit={onCommit}
+			/>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+		await flush();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
+	});
+
+	test("a required picker has no clear button", () => {
+		render(() => (
+			<DatePicker
+				label="Due"
+				value="2026-01-01"
+				required
+				allowClearing
+				onCommit={vi.fn()}
+			/>
+		));
+		expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+	});
+});
+
+describe("segment edits the field did not report", () => {
+	test("Escape drops a pending digit: blur after it commits nothing", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker
+					label="Due"
+					value="2026-01-01"
+					onCommit={onCommit}
+				/>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		typeInto("day", "1");
+		fireEvent.keyDown(segment("day"), { key: "Escape" });
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(segmentText("day")).toBe("01");
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(screen.queryByText("Enter a full date.")).toBeNull();
+	});
+
+	test("Escape restores a cleared segment: blur after it commits nothing", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker
+					label="Due"
+					value="2026-01-01"
+					onCommit={onCommit}
+				/>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		clearSegment("day");
+		fireEvent.keyDown(segment("day"), { key: "Escape" });
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(segmentText("day")).toBe("01");
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	test("a partial entry on an empty field reverts its digits", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker label="Due" value={null} onCommit={onCommit} />
+				<button type="button">elsewhere</button>
+			</>
+		));
+		typeInto("day", "15");
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(segmentText("day")).toBe("dd");
+		});
+		await waitFor(() => {
+			expect(screen.getByText("Enter a full date.")).toBeInTheDocument();
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	test("a refused save reverts the field to the committed value", async () => {
+		const onCommit = vi.fn(() => Promise.resolve(err({ message: "No." })));
+		render(() => (
+			<>
+				<DatePicker
+					label="Due"
+					value="2026-01-01"
+					onCommit={onCommit}
+				/>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		typeDate("15", "03", "2026");
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(onCommit).toHaveBeenCalledOnce();
+		});
+		await waitFor(() => {
+			expect(segmentText("day")).toBe("01");
+		});
+	});
+
+	test("a required field left blank reports Required and commits nothing", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<DatePicker label="Due" required onCommit={onCommit} />
+				<button type="button">elsewhere</button>
+			</>
+		));
+		segment("day").focus();
+		fireEvent.keyDown(segment("day"), { key: "Backspace" });
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await waitFor(() => {
+			expect(screen.getByText("Required.")).toBeInTheDocument();
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	test("a changed resetKey commits the dirty draft under the key it began on", async () => {
+		const onCommit = vi.fn();
+		const [key, setKey] = createSignal("r1");
+		render(() => (
+			<DatePicker
+				label="Due"
+				value="2026-01-01"
+				resetKey={key()}
+				onCommit={onCommit}
+			/>
+		));
+		typeDate("15", "03", "2026");
+		await flush();
+		setKey("r2");
+		await flush();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("2026-03-15", "r1");
+	});
+
+	test("unmounting a dirty field commits its draft", async () => {
+		const onCommit = vi.fn();
+		const { unmount } = render(() => (
+			<DatePicker label="Due" value="2026-01-01" onCommit={onCommit} />
+		));
+		typeDate("15", "03", "2026");
+		await flush();
+		unmount();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			"2026-03-15",
+			undefined
+		);
+	});
 });

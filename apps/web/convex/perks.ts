@@ -1,6 +1,6 @@
 import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -24,8 +24,10 @@ import { getOrRefuse, unwrap } from "./lib/result.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import {
 	checkLength,
-	clearableText,
+	clearable,
+	normalizeText,
 	NAME_MAX,
+	requiredText,
 	TEXT_MAX,
 } from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
@@ -52,8 +54,8 @@ type PerkText = {
 	partner: string;
 	title: string;
 	terms: string;
-	link?: string;
-	validUntil?: string;
+	link?: string | undefined;
+	validUntil?: string | undefined;
 };
 
 /** The same fields as an update sends them: absent keeps, null clears. */
@@ -71,8 +73,9 @@ type PerkTextUpdate = {
 function cleanLink(
 	link: string | undefined
 ): Result<string | undefined, PerksError> {
-	if (link === undefined || link.trim() === "") return ok(undefined);
-	const normalized = normalizeHttpUrl(link);
+	const text = normalizeText(link);
+	if (text === undefined || text === null) return ok(undefined);
+	const normalized = normalizeHttpUrl(text);
 	return normalized === null
 		? err({ type: "PerkLinkInvalid" })
 		: ok(normalized);
@@ -90,25 +93,27 @@ function cleanValidUntil(
 function cleanPerkText(
 	fields: PerkText
 ): Result<PerkText, PerksError | InputError> {
-	const partner = fields.partner.trim();
-	const title = fields.title.trim();
-	const terms = fields.terms.trim();
-	if ([partner, title, terms].includes(""))
-		return err({ type: "PerkFieldRequired" });
-	return checkLength(partner, NAME_MAX)
-		.andThen(() => checkLength(title, NAME_MAX))
-		.andThen(() => checkLength(terms, TEXT_MAX))
-		.andThen(() => checkLength(fields.link, TEXT_MAX))
-		.andThen(() => cleanLink(fields.link))
-		.andThen((link) =>
-			cleanValidUntil(fields.validUntil).map((validUntil) => ({
-				partner,
-				title,
-				terms,
-				link,
-				validUntil,
-			}))
-		);
+	const refusal: PerksError = { type: "PerkFieldRequired" };
+	return Result.combine([
+		requiredText(fields.partner, refusal),
+		requiredText(fields.title, refusal),
+		requiredText(fields.terms, refusal),
+	]).andThen(([partner, title, terms]) =>
+		checkLength(partner, NAME_MAX)
+			.andThen(() => checkLength(title, NAME_MAX))
+			.andThen(() => checkLength(terms, TEXT_MAX))
+			.andThen(() => checkLength(fields.link, TEXT_MAX))
+			.andThen(() => cleanLink(fields.link))
+			.andThen((link) =>
+				cleanValidUntil(fields.validUntil).map((validUntil) => ({
+					partner,
+					title,
+					terms,
+					link,
+					validUntil,
+				}))
+			)
+	);
 }
 
 /** An optional field after an update: absent keeps what is stored, null
@@ -250,7 +255,13 @@ export const createPerk = can("create")
 			const now = Date.now();
 			unwrap(await checkContact(context, contactId, now));
 			const perkId = await context.db.insert("perks", {
-				...text,
+				partner: text.partner,
+				title: text.title,
+				terms: text.terms,
+				...(text.link !== undefined && { link: text.link }),
+				...(text.validUntil !== undefined && {
+					validUntil: text.validUntil,
+				}),
 				category,
 				contactId,
 				createdBy: context.viewer._id,
@@ -279,8 +290,8 @@ export const updatePerk = can("manage")
 			terms: v.optional(v.string()),
 			category: v.optional(perkCategory),
 			contactId: v.optional(v.id("people")),
-			link: clearableText,
-			validUntil: clearableText,
+			link: clearable(v.string()),
+			validUntil: clearable(v.string()),
 		},
 		handler: async (
 			context,

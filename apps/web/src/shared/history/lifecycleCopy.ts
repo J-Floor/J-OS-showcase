@@ -196,6 +196,12 @@ const DOOR_FACT_TONE: Record<FactOf<"door">["state"], Tone | undefined> = {
 	closed: undefined,
 };
 
+/** The door line's tone, or no key at all where the state has none. */
+function doorFactTone(state: FactOf<"door">["state"]): { tone?: Tone } {
+	const tone = DOOR_FACT_TONE[state];
+	return tone === undefined ? {} : { tone };
+}
+
 const DOOR_FACT_VALUE: Record<
 	FactOf<"door">["state"],
 	(fact: FactOf<"door">) => string
@@ -267,7 +273,7 @@ export function factLine(fact: StatusFact): FactLine {
 				icon: ICONS.door,
 				label: "Door access",
 				value: doorFactValue(fact),
-				tone: DOOR_FACT_TONE[fact.state],
+				...doorFactTone(fact.state),
 			};
 		case "access_until":
 			// No tone: the State line already says "Expired" when this date has

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
 import { AssetTagInput } from "./AssetTagInput.tsx";
 
@@ -10,19 +10,15 @@ afterEach(cleanup);
 const INCOMPLETE_ERROR = "Enter one letter and five digits.";
 
 function renderInput(initial = "", hasError = false) {
-	const onFlush = vi.fn();
 	const changes: string[] = [];
 	render(() => {
 		const [value, setValue] = createSignal(initial);
 		return (
 			<AssetTagInput
-				field={{
-					value,
-					set: (tag) => {
-						changes.push(tag);
-						setValue(tag);
-					},
-					flush: onFlush,
+				value={value}
+				onInput={(tag) => {
+					changes.push(tag);
+					setValue(tag);
 				}}
 				hasError={hasError}
 			/>
@@ -30,7 +26,6 @@ function renderInput(initial = "", hasError = false) {
 	});
 	return {
 		changes,
-		onFlush,
 		letter: () => screen.getByLabelText("Asset tag letter"),
 		number: () => screen.getByLabelText("Asset tag number"),
 	};
@@ -128,15 +123,28 @@ test("a pre-filled value that is not a tag never forms a valid tag", () => {
 	expect(combined).not.toMatch(/^[A-Z]\d{5}$/);
 });
 
-test("leaving the group incomplete says what to enter, and flushes", () => {
-	const { letter, onFlush } = renderInput();
+test("leaving the group incomplete says what to enter", () => {
+	const { letter } = renderInput();
 	fireEvent.input(letter(), { target: { value: "a" } });
 	expect(screen.queryByText(INCOMPLETE_ERROR)).toBeNull();
 	fireEvent.focusOut(letter(), { relatedTarget: document.body });
 	expect(screen.getByText(INCOMPLETE_ERROR)).toBeInTheDocument();
 	expect(screen.queryByText(/e\.g\. A00000/)).toBeNull();
 	expect(letter()).toHaveAttribute("aria-invalid", "true");
-	expect(onFlush).toHaveBeenCalled();
+});
+
+test("typing a full tag passes it on at once, without leaving the group", () => {
+	const { letter, number, changes } = renderInput();
+	fireEvent.input(letter(), { target: { value: "B" } });
+	fireEvent.input(number(), { target: { value: "00042" } });
+	expect(changes.at(-1)).toBe("B00042");
+	expect(number()).toHaveValue("00042");
+});
+
+test("leaving the group with a complete tag sends nothing: the tag is create-only", () => {
+	const { letter, changes } = renderInput("A12");
+	fireEvent.focusOut(letter(), { relatedTarget: document.body });
+	expect(changes).toEqual([]);
 });
 
 test("moving between the two fields is not leaving the group", () => {

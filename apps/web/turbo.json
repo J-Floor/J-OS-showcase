@@ -10,6 +10,7 @@
 		// src's ambient declarations live in .d.ts files (types/ambient-in-dts),
 		// which stay in. The [!d] and [!.] classes drop every .ts but a .d.ts.
 		"lint:logic:convex": {
+			"dependsOn": ["transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
@@ -24,6 +25,7 @@
 			]
 		},
 		"lint:logic:app": {
+			"dependsOn": ["transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",

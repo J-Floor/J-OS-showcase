@@ -398,7 +398,7 @@ function request(
 				Authorization: `Bearer ${deps.token}`,
 				"Content-Type": "application/json",
 			},
-			body: body === undefined ? undefined : JSON.stringify(body),
+			...(body !== undefined && { body: JSON.stringify(body) }),
 		});
 	}
 }

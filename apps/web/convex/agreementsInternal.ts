@@ -141,13 +141,17 @@ export const recordSignature = internalMutation({
 			email: args.email,
 			variant: args.variant,
 			signedName: args.signedName,
-			company: args.company,
+			...(args.company !== undefined && { company: args.company }),
 			agreementVersion: args.agreementVersion,
 			agreementHash: args.agreementHash,
 			signedAt: args.signedAt,
 			fileId: args.fileId,
-			signedPdfHash: args.signedPdfHash,
-			certFingerprint: args.certFingerprint,
+			...(args.signedPdfHash !== undefined && {
+				signedPdfHash: args.signedPdfHash,
+			}),
+			...(args.certFingerprint !== undefined && {
+				certFingerprint: args.certFingerprint,
+			}),
 		});
 		// Completing the document step is what asks the machine to re-evaluate
 		// activation, now that compliance can be met.

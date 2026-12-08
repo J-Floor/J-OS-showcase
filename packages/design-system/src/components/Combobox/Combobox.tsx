@@ -97,7 +97,9 @@ export type ComboboxRootProps = Omit<
 	SelectionFieldProps &
 	WithPartClasses<"positioner" | "content"> & {
 		/** Replaces the default case-insensitive match on the option's label. */
-		filter?: (inputValue: string, option: OptionRecord) => boolean;
+		filter?:
+			| ((inputValue: string, option: OptionRecord) => boolean)
+			| undefined;
 		/**
 		 * The options: `Combobox.Option` parts (a `<For>` over data is fine),
 		 * plus an optional `Combobox.SelectedOptions` and `Combobox.Empty`.

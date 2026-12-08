@@ -15,7 +15,7 @@ import type { EventSheetActions } from "./eventActions.ts";
  */
 export function EventSheetFooter(props: {
 	event: Doc<"events"> | undefined;
-	loading?: boolean;
+	loading?: boolean | undefined;
 	canManage: boolean;
 	actions: EventSheetActions;
 }) {

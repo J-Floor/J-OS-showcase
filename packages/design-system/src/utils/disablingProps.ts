@@ -22,22 +22,22 @@ type DisablingKey = (typeof DISABLING_KEYS)[number];
 export type PropsWithDisabling<BaseProps = object> = BaseProps &
 	(
 		| {
-				disabled?: boolean;
+				disabled?: boolean | undefined;
 				disabledReason: string;
-				shamefullyOmitDisabledReason?: false;
-				disabledReasonTooltipId?: string;
+				shamefullyOmitDisabledReason?: false | undefined;
+				disabledReasonTooltipId?: string | undefined;
 		  }
 		| {
-				disabled?: boolean;
+				disabled?: boolean | undefined;
 				disabledReason?: never;
 				shamefullyOmitDisabledReason: true;
-				disabledReasonTooltipId?: string;
+				disabledReasonTooltipId?: string | undefined;
 		  }
 		| {
-				disabled?: false;
+				disabled?: false | undefined;
 				disabledReason?: never;
-				shamefullyOmitDisabledReason?: false;
-				disabledReasonTooltipId?: string;
+				shamefullyOmitDisabledReason?: false | undefined;
+				disabledReasonTooltipId?: string | undefined;
 		  }
 	);
 
@@ -48,7 +48,7 @@ export type PropsWithDisabling<BaseProps = object> = BaseProps &
  * the call site.
  */
 export type DisablingState = {
-	[Key in DisablingKey]?: PropsWithDisabling[Key];
+	[Key in DisablingKey]?: PropsWithDisabling[Key] | undefined;
 };
 
 /**
@@ -65,7 +65,7 @@ export type DisablingState = {
 export function separateDisablingProps<OtherProps extends object>(
 	props: OtherProps & DisablingState
 ): readonly [
-	Omit<OtherProps, DisablingKey> & { disabled?: boolean },
+	Omit<OtherProps, DisablingKey> & { disabled?: boolean | undefined },
 	DisablingState,
 ] {
 	const [disabling, others] = splitProps(props, DISABLING_KEYS);
@@ -76,7 +76,7 @@ export function separateDisablingProps<OtherProps extends object>(
 	});
 	return [
 		othersWithDisabled as unknown as Omit<OtherProps, DisablingKey> & {
-			disabled?: boolean;
+			disabled?: boolean | undefined;
 		},
 		disabling,
 	] as const;

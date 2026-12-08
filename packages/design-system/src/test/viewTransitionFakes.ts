@@ -27,9 +27,9 @@ export function installViewTransitions(
  */
 export function fakeViewTransitions(
 	options: {
-		sync?: boolean;
-		onStart?: () => void;
-		onSnapshot?: () => void;
+		sync?: boolean | undefined;
+		onStart?: (() => void) | undefined;
+		onSnapshot?: (() => void) | undefined;
 	} = {}
 ) {
 	const start = vi.fn((update: Update) => {

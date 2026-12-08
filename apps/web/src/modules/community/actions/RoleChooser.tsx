@@ -179,6 +179,7 @@ function RoleChooserRoot(props: {
 				<DatePicker
 					label="Expiry date"
 					minIso={minExpiryIso(SITE_TIMEZONE)}
+					value={iso()}
 					onValueChange={setIso}
 				/>
 			</Show>

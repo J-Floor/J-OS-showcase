@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { magicLinkDecision } from "./rateLimit.ts";
 
-type Call = { name: string; key?: string };
+type Call = { name: string; key?: string | undefined };
 
 function fakeContext(answers: boolean[], person: object | null = null) {
 	const calls: Call[] = [];

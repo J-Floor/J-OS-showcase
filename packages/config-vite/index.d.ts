@@ -5,7 +5,7 @@ export function solidPlugin(mode: string, options?: Partial<Options>): Plugin;
 
 export const solidTestInline: RegExp[];
 
-export const codeHealthReporters: string[] | undefined;
+export const codeHealthReporting: { reporters?: string[] };
 
 export function codeHealthCoverage(options: {
 	include: string[];

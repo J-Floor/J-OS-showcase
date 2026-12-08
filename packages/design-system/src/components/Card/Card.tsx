@@ -16,7 +16,7 @@ export type CardRootProps = HTMLArkProps<"div"> &
 	Morphable & {
 		/** The pointer rested on the card (`createHoverIntent`): a sign the
 		 *  card is about to be opened, so whatever it opens can get ready. */
-		onHoverIntent?: () => void;
+		onHoverIntent?: (() => void) | undefined;
 	};
 export type CardHeaderProps = HTMLArkProps<"div">;
 /** An `h3` by default; `asChild` renders another heading level. */
@@ -28,7 +28,7 @@ export type CardFooterProps = HTMLArkProps<"div">;
 
 /** One Card part: `Element` with the caller's props, its own class merged
  *  with theirs, and `data-scope="card"` + `data-part` to find it by. */
-function part<Props extends { class?: string }>(
+function part<Props extends { class?: string | undefined }>(
 	Element: (props: Props) => JSX.Element,
 	name: string,
 	className: string | undefined

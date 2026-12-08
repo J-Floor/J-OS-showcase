@@ -23,21 +23,17 @@ backend, `src/AGENTS.md` for the Solid frontend. Design-system rules are in
 
 ## Verification
 
-**`bun run typecheck` does not typecheck `convex/` the way Convex does.**
-`tsconfig.app.json` has no `strict`; `convex/tsconfig.json` sets it, and that is
-what `convex deploy` uses. A strict-mode error in `convex/` passes `bun run
-typecheck` and fails at deploy. Always run both:
+**`bun run typecheck` checks `convex/` twice.** `tsconfig.app.json` includes
+it next to the UI, and `typecheck:convex` checks it again with
+`convex/tsconfig.json`, the config `convex deploy` uses. `typecheck` runs both,
+so one command covers what a deploy checks.
 
-```bash
-bun run typecheck
-bun run typecheck:convex
-```
+`typescript` is TS 7; the typecheck script runs its `tsc`. The build runs
+vite only, so `typecheck` is the type gate. The repo has no other
+TypeScript install.
 
-`typescript` is TS 7; the typecheck and build scripts run its `tsc`. The
-repo has no other TypeScript install.
-
-`convex/tsconfig.json` excludes `*.test.ts`, so test files are covered by the
-first command only.
+`convex/tsconfig.json` excludes `*.test.ts`, so test files are covered by
+`tsconfig.app.json` only.
 
 **`bun run lint` is oxlint + lint:typed + stylelint, not the formatter.** Run `bun run format` before
 pushing, or CI's format job commits on your branch — which carries a skip marker

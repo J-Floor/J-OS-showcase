@@ -1,6 +1,6 @@
 import {
 	codeHealthCoverage,
-	codeHealthReporters,
+	codeHealthReporting,
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => ({
 	resolve: { conditions: ["browser"] },
 	test: {
 		environment: "jsdom",
-		reporters: codeHealthReporters,
+		...codeHealthReporting,
 		coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
 		server: { deps: { inline: solidTestInline } },
 	},

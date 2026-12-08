@@ -8,7 +8,7 @@ import { withShare } from "./analyticsView.ts";
 import styles from "./BreakdownCard.module.scss";
 
 /** A ranked row; `href` makes its label a link to what it counts. */
-export type BreakdownRow = RankedRow & { href?: string };
+export type BreakdownRow = RankedRow & { href?: string | undefined };
 
 /** One dimension's top rows: label, count and a bar for its share of all
  *  views. A list, not a table. Rows may link to what they count. */

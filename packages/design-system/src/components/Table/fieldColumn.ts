@@ -1,9 +1,6 @@
 import type { FieldDefinition } from "../../utils/fields.ts";
-import type { DistributiveOmit } from "../../utils/types.ts";
 
-import type { JfColumnDefinition } from "./types.ts";
-
-type WithoutIdentity<Source> = DistributiveOmit<Source, "id" | "header">;
+import type { JfColumnDefinition, JfColumnDefinitionWithout } from "./types.ts";
 
 /**
  * The column showing `field`: its id is the field's key and its header the
@@ -18,7 +15,7 @@ type WithoutIdentity<Source> = DistributiveOmit<Source, "id" | "header">;
  */
 export function fieldColumn<Data extends Record<string, unknown>>(
 	field: FieldDefinition,
-	definition: NoInfer<WithoutIdentity<JfColumnDefinition<Data>>>
+	definition: NoInfer<JfColumnDefinitionWithout<Data, "id" | "header">>
 ): JfColumnDefinition<Data> {
 	return {
 		...definition,

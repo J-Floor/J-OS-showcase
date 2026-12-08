@@ -6,12 +6,15 @@ import type { QueryCtx } from "../_generated/server";
 import { personForLogin } from "./currentPerson.ts";
 import { entitled } from "./derive.ts";
 import type { AuthError } from "./errors/auth.ts";
+import type { InputError } from "./errors/input.ts";
 import type { Tier } from "./lifecycleTypes.ts";
 import { unwrap } from "./result.ts";
 import {
 	NAME_MAX,
 	TEXT_MAX,
 	checkLength,
+	normalizeText,
+	requiredText,
 	withNullsCleared,
 } from "./validate.ts";
 
@@ -45,13 +48,28 @@ export async function requireRole(
 }
 
 /** The start of a core-or-board edit, inside a `can("manage").the(...)`
- *  mutation: the name and description length checks, and the patch with
- *  nulls cleared. */
+ *  mutation: the name is required when given, the description is trimmed
+ *  (blank clears it), both are length-checked, and the patch is returned with
+ *  nulls cleared and the trimmed values. */
 export function authorizeEdit<Name extends "title" | "name">(
-	patch: { description?: string } & Partial<Record<Name, string>>,
+	patch: { description?: string | null | undefined } & Partial<
+		Record<Name, string>
+	>,
 	nameField: Name
 ): { clean: Record<string, unknown> } {
-	unwrap(checkLength(patch[nameField], NAME_MAX));
-	unwrap(checkLength(patch.description, TEXT_MAX));
-	return { clean: withNullsCleared(patch) };
+	const refusal: InputError =
+		nameField === "title"
+			? { type: "TaskTitleRequired" }
+			: { type: "ProjectNameRequired" };
+	const name = patch[nameField];
+	const description = normalizeText(patch.description);
+	const clean: Record<string, unknown> = { ...patch };
+	if (name !== undefined) {
+		const text = unwrap(requiredText(name, refusal));
+		unwrap(checkLength(text, NAME_MAX));
+		clean[nameField] = text;
+	}
+	unwrap(checkLength(description ?? undefined, TEXT_MAX));
+	if (patch.description !== undefined) clean.description = description;
+	return { clean: withNullsCleared(clean) };
 }

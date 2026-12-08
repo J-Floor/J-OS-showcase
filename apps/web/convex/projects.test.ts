@@ -133,6 +133,18 @@ async function projectAssignedRows(
 	return rows.filter((row) => row.kind === "projectAssigned");
 }
 
+test("create with a null leader stores no leaderId", async () => {
+	const backend = convexTest(schema, modules);
+	const asBoard = await board(backend);
+	const id = await asBoard.mutation(api.projects.create, {
+		name: "Orbit",
+		leaderId: null,
+	});
+	const stored = await backend.run((context) => context.db.get(id));
+	expect(stored).toBeTruthy();
+	expect(stored).not.toHaveProperty("leaderId");
+});
+
 test("notifies a leader assigned on create", async () => {
 	const backend = convexTest(schema, modules);
 	const asBoard = await board(backend);
@@ -285,4 +297,65 @@ test("create and update reject an over-long name or description", async () => {
 			description: "d".repeat(5001),
 		})
 	).rejects.toThrow(/FieldTooLong/);
+});
+
+describe("project text rules", () => {
+	test("update refuses a blank name", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await board(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Keep",
+		});
+		await expect(
+			asBoard.mutation(api.projects.update, { id, name: "   " })
+		).rejects.toThrow("Add a project name.");
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.name).toBe("Keep");
+	});
+
+	test("create refuses a blank name", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await board(backend);
+		await expect(
+			asBoard.mutation(api.projects.create, { name: " " })
+		).rejects.toThrow("Add a project name.");
+	});
+
+	test("update with a blank description removes it", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await board(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Describe",
+			description: "details",
+		});
+		await asBoard.mutation(api.projects.update, { id, description: "  " });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect("description" in (row ?? {})).toBe(false);
+	});
+
+	test("update stores a padded name trimmed", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await board(backend);
+		const id = await asBoard.mutation(api.projects.create, { name: "Old" });
+		await asBoard.mutation(api.projects.update, { id, name: "  P  " });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.name).toBe("P");
+	});
+
+	test("one patch can move both dates when the new pair is in order", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await board(backend);
+		const id = await insertProject(backend, "Dated");
+		await backend.run(async (context) =>
+			context.db.patch(id, { startDate: 10, endDate: 20 })
+		);
+		await asBoard.mutation(api.projects.update, {
+			id,
+			startDate: 30,
+			endDate: 40,
+		});
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.startDate).toBe(30);
+		expect(row?.endDate).toBe(40);
+	});
 });

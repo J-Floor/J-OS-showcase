@@ -44,8 +44,8 @@ export type MorphOverlayProps = {
 	 * showing it (`Morph`, a table row) when the element it opened from is
 	 * gone. `false` turns the morph off and the CSS pop-in plays instead.
 	 */
-	morphId?: string | false;
-	morphFrom?: MorphFrom;
+	morphId?: string | false | undefined;
+	morphFrom?: MorphFrom | undefined;
 };
 
 /** The presence options an overlay's {@link MorphOverlayProps} stand for. */
@@ -115,7 +115,7 @@ function outside<Value extends HTMLElement>(
  *  the source then. */
 function openFrom(options: {
 	content: () => HTMLElement | null;
-	morphFrom?: MorphFrom;
+	morphFrom?: MorphFrom | undefined;
 }): HTMLElement | null {
 	const content = options.content();
 	const fallbacks = [options.morphFrom?.()]
@@ -206,21 +206,21 @@ type PresenceOptions = {
 	open: Accessor<boolean>;
 	enabled: Accessor<boolean>;
 	content: () => HTMLElement | null;
-	closeTarget?: () => HTMLElement | null;
-	morphFrom?: MorphFrom;
+	closeTarget?: (() => HTMLElement | null) | undefined;
+	morphFrom?: MorphFrom | undefined;
 	/**
 	 * What the overlay shows. When it changes while open (a sheet's prev/next),
 	 * the source no longer stands for it: it is shown again and forgotten, so
 	 * the close goes to `closeTarget`.
 	 */
-	shows?: Accessor<unknown>;
+	shows?: Accessor<unknown> | undefined;
 	/**
 	 * Read as the overlay closes: true hands its source and opener to the
 	 * overlay that claims its handoff, which then takes its place (a sheet
 	 * stepping aside for its discard prompt). A source handed to this
 	 * overlay is always handed on.
 	 */
-	handsOnSource?: Accessor<boolean>;
+	handsOnSource?: Accessor<boolean> | undefined;
 };
 
 type PresenceState = {

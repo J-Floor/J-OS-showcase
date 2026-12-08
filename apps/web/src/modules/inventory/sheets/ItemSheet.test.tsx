@@ -79,6 +79,7 @@ import {
 	titleAround,
 	titleKeyOf,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemColumns } from "../columns/itemColumns.tsx";
 import type { Item, ItemType } from "../data/inventoryData.ts";
@@ -501,4 +502,66 @@ test("the Copy from item button names its key in a chip while peeking", () => {
 	expect(copy.querySelector("kbd")).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: /show keyboard/i }));
 	expect(copy.querySelector("kbd")).not.toBeNull();
+});
+
+test("item: typing a description sends nothing until it is blurred", async () => {
+	setData([chairType], [chair]);
+	render(() => <ItemSheet open onOpenChange={() => {}} item={chair} />);
+	fireEvent.keyDown(document, { key: "e" });
+	fireEvent.input(screen.getByLabelText("Description"), {
+		target: { value: "Storage room" },
+	});
+	await flush();
+	expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+test("item: clearing the description and blurring saves null", () => {
+	setData([chairType], [chair]);
+	render(() => <ItemSheet open onOpenChange={() => {}} item={chair} />);
+	fireEvent.keyDown(document, { key: "e" });
+	const description = screen.getByLabelText("Description");
+	fireEvent.input(description, { target: { value: "" } });
+	fireEvent.blur(description);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: chair._id,
+		description: null,
+	});
+});
+
+test("item: a dirty description is saved to the item it began on when the sheet shows another", () => {
+	const other: Item = {
+		...chair,
+		_id: "items:other" as Item["_id"],
+		assetTag: "A00002",
+		description: "Window seat",
+	};
+	setData([chairType], [chair, other]);
+	const [shown, setShown] = createSignal<Item | undefined>(chair);
+	render(() => <ItemSheet open onOpenChange={() => {}} item={shown()} />);
+	fireEvent.keyDown(document, { key: "e" });
+	fireEvent.input(screen.getByLabelText("Description"), {
+		target: { value: "Storage room" },
+	});
+	setShown(other);
+	expect(mockUpdate).toHaveBeenCalledTimes(1);
+	expect(mockUpdate).toHaveBeenCalledWith({
+		id: chair._id,
+		description: "Storage room",
+	});
+	expect(mockUpdate).not.toHaveBeenCalledWith(
+		expect.objectContaining({ id: other._id })
+	);
+});
+
+test("create: typing a description does not write until Create", () => {
+	setData([chairType], [chair]);
+	render(() => (
+		<ItemSheet open onOpenChange={() => {}} initialAssetTag="A00001" />
+	));
+	fireEvent.input(screen.getByLabelText("Description"), {
+		target: { value: "Meeting room" },
+	});
+	expect(mockUpdate).not.toHaveBeenCalled();
+	expect(mockCreate).not.toHaveBeenCalled();
 });

@@ -61,7 +61,9 @@ export const doorTargetFor = internalQuery({
 			status: "target",
 			email: person.email,
 			name: displayName(person),
-			doorUserId: person.door?.doorUserId,
+			...(person.door?.doorUserId !== undefined && {
+				doorUserId: person.door.doorUserId,
+			}),
 			keepsBreakGlass: keepsBreakGlassKey(person, Date.now()),
 		};
 	},
@@ -186,7 +188,7 @@ export const revokeUnlessBreakGlass = internalAction({
 			{
 				operation: "revoke",
 				trigger,
-				detail,
+				...(detail !== undefined && { detail }),
 				email: target.email,
 				name: target.name,
 				personId,

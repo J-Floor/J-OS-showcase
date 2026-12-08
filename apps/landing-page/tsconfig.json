@@ -1,13 +1,8 @@
 {
+	"extends": "@j-os/config-typescript/base.json",
 	"compilerOptions": {
-		"target": "ESNext",
-		"module": "ESNext",
-		"moduleResolution": "Bundler",
-		"lib": ["ESNext", "DOM", "DOM.Iterable"],
 		"jsx": "preserve",
 		"jsxImportSource": "solid-js",
-		"strict": true,
-		"skipLibCheck": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"allowJs": true,

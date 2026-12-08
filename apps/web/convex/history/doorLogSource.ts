@@ -42,7 +42,7 @@ export async function doorLogSource(
 			action: row.operation,
 			slot: row.slot,
 			outcome: row.outcome,
-			detail: row.detail,
-			actorId: row.actorId,
+			...(row.detail !== undefined && { detail: row.detail }),
+			...(row.actorId !== undefined && { actorId: row.actorId }),
 		}));
 }

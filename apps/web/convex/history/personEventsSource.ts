@@ -18,8 +18,8 @@ async function perkEntry(
 	return {
 		kind: "perk",
 		...entry,
-		perkTitle: perk?.title,
-		partner: perk?.partner,
+		...(perk?.title !== undefined && { perkTitle: perk.title }),
+		...(perk?.partner !== undefined && { partner: perk.partner }),
 	};
 }
 
@@ -39,14 +39,17 @@ async function toEntry(
 	row: Doc<"personEvents">
 ): Promise<HistoryEntry> {
 	if (row.kind !== "perk") return { ...row, kind: row.kind };
+	const perkId = perkIdOf(row.meta);
 	return perkEntry(readers, {
 		_id: row._id,
 		at: row.at,
 		// `perkRequests.ts` is the only writer, and stores the new status.
 		event: row.event as PerkRequestStatus,
-		perkRequestId: row.perkRequestId,
-		perkId: perkIdOf(row.meta),
-		actorId: row.actorId,
+		...(row.perkRequestId !== undefined && {
+			perkRequestId: row.perkRequestId,
+		}),
+		...(perkId !== undefined && { perkId }),
+		...(row.actorId !== undefined && { actorId: row.actorId }),
 	});
 }
 

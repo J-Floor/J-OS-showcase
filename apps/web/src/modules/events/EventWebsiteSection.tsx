@@ -2,16 +2,17 @@ import { Checkbox, PropertyRow } from "@j-os/design-system";
 import { Show, type Accessor, type JSX } from "solid-js";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
+import { ignoreFailure } from "../../lib/call.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 
-import type { EventPatch } from "./EventDetails.tsx";
+import type { PatchEvent } from "./EventDetails.tsx";
 import { eventFields } from "./fields.ts";
 
 /** The "Website" section: whether the event is listed on the public website. */
 export function EventWebsiteSection(props: {
 	event: Accessor<Doc<"events">>;
 	isEditing: Accessor<boolean>;
-	onPatch: (patch: EventPatch) => void;
+	onPatch: PatchEvent;
 }): JSX.Element {
 	return (
 		<SheetSection value="website" title="Website">
@@ -30,9 +31,12 @@ export function EventWebsiteSection(props: {
 					<Checkbox
 						checked={props.event().showOnWebsite ?? false}
 						onCheckedChange={(details) => {
-							props.onPatch({
-								showOnWebsite: details.checked === true,
-							});
+							ignoreFailure(
+								props.onPatch(
+									{ showOnWebsite: details.checked === true },
+									props.event()._id
+								)
+							);
 						}}
 					>
 						{eventFields.showOnWebsite.label}

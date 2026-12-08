@@ -100,7 +100,7 @@ async function recordHistory(
 		context.runMutation(internal.notify.inbox.record, {
 			kind,
 			rows,
-			requestId,
+			...(requestId !== undefined && { requestId }),
 		}),
 		(error) => error
 	);

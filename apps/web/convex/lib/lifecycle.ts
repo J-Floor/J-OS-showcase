@@ -55,7 +55,7 @@ export function factsFor(
 			) === null,
 		everActive: person.activatedAt !== undefined,
 		windowOpen: isWindowOpen(person, now),
-		formerOf: person.formerOf,
+		...(person.formerOf !== undefined && { formerOf: person.formerOf }),
 	};
 }
 
@@ -104,7 +104,7 @@ function windowEffects(event: LifecycleEvent): Effect[] {
 		{ type: "APPROVE_GUEST" | "EXTEND_WINDOW" }
 	>;
 	return [
-		{ type: "SET_WINDOW", until },
+		{ type: "SET_WINDOW", ...(until !== undefined && { until }) },
 		// No date means the window never closes, so there is nothing to schedule.
 		// Scheduling `runAt(undefined)` would be an error, and scheduling for
 		// `now` would expire the guest the instant they were approved.

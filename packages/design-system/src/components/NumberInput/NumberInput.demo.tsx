@@ -1,4 +1,6 @@
-import { NumberInput } from "@j-os/design-system";
+import { NumberInput, type NumberInputProps } from "@j-os/design-system";
+import { err } from "neverthrow";
+import { createSignal } from "solid-js";
 
 import {
 	DEMO_DISABLED_REASON,
@@ -7,10 +9,30 @@ import {
 	emptyAsUndefined,
 } from "../../../demo/types.ts";
 
+/** Shows the last committed value, so the playground shows when a commit fires:
+ *  on blur, Enter, a step or clear press, and not on each keystroke. */
+function CommitTrackingInput(
+	props: NumberInputProps & { refuseSaves?: boolean }
+) {
+	const [committed, setCommitted] = createSignal("none yet");
+	return (
+		<NumberInput
+			{...props}
+			helperText={`${props.helperText ?? ""} Last commit: ${committed()}`.trim()}
+			onCommit={(value) => {
+				setCommitted(value === null ? "empty" : String(value));
+				return props.refuseSaves === true
+					? err({ message: "Refused." })
+					: undefined;
+			}}
+		/>
+	);
+}
+
 export const numberInputDemo = defineDemo({
 	title: "NumberInput",
 	render: (props) => (
-		<NumberInput
+		<CommitTrackingInput
 			label={props.label}
 			placeholder={props.placeholder}
 			helperText={props.helperText}
@@ -23,6 +45,8 @@ export const numberInputDemo = defineDemo({
 			allowClearing={props.allowClearing}
 			invalid={props.invalid}
 			required={props.required}
+			resetKey={props.resetKey}
+			refuseSaves={props.refuseSaves}
 			{...disabling(props.disabled, DEMO_DISABLED_REASON)}
 		/>
 	),
@@ -40,11 +64,14 @@ export const numberInputDemo = defineDemo({
 		invalid: { type: "boolean", default: false },
 		required: { type: "boolean", default: false },
 		disabled: { type: "boolean", default: false },
+		resetKey: { type: "text", default: "record-1" },
+		refuseSaves: { type: "boolean", default: false },
 	},
 	presets: {
 		"Typing only": { onlyAllowTyping: true },
 		Clearable: { allowClearing: true },
 		Error: { invalid: true },
 		Disabled: { disabled: true },
+		"Refused save": { refuseSaves: true },
 	},
 });

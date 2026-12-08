@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "neverthrow";
 
+import { definedFields } from "../docPatch.ts";
 import type { TvError } from "../errors/tv.ts";
 
 import type { ConfigProblem, TvConfig, TvConfigSlide } from "./configXml.ts";
@@ -15,10 +16,13 @@ export type SlideFields = {
 	src?: string;
 };
 
+/** An edit may name a field as `undefined`; that field is left as it was. */
+type SlideEdit = {
+	[Field in keyof SlideFields]?: SlideFields[Field] | undefined;
+};
+
 /** A slide an event owns. Only PR C's event sync writes these. */
 export type EventSlide = TvConfigSlide & { source: "event"; event: string };
-
-const FIELD_KEYS = ["title", "duration", "enabled", "src"] as const;
 
 /** An event owns these on its slide; the board may only set its `duration`. */
 const EVENT_LOCKED_KEYS = ["title", "src", "enabled"] as const;
@@ -44,19 +48,10 @@ function manualIndex(config: TvConfig, id: string): Result<number, TvError> {
 	);
 }
 
-function definedOnly(fields: SlideFields): SlideFields {
-	const defined: SlideFields = {};
-	for (const key of FIELD_KEYS) {
-		const value = fields[key];
-		if (value !== undefined) Object.assign(defined, { [key]: value });
-	}
-	return defined;
-}
-
 export function setSlideFields(
 	config: TvConfig,
 	id: string,
-	fields: SlideFields
+	fields: SlideEdit
 ): ConfigEdit {
 	return slideIndex(config, id)
 		.andThen((index) =>
@@ -68,7 +63,7 @@ export function setSlideFields(
 		.map((index) => ({
 			...config,
 			slides: config.slides.map((slide, at) =>
-				at === index ? { ...slide, ...definedOnly(fields) } : slide
+				at === index ? { ...slide, ...definedFields(fields) } : slide
 			),
 		}));
 }

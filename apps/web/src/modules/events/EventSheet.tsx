@@ -57,11 +57,11 @@ const ALL_SECTIONS = ["details", "attendees"];
 /** What the sheet is open for: an existing event, a row still loading, or
  *  (neither) a new event. */
 type EventSheetProps = SheetOpenProps & {
-	event?: Doc<"events">;
+	event?: Doc<"events"> | undefined;
 	/** True when the sheet is open for a real row (`requestedId()` set) whose
 	 *  data hasn't loaded yet — distinct from create, where there is no id at
 	 *  all. Wins over `event` (which is undefined in both states). */
-	loading?: boolean;
+	loading?: boolean | undefined;
 };
 
 /** `EntitySheetHeader` plus the edit toggle, which it shows only for an

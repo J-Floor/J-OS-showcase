@@ -45,7 +45,7 @@ export type IconButtonProps = {
 	 * modifier), which is how a shortcut press finds the button it fires: an
 	 * overlay it opens grows out of it.
 	 */
-	shortcut?: ShortcutHint;
+	shortcut?: ShortcutHint | undefined;
 	/** Material Symbols ligature name (e.g. "add", "delete"). */
 	children: string;
 	/**
@@ -56,19 +56,19 @@ export type IconButtonProps = {
 	 * (ark's min/max bound), the BaseButton dims via MakeDisablable, same as any
 	 * disabled button.
 	 */
-	triggerProps?: TriggerProps;
+	triggerProps?: TriggerProps | undefined;
 	/**
 	 * Short text pinned to the button's top-trailing corner (an unread count,
 	 * say), drawn as an info {@link Badge}. Hidden from assistive tech: say
 	 * what it means with {@link IconButtonProps.badgeLabel}.
 	 */
-	badge?: string;
+	badge?: string | undefined;
 	/**
 	 * Appended to the accessible name (`Notifications, 3 unread`) while a
 	 * {@link IconButtonProps.badge} shows. A prop, so the component never
 	 * invents copy of its own.
 	 */
-	badgeLabel?: string;
+	badgeLabel?: string | undefined;
 } & BaseButtonProps;
 
 /** The glyph (or, while the button loads, a spinner), the peek-shortcut chip

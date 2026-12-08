@@ -22,7 +22,7 @@ import { EVENT_FONT_KEYS, type EventSlidePaths } from "./eventSlideFiles.ts";
 /** What the slide shows. Text is raw: every string is escaped here. */
 export type EventSlideContent = {
 	name: string;
-	description?: string;
+	description?: string | undefined;
 	/** Epoch ms; with `now` they pick the state. */
 	startsAt: number;
 	endsAt: number;
@@ -30,7 +30,7 @@ export type EventSlideContent = {
 	endsAtLocal: string;
 	paths: EventSlidePaths;
 	/** The event's registration page (its `link`); absent leaves the QR out. */
-	signUpUrl?: string;
+	signUpUrl?: string | undefined;
 };
 
 /** Names up to this long get the large size on two lines; longer ones three smaller lines. */

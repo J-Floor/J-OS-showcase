@@ -12,9 +12,9 @@ import { useFlaggedLinks } from "./useFlaggedLinks.ts";
  */
 export function SafeLinkView(props: {
 	url: string;
-	label?: string;
-	class?: string;
-	threat?: string;
+	label?: string | undefined;
+	class?: string | undefined;
+	threat?: string | undefined;
 }) {
 	return (
 		<Show
@@ -50,8 +50,8 @@ export function SafeLinkView(props: {
  *  through `LinkifiedText`, which asks once for all of them. */
 export function SafeLink(props: {
 	url: string;
-	label?: string;
-	class?: string;
+	label?: string | undefined;
+	class?: string | undefined;
 }) {
 	const flagged = useFlaggedLinks(() => [props.url]);
 	return (

@@ -1,15 +1,9 @@
+import { Accordion, PropertyRow, Sheet } from "@j-os/design-system";
 import {
-	Accordion,
-	Sheet,
-	PropertyRow,
-	createSaveTracker,
-	type SaveTracker,
-} from "@j-os/design-system";
-import {
-	Show,
 	createEffect,
 	createSignal,
 	on,
+	Show,
 	type Accessor,
 	type JSX,
 } from "solid-js";
@@ -21,13 +15,14 @@ import { CREATE_TARGET } from "../../../shared/actions/shortcuts.ts";
 import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
 import { OptionSelect } from "../../../shared/components/OptionSelect.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
-import { createSyncedField } from "../../../shared/createSyncedField.ts";
+import { createLocalForm } from "../../../shared/createLocalForm.ts";
+import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
 import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { EntityQrBlock } from "../../../shared/entity/EntityQr.tsx";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import type { SaveWrite } from "../../../shared/reportSave.ts";
+import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { Item, ItemPatch } from "../data/inventoryData.ts";
@@ -64,56 +59,21 @@ const PLACEHOLDER_FIELDS = [
 ];
 
 type ItemSheetProps = SheetOpenProps & {
-	item?: Item;
-	initialAssetTag?: string;
+	item?: Item | undefined;
+	initialAssetTag?: string | undefined;
 	/** True when the sheet is open for a real row (`requestedId()` set) whose
 	 *  data hasn't loaded yet — distinct from create, where there is no id at
 	 *  all. Wins over `item` (which is undefined in both states). */
-	loading?: boolean;
-	nav?: SheetNavState;
+	loading?: boolean | undefined;
+	nav?: SheetNavState | undefined;
 };
-
-/** The item's three fields, each saved as it is typed (the asset tag is
- *  create-only). */
-function createItemFields(
-	props: ItemSheetProps,
-	patch: (change: ItemPatch) => ReturnType<SaveWrite>,
-	tracker: SaveTracker
-) {
-	function key() {
-		return `${String(props.open)}:${props.item?._id ?? "new"}:${props.initialAssetTag ?? ""}`;
-	}
-	const sync = { key, open: () => props.open, tracker };
-
-	const assetTag = createSyncedField({
-		remote: () => props.item?.assetTag ?? props.initialAssetTag ?? "",
-		...sync,
-		// Create-only field: the tag is read-only text in edit mode (below), so
-		// this never fires there — `createItem` sends it once. Autosaving it
-		// would rename the slug (`selected()` matches on assetTag) and slam the
-		// sheet shut mid-edit, so there is deliberately no write here.
-		write: () => {},
-	});
-	const typeId = createSyncedField<Id<"itemTypes"> | undefined>({
-		remote: () => props.item?.typeId,
-		...sync,
-		write: (value) => (value ? patch({ typeId: value }) : undefined),
-		debounceMs: 0,
-	});
-	const description = createSyncedField({
-		remote: () => props.item?.description ?? "",
-		...sync,
-		write: (value) =>
-			patch({ description: value.trim() === "" ? null : value }),
-	});
-	return { assetTag, typeId, description };
-}
 
 function isAssetTagValid(tag: string): boolean {
 	return parseAssetTag(tag).isOk();
 }
 
-/** The item's fields and the actions that create and delete it. */
+/** The item's actions, and its create form's local fields. A create form
+ *  keeps its text locally; only Create writes. */
 function createItemForm(props: ItemSheetProps) {
 	const actions = useItemActions();
 
@@ -129,41 +89,56 @@ function createItemForm(props: ItemSheetProps) {
 		},
 	});
 
-	const saves = createSaveTracker();
-	const fields = createItemFields(props, commands.patch, saves);
-	// A scanned tag is where the form starts, not a change.
+	// The form starts over when the sheet opens, and when a scanned tag
+	// changes while it is open: the tag is where the form starts, not a change.
+	const local = createLocalForm(() =>
+		props.open ? (props.initialAssetTag ?? "") : undefined
+	);
+	const assetTag = local.field(() => props.initialAssetTag ?? "");
+	const typeId = local.field<Id<"itemTypes"> | null>(() => null);
+	const description = local.field<string | null>(() => null);
 	const draft = createEntityDraft(
 		props,
 		() => props.item !== undefined,
-		fields,
+		{
+			assetTag: assetTag.field,
+			typeId: typeId.field,
+			description: description.field,
+		},
 		"new item"
 	);
 
 	function tagLooksValid() {
-		return isAssetTagValid(fields.assetTag.value());
+		return isAssetTagValid(assetTag.value());
 	}
 
 	return {
-		...fields,
+		assetTag,
+		typeId,
+		description,
 		draft,
 		/** Spread onto the `Sheet.Root`, before its own `onOpenChange`. */
-		sheet: { ...draft.sheet, saveTracker: saves },
+		sheet: {
+			...draft.sheet,
+			onOpenChange: commands.onOpenChange(draft.onOpenChange),
+		},
+		update: actions.update,
 		formError: commands.failure.error,
-		clearFormError: commands.failure.clear,
 		tagLooksValid,
 		/** Fills the type and description from another item. */
 		copyFrom: (source: Item): void => {
 			const details = detailsFromItem(source);
-			fields.typeId.set(details.typeId);
-			fields.description.set(details.description);
+			typeId.set(details.typeId);
+			description.set(details.description);
 		},
 		async createItem() {
-			const selected = fields.typeId.value();
-			if (!tagLooksValid() || selected === undefined) return;
+			const selected = typeId.value();
+			if (!tagLooksValid() || selected === null) return;
+			const text = description.value();
 			await commands.create({
 				typeId: selected,
-				assetTag: fields.assetTag.value(),
-				description: fields.description.value().trim() || undefined,
+				assetTag: assetTag.value(),
+				...(text !== null && { description: text }),
 			});
 		},
 		/** Deletes the open row (asked first, by its Delete). */
@@ -215,41 +190,13 @@ function CopyFromItem(props: {
 	);
 }
 
-/** The asset tag: two fields that only take a tag while creating, read-only
- *  text for an existing item (its tag is its slug), unkeyed because the
- *  sheet title already shows it and carries the row's title flight. */
-function AssetTagField(props: {
-	item?: Item;
-	assetTag: ItemForm["assetTag"];
-	hasError: boolean;
-	onElement: (element: HTMLInputElement) => void;
-}) {
-	return (
-		<Show
-			when={props.item === undefined}
-			fallback={
-				<PropertyRow
-					icon={itemFields.assetTag.icon}
-					label={itemFields.assetTag.label}
-				>
-					<span>{props.item!.assetTag}</span>
-				</PropertyRow>
-			}
-		>
-			<AssetTagInput
-				field={props.assetTag}
-				hasError={props.hasError}
-				onElement={props.onElement}
-			/>
-		</Show>
-	);
-}
-
-/** The item type picker, labelled "name · category". */
-function ItemTypeSelect(props: {
-	typeId: ItemForm["typeId"];
+/** The item type picker, labelled "name · category". It cannot be cleared: an
+ *  item always has a type. */
+function ItemTypeSelect<Key = unknown>(props: {
+	typeId: SyncedField<Id<"itemTypes"> | null, Key>;
+	resetKey?: Key | undefined;
 	/** The type's label, shown in place of the picker while locked. */
-	lockedLabel?: string;
+	lockedLabel?: string | undefined;
 	locked: boolean;
 }) {
 	const types = useItemTypes();
@@ -259,7 +206,7 @@ function ItemTypeSelect(props: {
 				when={!props.locked}
 				fallback={<span>{props.lockedLabel}</span>}
 			>
-				<OptionSelect
+				<OptionSelect<Id<"itemTypes">, Key>
 					label={itemFields.typeName.label}
 					labelHidden
 					placeholder="Choose a type"
@@ -268,9 +215,9 @@ function ItemTypeSelect(props: {
 						label: `${itemType.name} · ${itemType.categoryName}`,
 					}))}
 					value={props.typeId.value()}
-					onChange={(value) => {
-						props.typeId.set(value);
-					}}
+					resetKey={props.resetKey}
+					required
+					onCommit={(value, key) => props.typeId.commit(value, key)}
 				/>
 			</Show>
 		</PropertyRow>
@@ -301,38 +248,108 @@ function ItemQrSection(props: {
 	);
 }
 
-/** The item's own fields: asset tag, type and description, then the last
- *  action's failure. */
-function ItemFormFields(props: {
-	item?: Item;
-	form: ItemForm;
-	locked: boolean;
-	onTagElement: (element: HTMLInputElement) => void;
-}) {
+/** The saved fields of an existing item: its read-only tag, then the type and
+ *  description, each written at once to the row it was made on. Mounted only
+ *  while a row exists, so every write names its row. */
+function ItemSavedFields(props: {
+	id: Accessor<Id<"items">>;
+	item: Accessor<Item | undefined>;
+	locked: Accessor<boolean>;
+	isOpen: Accessor<boolean>;
+	update: ItemForm["update"];
+	formError: ItemForm["formError"];
+}): JSX.Element {
+	const { patch, error } = createSavedPatch<Id<"items">, ItemPatch>({
+		id: () => props.id(),
+		update: (args) => props.update(args),
+		isOpen: () => props.isOpen(),
+	});
+	const typeId: SyncedField<Id<"itemTypes"> | null, Id<"items">> = {
+		value: () => props.item()?.typeId ?? null,
+		// A required select never commits null; the guard narrows the type.
+		commit: (value, key) =>
+			value === null ? undefined : patch({ typeId: value }, key),
+	};
+	const description: SyncedField<string | null, Id<"items">> = {
+		value: () => props.item()?.description ?? null,
+		commit: (value, key) => patch({ description: value }, key),
+	};
 	return (
 		<>
-			<AssetTagField
-				item={props.item}
-				assetTag={props.form.assetTag}
-				hasError={props.form.formError() !== null}
-				onElement={props.onTagElement}
-			/>
+			<PropertyRow
+				icon={itemFields.assetTag.icon}
+				label={itemFields.assetTag.label}
+			>
+				<span>{props.item()?.assetTag}</span>
+			</PropertyRow>
 			<ItemTypeSelect
-				typeId={props.form.typeId}
-				locked={props.locked}
+				typeId={typeId}
+				resetKey={props.id()}
+				locked={props.locked()}
 				lockedLabel={
-					props.item &&
-					`${props.item.typeName} · ${props.item.categoryName}`
+					props.item() &&
+					`${props.item()?.typeName} · ${props.item()?.categoryName}`
 				}
 			/>
 			<DescriptionField
 				field={itemFields.description}
-				description={props.form.description}
-				readOnly={props.locked}
+				value={description.value()}
+				onCommit={(value, key) => description.commit(value, key)}
+				resetKey={props.id()}
+				readOnly={props.locked()}
+			/>
+			<InlineError message={error() ?? props.formError()} />
+		</>
+	);
+}
+
+/** The create form's own fields: asset tag, type and description, then the
+ *  last action's failure. Nothing here is written until Create. */
+function ItemNewFields(props: {
+	form: ItemForm;
+	onTagElement: (element: HTMLInputElement) => void;
+}): JSX.Element {
+	return (
+		<>
+			<AssetTagInput
+				value={props.form.assetTag.value}
+				onInput={props.form.assetTag.set}
+				hasError={props.form.formError() !== null}
+				onElement={props.onTagElement}
+			/>
+			<ItemTypeSelect typeId={props.form.typeId.field} locked={false} />
+			<DescriptionField
+				field={itemFields.description}
+				value={props.form.description.value()}
+				onCommit={(value, key) =>
+					props.form.description.field.commit(value, key)
+				}
+				onInput={props.form.description.set}
 			/>
 			<InlineError message={props.form.formError()} />
 		</>
 	);
+}
+
+/** The sheet's actions: Delete and the edit lock on an item, Create on the
+ *  form. */
+function createItemSheetActions(props: ItemSheetProps, form: ItemForm) {
+	const actions = createInventorySheetActions({
+		scope: "item-sheet",
+		noun: "item",
+		confirm: DELETE_ITEM_CONFIRM,
+		isOpen: () => props.open,
+		isLoading: () => props.loading,
+		row: () => props.item,
+		remove: form.remove,
+		error: form.formError,
+		create: {
+			can: () => form.tagLooksValid() && form.typeId.value() !== null,
+			disabledReason: () => "Add a valid asset tag and type first",
+			run: () => form.createItem(),
+		},
+	});
+	return actions;
 }
 
 export function ItemSheet(props: ItemSheetProps): JSX.Element {
@@ -345,22 +362,7 @@ export function ItemSheet(props: ItemSheetProps): JSX.Element {
 		return props.item !== undefined;
 	}
 
-	const actions = createInventorySheetActions({
-		scope: "item-sheet",
-		noun: "item",
-		confirm: DELETE_ITEM_CONFIRM,
-		isOpen: () => props.open,
-		isLoading: () => props.loading,
-		row: () => props.item,
-		remove: form.remove,
-		error: form.formError,
-		create: {
-			can: () =>
-				form.tagLooksValid() && form.typeId.value() !== undefined,
-			disabledReason: () => "Add a valid asset tag and type first",
-			run: () => form.createItem(),
-		},
-	});
+	const actions = createItemSheetActions(props, form);
 
 	let tagElement: HTMLInputElement | undefined;
 
@@ -370,10 +372,6 @@ export function ItemSheet(props: ItemSheetProps): JSX.Element {
 			prebuild={props.prebuild}
 			morphId={props.item?._id}
 			{...form.sheet}
-			onOpenChange={(isOpen) => {
-				if (!isOpen) form.clearFormError();
-				form.draft.onOpenChange(isOpen);
-			}}
 			initialFocusEl={() => tagElement ?? null}
 		>
 			<InventorySheetHeader
@@ -392,14 +390,28 @@ export function ItemSheet(props: ItemSheetProps): JSX.Element {
 						onCopy={form.copyFrom}
 					/>
 				</Show>
-				<ItemFormFields
-					item={props.item}
-					form={form}
-					locked={actions.isLocked()}
-					onTagElement={(element) => {
-						tagElement = element;
-					}}
-				/>
+				<Show
+					when={props.item?._id}
+					fallback={
+						<ItemNewFields
+							form={form}
+							onTagElement={(element) => {
+								tagElement = element;
+							}}
+						/>
+					}
+				>
+					{(id) => (
+						<ItemSavedFields
+							id={id}
+							item={() => props.item}
+							locked={() => actions.isLocked()}
+							isOpen={() => props.open}
+							update={form.update}
+							formError={form.formError}
+						/>
+					)}
+				</Show>
 				<Show when={props.item}>
 					{(item) => (
 						<ItemQrSection

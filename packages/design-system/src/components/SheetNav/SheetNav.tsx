@@ -71,6 +71,10 @@ export type SheetNavProps = {
 export function SheetNav(props: SheetNavProps): JSX.Element {
 	let anchorReference: HTMLDivElement | undefined;
 	const [sheetElement, setSheetElement] = createSignal<HTMLElement>();
+	// `null`, not an absent key: the hook reads an absent target as the document.
+	function hotkeyTarget(): { target: HTMLElement | null } {
+		return { target: sheetElement() ?? null };
+	}
 	onMount(() => {
 		setSheetElement(
 			anchorReference?.closest<HTMLElement>(
@@ -100,7 +104,7 @@ export function SheetNav(props: SheetNavProps): JSX.Element {
 			step(sheetElement(), "sheet-prev", props.onPrev);
 		}),
 		() => ({
-			target: sheetElement(),
+			...hotkeyTarget(),
 			enabled: props.hasPrev,
 			ignoreInputs: false,
 			preventDefault: false,
@@ -112,7 +116,7 @@ export function SheetNav(props: SheetNavProps): JSX.Element {
 			step(sheetElement(), "sheet-next", props.onNext);
 		}),
 		() => ({
-			target: sheetElement(),
+			...hotkeyTarget(),
 			enabled: props.hasNext,
 			ignoreInputs: false,
 			preventDefault: false,

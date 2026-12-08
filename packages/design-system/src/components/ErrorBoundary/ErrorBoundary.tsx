@@ -10,14 +10,14 @@ import { ErrorScreen } from "../ErrorScreen/ErrorScreen.tsx";
 
 export type ErrorBoundaryProps = ParentProps & {
 	/** Log caught errors to the console. Default `true`. */
-	logError?: boolean;
+	logError?: boolean | undefined;
 	/** Called with each caught error, for side effects such as an update check. */
-	onError?: (error: unknown) => void;
+	onError?: ((error: unknown) => void) | undefined;
 	/** Any value; when it changes, a caught error is cleared and the children
 	 *  render again. Pass the route path so navigating away recovers. */
 	resetKey?: unknown;
 	/** Replaces the default `ErrorScreen`. `reset` renders the children again. */
-	fallback?: (error: unknown, reset: () => void) => JSX.Element;
+	fallback?: ((error: unknown, reset: () => void) => JSX.Element) | undefined;
 };
 
 /**

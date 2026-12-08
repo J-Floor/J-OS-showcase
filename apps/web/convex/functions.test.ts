@@ -71,7 +71,8 @@ test("a registered trigger sees writes made through mutation", async () => {
 			.mutation(api.projects.create, { name: "P" });
 		expect(seen).toContain("insert");
 	} finally {
-		triggers.registered.projects = previous;
+		if (previous === undefined) delete triggers.registered.projects;
+		else triggers.registered.projects = previous;
 	}
 });
 
@@ -100,7 +101,8 @@ test("a registered trigger sees writes made through internalMutation", async () 
 		});
 		expect(seen).toEqual(["update"]);
 	} finally {
-		triggers.registered.tasks = previous;
+		if (previous === undefined) delete triggers.registered.tasks;
+		else triggers.registered.tasks = previous;
 	}
 });
 

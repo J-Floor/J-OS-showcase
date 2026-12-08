@@ -252,6 +252,35 @@ describe("approveEvent", () => {
 	});
 });
 
+describe("approveEvent description", () => {
+	it("stores the approved description trimmed, and a blank one as absent", async () => {
+		const { backend, byKind, asBoard } = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Demo night",
+				description: "  Doors at 18:00  ",
+				...times,
+			}
+		);
+		const created = await backend.run((context) => context.db.get(eventId));
+		expect(created?.description).toBe("Doors at 18:00");
+	});
+
+	it("drops a whitespace-only description", async () => {
+		const { backend, byKind, asBoard } = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{ id, name: "Demo night", description: "   ", ...times }
+		);
+		const created = await backend.run((context) => context.db.get(eventId));
+		expect(created?.description).toBeUndefined();
+	});
+});
+
 describe("approve", () => {
 	it("drops an ask the board removed", async () => {
 		const { backend, byKind, asBoard } = await seed([congrats]);

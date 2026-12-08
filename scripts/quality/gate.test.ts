@@ -447,7 +447,7 @@ describe("checkIsDryFile", () => {
 		expect(isDry("apps/web/src/view.tsx")).toBe(false);
 		expect(isDry("scripts/leaks.ts")).toBe(true);
 		expect(isDry("scripts/leaks.test.ts")).toBe(false);
-		expect(isDry("apps/landing-page-legacy/src/lib/format.ts")).toBe(true);
+		expect(isDry("legacy/landing-page/src/lib/format.ts")).toBe(false);
 		expect(isDry("scripts/quality/gate.ts")).toBe(true);
 	});
 
@@ -476,6 +476,8 @@ function fixture(workspaces: unknown): string {
 	write("packages/c/package.json", { scripts: {} });
 	mkdirSync(join(root, "packages/c/src"));
 	write("apps/d/package.json", withTest);
+	write("packages/e/package.json", { scripts: { test: "bun test" } });
+	mkdirSync(join(root, "packages/e/src"));
 	return root;
 }
 
@@ -485,7 +487,7 @@ describe("scoredPackages", () => {
 		{ dir: "apps/b", roots: ["convex", "src"] },
 	];
 
-	test("lists packages with a test script and a source folder, sorted", () => {
+	test("lists packages whose tests run on vitest and have a source folder, sorted", () => {
 		const root = fixture({ packages: ["apps/*", "packages/*"] });
 		try {
 			expect(scoredPackages(root)._unsafeUnwrap()).toEqual(expected);

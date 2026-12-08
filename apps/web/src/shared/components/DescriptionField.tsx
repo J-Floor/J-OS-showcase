@@ -1,16 +1,10 @@
-import { type FieldDefinition, TextArea, morphPart } from "@j-os/design-system";
 import {
-	For,
-	Show,
-	createEffect,
-	createMemo,
-	createSignal,
-	createUniqueId,
-	on,
-	untrack,
-	onCleanup,
-	type JSX,
-} from "solid-js";
+	type CommitResult,
+	type FieldDefinition,
+	TextArea,
+	morphPart,
+} from "@j-os/design-system";
+import { For, Show, createMemo, createUniqueId, type JSX } from "solid-js";
 
 import {
 	distinctUrls,
@@ -18,7 +12,6 @@ import {
 	urlSegments,
 	type UrlSegment,
 } from "../../../convex/lib/safeUrl.ts";
-import type { SyncedField } from "../createSyncedField.ts";
 import { LinkifiedText } from "../links/LinkifiedText.tsx";
 import { SafeLinkView } from "../links/SafeLink.tsx";
 import { useFlaggedLinks } from "../links/useFlaggedLinks.ts";
@@ -46,8 +39,6 @@ function DescriptionLinks(props: { links: UrlSegment[] }) {
 	);
 }
 
-const LINKS_DEBOUNCE_MS = 400;
-
 function sameLinks(left: UrlSegment[], right: UrlSegment[]): boolean {
 	return (
 		left.length === right.length &&
@@ -59,62 +50,48 @@ function sameLinks(left: UrlSegment[], right: UrlSegment[]): boolean {
 	);
 }
 
-/** An entity's description, saved as it is typed; read-only (links
- *  clickable) while the sheet's edit toggle is off. */
-export function DescriptionField(props: {
-	description: SyncedField<string>;
+/** An entity's description, saved when an edit is done (blur); read-only
+ *  (links clickable) while the sheet's edit toggle is off. The links row
+ *  follows the saved text, so it never looks up a half-typed URL. */
+export function DescriptionField<Key = unknown>(props: {
+	/** The description as the server has it. */
+	value: string | null | undefined;
+	/** Saves a committed edit to the record `key` names (the record the edit
+	 *  began on), and returns the save's Result. */
+	onCommit: (value: string | null, key: Key | undefined) => CommitResult;
 	maxLength?: number;
 	/** Shown but not editable, until the sheet's edit toggle is on. */
 	readOnly?: boolean;
 	/** The entity's description field, when a table column shows it too:
 	 *  the text flies between them. */
 	field?: FieldDefinition;
+	/** The record the field shows, for a field reused across rows; see
+	 *  `TextArea`'s `resetKey`. A dirty draft is saved to the row it began on. */
+	resetKey?: Key | undefined;
+	/** Each keystroke's text, for a create form that holds its own text (the
+	 *  field saves nothing until blur). */
+	onInput?: ((text: string) => void) | undefined;
 }): JSX.Element {
 	const labelId = createUniqueId();
-	// The links row follows typing a moment after it stops, so a half-typed
-	// URL is never looked up. A change not typed here (another entity, a
-	// server update) shows at once.
-	let typed: string | undefined;
-	const [settled, setSettled] = createSignal(
-		untrack(() => props.description.value())
+	const links = createMemo(
+		() => urlSegments(linkSegments(props.value ?? "")),
+		[],
+		{ equals: sameLinks }
 	);
-	createEffect(
-		on(
-			() => props.description.value(),
-			(value) => {
-				if (value !== typed) {
-					setSettled(value);
-					return;
-				}
-				const timer = setTimeout(() => {
-					setSettled(value);
-				}, LINKS_DEBOUNCE_MS);
-				onCleanup(() => {
-					clearTimeout(timer);
-				});
-			},
-			{ defer: true }
-		)
-	);
-	const links = createMemo(() => urlSegments(linkSegments(settled())), [], {
-		equals: sameLinks,
-	});
 	return (
 		<div class={styles.description} {...morphPart(props.field)}>
 			<Show
 				when={props.readOnly}
 				fallback={
 					<>
-						<TextArea
+						<TextArea<Key>
 							label="Description"
 							maxLength={props.maxLength}
 							autoresize
-							value={props.description.value()}
-							onInput={(value) => {
-								typed = value;
-								props.description.set(value);
-							}}
-							onBlur={props.description.flush}
+							value={props.value}
+							resetKey={props.resetKey}
+							onCommit={props.onCommit}
+							onInput={props.onInput}
 						/>
 						<Show when={links().length > 0}>
 							<DescriptionLinks links={links()} />
@@ -130,7 +107,7 @@ export function DescriptionField(props: {
 					aria-labelledby={labelId}
 					class={styles.readOnly}
 				>
-					<LinkifiedText text={props.description.value()} />
+					<LinkifiedText text={props.value ?? ""} />
 				</div>
 			</Show>
 		</div>

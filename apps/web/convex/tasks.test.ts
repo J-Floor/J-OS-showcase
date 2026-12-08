@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 
@@ -51,6 +51,18 @@ test("create defaults to backlog + empty assignees, then list returns it", async
 		status: "backlog",
 		assigneeIds: [],
 	});
+});
+
+test("create with a null project stores no projectId", async () => {
+	const backend = convexTest(schema, modules);
+	const { board } = await seedBoard(backend);
+	const id = await board.mutation(api.tasks.create, {
+		title: "Loose task",
+		projectId: null,
+	});
+	const stored = await backend.run((context) => context.db.get(id));
+	expect(stored).toBeTruthy();
+	expect(stored).not.toHaveProperty("projectId");
 });
 
 test("update patches status", async () => {
@@ -176,4 +188,46 @@ test("create and update reject an over-long title or description", async () => {
 	await expect(
 		board.mutation(api.tasks.update, { id, description: "d".repeat(5001) })
 	).rejects.toThrow(/FieldTooLong/);
+});
+
+describe("task text rules", () => {
+	test("update refuses a blank title", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Keep" });
+		await expect(
+			board.mutation(api.tasks.update, { id, title: "   " })
+		).rejects.toThrow("Add a title.");
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.title).toBe("Keep");
+	});
+
+	test("create refuses a blank title", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		await expect(
+			board.mutation(api.tasks.create, { title: " " })
+		).rejects.toThrow("Add a title.");
+	});
+
+	test("update with a blank description removes it", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, {
+			title: "Describe",
+			description: "details",
+		});
+		await board.mutation(api.tasks.update, { id, description: "  " });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect("description" in (row ?? {})).toBe(false);
+	});
+
+	test("update stores a padded title trimmed", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Old" });
+		await board.mutation(api.tasks.update, { id, title: "  T  " });
+		const row = await backend.run(async (context) => context.db.get(id));
+		expect(row?.title).toBe("T");
+	});
 });

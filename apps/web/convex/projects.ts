@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authorizeEdit } from "./lib/authGuard.ts";
 import { isActiveBoardLevel } from "./lib/derive.ts";
+import { presentFields } from "./lib/docPatch.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { TasksError } from "./lib/errors/tasks.ts";
 import { can, internalMutation } from "./lib/functions.ts";
@@ -15,17 +16,28 @@ import { nameOf } from "./lib/names.ts";
 import { checkPersonReference } from "./lib/peopleRefs.ts";
 import { readOnce } from "./lib/readOnce.ts";
 import { unwrap } from "./lib/result.ts";
-import { checkLength, NAME_MAX, TEXT_MAX } from "./lib/validate.ts";
+import {
+	checkLength,
+	clearable,
+	normalizeText,
+	NAME_MAX,
+	requiredText,
+	TEXT_MAX,
+} from "./lib/validate.ts";
 import { notify } from "./notify/notify.ts";
 import { projectFields } from "./schema.ts";
 
 const BATCH_SIZE = 200;
 
 function checkDateOrder(
-	start?: number,
-	end?: number
+	start?: number | null,
+	end?: number | null
 ): Result<void, InputError> {
-	return start !== undefined && end !== undefined && start > end
+	return start !== undefined &&
+		start !== null &&
+		end !== undefined &&
+		end !== null &&
+		start > end
 		? err({ type: "ProjectDatesOutOfOrder" })
 		: ok();
 }
@@ -62,7 +74,7 @@ async function notifyNewProjectLeader(
 		projectId: Id<"projects">;
 		projectName: string;
 		prevLeaderId: Id<"people"> | undefined;
-		nextLeaderId: Id<"people"> | undefined;
+		nextLeaderId: Id<"people"> | null | undefined;
 		actorId: Id<"people">;
 	}
 ): Promise<void> {
@@ -91,20 +103,40 @@ export const list = can("view")
 		handler: async (context): Promise<ProjectRow[]> => {
 			const projects = await context.db.query("projects").collect();
 			const readers = readOnce(context);
-			return asyncMap(projects, async (project) => ({
-				...project,
-				leaderName: await nameOf(readers, project.leaderId),
-			}));
+			return asyncMap(projects, async (project) => {
+				const leaderName = await nameOf(readers, project.leaderId);
+				return {
+					...project,
+					...(leaderName !== undefined && { leaderName }),
+				};
+			});
 		},
 	});
 
 export const create = can("manage")
 	.the("Tasks")
 	.mutation({
-		args: projectFields,
+		args: {
+			...projectFields,
+			description: clearable(v.string()),
+			leaderId: clearable(v.id("people")),
+			startDate: clearable(v.number()),
+			endDate: clearable(v.number()),
+		},
 		handler: async (context, args) => {
-			unwrap(checkLength(args.name, NAME_MAX));
-			unwrap(checkLength(args.description, TEXT_MAX));
+			const {
+				name: rawName,
+				description: rawDescription,
+				...optional
+			} = args;
+			const name = unwrap(
+				requiredText<InputError>(rawName, {
+					type: "ProjectNameRequired",
+				})
+			);
+			const description = normalizeText(rawDescription);
+			unwrap(checkLength(name, NAME_MAX));
+			unwrap(checkLength(description ?? undefined, TEXT_MAX));
 			unwrap(checkDateOrder(args.startDate, args.endDate));
 			unwrap(
 				await checkNewLeader(
@@ -115,12 +147,13 @@ export const create = can("manage")
 				)
 			);
 			const id = await context.db.insert("projects", {
-				...args,
+				name,
+				...presentFields({ ...optional, description }),
 				createdBy: context.viewer._id,
 			});
 			await notifyNewProjectLeader(context, {
 				projectId: id,
-				projectName: args.name,
+				projectName: name,
 				prevLeaderId: undefined,
 				nextLeaderId: args.leaderId,
 				actorId: context.viewer._id,
@@ -135,10 +168,10 @@ export const update = can("manage")
 		args: {
 			id: v.id("projects"),
 			name: v.optional(v.string()),
-			description: v.optional(v.string()),
-			leaderId: v.optional(v.union(v.id("people"), v.null())),
-			startDate: v.optional(v.union(v.number(), v.null())),
-			endDate: v.optional(v.union(v.number(), v.null())),
+			description: clearable(v.string()),
+			leaderId: clearable(v.id("people")),
+			startDate: clearable(v.number()),
+			endDate: clearable(v.number()),
 		},
 		handler: async (context, { id, ...patch }) => {
 			const { clean } = authorizeEdit(patch, "name");

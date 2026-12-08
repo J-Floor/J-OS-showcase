@@ -131,6 +131,7 @@ function hostSelectTrigger(): HTMLElement | null {
  * open a dialog asking for an expiry date, then approves each application as a
  * guest with that access window. Renders the dialog itself.
  */
+// oxlint-disable-next-line max-lines-per-function -- one provider wires the dialog's state, its save and its layout together; the parts share the signals above, so there is no seam to split along without threading them through props.
 export function GuestExpiryProvider(props: ParentProps): JSX.Element {
 	const triage = useTriage();
 	const [open, setOpen] = createSignal(false);
@@ -170,7 +171,7 @@ export function GuestExpiryProvider(props: ParentProps): JSX.Element {
 				ids(),
 				{
 					kind: "guest",
-					until,
+					...(until !== undefined && { until }),
 					hostedById: chosenHost,
 					blockDoor: !doorAllowed(),
 				},
@@ -201,11 +202,14 @@ export function GuestExpiryProvider(props: ParentProps): JSX.Element {
 						<HostSelect
 							label="Host"
 							value={host()}
-							onCommit={setHost}
+							onCommit={(host) => {
+								setHost(host);
+							}}
 						/>
 						<DatePicker
 							label="Expiry date (optional)"
 							minIso={minExpiryIso(SITE_TIMEZONE)}
+							value={iso()}
 							onValueChange={setIso}
 						/>
 						<DoorAccessChoice

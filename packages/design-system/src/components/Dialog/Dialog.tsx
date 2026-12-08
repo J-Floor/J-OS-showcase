@@ -11,6 +11,7 @@ import {
 import { Portal } from "solid-js/web";
 
 import { ICONS } from "../../icons.ts";
+import { holdsDirtyDraft } from "../../utils/commitDraft.ts";
 import { useRequiredContext } from "../../utils/context.ts";
 import { type MorphOverlayProps } from "../../utils/morphPresence.ts";
 import {
@@ -45,10 +46,10 @@ export type DialogContentProps = ArkDialog.ContentProps &
 		 * vertical pans to the swipe): a long {@link Body} scrolls instead,
 		 * and a swipe that starts inside it scrolls it. Default `center`.
 		 */
-		placement?: DialogPlacement;
+		placement?: DialogPlacement | undefined;
 		/** Drops the card's padding and gap, for a card whose parts reach
 		 *  its edges (a row that repeats a bar). */
-		flush?: boolean;
+		flush?: boolean | undefined;
 	};
 
 export type DialogRootProps = Omit<ArkDialog.RootProps, OverlayOwnedProps> &
@@ -261,9 +262,19 @@ function Root(props: DialogRootProps) {
 	function close(): void {
 		props.onOpenChange?.(false);
 	}
+	/** Escape in a field with a dirty draft belongs to the field: it reverts,
+	 *  and the dialog stays open. */
+	function onEscapeKeyDown(event: KeyboardEvent): void {
+		props.onEscapeKeyDown?.(event);
+		if (holdsDirtyDraft(event.target)) event.preventDefault();
+	}
 	return (
 		<CloseContext.Provider value={close}>
-			<OverlayRoot {...props} defaultFocus={firstDialogFocusable} />
+			<OverlayRoot
+				{...props}
+				onEscapeKeyDown={onEscapeKeyDown}
+				defaultFocus={firstDialogFocusable}
+			/>
 		</CloseContext.Provider>
 	);
 }

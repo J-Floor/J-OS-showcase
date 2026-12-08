@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { codeHealthCoverage, codeHealthReporters } from "@j-os/config-vite";
+import { codeHealthCoverage, codeHealthReporting } from "@j-os/config-vite";
 import legacy from "@vitejs/plugin-legacy";
 import { loadEnv, defineConfig, type Plugin } from "vite";
 
@@ -67,7 +67,7 @@ export default defineConfig(({ command, mode }) => {
 		},
 		test: {
 			environment: "happy-dom",
-			reporters: codeHealthReporters,
+			...codeHealthReporting,
 			coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
 			setupFiles: ["src/chrome76.setup.ts"],
 			globals: true,

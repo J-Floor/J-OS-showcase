@@ -18,9 +18,9 @@ export type SendEmailArgs = {
 	subject: string;
 	html: string;
 	/** Optional plain-text alternative (improves deliverability). */
-	text?: string;
+	text?: string | undefined;
 	/** Optional file attachments (base64-encoded content). */
-	attachments?: { filename: string; content: string }[];
+	attachments?: { filename: string; content: string }[] | undefined;
 	/** How much of the provider quota this email may use. */
 	priority: EmailPriority;
 	/** Logged instead of sending when no provider is configured and

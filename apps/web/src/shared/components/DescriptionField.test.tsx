@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createSaveTracker, type SaveTracker } from "@j-os/design-system";
 import {
 	cleanup,
 	fireEvent,
@@ -6,10 +7,23 @@ import {
 	screen,
 	within,
 } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { ConvexError } from "convex/values";
+import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { SyncedField } from "../createSyncedField.ts";
+import { flush } from "../../../test-stubs/uiHelpers.ts";
+import { createEntityPatch } from "../entity/createEntityPatch.ts";
+
+// The sheet's save tracker: a real one, handed to createEntityPatch through
+// the context hook, so the test can read what the save status shows.
+const saveSlot = vi.hoisted(() => {
+	const slot: { current?: SaveTracker } = {};
+	return slot;
+});
+vi.mock("@j-os/design-system", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@j-os/design-system")>()),
+	useSaveTracker: () => saveSlot.current,
+}));
 
 const convexMock = vi.hoisted(() => ({
 	flagged: Object.create(null) as Record<string, string>,
@@ -42,13 +56,9 @@ afterEach(() => {
 	convexMock.urls = [];
 });
 
-function field(value: string): SyncedField<string> {
-	return { value: () => value, set: vi.fn(), flush: vi.fn() };
-}
-
 test("editing shows a text area holding the text", () => {
 	render(() => (
-		<DescriptionField description={field("see https://example.com/")} />
+		<DescriptionField value="see https://example.com/" onCommit={vi.fn()} />
 	));
 	expect(screen.getByLabelText("Description")).toHaveValue(
 		"see https://example.com/"
@@ -57,7 +67,10 @@ test("editing shows a text area holding the text", () => {
 
 test("editing with a link shows the text area and the link under it", () => {
 	render(() => (
-		<DescriptionField description={field("see https://example.com/a")} />
+		<DescriptionField
+			value="see https://example.com/a"
+			onCommit={vi.fn()}
+		/>
 	));
 	expect(screen.getByRole("textbox", { name: "Description" })).toBeVisible();
 	const list = screen.getByRole("list", { name: "Links in description" });
@@ -70,7 +83,10 @@ test("editing with a link shows the text area and the link under it", () => {
 test("a flagged link in the row is not an anchor", () => {
 	convexMock.flagged = { "https://example.com/a": "MALWARE" };
 	render(() => (
-		<DescriptionField description={field("see https://example.com/a")} />
+		<DescriptionField
+			value="see https://example.com/a"
+			onCommit={vi.fn()}
+		/>
 	));
 	expect(screen.queryByRole("link")).toBeNull();
 	expect(
@@ -79,7 +95,7 @@ test("a flagged link in the row is not an anchor", () => {
 });
 
 test("without a link there is no row and no lookup", () => {
-	render(() => <DescriptionField description={field("just words")} />);
+	render(() => <DescriptionField value="just words" onCommit={vi.fn()} />);
 	expect(screen.queryByRole("list")).toBeNull();
 	expect(convexMock.enabled).toEqual([]);
 });
@@ -87,7 +103,8 @@ test("without a link there is no row and no lookup", () => {
 test("read-only shows the text with its link clickable and no text area", () => {
 	render(() => (
 		<DescriptionField
-			description={field("see https://example.com/")}
+			value="see https://example.com/"
+			onCommit={vi.fn()}
 			readOnly
 		/>
 	));
@@ -101,62 +118,85 @@ test("read-only shows the text with its link clickable and no text area", () => 
 	);
 });
 
-function typedField() {
-	const [value, setValue] = createSignal("");
-	const description: SyncedField<string> = {
-		value,
-		set: setValue,
-		flush: vi.fn(),
-	};
-	return { description, setValue };
-}
-
-test("the links row waits for typing to stop, and keeps its items while typing on", async () => {
-	vi.useFakeTimers();
-	try {
-		const { description } = typedField();
-		render(() => <DescriptionField description={description} />);
-		const box = screen.getByRole("textbox", { name: "Description" });
-		fireEvent.input(box, { target: { value: "https://exa" } });
-		await vi.advanceTimersByTimeAsync(200);
-		expect(screen.queryByRole("link")).toBeNull();
-		await vi.advanceTimersByTimeAsync(300);
-		expect(screen.getByRole("link")).toHaveAttribute(
-			"href",
-			"https://exa/"
-		);
-		const anchor = screen.getByRole("link");
-		fireEvent.input(box, {
-			target: { value: "https://exa and more words" },
-		});
-		await vi.advanceTimersByTimeAsync(500);
-		expect(screen.getByRole("link")).toBe(anchor);
-	} finally {
-		vi.useRealTimers();
-	}
+test("typing writes nothing, and blur writes the trimmed text once", () => {
+	const onCommit = vi.fn();
+	render(() => <DescriptionField value="" onCommit={onCommit} />);
+	const box = screen.getByRole("textbox", { name: "Description" });
+	fireEvent.input(box, { target: { value: "  Drill set  " } });
+	expect(onCommit).not.toHaveBeenCalled();
+	fireEvent.blur(box);
+	expect(onCommit).toHaveBeenCalledExactlyOnceWith("Drill set", undefined);
 });
 
-test("a value that was not typed here shows its links at once", async () => {
-	vi.useFakeTimers();
-	try {
-		const { description, setValue } = typedField();
-		render(() => <DescriptionField description={description} />);
-		setValue("see https://example.com/other");
-		await vi.advanceTimersByTimeAsync(0);
-		expect(screen.getByRole("link")).toHaveAttribute(
-			"href",
-			"https://example.com/other"
-		);
-	} finally {
-		vi.useRealTimers();
-	}
+test("clearing the text and blurring writes null", () => {
+	const onCommit = vi.fn();
+	render(() => <DescriptionField value="old words" onCommit={onCommit} />);
+	const box = screen.getByRole("textbox", { name: "Description" });
+	fireEvent.input(box, { target: { value: "   " } });
+	fireEvent.blur(box);
+	expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
+});
+
+test("a dirty draft saves to the row it began on when resetKey changes", () => {
+	const onCommit = vi.fn();
+	const [row, setRow] = createSignal("row-a");
+	render(() => (
+		<DescriptionField value="" onCommit={onCommit} resetKey={row()} />
+	));
+	const box = screen.getByRole("textbox", { name: "Description" });
+	fireEvent.input(box, { target: { value: "typed on A" } });
+	setRow("row-b");
+	expect(onCommit).toHaveBeenCalledExactlyOnceWith("typed on A", "row-a");
+});
+
+test("the links row shows a URL only after the blur", () => {
+	const [value, setValue] = createSignal<string | null>("");
+	render(() => (
+		<DescriptionField
+			value={value()}
+			onCommit={(next) => {
+				setValue(next);
+			}}
+		/>
+	));
+	const box = screen.getByRole("textbox", { name: "Description" });
+	fireEvent.input(box, { target: { value: "https://example.com/a" } });
+	expect(screen.queryByRole("link")).toBeNull();
+	fireEvent.blur(box);
+	expect(screen.getByRole("link")).toHaveAttribute(
+		"href",
+		"https://example.com/a"
+	);
+});
+
+test("typing reports each keystroke to onInput and writes nothing", () => {
+	const onCommit = vi.fn();
+	const onInput = vi.fn();
+	render(() => (
+		<DescriptionField value="" onCommit={onCommit} onInput={onInput} />
+	));
+	const box = screen.getByRole("textbox", { name: "Description" });
+	fireEvent.input(box, { target: { value: "Drill" } });
+	expect(onInput).toHaveBeenLastCalledWith("Drill");
+	expect(onCommit).not.toHaveBeenCalled();
+});
+
+test("a value that was not typed here shows its links at once", () => {
+	const [value, setValue] = createSignal<string | null>("");
+	render(() => <DescriptionField value={value()} onCommit={vi.fn()} />);
+	setValue("see https://example.com/other");
+	expect(screen.getByRole("link")).toHaveAttribute(
+		"href",
+		"https://example.com/other"
+	);
 });
 
 test("the same link typed many times is looked up once", () => {
 	const url = "https://example.com/a";
 	render(() => (
 		<DescriptionField
-			description={field(Array.from({ length: 51 }, () => url).join(" "))}
+			value={Array.from({ length: 51 }, () => url).join(" ")}
+			onCommit={vi.fn()}
 		/>
 	));
 	expect(convexMock.urls.at(-1)).toEqual([url]);
@@ -165,4 +205,81 @@ test("the same link typed many times is looked up once", () => {
 			screen.getByRole("list", { name: "Links in description" })
 		).getAllByRole("listitem")
 	).toHaveLength(51);
+});
+
+const REFUSAL = { code: "Forbidden", message: "Not allowed." };
+
+/** Two rows' descriptions on a server, the real `createEntityPatch` the
+ *  description saves through, and the row the sheet shows. `shouldRefuse` decides
+ *  whether the server turns writes away. */
+function rowsOnServer(shouldRefuse: () => boolean) {
+	return createRoot(() => {
+		const tracker = createSaveTracker();
+		saveSlot.current = tracker;
+		const [server, setServer] = createSignal<Record<string, string | null>>(
+			{ a: "a text", b: "b text" }
+		);
+		const [row, setRow] = createSignal("a");
+		const entity = createEntityPatch<{ description: string | null }>({
+			key: row,
+			isOpen: () => true,
+			write: (key, change) => {
+				if (shouldRefuse())
+					return Promise.reject(new ConvexError(REFUSAL));
+				setServer((current) => ({
+					...current,
+					[key]: change.description,
+				}));
+				return Promise.resolve(null);
+			},
+		});
+		function value(): string | null {
+			return server()[row()] ?? null;
+		}
+		function commit(next: string | null, key?: string) {
+			return entity.patch({ description: next }, key);
+		}
+		return { tracker, server, row, setRow, value, commit };
+	});
+}
+
+test("a dirty draft saves to the row it began on when the row changes, and the new row shows its own value", async () => {
+	const rows = rowsOnServer(() => false);
+	render(() => (
+		<DescriptionField
+			value={rows.value()}
+			onCommit={rows.commit}
+			resetKey={rows.row()}
+		/>
+	));
+	fireEvent.input(screen.getByRole("textbox", { name: "Description" }), {
+		target: { value: "a new text" },
+	});
+	rows.setRow("b");
+	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+		"b text"
+	);
+	await flush();
+	expect(rows.server()).toEqual({ a: "a new text", b: "b text" });
+});
+
+test("a refused save for the row a draft began on reaches the save tracker, and the new row keeps its value", async () => {
+	const rows = rowsOnServer(() => true);
+	render(() => (
+		<DescriptionField
+			value={rows.value()}
+			onCommit={rows.commit}
+			resetKey={rows.row()}
+		/>
+	));
+	fireEvent.input(screen.getByRole("textbox", { name: "Description" }), {
+		target: { value: "a new text" },
+	});
+	rows.setRow("b");
+	await flush();
+	expect(rows.tracker.state()).toBe("failed");
+	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+		"b text"
+	);
+	expect(rows.server()).toEqual({ a: "a text", b: "b text" });
 });

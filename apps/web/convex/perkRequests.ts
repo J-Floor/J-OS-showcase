@@ -85,15 +85,17 @@ async function joinRequest(
 		personId: request.personId,
 		requesterName: displayName(requester),
 		requesterEmail: requester.email,
-		ventureName: requester.venture?.name,
+		...(requester.venture?.name !== undefined && {
+			ventureName: requester.venture.name,
+		}),
 		perkTitle: perk.title,
 		partner: perk.partner,
-		contactName,
+		...(contactName !== undefined && { contactName }),
 		requestedAt: request.requestedAt,
-		note: request.note,
+		...(request.note !== undefined && { note: request.note }),
 		status: request.status,
 		statusAt: request.statusAt,
-		statusByName,
+		...(statusByName !== undefined && { statusByName }),
 	};
 }
 
@@ -124,7 +126,7 @@ export async function appendPerkEvent(
 	await context.db.insert("personEvents", {
 		personId: request.personId,
 		at,
-		actorId,
+		...(actorId !== undefined && { actorId }),
 		kind: "perk",
 		event,
 		perkRequestId: request._id,
@@ -183,7 +185,7 @@ export const requestPerk = can("view")
 				perkId,
 				personId: context.viewer._id,
 				requestedAt: now,
-				note: storedNote,
+				...(storedNote !== undefined && { note: storedNote }),
 				status: "requested",
 				statusAt: now,
 			});
@@ -195,7 +197,9 @@ export const requestPerk = can("view")
 			await notify(context, "perkRequested", {
 				requestId,
 				perkId,
-				contactId: perk.contactId,
+				...(perk.contactId !== undefined && {
+					contactId: perk.contactId,
+				}),
 				perkTitle: perk.title,
 				partner: perk.partner,
 				requesterName: displayName(context.viewer),
@@ -214,7 +218,7 @@ export const myOpenPerkRequests = can("view")
 			return open.map(({ perkId, requestedAt, note }) => ({
 				perkId,
 				requestedAt,
-				note,
+				...(note !== undefined && { note }),
 			}));
 		},
 	});

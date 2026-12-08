@@ -108,10 +108,9 @@ function RosterSheetKeys<Row extends PersonRow>(props: {
 	actions: () => ActionDescriptor<Row>[];
 	shown: () => Row | undefined;
 	isOpen: () => boolean;
-	focusedRowKeys?: (
-		focused: () => Row | undefined,
-		place: RowKeysPlace
-	) => void;
+	focusedRowKeys?:
+		| ((focused: () => Row | undefined, place: RowKeysPlace) => void)
+		| undefined;
 }): JSX.Element {
 	// tsgolint-disable-next-line solid-reactivity -- bound once at setup; the keys read the accessor
 	props.focusedRowKeys?.(props.shown, "sheet");

@@ -30,8 +30,7 @@ import { latestNote, noteAuthor } from "../noteAuthor.ts";
 import { useAddNote } from "../useAddNote.ts";
 
 import styles from "./applicationColumns.module.scss";
-import { usePointerEditSource } from "./usePointerEditSource.ts";
-import { useScoreDraft } from "./useScoreDraft.ts";
+import { useScoreSave } from "./useScoreSave.ts";
 import { ventureColumns } from "./ventureColumns.tsx";
 
 /**
@@ -95,25 +94,18 @@ function ScoreCell(props: { row: PersonRow }) {
 	const currentPerson = useContext(CurrentPersonContext);
 	// The score is global — shared by all board members — so it's a single
 	// entry, not one per board member.
-	const { setDraft, draft, display, commit, error } = useScoreDraft({
+	const { save, display, error } = useScoreSave({
 		personId: () => props.row._id,
 		currentScore: () => props.row.board?.score,
 		canScore: () => Boolean(currentPerson()),
 	});
 
-	// WHEN we commit depends on how the value is changed (detected on
-	// pointerdown, capture phase, before ark's own handler):
-	//  - scrubber drag   → defer, commit on release (pointerup); committing each
-	//    tick would refetch + re-render the table mid-drag and drop the scrub;
-	//  - +/- buttons     → discrete, commit immediately;
-	//  - keyboard typing → defer, commit on blur (focus-out) so a multi-digit
-	//    value isn't committed (and the row re-rendered) per keystroke.
-	const editSource = usePointerEditSource(() => {
-		if (draft() !== null) commit();
-	});
-
 	return (
 		<div class={styles.scoreCell}>
+			{/* The number box commits once per finished edit: a +/- press, a
+			    scrubber release, or blur/Enter after typing. The table cell has
+			    no clear button: it would crowd out the value at this width; the
+			    sheet's ScoreField has one. */}
 			<NumberInput
 				label="Score"
 				labelHidden
@@ -122,17 +114,8 @@ function ScoreCell(props: { row: PersonRow }) {
 				disabled={!currentPerson()}
 				disabledReason="Only board members can score applications"
 				value={display()}
-				onFocusChange={(detail) => {
-					if (!detail.focused && draft() !== null) commit();
-				}}
-				onValueChange={(detail) => {
-					setDraft(detail.value);
-					// Discrete +/- press commits now; scrubber waits for release,
-					// typing (incl. backspacing to empty, which clears the score)
-					// for blur. The table cell has no clear button — it would crowd
-					// out the value at this width; the sheet's ScoreField has one.
-					if (editSource() === "button") commit();
-				}}
+				resetKey={props.row._id}
+				onCommit={save}
 			/>
 			{/* Peek hint: a digit sets the ringed row's score. `inline` shows it
 			    only while peeking; the CSS limits it to the focused row. */}

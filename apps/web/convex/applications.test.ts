@@ -615,6 +615,59 @@ describe("insertApplication", () => {
 		expect(tokens[0].payload).toBeUndefined();
 	});
 
+	it("stores the names trimmed", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await backend.mutation(
+			internal.applications.insertApplication,
+			{
+				...appInput,
+				firstName: "  Ada ",
+				lastName: " Lovelace  ",
+				token: TOKEN,
+			}
+		);
+		const doc = await backend.run(async (context) => context.db.get(id));
+		expect(doc?.firstName).toBe("Ada");
+		expect(doc?.lastName).toBe("Lovelace");
+	});
+
+	it("refuses a blank name and writes no person row", async () => {
+		const backend = convexTest(schema, modules);
+		await expect(
+			backend.mutation(internal.applications.insertApplication, {
+				...appInput,
+				firstName: "   ",
+				token: TOKEN,
+			})
+		).rejects.toThrow(/FirstNameRequired/);
+		const rows = await backend.run((context) =>
+			context.db.query("people").collect()
+		);
+		expect(rows).toEqual([]);
+	});
+
+	it("a blank optional text is absent, never stored as an empty string", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await backend.mutation(
+			internal.applications.insertApplication,
+			{
+				...appInput,
+				phone: "  ",
+				ventureName: "",
+				description: " ",
+				pastBuilt: "",
+				whyJoin: "",
+				token: TOKEN,
+			}
+		);
+		const doc = await backend.run(async (context) => context.db.get(id));
+		expect("phone" in (doc ?? {})).toBe(false);
+		const venture = Object.keys(doc?.venture ?? {});
+		for (const key of ["name", "description", "pastBuilt", "whyJoin"]) {
+			expect(venture).not.toContain(key);
+		}
+	});
+
 	it("a blocked application that races the action throws a reason-free error", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.run((context) =>
@@ -2122,17 +2175,20 @@ describe("confirmApplication", () => {
 	it("a migrated application token carrying an event records attendance on confirm, unless the event is over", async () => {
 		const backend = convexTest(schema, modules);
 		const liveEvent = await seedEvent(backend);
-		const endedEvent = await backend.run(async (context) =>
-			context.db.insert("events", {
+		const endedEvent = await backend.run(async (context) => {
+			const live = await context.db.get(liveEvent);
+			return context.db.insert("events", {
 				name: "Past",
 				startsAt: 0,
 				endsAt: 1,
 				startsAtLocal: "1970-01-01T01:00:00+01:00[Europe/Zurich]",
 				endsAtLocal: "1970-01-01T01:00:00+01:00[Europe/Zurich]",
-				createdBy: (await context.db.get(liveEvent))!.createdBy,
+				...(live?.createdBy !== undefined && {
+					createdBy: live.createdBy,
+				}),
 				createdAt: 0,
-			})
-		);
+			});
+		});
 		async function confirmWith(email: string, eventId: typeof liveEvent) {
 			const id = await backend.run((context) =>
 				context.db.insert("people", { ...seed, email })

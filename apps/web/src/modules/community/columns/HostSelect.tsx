@@ -1,12 +1,12 @@
 import {
+	type CommitResult,
 	Query,
-	Select,
-	Skeleton,
 	type SelectRootProps,
+	Skeleton,
 } from "@j-os/design-system";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { PersonOptions } from "../../../shared/components/PersonOptions.tsx";
+import { PersonSelect } from "../../../shared/components/PersonSelect.tsx";
 import { useHosts } from "../data/communityData.tsx";
 import { personFields } from "../fields.ts";
 
@@ -14,14 +14,20 @@ import { personFields } from "../fields.ts";
  * backend lists as hosts (`people.listHosts`), shown as they come. The value
  * stored is that person's id (rename-safe). When a guest only has a legacy
  * unresolved name, pass it as `placeholder` so the board sees who to re-pick.
- * Commits immediately on change (clear = null). */
-export function HostSelect(
+ * Commits immediately on change (clear = null), on the `SingleSelect` commit
+ * contract: a refused save reverts the picker. */
+export function HostSelect<Key = unknown>(
 	props: Partial<Pick<SelectRootProps, "label" | "defaultOpen">> & {
-		value: Id<"people"> | null;
+		value?: Id<"people"> | null | undefined;
 		/** The guest's legacy host name, when nobody has resolved it to a host
 		 *  yet: shown as the placeholder so the board sees who to re-pick. */
-		legacyHost?: string;
-		onCommit: (value: Id<"people"> | null) => void;
+		legacyHost?: string | undefined;
+		/** The record shown, for a picker reused across rows. */
+		resetKey?: Key | undefined;
+		onCommit?: (
+			value: Id<"people"> | null,
+			key: Key | undefined
+		) => CommitResult;
 	}
 ) {
 	const hosts = useHosts();
@@ -33,7 +39,7 @@ export function HostSelect(
 			</Query.Skeleton>
 			<Query.Content of={hosts.data()}>
 				{() => (
-					<Select.Root
+					<PersonSelect<Key>
 						// A visible label, else "Hosted by" hidden, for a row or cell
 						// that already says so.
 						label={props.label ?? personFields.hostedById.label}
@@ -45,17 +51,11 @@ export function HostSelect(
 						}
 						defaultOpen={props.defaultOpen}
 						allowClearing
-						value={props.value ? [props.value] : []}
-						onValueChange={(details) => {
-							props.onCommit(
-								(details.value[0] as
-									| Id<"people">
-									| undefined) ?? null
-							);
-						}}
-					>
-						<PersonOptions people={hosts.data() ?? []} />
-					</Select.Root>
+						people={hosts.data() ?? []}
+						value={props.value}
+						resetKey={props.resetKey}
+						onCommit={props.onCommit}
+					/>
 				)}
 			</Query.Content>
 		</Query.Root>

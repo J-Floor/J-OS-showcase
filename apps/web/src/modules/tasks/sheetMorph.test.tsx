@@ -41,6 +41,8 @@ vi.mock("./data/tasksData.tsx", () => ({
 		update: vi.fn(),
 		remove: vi.fn(),
 	}),
+	useTaskUpdate: () => ({ mutate: vi.fn() }),
+	useProjectUpdate: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("../../shared/data/boardLevel.tsx", () => ({
 	useBoardLevel: () => ({

@@ -12,7 +12,7 @@ import {
  */
 export function actionsColumn<Row extends Record<string, unknown>>(options: {
 	count: number;
-	cell: JfColumnDefinition<Row>["cell"];
+	cell: NonNullable<JfColumnDefinition<Row>["cell"]>;
 }): JfColumnDefinition<Row>[] {
 	if (options.count === 0) return [];
 	return [

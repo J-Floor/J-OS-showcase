@@ -4,21 +4,17 @@
 	"compilerOptions": {
 		"target": "ESNext",
 		"lib": ["ESNext", "DOM", "DOM.Iterable"],
-		"composite": false,
-		"declaration": true,
-		"declarationMap": true,
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true,
-		"inlineSources": false,
 		"isolatedModules": true,
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
+		"noImplicitOverride": true,
 		"noUnusedLocals": false,
 		"noUnusedParameters": false,
-		"preserveWatchOutput": true,
+		"erasableSyntaxOnly": true,
+		"exactOptionalPropertyTypes": true,
 		"skipLibCheck": true,
-		"strict": true,
-		"stripInternal": true
-	},
-	"exclude": ["node_modules"]
+		"strict": true
+	}
 }

@@ -2,7 +2,15 @@ import { describe, expect, it } from "bun:test";
 
 import { err, ok } from "neverthrow";
 
-import { guarded, ignore, invariant, parseJson, toError } from "./index.ts";
+import {
+	guarded,
+	ignore,
+	invariant,
+	normalizeText,
+	parseJson,
+	requiredText,
+	toError,
+} from "./index.ts";
 
 describe("invariant", () => {
 	it("throws a plain Error with the message when the condition is falsy", () => {
@@ -65,5 +73,21 @@ describe("ignore", () => {
 			ignore(ok(1));
 			ignore(err("no"));
 		}).not.toThrow();
+	});
+});
+
+describe("normalizeText", () => {
+	it("trims, clears a blank or null, and leaves undefined", () => {
+		expect(normalizeText("  a ")).toBe("a");
+		expect(normalizeText("   ")).toBeNull();
+		expect(normalizeText(null)).toBeNull();
+		expect(normalizeText(undefined)).toBeUndefined();
+	});
+});
+
+describe("requiredText", () => {
+	it("trims a filled text and refuses a blank one", () => {
+		expect(requiredText(" a ", "E")._unsafeUnwrap()).toBe("a");
+		expect(requiredText("  ", "E")._unsafeUnwrapErr()).toBe("E");
 	});
 });

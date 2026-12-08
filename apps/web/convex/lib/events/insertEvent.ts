@@ -7,7 +7,13 @@ import type { EventsError } from "../errors/events.ts";
 import type { InputError } from "../errors/input.ts";
 import { refuse, unwrap } from "../result.ts";
 import { SITE_TIMEZONE, utcFromLocal, zonedTimeZoneName } from "../time.ts";
-import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "../validate.ts";
+import {
+	checkLength,
+	DESCRIPTION_MAX,
+	NAME_MAX,
+	normalizeText,
+	requiredText,
+} from "../validate.ts";
 
 /** Reject a caller-supplied `*Local` whose embedded IXDTF zone is not the
  *  site's. A board caller could embed e.g. `[America/Los_Angeles]`; the table
@@ -35,9 +41,15 @@ export async function insertEvent(
 	context: MutationCtx,
 	event: NewEvent
 ): Promise<Id<"events">> {
-	unwrap(checkLength(event.name, NAME_MAX));
-	if (event.description !== undefined)
-		unwrap(checkLength(event.description, DESCRIPTION_MAX));
+	// Trimmed and refused when blank: every birth of an event goes through here.
+	const name = unwrap(
+		requiredText<EventsError>(event.name, { type: "EventNameRequired" })
+	);
+	unwrap(checkLength(name, NAME_MAX));
+	// Trimmed here too, so a blank description is stored as absent.
+	const description = normalizeText(event.description) ?? undefined;
+	if (description !== undefined)
+		unwrap(checkLength(description, DESCRIPTION_MAX));
 	unwrap(checkSiteZone(event.startsAtLocal));
 	unwrap(checkSiteZone(event.endsAtLocal));
 	// The zoned string is the source of truth; the epoch is a cache derived
@@ -46,7 +58,11 @@ export async function insertEvent(
 	const endsAt = utcFromLocal(event.endsAtLocal);
 	if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
 	const id = await context.db.insert("events", {
-		...event,
+		createdBy: event.createdBy,
+		startsAtLocal: event.startsAtLocal,
+		endsAtLocal: event.endsAtLocal,
+		...(description !== undefined && { description }),
+		name,
 		startsAt,
 		endsAt,
 		createdAt: Date.now(),

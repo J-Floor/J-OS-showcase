@@ -85,7 +85,11 @@ export function ReviewFooter(props: {
 	row: Suggestion;
 	actions: SuggestionActions;
 	onDecided: () => void;
-	primary: { label: string; run: () => Promise<boolean>; reason?: string };
+	primary: {
+		label: string;
+		run: () => Promise<boolean>;
+		reason?: string | undefined;
+	};
 }) {
 	const [running, setRunning] = createSignal<"reject" | "primary">();
 	function isOtherSaving(own: "reject" | "primary"): boolean {

@@ -100,14 +100,18 @@ function expandWorkspace(
 			);
 }
 
-function checkHasTestScript(
+// Coverage comes from vitest, so a package tested by another runner (bun test)
+// has nothing to score.
+const VITEST_TEST_SCRIPT = /\bvitest\b/;
+
+function checkRunsVitest(
 	root: string,
 	directory: string
 ): Result<boolean, Error> {
 	const manifestPath = join(root, directory, "package.json");
 	return existsSync(manifestPath)
-		? readManifest(manifestPath).map(
-				(manifest) => manifest.scripts?.test !== undefined
+		? readManifest(manifestPath).map((manifest) =>
+				VITEST_TEST_SCRIPT.test(manifest.scripts?.test ?? "")
 			)
 		: ok(false);
 }
@@ -121,7 +125,7 @@ function scoredPackage(
 	root: string,
 	directory: string
 ): Result<ScoredPackage[], Error> {
-	return checkHasTestScript(root, directory).andThen((tested) =>
+	return checkRunsVitest(root, directory).andThen((tested) =>
 		tested
 			? directoriesAmong(join(root, directory), SOURCE_ROOTS).map(
 					(roots) =>
@@ -131,7 +135,7 @@ function scoredPackage(
 	);
 }
 
-/** Every workspace package with a test script and a source folder, sorted by directory. */
+/** Every workspace package tested with vitest that has a source folder, sorted by directory. */
 export function scoredPackages(root: string): Result<ScoredPackage[], Error> {
 	return workspacePatterns(root)
 		.andThen((patterns) =>

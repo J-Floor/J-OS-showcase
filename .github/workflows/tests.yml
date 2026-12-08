@@ -61,6 +61,8 @@ permissions:
   contents: read
 
 jobs:
+  # The two large suites, web and the design system, are sharded; together
+  # they are most of the test time. The small packages run unsharded below.
   test:
     name: Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
@@ -87,15 +89,10 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # The agent-guard tests take under a second; one shard is enough.
-      - name: Agent-guard tests
-        if: matrix.shard == 1
-        run: bun test scripts
-
       - name: Run tests
         env:
           CODE_HEALTH: "1"
-        run: bunx --bun turbo run test${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bunx --bun turbo run test --filter=@j-os/web --filter=@j-os/design-system${{ github.event_name == 'pull_request' && ' --affected' || '' }} -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       # The Code health job merges these into coverage for crapper. Only a green
       # attempt uploads, and a re-run replaces the earlier blob.
@@ -112,11 +109,60 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
+  other:
+    name: Other packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        uses: ./.github/actions/install
+
+      - name: Turborepo remote cache
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+        with:
+          server-port: 0
+
+      # The agent-guard tests take under a second.
+      - name: Agent-guard tests
+        run: bun test scripts
+
+      - name: Run tests
+        if: ${{ !cancelled() }}
+        env:
+          CODE_HEALTH: "1"
+        run: bunx --bun turbo run test --filter='!@j-os/web' --filter='!@j-os/design-system'${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
+
+      # Outside --affected on purpose: the tsconfig guard belongs to
+      # config-typescript but reads every package's tsconfig, so a PR that only
+      # changes an app's tsconfig must still run it (turbo caches it by those
+      # inputs).
+      - name: Every tsconfig extends the strict base
+        if: ${{ !cancelled() }}
+        run: bunx --bun turbo run test --filter=@j-os/config-typescript
+
+      - name: Upload coverage blobs
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-shard-rest
+          path: |
+            apps/*/.vitest/blob/
+            packages/*/.vitest/blob/
+          include-hidden-files: true
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 1
+
   code-health:
     name: Code health
-    needs: test
+    needs: [test, other]
     timeout-minutes: 15
-    # Runs after a red shard too, so a test failure does not hide a duplicate.
+    # Runs after a red test job too, so a test failure does not hide a duplicate.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -134,9 +180,9 @@ jobs:
         with:
           pattern: coverage-shard-*
           merge-multiple: true
-      # Partial coverage gives wrong scores, so a red shard skips crapper.
+      # Partial coverage gives wrong scores, so a red test job skips crapper.
       - name: Duplication and risk scores
         run: >-
           bash scripts/quality/code-health.sh
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
-          "${{ needs.test.result == 'success' }}"
+          "${{ needs.test.result == 'success' && needs.other.result == 'success' }}"

@@ -24,8 +24,8 @@ export function deleteAction<Row extends { _id: string }>(options: {
 	ask: () => Promise<boolean>;
 	remove: (id: Row["_id"]) => Promise<void>;
 	error: () => string | null;
-	can?: (row: Row) => boolean;
-	disabledReason?: (row: Row) => string;
+	can?: ((row: Row) => boolean) | undefined;
+	disabledReason?: ((row: Row) => string) | undefined;
 }): ActionDescriptor<Row> {
 	return {
 		id: `delete-${options.noun.replaceAll(" ", "-")}`,
@@ -33,7 +33,9 @@ export function deleteAction<Row extends { _id: string }>(options: {
 		icon: ICONS.delete,
 		hotkey: "Delete",
 		can: options.can ?? (() => true),
-		disabledReason: options.disabledReason,
+		...(options.disabledReason !== undefined && {
+			disabledReason: options.disabledReason,
+		}),
 		run: async (row) => {
 			if (!(await options.ask())) return;
 			await options.remove(row._id);

@@ -10,7 +10,6 @@ and door access, built on [SolidJS](https://solidjs.com) +
 | ---------------------------------------------------------- | ----------------------------------------------------------------- |
 | [`apps/web`](apps/web)                                     | The web app + Convex backend (the product)                        |
 | [`apps/landing-page`](apps/landing-page)                   | The public landing site, deployed to Cloudflare Pages             |
-| [`apps/landing-page-legacy`](apps/landing-page-legacy)     | The earlier landing site, no longer deployed                      |
 | [`packages/design-system`](packages/design-system)         | `@j-os/design-system` — SolidJS + Ark UI components and tokens    |
 | [`packages/config-vite`](packages/config-vite)             | Shared Vite helpers: the Solid plugin and Solid test inlining     |
 | [`packages/config-oxlint`](packages/config-oxlint)         | Shared oxlint config and the Chrome 76 data                       |
@@ -18,6 +17,8 @@ and door access, built on [SolidJS](https://solidjs.com) +
 | [`packages/config-typescript`](packages/config-typescript) | Shared `tsconfig` bases                                           |
 | [`scripts`](scripts)                                       | Repo tooling: quality gates, the public-mirror leak gate, staging |
 | [`docs`](docs)                                             | Member lifecycle and design-system notes                          |
+
+Legacy code that is kept but not built lives in [`legacy/`](legacy).
 
 ## Quick start
 
