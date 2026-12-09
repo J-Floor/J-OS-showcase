@@ -397,6 +397,49 @@ describe("onCommit", () => {
 		expect(onCommit).toHaveBeenCalledExactlyOnceWith(5, undefined);
 	});
 
+	test("a held step button commits once, on release, not per step", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<NumberInput label="N" value="3" max={50} onCommit={onCommit} />
+		));
+		const increment = screen.getByLabelText("Increment");
+		const init = { bubbles: true, button: 0, pointerType: "mouse" };
+		increment.dispatchEvent(new PointerEvent("pointerdown", init));
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		expect(onCommit).not.toHaveBeenCalled();
+		increment.dispatchEvent(new PointerEvent("pointerup", init));
+		await flush();
+		expect(onCommit).toHaveBeenCalledTimes(1);
+		expect(onCommit.mock.calls[0]?.[0]).toBeGreaterThan(3);
+	});
+
+	test("a scrubber drag commits once, on release, not per move", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<NumberInput label="N" value="3" max={50} onCommit={onCommit} />
+		));
+		const scrubber = document.querySelector<HTMLElement>(
+			'[data-part="scrubber"]'
+		);
+		if (!scrubber) throw new Error("scrubber not found");
+		const init = { bubbles: true, button: 0, pointerType: "mouse" };
+		scrubber.dispatchEvent(new PointerEvent("pointerdown", init));
+		scrubber.dispatchEvent(new MouseEvent("mousedown", init));
+		await flush();
+		for (let move = 0; move < 3; move++) {
+			const event = new MouseEvent("mousemove", { bubbles: true });
+			Object.defineProperty(event, "movementX", { value: 10 });
+			document.dispatchEvent(event);
+		}
+		await flush();
+		expect(onCommit).not.toHaveBeenCalled();
+		document.dispatchEvent(new MouseEvent("mouseup", init));
+		document.dispatchEvent(new PointerEvent("pointerup", init));
+		await flush();
+		expect(onCommit).toHaveBeenCalledTimes(1);
+		expect(onCommit.mock.calls[0]?.[0]).toBeGreaterThan(3);
+	});
+
 	test("a press that reaches the max commits before its release", async () => {
 		const onCommit = vi.fn();
 		render(() => (

@@ -10,6 +10,8 @@ import { err } from "neverthrow";
 import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { flushMicrotasks } from "../../../../../test-stubs/uiHelpers.ts";
+
 import { AssigneeSelect } from "./AssigneeSelect.tsx";
 
 afterEach(cleanup);
@@ -113,6 +115,7 @@ test("a pick made under one task commits to that task after the switch", async (
 	));
 	await pick("Ada Lovelace");
 	setTaskId("task-2");
+	await flushMicrotasks();
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith(["p1"], "task-1");
 });
 

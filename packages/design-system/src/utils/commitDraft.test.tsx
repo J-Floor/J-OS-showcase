@@ -127,7 +127,7 @@ test("a draft that is not a value reverts and is invalid", () => {
 	expect(api().problem()).toBe("invalid");
 });
 
-test("the committed value shows until the prop changes", () => {
+test("the committed value shows until the prop changes", async () => {
 	const { api, setValue } = harness("a", { onCommit: vi.fn() });
 	api().edit("b");
 	api().commit();
@@ -135,6 +135,7 @@ test("the committed value shows until the prop changes", () => {
 	setValue("b");
 	expect(api().shown()).toBe("b");
 	setValue("c");
+	await settle();
 	expect(api().shown()).toBe("c");
 });
 
@@ -202,22 +203,25 @@ test("a dirty draft is committed on unmount", () => {
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
 });
 
-test("a resetKey change commits the dirty draft with the old key, then shows the new value", () => {
+test("a resetKey change commits the dirty draft with the old key, then shows the new value", async () => {
 	const onCommit = vi.fn();
 	const { api, setValue, setKey } = harness("a", { onCommit }, { key: "A" });
 	api().edit("typed for A");
 	setKey("B");
+	await settle();
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith("typed for A", "A");
 	expect(api().isDirty()).toBe(false);
 	setValue("from B");
+	await settle();
 	expect(api().shown()).toBe("from B");
 });
 
-test("a dirty draft commits on unmount with the key it began on", () => {
+test("a dirty draft commits on unmount with the key it began on", async () => {
 	const onCommit = vi.fn();
 	const { api, unmount, setKey } = harness("a", { onCommit }, { key: "A" });
 	api().edit("typed for A");
 	setKey("B");
+	await settle();
 	api().edit("typed for B");
 	unmount();
 	expect(onCommit.mock.calls).toEqual([
@@ -279,7 +283,7 @@ test("a rejected save reverts and leaves no unhandled rejection", async () => {
 	expect(api().shown()).toBe("a");
 });
 
-test("a key change compares the draft with the value its edit began on", () => {
+test("a key change compares the draft with the value its edit began on", async () => {
 	const onCommit = vi.fn();
 	const { api, setValue, setKey } = harness(
 		"5",
@@ -294,6 +298,7 @@ test("a key change compares the draft with the value its edit began on", () => {
 		setKey("B");
 		setValue("7");
 	});
+	await settle();
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith("7", "A");
 });
 

@@ -77,7 +77,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
-import { flush } from "../../../../test-stubs/uiHelpers.ts";
+import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemTypeColumns } from "../columns/itemTypeColumns.tsx";
 import type { ItemType } from "../data/inventoryData.ts";
@@ -457,7 +457,7 @@ test("item type: typing a name then closing sends one update to that type", () =
 	});
 });
 
-test("item type: switching to another type without a blur saves only the first type", () => {
+test("item type: switching to another type without a blur saves only the first type", async () => {
 	const other: ItemType = {
 		...chairType,
 		_id: "itemTypes:stool" as ItemType["_id"],
@@ -471,6 +471,7 @@ test("item type: switching to another type without a blur saves only the first t
 		target: { value: "Armchair" },
 	});
 	setShown(other);
+	await flushMicrotasks();
 	expect(mockUpdate).toHaveBeenCalledTimes(1);
 	expect(mockUpdate).toHaveBeenCalledWith({
 		id: chairType._id,

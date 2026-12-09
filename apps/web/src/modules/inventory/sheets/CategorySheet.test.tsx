@@ -66,7 +66,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
-import { flush } from "../../../../test-stubs/uiHelpers.ts";
+import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { categoryColumns } from "../columns/categoryColumns.tsx";
 import type { Category } from "../data/inventoryData.ts";
@@ -397,7 +397,7 @@ test("category: typing a name then closing sends one update to that category", (
 	});
 });
 
-test("category: switching to another category without a blur saves only the first", () => {
+test("category: switching to another category without a blur saves only the first", async () => {
 	const other: Category = {
 		...furniture,
 		_id: "itemCategories:lighting" as Category["_id"],
@@ -411,6 +411,7 @@ test("category: switching to another category without a blur saves only the firs
 		target: { value: "Seating" },
 	});
 	setShown(other);
+	await flushMicrotasks();
 	expect(mockUpdate).toHaveBeenCalledTimes(1);
 	expect(mockUpdate).toHaveBeenCalledWith({
 		id: furniture._id,

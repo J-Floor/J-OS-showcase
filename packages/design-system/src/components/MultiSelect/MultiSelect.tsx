@@ -1,5 +1,5 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, createSignal, splitProps, untrack } from "solid-js";
 
 import {
 	type CommitProps,
@@ -10,6 +10,65 @@ import { shallowArrayEquals } from "../../utils/shallowArrayEquals.ts";
 import type { DistributiveOmit } from "../../utils/types.ts";
 import { Select, type SelectRootProps } from "../Select/Select.tsx";
 
+/** The open list, as Select renders it: the element a Tab starts from. */
+const LIST_SELECTOR = '[data-scope="select"][data-part="content"]';
+const FIELD_SELECTOR = "a[href], button, input, select, textarea, [tabindex]";
+
+/** The field before (`isBackward`) or after the trigger, in document order and
+ *  outside every open list. */
+function neighbourField(
+	trigger: HTMLElement,
+	isBackward: boolean
+): HTMLElement | undefined {
+	const fields = [
+		...document.querySelectorAll<HTMLElement>(FIELD_SELECTOR),
+	].filter(
+		(element) =>
+			element.tabIndex >= 0 &&
+			!element.matches(":disabled") &&
+			element.closest(LIST_SELECTOR) === null
+	);
+	const index = fields.indexOf(trigger);
+	if (index === -1) return undefined;
+	return fields[isBackward ? index - 1 : index + 1];
+}
+
+/** Tab out of an open list. zag's own Tab handling would block the key, so
+ *  the key is taken here: the picks commit and the list closes. zag then
+ *  hands focus back to the trigger a frame later, and that hand-back is where
+ *  focus moves on to the field beside the trigger. Does nothing when no
+ *  trigger belongs to the list. */
+function leaveByTab(
+	event: KeyboardEvent,
+	handlers: { commit: () => void; close: () => void }
+): void {
+	const content =
+		event.target instanceof Element
+			? event.target.closest<HTMLElement>(LIST_SELECTOR)
+			: null;
+	const trigger =
+		content === null
+			? null
+			: document.querySelector<HTMLElement>(
+					`[aria-controls="${content.id}"]`
+				);
+	if (trigger === null) return;
+	event.preventDefault();
+	event.stopPropagation();
+	handlers.commit();
+	const next = neighbourField(trigger, event.shiftKey);
+	if (next !== undefined) {
+		trigger.addEventListener(
+			"focus",
+			() => {
+				next.focus();
+			},
+			{ once: true }
+		);
+	}
+	handlers.close();
+}
+
 export type MultiSelectProps<
 	Value extends string,
 	Key = unknown,
@@ -18,6 +77,8 @@ export type MultiSelectProps<
 	| "value"
 	| "defaultValue"
 	| "onValueChange"
+	| "open"
+	| "defaultOpen"
 	| "onOpenChange"
 	| "multiple"
 	| "required"
@@ -76,6 +137,10 @@ export function MultiSelect<Value extends string, Key = unknown>(
 		equals: shallowArrayEquals,
 	});
 
+	// The list is controlled so Tab can close it: zag blocks Tab inside its
+	// list, so the list closes and the picks commit before zag sees the key.
+	const [isOpen, setOpen] = createSignal(false);
+
 	// zag closes the list on Escape and reports that as a closed list, which
 	// commits. A capture listener on mount runs before zag's own listener, so
 	// the picks are reverted first and the close finds nothing to send.
@@ -84,6 +149,15 @@ export function MultiSelect<Value extends string, Key = unknown>(
 		"keydown",
 		(event) => {
 			if (event.key === "Escape" && draft.isDirty()) draft.revert();
+			if (event.key !== "Tab" || !untrack(isOpen)) return;
+			leaveByTab(event, {
+				commit: () => {
+					draft.commit();
+				},
+				close: () => {
+					setOpen(false);
+				},
+			});
 		},
 		true
 	);
@@ -104,7 +178,9 @@ export function MultiSelect<Value extends string, Key = unknown>(
 			onValueChange={(details) => {
 				draft.edit(picksOf(details.value));
 			}}
+			open={isOpen()}
 			onOpenChange={(details) => {
+				setOpen(details.open);
 				if (!details.open) draft.commit();
 			}}
 		>

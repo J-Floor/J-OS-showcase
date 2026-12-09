@@ -306,3 +306,28 @@ test("a person changing roster while the peek is open keeps the same open sheet 
 	expect(document.querySelector(OPEN_DIALOG_CONTENT)).toBe(panel);
 	expect(keyedIn(panel, "score")).toHaveLength(0);
 });
+
+test("a refetch with the same row keeps the peek in edit mode", async () => {
+	const [current, setCurrent] = createSignal<PersonRow>(applicant);
+	renderWithSelection(() => (
+		<PeekContext.Provider value={{ viewIn: VIEW_IN_PEOPLE }}>
+			<PersonPeek
+				row={current()}
+				loading={false}
+				open
+				prebuild={false}
+				onOpenChange={() => {}}
+			/>
+		</PeekContext.Provider>
+	));
+	await openSheet();
+	fireEvent.click(screen.getByRole("button", { name: "Unlock to edit" }));
+	expect(
+		screen.getByRole("button", { name: "Lock these fields" })
+	).toBeInTheDocument();
+	// The live roster pushes the saved person: a new object with the same id.
+	setCurrent({ ...applicant, firstName: "Renamed" });
+	expect(
+		screen.getByRole("button", { name: "Lock these fields" })
+	).toBeInTheDocument();
+});

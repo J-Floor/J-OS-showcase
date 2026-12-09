@@ -1,5 +1,12 @@
 import { Sheet, type FieldDefinition } from "@j-os/design-system";
-import { createEffect, createSignal, on, type JSX, Show } from "solid-js";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	on,
+	type JSX,
+	Show,
+} from "solid-js";
 
 import { RowActionButton } from "../../../shared/actions/RowActions.tsx";
 import { createSheetActions } from "../../../shared/actions/sheetActions.tsx";
@@ -19,9 +26,12 @@ export function createInventorySheetActions<Row extends { _id: string }>(
 	options: Parameters<typeof createSheetActions<Row>>[0]
 ) {
 	const [editing, setEditing] = createSignal(false);
+	// A memo of the id: a save hands over a new row object for the same id,
+	// which must not lock the fields again.
+	const rowId = createMemo(() => options.row()?._id);
 	createEffect(
 		on(
-			() => [options.isOpen(), options.row()?._id],
+			() => [options.isOpen(), rowId()],
 			() => {
 				setEditing(false);
 			}

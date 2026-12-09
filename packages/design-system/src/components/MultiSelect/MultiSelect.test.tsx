@@ -85,6 +85,33 @@ describe("MultiSelect", () => {
 		);
 	});
 
+	test("Tab out of an open list closes it and commits the picks once", async () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<>
+				<MultiSelect
+					label="L"
+					value={["a"]}
+					values={VALUES}
+					onCommit={onCommit}
+				>
+					{options()}
+				</MultiSelect>
+				<button type="button">elsewhere</button>
+			</>
+		));
+		await toggle("B");
+		// zag moves focus into the list in a frame; the Tab comes after it.
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		fireEvent.keyDown(screen.getByRole("listbox"), { key: "Tab" });
+		await waitFor(() => {
+			expect(trigger()).toHaveAttribute("aria-expanded", "false");
+		});
+		screen.getByRole("button", { name: "elsewhere" }).focus();
+		await flush();
+		expect(onCommit.mock.calls).toEqual([[["a", "b"], undefined]]);
+	});
+
 	test("closing the list commits the picks once", async () => {
 		const onCommit = vi.fn();
 		render(() => (
@@ -222,5 +249,33 @@ describe("MultiSelect", () => {
 		await close();
 		await flush();
 		expect(onCommit).not.toHaveBeenCalled();
+	});
+
+	describe("Tab out of the list", () => {
+		test("Tab from the open list lands on the next field, and the picks commit once", async () => {
+			const onCommit = vi.fn();
+			render(() => (
+				<>
+					<MultiSelect
+						label="L"
+						value={["a"]}
+						values={VALUES}
+						onCommit={onCommit}
+					>
+						{options()}
+					</MultiSelect>
+					<button type="button">second</button>
+				</>
+			));
+			await toggle("B");
+			// zag moves focus into the list in a frame; the Tab comes after it.
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			fireEvent.keyDown(screen.getByRole("listbox"), { key: "Tab" });
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(
+				screen.getByRole("button", { name: "second" })
+			).toHaveFocus();
+			expect(onCommit.mock.calls).toEqual([[["a", "b"], undefined]]);
+		});
 	});
 });

@@ -6,6 +6,7 @@ import {
 	useDatePicker,
 	type UseDatePickerProps,
 } from "@ark-ui/solid/date-picker";
+import { CalendarDate } from "@internationalized/date";
 import { type Accessor, type JSX, createMemo, createUniqueId } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
@@ -45,6 +46,8 @@ import styles from "./DatePicker.module.scss";
 import { CalendarPopover } from "./DatePickerCalendar.tsx";
 
 const DEFAULT_LOCALE = "en-GB";
+const ISO_YEAR_LENGTH = 4;
+const ISO_PART_LENGTH = 2;
 
 /**
  * The MakeField props (label, helper/error text, invalid, required, the
@@ -133,6 +136,80 @@ function machineValue(iso: string | null): DateValue[] {
 	return iso ? [parseDate(iso)] : [];
 }
 
+/** Whether an ISO date names a day its month has: 31 November does not. The
+ *  date parser throws on such a day, so the month's length is read instead. */
+function isRealDate(iso: string): boolean {
+	const [year = 0, month = 1, day = 0] = iso.split("-").map(Number);
+	const firstOfMonth = new CalendarDate(year, month, 1);
+	return (
+		day >= 1 && day <= firstOfMonth.calendar.getDaysInMonth(firstOfMonth)
+	);
+}
+
+/** The ISO date the segments spell as typed, with no clamping. Null while a
+ *  segment is empty. */
+function typedIso(
+	segments: readonly {
+		readonly type: string;
+		readonly value?: number | undefined;
+	}[]
+): string | null {
+	function part(type: string): number | undefined {
+		return segments.find((segment) => segment.type === type)?.value;
+	}
+	// zag keeps an empty segment as null, so a non-number is no part.
+	const [year, month, day] = ["year", "month", "day"].map((type) =>
+		part(type)
+	);
+	if (
+		typeof year !== "number" ||
+		typeof month !== "number" ||
+		typeof day !== "number"
+	) {
+		return null;
+	}
+	return [
+		String(year).padStart(ISO_YEAR_LENGTH, "0"),
+		String(month).padStart(ISO_PART_LENGTH, "0"),
+		String(day).padStart(ISO_PART_LENGTH, "0"),
+	].join("-");
+}
+
+/** An ISO date held inside `minIso` and `maxIso`: the bounds clamp it, as the
+ *  calendar does on blur. ISO dates order as strings. */
+function clampIso(
+	iso: string,
+	min: string | undefined,
+	max: string | undefined
+): string {
+	if (min !== undefined && iso < min) return min;
+	if (max !== undefined && iso > max) return max;
+	return iso;
+}
+
+/** The ISO date a segment edit reports. zag clamps a day to its month, and a
+ *  paste or a `minIso` clamp reports before its segments redraw, so the
+ *  segments are read only when they hold a date the month lacks. */
+function reportedIso(
+	value: readonly DateValue[],
+	segments: Parameters<typeof typedIso>[0]
+): string | null {
+	const typed = value.length === 0 ? null : typedIso(segments);
+	if (typed !== null && !isRealDate(typed)) return typed;
+	return value.at(0)?.toString() ?? null;
+}
+
+/** The machine value for the shown text. A date the month lacks keeps the
+ *  machine's last value: the segments keep the typed day while the month is
+ *  still being typed, and the draft refuses the date on commit. */
+function createMachineValue(): (iso: string | null) => DateValue[] {
+	let held: DateValue[] = [];
+	return (iso) => {
+		if (iso === null || isRealDate(iso)) held = machineValue(iso);
+		return held;
+	};
+}
+
 /**
  * An optional ISO `YYYY-MM-DD` prop parsed to a date, memoized so its
  * identity is stable across renders. Parsing inline in the reactive machine
@@ -160,7 +237,9 @@ function createDateDraft<Key>(
 		committed,
 		toDraft: (value) => value,
 		fromDraft: (current) =>
-			current === INCOMPLETE ? NOT_A_VALUE : current,
+			current === INCOMPLETE || (current !== null && !isRealDate(current))
+				? NOT_A_VALUE
+				: current,
 		props,
 		resetKey: () => props.resetKey,
 	});
@@ -214,7 +293,15 @@ export function DatePicker<Key = unknown>(
 		committed: () => valueOrNull(own.value),
 		root: () => segmentGroupElement,
 		popup: () => contentElement,
-		toMachineValue: machineValue,
+		toMachineValue: createMachineValue(),
+		readTyped: () => {
+			const typed = typedIso(dateInput().getSegments());
+			if (typed === null) return;
+			const next = isRealDate(typed)
+				? clampIso(typed, own.minIso, own.maxIso)
+				: typed;
+			if (next !== draft.shown()) draft.edit(next);
+		},
 		clearSegments: () => {
 			dateInput().clearValue();
 		},
@@ -259,7 +346,7 @@ export function DatePicker<Key = unknown>(
 		onValueChange(details) {
 			// zag echoes the segments it is redrawing: those are not edits.
 			if (field.isReverting()) return;
-			const iso = details.value[0]?.toString() ?? null;
+			const iso = reportedIso(details.value, dateInput().getSegments());
 			draft.edit(iso);
 			own.onValueChange?.(iso);
 		},

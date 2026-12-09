@@ -565,3 +565,18 @@ test("create: typing a description does not write until Create", () => {
 	expect(mockUpdate).not.toHaveBeenCalled();
 	expect(mockCreate).not.toHaveBeenCalled();
 });
+
+test("edit mode survives a save: a refetched item keeps the fields unlocked", () => {
+	setData([chairType], [chair]);
+	const [shown, setShown] = createSignal<Item | undefined>(chair);
+	render(() => <ItemSheet open onOpenChange={() => {}} item={shown()} />);
+	fireEvent.keyDown(document, { key: "e" });
+	expect(
+		screen.getByRole("button", { name: "Lock these fields" })
+	).toBeInTheDocument();
+	// The query pushes the saved row: a new object with the same id.
+	setShown({ ...chair, description: "Storage room" });
+	expect(
+		screen.getByRole("button", { name: "Lock these fields" })
+	).toBeInTheDocument();
+});

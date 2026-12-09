@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { askToDiscard } from "../../../../test-stubs/askToDiscard.ts";
 import { sheetSkeleton } from "../../../../test-stubs/morphKeys.tsx";
+import { flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 
 afterEach(() => {
 	cleanup();
@@ -233,11 +234,12 @@ test("a typed title is committed to its task when the sheet is closed", () => {
 	);
 });
 
-test("a dirty title is saved to its own task when the sheet switches to another", () => {
+test("a dirty title is saved to its own task when the sheet switches to another", async () => {
 	const [current, setCurrent] = createSignal<Task>(task);
 	render(() => <TaskSheet open onOpenChange={() => {}} task={current()} />);
 	fireEvent.input(titleField(), { target: { value: "Typed here" } });
 	setCurrent(otherTask);
+	await flushMicrotasks();
 	expect(mutate).toHaveBeenCalledOnce();
 	expect(mutate).toHaveBeenCalledWith(
 		expect.objectContaining({ id: "task-1", title: "Typed here" })

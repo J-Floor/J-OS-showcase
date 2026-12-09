@@ -214,6 +214,7 @@ function onPageLeave<Draft, Value, Key>(
  * and prop changes into events, runs the effects, and derives the accessors
  * from the state.
  */
+// oxlint-disable-next-line eslint/max-lines-per-function -- the wrapper wires props, keys, effects and the page leave of one control, which share one owner
 export function createCommitDraft<Draft, Value, Key = unknown>(
 	options: CommitDraftOptions<Draft, Value, Key>
 ): CommitDraft<Draft, Value> {
@@ -267,20 +268,40 @@ export function createCommitDraft<Draft, Value, Key = unknown>(
 		for (const effect of result.effects) void run(effect);
 	}
 
+	// The record the control shows. It moves when a key change is applied.
+	let shownKey: Key | undefined = untrack(key);
 	function currentKey(): Key | undefined {
-		return untrack(key);
+		return shownKey;
+	}
+	function applyKeyChange(): void {
+		shownKey = untrack(key);
+		dispatch({ type: "keyChange", key: shownKey });
+	}
+
+	// Prop changes reach the machine a microtask late, in the order they
+	// happened. A segmented field's zag reports a keystroke a microtask late
+	// too; a report queued in the same tick as a row switch runs first, so it
+	// lands on the row it was typed on.
+	let isDisposed = false;
+	function later(run: () => void): void {
+		queueMicrotask(() => {
+			if (!isDisposed) run();
+		});
 	}
 
 	followProps(
 		{ committed, key: options.resetKey === undefined ? undefined : key },
 		() => {
-			dispatch({ type: "remoteChange" });
+			later(() => {
+				dispatch({ type: "remoteChange" });
+			});
 		},
 		() => {
-			dispatch({ type: "keyChange", key: currentKey() });
+			later(applyKeyChange);
 		}
 	);
 	onCleanup(() => {
+		isDisposed = true;
 		dispatch({ type: "unmount", key: currentKey() });
 	});
 	onPageLeave(dispatch, currentKey);

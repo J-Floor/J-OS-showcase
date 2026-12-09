@@ -212,7 +212,7 @@ describe("commit contract", () => {
 		expect(field().value).toBe("  a ");
 	});
 
-	test("a resetKey change commits the dirty draft under the key it began on", () => {
+	test("a resetKey change commits the dirty draft under the key it began on", async () => {
 		const onCommit = vi.fn();
 		const [id, setId] = createSignal("r1");
 		render(() => (
@@ -220,6 +220,32 @@ describe("commit contract", () => {
 		));
 		type("b");
 		setId("r2");
+		await settle();
 		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", "r1");
+	});
+
+	test("a dirty draft commits when the input unmounts", () => {
+		const onCommit = vi.fn();
+		const { unmount } = render(() => (
+			<Input label="T" value="a" onCommit={onCommit} />
+		));
+		type("b");
+		unmount();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
+	});
+
+	test("a value prop change while dirty keeps the draft", () => {
+		const [value, setValue] = createSignal("a");
+		render(() => <Input label="T" value={value()} onCommit={vi.fn()} />);
+		type("b");
+		setValue("c");
+		expect(field().value).toBe("b");
+	});
+
+	test("a value prop change while clean is shown at once", () => {
+		const [value, setValue] = createSignal("a");
+		render(() => <Input label="T" value={value()} onCommit={vi.fn()} />);
+		setValue("c");
+		expect(field().value).toBe("c");
 	});
 });

@@ -10,6 +10,7 @@ import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { sheetSkeleton } from "../../../../test-stubs/morphKeys.tsx";
+import { flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 
 afterEach(() => {
 	cleanup();
@@ -316,6 +317,7 @@ test("a dirty start saves from the dates of the project it began on, after a swi
 		setTimeout(resolve, 0);
 	});
 	setCurrent(other);
+	await flushMicrotasks();
 	// project-1 ends on 2026-03-20 and project-2 on 2026-03-12: the drag and
 	// the patch use project-1's dates, so only its start changes.
 	expect(mutate).toHaveBeenCalledExactlyOnceWith({

@@ -1,5 +1,12 @@
 import { Accordion, Sheet, PropertyRow } from "@j-os/design-system";
-import { Show, createEffect, createSignal, on, type Accessor } from "solid-js";
+import {
+	Show,
+	createEffect,
+	createMemo,
+	createSignal,
+	on,
+	type Accessor,
+} from "solid-js";
 
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { Can, useCan } from "../../lib/ability.tsx";
@@ -177,9 +184,12 @@ function resetOnOpen(
 	form: EventCreateFormState,
 	lockFields: () => void
 ) {
+	// A memo of the id: `on` re-runs on every notification of its source, and
+	// a refetch hands over a new event object for the same id.
+	const eventId = createMemo(() => props.event?._id);
 	createEffect(
 		on(
-			() => [props.open, props.event?._id] as const,
+			() => [props.open, eventId()] as const,
 			([isOpen]) => {
 				if (!isOpen) return;
 				lockFields();

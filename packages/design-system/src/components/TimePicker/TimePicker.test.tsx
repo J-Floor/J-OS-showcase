@@ -166,6 +166,20 @@ test("a custom errorText overrides the default out-of-range message", () => {
 	).toHaveTextContent("Too late");
 });
 
+test("the range error describes the segment group", () => {
+	render(() => (
+		<TimePicker
+			label="Start"
+			value="20:00"
+			minTime="09:00"
+			maxTime="18:00"
+		/>
+	));
+	expect(
+		screen.getByRole("group", { name: "Start" })
+	).toHaveAccessibleDescription("This time is outside the allowed range.");
+});
+
 test("a click on the icon focuses the first segment", () => {
 	render(() => <TimePicker label="Start" />);
 	const segments = document.querySelectorAll<HTMLElement>(

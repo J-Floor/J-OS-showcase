@@ -4,12 +4,15 @@ import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
 const tracked = vi.hoisted(() => ({
+	/** The Retry the save status would call, as the last settle received it. */
+	retry: undefined as (() => void) | undefined,
 	track: vi.fn((scope: string) => ({
 		scope,
 		clear: vi.fn(),
 		pending: vi.fn(),
 		// The tracker hears a failure as a rejection, and handles it.
-		settle: (outcome: Promise<unknown>) => {
+		settle: (outcome: Promise<unknown>, retry: () => void) => {
+			tracked.retry = retry;
 			outcome.catch(() => null);
 		},
 	})),
@@ -177,5 +180,24 @@ test("a failure the server did not explain reads as failedMessage", async () => 
 		"Could not change the email."
 	);
 	expect(entity.error()).toBe("Could not change the email.");
+	entity.dispose();
+});
+
+test("Retry after the row key moved writes to the original row", async () => {
+	let sends = 0;
+	const write = vi.fn((key: string, change: Patch) => {
+		sends += 1;
+		return sends === 1 ? refused() : Promise.resolve({ key, change });
+	});
+	const entity = setup(write);
+	void entity.patch({ name: "A" });
+	await flush();
+	entity.setKey("row2");
+	tracked.retry?.();
+	await flush();
+	expect(write.mock.calls).toEqual([
+		["row1", { name: "A" }],
+		["row1", { name: "A" }],
+	]);
 	entity.dispose();
 });

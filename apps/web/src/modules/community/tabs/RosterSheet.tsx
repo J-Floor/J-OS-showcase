@@ -4,6 +4,7 @@ import {
 	type JSX,
 	Show,
 	createEffect,
+	createMemo,
 	createSignal,
 	on,
 } from "solid-js";
@@ -140,9 +141,9 @@ export function useSheetEditing(
 	scope: () => ShortcutScope
 ) {
 	const [editing, setEditing] = createSignal(false);
-	function shownId() {
-		return isOpen() ? personId() : undefined;
-	}
+	// A memo of the id: the person comes from a live row, so a refetch hands
+	// over a new object for the same person, which must not end edit mode.
+	const shownId = createMemo(() => (isOpen() ? personId() : undefined));
 	createEffect(
 		on(shownId, () => {
 			setEditing(false);

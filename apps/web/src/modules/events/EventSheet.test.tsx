@@ -1129,3 +1129,29 @@ test("a refused end time is cleared when the sheet moves to another event", asyn
 		expect(screen.queryByText("Ends before the start.")).toBeNull();
 	});
 });
+
+test("edit mode survives a save: a live refetch of the same event keeps the sheet unlocked", async () => {
+	const [current, setCurrent] = createSignal<Doc<"events">>(
+		event as Doc<"events">
+	);
+	renderAtEvents(() => (
+		<ConfirmProvider>
+			<AbilityProvider role="board">
+				<EventSheet open onOpenChange={() => {}} event={current()} />
+			</AbilityProvider>
+		</ConfirmProvider>
+	));
+	fireEvent.click(screen.getByRole("button", { name: /Unlock to edit/ }));
+	await waitFor(() => {
+		expect(
+			screen.getByRole("textbox", { name: "Name" })
+		).toBeInTheDocument();
+	});
+	// The query pushes the saved row: a new object with the same id.
+	setCurrent({ ...(event as Doc<"events">), name: "Renamed Night" });
+	await waitFor(() => {
+		expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+			"Renamed Night"
+		);
+	});
+});

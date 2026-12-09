@@ -11,7 +11,7 @@ import { ConvexError } from "convex/values";
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { flush } from "../../../test-stubs/uiHelpers.ts";
+import { flush, flushMicrotasks } from "../../../test-stubs/uiHelpers.ts";
 import { createEntityPatch } from "../entity/createEntityPatch.ts";
 
 // The sheet's save tracker: a real one, handed to createEntityPatch through
@@ -137,7 +137,7 @@ test("clearing the text and blurring writes null", () => {
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith(null, undefined);
 });
 
-test("a dirty draft saves to the row it began on when resetKey changes", () => {
+test("a dirty draft saves to the row it began on when resetKey changes", async () => {
 	const onCommit = vi.fn();
 	const [row, setRow] = createSignal("row-a");
 	render(() => (
@@ -146,6 +146,7 @@ test("a dirty draft saves to the row it began on when resetKey changes", () => {
 	const box = screen.getByRole("textbox", { name: "Description" });
 	fireEvent.input(box, { target: { value: "typed on A" } });
 	setRow("row-b");
+	await flushMicrotasks();
 	expect(onCommit).toHaveBeenCalledExactlyOnceWith("typed on A", "row-a");
 });
 
@@ -256,6 +257,7 @@ test("a dirty draft saves to the row it began on when the row changes, and the n
 		target: { value: "a new text" },
 	});
 	rows.setRow("b");
+	await flushMicrotasks();
 	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
 		"b text"
 	);

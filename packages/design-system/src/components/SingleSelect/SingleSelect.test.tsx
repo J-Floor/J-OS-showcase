@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { err } from "neverthrow";
+import { createSignal } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 
 import { Select } from "../Select/Select.tsx";
@@ -99,6 +100,46 @@ describe("SingleSelect", () => {
 		await pick("B");
 		await waitFor(() => {
 			expect(trigger()).toHaveTextContent("B");
+		});
+	});
+
+	test("a required select has no clear button, so it never commits null", () => {
+		render(() => (
+			<SingleSelect
+				label="L"
+				value="a"
+				required
+				allowClearing
+				values={VALUES}
+				onCommit={vi.fn()}
+			>
+				{options()}
+			</SingleSelect>
+		));
+		expect(
+			screen.queryByRole("button", { name: "Clear value" })
+		).not.toBeInTheDocument();
+	});
+
+	test("a remote change during a pending save shows the new value", async () => {
+		const [value, setValue] = createSignal<string | null>("a");
+		render(() => (
+			<SingleSelect
+				label="L"
+				value={value()}
+				values={VALUES}
+				onCommit={() => new Promise(() => null)}
+			>
+				{options()}
+			</SingleSelect>
+		));
+		await pick("B");
+		await waitFor(() => {
+			expect(trigger()).toHaveTextContent("B");
+		});
+		setValue(null);
+		await waitFor(() => {
+			expect(trigger().textContent).toBe("");
 		});
 	});
 

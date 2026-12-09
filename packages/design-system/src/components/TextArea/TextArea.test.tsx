@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { err } from "neverthrow";
+import { createSignal } from "solid-js";
 import { describe, vi } from "vitest";
 
 import { TextArea } from "./TextArea.tsx";
@@ -101,5 +103,60 @@ describe("commit contract", () => {
 			<TextArea label="Notes" value={null} onCommit={vi.fn()} />
 		));
 		expect(field().value).toBe("");
+	});
+
+	test("a dirty draft commits when the textarea unmounts", () => {
+		const onCommit = vi.fn();
+		const { unmount } = render(() => (
+			<TextArea label="Notes" value="a" onCommit={onCommit} />
+		));
+		type("b");
+		unmount();
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", undefined);
+	});
+
+	test("a value prop change while dirty keeps the draft", () => {
+		const [value, setValue] = createSignal("a");
+		render(() => (
+			<TextArea label="Notes" value={value()} onCommit={vi.fn()} />
+		));
+		type("b");
+		setValue("c");
+		expect(field().value).toBe("b");
+	});
+
+	test("a value prop change while clean is shown at once", () => {
+		const [value, setValue] = createSignal("a");
+		render(() => (
+			<TextArea label="Notes" value={value()} onCommit={vi.fn()} />
+		));
+		setValue("c");
+		expect(field().value).toBe("c");
+	});
+
+	test("a blank required textarea is refused, reverts and says Required", () => {
+		const onCommit = vi.fn();
+		render(() => (
+			<TextArea label="Notes" value="a" required onCommit={onCommit} />
+		));
+		type("   ");
+		fireEvent.blur(field());
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(field().value).toBe("a");
+		expect(screen.getByText("Required.")).toBeInTheDocument();
+	});
+
+	test("a refused save reverts the textarea", async () => {
+		render(() => (
+			<TextArea
+				label="Notes"
+				value="a"
+				onCommit={() => Promise.resolve(err({ message: "No." }))}
+			/>
+		));
+		type("b");
+		fireEvent.blur(field());
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(field().value).toBe("a");
 	});
 });

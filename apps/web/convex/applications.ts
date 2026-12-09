@@ -505,12 +505,14 @@ export const insertApplication = internalMutation({
 		const fields = applicationFields(input, links, submittedAt);
 
 		if (existing && existing.stage !== "unverified") {
+			// A blank phone is staged as null: an omitted field would keep the
+			// stored phone when the staged change is applied.
 			await issueToken(context, {
 				token,
 				purpose: "application",
 				personId: existing._id,
 				ttlMs: VERIFY_TTL_MS,
-				payload: fields,
+				payload: { ...fields, phone: input.phone ?? null },
 			});
 			return existing._id;
 		}
@@ -674,8 +676,11 @@ export const confirmApplicationByToken = internalMutation({
 			if (!legalEvents(stateOf(person)).includes("REAPPLY")) {
 				return { status: "invalid" };
 			}
+			const { phone, ...staged } = redeemed.row.payload;
 			await context.db.patch(person._id, {
-				...redeemed.row.payload,
+				...staged,
+				// null is a staged clear; an absent phone keeps the stored one.
+				...(phone !== undefined && { phone: phone ?? undefined }),
 				verifiedAt: now,
 			});
 			unwrap(await applyEvent(context, person._id, { type: "REAPPLY" }));

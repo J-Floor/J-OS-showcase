@@ -272,7 +272,8 @@ export const ventureValidator = v.object({
 export const reapplyPayload = v.object({
 	firstName: v.string(),
 	lastName: v.string(),
-	phone: v.optional(v.string()),
+	// null: the re-applicant left the phone blank, which clears it on confirm.
+	phone: v.optional(v.union(v.string(), v.null())),
 	vertical: v.array(vertical),
 	venture: ventureValidator,
 	submittedAt: v.number(),

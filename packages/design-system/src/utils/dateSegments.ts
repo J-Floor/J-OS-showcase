@@ -5,6 +5,18 @@ import { type CommitDraft } from "./commitDraft.ts";
 
 const EDITABLE_SEGMENT = "[data-part=segment][data-editable]";
 
+/** The keys that edit a segment without a beforeinput event. */
+const EDITING_KEYS = new Set([
+	"Backspace",
+	"Delete",
+	"ArrowUp",
+	"ArrowDown",
+	"PageUp",
+	"PageDown",
+	"Home",
+	"End",
+]);
+
 /** Whether the element is, or sits inside, an editable date or time segment. */
 export function isEditableSegment(element: Element): boolean {
 	return element.closest(EDITABLE_SEGMENT) !== null;
@@ -54,6 +66,9 @@ type SegmentFieldOptions = {
 	committed: () => string | null;
 	/** The element that holds the segments. */
 	root: () => HTMLElement | undefined;
+	/** Reads the segments into the draft before a commit: zag's report can
+	 *  miss a typed value that its clamp left equal to the prop. */
+	readTyped?: () => void;
 	/** A portalled popup of the field (the calendar): focus that moves into
 	 *  it is not a leave. */
 	popup?: () => HTMLElement | undefined;
@@ -132,14 +147,20 @@ export function createSegmentField(options: SegmentFieldOptions): SegmentField {
 		};
 	}
 
-	function revertNow(): void {
+	/** Redraws the segments with the committed value, after a drop or a
+	 *  refusal. The machine's echoes of the redraw are not edits. */
+	function redrawCommitted(): void {
 		isReverting = true;
-		options.draft.revert();
 		const redraw = blank();
 		later(() => {
 			redraw?.();
 			isReverting = false;
 		});
+	}
+
+	function revertNow(): void {
+		options.draft.revert();
+		redrawCommitted();
 	}
 
 	function partialRevert(): void {
@@ -156,6 +177,7 @@ export function createSegmentField(options: SegmentFieldOptions): SegmentField {
 			partialRevert();
 			return;
 		}
+		options.readTyped?.();
 		const shown = options.draft.shown();
 		if (
 			options.draft.isDirty() &&
@@ -167,6 +189,8 @@ export function createSegmentField(options: SegmentFieldOptions): SegmentField {
 			return;
 		}
 		options.draft.commit();
+		// A refused draft (a date the month lacks) shows the committed value.
+		if (options.draft.problem() !== null) redrawCommitted();
 	}
 
 	function settleSoon(): void {
@@ -180,7 +204,7 @@ export function createSegmentField(options: SegmentFieldOptions): SegmentField {
 	}
 
 	function handleKeyDownCapture(event: KeyboardEvent): void {
-		if (event.key === "Backspace" || event.key === "Delete") touch();
+		if (EDITING_KEYS.has(event.key)) touch();
 	}
 
 	function handleKeyDown(event: KeyboardEvent): void {

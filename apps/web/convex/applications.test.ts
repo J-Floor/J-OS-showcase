@@ -2092,6 +2092,41 @@ describe("confirmApplication", () => {
 		).toEqual(["REAPPLY", "VERIFY_EMAIL"]);
 	});
 
+	it("a staged re-application that blanks the phone clears the stored phone on confirm", async () => {
+		const backend = convexTest(schema, modules);
+		registerRateLimiter(backend);
+		const formerId = await backend.run((context) =>
+			context.db.insert("people", {
+				...seed,
+				email: "former@example.com",
+				tier: "former",
+				stage: "active",
+				phone: "+1 555 0101",
+				verifiedAt: 1,
+			})
+		);
+		await backend.mutation(internal.applications.insertApplication, {
+			...VALID_INPUT,
+			email: "former@example.com",
+			phone: "  ",
+			token: "tok-blank",
+		});
+		const staged = await backend.run((context) =>
+			context.db.query("confirmTokens").collect()
+		);
+		expect(staged).toHaveLength(1);
+		expect(staged[0].payload?.phone).toBeNull();
+
+		await backend.mutation(
+			internal.applications.confirmApplicationByToken,
+			{ token: "tok-blank" }
+		);
+		const after = (await backend.run((context) =>
+			context.db.get(formerId)
+		))!;
+		expect("phone" in after).toBe(false);
+	});
+
 	it("a staged token redeemed after the person became active is invalid and changes nothing", async () => {
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
