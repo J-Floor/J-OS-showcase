@@ -3,6 +3,10 @@ import { Result } from "neverthrow";
 
 const TOKEN_KEY = "jfloor-tv-token";
 const SCHEDULE_KEY = "jfloor-tv-schedule";
+const MODE_KEY = "jfloor-tv-mode";
+
+/** What the TV shows while paired: the synced slides, or the demo (logo, then website and LinkedIn QR codes). */
+export type DisplayMode = "slideshow" | "demo";
 
 const getItem = Result.fromThrowable(
 	(key: string) => localStorage.getItem(key),
@@ -47,6 +51,12 @@ export const storage = {
 	getSchedule: () => read(SCHEDULE_KEY),
 	setSchedule: (xml: string) => {
 		write(SCHEDULE_KEY, xml);
+	},
+	getMode: (): DisplayMode =>
+		read(MODE_KEY) === "demo" ? "demo" : "slideshow",
+	setMode: (mode: DisplayMode) => {
+		// Unavailable storage: the TV returns to the slideshow after a restart.
+		write(MODE_KEY, mode);
 	},
 	clearSchedule: () => {
 		remove(SCHEDULE_KEY);

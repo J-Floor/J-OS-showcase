@@ -4,12 +4,19 @@ import { exitApp, IDLE_MS, initMenu, MENU_CLASS, type Menu } from "./menu.ts";
 
 let menu: Menu;
 const onExit = vi.fn();
+const onModeChange = vi.fn();
+const onSideKey = vi.fn();
+let mode: "slideshow" | "demo" = "slideshow";
 
 function press(keyCode: number): KeyboardEvent {
 	const event = new KeyboardEvent("keydown", { cancelable: true });
 	Object.defineProperty(event, "keyCode", { value: keyCode });
 	document.dispatchEvent(event);
 	return event;
+}
+
+function focused(): string | null | undefined {
+	return document.activeElement?.textContent;
 }
 
 function overlay(): HTMLElement {
@@ -21,7 +28,8 @@ function overlay(): HTMLElement {
 beforeEach(() => {
 	vi.useFakeTimers();
 	document.body.innerHTML = '<div id="app"></div>';
-	menu = initMenu({ onExit });
+	mode = "slideshow";
+	menu = initMenu({ onExit, onModeChange, onSideKey, getMode: () => mode });
 });
 
 afterEach(() => {
@@ -41,17 +49,21 @@ it("starts hidden and opens on any key with Resume focused", () => {
 
 it("moves focus with down and up and stops at the ends", () => {
 	press(48);
-	press(40);
-	expect(document.activeElement?.textContent).toBe("Exit");
-	press(40);
-	expect(document.activeElement?.textContent).toBe("Exit");
+	for (const label of ["Slideshow", "Demo", "Exit", "Exit"]) {
+		press(40);
+		expect(focused()).toBe(label);
+	}
 	press(38);
-	expect(document.activeElement?.textContent).toBe("Resume");
+	expect(focused()).toBe("Demo");
+	press(38);
+	press(38);
+	press(38);
+	expect(focused()).toBe("Resume");
 });
 
 it("Enter on Exit calls onExit and closes", () => {
 	press(48);
-	press(40);
+	for (let index = 0; index < 3; index += 1) press(40);
 	press(13);
 	expect(onExit).toHaveBeenCalledTimes(1);
 	expect(overlay().hidden).toBe(true);
@@ -62,6 +74,41 @@ it("Enter on Resume closes without exiting", () => {
 	press(13);
 	expect(onExit).not.toHaveBeenCalled();
 	expect(overlay().hidden).toBe(true);
+});
+
+it("Enter on Demo selects it and closes the menu", () => {
+	press(48);
+	press(40);
+	press(40);
+	press(13);
+	expect(onModeChange).toHaveBeenCalledExactlyOnceWith("demo");
+	expect(onExit).not.toHaveBeenCalled();
+	expect(overlay().hidden).toBe(true);
+});
+
+it("Enter on Slideshow selects it", () => {
+	mode = "demo";
+	press(48);
+	press(40);
+	press(13);
+	expect(onModeChange).toHaveBeenCalledExactlyOnceWith("slideshow");
+});
+
+it("marks the current mode each time the menu opens", () => {
+	function active(): string[] {
+		return [...overlay().querySelectorAll(".is-active")].map(
+			(button) => button.textContent
+		);
+	}
+	press(48);
+	expect(active()).toEqual(["Slideshow"]);
+	press(10009);
+	mode = "demo";
+	press(48);
+	expect(active()).toEqual(["Demo"]);
+	expect(overlay().querySelector('[aria-pressed="true"]')?.textContent).toBe(
+		"Demo"
+	);
 });
 
 it("Back closes the open menu", () => {
@@ -96,4 +143,21 @@ it("exitApp calls tizen when present and is a no-op otherwise", () => {
 	};
 	exitApp();
 	expect(exit).toHaveBeenCalledTimes(1);
+});
+
+it("offers left and right to the demo first, and opens the menu only if they are not consumed", () => {
+	onSideKey.mockReturnValueOnce(true).mockReturnValueOnce(false);
+	press(39);
+	expect(onSideKey).toHaveBeenLastCalledWith(1);
+	expect(overlay().hidden).toBe(true);
+	press(37);
+	expect(onSideKey).toHaveBeenLastCalledWith(-1);
+	expect(overlay().hidden).toBe(false);
+});
+
+it("ignores left and right while the menu is open", () => {
+	press(48);
+	press(39);
+	expect(onSideKey).not.toHaveBeenCalled();
+	expect(overlay().hidden).toBe(false);
 });

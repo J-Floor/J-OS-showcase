@@ -41,9 +41,17 @@ The launcher icon (`public/icon.png`, named in `config.xml`) is 512 × 423, 24-b
 
 ## Launcher behaviour: menu and start at power-on
 
-Any remote key opens a menu with **Resume** and **Exit** (Up/Down move, Enter
-selects, Back or 15 s idle closes it). Exit closes the app through
-`tizen.application`. The menu works on the pairing screen too.
+Any remote key opens a menu with **Resume**, **Slideshow**, **Demo** and
+**Exit** (Up/Down move, Enter selects, Back or 15 s idle closes it). Exit closes
+the app through `tizen.application`. The menu works on the pairing screen too.
+
+**Slideshow** shows the synced slides (the default). **Demo** covers them with
+two black pages: the full J floor logo, and the wordmark above two QR codes
+(thejfloor.com on the left, LinkedIn on the right). Left/right on the remote
+flip between the pages; any other key opens the menu. Sync keeps running
+underneath, so the power schedule and updates are unaffected. The choice is
+kept on the TV (`localStorage`) and survives a restart. Demo applies only once
+paired: the pairing screen always shows. Not verified on a real TV.
 
 The app cannot register itself as a boot launcher. To have it open when the TV
 turns on, set **Autorun Last App** on the TV once (Settings, General, Smart

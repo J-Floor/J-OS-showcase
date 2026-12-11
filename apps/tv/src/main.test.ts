@@ -96,3 +96,61 @@ it("a schedule arriving after the return to pairing leaves the screen uncovered"
 	options.onSchedule(ALWAYS_OFF);
 	expect(app.classList.contains("screen-off")).toBe(false);
 });
+
+function key(keyCode: number): void {
+	const event = new KeyboardEvent("keydown", { cancelable: true });
+	Object.defineProperty(event, "keyCode", { value: keyCode });
+	document.dispatchEvent(event);
+}
+
+function menuButton(label: string): HTMLButtonElement | undefined {
+	return [...document.querySelectorAll("button")].find(
+		(button) => button.textContent === label
+	);
+}
+
+it("shows the demo layer when the stored mode is demo, and the menu toggles it", async () => {
+	localStorage.setItem("jfloor-tv-mode", "demo");
+	const { app } = await bootSynced();
+	const layer = app.querySelector<HTMLElement>(".tv-demo");
+	expect(layer?.hidden).toBe(false);
+	menuButton("Slideshow")?.click();
+	expect(layer?.hidden).toBe(true);
+	expect(localStorage.getItem("jfloor-tv-mode")).toBe("slideshow");
+	menuButton("Demo")?.click();
+	expect(layer?.hidden).toBe(false);
+	expect(localStorage.getItem("jfloor-tv-mode")).toBe("demo");
+});
+
+it("left and right flip the demo between the logo and the QR page", async () => {
+	localStorage.setItem("jfloor-tv-mode", "demo");
+	const { app } = await bootSynced();
+	const logo = app.querySelector<HTMLElement>(".tv-demo-logo-page");
+	const links = app.querySelector<HTMLElement>(".tv-demo-links-page");
+	expect(logo?.hidden).toBe(false);
+	expect(links?.hidden).toBe(true);
+	expect(links?.querySelectorAll(".qr svg")).toHaveLength(2);
+	key(39);
+	expect(logo?.hidden).toBe(true);
+	expect(links?.hidden).toBe(false);
+	expect(document.querySelector<HTMLElement>(".tv-menu")?.hidden).toBe(true);
+	key(37);
+	expect(logo?.hidden).toBe(false);
+	key(48);
+	expect(document.querySelector<HTMLElement>(".tv-menu")?.hidden).toBe(false);
+});
+
+it("left and right open the menu in slideshow mode", async () => {
+	await bootSynced();
+	key(39);
+	expect(document.querySelector<HTMLElement>(".tv-menu")?.hidden).toBe(false);
+});
+
+it("defaults to the slideshow and never shows the demo while pairing", async () => {
+	const { app } = await bootSynced();
+	expect(app.querySelector<HTMLElement>(".tv-demo")?.hidden).toBe(true);
+	const options = syncMock.runSync.mock.calls[0]?.[0] as SyncOptions;
+	options.onUnauthorized();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(app.querySelector(".tv-demo")).toBeNull();
+});

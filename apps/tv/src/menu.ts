@@ -3,7 +3,11 @@
 import { ignore } from "@j-os/result";
 import { Result } from "neverthrow";
 
+import type { DisplayMode } from "./storage.ts";
+
 const KEY_ENTER = 13;
+const KEY_LEFT = 37;
+const KEY_RIGHT = 39;
 const KEY_UP = 38;
 const KEY_DOWN = 40;
 const KEY_BACK = 10009;
@@ -45,19 +49,53 @@ export type Menu = {
 	stop: () => void;
 };
 
-export function initMenu(options: { onExit?: () => void } = {}): Menu {
+function makeButton(label: string): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.textContent = label;
+	return button;
+}
+
+function sideDirection(keyCode: number): -1 | 1 | undefined {
+	if (keyCode === KEY_LEFT) return -1;
+	if (keyCode === KEY_RIGHT) return 1;
+	return undefined;
+}
+
+/** Up/Down move focus (clamped at the ends); Enter presses the focused button (Resume if none). */
+function navigate(buttons: HTMLButtonElement[], keyCode: number): void {
+	const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+	if (keyCode === KEY_DOWN)
+		buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
+	else if (keyCode === KEY_UP) buttons[Math.max(index - 1, 0)]?.focus();
+	else if (keyCode === KEY_ENTER) buttons[Math.max(index, 0)]?.click();
+}
+
+type MenuOptions = {
+	onExit?: () => void;
+	/** The mode to mark as active each time the menu opens. */
+	getMode?: () => DisplayMode;
+	onModeChange?: (mode: DisplayMode) => void;
+	/** Left (-1) / right (1) key while the menu is closed; return true to consume it instead of opening the menu. */
+	onSideKey?: (direction: -1 | 1) => boolean;
+};
+
+export function initMenu(options: MenuOptions = {}): Menu {
 	const onExit = options.onExit ?? exitApp;
+	const getMode = options.getMode ?? ((): DisplayMode => "slideshow");
 	const overlay = document.createElement("div");
 	overlay.className = MENU_CLASS;
 	overlay.hidden = true;
-	const resume = document.createElement("button");
-	resume.type = "button";
-	resume.textContent = "Resume";
-	const exit = document.createElement("button");
-	exit.type = "button";
-	exit.textContent = "Exit";
-	const buttons = [resume, exit];
-	overlay.append(resume, exit);
+	const resume = makeButton("Resume");
+	const slideshow = makeButton("Slideshow");
+	const demoButton = makeButton("Demo");
+	const exit = makeButton("Exit");
+	const buttons = [resume, slideshow, demoButton, exit];
+	const modeButtons = [
+		[slideshow, "slideshow"],
+		[demoButton, "demo"],
+	] as const;
+	overlay.append(...buttons);
 	// Outside #app: the app clears #app whenever it switches between pairing and play.
 	document.body.append(overlay);
 
@@ -74,36 +112,43 @@ export function initMenu(options: { onExit?: () => void } = {}): Menu {
 		idle = setTimeout(close, IDLE_MS);
 	}
 
+	function markActive(): void {
+		const mode = getMode();
+		for (const [button, value] of modeButtons) {
+			button.classList.toggle("is-active", mode === value);
+			button.setAttribute("aria-pressed", String(mode === value));
+		}
+	}
+
 	function open(): void {
+		markActive();
 		overlay.hidden = false;
 		resume.focus();
 		armIdle();
 	}
 
 	resume.addEventListener("click", close);
+	for (const [button, mode] of modeButtons) {
+		button.addEventListener("click", () => {
+			close();
+			options.onModeChange?.(mode);
+		});
+	}
 	exit.addEventListener("click", () => {
 		close();
 		onExit();
 	});
 
 	function onKeyDown(event: KeyboardEvent): void {
+		event.preventDefault();
 		if (overlay.hidden) {
-			event.preventDefault();
-			open();
+			const side = sideDirection(event.keyCode);
+			if (side === undefined || !options.onSideKey?.(side)) open();
 			return;
 		}
-		event.preventDefault();
 		armIdle();
-		const index = buttons.indexOf(
-			document.activeElement as HTMLButtonElement
-		);
 		if (event.keyCode === KEY_BACK) close();
-		else if (event.keyCode === KEY_DOWN)
-			buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
-		else if (event.keyCode === KEY_UP)
-			buttons[Math.max(index - 1, 0)]?.focus();
-		else if (event.keyCode === KEY_ENTER)
-			buttons[Math.max(index, 0)]?.click();
+		else navigate(buttons, event.keyCode);
 	}
 
 	document.addEventListener("keydown", onKeyDown);

@@ -19,6 +19,22 @@ it("keeps the token and the schedule under separate keys", () => {
 	expect(storage.getSchedule()).toBeNull();
 });
 
+it("defaults the display mode to the slideshow", () => {
+	expect(storage.getMode()).toBe("slideshow");
+});
+
+it("round-trips the display mode", () => {
+	storage.setMode("demo");
+	expect(storage.getMode()).toBe("demo");
+	storage.setMode("slideshow");
+	expect(storage.getMode()).toBe("slideshow");
+});
+
+it("treats an unknown stored mode as the slideshow", () => {
+	localStorage.setItem("jfloor-tv-mode", "bogus");
+	expect(storage.getMode()).toBe("slideshow");
+});
+
 it("treats unavailable storage as empty and never throws", () => {
 	vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
 		throw new Error("blocked");
@@ -31,9 +47,11 @@ it("treats unavailable storage as empty and never throws", () => {
 	});
 	expect(storage.getToken()).toBeNull();
 	expect(storage.getSchedule()).toBeNull();
+	expect(storage.getMode()).toBe("slideshow");
 	expect(() => {
 		storage.setToken("t");
 		storage.setSchedule("x");
+		storage.setMode("demo");
 		storage.clearToken();
 		storage.clearSchedule();
 	}).not.toThrow();
