@@ -1,108 +1,10 @@
-import { For } from "solid-js";
-
-import { type HouseEvent, metrics, photoSlots } from "./content.ts";
-import { CountUp } from "./CountUp.tsx";
+import type { HouseEvent } from "./content.ts";
 import { Events } from "./Events.tsx";
 import { Intro } from "./Intro.tsx";
+import { Mission } from "./Mission.tsx";
 import { Partners } from "./Partners.tsx";
 import { site } from "./site.ts";
 import styles from "./Website.module.scss";
-function Photo(props: { index: number }) {
-	function photo() {
-		return photoSlots[props.index];
-	}
-	return (
-		<figure
-			class={styles.photo}
-			data-kind={photo().ratio}
-			data-entrance="image"
-		>
-			<div class={styles.photoField}>
-				<img
-					src={photo().src}
-					alt={photo().alt}
-					width={photo().width}
-					height={photo().height}
-					loading="lazy"
-					decoding="async"
-					style={{ "--photo-position": photo().position }}
-				/>
-			</div>
-			<figcaption>{photo().title}</figcaption>
-		</figure>
-	);
-}
-function Community() {
-	return (
-		<section
-			id="community"
-			class={styles.section}
-			aria-labelledby="community-title"
-		>
-			<div class={styles.editorial}>
-				<div data-entrance="heading">
-					<h2 id="community-title">
-						Build, ship, grow.
-						<br />
-						In the heart of Zurich.
-					</h2>
-				</div>
-				<div class={styles.prose}>
-					<p class={styles.intro}>
-						J floor is a community of founders, anchored around a
-						space.
-						<br />
-						In the heart of Zurich.
-					</p>
-					<p>
-						For solo founders and small teams at the earliest
-						stages. Students, recent grads, big-tech dropouts, and
-						anyone wired to build.
-					</p>
-					<p>
-						Show up. Share what you know. Build alongside people who
-						do the same. No batches or fixed programs. A community
-						that grows with its members.
-					</p>
-				</div>
-			</div>
-			<div class={styles.communitySequence}>
-				<Momentum />
-				<div class={styles.photoGallery}>
-					<Photo index={0} />
-					<div class={styles.photoPair}>
-						<Photo index={1} />
-						<Photo index={2} />
-					</div>
-				</div>
-			</div>
-		</section>
-	);
-}
-function Momentum() {
-	return (
-		<section class={styles.momentum} aria-labelledby="momentum-title">
-			<div class={styles.momentumIntro}>
-				<p class={styles.label}>Momentum</p>
-				<h3 id="momentum-title">
-					Individual ambition. Shared momentum.
-				</h3>
-			</div>
-			<dl class={styles.metrics}>
-				<For each={metrics}>
-					{(metric) => (
-						<div>
-							<dt>{metric.label}</dt>
-							<dd>
-								<CountUp {...metric} />
-							</dd>
-						</div>
-					)}
-				</For>
-			</dl>
-		</section>
-	);
-}
 function Vision() {
 	return (
 		<section class={styles.section} aria-labelledby="zurich-title">
@@ -119,10 +21,10 @@ function Vision() {
 					<p class={styles.label}>
 						<time dateTime="2026-04">April 2026</time>
 					</p>
-					<h3>A shared beginning.</h3>
+					<h3>J floor opens.</h3>
 					<p>
-						Rooted in a community of builders at ETH, J floor
-						officially opened its doors in Zurich.
+						Started from a small community of builders from ETH
+						Zurich, J floor officially launches in Zurich.
 					</p>
 				</li>
 				<li>
@@ -177,7 +79,7 @@ export function Home(props: { now: number; events: HouseEvent[] }) {
 					</div>
 				</section>
 			</Intro>
-			<Community />
+			<Mission />
 			<Events now={props.now} events={props.events} />
 			<Vision />
 			<section

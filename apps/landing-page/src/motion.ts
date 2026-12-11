@@ -2,15 +2,18 @@ import { ignore } from "@j-os/result";
 import { Result } from "neverthrow";
 
 const presets = {
+	reveal: { distance: 24, opacity: 0, duration: 900 },
 	heading: { distance: 8, opacity: 0.9, duration: 520 },
 	image: { distance: 12, opacity: 0.92, duration: 640 },
 	row: { distance: 6, opacity: 0.9, duration: 380 },
 };
 const ROW_DELAY_STEP = 40;
 const ROW_DELAY_MAX = 80;
+const REVEAL_DELAY_STEP = 180;
 
-/** Rows enter in a short stagger by their `data-order`; other kinds start at once. */
+/** Rows and reveals enter in a stagger by their `data-order`; other kinds start at once. */
 export function entranceDelay(kind: string, order: string | undefined) {
+	if (kind === "reveal") return Number(order ?? 0) * REVEAL_DELAY_STEP;
 	return kind === "row"
 		? Math.min(Number(order ?? 0) * ROW_DELAY_STEP, ROW_DELAY_MAX)
 		: 0;
@@ -49,9 +52,51 @@ function enter(target: HTMLElement) {
 		{
 			duration: preset.duration,
 			delay: entranceDelay(kind, target.dataset.order),
+			// A reveal stays hidden through its delay.
+			fill: "backwards",
 			easing: "cubic-bezier(0.22, 1, 0.36, 1)",
 		}
 	);
+}
+// On a failure the visible baseline remains available.
+const start = Result.fromThrowable(
+	(running: Map<Element, Animation>, target: HTMLElement) => {
+		const animation = enter(target);
+		running.set(target, animation);
+		void animation.finished
+			.then(() => running.delete(target))
+			.catch(() => {});
+		return animation;
+	}
+);
+function drop(running: Map<Element, Animation>, target: Element) {
+	running.get(target)?.cancel();
+	running.delete(target);
+}
+function watch(onEnter: (entries: IntersectionObserverEntry[]) => void) {
+	const early = new IntersectionObserver(onEnter, {
+		rootMargin: "0px 0px -32px 0px",
+		threshold: 0,
+	});
+	// A reveal waits until its text is a quarter of the way up the screen.
+	const late = new IntersectionObserver(onEnter, {
+		rootMargin: "0px 0px -25% 0px",
+		threshold: 0,
+	});
+	return {
+		observe(target: HTMLElement) {
+			const isReveal = target.dataset.entrance === "reveal";
+			(isReveal ? late : early).observe(target);
+		},
+		unobserve(target: Element) {
+			early.unobserve(target);
+			late.unobserve(target);
+		},
+		disconnect() {
+			early.disconnect();
+			late.disconnect();
+		},
+	};
 }
 export function enhanceEntrances(root: HTMLElement) {
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -72,33 +117,32 @@ export function enhanceEntrances(root: HTMLElement) {
 		});
 		running.clear();
 	}
-	const play = Result.fromThrowable((target: HTMLElement) => {
-		const animation = enter(target);
-		running.set(target, animation);
-		void animation.finished
-			.then(() => running.delete(target))
-			.catch(() => {});
-	});
-	const observer = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				const target = entry.target as HTMLElement;
-				observer.unobserve(target);
-				if (
-					reduced.matches ||
-					target.matches(":focus-within") ||
-					document.hidden
-				)
-					continue;
-				// On a failure the visible baseline remains available.
-				ignore(play(target));
+	function onEnter(entries: IntersectionObserverEntry[]) {
+		for (const entry of entries) {
+			if (!entry.isIntersecting) continue;
+			const target = entry.target as HTMLElement;
+			watcher.unobserve(target);
+			if (
+				reduced.matches ||
+				target.matches(":focus-within") ||
+				document.hidden
+			) {
+				drop(running, target);
+				continue;
 			}
-		},
-		{ rootMargin: "0px 0px -32px 0px", threshold: 0 }
-	);
-	root.querySelectorAll("[data-entrance]").forEach((target) => {
-		observer.observe(target);
+			const held = running.get(target);
+			if (held) held.play();
+			else ignore(start(running, target));
+		}
+	}
+	const watcher = watch(onEnter);
+	root.querySelectorAll<HTMLElement>("[data-entrance]").forEach((target) => {
+		// Held on its first frame, so the text never shows before it reveals.
+		if (target.dataset.entrance === "reveal") {
+			const prepared = start(running, target);
+			if (prepared.isOk()) prepared.value.pause();
+		}
+		watcher.observe(target);
 	});
 	function focus(event: FocusEvent) {
 		const target =
@@ -106,15 +150,14 @@ export function enhanceEntrances(root: HTMLElement) {
 				? event.target.closest("[data-entrance]")
 				: null;
 		if (!target) return;
-		observer.unobserve(target);
-		running.get(target)?.cancel();
-		running.delete(target);
+		watcher.unobserve(target);
+		drop(running, target);
 	}
 	function hide() {
 		if (document.hidden) settle();
 	}
 	function preference() {
-		observer.disconnect();
+		watcher.disconnect();
 		settle();
 	}
 	root.addEventListener("focusin", focus);
@@ -122,7 +165,7 @@ export function enhanceEntrances(root: HTMLElement) {
 	reduced.addEventListener("change", preference);
 	window.addEventListener("beforeprint", preference);
 	return () => {
-		observer.disconnect();
+		watcher.disconnect();
 		settle();
 		root.removeEventListener("focusin", focus);
 		document.removeEventListener("visibilitychange", hide);

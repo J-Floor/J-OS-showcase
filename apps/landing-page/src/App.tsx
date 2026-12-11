@@ -11,7 +11,7 @@ import { enhanceSmoothScroll } from "./smoothScroll.ts";
 import styles from "./Website.module.scss";
 import { redirectHomeAfterLoad } from "./windowRedirect.ts";
 const navLinks = [
-	{ href: "/#community", label: "Community" },
+	{ href: "/#mission", label: "Mission" },
 	{ href: "/#events", label: "Events" },
 	{ href: site.contact, label: "Contact" },
 ] as const satisfies readonly NavLink[];

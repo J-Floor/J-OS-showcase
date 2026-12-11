@@ -2,8 +2,8 @@ import { parseUrl } from "@j-os/result";
 
 export const metrics = [
 	{ value: 150, prefix: "", suffix: "+", label: "founders" },
-	{ value: 60, prefix: "", suffix: "", label: "companies" },
-	{ value: 60, prefix: "$", suffix: "M", label: "raised" },
+	{ value: 60, prefix: "", suffix: "+", label: "companies" },
+	{ value: 80, prefix: "$", suffix: "M+", label: "raised" },
 	{ value: 30, prefix: "", suffix: "+", label: "events" },
 ];
 export const photoSlots = [

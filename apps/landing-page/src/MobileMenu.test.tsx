@@ -5,7 +5,7 @@ import { MobileMenu } from "./MobileMenu.tsx";
 import { stubViewport } from "./stubViewport.ts";
 
 const links = [
-	{ href: "/#community", label: "Community" },
+	{ href: "/#mission", label: "Mission" },
 	{ href: "/#events", label: "Events" },
 	{ href: "/contact", label: "Contact" },
 ];
@@ -40,7 +40,7 @@ it("opens with every destination", () => {
 	expect(
 		screen.getAllByRole("link").map((link) => link.getAttribute("href"))
 	).toEqual([
-		"/#community",
+		"/#mission",
 		"/#events",
 		"/contact",
 		"https://example.com/join",
@@ -77,7 +77,7 @@ it("stays open until the closing animation of the X or Escape ends", async () =>
 });
 it("closes when a destination is chosen", () => {
 	const { dialog } = open();
-	fireEvent.click(screen.getByRole("link", { name: "Community" }));
+	fireEvent.click(screen.getByRole("link", { name: "Mission" }));
 	expect(dialog.hasAttribute("open")).toBe(false);
 });
 it("closes when the viewport grows past phone width or the page is restored", () => {

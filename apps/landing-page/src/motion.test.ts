@@ -110,6 +110,50 @@ describe("enhanceEntrances", () => {
 		expect(animate).toHaveBeenCalledTimes(1);
 		expect(animate.mock.calls[0][1]).toMatchObject({ delay: 80 });
 	});
+	it("holds a reveal hidden until its text is well up the screen", () => {
+		const play = vi.fn();
+		const pause = vi.fn();
+		animate.mockImplementation(() => ({
+			play,
+			pause,
+			cancel,
+			finished: new Promise(() => {}),
+		}));
+		const margins = new Map<Element, string | undefined>();
+		vi.stubGlobal(
+			"IntersectionObserver",
+			class {
+				margin: string | undefined;
+				constructor(
+					callback: ObserverCallback,
+					options?: IntersectionObserverInit
+				) {
+					report = callback;
+					this.margin = options?.rootMargin;
+				}
+				observe = (target: Element) => margins.set(target, this.margin);
+				unobserve = unobserve;
+				disconnect = disconnect;
+			}
+		);
+		root.innerHTML = '<p data-entrance="reveal" data-order="1"></p>';
+		const text = root.querySelector("p")!;
+
+		stopEntrances = enhanceEntrances(root);
+
+		expect(animate.mock.calls[0][1]).toMatchObject({
+			delay: 180,
+			fill: "backwards",
+		});
+		expect(pause).toHaveBeenCalled();
+		expect(play).not.toHaveBeenCalled();
+		expect(margins.get(text)).toBe("0px 0px -25% 0px");
+
+		report!([{ isIntersecting: true, target: text }]);
+
+		expect(play).toHaveBeenCalled();
+		expect(animate).toHaveBeenCalledTimes(1);
+	});
 	it("skips an element that holds focus", () => {
 		stopEntrances = enhanceEntrances(root);
 		const heading = root.querySelector<HTMLElement>("#a")!;
@@ -142,10 +186,10 @@ describe("enhanceEntrances", () => {
 		report!([{ isIntersecting: true, target: root.querySelector("#b")! }]);
 		window.dispatchEvent(new Event("beforeprint"));
 		expect(cancel).toHaveBeenCalledTimes(1);
-		expect(disconnect).toHaveBeenCalledTimes(1);
+		expect(disconnect).toHaveBeenCalledTimes(2);
 		notifyPreference();
 		stopEntrances();
 		stopEntrances = undefined;
-		expect(disconnect).toHaveBeenCalledTimes(3);
+		expect(disconnect).toHaveBeenCalledTimes(6);
 	});
 });
