@@ -6,6 +6,10 @@ import {
 	everyToolbarHoldsAControl,
 	renderAs,
 } from "../../../test-stubs/renderAs.tsx";
+import {
+	OpenLinkContext,
+	type OpenLink,
+} from "../../shared/entity/openLink.tsx";
 import { RULES_SEARCH_LABEL } from "../../shared/rules/rulesContent.ts";
 
 import { SpacePage } from "./SpacePage.tsx";
@@ -66,8 +70,20 @@ afterEach(() => {
 	doorHealthCalls.count = 0;
 });
 
+/** The activity log in the Diagnostics tab opens links through the shell's
+ *  link opener; this page has none mounted, so a no-op stands in for it. */
+const noopLink: OpenLink = { open: () => {}, warm: () => {} };
+
 function renderSpace(role: "member" | "board" | "staff", url = "/") {
-	return renderAs(role, () => <SpacePage />, { at: url });
+	return renderAs(
+		role,
+		() => (
+			<OpenLinkContext.Provider value={noopLink}>
+				<SpacePage />
+			</OpenLinkContext.Provider>
+		),
+		{ at: url }
+	);
 }
 
 // MemoryRouter is required because SpacePage now uses useSearchParams to keep

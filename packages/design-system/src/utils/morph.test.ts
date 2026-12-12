@@ -12,7 +12,6 @@ import {
 
 import {
 	claimHandoff,
-	followLink,
 	hasContainer,
 	joinHandoff,
 	morph,
@@ -40,7 +39,6 @@ import { SHEET_SKELETON } from "./morphPairing.ts";
 import {
 	PART_CLASS,
 	STACKED_CLASS,
-	setPageRegion,
 	stackedName,
 	viewTransition,
 } from "./viewTransition.ts";
@@ -80,126 +78,6 @@ test("the name moves from the source to the target, never on both", async () => 
 	});
 	expect(seen).toEqual([["to"]]);
 	expect(to.style.getPropertyValue("view-transition-name")).toBe("");
-});
-
-/** A followed link that stays on the page (only search params change). */
-const STAYS = { isLeavingPage: false };
-
-test("a followed link that leaves the page names the page region in both snapshots", async () => {
-	const oldNames: string[][] = [];
-	const newNames: string[][] = [];
-	fakeViewTransitions({
-		onStart: () => oldNames.push(namedIds("#page")),
-		onSnapshot: () => newNames.push(namedIds("#page")),
-	});
-	const row = element("row");
-	const page = element("page");
-	setPageRegion({ element: () => page, name: "app-page" });
-	onTestFinished(() => {
-		setPageRegion(undefined);
-	});
-	await followLink(row, () => {}, { isLeavingPage: true });
-	expect(oldNames).toEqual([["page"]]);
-	expect(newNames).toEqual([["page"]]);
-});
-
-test("the page transition joining a followed link names the same page without a duplicate", async () => {
-	const newNames: string[][] = [];
-	fakeViewTransitions({
-		onSnapshot: () => newNames.push(namedIds("#page")),
-	});
-	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-	onTestFinished(() => {
-		warn.mockRestore();
-	});
-	const row = element("row");
-	const page = element("page");
-	setPageRegion({ element: () => page, name: "app-page" });
-	onTestFinished(() => {
-		setPageRegion(undefined);
-	});
-	await followLink(
-		row,
-		() => {
-			// The router's leave, as usePageTransitions runs it: it joins.
-			void viewTransition(() => {}, {
-				kind: "app-page",
-				names: [[page, "app-page"]],
-			});
-		},
-		{ isLeavingPage: true }
-	);
-	expect(newNames).toEqual([["page"]]);
-	expect(warn).not.toHaveBeenCalled();
-});
-
-test("a followed link that stays on the page leaves the page region alone", async () => {
-	const seen = fakeTransitions();
-	const row = element("row");
-	const page = element("page");
-	setPageRegion({ element: () => page, name: "app-page" });
-	onTestFinished(() => {
-		setPageRegion(undefined);
-	});
-	await followLink(row, () => {}, STAYS);
-	expect(seen).toEqual([[]]);
-});
-
-test("a followed link grows into the overlay the new page opens", async () => {
-	const seen = fakeTransitions();
-	const row = element("row");
-	const sheet = element("sheet");
-	let wasClaimed = false;
-	await followLink(
-		row,
-		() => {
-			// The new page's sheet opens inside the navigation.
-			row.remove();
-			wasClaimed = claimHandoff(() => sheet) !== null;
-			void joinHandoff(() => {});
-		},
-		STAYS
-	);
-	expect(wasClaimed).toBe(true);
-	expect(seen).toEqual([["sheet"]]);
-});
-
-test("an overlay that opens a microtask into the navigation still claims it", async () => {
-	const seen = fakeTransitions();
-	const row = element("row");
-	const sheet = element("sheet");
-	let wasClaimed = false;
-	await followLink(
-		row,
-		() => {
-			row.remove();
-			queueMicrotask(() => {
-				wasClaimed = claimHandoff(() => sheet) !== null;
-				void joinHandoff(() => {});
-			});
-		},
-		STAYS
-	);
-	expect(wasClaimed).toBe(true);
-	expect(seen).toEqual([["sheet"]]);
-});
-
-test("a followed link that no overlay claims names nothing in the new page", async () => {
-	const seen = fakeTransitions();
-	const row = element("row");
-	const navigated = vi.fn(() => {
-		row.remove();
-	});
-	await followLink(row, navigated, STAYS);
-	expect(navigated).toHaveBeenCalledOnce();
-	expect(seen).toEqual([[]]);
-});
-
-test("without the API a followed link just navigates", async () => {
-	const row = element("row");
-	const navigated = vi.fn();
-	await followLink(row, navigated, STAYS);
-	expect(navigated).toHaveBeenCalledOnce();
 });
 
 test("an overlay opening inside a closing one takes over its name", async () => {

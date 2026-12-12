@@ -21,11 +21,9 @@ import {
 } from "./morphNames.ts";
 import { ENTITY_SURFACE, keyedValues, titleIn } from "./morphPairing.ts";
 import {
-	type AppTransitionName,
 	PART_CLASS,
 	type TransitionScope,
 	canAnimate,
-	currentPageRegion,
 	isTransitionRunning,
 	moveName,
 	type PartName,
@@ -459,27 +457,6 @@ export function joinHandoff(update: () => unknown): Promise<void> {
 	);
 }
 
-/**
- * Follows a link out of `from` (a row): `go` (the app's navigation) runs as
- * a morph's update, and an overlay that the new page opens in time claims
- * it, so it grows out of `from` as a palette pick grows into its sheet.
- */
-export function followLink(
-	from: HTMLElement,
-	go: () => void,
-	options: { isLeavingPage: boolean }
-): Promise<void> {
-	const region = options.isLeavingPage ? currentPageRegion() : undefined;
-	const element = region?.element();
-	return morph({
-		from,
-		to: () => null,
-		update: go,
-		leadsAway: true,
-		page: region && element ? { element, name: region.name } : undefined,
-	}).then(() => {});
-}
-
 type MorphOptions = {
 	from: HTMLElement | null;
 	to: () => HTMLElement | null;
@@ -490,17 +467,6 @@ type MorphOptions = {
 	/** A close's source and opener, handed to the overlay that claims its
 	 *  handoff. */
 	handsOn?: HandedOn | undefined;
-	/**
-	 * An open whose update leads to another page (a followed link): it has
-	 * no target of its own. Like a close it offers its handoff, and it grows
-	 * into the overlay that claims it there; `to` is not read. An overlay
-	 * that opens after the session's update has ended claims nothing: the
-	 * ghost paints nothing, so the page just changes.
-	 */
-	leadsAway?: boolean | undefined;
-	/** A followed link that leaves the page: the page region, named in both
-	 *  snapshots under the page change's own name and kind. */
-	page?: { element: HTMLElement; name: AppTransitionName } | undefined;
 };
 
 /** Animating, and not joining a running transition: its old snapshot is
@@ -591,9 +557,7 @@ class MorphEnds {
 				? this.handOff(scope, claimant)
 				: this.resolveClose(scope, this.target);
 		}
-		this.target = this.options.leadsAway
-			? (handoffOf(scope).claimedTarget?.() ?? null)
-			: this.options.to();
+		this.target = this.options.to();
 		return this.target && this.isSurface
 			? this.grow(scope, this.target)
 			: this.target;
@@ -929,15 +893,6 @@ export function morph(options: MorphOptions): Promise<{ handedOff: boolean }> {
 				to: () => layer,
 				name: stackedName(index),
 			})),
-			...(options.page
-				? [
-						{
-							from: options.page.element,
-							to: () => options.page?.element ?? null,
-							name: options.page.name,
-						},
-					]
-				: []),
 		],
 		kind: "morph",
 		update: (scope) => {
@@ -947,8 +902,7 @@ export function morph(options: MorphOptions): Promise<{ handedOff: boolean }> {
 				ends.flyBoxes(flights);
 			});
 			captured = handoffOf(scope);
-			if (ends.isClosing || options.leadsAway) offer(captured, options);
-			if (options.page) scope.kind(options.page.name);
+			if (ends.isClosing) offer(captured, options);
 			// A close's look waits for its target (resolve).
 			if (!ends.isClosing) scope.kind(lookKind(ends.openLook));
 			return options.update();

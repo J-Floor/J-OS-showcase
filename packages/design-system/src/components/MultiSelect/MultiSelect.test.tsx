@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { err } from "neverthrow";
-import { createSignal } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 
 import { Select } from "../Select/Select.tsx";
@@ -276,6 +276,30 @@ describe("MultiSelect", () => {
 				screen.getByRole("button", { name: "second" })
 			).toHaveFocus();
 			expect(onCommit.mock.calls).toEqual([[["a", "b"], undefined]]);
+		});
+	});
+
+	test("a value set before its options exist shows its label once they arrive", async () => {
+		const [rows, setRows] = createSignal<
+			{ value: string; label: string }[]
+		>([]);
+		render(() => (
+			<MultiSelect label="Letters" value={["b"]} values={VALUES}>
+				<For each={rows()}>
+					{(row) => (
+						<Select.Option value={row.value}>
+							{row.label}
+						</Select.Option>
+					)}
+				</For>
+			</MultiSelect>
+		));
+		setRows([
+			{ value: "a", label: "A" },
+			{ value: "b", label: "B" },
+		]);
+		await waitFor(() => {
+			expect(screen.queryAllByText("B")).not.toHaveLength(0);
 		});
 	});
 });

@@ -5,7 +5,6 @@ import {
 	Timeline,
 	type TimelineEntry,
 } from "@j-os/design-system";
-import { useNavigate } from "@solidjs/router";
 import {
 	createMemo,
 	createSignal,
@@ -20,6 +19,7 @@ import type { LogEntry, LogFilter } from "../../../convex/lib/activity/read.ts";
 import { LOG_HEAD_MAX, LOG_PAGE_SIZE } from "../../../convex/lib/constants.ts";
 import { useFlooredLog } from "../data/useFlooredLog.ts";
 import { useQuery } from "../data/useQuery.ts";
+import { useOpenLink, useWarmLinks } from "../entity/openLink.tsx";
 
 import { type EntryView, entryBody } from "./entryBody.ts";
 import styles from "./LogView.module.scss";
@@ -148,12 +148,17 @@ function sameSubject(
 	return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** The hrefs of the linked rows, for `useWarmLinks`. */
+function hrefsOf(entries: TimelineEntry[]): string[] {
+	return entries.flatMap((entry) => (entry.href ? [entry.href] : []));
+}
+
 function SubjectLog(props: {
 	subject: LogSubject;
 	emptyTitle?: string | undefined;
 	selectedId?: string | undefined;
 }): JSX.Element {
-	const navigate = useNavigate();
+	const links = useOpenLink();
 	const rows = useQuery(
 		api.log.forSubject,
 		() => ({ subject: props.subject }),
@@ -164,24 +169,32 @@ function SubjectLog(props: {
 	return (
 		<Query.Root data={rows.data()}>
 			<Query.Content of={rows.data()}>
-				{(list) => (
-					<Timeline
-						navigate={navigate}
-						entries={toEntries(
+				{(list) => {
+					const entries = createMemo(() =>
+						toEntries(
 							list(),
 							props.selectedId,
 							(row) => viewOfRow(props.subject, row),
 							props.subject
-						)}
-						groupByDay
-					>
-						<Timeline.Empty>
-							<EmptyState
-								title={props.emptyTitle ?? DEFAULT_EMPTY}
-							/>
-						</Timeline.Empty>
-					</Timeline>
-				)}
+						)
+					);
+					useWarmLinks(() => hrefsOf(entries()));
+					return (
+						<Timeline
+							onOpen={(href) => {
+								links.open(href);
+							}}
+							entries={entries()}
+							groupByDay
+						>
+							<Timeline.Empty>
+								<EmptyState
+									title={props.emptyTitle ?? DEFAULT_EMPTY}
+								/>
+							</Timeline.Empty>
+						</Timeline>
+					);
+				}}
 			</Query.Content>
 		</Query.Root>
 	);
@@ -219,33 +232,37 @@ function PagedTimeline(props: {
 	/** Search keeps the server's relevance order; the floor log groups by day. */
 	ranked?: boolean;
 }): JSX.Element {
-	const navigate = useNavigate();
+	const links = useOpenLink();
 	return (
 		<Query.Root data={props.rows()}>
 			<Query.Content of={props.rows()}>
-				{(rows) => (
-					<Timeline
-						navigate={navigate}
-						entries={toEntries(
-							rows(),
-							props.selectedId,
-							() => "other"
-						)}
-						filters="none"
-						virtualize
-						{...(props.ranked
-							? { order: "given" as const }
-							: { groupByDay: true })}
-						onEndReached={() => {
-							if (!props.loadMoreFailed()) props.loadMore();
-						}}
-						loadingMore={props.loadingMore()}
-					>
-						<Timeline.Empty>
-							<EmptyState title={props.emptyTitle} />
-						</Timeline.Empty>
-					</Timeline>
-				)}
+				{(rows) => {
+					const entries = createMemo(() =>
+						toEntries(rows(), props.selectedId, () => "other")
+					);
+					useWarmLinks(() => hrefsOf(entries()));
+					return (
+						<Timeline
+							onOpen={(href) => {
+								links.open(href);
+							}}
+							entries={entries()}
+							filters="none"
+							virtualize
+							{...(props.ranked
+								? { order: "given" as const }
+								: { groupByDay: true })}
+							onEndReached={() => {
+								if (!props.loadMoreFailed()) props.loadMore();
+							}}
+							loadingMore={props.loadingMore()}
+						>
+							<Timeline.Empty>
+								<EmptyState title={props.emptyTitle} />
+							</Timeline.Empty>
+						</Timeline>
+					);
+				}}
 			</Query.Content>
 		</Query.Root>
 	);

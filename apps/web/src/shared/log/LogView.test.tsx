@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useFlooredLog } from "../data/useFlooredLog.ts";
 import { useQuery } from "../data/useQuery.ts";
+import { OpenLinkContext, type OpenLink } from "../entity/openLink.tsx";
 
 import { LogView, type LogSource } from "./LogView.tsx";
 import { useLogSearch } from "./useLogSearch.ts";
@@ -14,6 +15,20 @@ const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
 vi.mock("../data/useQuery.ts", () => ({ useQuery: vi.fn() }));
 vi.mock("./useLogSearch.ts", () => ({ useLogSearch: vi.fn() }));
+
+/** Renders under a link opener that navigates, as the app does for a link
+ *  with no peek; the shell's provider is not mounted in these tests. */
+function renderLog(ui: () => JSX.Element) {
+	const link: OpenLink = {
+		open: (href) => {
+			navigate(href);
+		},
+		warm: () => {},
+	};
+	return render(() => (
+		<OpenLinkContext.Provider value={link}>{ui()}</OpenLinkContext.Provider>
+	));
+}
 
 function perkRow(id: string, title: string, at = 1_800_000_000_000) {
 	return {
@@ -111,7 +126,7 @@ afterEach(() => {
 
 describe("LogView sources", () => {
 	it("pages the whole log when given a filter", () => {
-		render(() => <LogView source={{ filter: { module: "perks" } }} />);
+		renderLog(() => <LogView source={{ filter: { module: "perks" } }} />);
 		expect(useFlooredLog).toHaveBeenCalled();
 		expect(useQuery).not.toHaveBeenCalled();
 		expect(useLogSearch).not.toHaveBeenCalled();
@@ -119,7 +134,9 @@ describe("LogView sources", () => {
 	});
 
 	it("reads one bounded history when given a subject, without keeping the last one's rows", () => {
-		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		renderLog(() => (
+			<LogView source={{ subject: { entity: "perks:a" } }} />
+		));
 		expect(useQuery).toHaveBeenCalled();
 		expect(useFlooredLog).not.toHaveBeenCalled();
 		expect(useLogSearch).not.toHaveBeenCalled();
@@ -129,7 +146,7 @@ describe("LogView sources", () => {
 	});
 
 	it("searches, under a Best matches header, when given a q", () => {
-		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
 		expect(useLogSearch).toHaveBeenCalled();
 		expect(useFlooredLog).not.toHaveBeenCalled();
 		expect(screen.getByText("Best matches")).toBeInTheDocument();
@@ -137,7 +154,7 @@ describe("LogView sources", () => {
 
 	it("shows the empty title once a filtered log has loaded with no rows", () => {
 		vi.mocked(useFlooredLog).mockReturnValue(floored([]) as never);
-		render(() => (
+		renderLog(() => (
 			<LogView source={{ filter: {} }} emptyTitle="Nothing here" />
 		));
 		expect(screen.getByText("Nothing here")).toBeInTheDocument();
@@ -145,7 +162,7 @@ describe("LogView sources", () => {
 
 	it("does not show the empty title while the log is still loading", () => {
 		vi.mocked(useFlooredLog).mockReturnValue(floored(undefined) as never);
-		render(() => (
+		renderLog(() => (
 			<LogView source={{ filter: {} }} emptyTitle="Nothing here" />
 		));
 		expect(screen.queryByText("Nothing here")).toBeNull();
@@ -157,7 +174,7 @@ describe("LogView switching on one mounted view", () => {
 		const [source, setSource] = createSignal<LogSource>({
 			subject: { entity: "perks:a" },
 		});
-		render(() => <LogView source={source()} />);
+		renderLog(() => <LogView source={source()} />);
 		expect(screen.getByText("Row for subject A")).toBeInTheDocument();
 
 		setSource({ subject: { entity: "perks:b" } });
@@ -166,7 +183,9 @@ describe("LogView switching on one mounted view", () => {
 	});
 
 	it("asks convex for each subject with keepPreviousData off", () => {
-		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		renderLog(() => (
+			<LogView source={{ subject: { entity: "perks:a" } }} />
+		));
 		for (const call of vi.mocked(useQuery).mock.calls) {
 			expect(call[2]).toEqual({ keepPreviousData: false });
 		}
@@ -176,7 +195,7 @@ describe("LogView switching on one mounted view", () => {
 		const [source, setSource] = createSignal<LogSource>({
 			subject: { entity: "perks:a" },
 		});
-		render(() => <LogView source={source()} />);
+		renderLog(() => <LogView source={source()} />);
 		setSource({ subject: { entity: "perks:b" } });
 		setSource({ subject: { entity: "perks:a" } });
 		expect(screen.getByText("Row for subject A")).toBeInTheDocument();
@@ -185,7 +204,7 @@ describe("LogView switching on one mounted view", () => {
 
 	it("filter to q shows the matches only, and the floored rows go", () => {
 		const [source, setSource] = createSignal<LogSource>({ filter: {} });
-		render(() => <LogView source={source()} />);
+		renderLog(() => <LogView source={source()} />);
 		expect(screen.getByText("Free coffee")).toBeInTheDocument();
 		expect(screen.queryByText("Best matches")).toBeNull();
 
@@ -199,7 +218,7 @@ describe("LogView switching on one mounted view", () => {
 			filter: {},
 			q: "coffee",
 		});
-		render(() => <LogView source={source()} />);
+		renderLog(() => <LogView source={source()} />);
 		expect(screen.getByText("Best matches")).toBeInTheDocument();
 
 		setSource({ subject: { entity: "perks:b" } });
@@ -212,7 +231,7 @@ describe("LogView failures", () => {
 	it("keeps the loaded rows and offers Try again when an older page fails", () => {
 		const log = floored([perkRow("row1", "Free coffee")], true);
 		vi.mocked(useFlooredLog).mockReturnValue(log as never);
-		render(() => <LogView source={{ filter: {} }} />);
+		renderLog(() => <LogView source={{ filter: {} }} />);
 		expect(screen.getByText("Free coffee")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(log.loadMore).toHaveBeenCalledTimes(1);
@@ -222,7 +241,7 @@ describe("LogView failures", () => {
 		vi.mocked(useFlooredLog).mockReturnValue(
 			floored(undefined, false, true) as never
 		);
-		render(() => <LogView source={{ filter: {} }} />);
+		renderLog(() => <LogView source={{ filter: {} }} />);
 		expect(screen.getByText("Couldn't load the log")).toBeInTheDocument();
 		const before = vi.mocked(useFlooredLog).mock.calls.length;
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -234,7 +253,7 @@ describe("LogView failures", () => {
 	it("keeps the matches and offers Try again when a later search page fails", () => {
 		const matches = search([perkRow("match1", "Free coffee")], true);
 		vi.mocked(useLogSearch).mockReturnValue(matches as never);
-		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
 		expect(screen.getByText("Free coffee")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(matches.retry).toHaveBeenCalledTimes(1);
@@ -243,14 +262,14 @@ describe("LogView failures", () => {
 	it("offers Try again for a failed first search page", () => {
 		const matches = search(undefined, false, true);
 		vi.mocked(useLogSearch).mockReturnValue(matches as never);
-		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
 		expect(screen.getByText("Couldn't search the log")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(matches.retry).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows no Try again while nothing has failed", () => {
-		render(() => <LogView source={{ filter: {} }} />);
+		renderLog(() => <LogView source={{ filter: {} }} />);
 		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 	});
 });
@@ -263,7 +282,7 @@ describe("LogView search order", () => {
 				perkRow("newer", "Newer match", 1_800_000_000_000),
 			]) as never
 		);
-		render(() => <LogView source={{ filter: {}, q: "match" }} />);
+		renderLog(() => <LogView source={{ filter: {}, q: "match" }} />);
 		const items = screen
 			.getAllByRole("listitem")
 			.map((li) => li.textContent);
@@ -284,7 +303,7 @@ describe("LogView names the person a row is about", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({
 			data: () => [personRow],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: "p1" as never, side: "by" } }}
 			/>
@@ -298,7 +317,7 @@ describe("LogView names the person a row is about", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({
 			data: () => [personRow],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: "p1" as never, side: "about" } }}
 			/>
@@ -327,7 +346,7 @@ describe("LogView never links a row to the subject on screen", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({
 			data: () => [aboutAda, aboutGrace],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: "p1" as never, side: "by" } }}
 			/>
@@ -347,7 +366,9 @@ describe("LogView never links a row to the subject on screen", () => {
 				},
 			],
 		} as never);
-		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		renderLog(() => (
+			<LogView source={{ subject: { entity: "perks:a" } }} />
+		));
 		expect(screen.queryByRole("link")).toBeNull();
 	});
 });
@@ -365,13 +386,40 @@ describe("LogView opens a linked row through the router", () => {
 				},
 			],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: "p1" as never, side: "by" } }}
 			/>
 		));
 		fireEvent.click(screen.getByRole("link", { name: /Grace Hopper/ }));
 		expect(navigate).toHaveBeenCalledWith("/community?person=p2");
+	});
+});
+
+describe("LogView hands a linked row to the app's link opener", () => {
+	it("a click on a row about someone else calls the provider's open, not the router", () => {
+		const link = { open: vi.fn(), warm: vi.fn() } satisfies OpenLink;
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [
+				{
+					...perkRow("rowP", "Dinner"),
+					kind: "person.note_added",
+					personId: "p2",
+					personName: "Grace Hopper",
+					label: undefined,
+				},
+			],
+		} as never);
+		renderLog(() => (
+			<OpenLinkContext.Provider value={link}>
+				<LogView
+					source={{ subject: { person: "p1" as never, side: "by" } }}
+				/>
+			</OpenLinkContext.Provider>
+		));
+		fireEvent.click(screen.getByRole("link", { name: /Grace Hopper/ }));
+		expect(link.open).toHaveBeenCalledWith("/community?person=p2");
+		expect(navigate).not.toHaveBeenCalled();
 	});
 });
 
@@ -401,7 +449,7 @@ describe("LogView shows both sides of a person", () => {
 
 	it("asks convex for the person's rows on both sides", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({ data: () => [] } as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: ADA as never, side: "both" } }}
 			/>
@@ -414,7 +462,7 @@ describe("LogView shows both sides of a person", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({
 			data: () => [byAdaAboutGrace, aboutAda],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: ADA as never, side: "both" } }}
 			/>
@@ -438,7 +486,7 @@ describe("LogView shows both sides of a person", () => {
 		vi.mocked(useQuery).mockReturnValueOnce({
 			data: () => [migrated],
 		} as never);
-		render(() => (
+		renderLog(() => (
 			<LogView
 				source={{ subject: { person: ADA as never, side: "both" } }}
 			/>

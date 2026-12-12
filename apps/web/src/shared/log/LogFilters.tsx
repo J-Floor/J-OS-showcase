@@ -1,8 +1,8 @@
 import {
-	Button,
 	Chip,
 	Combobox,
 	DatePicker,
+	IconButton,
 	SearchInput,
 	Segment,
 } from "@j-os/design-system";
@@ -161,11 +161,11 @@ function ClearChip(props: {
 	onClear: () => void;
 }): JSX.Element {
 	return (
-		<Chip>
+		<Chip class={styles.clearChip}>
 			<span>{props.label()}</span>
-			<Button variant="tertiary" onClick={props.onClear}>
-				Clear
-			</Button>
+			<IconButton tooltipLabel="Clear filter" onClick={props.onClear}>
+				close
+			</IconButton>
 		</Chip>
 	);
 }
@@ -183,8 +183,11 @@ function ActorPicker(props: {
 	people: Accessor<LogPerson[] | undefined>;
 	onChange: (patch: LogPatch, options?: LogChangeOptions) => void;
 }): JSX.Element {
+	// Someone is "unlisted" only once the roster has loaded without them:
+	// while it loads, every actor would look unlisted.
 	function options(): LogPerson[] {
-		const roster = props.people() ?? [];
+		const roster = props.people();
+		if (roster === undefined) return [];
 		const actor = props.url().actor;
 		if (actor === undefined || roster.some((row) => row._id === actor))
 			return roster;
@@ -217,7 +220,11 @@ function ActorPicker(props: {
 						</Combobox.Option>
 					)}
 				</For>
-				<Combobox.Empty>No one matches</Combobox.Empty>
+				<Combobox.Empty>
+					{props.people() === undefined
+						? "Loading people…"
+						: "No one matches"}
+				</Combobox.Empty>
 			</Combobox.Root>
 		</div>
 	);

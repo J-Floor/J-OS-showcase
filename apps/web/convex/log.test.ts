@@ -7,6 +7,7 @@ import type { ActivityDetails } from "./lib/activity/details.ts";
 import { entityKey } from "./lib/activity/entry.ts";
 import type { ActivityKind, ActivityModule } from "./lib/activity/kinds.ts";
 import { SUBJECT_LIMIT } from "./lib/activity/read.ts";
+import { searchTextFor } from "./lib/activity/searchText.ts";
 import { LOG_HEAD_MAX, LOG_PAGE_SIZE } from "./lib/constants.ts";
 import schema from "./schema.ts";
 
@@ -36,7 +37,8 @@ async function seedPerson(
 	);
 }
 
-/** Inserts one activity row directly, with a fixed `at`. */
+/** Inserts one activity row directly, with a fixed `at`, and its search text
+ *  as the writer stores it. */
 async function seedRow(
 	backend: Backend,
 	row: {
@@ -52,11 +54,12 @@ async function seedRow(
 	}
 ): Promise<Id<"activityLog">> {
 	const { actorId, ...rest } = row;
-	return backend.run((context) =>
+	return backend.run(async (context) =>
 		context.db.insert("activityLog", {
 			...rest,
 			actor: actorId === undefined ? "system" : "person",
 			...(actorId !== undefined && { actorId }),
+			searchText: await searchTextFor(context, row),
 		})
 	);
 }
@@ -345,6 +348,28 @@ describe("log.forSubject", () => {
 });
 
 describe("log.search", () => {
+	it("finds a row by the words it shows, not only its label", async () => {
+		const { backend, rows } = await setup();
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const found = await asBoard.query(api.log.search, {
+			text: "created",
+			paginationOpts: PAGE,
+		});
+		const ids = found.page.map((row) => row._id);
+		expect(ids).toContain(rows.perkCreated);
+		expect(ids).toContain(rows.eventCreated);
+	});
+
+	it("finds a row by the name of the person who acted", async () => {
+		const { backend, rows } = await setup();
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const found = await asBoard.query(api.log.search, {
+			text: "bo",
+			paginationOpts: PAGE,
+		});
+		expect(found.page.map((row) => row._id)).toContain(rows.perkCreated);
+	});
+
 	it("finds a label word and never a row outside the module filter", async () => {
 		const { backend, rows } = await setup();
 		const asBoard = backend.withIdentity({ email: BOARD });

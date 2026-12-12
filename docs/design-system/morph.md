@@ -62,20 +62,6 @@ Consumers write almost nothing:
 <span {...morphPart(fields.dueDate)}>…</span>    // the same, outside a PropertyRow
 ```
 
-**A link to another page.** `followLink(row, go)` runs `go` (the app's
-navigation) as the update of a morph from `row` (`leadsAway`). It has no
-target of its own: like a closing overlay it offers its handoff, and the
-overlay the new page opens inside the update claims it and grows out of the
-row. `go` returns nothing, so the session waits for what joins it: a change
-of path (the app's page transition joins and holds it until the path commits,
-up to `SETTLE_CAP_MS`), or a change of search params alone, which commits
-within a task. An overlay that opens later claims nothing, the row's ghost
-paints nothing, and the page just changes. A link that leaves the page
-(another pathname) also names the app's page region (`setPageRegion`,
-registered by the app's page-transition hook) in both snapshots under its own
-name and kind: the page transition only joins a transition already running,
-too late to name the old page, which would otherwise vanish at once. `Timeline` calls it for a linked row when given `navigate`.
-
 Table rows need nothing. `TableRow` marks each row with its id and each
 cell's content with its column id. The row's id is the table's row id (what
 the table's `getRowId` returns), so it must be the same id the sheet is given
@@ -639,8 +625,8 @@ entity opens that entity's sheet over the current page (`PeekHost` in
 `apps/web/src/shell/entity/`). A palette pick is the same handoff: the
 palette closes, and the peek's sheet claims it. A notification click is not:
 the notifications sheet stays open, and the peek (or the page's own sheet,
-when the entity's page is on screen) opens from the clicked row and stacks
-on it (see _Stacked overlays_). Closing it comes back to the notifications
+when the entity's page is on screen) opens from the clicked row's title link
+and stacks on it (see _Stacked overlays_). Closing it comes back to the notifications
 sheet. Only a row that leads to another page closes that sheet. To open
 inside the cap, a peek's code is loaded ahead, on the palette row's highlight
 and the notification row's hover or focus; a peek whose code is not loaded

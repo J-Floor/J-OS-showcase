@@ -132,6 +132,7 @@ function listBeforeCalls(): number {
 
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { pushedOpenState } from "../../shared/entity/pushedOpen.ts";
+import { OpenLinkProvider } from "../entity/OpenLinkProvider.tsx";
 
 import styles from "./NotificationList.module.scss";
 import { NotificationList } from "./NotificationList.tsx";
@@ -180,10 +181,12 @@ function renderList(
 		const inbox = useInbox(options.open ?? (() => true));
 		if (options.exposed) options.exposed.inbox = inbox;
 		return (
-			<NotificationList
-				inbox={inbox}
-				onClose={options.onClose ?? (() => {})}
-			/>
+			<OpenLinkProvider>
+				<NotificationList
+					inbox={inbox}
+					onClose={options.onClose ?? (() => {})}
+				/>
+			</OpenLinkProvider>
 		);
 	}
 	return render(() => (
@@ -430,7 +433,9 @@ test("a history that has not loaded yet shows a loading skeleton, not the empty 
 	} as unknown as Inbox;
 	render(() => (
 		<AbilityProvider role="board">
-			<NotificationList inbox={inbox} onClose={() => {}} />
+			<OpenLinkProvider>
+				<NotificationList inbox={inbox} onClose={() => {}} />
+			</OpenLinkProvider>
 		</AbilityProvider>
 	));
 	expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
@@ -547,7 +552,9 @@ test("a refetch with a new row on top keeps the existing rows' DOM", () => {
 	} as unknown as Inbox;
 	render(() => (
 		<AbilityProvider role="board">
-			<NotificationList inbox={inbox} onClose={() => {}} />
+			<OpenLinkProvider>
+				<NotificationList inbox={inbox} onClose={() => {}} />
+			</OpenLinkProvider>
 		</AbilityProvider>
 	));
 	const task = rowOf("New task assigned");
@@ -616,12 +623,14 @@ function renderDrawerWithEntity(options: { ownPage?: boolean } = {}) {
 					<Sheet.Title>Notifications</Sheet.Title>
 				</Sheet.Header>
 				<Sheet.Body>
-					<NotificationList
-						inbox={inbox}
-						onClose={() => {
-							setDrawerOpen(false);
-						}}
-					/>
+					<OpenLinkProvider>
+						<NotificationList
+							inbox={inbox}
+							onClose={() => {
+								setDrawerOpen(false);
+							}}
+						/>
+					</OpenLinkProvider>
 				</Sheet.Body>
 			</Sheet.Root>
 		);
@@ -753,14 +762,15 @@ test("a row naming a page without a single entity navigates there", async () => 
 	expect(setParams).not.toHaveBeenCalled();
 });
 
-test("hovering a row preloads its entity's peek", async () => {
+test("hovering a row does not preload its entity's peek again once the list has", async () => {
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
 	renderList();
 	await screen.findByText("New task assigned");
+	expect(preloadPeek).toHaveBeenCalledTimes(1);
 	preloadPeek.mockClear();
 	fireEvent.pointerEnter(rowOf("New task assigned"));
-	expect(preloadPeek).toHaveBeenCalledTimes(1);
+	expect(preloadPeek).not.toHaveBeenCalled();
 });
 
 test("rendering the list warms the peek of each kind its rows link to, once", async () => {

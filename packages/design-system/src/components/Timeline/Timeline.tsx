@@ -9,7 +9,6 @@ import {
 } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
-import { followLink } from "../../utils/morph.ts";
 import { createSlotPart } from "../../utils/presence.tsx";
 import { Button } from "../Button/Button.tsx";
 import { EmptyState } from "../EmptyState/EmptyState.tsx";
@@ -83,10 +82,10 @@ type TimelineBaseProps = {
 	/** Render only the rows in view (@tanstack/solid-virtual, as Table does).
 	 *  Fixed at mount. */
 	virtualize?: boolean | undefined;
-	/** The app's router. A linked row then opens through it, and an overlay
-	 *  the new page opens grows out of the row. Without it, or on a click
-	 *  with a modifier key, the link is the browser's. */
-	navigate?: ((href: string) => void) | undefined;
+	/** Opens a linked row the app's way (a record's peek, which grows out of
+	 *  the row's title link). Without it, or on a click with a modifier key or to
+	 *  another origin, the link is the browser's. */
+	onOpen?: ((href: string) => void) | undefined;
 	/** Parts: a `Timeline.Empty` replaces the default empty state. */
 	children?: JSX.Element;
 };
@@ -140,28 +139,17 @@ function EntryRow(props: {
 	index: number;
 	measure: (element: HTMLElement) => void;
 	isUnderDay: boolean;
-	navigate: ((href: string) => void) | undefined;
+	onOpen: ((href: string) => void) | undefined;
 }): JSX.Element {
-	let row: HTMLLIElement | undefined;
 	function follow(event: MouseEvent, href: string): void {
-		const { navigate } = props;
-		if (!navigate || !row || isModifiedClick(event) || !isSameOrigin(href))
-			return;
+		const { onOpen } = props;
+		if (!onOpen || isModifiedClick(event) || !isSameOrigin(href)) return;
 		event.preventDefault();
-		const isLeavingPage =
-			new URL(href, location.href).pathname !== location.pathname;
-		void followLink(
-			row,
-			() => {
-				navigate(href);
-			},
-			{ isLeavingPage }
-		);
+		onOpen(href);
 	}
 	return (
 		<li
 			ref={(element) => {
-				row = element;
 				props.measure(element);
 			}}
 			data-index={props.index}
@@ -258,7 +246,7 @@ function RailLines(props: {
 	lines: Accessor<TimelineItem<TimelineEntry>[]>;
 	windowing: TimelineWindow<TimelineItem<TimelineEntry>> | undefined;
 	isUnderDay: Accessor<boolean>;
-	navigate: ((href: string) => void) | undefined;
+	onOpen: ((href: string) => void) | undefined;
 }): JSX.Element {
 	function measure(element: HTMLElement): void {
 		props.windowing?.measure(element);
@@ -301,7 +289,7 @@ function RailLines(props: {
 									index={row().index}
 									measure={measure}
 									isUnderDay={props.isUnderDay()}
-									navigate={props.navigate}
+									onOpen={props.onOpen}
 								/>
 							)}
 						</Show>
@@ -460,7 +448,7 @@ export function Timeline(props: TimelineProps): JSX.Element {
 						lines={lines}
 						windowing={windowing}
 						isUnderDay={isUnderDay}
-						navigate={props.navigate}
+						onOpen={props.onOpen}
 					/>
 				</Show>
 				<ListEnd

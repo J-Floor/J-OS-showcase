@@ -53,3 +53,8 @@
 	scrollbar-width: none;
 }
 /* stylelint-enable defensive-css/require-scrollbar-gutter */
+
+/* A filter chip hugs its label instead of stretching across the column. */
+.clearChip {
+	align-self: flex-start;
+}

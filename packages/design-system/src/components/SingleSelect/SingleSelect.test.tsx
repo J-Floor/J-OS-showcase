@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { err } from "neverthrow";
-import { createSignal } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 
 import { Select } from "../Select/Select.tsx";
@@ -220,6 +220,30 @@ describe("SingleSelect", () => {
 		await pick("B");
 		await waitFor(() => {
 			expect(onCommit.mock.calls).toEqual([["b", "row-1"]]);
+		});
+	});
+
+	test("a value set before its options exist shows their label once they arrive", async () => {
+		const [rows, setRows] = createSignal<
+			{ value: string; label: string }[]
+		>([]);
+		render(() => (
+			<SingleSelect label="Pick" value="b" values={VALUES}>
+				<For each={rows()}>
+					{(row) => (
+						<Select.Option value={row.value}>
+							{row.label}
+						</Select.Option>
+					)}
+				</For>
+			</SingleSelect>
+		));
+		setRows([
+			{ value: "a", label: "A" },
+			{ value: "b", label: "B" },
+		]);
+		await waitFor(() => {
+			expect(trigger()).toHaveTextContent("B");
 		});
 	});
 });

@@ -76,6 +76,7 @@ import type * as lib_activity_entry from "../lib/activity/entry.js";
 import type * as lib_activity_fieldEdits from "../lib/activity/fieldEdits.js";
 import type * as lib_activity_fromLegacy from "../lib/activity/fromLegacy.js";
 import type * as lib_activity_kinds from "../lib/activity/kinds.js";
+import type * as lib_activity_labels from "../lib/activity/labels.js";
 import type * as lib_activity_log from "../lib/activity/log.js";
 import type * as lib_activity_read from "../lib/activity/read.js";
 import type * as lib_activity_searchText from "../lib/activity/searchText.js";
@@ -348,6 +349,7 @@ declare const fullApi: ApiFromModules<{
   "lib/activity/fieldEdits": typeof lib_activity_fieldEdits;
   "lib/activity/fromLegacy": typeof lib_activity_fromLegacy;
   "lib/activity/kinds": typeof lib_activity_kinds;
+  "lib/activity/labels": typeof lib_activity_labels;
   "lib/activity/log": typeof lib_activity_log;
   "lib/activity/read": typeof lib_activity_read;
   "lib/activity/searchText": typeof lib_activity_searchText;

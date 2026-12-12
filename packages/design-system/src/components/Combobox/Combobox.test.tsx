@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
-import { For, type JSX } from "solid-js";
+import { createSignal, For, type JSX } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 
 import { Combobox } from "./Combobox.tsx";
@@ -296,5 +296,94 @@ describe("Combobox", () => {
 		const listbox = await screen.findByRole("listbox");
 		expect(listbox.querySelector("ul, li")).toBeNull();
 		expect(screen.queryByRole("listitem")).toBeNull();
+	});
+
+	test("a value set before its options exist shows their label once they arrive", async () => {
+		const [list, setList] = createSignal<typeof items>([]);
+		render(() => (
+			<Combobox.Root label="Topic" value={["saas"]}>
+				<For each={list()}>
+					{(item) => (
+						<Combobox.Option value={item.value}>
+							{item.label}
+						</Combobox.Option>
+					)}
+				</For>
+			</Combobox.Root>
+		));
+		expect(screen.getByRole("combobox")).toHaveValue("");
+		setList(items);
+		await waitFor(() => {
+			expect(screen.getByRole("combobox")).toHaveValue("SaaS");
+		});
+	});
+
+	test("a changed option list does not overwrite what the person is typing", async () => {
+		const [list, setList] = createSignal(items);
+		render(() => (
+			<Combobox.Root label="Topic" value={["saas"]}>
+				<For each={list()}>
+					{(item) => (
+						<Combobox.Option value={item.value}>
+							{item.label}
+						</Combobox.Option>
+					)}
+				</For>
+			</Combobox.Root>
+		));
+		const input = screen.getByRole<HTMLInputElement>("combobox");
+		input.focus();
+		await type("fi");
+		setList([...items, { value: "ai", label: "Artificial intelligence" }]);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(input).toHaveValue("fi");
+	});
+
+	test("a label that arrived under typed text shows once the text is cleared and the person leaves", async () => {
+		const [list, setList] = createSignal<typeof items>([]);
+		render(() => (
+			<Combobox.Root label="Topic" value={["saas"]}>
+				<For each={list()}>
+					{(item) => (
+						<Combobox.Option value={item.value}>
+							{item.label}
+						</Combobox.Option>
+					)}
+				</For>
+			</Combobox.Root>
+		));
+		const input = screen.getByRole<HTMLInputElement>("combobox");
+		input.focus();
+		await type("fi");
+		setList(items);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await type("");
+		input.blur();
+		await waitFor(() => {
+			expect(input).toHaveValue("SaaS");
+		});
+	});
+
+	test("a label that arrives while the input is focused shows once the person leaves it", async () => {
+		const [list, setList] = createSignal<typeof items>([]);
+		render(() => (
+			<Combobox.Root label="Topic" value={["saas"]}>
+				<For each={list()}>
+					{(item) => (
+						<Combobox.Option value={item.value}>
+							{item.label}
+						</Combobox.Option>
+					)}
+				</For>
+			</Combobox.Root>
+		));
+		const input = screen.getByRole<HTMLInputElement>("combobox");
+		input.focus();
+		setList(items);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		input.blur();
+		await waitFor(() => {
+			expect(input).toHaveValue("SaaS");
+		});
 	});
 });

@@ -27,6 +27,7 @@ import { BoardLevelProvider } from "./shared/data/boardLevel.tsx";
 import { LeaveGuards, createLeaveGuards } from "./shared/leaveGuards.ts";
 import { ShortcutPeekButton } from "./shared/ShortcutPeekButton.tsx";
 import { Breadcrumbs } from "./shell/Breadcrumbs/Breadcrumbs.tsx";
+import { OpenLinkProvider } from "./shell/entity/OpenLinkProvider.tsx";
 import { PeekHost } from "./shell/entity/PeekHost.tsx";
 import { InstallPwaPrompt } from "./shell/InstallPwaPrompt.tsx";
 import { NotificationsHost } from "./shell/notifications/NotificationsHost.tsx";
@@ -55,70 +56,72 @@ function ShellBody(props: ParentProps) {
 	const location = useLocation();
 	return (
 		<LeaveGuards.Provider value={leaveGuards}>
-			<ConfirmProvider>
-				{/* The page's toolbar joins the floating stack on a phone. */}
-				<FloatingStackProvider>
-					<main class={styles.main}>
-						<header class={styles.topbar}>
-							{/* The bar outlives navigation (its breadcrumbs follow the
+			<OpenLinkProvider>
+				<ConfirmProvider>
+					{/* The page's toolbar joins the floating stack on a phone. */}
+					<FloatingStackProvider>
+						<main class={styles.main}>
+							<header class={styles.topbar}>
+								{/* The bar outlives navigation (its breadcrumbs follow the
 						    route), so a new path clears a caught error. */}
-							<AppErrorBoundary resetKey={location.pathname}>
-								<Breadcrumbs />
-								<GlobalSearch />
-								{/* Adding a topbar control changes the fold thresholds in
+								<AppErrorBoundary resetKey={location.pathname}>
+									<Breadcrumbs />
+									<GlobalSearch />
+									{/* Adding a topbar control changes the fold thresholds in
 						    breakpoints.scss. */}
-								<div class={styles.topbarActions}>
-									{/* Each action its own control while the bar has
+									<div class={styles.topbarActions}>
+										{/* Each action its own control while the bar has
 							    room; one kebab menu (TopbarMenu) once it does
 							    not. Swapped in CSS by the bar's own width, see
 							    app.module.scss. */}
-									<div class={styles.desktopActions}>
-										<ShortcutPeekButton />
-										<Can I="view" the="Notifications">
-											<NotificationsBell />
-										</Can>
-										<ThemeSwitch />
-										<SignOutButton />
+										<div class={styles.desktopActions}>
+											<ShortcutPeekButton />
+											<Can I="view" the="Notifications">
+												<NotificationsBell />
+											</Can>
+											<ThemeSwitch />
+											<SignOutButton />
+										</div>
+										<div class={styles.foldedMenu}>
+											<TopbarMenu />
+										</div>
 									</div>
-									<div class={styles.foldedMenu}>
-										<TopbarMenu />
-									</div>
-								</div>
-							</AppErrorBoundary>
-						</header>
-						{/* The single scroll region: the shell, sidebar and header stay
+								</AppErrorBoundary>
+							</header>
+							{/* The single scroll region: the shell, sidebar and header stay
 				    fixed; only this scrolls. */}
-						<div
-							class={styles.content}
-							ref={(element) => {
-								page = element;
-							}}
-						>
-							{props.children}
-						</div>
-						{/* Floated at this column's foot (above the phone bottom bar),
+							<div
+								class={styles.content}
+								ref={(element) => {
+									page = element;
+								}}
+							>
+								{props.children}
+							</div>
+							{/* Floated at this column's foot (above the phone bottom bar),
 				    stacked top to bottom; on a phone a page's toolbar joins
 				    under them. */}
-						<FloatingStack>
-							<Can I="view" the="Notifications">
-								<NotificationsPrompt />
-							</Can>
-							<InstallPwaPrompt />
-						</FloatingStack>
-						{/* An entity picked from search or a notification opens here,
+							<FloatingStack>
+								<Can I="view" the="Notifications">
+									<NotificationsPrompt />
+								</Can>
+								<InstallPwaPrompt />
+							</FloatingStack>
+							{/* An entity picked from search or a notification opens here,
 						    over the current page. */}
-						<AppErrorBoundary>
-							<PeekHost />
-						</AppErrorBoundary>
-						{/* Staff get no notifications: no sheet, and no push re-sync. */}
-						<Can I="view" the="Notifications">
 							<AppErrorBoundary>
-								<NotificationsHost />
+								<PeekHost />
 							</AppErrorBoundary>
-						</Can>
-					</main>
-				</FloatingStackProvider>
-			</ConfirmProvider>
+							{/* Staff get no notifications: no sheet, and no push re-sync. */}
+							<Can I="view" the="Notifications">
+								<AppErrorBoundary>
+									<NotificationsHost />
+								</AppErrorBoundary>
+							</Can>
+						</main>
+					</FloatingStackProvider>
+				</ConfirmProvider>
+			</OpenLinkProvider>
 		</LeaveGuards.Provider>
 	);
 }

@@ -165,8 +165,8 @@ export const search = can("view")
 				return { page: [], isDone: true, continueCursor: "" };
 			const result = await context.db
 				.query("activityLog")
-				.withSearchIndex("search_label", (search) => {
-					let query = search.search("label", text);
+				.withSearchIndex("search_text", (search) => {
+					let query = search.search("searchText", text);
 					if (module !== undefined)
 						query = query.eq("module", module);
 					if (actorId !== undefined)

@@ -664,11 +664,11 @@ describe("fix wave: ids, day headers, tone", () => {
 	});
 });
 
-test("a linked row opens through the app's navigate; a click with a modifier stays the browser's", async () => {
-	const navigate = vi.fn();
+test("a linked row opens the app's way; a click with a modifier stays the browser's", () => {
+	const onOpen = vi.fn();
 	render(() => (
 		<Timeline
-			navigate={navigate}
+			onOpen={onOpen}
 			entries={[
 				{
 					id: "l",
@@ -688,17 +688,15 @@ test("a linked row opens through the app's navigate; a click with a modifier sta
 	});
 	link.dispatchEvent(modified);
 	expect(modified.defaultPrevented).toBe(false);
-	expect(navigate).not.toHaveBeenCalled();
+	expect(onOpen).not.toHaveBeenCalled();
 
 	const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
 	link.dispatchEvent(plain);
 	expect(plain.defaultPrevented).toBe(true);
-	await waitFor(() => {
-		expect(navigate).toHaveBeenCalledWith("/tasks?task=t1");
-	});
+	expect(onOpen).toHaveBeenCalledWith("/tasks?task=t1");
 });
 
-test("without navigate a linked row is a plain link", () => {
+test("without onOpen a linked row is a plain link", () => {
 	render(() => (
 		<Timeline
 			entries={[

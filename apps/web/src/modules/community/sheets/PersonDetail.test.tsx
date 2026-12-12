@@ -13,6 +13,10 @@ import {
 	keyedValue,
 	morphKeyOf,
 } from "../../../../test-stubs/morphKeys.tsx";
+import {
+	OpenLinkContext,
+	type OpenLink,
+} from "../../../shared/entity/openLink.tsx";
 import { factLine, headline } from "../../../shared/log/lifecycleCopy.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 
@@ -55,7 +59,7 @@ const {
 }));
 
 // The Log section's rows open through the router; the sheet is rendered
-// here without one.
+// here without the shell's link opener (see renderSectionKeys).
 vi.mock("@solidjs/router", async (original) => ({
 	...(await original<typeof import("@solidjs/router")>()),
 	useNavigate: () => vi.fn(),
@@ -693,6 +697,10 @@ test("no keyed value is rendered inside a collapsed section", () => {
 
 /** The detail inside its sheet, with a second sheet the test opens over it
  *  and the peek toggle, as the roster renders it. */
+/** The Log section's rows open links through the shell's opener, which this
+ *  sheet is rendered without; a no-op stands in for it. */
+const noopLink: OpenLink = { open: () => {}, warm: () => {} };
+
 function renderSectionKeys(options?: {
 	editing?: boolean;
 	role?: "board" | "member";
@@ -700,24 +708,26 @@ function renderSectionKeys(options?: {
 	const [isOpen, setOpen] = createSignal(true);
 	const [isCovered, setCovered] = createSignal(false);
 	renderAs(options?.role ?? "board", () => (
-		<ShortcutPeekProvider>
-			<ShortcutPeekButton />
-			<Sheet.Root open={isOpen()} onOpenChange={() => {}}>
-				<Sheet.Header>
-					<Sheet.Title>Person</Sheet.Title>
-				</Sheet.Header>
-				<PersonDetail
-					isOpen={isOpen}
-					person={person({ status: ACTIVE_MEMBER })}
-					editing={options?.editing}
-				/>
-			</Sheet.Root>
-			<Sheet.Root open={isCovered()} onOpenChange={() => {}}>
-				<Sheet.Header>
-					<Sheet.Title>Covering sheet</Sheet.Title>
-				</Sheet.Header>
-			</Sheet.Root>
-		</ShortcutPeekProvider>
+		<OpenLinkContext.Provider value={noopLink}>
+			<ShortcutPeekProvider>
+				<ShortcutPeekButton />
+				<Sheet.Root open={isOpen()} onOpenChange={() => {}}>
+					<Sheet.Header>
+						<Sheet.Title>Person</Sheet.Title>
+					</Sheet.Header>
+					<PersonDetail
+						isOpen={isOpen}
+						person={person({ status: ACTIVE_MEMBER })}
+						editing={options?.editing}
+					/>
+				</Sheet.Root>
+				<Sheet.Root open={isCovered()} onOpenChange={() => {}}>
+					<Sheet.Header>
+						<Sheet.Title>Covering sheet</Sheet.Title>
+					</Sheet.Header>
+				</Sheet.Root>
+			</ShortcutPeekProvider>
+		</OpenLinkContext.Provider>
 	));
 	return { setOpen, setCovered };
 }

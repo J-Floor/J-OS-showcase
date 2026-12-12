@@ -300,4 +300,26 @@ describe("Select", () => {
 			);
 		});
 	});
+
+	test("a value set before its options exist shows their label once they arrive", async () => {
+		const [rows, setRows] = createSignal<{ id: string; name: string }[]>(
+			[]
+		);
+		render(() => (
+			<Select.Root label="Plan" value={["pro"]}>
+				<For each={rows()}>
+					{(row) => (
+						<Select.Option value={row.id}>{row.name}</Select.Option>
+					)}
+				</For>
+			</Select.Root>
+		));
+		setRows([
+			{ id: "basic", name: "Basic" },
+			{ id: "pro", name: "Pro" },
+		]);
+		await waitFor(() => {
+			expect(trigger()).toHaveTextContent("Pro");
+		});
+	});
 });

@@ -232,7 +232,6 @@ export {
 	activeTransition,
 	afterTransition,
 	canAnimate,
-	setPageRegion,
 	viewTransition,
 	type AppTransitionName,
 } from "./utils/viewTransition.ts";

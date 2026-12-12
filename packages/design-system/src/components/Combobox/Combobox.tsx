@@ -12,13 +12,16 @@ import {
 	type Accessor,
 	children,
 	createContext,
+	createEffect,
 	createMemo,
 	createSignal,
 	For,
 	type JSX,
+	on,
 	type ParentProps,
 	Show,
 	splitProps,
+	untrack,
 } from "solid-js";
 import { Portal } from "solid-js/web";
 
@@ -171,13 +174,32 @@ function InputControl(
 	props: Pick<ComboboxRootProps, "placeholder" | "allowClearing"> & {
 		setControlElement: (element: HTMLDivElement) => void;
 		getInputElement: () => HTMLInputElement | undefined;
+		/** The declared options, to re-sync the text when they change. */
+		records: Accessor<OptionRecord[]>;
+		/** What the person typed; a non-empty query keeps their text. */
+		query: Accessor<string>;
 		setInputElement: (element: HTMLInputElement) => void;
 		isInvalid: boolean;
-		isTyping: boolean;
 		/** Renders the chips, when the field shows them. */
 		chips: (() => JSX.Element) | undefined;
 	}
 ): JSX.Element {
+	const combobox = useComboboxContext();
+	// Typed text is the person's; with none, the label is the value's.
+	function resyncLabel(): void {
+		if (props.query() === "") combobox().syncSelectedItems();
+	}
+	// A label that arrives with its option (a roster that loads after the
+	// value) is shown, unless the person has typed a query.
+	createEffect(
+		on(
+			() => props.records(),
+			() => {
+				untrack(resyncLabel);
+			},
+			{ defer: true }
+		)
+	);
 	return (
 		<ArkCombobox.Control
 			ref={props.setControlElement}
@@ -185,7 +207,7 @@ function InputControl(
 			data-invalid={props.isInvalid ? "true" : undefined}
 			// While there is a filter to read, the line belongs to the
 			// input: the chips give their room back and collapse.
-			data-typing={props.isTyping}
+			data-typing={props.query().length > 0}
 			// With chips present the input collapses to a caret pinned
 			// after them (see `.inputWrapper` in the module), so most of
 			// the field is a dead zone: a click there hit the control,
@@ -195,6 +217,12 @@ function InputControl(
 			// controls (clear, expand, each chip's dismiss) are buttons
 			// and keep their own behaviour.
 			{...fieldBoxHandlers(props.getInputElement)}
+			// A label that arrived while the input was focused was kept back
+			// by the resync below; zag does not restore it on blur from a
+			// closed list, so the blur does it.
+			onFocusOut={(event) => {
+				if (event.target === props.getInputElement()) resyncLabel();
+			}}
 		>
 			<ArkCombobox.Context>
 				{(context) => (
@@ -441,6 +469,7 @@ function Root(props: ComboboxRootProps): JSX.Element {
 					)}
 				>
 					<InputControl
+						records={records}
 						setControlElement={(element) => {
 							controlElement = element;
 						}}
@@ -449,7 +478,7 @@ function Root(props: ComboboxRootProps): JSX.Element {
 							inputElement = element;
 						}}
 						isInvalid={Boolean(makeFieldProps.invalid)}
-						isTyping={filter.query().length > 0}
+						query={filter.query}
 						chips={chips()}
 						placeholder={own.placeholder}
 						allowClearing={own.allowClearing}

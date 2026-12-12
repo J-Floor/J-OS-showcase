@@ -1,5 +1,4 @@
 import { Button, EmptyState, List, Query, Skeleton } from "@j-os/design-system";
-import { useNavigate } from "@solidjs/router";
 import {
 	createEffect,
 	createMemo,
@@ -12,13 +11,9 @@ import {
 	untrack,
 } from "solid-js";
 
-import { useCan } from "../../lib/ability.tsx";
-import { descriptorForLink } from "../../shared/entity/entityDescriptor.ts";
-import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
-import { useOpenEntity } from "../../shared/entity/openEntity.ts";
+import { useOpenLink, useWarmLinks } from "../../shared/entity/openLink.tsx";
 import { ICONS } from "../../shared/icons.ts";
 import { dayLabel, formatAgo } from "../../shared/time.ts";
-import { entityDescriptors } from "../entity/entityDescriptors.ts";
 
 import styles from "./NotificationList.module.scss";
 import type { Inbox, InboxRow } from "./useInbox.ts";
@@ -186,41 +181,12 @@ function useOpenRow(
 	inbox: () => Inbox,
 	onClose: () => void
 ): (row: InboxRow) => void {
-	const navigate = useNavigate();
-	const openEntity = useOpenEntity();
-	const can = useCan();
+	const links = useOpenLink();
 	return (row) => {
-		const link = descriptorForLink(row.url, entityDescriptors);
 		// A kind the viewer may not peek at goes to its page, as any link does.
-		if (link && can.I.open(link.desc)) openEntity(link.desc, link.slug);
-		else {
-			onClose();
-			navigate(row.url);
-		}
+		links.open(row.url, { beforeNavigate: onClose });
 		inbox().markRead(row._id);
 	};
-}
-
-/** A touch screen has no hover, so the first intent is the tap itself, too
- *  late for the morph. Warms each kind the rows link to, once, as they show. */
-function useWarmKinds(rows: () => Map<string, InboxRow>): void {
-	const can = useCan();
-	const warmed = new Set<string>();
-	createEffect(() => {
-		for (const row of rows().values()) {
-			const link = descriptorForLink(row.url, entityDescriptors);
-			if (!link || warmed.has(link.desc.key) || !can.I.open(link.desc))
-				continue;
-			warmed.add(link.desc.key);
-			warmPeek(link.desc);
-		}
-	});
-}
-
-/** The peek must be loaded in time to morph out of the row. */
-function warm(row: InboxRow): void {
-	const link = descriptorForLink(row.url, entityDescriptors);
-	if (link) warmPeek(link.desc);
 }
 
 /**
@@ -255,7 +221,8 @@ export function NotificationList(props: {
 		}
 	);
 
-	useWarmKinds(() => rows());
+	useWarmLinks(() => [...rows().values()].map((row) => row.url));
+	const links = useOpenLink();
 
 	return (
 		<Show
@@ -288,7 +255,9 @@ export function NotificationList(props: {
 													<NotificationRow
 														row={row}
 														onOpen={open}
-														onIntent={warm}
+														onIntent={(row) => {
+															links.warm(row.url);
+														}}
 													/>
 												)}
 											</For>

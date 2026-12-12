@@ -65,11 +65,6 @@ describe("activity kinds", () => {
 		).searchIndexes;
 		expect(search).toEqual([
 			{
-				indexDescriptor: "search_label",
-				searchField: "label",
-				filterFields: ["module", "actorId", "personId"],
-			},
-			{
 				indexDescriptor: "search_text",
 				searchField: "searchText",
 				filterFields: ["module", "actorId", "personId"],

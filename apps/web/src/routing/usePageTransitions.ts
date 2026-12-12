@@ -1,11 +1,11 @@
-import { canAnimate, setPageRegion, viewTransition } from "@j-os/design-system";
+import { canAnimate, viewTransition } from "@j-os/design-system";
 import {
 	type BeforeLeaveEventArgs,
 	useBeforeLeave,
 	useLocation,
 } from "@solidjs/router";
 import { Result } from "neverthrow";
-import { createEffect, on, onCleanup } from "solid-js";
+import { createEffect, on } from "solid-js";
 
 import "./pageTransition.scss";
 
@@ -50,12 +50,6 @@ function isRedirect(event: BeforeLeaveEventArgs): boolean {
 
 export function usePageTransitions(page: () => HTMLElement | undefined): void {
 	const location = useLocation();
-	// A followed link (a log row) starts its own transition before the router
-	// leaves; it names this region in the old snapshot through the registry.
-	setPageRegion({ element: page, name: "app-page" });
-	onCleanup(() => {
-		setPageRegion(undefined);
-	});
 	let committed: (() => void) | undefined;
 	let target: string | undefined;
 	let isReplaying = false;

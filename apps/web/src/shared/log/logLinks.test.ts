@@ -10,7 +10,8 @@ import {
 } from "../../modules/inventory/entity.ts";
 import { perksEntity, requestEntity } from "../../modules/perks/entity.ts";
 import { projectEntity, taskEntity } from "../../modules/tasks/entity.ts";
-import { entityPathOf } from "../entity/entityDescriptor.ts";
+import { entityDescriptors } from "../../shell/entity/entityDescriptors.ts";
+import { descriptorForLink, entityPathOf } from "../entity/entityDescriptor.ts";
 
 import {
 	ENTITY_LINK,
@@ -108,6 +109,16 @@ describe("ENTITY_LINK against the module descriptors", () => {
 				subjectHref({ table: table as EntityTable, id: "x1" }),
 				table
 			).toBe(path());
+		}
+	});
+
+	it("resolves each link to the peek of the descriptor with the same route, param and tab", () => {
+		for (const [table, link] of Object.entries(ENTITY_LINK)) {
+			const href = subjectHref({ table: table as EntityTable, id: "x1" });
+			const found = descriptorForLink(href ?? "", entityDescriptors);
+			expect(found?.slug, table).toBe("x1");
+			expect(found?.desc.param, table).toBe(link.param);
+			expect(found?.desc.tab, table).toBe(link.tab);
 		}
 	});
 

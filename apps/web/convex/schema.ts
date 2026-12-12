@@ -577,10 +577,6 @@ export default defineSchema({
 		.index("by_personId_and_kind_and_at", ["personId", "kind", "at"])
 		.index("by_module_and_actorId_and_at", ["module", "actorId", "at"])
 		.index("by_module_and_personId_and_at", ["module", "personId", "at"])
-		.searchIndex("search_label", {
-			searchField: "label",
-			filterFields: ["module", "actorId", "personId"],
-		})
 		.searchIndex("search_text", {
 			searchField: "searchText",
 			filterFields: ["module", "actorId", "personId"],

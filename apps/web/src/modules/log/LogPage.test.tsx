@@ -13,11 +13,21 @@ import {
 	waitFor,
 } from "@solidjs/testing-library";
 import { getFunctionName } from "convex/server";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixtures = vi.hoisted(() => ({
-	members: [] as { _id: string; firstName: string; lastName: string }[],
+	members: [] as
+		| { _id: string; firstName: string; lastName: string }[]
+		| undefined,
 	label: "Roof Party" as string | null,
+	/** When set, the members roster reads this accessor, so a test can make
+	 *  it arrive after the page. */
+	membersSignal: undefined as
+		| (() =>
+				| { _id: string; firstName: string; lastName: string }[]
+				| undefined)
+		| undefined,
 }));
 
 vi.mock("../../shared/log/LogView.tsx", async () => {
@@ -45,7 +55,9 @@ vi.mock("../../shared/data/useQuery.ts", () => ({
 			const name = getFunctionName(query as never);
 			if (name.includes("entityLabel")) return fixtures.label;
 			if (name.includes("listGuests")) return [];
-			return fixtures.members;
+			return fixtures.membersSignal
+				? fixtures.membersSignal()
+				: fixtures.members;
 		},
 	}),
 }));
@@ -67,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
+	fixtures.membersSignal = undefined;
 });
 
 function Probe() {
@@ -154,7 +167,7 @@ test("search mode shows the notice; Clear search drops q only", async () => {
 test("the entity chip names the entity and its Clear drops entity", async () => {
 	renderAt("/log?module=tasks&entity=events%3Ae1");
 	expect(screen.getByText("Roof Party")).toBeInTheDocument();
-	fireEvent.click(screen.getByText("Clear"));
+	fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
 	await waitFor(() => {
 		expect(url()).toBe("/log?module=tasks");
 	});
@@ -164,7 +177,7 @@ test("the person chip names the person, stays in search mode, and Clear drops pe
 	renderAt("/log?q=hi&person=p1");
 	// The name also sits in the actor picker's options, so look for any match.
 	expect(screen.getAllByText("Ana Lee").length).toBeGreaterThan(0);
-	fireEvent.click(screen.getByText("Clear"));
+	fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
 	await waitFor(() => {
 		expect(url()).toBe("/log?q=hi");
 	});
@@ -180,6 +193,20 @@ test("the actor picker shows the URL's actor, even one missing from the roster",
 	cleanup();
 	renderAt("/log?actor=gone");
 	expect(actorBox()).toHaveValue("Unlisted person");
+});
+
+test("an actor the link names shows by name once the roster arrives, never as Unlisted", async () => {
+	const [members, setMembers] = createSignal<
+		{ _id: string; firstName: string; lastName: string }[] | undefined
+	>(undefined);
+	fixtures.membersSignal = members;
+	renderAt("/log?actor=p1");
+	expect(actorBox()).not.toHaveValue("Unlisted person");
+	setMembers([ANA]);
+	fixtures.membersSignal = undefined;
+	await waitFor(() => {
+		expect(actorBox()).toHaveValue("Ana Lee");
+	});
 });
 
 test("the actor picker shows Anyone when no actor is set", () => {
@@ -202,6 +229,23 @@ test("typing in the actor picker filters the people, and a pick writes actor", a
 	await waitFor(() => {
 		expect(url()).toBe("/log?actor=p2");
 	});
+});
+
+test("the actor picker says it is loading people, then No one matches once the roster is in", async () => {
+	const [members, setMembers] = createSignal<
+		{ _id: string; firstName: string; lastName: string }[] | undefined
+	>(undefined);
+	fixtures.membersSignal = members;
+	renderAt("/log");
+	fireEvent.click(actorBox());
+	expect(await screen.findByText("Loading people…")).toBeInTheDocument();
+	expect(screen.queryByText("No one matches")).toBeNull();
+	setMembers([ANA]);
+	fixtures.membersSignal = undefined;
+	await screen.findByRole("option", { name: "Ana Lee" });
+	fireEvent.input(actorBox(), { target: { value: "zzz" } });
+	expect(await screen.findByText("No one matches")).toBeInTheDocument();
+	expect(screen.queryByText("Loading people…")).toBeNull();
 });
 
 test("the actor picker's clear control drops actor back to Anyone", async () => {
