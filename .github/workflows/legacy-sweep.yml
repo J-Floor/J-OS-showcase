@@ -48,15 +48,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # A short-lived token from the org-owned "J-OS mirror" GitHub App (not
+      # A short-lived token from the org-owned "J-OS bot" GitHub App (not
       # tied to any person's account): a PR opened with GITHUB_TOKEN would not
       # trigger CI. Created after the install, so no dependency code sees it.
       - name: Create sweep token
         id: sweep-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.MIRROR_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.JOS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JOS_APP_PRIVATE_KEY }}
           owner: J-Floor
           repositories: J-OS
           permission-contents: write

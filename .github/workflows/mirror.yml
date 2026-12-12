@@ -55,7 +55,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
 
-      # A short-lived token from the org-owned "J-OS mirror" GitHub App (not
+      # A short-lived token from the org-owned "J-OS bot" GitHub App (not
       # tied to any person's account). This job scopes it to J-OS-showcase; the
       # legacy sweep (legacy-sweep.yml) scopes it to J-OS.
       # The private key reaches only this official action, pinned by SHA.
@@ -63,8 +63,8 @@ jobs:
         id: showcase-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.MIRROR_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.JOS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JOS_APP_PRIVATE_KEY }}
           owner: J-Floor
           repositories: J-OS-showcase
           permission-contents: write
