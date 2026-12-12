@@ -24,6 +24,10 @@ export {
 	type HighlightProps,
 } from "./components/Highlight/Highlight.tsx";
 export { Icon, type IconProps } from "./components/Icon/Icon.tsx";
+export {
+	LockIcon,
+	type LockIconProps,
+} from "./components/LockIcon/LockIcon.tsx";
 export { Kbd, type KbdProps } from "./components/Kbd/Kbd.tsx";
 export { isTypingTarget } from "./utils/typingTarget.ts";
 export { OWN_GESTURES_ATTR } from "./utils/swipe.ts";
@@ -124,6 +128,12 @@ export {
 	type BaseButtonProps,
 } from "./components/Button/BaseButton.tsx";
 export { Button, type ButtonProps } from "./components/Button/Button.tsx";
+export {
+	type ButtonProgress,
+	ProgressButton,
+	type ProgressButtonProps,
+	type ProgressTone,
+} from "./components/ProgressButton/ProgressButton.tsx";
 export {
 	Tooltip,
 	type TooltipAnchorProps,

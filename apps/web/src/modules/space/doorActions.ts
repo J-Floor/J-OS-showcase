@@ -8,7 +8,7 @@ import { slotInfo } from "../../shared/doors/lockSlots.ts";
 import { ICONS } from "../../shared/icons.ts";
 
 import { ACTION_COPY } from "./doorCopy.ts";
-import { type SlotView } from "./doorView.ts";
+import { type SlotState, canPress } from "./doorSlotMachine.ts";
 
 /** The Doors card's keys. */
 const DOORS_SCOPE = "space-doors";
@@ -36,15 +36,15 @@ type DoorKeyActions = Record<
  * busy while a check the card started on its own is under way
  * (`isChecking`).
  *
- * A door key is live only while that door's slot is showing the very button
- * it names (`view`, the one the slot renders from): a door held on a status
- * line, still loading, or showing the other action does nothing, so a key
- * never reaches a door that is not visibly targeted. A press goes through the
+ * A door key is live only while that door's slot is idle and offers the
+ * action it names (`state`, the one the slot renders from): a door held on a
+ * status line, still loading, or offering the other action does nothing, so
+ * a key never reaches a door that is not visibly targeted. A press goes through the
  * same `press` a tap does, so the presence check and every refusal path are
  * the tap's own.
  */
 export function createDoorKeys(options: {
-	view: (slot: LockSlot) => SlotView;
+	state: (slot: LockSlot) => SlotState;
 	press: (slot: LockSlot, action: DoorAction) => void;
 	canRefresh: () => boolean;
 	refresh: () => void;
@@ -61,15 +61,7 @@ export function createDoorKeys(options: {
 			label: `${label} ${slotInfo(slot).buttonLabel}`,
 			icon,
 			hotkey: DOOR_HOTKEYS[slot][action],
-			can: () => {
-				const view = options.view(slot);
-				return (
-					(view.kind === "button" && view.action === action) ||
-					// Both actions show side by side while the bolt's position
-					// is unknown.
-					view.kind === "both"
-				);
-			},
+			can: () => canPress(options.state(slot), action),
 			run: () => {
 				options.press(slot, action);
 			},

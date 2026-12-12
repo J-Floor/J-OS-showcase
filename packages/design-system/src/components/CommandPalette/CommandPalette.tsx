@@ -38,7 +38,7 @@ export type CommandPaletteItem = {
 	/** Extra terms that should find this item but are not a better name for it —
 	 *  an email address, a synonym. Ranked below the label, always. */
 	keywords?: string[] | undefined;
-	icon?: IconProps["children"] | undefined;
+	icon?: IconProps["children"];
 	/** Secondary line: a role, a project, a path. */
 	detail?: string | undefined;
 	/**

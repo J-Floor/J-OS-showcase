@@ -13,10 +13,66 @@
 }
 
 /* One door, Upstairs on top. A slot rather than the button itself so the
-   status text and the buttons share one footprint that grows to fill. */
+   skeleton and the buttons share one footprint that grows to fill. The
+   button's height is its progress circle's size (ProgressButton clamps it
+   while busy or running, `.door` holds it idle and done), so the row sits
+   centred in the slot. */
 .slot {
+	--jf-progress-button-size: calc(
+		var(--jf-dimension-short-component-height) * 2
+	);
+
 	display: flex;
 	flex-flow: column nowrap;
+	flex: 1;
+	justify-content: center;
+}
+
+/* One ProgressButton and its place in the row. While the pair's other button
+   slides out, `data-exit` collapses this one's width past its own edge: a
+   layout animation by design, on one morph. */
+.doorRoot {
+	display: flex;
+	flex-flow: row nowrap;
+	flex: 1;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+
+	/* stylelint-disable plugin/no-low-performance-animation-properties -- the collapse is the layout the morph moves */
+	@media (prefers-reduced-motion: no-preference) {
+		transition:
+			flex-grow var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard),
+			max-inline-size var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard),
+			margin-inline-start var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard),
+			opacity var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard),
+			transform var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard);
+	}
+	/* stylelint-enable plugin/no-low-performance-animation-properties */
+
+	&[data-exit] {
+		flex-grow: 0;
+		max-inline-size: 0;
+		opacity: 0;
+		margin-inline-start: calc(-1 * var(--jf-spacing-near));
+		pointer-events: none;
+
+		&[data-exit="start"] {
+			transform: translateX(-100%);
+		}
+
+		&[data-exit="end"] {
+			transform: translateX(100%);
+		}
+	}
+}
+
+/* ProgressButton's root hugs its button; this makes it fill its place. */
+.progress {
 	flex: 1;
 }
 
@@ -26,7 +82,7 @@
 	flex: 1;
 	inline-size: 100%;
 	block-size: auto;
-	min-block-size: calc(var(--jf-dimension-short-component-height) * 2);
+	min-block-size: var(--jf-progress-button-size);
 }
 
 /* A door whose first reading is still out: a button-shaped bar in the
@@ -41,11 +97,12 @@
 	display: block;
 	flex: 1;
 	inline-size: 100%;
-	min-block-size: calc(var(--jf-dimension-short-component-height) * 2);
+	min-block-size: var(--jf-progress-button-size);
 }
 
-/* "[stairs] or [elevator]": muted, centred. The typography mixin sizes the
-   icons via its `[data-icon]` rule. */
+/* "[stairs] or [elevator]": muted, centred. Nested in the doors column, so
+   SpaceCard's 48px `.body > [data-icon]` rule never reaches these icons; the
+   typography mixin sizes them via its `[data-icon]` rule. */
 .route {
 	display: flex;
 	flex-flow: row nowrap;
@@ -57,46 +114,45 @@
 	@include typo.jf-typo-body-regular;
 }
 
-/* Text standing where a door's buttons would be: a door's status line, or its
-   bolt's state. Same footprint as the button, centred muted text. */
-.slotText {
-	display: flex;
-	flex-wrap: wrap;
-	flex: 1;
-	align-items: center;
-	justify-content: center;
-	min-block-size: calc(var(--jf-dimension-short-component-height) * 2);
-	margin: 0;
-	color: var(--jf-fg-muted);
-	text-align: center;
-
-	@include typo.jf-typo-body-regular;
-}
-
-.statusWarning {
-	color: var(--jf-warning-fg);
-}
-
-.statusError {
-	color: var(--jf-error-fg);
-}
-
-/* The door's name over Unlock and Lock, shown when the bolt's position is
-   unknown. */
+/* The door's name over Unlock and Lock, shown while the position is unknown.
+   It folds away when the pair leaves. Two lines is the height it gives back,
+   a value the fold can animate from. */
 .slotHeading {
+	max-block-size: 2lh;
 	margin: 0 0 var(--jf-spacing-close);
 	color: var(--jf-fg-muted);
 	text-align: center;
 
 	@include typo.jf-typo-body-regular;
+
+	/* stylelint-disable plugin/no-low-performance-animation-properties -- the fold gives back the heading's height */
+	@media (prefers-reduced-motion: no-preference) {
+		transition:
+			max-block-size var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard),
+			opacity var(--jf-animation-duration-morph)
+				var(--jf-animation-ease-standard);
+	}
+	/* stylelint-enable plugin/no-low-performance-animation-properties */
+
+	&[data-folded] {
+		max-block-size: 0;
+		margin-block-end: 0;
+		opacity: 0;
+		overflow: hidden;
+	}
 }
 
-/* Unlock and Lock side by side, sharing the slot's width. */
-.both {
+/* The buttons in a row: one, or Unlock and Lock side by side sharing the
+   slot's width. `clip` keeps a sliding button inside the row. The margin is
+   the shake's travel (8px at its widest), so a shaking button is not cut. */
+.row {
 	display: flex;
 	flex-flow: row nowrap;
 	flex: 1;
 	gap: var(--jf-spacing-near);
+	overflow: clip;
+	overflow-clip-margin: var(--jf-spacing-near);
 
 	> * {
 		flex: 1;

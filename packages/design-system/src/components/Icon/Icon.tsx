@@ -3,8 +3,12 @@ import type { JSX } from "solid-js";
 import styles from "./Icon.module.scss";
 
 export type IconProps = {
-	/** Material Symbols ligature name, e.g. "check", "warning". */
-	children: string;
+	/**
+	 * A string is a Material Symbols ligature name, e.g. "check", "warning". An
+	 * element (such as an inline `<svg>` sized `1em`) is a drawn glyph that gets
+	 * the same box and sizing.
+	 */
+	children: string | JSX.Element;
 	/** Render the filled variant. */
 	fill?: boolean | undefined;
 	class?: string | undefined;

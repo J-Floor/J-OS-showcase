@@ -120,6 +120,7 @@ import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
 
 import { NOT_CONFIGURED_TEXT } from "./doorCopy.ts";
 import { UnlockCard } from "./UnlockCard.tsx";
+import { WIFI_CARD_ID } from "./WifiCard.tsx";
 
 type AttemptRow = {
 	actuation: "accepted" | "actuated" | "unconfirmed";
@@ -176,8 +177,8 @@ beforeEach(() => {
 	positionAsync.mockResolvedValue("locked");
 });
 
-function renderCard() {
-	return render(() => <UnlockCard />);
+function renderCard(options: { wifiCard?: boolean } = {}) {
+	return render(() => <UnlockCard wifiCard={options.wifiCard === true} />);
 }
 
 test("is shown to a member — app unlock is for everyone the door is open for", () => {
@@ -398,9 +399,7 @@ test("off the building network Lock never calls lockDoor", async () => {
 	);
 	// Action-aware: Lock asks to join the Wi-Fi to LOCK, not to unlock.
 	expect(
-		await screen.findByText(
-			"Join the J floor Wi-Fi to lock — the Wi-Fi card has the details."
-		)
+		await screen.findByText("Join the J floor Wi-Fi to lock.")
 	).toBeInTheDocument();
 	expect(lockAsync).not.toHaveBeenCalled();
 });
@@ -449,7 +448,10 @@ test("keyboard focus returns to the door button when it comes back", async () =>
 		});
 		before.focus();
 		fireEvent.click(before);
+		// jsdom does not drop focus from an inert button; a browser does.
+		before.blur();
 		await vi.advanceTimersByTimeAsync(0);
+		expect(before).toHaveAttribute("inert");
 		expect(document.activeElement).toBe(document.body);
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
@@ -533,9 +535,12 @@ test("a rejected action shows the error in the door's slot, and the button retur
 			})
 		);
 		const text = await screen.findByText("Couldn't open the door.");
-		expect(text).toHaveRole("alert");
-		expect(text.className).toMatch(/statusError/);
-		expect(text.parentElement?.className).toMatch(/slot/);
+		expect(text.closest("[role='alert']")).not.toBeNull();
+		expect(text.closest("[data-tone]")).toHaveAttribute(
+			"data-tone",
+			"error"
+		);
+		expect(text.closest("div[class*='slot']")).not.toBeNull();
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
 			expect(
@@ -560,7 +565,10 @@ test("an offline result shows its copy in the slot, and the button returns after
 			})
 		);
 		const text = await screen.findByText(/Upstairs lock is disconnected/);
-		expect(text.className).toMatch(/statusWarning/);
+		expect(text.closest("[data-tone]")).toHaveAttribute(
+			"data-tone",
+			"warning"
+		);
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
 			expect(
@@ -580,6 +588,13 @@ function spokenStatuses() {
 		.filter((element) => element.textContent);
 }
 
+/** Every door's alert region is mounted, empty or not: only a spoken one counts. */
+function spokenAlerts() {
+	return screen
+		.queryAllByRole("alert")
+		.filter((element) => element.textContent);
+}
+
 const REFRESH = "Check again";
 
 test("no status renders at the card bottom: the only status element stands in the door's slot", async () => {
@@ -587,11 +602,13 @@ test("no status renders at the card bottom: the only status element stands in th
 	renderCard();
 	await screen.findByRole("button", { name: "Unlock Upstairs (4th floor)" });
 	expect(spokenStatuses()).toEqual([]);
-	expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	expect(spokenAlerts()).toEqual([]);
 	fireEvent.click(screen.getByRole("button", { name: "Unlock Downstairs" }));
 	const text = await screen.findByText(/Downstairs door is still opening/);
-	expect(spokenStatuses()).toEqual([text]);
-	expect(text.parentElement?.className).toMatch(/slot/);
+	expect(spokenStatuses().map((element) => element.textContent)).toEqual([
+		text.textContent,
+	]);
+	expect(text.closest("div[class*='slot']")).not.toBeNull();
 	expect(
 		screen.getByRole("button", { name: "Unlock Upstairs (4th floor)" })
 	).toBeInTheDocument();
@@ -608,7 +625,10 @@ test("a debounced result shows its copy in the slot, and the button returns afte
 		const text = await screen.findByText(
 			"Downstairs door is already opening."
 		);
-		expect(text.className).not.toMatch(/statusWarning|statusError/);
+		expect(text.closest("[data-tone]")).toHaveAttribute(
+			"data-tone",
+			"neutral"
+		);
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
 			expect(
@@ -1080,13 +1100,11 @@ test("no tabs: Upstairs on top, the route row, then Downstairs, each button nami
 	const downstairs = screen.getByRole("button", {
 		name: "Unlock Downstairs",
 	});
-	expect(upstairs).toHaveTextContent(
-		"lock_open_rightUnlock Upstairs (4th floor)"
-	);
-	expect(downstairs).toHaveTextContent("lock_open_rightUnlock Downstairs");
+	expect(upstairs).toHaveTextContent("Unlock Upstairs (4th floor)");
+	expect(downstairs).toHaveTextContent("Unlock Downstairs");
 	const card = upstairs.closest("section");
 	expect(card).toHaveTextContent(
-		/Unlock Upstairs \(4th floor\)stairsorelevatorlock_open_rightUnlock Downstairs/
+		/Unlock Upstairs \(4th floor\)stairsorelevatorUnlock Downstairs/
 	);
 });
 
@@ -1096,7 +1114,7 @@ test("an unlocked upstairs door shows the Lock button, which locks through lockD
 	const lockButton = await screen.findByRole("button", {
 		name: "Lock Upstairs (4th floor)",
 	});
-	expect(lockButton).toHaveTextContent("lockLock Upstairs (4th floor)");
+	expect(lockButton).toHaveTextContent("Lock Upstairs (4th floor)");
 	expect(
 		screen.queryByRole("button", { name: "Unlock Upstairs (4th floor)" })
 	).not.toBeInTheDocument();
@@ -1150,8 +1168,8 @@ test("an unlock on a backend with no presence secret says door control isn't set
 	fireEvent.click(screen.getByRole("button", { name: "Unlock Downstairs" }));
 	const line = await screen.findByText(NOT_CONFIGURED_TEXT);
 	expect(line).toBeInTheDocument();
-	expect(line).toHaveRole("status");
-	expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	expect(line.closest("[role='status']")).not.toBeNull();
+	expect(spokenAlerts()).toEqual([]);
 	expect(
 		screen.queryByText(/Join the J floor Wi-Fi/)
 	).not.toBeInTheDocument();
@@ -1175,9 +1193,9 @@ test.each([
 		const lockButton = screen.getByRole("button", {
 			name: "Lock Upstairs (4th floor)",
 		});
-		expect(unlockButton).toHaveTextContent("lock_open_rightUnlock");
-		expect(lockButton).toHaveTextContent("lockLock");
-		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(unlockButton).toHaveTextContent("Unlock");
+		expect(lockButton).toHaveTextContent("Lock");
+		expect(spokenAlerts()).toEqual([]);
 		expect(screen.queryByText("boom")).not.toBeInTheDocument();
 	}
 );
@@ -1243,9 +1261,11 @@ test("tapping one of the two side-by-side buttons replaces both with that action
 	expect(
 		screen.queryByRole("button", { name: /Upstairs/ })
 	).not.toBeInTheDocument();
-	expect(
-		screen.queryByText("Upstairs (4th floor)", { selector: "p" })
-	).not.toBeInTheDocument();
+	await waitFor(() => {
+		expect(
+			screen.queryByText("Upstairs (4th floor)", { selector: "p" })
+		).not.toBeInTheDocument();
+	});
 });
 
 test.each([
@@ -1455,6 +1475,40 @@ test("once focus has returned to the slot, a later view change never pulls it ba
 	}
 });
 
+test("unknown position, focus Lock, a reading says locked: focus lands on Unlock, the button that stays", async () => {
+	positionAsync.mockResolvedValue("unknown");
+	renderCard();
+	const lockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_LOCK,
+	});
+	lockButton.focus();
+	positionAsync.mockResolvedValue("locked");
+	document.dispatchEvent(new Event("visibilitychange"));
+	const unlockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_UNLOCK,
+	});
+	await waitFor(() => {
+		expect(document.activeElement).toBe(unlockButton);
+	});
+});
+
+test("unknown position, focus Unlock, a reading says unlocked: focus lands on Lock, past the inert Unlock before it", async () => {
+	positionAsync.mockResolvedValue("unknown");
+	renderCard();
+	const unlockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_UNLOCK,
+	});
+	unlockButton.focus();
+	positionAsync.mockResolvedValue("unlocked");
+	document.dispatchEvent(new Event("visibilitychange"));
+	const lockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_LOCK,
+	});
+	await waitFor(() => {
+		expect(document.activeElement).toBe(lockButton);
+	});
+});
+
 test("the first read landing never takes focus", async () => {
 	renderCard();
 	await screen.findByRole("button", { name: "Unlock Upstairs (4th floor)" });
@@ -1535,7 +1589,10 @@ test("a door that never responds says so as a warning, and the button returns af
 		const text = await screen.findByText(
 			"Downstairs door didn't respond — try again."
 		);
-		expect(text.className).toMatch(/statusWarning/);
+		expect(text.closest("[data-tone]")).toHaveAttribute(
+			"data-tone",
+			"warning"
+		);
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
 			expect(
@@ -1573,7 +1630,10 @@ test.each([
 			const text = await screen.findByText(
 				"Sent — the door should open shortly."
 			);
-			expect(text.className).not.toMatch(/statusWarning|statusError/);
+			expect(text.closest("[data-tone]")).toHaveAttribute(
+				"data-tone",
+				"neutral"
+			);
 			expect(
 				screen.queryByText("Couldn't open the door.")
 			).not.toBeInTheDocument();
@@ -1601,7 +1661,7 @@ test("a lock whose attempt row was not written says the door should lock shortly
 	const text = await screen.findByText(
 		"Sent — the door should lock shortly."
 	);
-	expect(text.className).not.toMatch(/statusWarning|statusError/);
+	expect(text.closest("[data-tone]")).toHaveAttribute("data-tone", "neutral");
 });
 
 test("a second tap follows its own attempt, never the last one's outcome", async () => {
@@ -1862,4 +1922,230 @@ test("the door buttons and Check again name their keys in a chip while peeking",
 	fireEvent.click(screen.getByRole("button", { name: /shortcut/i }));
 	expect(downstairs.querySelector("kbd")).not.toBeNull();
 	expect(upstairs.querySelector("kbd")).not.toBeNull();
+});
+
+const WIFI_WARNING = "Join the J floor Wi-Fi to unlock.";
+
+test("off the Wi-Fi the warning and its Wi-Fi details link stay past 10 s, and a tap on the button brings Unlock back", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	try {
+		fetchPresenceToken.mockResolvedValue(ok(null));
+		renderCard({ wifiCard: true });
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Unlock Downstairs" })
+		);
+		expect(await screen.findByText(WIFI_WARNING)).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Wi-Fi details" })
+		).toHaveAttribute("href", "#wifi-card");
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(screen.getByText(WIFI_WARNING)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Unlock Downstairs" })
+			).toBeInTheDocument();
+		});
+		expect(screen.queryByText(WIFI_WARNING)).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("without the Wi-Fi card on the page the warning has no Wi-Fi details link", async () => {
+	fetchPresenceToken.mockResolvedValue(ok(null));
+	renderCard({ wifiCard: false });
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Unlock Downstairs" })
+	);
+	expect(await screen.findByText(WIFI_WARNING)).toBeInTheDocument();
+	expect(
+		screen.queryByRole("link", { name: "Wi-Fi details" })
+	).not.toBeInTheDocument();
+});
+
+test("the Wi-Fi details link scrolls the Wi-Fi card into view and dismisses the warning", async () => {
+	const wifiCard = document.createElement("div");
+	wifiCard.id = WIFI_CARD_ID;
+	const scrollIntoView = vi.fn();
+	wifiCard.scrollIntoView = scrollIntoView;
+	document.body.append(wifiCard);
+	try {
+		fetchPresenceToken.mockResolvedValue(ok(null));
+		renderCard({ wifiCard: true });
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Unlock Downstairs" })
+		);
+		fireEvent.click(
+			await screen.findByRole("link", { name: "Wi-Fi details" })
+		);
+		expect(scrollIntoView).toHaveBeenCalledWith({
+			behavior: "smooth",
+			block: "center",
+		});
+		expect(screen.queryByText(WIFI_WARNING)).not.toBeInTheDocument();
+	} finally {
+		wifiCard.remove();
+	}
+});
+
+test("unknown position, press Lock: the door's name folds, the Unlock button leaves, and one busy Lock button remains", async () => {
+	positionAsync.mockResolvedValue("unknown");
+	// The server call never answers, so the press stays in flight.
+	lockAsync.mockReturnValue(new Promise(() => {}));
+	renderCard();
+	const lockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_LOCK,
+	});
+	fireEvent.click(lockButton);
+	const heading = screen.getByText("Upstairs (4th floor)", {
+		selector: "p",
+	});
+	expect(heading).toHaveAttribute("data-folded");
+	const leaving = document.querySelector("[data-exit='start']");
+	expect(leaving).toHaveAttribute("inert");
+	expect(leaving).toHaveAttribute("aria-hidden", "true");
+	await waitFor(() => {
+		expect(
+			screen.queryByText("Upstairs (4th floor)", { selector: "p" })
+		).not.toBeInTheDocument();
+	});
+	expect(document.querySelector("[data-exit]")).toBeNull();
+	const upstairsButtons = screen
+		.queryAllByRole("button", { hidden: true })
+		.filter((button) => button.closest("div[class*='slot']") !== null)
+		.filter((button) => !button.textContent.includes("Downstairs"));
+	expect(upstairsButtons.map((button) => button.textContent)).toEqual([
+		"Lock",
+	]);
+	// The survivor is the button that was pressed, not a remount of it.
+	expect(upstairsButtons[0]).toBe(lockButton);
+	expect(upstairsButtons[0]).toHaveAttribute("inert");
+	expect(await screen.findByText("Sending…")).toBeInTheDocument();
+	expect(upstairsButtons[0].closest("[data-progress]")).toHaveAttribute(
+		"data-progress",
+		"busy"
+	);
+});
+
+/** Fires a `transitionend` for `propertyName` from `target`, as a browser
+ *  does when a CSS transition ends. */
+function transitionEnd(target: Element, propertyName: string): void {
+	const event = new Event("transitionend", { bubbles: true });
+	Object.defineProperty(event, "propertyName", { value: propertyName });
+	target.dispatchEvent(event);
+}
+
+test("unknown position, press Lock: only the leaving wrapper's own width transition ends the exit, before the 250 ms fallback", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	try {
+		positionAsync.mockResolvedValue("unknown");
+		lockAsync.mockReturnValue(new Promise(() => {}));
+		renderCard();
+		fireEvent.click(
+			await screen.findByRole("button", { name: UPSTAIRS_LOCK })
+		);
+		const leaving = document.querySelector("[data-exit='start']")!;
+		expect(leaving).toBeInTheDocument();
+		// A child's transition bubbles up; it is not the wrapper's exit.
+		const child = leaving.querySelector("button")!;
+		transitionEnd(child, "max-inline-size");
+		expect(leaving).toBeInTheDocument();
+		// Another property on the wrapper is not the width transition.
+		transitionEnd(leaving, "opacity");
+		expect(leaving).toBeInTheDocument();
+		// The wrapper's own width transition ends the exit at once.
+		transitionEnd(leaving, "max-inline-size");
+		expect(leaving).not.toBeInTheDocument();
+		expect(document.querySelector("[data-exit]")).toBeNull();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("a failed Lock from unknown, then a reading of unknown again: both buttons and the door's name are back, nothing exits", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	try {
+		positionAsync.mockResolvedValue("unknown");
+		lockAsync.mockResolvedValue({ status: "busy" });
+		renderCard();
+		fireEvent.click(
+			await screen.findByRole("button", { name: UPSTAIRS_LOCK })
+		);
+		expect(
+			await screen.findByText(/door is still locking/)
+		).toBeInTheDocument();
+		// The failure holds for 5s, then the door is read again.
+		await vi.advanceTimersByTimeAsync(5000);
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: UPSTAIRS_LOCK })
+			).toBeInTheDocument();
+		});
+		expect(
+			screen.getByText("Upstairs (4th floor)", { selector: "p" })
+		).not.toHaveAttribute("data-folded");
+		expect(document.querySelector("[data-exit]")).toBeNull();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("an upstairs unlock that reacted shows 'Checking the door…' (not the skeleton) until the next reading lands, then Lock", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	const held: { release?: (reading: DoorPosition) => void } = {};
+	try {
+		positionAsync.mockResolvedValueOnce("locked");
+		positionAsync.mockImplementation(
+			() =>
+				new Promise<DoorPosition>((resolve) => {
+					held.release = resolve;
+				})
+		);
+		renderCard();
+		fireEvent.click(
+			await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(
+			await screen.findByText("Checking the door…")
+		).toBeInTheDocument();
+		expect(document.querySelector("[data-door-skeleton]")).toBeNull();
+		held.release?.("unlocked");
+		expect(
+			await screen.findByRole("button", { name: UPSTAIRS_LOCK })
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText("Checking the door…")
+		).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("a downstairs unlock that opens the door buzzes once with the long pulse", async () => {
+	const vibrate = vi.fn();
+	Object.defineProperty(navigator, "vibrate", {
+		value: vibrate,
+		configurable: true,
+		writable: true,
+	});
+	try {
+		mutateAsync.mockResolvedValue({
+			status: "ok",
+			attemptId: UNLOCK_ATTEMPT,
+		});
+		setAttempt(UNLOCK_ATTEMPT, attemptRow("actuated", 5000));
+		renderCard();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Unlock Downstairs" })
+		);
+		await waitFor(() => {
+			expect(vibrate).toHaveBeenCalledWith([250]);
+		});
+		expect(vibrate).toHaveBeenCalledTimes(1);
+	} finally {
+		Reflect.deleteProperty(navigator, "vibrate");
+	}
 });

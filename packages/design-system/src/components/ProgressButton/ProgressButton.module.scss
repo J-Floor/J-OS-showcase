@@ -1,0 +1,359 @@
+/* The registered angles and colours let the ring's conic fill animate. */
+/* stylelint-disable-next-line at-rule-no-unknown -- @property is standard CSS; the linter's list predates it */
+@property --progress-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+/* stylelint-disable-next-line at-rule-no-unknown -- @property is standard CSS; the linter's list predates it */
+@property --arc {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 360deg;
+}
+
+/* stylelint-disable-next-line at-rule-no-unknown -- @property is standard CSS; the linter's list predates it */
+@property --rot {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+/* stylelint-disable-next-line at-rule-no-unknown -- @property is standard CSS; the linter's list predates it */
+@property --ring {
+	syntax: "<color>";
+	inherits: false;
+	initial-value: transparent;
+}
+
+/* stylelint-disable-next-line at-rule-no-unknown -- @property is standard CSS; the linter's list predates it */
+@property --track {
+	syntax: "<color>";
+	inherits: false;
+	initial-value: transparent;
+}
+
+.root {
+	--size: var(
+		--jf-progress-button-size,
+		var(--jf-dimension-short-component-height)
+	);
+	--tone-bg: var(--jf-surface-bg-overlay);
+	--tone-fg: var(--jf-fg-default);
+
+	/* The button's own fill: the ring is drawn in it while idle. */
+	--fill: var(--jf-fg-strong);
+
+	position: relative;
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- the circle and its message stay on one line */
+	display: inline-flex;
+	gap: 0;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 0;
+
+	&[data-tone="success"] {
+		--tone-bg: var(--jf-success-bg);
+		--tone-fg: var(--jf-success-fg);
+	}
+
+	&[data-tone="warning"] {
+		--tone-bg: var(--jf-warning-bg);
+		--tone-fg: var(--jf-warning-fg);
+	}
+
+	&[data-tone="error"] {
+		--tone-bg: var(--jf-error-bg);
+		--tone-fg: var(--jf-error-fg);
+	}
+}
+
+.label {
+	display: inline-block;
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: clip;
+}
+
+.message {
+	max-inline-size: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	opacity: 0;
+	color: var(--jf-fg-muted);
+}
+
+.messageText {
+	display: inline;
+}
+
+/* Ring layer: a ring of the button's fill, cut from the button's own box.
+   Hidden unless busy or running. */
+.button::after {
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	content: "";
+	padding: var(--jf-border-width-interactive);
+	border-radius: inherit;
+
+	--arc: 360deg;
+	--ring: var(--fill);
+	--track: var(--fill);
+
+	background: conic-gradient(
+		from var(--rot),
+		var(--ring) var(--arc),
+		var(--track) 0
+	);
+	/* stylelint-disable property-no-vendor-prefix -- WebKit reads the prefixed mask and composite that cut the ring out */
+	-webkit-mask:
+		linear-gradient(black 0 0) content-box,
+		linear-gradient(black 0 0);
+	-webkit-mask-composite: xor;
+	/* stylelint-enable property-no-vendor-prefix */
+	mask:
+		linear-gradient(black 0 0) content-box exclude,
+		linear-gradient(black 0 0);
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* Busy and running: a circle around the icon, the label collapsed. */
+.root:is([data-progress="busy"], [data-progress="running"]) {
+	gap: var(--jf-spacing-far);
+
+	/* min/max rather than block-size: Button's own dark-theme rule sets
+	   block-size with more specificity; the clamp still wins. Idle and done
+	   keep Button's own height. */
+	.button {
+		min-block-size: var(--size);
+		max-block-size: var(--size);
+		min-inline-size: var(--size);
+		max-inline-size: var(--size);
+		/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- half the circle's size, so the radius animates to exactly a circle (a "full" radius token would make the morph lag) */
+		border-radius: calc(var(--size) / 2);
+		background-color: transparent;
+
+		* {
+			color: var(--jf-fg-strong);
+		}
+	}
+
+	/* Button's content padding and gap go so the icon sits centred; the
+	   extra .button keeps this above Button's prefix padding rule. */
+	.button .content {
+		gap: 0;
+		padding-inline: 0;
+	}
+
+	.label {
+		max-inline-size: 0;
+		opacity: 0;
+	}
+
+	/* The message takes the width measured for it, so the circle opens to
+	   exactly the message's width. */
+	.message {
+		max-inline-size: none;
+		inline-size: var(--message-width, auto);
+		opacity: 1;
+	}
+
+	.button::after {
+		opacity: 1;
+	}
+}
+
+.root[data-progress="busy"] .button::after {
+	--arc: 90deg;
+	--ring: var(--jf-fg-strong);
+	--track: var(--jf-border-subtle);
+}
+
+.root[data-progress="running"] .button::after {
+	--progress-angle: 360deg;
+
+	background: conic-gradient(
+		var(--jf-success-fg) var(--progress-angle),
+		transparent 0
+	);
+}
+
+/* Done: back to its idle width in the tone, the message over the hidden label. */
+.root[data-progress="done"] {
+	.button {
+		background-color: var(--tone-bg);
+
+		* {
+			color: var(--tone-fg);
+		}
+
+		.content {
+			opacity: 0;
+		}
+	}
+
+	/* The ring is gone; the button keeps its own look. */
+	.button::after {
+		opacity: 0;
+	}
+
+	.message {
+		position: absolute;
+		inset: 0;
+		/* stylelint-disable-next-line defensive-css/require-flex-wrap -- the message is one centred block */
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		max-inline-size: none;
+		padding-inline: var(--jf-spacing-far);
+		white-space: normal;
+		text-align: center;
+		opacity: 1;
+		color: var(--tone-fg);
+
+		/* The message is laid over the button; only its link takes clicks. */
+		pointer-events: none;
+
+		a {
+			pointer-events: auto;
+			color: inherit;
+			text-decoration: underline;
+			white-space: nowrap;
+		}
+	}
+}
+
+/* A done state with a duration drains from the inline end. */
+.root[data-progress="done"][data-timed] .button::before {
+	position: absolute;
+	inset: 0;
+	content: "";
+	border-radius: inherit;
+	background-color: var(--tone-fg);
+	/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- a faint wash of the tone's own colour */
+	opacity: 0.12;
+	transform-origin: left;
+	pointer-events: none;
+}
+
+.root:dir(rtl)[data-progress="done"][data-timed] .button::before {
+	transform-origin: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.root {
+		/* stylelint-disable-next-line plugin/no-low-performance-animation-properties -- the circle and its message trade width as one morph */
+		transition: gap var(--jf-animation-duration-morph)
+			var(--jf-animation-ease-standard);
+	}
+
+	.root .button,
+	.label,
+	.content {
+		transition-duration: var(--jf-animation-duration-morph);
+		/* stylelint-disable plugin/no-low-performance-animation-properties -- the button morphs into a circle and back: width, radius, fill and padding move together */
+		transition-property:
+			max-inline-size, border-radius, background-color, border-color,
+			color, fill, stroke, padding, gap, opacity;
+		/* stylelint-enable plugin/no-low-performance-animation-properties */
+		transition-timing-function: var(--jf-animation-ease-standard);
+	}
+
+	/* The message's width and colour move with the circle; its padding does
+	   not, so the text never jumps inside a box that is still growing. */
+	.message {
+		transition-duration: var(--jf-animation-duration-morph);
+		/* stylelint-disable plugin/no-low-performance-animation-properties -- the message opens to its measured width alongside the circle */
+		transition-property: inline-size, max-inline-size, color, opacity;
+		/* stylelint-enable plugin/no-low-performance-animation-properties */
+		transition-timing-function: var(--jf-animation-ease-standard);
+	}
+
+	/* The ring's arc retracts and recolours during the morph, with no
+	   full-ring step in between. */
+	.button::after {
+		transition-duration: var(--jf-animation-duration-morph);
+		transition-property: --ring, opacity;
+		transition-timing-function: var(--jf-animation-ease-standard);
+	}
+
+	/* Entering busy or running: the arc retracts and recolours, and the ring
+	   snaps in rather than fading. Leaving to done keeps the base list, so
+	   the arc does not grow back while the ring fades. */
+	.root:is([data-progress="busy"], [data-progress="running"]) .button::after {
+		transition-property: --arc, --ring, --track;
+	}
+
+	/* Turning goes through --rot, not transform, so the ring's own colours
+	   and arc are never rotated with it. */
+	.root[data-progress="busy"] .button::after {
+		animation: turn calc(var(--jf-animation-duration-morph) * 4) linear
+			infinite;
+	}
+
+	.root[data-progress="running"] .button::after {
+		--progress-angle: 0deg;
+
+		animation: fill var(--progress-duration) linear forwards;
+	}
+
+	.root[data-progress="done"][data-timed] .button::before {
+		animation: drain var(--progress-duration) linear forwards;
+	}
+
+	/* A refusal or a warning shakes the button once, decaying. */
+	.root[data-progress="done"][data-tone="error"] .button,
+	.root[data-progress="done"][data-tone="warning"] .button {
+		animation: shake 420ms var(--jf-animation-ease-standard);
+	}
+}
+
+@keyframes turn {
+	to {
+		--rot: 360deg;
+	}
+}
+
+@keyframes fill {
+	to {
+		--progress-angle: 360deg;
+	}
+}
+
+@keyframes drain {
+	from {
+		transform: scaleX(1);
+	}
+
+	to {
+		transform: scaleX(0);
+	}
+}
+
+/* The shake's offsets are a fixed decaying sequence, not design spacing. */
+@keyframes shake {
+	/* stylelint-disable scale-unlimited/declaration-strict-value -- a fixed decaying sequence of offsets, not design spacing */
+	15% {
+		transform: translateX(-8px);
+	}
+
+	35% {
+		transform: translateX(7px);
+	}
+
+	55% {
+		transform: translateX(-5px);
+	}
+
+	75% {
+		transform: translateX(3px);
+	}
+
+	90% {
+		transform: translateX(-1px);
+	}
+	/* stylelint-enable scale-unlimited/declaration-strict-value */
+}

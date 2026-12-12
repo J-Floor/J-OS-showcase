@@ -144,7 +144,7 @@ export function SpacePage() {
 			</Tabs.Bar>
 			<Tabs.Content value="access">
 				<div class={styles.grid}>
-					<UnlockCard active={isAccessTab()} />
+					<UnlockCard active={isAccessTab()} wifiCard={showsInfo()} />
 					<Show when={showsInfo()}>
 						{/* Renders nothing for non-guests (no access window). */}
 						<CountdownCard />

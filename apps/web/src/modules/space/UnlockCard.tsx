@@ -3,16 +3,15 @@ import { Show, type JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import { doorOpensFor } from "../../../convex/lib/derive.ts";
-import { canLock, type LockSlot } from "../../../convex/lib/doorLocks.ts";
+import { type LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { RowActionButton } from "../../shared/actions/RowActions.tsx";
 import { useQuery } from "../../shared/data/useQuery.ts";
 
+import { type DoorSlots, createDoorSlots } from "./createDoorSlots.ts";
 import { DOORS_TARGET, createDoorKeys } from "./doorActions.ts";
 import { createDoorActuation } from "./doorActuation.ts";
 import { LOCKABLE_SLOTS, createDoorPositions } from "./doorPositions.ts";
 import { DoorSlot } from "./DoorSlot.tsx";
-import { createDoorStatusHolds } from "./doorStatusHolds.ts";
-import { type SlotView, viewForReading } from "./doorView.ts";
 import { SpaceCard } from "./SpaceCard.tsx";
 import styles from "./UnlockCard.module.scss";
 
@@ -32,9 +31,9 @@ import styles from "./UnlockCard.module.scss";
  * One panel, no tabs: each door shows the action its bolt calls for — Unlock
  * when locked, Lock when unlocked, both side by side when the position is
  * unknown — and a door that cannot lock (`LOCK_CAPABILITIES`) always shows
- * Unlock. An offline lock shows a note instead of buttons, and so does a
- * backend with no door provider (`NOT_CONFIGURED_TEXT`, the server's
- * `DoorNotConfigured` sentence). The header's refresh button re-reads the
+ * Unlock. An offline lock shows a warning-toned button with the contacts line,
+ * until a reading changes it. A backend with no door provider shows the
+ * server's `DoorNotConfigured` sentence (`NOT_CONFIGURED_TEXT`) the same way. The header's refresh button re-reads the
  * bolt.
  *
  * Each tap fetches a fresh presence token (proof this device is on the J floor
@@ -45,21 +44,13 @@ import styles from "./UnlockCard.module.scss";
  * reaction arrives: the attempt's `actuatedAt` is the server's clock, and a
  * phone's can be seconds off. A door that never reacts says so.
  */
-export function UnlockCard(props: { active?: boolean }): JSX.Element {
+export function UnlockCard(props: {
+	active?: boolean;
+	/** Whether the Wi-Fi card is on the page: a result links to it only then. */
+	wifiCard?: boolean;
+}): JSX.Element {
 	const person = useQuery(api.people.getCurrentPerson, {});
 	const contacts = useQuery(api.door.doorContacts, {});
-	const holds = createDoorStatusHolds((slot) => {
-		if (canLock(slot)) doors.readFresh(slot);
-	});
-	const doors = createDoorPositions({
-		enabled: canSeeDoors,
-		hasStatus: (slot) => holds.statuses().has(slot),
-	});
-	const { actuate } = createDoorActuation({
-		holds,
-		doors,
-		contacts: doorContacts,
-	});
 
 	/** Whether the person's door access is granted right now; false while
 	 *  loading. */
@@ -73,17 +64,28 @@ export function UnlockCard(props: { active?: boolean }): JSX.Element {
 		return contacts.data() ?? null;
 	}
 
-	function slotView(slot: LockSlot): SlotView {
-		const status = holds.statuses().get(slot);
-		if (status) return { kind: "text", status };
-		return canLock(slot)
-			? viewForReading(slot, doors.position(slot), doorContacts())
-			: { kind: "button", action: "unlock" };
-	}
+	// The slots and the positions read each other, so each reaches the other
+	// through an accessor; both exist before any of them is called.
+	const slots = createDoorSlots({
+		reading: (slot) => doors.position(slot),
+		readFresh: (slot) => {
+			doors.readFresh(slot);
+		},
+		enabled: canSeeDoors,
+	});
+	const doors = createDoorPositions({
+		enabled: canSeeDoors,
+		hasStatus: (slot) => slots.isHeld(slot),
+	});
+	const { actuate } = createDoorActuation({
+		slots,
+		doors,
+		contacts: doorContacts,
+	});
 
-	const refresh = createDoorRefresh(holds, doors);
+	const refresh = createDoorRefresh(slots, doors);
 	const keys = createDoorKeys({
-		view: slotView,
+		state: slots.state,
 		press: (slot, action) => void actuate(slot, action),
 		canRefresh: refresh.canRefresh,
 		refresh: refresh.refresh,
@@ -97,9 +99,14 @@ export function UnlockCard(props: { active?: boolean }): JSX.Element {
 		return (
 			<DoorSlot
 				slot={slot}
-				view={() => slotView(slot)}
+				state={() => slots.state(slot)}
+				contacts={doorContacts}
+				hasWifiCard={() => props.wifiCard === true}
 				actions={keys.doors[slot]}
 				onPress={(action) => void actuate(slot, action)}
+				onDismiss={() => {
+					slots.dispatch(slot, { type: "dismiss" });
+				}}
 			/>
 		);
 	}
@@ -134,7 +141,7 @@ export function UnlockCard(props: { active?: boolean }): JSX.Element {
 /** The header's "Check again": re-reads every bolt that is not held on a
  *  status line, and whether it can run right now. */
 function createDoorRefresh(
-	holds: ReturnType<typeof createDoorStatusHolds>,
+	slots: DoorSlots,
 	doors: ReturnType<typeof createDoorPositions>
 ) {
 	return {
@@ -143,10 +150,10 @@ function createDoorRefresh(
 			// loading then, and a key press must not get past that).
 			if (LOCKABLE_SLOTS.some((slot) => doors.isChecking(slot))) return;
 			for (const slot of LOCKABLE_SLOTS)
-				if (!holds.statuses().has(slot)) doors.recheck(slot);
+				if (!slots.isHeld(slot)) doors.recheck(slot);
 		},
 		canRefresh: (): boolean =>
-			!LOCKABLE_SLOTS.every((slot) => holds.statuses().has(slot)),
+			!LOCKABLE_SLOTS.every((slot) => slots.isHeld(slot)),
 	};
 }
 

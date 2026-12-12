@@ -17,6 +17,7 @@ export type RefusalStatus = Exclude<
 
 export const SENDING_TEXT = "Sending…";
 export const WAKING_TEXT = "Waking the door…";
+export const CHECKING_TEXT = "Checking the door…";
 export const NOT_CONFIGURED_TEXT = doorMessages.DoorNotConfigured;
 export const NOT_CONFIGURED_CODE =
 	"DoorNotConfigured" satisfies DoorError["type"];
@@ -51,13 +52,8 @@ export const ACTION_COPY: Record<
 		errorFallback: "Couldn't lock the door.",
 	},
 };
-export const DOOR_ACTIONS = [
-	"unlock",
-	"lock",
-] as const satisfies readonly DoorAction[];
-
 export function offsiteText(action: DoorAction): string {
-	return `Join the J floor Wi-Fi to ${action} — the Wi-Fi card has the details.`;
+	return `Join the J floor Wi-Fi to ${action}.`;
 }
 
 export function openText(remainingMs: number): string {

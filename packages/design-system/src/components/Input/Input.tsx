@@ -32,7 +32,7 @@ export type InputProps<Key = unknown> = PropsWithDisabling<
 	Omit<MakeFieldOwnProps, "required"> &
 		Omit<CustomFieldInputProps, "value"> & {
 			/** Material Symbols ligature rendered before the input. */
-			leadingIconName?: IconProps["children"] | undefined;
+			leadingIconName?: IconProps["children"];
 			/**
 			 * Rendered after the input, inside the field — a shortcut hint, a
 			 * unit, a clear button. Not an icon name, because the things that

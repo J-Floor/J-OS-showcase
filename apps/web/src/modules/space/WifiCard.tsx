@@ -170,6 +170,9 @@ function WifiEditForm(props: {
 	);
 }
 
+/** The Wi-Fi card's element id: a door's result links to it. */
+export const WIFI_CARD_ID = "wifi-card";
+
 /**
  * Access-tab card showing a scannable Wi-Fi QR code right in the card.
  * Board/admin additionally get an "Edit" affordance to change the network
@@ -207,7 +210,10 @@ export function WifiCard(props: { active?: boolean }) {
 	});
 
 	return (
-		<SpaceCard.Root loading={credentials.data() === undefined}>
+		<SpaceCard.Root
+			id={WIFI_CARD_ID}
+			loading={credentials.data() === undefined}
+		>
 			<SpaceCard.Header title="Wi-Fi network">
 				<SpaceCard.Action>
 					<Show when={canEditWifi() && !edit.editing()}>

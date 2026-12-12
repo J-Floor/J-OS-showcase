@@ -4,75 +4,75 @@ import { createEffect, on } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { DoorAttemptView } from "../../../convex/doorLog.ts";
-import {
-	LOCK_CAPABILITIES,
-	canLock,
-	type LockSlot,
-} from "../../../convex/lib/doorLocks.ts";
+import { canLock, type LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { type DoorAction } from "../../../convex/lib/doorProvider.ts";
 import { call } from "../../lib/call.ts";
 import { LOCK_SLOTS, slotInfo } from "../../shared/doors/lockSlots.ts";
 
+import { type DoorSlots } from "./createDoorSlots.ts";
 import { createDoorAttempt, type DoorAttemptWatch } from "./doorAttempt.ts";
 import {
 	ACTION_COPY,
 	NOT_CONFIGURED_CODE,
-	SENDING_TEXT,
-	WAKING_TEXT,
 	type RefusalStatus,
 	noResponseText,
 	offsiteText,
-	openText,
 	resultText,
 } from "./doorCopy.ts";
 import { type createDoorPositions } from "./doorPositions.ts";
-import { type DoorStatusHolds } from "./doorStatusHolds.ts";
+import { type SlotResult } from "./doorSlotMachine.ts";
 import { fetchPresenceToken } from "./presence.ts";
 
-const STATUS_HOLD_MS = 5000;
-
-function holdWarning(holds: DoorStatusHolds, slot: LockSlot, text: string) {
-	holds.hold(slot, { tone: "warning", text }, STATUS_HOLD_MS);
+/** Numbers each slot's taps. A step that resumes after its slot's flow
+ *  moved on belongs to a flow nobody is waiting for, and dispatches nothing.
+ *  A disable needs no new number: the machine ignores flow events outside
+ *  `sending` and `waking`. */
+function createFlows() {
+	const numbers: Record<LockSlot, number> = { downstairs: 0, upstairs: 0 };
+	return {
+		/** Starts a new flow on `slot`; the returned check says whether it is
+		 *  still the slot's newest. */
+		begin(slot: LockSlot): () => boolean {
+			numbers[slot] += 1;
+			const flow = numbers[slot];
+			return () => numbers[slot] === flow;
+		},
+	};
 }
 
-function holdError(holds: DoorStatusHolds, slot: LockSlot, text: string) {
-	holds.hold(slot, { tone: "error", text }, STATUS_HOLD_MS);
-}
-
-/** The provider took the command, but there is no attempt to follow: the
- *  door still acts, so this is not a failure to retry. */
-function holdSentUnfollowed(
-	holds: DoorStatusHolds,
-	slot: LockSlot,
-	action: DoorAction
-) {
-	holds.hold(
-		slot,
-		{ tone: "muted", text: ACTION_COPY[action].sent },
-		STATUS_HOLD_MS
-	);
-}
-
-/** Holds the refusal's status when the server did not accept the action. */
-function holdRefusal(
-	holds: DoorStatusHolds,
+/** What a refused action shows: a debounced tap is a no-op, the rest warn. */
+function refusalResult(
 	slot: LockSlot,
 	action: DoorAction,
-	refusal: { status: RefusalStatus; contacts: string | null }
-) {
-	holds.hold(
-		slot,
-		{
-			tone: refusal.status === "debounced" ? "muted" : "warning",
-			text: resultText(
-				refusal.status,
-				slotInfo(slot).label,
-				action,
-				refusal.contacts
-			),
-		},
-		STATUS_HOLD_MS
-	);
+	status: RefusalStatus,
+	contacts: string | null
+): SlotResult {
+	return {
+		tone: status === "debounced" ? "neutral" : "warning",
+		text: resultText(status, slotInfo(slot).label, action, contacts),
+	};
+}
+
+/** What a tap shows when the presence check gave no token: the check
+ *  failed, or this device is off the J floor network. */
+function presenceResult(
+	action: DoorAction,
+	presence: Awaited<ReturnType<typeof fetchPresenceToken>>
+): SlotResult {
+	if (presence.isErr())
+		return {
+			tone:
+				presence.error.code === NOT_CONFIGURED_CODE
+					? "warning"
+					: "error",
+			text: presence.error.message,
+		};
+	return {
+		tone: "warning",
+		text: offsiteText(action),
+		link: "wifi",
+		sticky: true,
+	};
 }
 
 /**
@@ -80,7 +80,10 @@ function holdRefusal(
  * hear back about: set from the server accepting it until its attempt says
  * how the door reacted.
  */
-function createDoorAttempts(holds: DoorStatusHolds) {
+function createDoorAttempts(
+	slots: DoorSlots,
+	finish: (slot: LockSlot, result: SlotResult) => void
+) {
 	const attempts: Record<LockSlot, DoorAttemptWatch> = {
 		downstairs: createDoorAttempt(),
 		upstairs: createDoorAttempt(),
@@ -94,9 +97,9 @@ function createDoorAttempts(holds: DoorStatusHolds) {
 		);
 
 	/** Ends the wait on `slot`'s attempt once the server knows how it went:
-	 *  the door reacted (hold for `durationMs`, counted from now), it never
-	 *  did, or there is no attempt to follow. While the attempt loads or is
-	 *  still `accepted`, the slot keeps waiting. */
+	 *  the door reacted (its hold starts, counted from now), it never did, or
+	 *  there is no attempt to follow. While the attempt loads or is still
+	 *  `accepted`, the slot keeps waiting. */
 	function settle(slot: LockSlot, view: DoorAttemptView | null | undefined) {
 		const action = awaiting.get(slot);
 		if (
@@ -109,28 +112,18 @@ function createDoorAttempts(holds: DoorStatusHolds) {
 		awaiting.delete(slot);
 		attempts[slot].stop();
 		if (view === null) {
-			holdSentUnfollowed(holds, slot, action);
+			finish(slot, { tone: "neutral", text: ACTION_COPY[action].sent });
 			return;
 		}
 		// tsgolint-disable-next-line no-domain-decisions -- shows the unconfirmed warning in place of the hold; the view words that one state differently
 		if (view.actuation === "unconfirmed") {
-			holdWarning(holds, slot, noResponseText(slotInfo(slot).label));
+			finish(slot, {
+				tone: "warning",
+				text: noResponseText(slotInfo(slot).label),
+			});
 			return;
 		}
-		const isMomentary =
-			// tsgolint-disable-next-line no-domain-decisions -- a momentary unlock gets the timed hold; the view animates that hold
-			action === "unlock" && LOCK_CAPABILITIES[slot].momentary;
-		holds.hold(
-			slot,
-			{
-				tone: "muted",
-				text: isMomentary
-					? openText(view.durationMs)
-					: ACTION_COPY[action].progress,
-			},
-			view.durationMs,
-			isMomentary ? openText : undefined
-		);
+		slots.dispatch(slot, { type: "reacted", durationMs: view.durationMs });
 	}
 
 	return {
@@ -151,66 +144,85 @@ function createDoorAttempts(holds: DoorStatusHolds) {
  * Sends a door's unlock or lock and follows it to the end. Each tap fetches a
  * fresh presence token (proof this device is on the J floor network) and
  * hands it to the action. Once the server accepts the action, the door's
- * attempt (`doorLog.attempt`) is followed and the status says the door is
- * open only after the door has actually reacted. The countdown then runs for
- * `durationMs` on the phone's own clock, from the moment the reaction
+ * attempt (`doorLog.attempt`) is followed, and the slot's state machine
+ * (`createDoorSlots`) moves on when the door actually reacts. The hold then
+ * runs for `durationMs` on the phone's own clock, from the moment the reaction
  * arrives: the attempt's `actuatedAt` is the server's clock, and a phone's
  * can be seconds off. A door that never reacts says so.
  */
 export function createDoorActuation(options: {
-	holds: DoorStatusHolds;
+	slots: DoorSlots;
 	doors: ReturnType<typeof createDoorPositions>;
 	/** The door contacts line for an offline lock; null when not configured. */
 	contacts: () => string | null;
 }) {
-	const { holds, doors, contacts } = options;
+	const { slots, doors, contacts } = options;
 	const unlock = useAction(api.doorActions.unlockDoor);
 	const lock = useAction(api.doorActions.lockDoor);
-	const attempts = createDoorAttempts(holds);
+	const flows = createFlows();
 
-	async function actuate(slot: LockSlot, action: DoorAction) {
-		if (canLock(slot)) doors.reset(slot);
-		holds.release(slot);
-		attempts.cancel(slot);
-		holds.setStatus(slot, { tone: "muted", text: SENDING_TEXT });
-		const { errorFallback } = ACTION_COPY[action];
-		const presence = await fetchPresenceToken(errorFallback);
-		if (presence.isErr()) {
-			const hold =
-				presence.error.code === NOT_CONFIGURED_CODE
-					? holdWarning
-					: holdError;
-			hold(holds, slot, presence.error.message);
-			return;
-		}
-		if (presence.value === null) {
-			holdWarning(holds, slot, offsiteText(action));
-			return;
-		}
+	/** Ends `slot`'s flow with a result the slot shows. */
+	function finish(slot: LockSlot, result: SlotResult) {
+		slots.dispatch(slot, { type: "finished", ...result });
+	}
+	const attempts = createDoorAttempts(slots, finish);
+
+	/** Sends the action with the presence token and follows the attempt it
+	 *  opens. A step resuming after its flow moved on dispatches nothing. */
+	async function send(
+		slot: LockSlot,
+		action: DoorAction,
+		presence: string,
+		isCurrent: () => boolean
+	) {
 		const run = { lock, unlock }[action];
 		const result = await call(
-			run.mutateAsync({ lock: slot, presence: presence.value }),
-			errorFallback
+			run.mutateAsync({ lock: slot, presence }),
+			ACTION_COPY[action].errorFallback
 		);
+		if (!isCurrent()) return;
 		if (result.isErr()) {
-			holdError(holds, slot, result.error.message);
+			finish(slot, {
+				tone: "error",
+				text: result.error.message,
+			});
 			return;
 		}
 		const outcome = result.value;
 		if (outcome.status !== "ok") {
-			holdRefusal(holds, slot, action, {
-				status: outcome.status,
-				contacts: contacts(),
-			});
+			finish(
+				slot,
+				refusalResult(slot, action, outcome.status, contacts())
+			);
 			return;
 		}
 		if (outcome.attemptId === null) {
-			holdSentUnfollowed(holds, slot, action);
+			finish(slot, {
+				tone: "neutral",
+				text: ACTION_COPY[action].sent,
+			});
 			return;
 		}
-		if (holds.isDisposed()) return;
-		holds.setStatus(slot, { tone: "muted", text: WAKING_TEXT });
+		slots.dispatch(slot, { type: "accepted" });
+		if (slots.state(slot).kind !== "waking") return;
 		attempts.follow(slot, action, outcome.attemptId);
+	}
+
+	async function actuate(slot: LockSlot, action: DoorAction) {
+		slots.dispatch(slot, { type: "press", action });
+		if (slots.state(slot).kind !== "sending") return;
+		const isCurrent = flows.begin(slot);
+		if (canLock(slot)) doors.reset(slot);
+		attempts.cancel(slot);
+		const presence = await fetchPresenceToken(
+			ACTION_COPY[action].errorFallback
+		);
+		if (!isCurrent()) return;
+		if (presence.isErr() || presence.value === null) {
+			finish(slot, presenceResult(action, presence));
+			return;
+		}
+		await send(slot, action, presence.value, isCurrent);
 	}
 
 	return { actuate };

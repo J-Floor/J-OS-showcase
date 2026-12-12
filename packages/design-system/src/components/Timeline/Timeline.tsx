@@ -13,7 +13,7 @@ export type TimelineEntry = {
 	/** Epoch ms. */
 	at: number;
 	/** Material Symbols ligature. Default `ICONS.event`. */
-	icon?: IconProps["children"] | undefined;
+	icon?: IconProps["children"];
 	title: string;
 	detail?: string | undefined;
 	actor?: string | undefined;

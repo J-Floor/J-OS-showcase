@@ -1,0 +1,33 @@
+.svg {
+	inline-size: 1em;
+	block-size: 1em;
+	overflow: visible;
+}
+
+.shackle,
+.body {
+	fill: none;
+	stroke: currentcolor;
+	/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- SVG stroke in viewBox units, matched to Material Symbols weight 300 */
+	stroke-width: 1.5;
+}
+
+.keyhole {
+	fill: currentcolor;
+}
+
+.shackle {
+	transform-box: view-box;
+	/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- the right leg's top in viewBox units: the pivot */
+	transform-origin: 16px 10px;
+
+	.svg[data-open="true"] & {
+		/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- swing that lifts the left leg clear of the body */
+		transform: rotate(24deg);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		transition: transform var(--jf-animation-duration-morph)
+			var(--jf-animation-ease-standard);
+	}
+}

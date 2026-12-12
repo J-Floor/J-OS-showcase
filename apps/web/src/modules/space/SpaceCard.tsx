@@ -40,6 +40,8 @@ type SpaceCardRootProps = {
 	 *  shows as a "Loading" status, and the header action, body and note
 	 *  wait. */
 	loading?: boolean;
+	/** The section's id, so another part of the page can scroll to it. */
+	id?: string;
 	children: JSX.Element;
 };
 
@@ -50,6 +52,7 @@ function Root(props: SpaceCardRootProps): JSX.Element {
 			value={{ loading: () => props.loading === true, help }}
 		>
 			<Card.Root
+				id={props.id}
 				class={styles.card}
 				asChild={(rootProps) => <section {...rootProps()} />}
 			>

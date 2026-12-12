@@ -54,7 +54,7 @@ export type NumberInputProps<Key = unknown> = PropsWithDisabling<
 		Omit<NumberInputRootProps, "min" | "max" | "onValueCommit" | InputKey> &
 		Pick<NumberInputInputProps, InputKey> & {
 			/** Material Symbols ligature rendered before the input. */
-			leadingIconName?: IconProps["children"] | undefined;
+			leadingIconName?: IconProps["children"];
 			/** Hide the scrubber + increment/decrement control, allowing typing only. */
 			onlyAllowTyping?: boolean | undefined;
 			/** Show a button that clears the input's value while it is non-empty. */
