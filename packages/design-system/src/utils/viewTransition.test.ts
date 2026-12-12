@@ -48,7 +48,10 @@ function fakeTransitions() {
 	};
 }
 
-afterEach(() => {
+afterEach(async () => {
+	// A test can leave a session open. The module keeps it as `updating`, so the
+	// next test would join it. Let it settle first.
+	await transitionSettled();
 	restoreViewTransitions();
 	delete document.documentElement.dataset.vt;
 });

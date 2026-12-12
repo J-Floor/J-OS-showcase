@@ -75,6 +75,8 @@ test("an inline chip is hidden until peeking", () => {
 	expect(screen.queryByRole("group", { name: "D" })).toBeNull();
 	fireEvent.keyDown(document, { key: "Alt", altKey: true });
 	expect(screen.getByRole("group", { name: "D" })).toBeInTheDocument();
+	// The hold lives in a module-level store; release it or it leaks into later files.
+	fireEvent.keyUp(document, { key: "Alt", altKey: false });
 });
 
 test("a tooltip chip renders regardless of peeking", () => {

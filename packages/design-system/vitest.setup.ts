@@ -1,4 +1,30 @@
+import { cleanup } from "@solidjs/testing-library";
+
 import { setDeferredImmediate } from "./src/components/Deferred/Deferred.tsx";
+
+// @solidjs/testing-library registers its own afterEach(cleanup) at import time.
+// With isolate: false the module is cached, so only the first file gets that hook.
+// Register it here, in the setup file, which runs once per test file.
+afterEach(() => {
+	cleanup();
+	// Tests that write document.body directly (innerHTML) leave their nodes behind.
+	document.body.replaceChildren();
+});
+
+// A shared worker keeps the window from one test file to the next. Undo what
+// a file may leave on it, as a fresh worker would: spies and stubbed globals,
+// a faked View Transitions API, and attributes that overlays set on <html>
+// and <body> (scroll lock, inert, pointer-events).
+afterAll(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	Reflect.deleteProperty(document, "startViewTransition");
+	for (const element of [document.documentElement, document.body]) {
+		for (const name of element.getAttributeNames()) {
+			element.removeAttribute(name);
+		}
+	}
+});
 
 // jsdom has no ResizeObserver; ark/zag's Tabs.Indicator observes the active tab
 // to sync the sliding indicator rect. Stub it so component tests can mount.

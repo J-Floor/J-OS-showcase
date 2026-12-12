@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 
-import { codeHealthCoverage, codeHealthReporting } from "@j-os/config-vite";
+import {
+	codeHealthCoverage,
+	codeHealthReporting,
+	sharedWorkerProjects,
+} from "@j-os/config-vite";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
@@ -22,6 +26,10 @@ export default defineConfig({
 		environment: "jsdom",
 		...codeHealthReporting,
 		maxWorkers: "100%",
+		projects: sharedWorkerProjects({
+			root: import.meta.dirname,
+			directories: ["src"],
+		}),
 		globals: true,
 		coverage: codeHealthCoverage({ include: ["src/**/*.{ts,tsx}"] }),
 		setupFiles: [jestDomSetup, resizeObserverSetup, domStorageSetup],

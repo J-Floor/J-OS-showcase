@@ -1,9 +1,20 @@
+import { cleanup } from "@solidjs/testing-library";
 import type { convexTest } from "convex-test";
 import { afterEach, vi } from "vitest";
 
 import type { Id } from "../convex/_generated/dataModel";
 import { linkLogin } from "../convex/lib/authRecords.ts";
 import { normalizeEmail } from "../convex/lib/emailAddress.ts";
+
+// @solidjs/testing-library registers afterEach(cleanup) at import time, which
+// a cached module under isolate: false never does again. Register it here, per
+// file. Tests that write document.body directly leave nodes behind; clear them.
+// Convex tests run under edge-runtime, which has no document.
+afterEach(() => {
+	if (typeof document === "undefined") return;
+	cleanup();
+	document.body.replaceChildren();
+});
 
 // convex-test arms each scheduled job with `setTimeout(scheduledTime - now)`.
 // Node fires any delay past its 32-bit limit (~24.8 days) after 1 ms, so a

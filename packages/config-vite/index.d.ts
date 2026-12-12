@@ -18,3 +18,16 @@ export function codeHealthCoverage(options: {
 	include: string[];
 	exclude: string[];
 };
+
+export function sharedWorkerProjects(options: {
+	root: string;
+	directories: string[];
+}): {
+	extends: true;
+	test: {
+		name: string;
+		isolate: boolean;
+		include?: string[];
+		exclude?: string[];
+	};
+}[];

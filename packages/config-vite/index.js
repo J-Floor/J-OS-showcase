@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import solid from "vite-plugin-solid";
 
 /**
@@ -53,4 +56,56 @@ export function codeHealthCoverage({ include, exclude = [] }) {
 		include,
 		exclude: ["**/*.test.*", ...exclude],
 	};
+}
+
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+
+/**
+ * @param {string} root
+ * @param {string[]} directories
+ * @returns {string[]}
+ */
+function mockingTestFiles(root, directories) {
+	return directories.flatMap((directory) =>
+		readdirSync(join(root, directory), {
+			recursive: true,
+			encoding: "utf8",
+		})
+			.filter(
+				(file) => TEST_FILE.test(file) && !file.includes("node_modules")
+			)
+			.map((file) => join(directory, file))
+			.filter((file) =>
+				readFileSync(join(root, file), "utf8").includes("vi.mock(")
+			)
+	);
+}
+
+/**
+ * Vitest projects that share workers between test files. A worker keeps its
+ * module cache from one file to the next, which skips most per-file setup.
+ * A file that calls `vi.mock` runs in its own worker: an earlier file may
+ * already hold the real module, and the mock would never reach it. Files are
+ * found by scanning `directories` (relative to `root`) on each run, so a new mocking
+ * test needs no config change. Use it as `test.projects`.
+ * @param {{ root: string, directories: string[] }} options
+ */
+export function sharedWorkerProjects({ root, directories }) {
+	const mocking = mockingTestFiles(root, directories);
+	const shared = {
+		extends: true,
+		test: {
+			name: "shared",
+			isolate: false,
+			exclude: ["**/node_modules/**", ...mocking],
+		},
+	};
+	if (mocking.length === 0) return [shared];
+	return [
+		shared,
+		{
+			extends: true,
+			test: { name: "isolated", isolate: true, include: mocking },
+		},
+	];
 }

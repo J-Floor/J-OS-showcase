@@ -1,6 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 
 import { Table } from "./Table.tsx";
 import { rowIndex } from "./testRowIds.ts";
@@ -678,13 +686,24 @@ function pressInGrid(key: string): void {
 }
 
 describe("Table ring in a windowed table", () => {
-	// jsdom has no `scrollIntoView` to spy on until one is put there.
-	if (!("scrollIntoView" in HTMLElement.prototype))
+	// jsdom has no `scrollIntoView` to spy on until one is put there. Put it there
+	// for this block only: on HTMLElement.prototype it shadows any Element.prototype
+	// patch in a later file, so it must come off again.
+	let didShimScrollIntoView = false;
+	beforeAll(() => {
+		if ("scrollIntoView" in HTMLElement.prototype) return;
+		didShimScrollIntoView = true;
 		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
 			value: () => {},
 			configurable: true,
 			writable: true,
 		});
+	});
+	afterAll(() => {
+		if (didShimScrollIntoView)
+			delete (HTMLElement.prototype as { scrollIntoView?: unknown })
+				.scrollIntoView;
+	});
 
 	afterEach(() => {
 		vi.restoreAllMocks();

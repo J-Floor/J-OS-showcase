@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
 	codeHealthCoverage,
 	codeHealthReporting,
+	sharedWorkerProjects,
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
@@ -170,6 +171,10 @@ export default defineConfig(({ mode }) => ({
 		// Vitest defaults to availableParallelism - 1 workers, i.e. a single worker
 		// on a 2-vCPU CI runner. Use every CPU: ~45% faster there.
 		maxWorkers: "100%",
+		projects: sharedWorkerProjects({
+			root: import.meta.dirname,
+			directories: ["src", "convex"],
+		}),
 		// Deterministic public env for tests. `VITE_RECAPTCHA_SITE_KEY` normally
 		// comes from a local `.env.local` (gitignored), which CI does not have — so
 		// a test that drives the reCAPTCHA-gated submit path (e.g. VisitorRegister)

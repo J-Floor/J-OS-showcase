@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { afterEach } from "vitest";
 
 import { ShortcutPeekProvider, useShortcutPeek } from "./shortcutPeek.tsx";
 
@@ -11,6 +12,12 @@ function Probe() {
 		</>
 	);
 }
+
+// pressAlt() and the holds above never release Alt. The hold lives in a store that
+// outlives this file under isolate: false, so release it after every test.
+afterEach(() => {
+	fireEvent.keyUp(document, { key: "Alt", altKey: false });
+});
 
 test("peeking is off by default", () => {
 	render(() => (
@@ -51,10 +58,6 @@ test("without a provider, peeking is simply off", () => {
 });
 
 function withPlatform(platform: string, run: () => void): void {
-	const original = Object.getOwnPropertyDescriptor(
-		Navigator.prototype,
-		"platform"
-	);
 	Object.defineProperty(navigator, "platform", {
 		value: platform,
 		configurable: true,
@@ -62,8 +65,7 @@ function withPlatform(platform: string, run: () => void): void {
 	try {
 		run();
 	} finally {
-		if (original)
-			Object.defineProperty(Navigator.prototype, "platform", original);
+		Reflect.deleteProperty(navigator, "platform");
 	}
 }
 

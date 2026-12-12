@@ -266,6 +266,14 @@ test("a lone modifier or a navigation key records nothing", () => {
 	document.body.innerHTML = `<button aria-keyshortcuts="N">New</button>`;
 	press(document.body, { key: "Shift", code: "ShiftLeft", shiftKey: true });
 	press(document.body, { key: "Alt", code: "AltLeft", altKey: true });
+	// The held-Alt state lives in a module-level store; release it or it leaks into later files.
+	document.body.dispatchEvent(
+		new KeyboardEvent("keyup", {
+			bubbles: true,
+			key: "Alt",
+			code: "AltLeft",
+		})
+	);
 	press(document.body, { key: "Escape", code: "Escape" });
 	press(document.body, { key: "ArrowDown", code: "ArrowDown" });
 	expect(recentActivation()).toBeNull();
