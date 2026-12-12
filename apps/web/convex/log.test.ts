@@ -695,6 +695,135 @@ describe("module with actor or person narrowing", () => {
 	});
 });
 
+describe("log.forSubject with side both", () => {
+	it("merges a person's subject and actor rows newest first, each marked with its sides", async () => {
+		const { backend, adaId, rows } = await setup();
+		const self = await seedRow(backend, {
+			at: 350,
+			kind: "wifi.updated",
+			module: "space",
+			actorId: adaId,
+			personId: adaId,
+			details: { type: "fields", fields: ["ssid"] },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const both = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "both" },
+		});
+		expect(both.map((row) => row._id)).toEqual([
+			rows.wifi,
+			self,
+			rows.requestStatus,
+		]);
+		expect(both.map((row) => row.sides)).toEqual([
+			["by"],
+			["about", "by"],
+			["about"],
+		]);
+	});
+
+	it("lists a row on both sides once", async () => {
+		const { backend, adaId } = await setup();
+		const self = await seedRow(backend, {
+			at: 350,
+			kind: "wifi.updated",
+			module: "space",
+			actorId: adaId,
+			personId: adaId,
+			details: { type: "fields", fields: ["ssid"] },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const both = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "both" },
+		});
+		expect(both.filter((row) => row._id === self)).toHaveLength(1);
+	});
+
+	it("reads each side's SUBJECT_LIMIT newest, then keeps the newest SUBJECT_LIMIT of both together", async () => {
+		const { backend, adaId, boId } = await setup();
+		await backend.run(async (context) => {
+			for (let index = 0; index < SUBJECT_LIMIT + 5; index++) {
+				await context.db.insert("activityLog", {
+					at: 1000 + index,
+					kind: "wifi.updated",
+					module: "space",
+					actor: "person",
+					actorId: adaId,
+					personId: boId,
+					details: { type: "fields", fields: ["ssid"] },
+				});
+				await context.db.insert("activityLog", {
+					at: 10_000 + index,
+					kind: "wifi.updated",
+					module: "space",
+					actor: "person",
+					actorId: boId,
+					personId: adaId,
+					details: { type: "fields", fields: ["ssid"] },
+				});
+			}
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const both = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "both" },
+		});
+		// The `about` side holds the newest rows of both, so the cap keeps them.
+		expect(both).toHaveLength(SUBJECT_LIMIT);
+		expect(both[0].at).toBe(10_000 + SUBJECT_LIMIT + 4);
+		expect(both.at(-1)?.at).toBe(10_000 + 5);
+		expect(both.every((row) => row.sides?.join() === "about")).toBe(true);
+		const ats = both.map((row) => row.at);
+		expect(ats).toEqual(ats.toSorted((first, second) => second - first));
+	});
+
+	it("returns only the newest SUBJECT_LIMIT rows of both sides together", async () => {
+		const { backend, adaId, boId } = await setup();
+		const newerBy = await backend.run(async (context) => {
+			const ids: Id<"activityLog">[] = [];
+			for (let index = 0; index < SUBJECT_LIMIT; index++)
+				ids.push(
+					await context.db.insert("activityLog", {
+						at: 50_000 + index,
+						kind: "wifi.updated",
+						module: "space",
+						actor: "person",
+						actorId: adaId,
+						personId: boId,
+						details: { type: "fields", fields: ["ssid"] },
+					})
+				);
+			for (let index = 0; index < 5; index++)
+				await context.db.insert("activityLog", {
+					at: 1000 + index,
+					kind: "wifi.updated",
+					module: "space",
+					actor: "person",
+					actorId: boId,
+					personId: adaId,
+					details: { type: "fields", fields: ["ssid"] },
+				});
+			return ids;
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const both = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "both" },
+		});
+		expect(both).toHaveLength(SUBJECT_LIMIT);
+		expect(new Set(both.map((row) => row._id))).toEqual(new Set(newerBy));
+		expect(both.every((row) => row.sides?.join() === "by")).toBe(true);
+	});
+
+	it("marks a one-side history with the side it was read by", async () => {
+		const { backend, adaId, rows } = await setup();
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const about = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "about" },
+		});
+		expect(about.map((row) => row.sides)).toEqual([["about"]]);
+		expect(about[0]._id).toBe(rows.requestStatus);
+	});
+});
+
 describe("forSubject and head limits", () => {
 	it("caps a `by` history at SUBJECT_LIMIT, newest kept", async () => {
 		const { backend, boId } = await setup();
@@ -801,5 +930,29 @@ describe("malformed people ids", () => {
 describe("log constants", () => {
 	it("the live head holds more rows than one page, so headMax can exceed pageSize", () => {
 		expect(LOG_HEAD_MAX).toBeGreaterThan(LOG_PAGE_SIZE);
+	});
+});
+
+describe("log queries and the search text", () => {
+	it("never returns searchText, which only the search index reads", async () => {
+		const { backend, boId, adaId } = await setup();
+		await backend.run((context) =>
+			context.db.insert("activityLog", {
+				at: 100,
+				kind: "person.note_added",
+				module: "people",
+				actor: "person",
+				actorId: boId,
+				personId: adaId,
+				details: { type: "none" },
+				searchText: "added note bo example",
+			})
+		);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const rows = await asBoard.query(api.log.forSubject, {
+			subject: { person: adaId, side: "about" },
+		});
+		expect(rows.some((row) => row.at === 100)).toBe(true);
+		for (const row of rows) expect(row).not.toHaveProperty("searchText");
 	});
 });

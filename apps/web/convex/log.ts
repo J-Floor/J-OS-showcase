@@ -23,6 +23,8 @@ import {
 	SUBJECT_LIMIT,
 	type IdFilter,
 	type LogEntry,
+	type PersonSide,
+	type SubjectSide,
 } from "./lib/activity/read.ts";
 import { LOG_HEAD_MAX, LOG_PAGE_SIZE } from "./lib/constants.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
@@ -36,7 +38,7 @@ function knownEntity(filter: IdFilter): boolean {
 const subjectArgument = v.union(
 	v.object({
 		person: v.string(),
-		side: v.union(v.literal("about"), v.literal("by")),
+		side: v.union(v.literal("about"), v.literal("by"), v.literal("both")),
 	}),
 	v.object({ entity: v.string() })
 );
@@ -181,28 +183,54 @@ export const search = can("view")
 		},
 	});
 
-/** A person's rows as subject (`about`: personId) or as actor (`by`: actorId). */
-async function personRows(
-	context: QueryCtx,
-	subject: { person: Id<"people">; side: "about" | "by" }
-): Promise<Doc<"activityLog">[]> {
-	const table = context.db.query("activityLog");
-	return subject.side === "about"
-		? table
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", subject.person)
-				)
-				.order("desc")
-				.take(SUBJECT_LIMIT)
-		: table
-				.withIndex("by_actorId_and_at", (range) =>
-					range.eq("actorId", subject.person)
-				)
-				.order("desc")
-				.take(SUBJECT_LIMIT);
+/** The sides a row is on for one person: `about` if they are its subject,
+ *  `by` if they are its actor. */
+function sidesOf(row: Doc<"activityLog">, person: Id<"people">): SubjectSide[] {
+	return [
+		...(row.personId === person ? (["about"] as const) : []),
+		...(row.actorId === person ? (["by"] as const) : []),
+	];
 }
 
-/** The history of one person (as subject or as actor) or one entity, newest first. */
+/** A person's rows as subject (`about`: personId), as actor (`by`: actorId),
+ *  or both. Each side reads its own newest SUBJECT_LIMIT rows; `both` merges
+ *  them newest first, and a row on both sides appears once. */
+async function personRows(
+	context: QueryCtx,
+	subject: { person: Id<"people">; side: PersonSide }
+): Promise<LogEntry[]> {
+	const about =
+		subject.side === "by"
+			? []
+			: await context.db
+					.query("activityLog")
+					.withIndex("by_personId_and_at", (range) =>
+						range.eq("personId", subject.person)
+					)
+					.order("desc")
+					.take(SUBJECT_LIMIT);
+	const by =
+		subject.side === "about"
+			? []
+			: await context.db
+					.query("activityLog")
+					.withIndex("by_actorId_and_at", (range) =>
+						range.eq("actorId", subject.person)
+					)
+					.order("desc")
+					.take(SUBJECT_LIMIT);
+	// Both sides together are the newest SUBJECT_LIMIT rows, not two lists.
+	const entries = await joinEntries(
+		context,
+		mergeNewest([about, by]).slice(0, SUBJECT_LIMIT)
+	);
+	return entries.map((entry) => ({
+		...entry,
+		sides: sidesOf(entry, subject.person),
+	}));
+}
+
+/** The history of one person (as subject, as actor, or both) or one entity, newest first. */
 export const forSubject = can("view")
 	.the("Log")
 	.asQuery({
@@ -223,10 +251,7 @@ export const forSubject = can("view")
 			}
 			const person = personIdOf(context, subject.person);
 			if (person === null) return [];
-			return joinEntries(
-				context,
-				await personRows(context, { person, side: subject.side })
-			);
+			return personRows(context, { person, side: subject.side });
 		},
 	});
 

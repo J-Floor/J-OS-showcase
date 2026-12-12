@@ -1,4 +1,5 @@
 import type { ActivityDetails } from "../../../convex/lib/activity/details.ts";
+import { OUTCOME_PHRASE } from "../../../convex/lib/activity/labels.ts";
 import type { LogEntry } from "../../../convex/lib/activity/read.ts";
 import type { LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { slotInfo } from "../doors/lockSlots.ts";
@@ -102,17 +103,6 @@ export const DOOR_TRIGGER_LABEL = {
 	Extract<ActivityDetails, { type: "door" }>["trigger"],
 	string
 >;
-
-/** A non-ok outcome as a phrase in a sentence: "failed", "dry run". */
-const OUTCOME_PHRASE: Record<
-	Exclude<keyof typeof OUTCOME_LABEL, "ok">,
-	string
-> = {
-	partial: "partial",
-	failed: "failed",
-	"dry-run": "dry run",
-	busy: "busy",
-};
 
 /** A grant or revoke of door access, worded by its outcome: a failed or
  *  dry-run grant must not read "Granted". */

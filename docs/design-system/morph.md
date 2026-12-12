@@ -70,7 +70,11 @@ row. `go` returns nothing, so the session waits for what joins it: a change
 of path (the app's page transition joins and holds it until the path commits,
 up to `SETTLE_CAP_MS`), or a change of search params alone, which commits
 within a task. An overlay that opens later claims nothing, the row's ghost
-paints nothing, and the page just changes. `Timeline` calls it for a linked row when given `navigate`.
+paints nothing, and the page just changes. A link that leaves the page
+(another pathname) also names the app's page region (`setPageRegion`,
+registered by the app's page-transition hook) in both snapshots under its own
+name and kind: the page transition only joins a transition already running,
+too late to name the old page, which would otherwise vanish at once. `Timeline` calls it for a linked row when given `navigate`.
 
 Table rows need nothing. `TableRow` marks each row with its id and each
 cell's content with its column id. The row's id is the table's row id (what

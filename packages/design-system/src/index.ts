@@ -232,6 +232,7 @@ export {
 	activeTransition,
 	afterTransition,
 	canAnimate,
+	setPageRegion,
 	viewTransition,
 	type AppTransitionName,
 } from "./utils/viewTransition.ts";
@@ -329,6 +330,10 @@ export {
 	type TimelineProps,
 } from "./components/Timeline/Timeline.tsx";
 export { Chip, type ChipProps } from "./components/Chip/Chip.tsx";
+export {
+	ToggleChip,
+	type ToggleChipProps,
+} from "./components/ToggleChip/ToggleChip.tsx";
 export {
 	Combobox,
 	type ComboboxOptionProps,

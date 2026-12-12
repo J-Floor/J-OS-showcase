@@ -15,6 +15,7 @@ import { Button } from "../Button/Button.tsx";
 import { EmptyState } from "../EmptyState/EmptyState.tsx";
 import { Icon, type IconProps } from "../Icon/Icon.tsx";
 import { Skeleton } from "../Skeleton/Skeleton.tsx";
+import { ToggleChip } from "../ToggleChip/ToggleChip.tsx";
 
 import styles from "./Timeline.module.scss";
 import { createEndOfList } from "./timelineEnd.ts";
@@ -147,9 +148,15 @@ function EntryRow(props: {
 		if (!navigate || !row || isModifiedClick(event) || !isSameOrigin(href))
 			return;
 		event.preventDefault();
-		void followLink(row, () => {
-			navigate(href);
-		});
+		const isLeavingPage =
+			new URL(href, location.href).pathname !== location.pathname;
+		void followLink(
+			row,
+			() => {
+				navigate(href);
+			},
+			{ isLeavingPage }
+		);
 	}
 	return (
 		<li
@@ -231,19 +238,14 @@ function KindFilters(props: {
 		<div class={styles.filters}>
 			<For each={props.kinds}>
 				{(group) => (
-					<button
-						type="button"
-						class={styles.toggle}
-						aria-pressed={props.isOn(group.kind)}
-						classList={{
-							[styles.toggleOff]: !props.isOn(group.kind),
-						}}
-						onClick={() => {
+					<ToggleChip
+						isPressed={props.isOn(group.kind)}
+						onPressedChange={() => {
 							props.onToggle(group.kind);
 						}}
 					>
 						{group.kind} ({group.count})
-					</button>
+					</ToggleChip>
 				)}
 			</For>
 		</div>

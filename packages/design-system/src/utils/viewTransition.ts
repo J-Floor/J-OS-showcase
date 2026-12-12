@@ -130,6 +130,30 @@ export type TransitionKind =
 	| "table-expand"
 	| AppTransitionName;
 
+/** The app's page region: the content area a page change animates under its
+ *  own name (the sidebar and topbar stay still). */
+type PageRegion = {
+	element: () => HTMLElement | undefined;
+	name: AppTransitionName;
+};
+
+let pageRegion: PageRegion | undefined;
+
+/**
+ * Registers the page region, once, from the app's page-transition hook. A
+ * followed link names it in the old snapshot when it leaves the page: the
+ * page transition only joins a running transition, too late to name the old
+ * page itself.
+ */
+export function setPageRegion(region: PageRegion | undefined): void {
+	pageRegion = region;
+}
+
+/** The registered page region, if any. */
+export function currentPageRegion(): PageRegion | undefined {
+	return pageRegion;
+}
+
 export type TransitionScope = {
 	/**
 	 * A name holds one element per session: asking for a name another

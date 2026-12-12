@@ -116,6 +116,44 @@ function useSheetSections(isOpen: Accessor<boolean>, person: () => PersonRow) {
 	};
 }
 
+/** The Log section, board-only. Its sides are owned by the sheet, so its header
+ *  link follows the chips. */
+function LogSectionItem(props: {
+	person: PersonRow;
+	shortcut?: Hotkey | undefined;
+	sides: ReadonlySet<PersonLogSide>;
+	onSidesChange: (sides: ReadonlySet<PersonLogSide>) => void;
+}) {
+	return (
+		<Can I="view" the="Log">
+			<Accordion.Item value="history">
+				<Accordion.ItemTitle shortcut={props.shortcut}>
+					Log
+					<Accordion.ItemAction>
+						<Button
+							as="a"
+							href={personLogUrl(props.person._id, props.sides)}
+							variant="tertiary"
+						>
+							Open all logs
+						</Button>
+					</Accordion.ItemAction>
+				</Accordion.ItemTitle>
+				<Accordion.ItemContent>
+					{/* Mounted only once the section is opened: the timeline
+				    opens its own Convex subscription, and the sheet is
+				    re-rendered for every row the board steps through. */}
+					<PersonTimeline
+						personId={props.person._id}
+						sides={props.sides}
+						onSidesChange={props.onSidesChange}
+					/>
+				</Accordion.ItemContent>
+			</Accordion.Item>
+		</Can>
+	);
+}
+
 function StatusSectionItem(props: {
 	person: PersonRow;
 	editing?: boolean | undefined;
@@ -192,8 +230,11 @@ export function PersonDetail(props: {
 		() => props.isOpen(),
 		() => props.person
 	);
-	// The Log section's side: its toggle and its header link share it.
-	const [logSide, setLogSide] = createSignal<PersonLogSide>("about");
+	// The Log section's on-sides: its chips and its header link share them.
+	// Both are on by default.
+	const [logSides, setLogSides] = createSignal<ReadonlySet<PersonLogSide>>(
+		new Set<PersonLogSide>(["about", "by"])
+	);
 
 	return (
 		<Accordion.Root
@@ -236,34 +277,12 @@ export function PersonDetail(props: {
 					<BoardNotes person={props.person} />
 				</Accordion.ItemContent>
 			</Accordion.Item>
-			<Can I="view" the="Log">
-				<Accordion.Item value="history">
-					<Accordion.ItemTitle
-						shortcut={sections.shortcut("history")}
-					>
-						Log
-						<Accordion.ItemAction>
-							<Button
-								as="a"
-								href={personLogUrl(props.person._id, logSide())}
-								variant="tertiary"
-							>
-								Open all logs
-							</Button>
-						</Accordion.ItemAction>
-					</Accordion.ItemTitle>
-					<Accordion.ItemContent>
-						{/* Mounted only once the section is opened: the timeline
-				    opens its own Convex subscription, and the sheet is
-				    re-rendered for every row the board steps through. */}
-						<PersonTimeline
-							personId={props.person._id}
-							side={logSide()}
-							onSideChange={setLogSide}
-						/>
-					</Accordion.ItemContent>
-				</Accordion.Item>
-			</Can>
+			<LogSectionItem
+				person={props.person}
+				shortcut={sections.shortcut("history")}
+				sides={logSides()}
+				onSidesChange={setLogSides}
+			/>
 		</Accordion.Root>
 	);
 }

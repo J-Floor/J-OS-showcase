@@ -1,5 +1,10 @@
 import type { EnumOption } from "@j-os/design-system";
 
+import {
+	EMAIL_LABEL,
+	FIELD_LABEL,
+	STEP_LABEL,
+} from "../../../convex/lib/activity/labels.ts";
 import type {
 	PersonStatus,
 	StatusFact,
@@ -14,7 +19,6 @@ import type {
 import {
 	BOARD_STEPS,
 	type BoardStepId,
-	RETIRED_DOOR_KEY_STEP_ID,
 } from "../../../convex/lib/onboardingSteps.ts";
 import {
 	formatDateOnly,
@@ -385,51 +389,16 @@ export function stateLabel(state: string | undefined): string | undefined {
 		: nowIn(tierLabel, stageLabel);
 }
 
-const STEP_LABEL: Record<string, string> = {
-	welcome: "the welcome screen",
-	document: "the agreement",
-	rules: "the house rules",
-	[RETIRED_DOOR_KEY_STEP_ID]: "door-key setup",
-	visit: "their first visit",
-};
-
 /** "Completed onboarding step: document" → "Completed the agreement". */
 export function stepLabel(step: unknown): string {
 	return typeof step === "string" ? (STEP_LABEL[step] ?? step) : "a step";
 }
 
 /** Board-facing name for a field the audit log recorded an edit to. */
-const FIELD_LABEL: Record<string, string> = {
-	phone: "Phone",
-	firstName: "First name",
-	lastName: "Last name",
-	hostedBy: "Hosted by",
-	hostNote: "Host note",
-	ventureName: "Venture",
-	"venture.name": "Venture",
-	"venture.productStage": "Product stage",
-	"venture.fundingStage": "Funding stage",
-	"venture.teamSize": "Team size",
-	"venture.description": "Venture description",
-	"venture.whyJoin": "Why they want to join",
-	"venture.pastBuilt": "What they built before",
-	"venture.links": "Links",
-	"venture.referral": "Referral",
-	vertical: "Verticals",
-	notes: "Board notes",
-};
 
 export function fieldLabel(field: string | undefined): string {
 	return field === undefined ? "A field" : (FIELD_LABEL[field] ?? field);
 }
-
-const EMAIL_LABEL: Record<string, string> = {
-	approval: "you're in",
-	rejection: "application turned down",
-	upgrade: "upgraded to member",
-	verify: "verify your email",
-	expiry: "guest access ending",
-};
 
 export function emailLabel(kind: unknown): string {
 	return typeof kind === "string"

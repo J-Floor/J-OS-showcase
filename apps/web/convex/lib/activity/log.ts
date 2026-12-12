@@ -3,6 +3,7 @@ import type { MutationCtx } from "../../_generated/server";
 
 import type { ActivityEntry } from "./entry.ts";
 import { MODULE_OF } from "./kinds.ts";
+import { searchTextFor } from "./searchText.ts";
 
 function actorOf(
 	system: true | undefined,
@@ -26,10 +27,14 @@ export async function logActivity(
 	// the same as any entry with no actor.
 	// oxlint-disable-next-line no-unused-vars -- the flag is stripped here so it never reaches db.insert
 	const { system, migrated, at, ...fields } = entry;
-	return context.db.insert("activityLog", {
+	const row = {
 		...fields,
 		at: at ?? Date.now(),
 		module: MODULE_OF[entry.kind],
 		actor: actorOf(system, fields.actorId),
+	};
+	return context.db.insert("activityLog", {
+		...row,
+		searchText: await searchTextFor(context, row),
 	});
 }

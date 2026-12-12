@@ -75,22 +75,6 @@
 	gap: var(--jf-spacing-close);
 }
 
-.toggle {
-	align-self: start;
-	padding: var(--jf-spacing-close) var(--jf-spacing-near);
-	border: var(--jf-border-width-decorative) solid var(--jf-fg-muted);
-	border-radius: var(--jf-radius-full);
-	background: none;
-	color: var(--jf-fg-default);
-	cursor: pointer;
-
-	@include typo.jf-typo-body-small;
-}
-
-.toggleOff {
-	opacity: var(--jf-opacity-disabled);
-}
-
 /* Windowed: the spacers stand in for the lines outside the window, and each
    line keeps its own bottom spacing so its measured height includes it. */
 .windowed {

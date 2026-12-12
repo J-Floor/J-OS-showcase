@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { logActivity } from "./lib/activity/log.ts";
+import { searchTextFor } from "./lib/activity/searchText.ts";
 import { eraseAuthRecords, eraseLogin } from "./lib/authRecords.ts";
 import { abandoned, purgeConfirmTokens } from "./lib/confirmToken.ts";
 import { peopleByEmail } from "./lib/emailAddress.ts";
@@ -153,6 +154,10 @@ async function clearActed(
 		await context.db.patch(row._id, {
 			actorId: undefined,
 			actor: "unknown",
+			searchText: await searchTextFor(context, {
+				...row,
+				actorId: undefined,
+			}),
 		});
 	budget.left -= rows.length;
 	return rows.length < BATCH_SIZE && hasRoom(budget);
@@ -236,7 +241,18 @@ async function eraseDocument(
 	if (isHost) delete (value as { hostedBy?: string }).hostedBy;
 	if (!changed && !isHost) return "kept";
 	const kept = unknownActor(table, fields, value, person._id);
-	await context.db.replace(doc._id, kept);
+	// An activity row the person made keeps its text without their name.
+	const keptRow =
+		kept === value
+			? kept
+			: {
+					...kept,
+					searchText: await searchTextFor(context, {
+						...(fields as unknown as Doc<"activityLog">),
+						actorId: undefined,
+					}),
+				};
+	await context.db.replace(doc._id, keptRow);
 	return "stripped";
 }
 

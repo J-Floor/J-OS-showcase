@@ -555,6 +555,9 @@ export default defineSchema({
 		slot: v.optional(lockSlot),
 		outcome: v.optional(doorLogOutcome),
 		details: activityDetails,
+		// Written by `logActivity` (`lib/activity/searchText.ts`); never read
+		// by a client. Optional until `backfillSearchText` has run on every row.
+		searchText: v.optional(v.string()),
 	})
 		.index("by_at", ["at"])
 		.index("by_module_and_at", ["module", "at"])
@@ -576,6 +579,10 @@ export default defineSchema({
 		.index("by_module_and_personId_and_at", ["module", "personId", "at"])
 		.searchIndex("search_label", {
 			searchField: "label",
+			filterFields: ["module", "actorId", "personId"],
+		})
+		.searchIndex("search_text", {
+			searchField: "searchText",
 			filterFields: ["module", "actorId", "personId"],
 		}),
 	/**

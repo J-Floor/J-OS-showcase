@@ -10,6 +10,7 @@ import {
 	type QueryCtx,
 } from "./_generated/server";
 import { logActivity } from "./lib/activity/log.ts";
+import { searchTextFor } from "./lib/activity/searchText.ts";
 import { hasAttendance } from "./lib/attendance.ts";
 import { eraseLogin, renameLogin } from "./lib/authRecords.ts";
 import { keepsBreakGlassKey } from "./lib/derive.ts";
@@ -215,6 +216,23 @@ export const check = internalQuery({
 	},
 });
 
+/** Rebuilds an activity row's search text after its people were repointed,
+ *  so the dropped person's name leaves it. Other tables pass through. A name an
+ *  older row still carries for the kept person stays (a known limit of an
+ *  audit log). */
+async function refreshSearchText(
+	context: MutationCtx,
+	{ table, doc }: Naming
+): Promise<void> {
+	if (table !== "activityLog") return;
+	const logId = context.db.normalizeId("activityLog", doc._id);
+	const row = logId === null ? null : await context.db.get(logId);
+	if (row === null) return;
+	await context.db.patch(row._id, {
+		searchText: await searchTextFor(context, row),
+	});
+}
+
 /** The audit row a merge leaves on the kept person. */
 async function recordMerge(
 	context: MutationCtx,
@@ -285,6 +303,7 @@ export const apply = internalMutation({
 			await ((await isKeptAlreadyHolding(context, naming, keepId))
 				? context.db.delete(_id)
 				: context.db.replace(_id, value));
+			await refreshSearchText(context, naming);
 			moved += 1;
 		}
 		// Signature rows moved without going through insertSignature.

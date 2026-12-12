@@ -69,6 +69,11 @@ describe("activity kinds", () => {
 				searchField: "label",
 				filterFields: ["module", "actorId", "personId"],
 			},
+			{
+				indexDescriptor: "search_text",
+				searchField: "searchText",
+				filterFields: ["module", "actorId", "personId"],
+			},
 		]);
 	});
 });

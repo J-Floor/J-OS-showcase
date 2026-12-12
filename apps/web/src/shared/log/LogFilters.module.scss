@@ -31,6 +31,18 @@
 	}
 }
 
+/* The person filter keeps a fixed width beside the search. On a phone it
+   takes the full row like the other controls. */
+.actor {
+	flex: 0 0 14rem;
+	min-inline-size: 0;
+
+	@include bp.phone {
+		flex: none;
+		inline-size: auto;
+	}
+}
+
 /* One line of module chips. On a phone it scrolls sideways instead of
    wrapping into a tall stack. */
 /* stylelint-disable defensive-css/require-scrollbar-gutter -- the bar hides its scrollbar, so there is no gutter to keep */

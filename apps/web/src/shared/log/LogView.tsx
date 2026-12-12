@@ -25,9 +25,10 @@ import { type EntryView, entryBody } from "./entryBody.ts";
 import styles from "./LogView.module.scss";
 import { useLogSearch, type LogSearchArgs } from "./useLogSearch.ts";
 
-/** Whose or what's history: a person as subject or actor, or one entity key. */
-export type LogSubject =
-	| { person: Id<"people">; side: "about" | "by" }
+/** Whose or what's history: a person as subject, as actor, or both, or one
+ *  entity key. */
+type LogSubject =
+	| { person: Id<"people">; side: "about" | "by" | "both" }
 	| { entity: string };
 
 /** What the view shows. `subject` is one bounded history. `filter` is the
@@ -73,11 +74,11 @@ function linksHere(row: LogEntry, subject: LogSubject | undefined): boolean {
 function toEntries(
 	rows: LogEntry[],
 	selectedId: string | undefined,
-	view: EntryView,
+	viewOf: (row: LogEntry) => EntryView,
 	subject?: LogSubject
 ): TimelineEntry[] {
 	return rows.map((row) => {
-		const entry = entryBody(row, view);
+		const entry = entryBody(row, viewOf(row));
 		return {
 			...entry,
 			href: linksHere(row, subject) ? undefined : entry.href,
@@ -86,9 +87,21 @@ function toEntries(
 	});
 }
 
-/** The view a subject is drawn in: a person's own "About" side, or any other. */
-function viewOf(subject: LogSubject): EntryView {
-	return "person" in subject && subject.side === "about" ? "about" : "other";
+/** The view one row of a subject is drawn in. On a person's "About" side the
+ *  title stands alone. On "both", a row about this person stands alone, and so
+ *  does a row with no person and no email. Any other row leads with its other
+ *  person's name, or, for a migrated row with an email but no person, with the
+ *  address it was written under. Any other subject leads with the name. */
+function viewOfRow(subject: LogSubject, row: LogEntry): EntryView {
+	if (!("person" in subject)) return "other";
+	if (subject.side === "both")
+		// The backend marks each row's sides. A row with no person and no
+		// address names no one, so it is read as about them too.
+		return row.sides?.includes("about") === true ||
+			(row.personId === undefined && row.email === undefined)
+			? "about"
+			: "other";
+	return subject.side === "about" ? "about" : "other";
 }
 
 /** The log as one view. A `subject` is a bounded history with client-side
@@ -157,7 +170,7 @@ function SubjectLog(props: {
 						entries={toEntries(
 							list(),
 							props.selectedId,
-							viewOf(props.subject),
+							(row) => viewOfRow(props.subject, row),
 							props.subject
 						)}
 						groupByDay
@@ -213,7 +226,11 @@ function PagedTimeline(props: {
 				{(rows) => (
 					<Timeline
 						navigate={navigate}
-						entries={toEntries(rows(), props.selectedId, "other")}
+						entries={toEntries(
+							rows(),
+							props.selectedId,
+							() => "other"
+						)}
 						filters="none"
 						virtualize
 						{...(props.ranked

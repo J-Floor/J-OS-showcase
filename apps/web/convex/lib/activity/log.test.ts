@@ -143,3 +143,56 @@ describe("subjectOf", () => {
 		expect(subjectOf("perks")).toBeNull();
 	});
 });
+
+describe("logActivity search text", () => {
+	it("writes the kind's words, the label, and the person's and actor's names", async () => {
+		const backend = convexTest(schema, modules);
+		const row = await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "ada@example.com",
+				firstName: "Ada",
+				lastName: "Example",
+				tier: "member",
+				stage: "active",
+				stageSince: 0,
+			});
+			const actorId = await context.db.insert("people", {
+				email: "grace@example.com",
+				firstName: "Grace",
+				lastName: "Sample",
+				tier: "board",
+				stage: "active",
+				stageSince: 0,
+			});
+			const id = await logActivity(context, {
+				kind: "door.unlock",
+				personId,
+				actorId,
+				label: "Front Door",
+				details: {
+					type: "door",
+					trigger: "cron",
+					lockNames: ["Front Door"],
+				},
+			});
+			return context.db.get(id);
+		});
+		expect(row?.searchText).toBe(
+			"door unlock unlocked front ada example grace sample"
+		);
+	});
+
+	it("writes no actor name for a system entry", async () => {
+		const backend = convexTest(schema, modules);
+		const row = await backend.run(async (context) => {
+			const id = await logActivity(context, {
+				kind: "system.retention",
+				system: true,
+				label: "Door log",
+				details: { type: "count", count: 3 },
+			});
+			return context.db.get(id);
+		});
+		expect(row?.searchText).toBe("cleaned up old entries door log");
+	});
+});

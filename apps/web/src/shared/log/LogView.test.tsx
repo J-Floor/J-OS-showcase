@@ -374,3 +374,77 @@ describe("LogView opens a linked row through the router", () => {
 		expect(navigate).toHaveBeenCalledWith("/community?person=p2");
 	});
 });
+
+describe("LogView shows both sides of a person", () => {
+	const ADA = "p1";
+	const GRACE = "p2";
+	// Ada, the person whose card it is, is the actor of the first row and the
+	// subject of the second. The third is a row by Ada about Grace.
+	const byAdaAboutGrace = {
+		...perkRow("by-ada", "Dinner"),
+		kind: "person.note_added",
+		actorId: ADA,
+		personId: GRACE,
+		personName: "Grace Hopper",
+		label: undefined,
+		sides: ["by"],
+	};
+	const aboutAda = {
+		...perkRow("about-ada", "Dinner"),
+		kind: "person.note_added",
+		actorId: GRACE,
+		personId: ADA,
+		personName: "Ada Lovelace",
+		label: undefined,
+		sides: ["about"],
+	};
+
+	it("asks convex for the person's rows on both sides", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({ data: () => [] } as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: ADA as never, side: "both" } }}
+			/>
+		));
+		const args = vi.mocked(useQuery).mock.calls.at(0)?.[1] as () => unknown;
+		expect(args()).toEqual({ subject: { person: ADA, side: "both" } });
+	});
+
+	it("leads a row by the person about someone else with that someone's name, and not a row about the person", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [byAdaAboutGrace, aboutAda],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: ADA as never, side: "both" } }}
+			/>
+		));
+		expect(
+			screen.getByText("Grace Hopper: Added a note")
+		).toBeInTheDocument();
+		expect(screen.getByText("Added a note")).toBeInTheDocument();
+		expect(screen.queryByText("Ada Lovelace: Added a note")).toBeNull();
+	});
+
+	it("keeps a migrated row's address leading its title when it names no person", () => {
+		const migrated = {
+			...perkRow("migrated", "Dinner"),
+			kind: "person.note_added",
+			actorId: undefined,
+			personId: undefined,
+			email: "old-address@example.com",
+			label: undefined,
+		};
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [migrated],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: ADA as never, side: "both" } }}
+			/>
+		));
+		expect(
+			screen.getByText("old-address@example.com: Added a note")
+		).toBeInTheDocument();
+	});
+});

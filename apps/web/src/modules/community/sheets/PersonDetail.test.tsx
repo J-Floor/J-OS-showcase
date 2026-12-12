@@ -227,6 +227,19 @@ test("does not subscribe to the timeline while the Log section is closed", () =>
 	);
 });
 
+test('"Open all logs" opens the person\'s rows while both sides are on', () => {
+	renderAs("board", () => (
+		<PersonDetail
+			isOpen={isShown}
+			person={person({ status: ACTIVE_MEMBER, _id: "p1" })}
+		/>
+	));
+	expect(screen.getByRole("link", { name: "Open all logs" })).toHaveAttribute(
+		"href",
+		"/log?person=p1"
+	);
+});
+
 test('shows "Came from" listing the attended event(s) when the person came through one', () => {
 	attendedEventsRows.current = [
 		{ eventId: "event1", name: "Hackathon Demo Night", confirmedAt: 0 },

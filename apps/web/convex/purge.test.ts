@@ -6,6 +6,7 @@ import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
 import { components, internal } from "./_generated/api";
+import { logActivity } from "./lib/activity/log.ts";
 import { issueToken } from "./lib/confirmToken.ts";
 import { BATCH_SIZE, PURGE_WRITE_BUDGET } from "./purge.ts";
 import schema from "./schema.ts";
@@ -1686,5 +1687,68 @@ describe("purgeEmail and the TV pairing approver", () => {
 				now: Date.now(),
 			})
 		).toBe("claimed");
+	});
+});
+
+describe("erasure scrubs the erased person's name from search text", () => {
+	it("rebuilds the text of a row they made, without their name or email, and keeps the other person's", async () => {
+		const backend = setup();
+		const { stayId } = await seedEverywhere(backend);
+		const made = await backend.run(async (context) => {
+			const gone = await context.db
+				.query("people")
+				.withIndex("by_email", (range) => range.eq("email", GONE.email))
+				.unique();
+			if (gone === null) throw new Error("GONE not seeded");
+			return logActivity(context, {
+				kind: "person.note_added",
+				actorId: gone._id,
+				personId: stayId,
+				details: { type: "none" },
+			});
+		});
+		const before = await backend.run((context) => context.db.get(made));
+		expect(before?.searchText).toContain("zebulon");
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		const after = await backend.run((context) => context.db.get(made));
+		expect(after?.actor).toBe("unknown");
+		expect(after?.searchText).toBe("added note stay person");
+	});
+
+	it("rebuilds the text of a row an abandoned prospect made, without their name", async () => {
+		const backend = convexTest(schema, modules);
+		const { goneId, made } = await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "acted-prospect@example.com",
+				firstName: "Acted",
+				lastName: "Prospect",
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: Date.now() - 30 * DAY,
+			});
+			const rowId = await context.db.insert("activityLog", {
+				at: Date.now(),
+				kind: "application.submitted",
+				module: "people",
+				actor: "person",
+				actorId: personId,
+				details: { type: "none" },
+				searchText: "submitted application acted prospect",
+			});
+			return { goneId: personId, made: rowId };
+		});
+
+		await backend.mutation(internal.purge.purgeUnverified, {});
+
+		const [gone, kept] = await backend.run(async (context) => [
+			await context.db.get(goneId),
+			await context.db.get(made),
+		]);
+		expect(gone).toBeNull();
+		expect(kept?.searchText).toBe("submitted application");
 	});
 });

@@ -8,6 +8,7 @@ import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { searchTextOf } from "./lib/activity/searchText.ts";
 import { issueToken } from "./lib/confirmToken.ts";
 import { setDoorProviderForTests } from "./lib/doorProvider.ts";
 import {
@@ -1182,5 +1183,66 @@ describe("merge activity log", () => {
 		expect(own?.actorId).toBe(keep);
 		expect(others?.personId).toBe(guest);
 		expect(others?.actorId).toBe(keep);
+	});
+	it("rebuilds the search text of a repointed row, so the dropped person's name leaves it", async () => {
+		const backend = convexTest(schema, modules);
+		const { keep, drop, guest } = await seed(backend);
+		const at = Date.now();
+		const ids = await backend.run(async (context) => {
+			await context.db.patch(drop, {
+				firstName: "Dana",
+				lastName: "Dropped",
+			});
+			return [
+				await context.db.insert("activityLog", {
+					at,
+					kind: "person.transition",
+					module: "people",
+					actor: "person",
+					actorId: drop,
+					personId: drop,
+					details: { type: "transition", event: "promote" },
+					searchText: "stale dana dropped",
+				}),
+				await context.db.insert("activityLog", {
+					at,
+					kind: "person.field_edit",
+					module: "people",
+					actor: "person",
+					actorId: drop,
+					personId: guest,
+					details: {
+						type: "fieldEdit",
+						field: "firstName",
+						before: "A",
+						after: "B",
+					},
+					searchText: "stale dana dropped",
+				}),
+			];
+		});
+		await backend.mutation(internal.merge.apply, {
+			keepId: keep,
+			dropId: drop,
+			patch: {},
+		});
+		const [own, others] = await backend.run(async (context) =>
+			Promise.all(ids.map((id) => context.db.get(id)))
+		);
+		expect(own?.searchText).toBe(
+			searchTextOf(
+				{
+					kind: "person.transition",
+					details: { type: "transition", event: "promote" },
+				},
+				{
+					person: { firstName: "K", lastName: "Keep" },
+					actor: { firstName: "K", lastName: "Keep" },
+				}
+			)
+		);
+		expect(own?.searchText).not.toContain("dana");
+		expect(others?.searchText).toContain("k keep");
+		expect(others?.searchText).not.toContain("dana");
 	});
 });

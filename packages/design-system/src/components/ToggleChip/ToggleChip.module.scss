@@ -1,0 +1,17 @@
+@use "../../styles/typography" as typo;
+
+.toggle {
+	align-self: start;
+	padding: var(--jf-spacing-close) var(--jf-spacing-near);
+	border: var(--jf-border-width-decorative) solid var(--jf-fg-muted);
+	border-radius: var(--jf-radius-full);
+	background: none;
+	color: var(--jf-fg-default);
+	cursor: pointer;
+
+	@include typo.jf-typo-body-small;
+}
+
+.off {
+	opacity: var(--jf-opacity-disabled);
+}

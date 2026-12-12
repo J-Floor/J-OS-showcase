@@ -21,9 +21,11 @@ import {
 } from "./morphNames.ts";
 import { ENTITY_SURFACE, keyedValues, titleIn } from "./morphPairing.ts";
 import {
+	type AppTransitionName,
 	PART_CLASS,
 	type TransitionScope,
 	canAnimate,
+	currentPageRegion,
 	isTransitionRunning,
 	moveName,
 	type PartName,
@@ -462,10 +464,20 @@ export function joinHandoff(update: () => unknown): Promise<void> {
  * a morph's update, and an overlay that the new page opens in time claims
  * it, so it grows out of `from` as a palette pick grows into its sheet.
  */
-export function followLink(from: HTMLElement, go: () => void): Promise<void> {
-	return morph({ from, to: () => null, update: go, leadsAway: true }).then(
-		() => {}
-	);
+export function followLink(
+	from: HTMLElement,
+	go: () => void,
+	options: { isLeavingPage: boolean }
+): Promise<void> {
+	const region = options.isLeavingPage ? currentPageRegion() : undefined;
+	const element = region?.element();
+	return morph({
+		from,
+		to: () => null,
+		update: go,
+		leadsAway: true,
+		page: region && element ? { element, name: region.name } : undefined,
+	}).then(() => {});
 }
 
 type MorphOptions = {
@@ -486,6 +498,9 @@ type MorphOptions = {
 	 * ghost paints nothing, so the page just changes.
 	 */
 	leadsAway?: boolean | undefined;
+	/** A followed link that leaves the page: the page region, named in both
+	 *  snapshots under the page change's own name and kind. */
+	page?: { element: HTMLElement; name: AppTransitionName } | undefined;
 };
 
 /** Animating, and not joining a running transition: its old snapshot is
@@ -914,6 +929,15 @@ export function morph(options: MorphOptions): Promise<{ handedOff: boolean }> {
 				to: () => layer,
 				name: stackedName(index),
 			})),
+			...(options.page
+				? [
+						{
+							from: options.page.element,
+							to: () => options.page?.element ?? null,
+							name: options.page.name,
+						},
+					]
+				: []),
 		],
 		kind: "morph",
 		update: (scope) => {
@@ -924,6 +948,7 @@ export function morph(options: MorphOptions): Promise<{ handedOff: boolean }> {
 			});
 			captured = handoffOf(scope);
 			if (ends.isClosing || options.leadsAway) offer(captured, options);
+			if (options.page) scope.kind(options.page.name);
 			// A close's look waits for its target (resolve).
 			if (!ends.isClosing) scope.kind(lookKind(ends.openLook));
 			return options.update();

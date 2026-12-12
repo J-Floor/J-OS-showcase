@@ -22,6 +22,7 @@ import type * as appViews from "../appViews.js";
 import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
 import type * as backfillLinkReferences from "../backfillLinkReferences.js";
+import type * as backfillSearchText from "../backfillSearchText.js";
 import type * as chatIngest from "../chatIngest.js";
 import type * as chatSuggestions from "../chatSuggestions.js";
 import type * as crons from "../crons.js";
@@ -64,15 +65,11 @@ import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as invariants from "../invariants.js";
 import type * as inventory from "../inventory.js";
-// legacy:start old-log-endpoints
 import type * as legacy_logCompat from "../legacy/logCompat.js";
-// legacy:end old-log-endpoints
 import type * as legacy_markers from "../legacy/markers.js";
 import type * as legacy_minBuild from "../legacy/minBuild.js";
 import type * as legacy_registry from "../legacy/registry.js";
-// legacy:start tour-seen
 import type * as legacy_restoreTourSeen from "../legacy/restoreTourSeen.js";
-// legacy:end tour-seen
 import type * as lib_activity_details from "../lib/activity/details.js";
 import type * as lib_activity_doorDetail from "../lib/activity/doorDetail.js";
 import type * as lib_activity_entry from "../lib/activity/entry.js";
@@ -81,6 +78,7 @@ import type * as lib_activity_fromLegacy from "../lib/activity/fromLegacy.js";
 import type * as lib_activity_kinds from "../lib/activity/kinds.js";
 import type * as lib_activity_log from "../lib/activity/log.js";
 import type * as lib_activity_read from "../lib/activity/read.js";
+import type * as lib_activity_searchText from "../lib/activity/searchText.js";
 import type * as lib_appViews from "../lib/appViews.js";
 import type * as lib_assetTag from "../lib/assetTag.js";
 import type * as lib_attendance from "../lib/attendance.js";
@@ -258,9 +256,7 @@ import type * as opsAlerts from "../opsAlerts.js";
 import type * as people from "../people.js";
 import type * as perkRequests from "../perkRequests.js";
 import type * as perks from "../perks.js";
-// legacy:start old-log-endpoints
 import type * as personEvents from "../personEvents.js";
-// legacy:end old-log-endpoints
 import type * as projects from "../projects.js";
 import type * as purge from "../purge.js";
 import type * as remindUnsigned from "../remindUnsigned.js";
@@ -298,6 +294,7 @@ declare const fullApi: ApiFromModules<{
   applications: typeof applications;
   auth: typeof auth;
   backfillLinkReferences: typeof backfillLinkReferences;
+  backfillSearchText: typeof backfillSearchText;
   chatIngest: typeof chatIngest;
   chatSuggestions: typeof chatSuggestions;
   crons: typeof crons;
@@ -340,15 +337,11 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   invariants: typeof invariants;
   inventory: typeof inventory;
-  // legacy:start old-log-endpoints
   "legacy/logCompat": typeof legacy_logCompat;
-  // legacy:end old-log-endpoints
   "legacy/markers": typeof legacy_markers;
   "legacy/minBuild": typeof legacy_minBuild;
   "legacy/registry": typeof legacy_registry;
-  // legacy:start tour-seen
   "legacy/restoreTourSeen": typeof legacy_restoreTourSeen;
-  // legacy:end tour-seen
   "lib/activity/details": typeof lib_activity_details;
   "lib/activity/doorDetail": typeof lib_activity_doorDetail;
   "lib/activity/entry": typeof lib_activity_entry;
@@ -357,6 +350,7 @@ declare const fullApi: ApiFromModules<{
   "lib/activity/kinds": typeof lib_activity_kinds;
   "lib/activity/log": typeof lib_activity_log;
   "lib/activity/read": typeof lib_activity_read;
+  "lib/activity/searchText": typeof lib_activity_searchText;
   "lib/appViews": typeof lib_appViews;
   "lib/assetTag": typeof lib_assetTag;
   "lib/attendance": typeof lib_attendance;
@@ -534,9 +528,7 @@ declare const fullApi: ApiFromModules<{
   people: typeof people;
   perkRequests: typeof perkRequests;
   perks: typeof perks;
-  // legacy:start old-log-endpoints
   personEvents: typeof personEvents;
-  // legacy:end old-log-endpoints
   projects: typeof projects;
   purge: typeof purge;
   remindUnsigned: typeof remindUnsigned;

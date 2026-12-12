@@ -170,12 +170,46 @@ test("the person chip names the person, stays in search mode, and Clear drops pe
 	});
 });
 
+function actorBox(): HTMLInputElement {
+	return screen.getByRole<HTMLInputElement>("combobox", { name: "Actor" });
+}
+
 test("the actor picker shows the URL's actor, even one missing from the roster", () => {
 	renderAt("/log?actor=p1");
-	expect(screen.getAllByText("Ana Lee").length).toBeGreaterThan(0);
+	expect(actorBox()).toHaveValue("Ana Lee");
 	cleanup();
 	renderAt("/log?actor=gone");
-	expect(screen.getAllByText("Unlisted person").length).toBeGreaterThan(0);
+	expect(actorBox()).toHaveValue("Unlisted person");
+});
+
+test("the actor picker shows Anyone when no actor is set", () => {
+	renderAt("/log");
+	expect(actorBox()).toHaveValue("");
+	expect(actorBox()).toHaveAttribute("placeholder", "Anyone");
+});
+
+test("typing in the actor picker filters the people, and a pick writes actor", async () => {
+	fixtures.members = [ANA, { _id: "p2", firstName: "Bea", lastName: "Park" }];
+	renderAt("/log");
+	fireEvent.click(actorBox());
+	fireEvent.input(actorBox(), { target: { value: "bea" } });
+	await waitFor(() => {
+		expect(
+			screen.getAllByRole("option").map((option) => option.textContent)
+		).toEqual(["Bea Park"]);
+	});
+	fireEvent.click(screen.getByRole("option", { name: "Bea Park" }));
+	await waitFor(() => {
+		expect(url()).toBe("/log?actor=p2");
+	});
+});
+
+test("the actor picker's clear control drops actor back to Anyone", async () => {
+	renderAt("/log?actor=p1");
+	fireEvent.click(screen.getByRole("button", { name: "Clear value" }));
+	await waitFor(() => {
+		expect(url()).toBe("/log");
+	});
 });
 
 test("from and to reach the log as the day's epochs", () => {

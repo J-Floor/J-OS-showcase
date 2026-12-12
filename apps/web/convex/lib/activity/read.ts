@@ -59,10 +59,20 @@ export function resolveFilter(
 	};
 }
 
-export type LogEntry = Doc<"activityLog"> & {
+/** The side of one person a row is on: `about` names them as its subject
+ *  (`personId`), `by` names them as its actor (`actorId`). A row can be both. */
+export type SubjectSide = "about" | "by";
+
+/** A person's history: one side, or both merged. */
+export type PersonSide = SubjectSide | "both";
+
+/** A row as a client reads it: `searchText` is for the search index only. */
+export type LogEntry = Omit<Doc<"activityLog">, "searchText"> & {
 	actorName?: string;
 	personName?: string;
 	subject?: { table: EntityTable; id: string; exists: boolean };
+	/** Set on a person's history: the sides the row is on for that person. */
+	sides?: SubjectSide[];
 };
 
 type ActivityTable = DataModel["activityLog"];
@@ -336,7 +346,9 @@ export async function joinEntries(
 	const readers = readOnce(context);
 	const existence = new Map<string, Promise<boolean>>();
 	return Promise.all(
-		rows.map(async (row) => {
+		rows.map(async (stored) => {
+			// oxlint-disable-next-line no-unused-vars -- the search text never reaches a client
+			const { searchText: _searchText, ...row } = stored;
 			const actorName = await nameOf(readers, row.actorId);
 			const personName = await nameOf(readers, row.personId);
 			const parsed =
