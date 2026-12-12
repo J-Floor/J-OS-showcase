@@ -4,8 +4,9 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import type { DoorOverride } from "./lib/derive.ts";
-import { can } from "./lib/functions.ts";
+import { personForCurrentUser } from "./lib/currentPerson.ts";
+import { doorOpensFor, type DoorOverride } from "./lib/derive.ts";
+import { can, gatedInHandler } from "./lib/functions.ts";
 import { currentActorId } from "./lifecycle.ts";
 import { doorOverride } from "./schema.ts";
 
@@ -86,3 +87,19 @@ export const setOverride = can("manage")
 			return null;
 		},
 	});
+
+/**
+ * Who to contact for the keypad code when a lock is offline: the
+ * `DOOR_CONTACTS` env var, shown as is. Served only to people whose door
+ * opens for them right now. Null when unset or blank.
+ */
+export const doorContacts = gatedInHandler.query({
+	args: {},
+	handler: async (context): Promise<string | null> => {
+		const person = await personForCurrentUser(context);
+		if (!person || !doorOpensFor(person, Date.now())) return null;
+		const contacts = process.env.DOOR_CONTACTS?.trim();
+		if (!contacts) return null;
+		return contacts;
+	},
+});

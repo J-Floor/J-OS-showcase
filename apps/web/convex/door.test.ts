@@ -1,5 +1,5 @@
 import { convexTest, type TestConvex } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
 import { access } from "./lib/derive.ts";
@@ -33,6 +33,7 @@ async function setup() {
 	return {
 		backend,
 		asBoard: backend.withIdentity({ email: "board@example.com" }),
+		asMember: backend.withIdentity({ email: "ada@example.com" }),
 		boardId,
 		memberId,
 	};
@@ -363,5 +364,51 @@ it("a door override changes the roster's flags and facts on the next read", asyn
 	expect(doorOf(await board.query(api.people.listMembers, {}))).toEqual({
 		flags: [{ id: "door_forced_open", actorName: "Boss" }],
 		door: { id: "door", state: "forced_open", actorName: "Boss" },
+	});
+});
+
+describe("door.doorContacts", () => {
+	const saved = process.env.DOOR_CONTACTS;
+	afterEach(() => {
+		if (saved === undefined) delete process.env.DOOR_CONTACTS;
+		else process.env.DOOR_CONTACTS = saved;
+	});
+
+	it("returns the trimmed DOOR_CONTACTS to a member whose door opens", async () => {
+		const { asMember } = await setup();
+		process.env.DOOR_CONTACTS = " Alex or Sam ";
+
+		expect(await asMember.query(api.door.doorContacts, {})).toBe(
+			"Alex or Sam"
+		);
+	});
+
+	it("returns null when DOOR_CONTACTS is unset or blank", async () => {
+		const { asMember } = await setup();
+
+		delete process.env.DOOR_CONTACTS;
+		expect(await asMember.query(api.door.doorContacts, {})).toBeNull();
+
+		process.env.DOOR_CONTACTS = "";
+		expect(await asMember.query(api.door.doorContacts, {})).toBeNull();
+	});
+
+	it("returns null to a signed-out caller, even when set", async () => {
+		const { backend } = await setup();
+		process.env.DOOR_CONTACTS = "Alex or Sam";
+
+		expect(await backend.query(api.door.doorContacts, {})).toBeNull();
+	});
+
+	it("returns null to a person whose door does not open, even when set", async () => {
+		const { backend, asMember, memberId } = await setup();
+		await backend.run((context) =>
+			context.db.patch(memberId, {
+				door: { override: "force_off", at: Date.now() },
+			})
+		);
+		process.env.DOOR_CONTACTS = "Alex or Sam";
+
+		expect(await asMember.query(api.door.doorContacts, {})).toBeNull();
 	});
 });

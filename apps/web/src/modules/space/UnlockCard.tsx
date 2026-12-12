@@ -47,6 +47,7 @@ import styles from "./UnlockCard.module.scss";
  */
 export function UnlockCard(props: { active?: boolean }): JSX.Element {
 	const person = useQuery(api.people.getCurrentPerson, {});
+	const contacts = useQuery(api.door.doorContacts, {});
 	const holds = createDoorStatusHolds((slot) => {
 		if (canLock(slot)) doors.readFresh(slot);
 	});
@@ -54,7 +55,11 @@ export function UnlockCard(props: { active?: boolean }): JSX.Element {
 		enabled: canSeeDoors,
 		hasStatus: (slot) => holds.statuses().has(slot),
 	});
-	const { actuate } = createDoorActuation({ holds, doors });
+	const { actuate } = createDoorActuation({
+		holds,
+		doors,
+		contacts: doorContacts,
+	});
 
 	/** Whether the person's door access is granted right now; false while
 	 *  loading. */
@@ -63,11 +68,16 @@ export function UnlockCard(props: { active?: boolean }): JSX.Element {
 		return me ? doorOpensFor(me, Date.now()) : false;
 	}
 
+	/** Who to contact for the keypad code; null until loaded or when unset. */
+	function doorContacts(): string | null {
+		return contacts.data() ?? null;
+	}
+
 	function slotView(slot: LockSlot): SlotView {
 		const status = holds.statuses().get(slot);
 		if (status) return { kind: "text", status };
 		return canLock(slot)
-			? viewForReading(slot, doors.position(slot))
+			? viewForReading(slot, doors.position(slot), doorContacts())
 			: { kind: "button", action: "unlock" };
 	}
 

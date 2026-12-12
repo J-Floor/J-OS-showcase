@@ -23,7 +23,8 @@ export type SlotView =
 /** What a door that can lock shows for its bolt's last reading. */
 export function viewForReading(
 	slot: LockSlot,
-	reading: DoorReading | undefined
+	reading: DoorReading | undefined,
+	contacts: string | null
 ): SlotView {
 	switch (reading) {
 		case undefined:
@@ -48,7 +49,7 @@ export function viewForReading(
 				kind: "text",
 				status: {
 					tone: "warning",
-					text: offlineText(slotInfo(slot).label),
+					text: offlineText(slotInfo(slot).label, contacts),
 				},
 			};
 		case "no-provider":

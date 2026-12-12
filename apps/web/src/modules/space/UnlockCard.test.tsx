@@ -24,6 +24,7 @@ const {
 	positionAsync,
 	fetchPresenceToken,
 	currentPerson,
+	doorContacts,
 	attemptRows,
 	liveAttemptQueries,
 } = vi.hoisted(() => {
@@ -36,6 +37,10 @@ const {
 		value: Record<string, unknown> | null | undefined;
 	} = {
 		value: { tier: "member", stage: "active" },
+	};
+	/** What `door.doorContacts` returns; `null` = not configured. */
+	const doorContacts: { value: string | null | undefined } = {
+		value: null,
 	};
 	/** What `doorLog.attempt` returns per attempt id; a missing id is still
 	 *  loading. `read` is pointed at a signal below, so the card re-renders
@@ -52,6 +57,7 @@ const {
 		positionAsync: vi.fn(),
 		fetchPresenceToken: vi.fn(),
 		currentPerson,
+		doorContacts,
 		attemptRows,
 		liveAttemptQueries,
 	};
@@ -84,6 +90,12 @@ vi.mock("convex-solidjs", async () => {
 		) => {
 			const name = getFunctionName(reference);
 			if (name === "doorLog:attempt") openAttemptQuery();
+			if (name === "door:doorContacts")
+				return {
+					data: () => doorContacts.value,
+					isLoading: () => false,
+					error: () => {},
+				};
 			return name === "doorLog:attempt"
 				? {
 						data: () =>
@@ -152,6 +164,7 @@ beforeEach(() => {
 	lockAsync.mockReset();
 	positionAsync.mockReset();
 	fetchPresenceToken.mockReset();
+	doorContacts.value = null;
 	currentPerson.value = { tier: "member", stage: "active" };
 	fetchPresenceToken.mockResolvedValue(ok("tok"));
 	setAttemptRows({
@@ -274,7 +287,7 @@ test("says so when the lock is offline", async () => {
 		})
 	);
 	expect(
-		await screen.findByText(/Upstairs lock is offline/)
+		await screen.findByText(/Upstairs lock is disconnected/)
 	).toBeInTheDocument();
 });
 
@@ -369,7 +382,7 @@ test("an offline lock says so", async () => {
 	);
 	expect(
 		await screen.findByText(
-			"Upstairs lock is offline — try again in a moment."
+			"Upstairs lock is disconnected — contact the board for the keypad code."
 		)
 	).toBeInTheDocument();
 });
@@ -546,7 +559,7 @@ test("an offline result shows its copy in the slot, and the button returns after
 				name: "Unlock Upstairs (4th floor)",
 			})
 		);
-		const text = await screen.findByText(/Upstairs lock is offline/);
+		const text = await screen.findByText(/Upstairs lock is disconnected/);
 		expect(text.className).toMatch(/statusWarning/);
 		vi.advanceTimersByTime(5000);
 		await waitFor(() => {
@@ -1169,6 +1182,33 @@ test.each([
 	}
 );
 
+test("an offline result names the door contacts when they are configured", async () => {
+	doorContacts.value = "Alex or Sam";
+	mutateAsync.mockResolvedValue({ status: "offline" });
+	renderCard();
+	fireEvent.click(
+		await screen.findByRole("button", {
+			name: "Unlock Upstairs (4th floor)",
+		})
+	);
+	expect(
+		await screen.findByText(
+			"Upstairs lock is disconnected — contact Alex or Sam for the keypad code."
+		)
+	).toBeInTheDocument();
+});
+
+test("an offline reading names the door contacts when they are configured", async () => {
+	doorContacts.value = "Alex or Sam";
+	positionAsync.mockResolvedValue("offline");
+	renderCard();
+	expect(
+		await screen.findByText(
+			"Upstairs lock is disconnected — contact Alex or Sam for the keypad code."
+		)
+	).toBeInTheDocument();
+});
+
 test("an offline reading shows the offline text, not the buttons, until the lock is back", async () => {
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	try {
@@ -1176,7 +1216,7 @@ test("an offline reading shows the offline text, not the buttons, until the lock
 		renderCard();
 		expect(
 			await screen.findByText(
-				"Upstairs lock is offline — try again in a moment."
+				"Upstairs lock is disconnected — contact the board for the keypad code."
 			)
 		).toBeInTheDocument();
 		expect(

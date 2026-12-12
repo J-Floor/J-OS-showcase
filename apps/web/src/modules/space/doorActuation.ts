@@ -58,13 +58,18 @@ function holdRefusal(
 	holds: DoorStatusHolds,
 	slot: LockSlot,
 	action: DoorAction,
-	status: RefusalStatus
+	refusal: { status: RefusalStatus; contacts: string | null }
 ) {
 	holds.hold(
 		slot,
 		{
-			tone: status === "debounced" ? "muted" : "warning",
-			text: resultText(status, slotInfo(slot).label, action),
+			tone: refusal.status === "debounced" ? "muted" : "warning",
+			text: resultText(
+				refusal.status,
+				slotInfo(slot).label,
+				action,
+				refusal.contacts
+			),
 		},
 		STATUS_HOLD_MS
 	);
@@ -155,8 +160,10 @@ function createDoorAttempts(holds: DoorStatusHolds) {
 export function createDoorActuation(options: {
 	holds: DoorStatusHolds;
 	doors: ReturnType<typeof createDoorPositions>;
+	/** The door contacts line for an offline lock; null when not configured. */
+	contacts: () => string | null;
 }) {
-	const { holds, doors } = options;
+	const { holds, doors, contacts } = options;
 	const unlock = useAction(api.doorActions.unlockDoor);
 	const lock = useAction(api.doorActions.lockDoor);
 	const attempts = createDoorAttempts(holds);
@@ -191,7 +198,10 @@ export function createDoorActuation(options: {
 		}
 		const outcome = result.value;
 		if (outcome.status !== "ok") {
-			holdRefusal(holds, slot, action, outcome.status);
+			holdRefusal(holds, slot, action, {
+				status: outcome.status,
+				contacts: contacts(),
+			});
 			return;
 		}
 		if (outcome.attemptId === null) {

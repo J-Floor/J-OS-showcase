@@ -32,6 +32,7 @@ const ADDED: Record<string, Gate> = {
 	"tasks.ts:removeMany": ["admin", "board", "core"],
 	"lifecycle.ts:transitionMany": ["admin", "board"],
 	"applications.ts:decideMany": ["admin", "board"],
+	"door.ts:doorContacts": "handler",
 };
 
 /** The builder after `export const name =`: a permission chain (action,

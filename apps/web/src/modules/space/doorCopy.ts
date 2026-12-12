@@ -68,22 +68,26 @@ export function noResponseText(label: string): string {
 	return `${label} door didn't respond — try again.`;
 }
 
-export function offlineText(label: string): string {
-	return `${label} lock is offline — try again in a moment.`;
+/** Who to contact when the door contacts are not configured. */
+const FALLBACK_CONTACTS = "the board";
+
+export function offlineText(label: string, contacts: string | null): string {
+	return `${label} lock is disconnected — contact ${contacts ?? FALLBACK_CONTACTS} for the keypad code.`;
 }
 
 /** Copy for the statuses the unlock and lock actions return besides "ok". */
 export function resultText(
 	status: RefusalStatus,
 	label: string,
-	action: DoorAction
+	action: DoorAction,
+	contacts: string | null
 ): string {
 	const { verb } = ACTION_COPY[action];
 	switch (status) {
 		case "debounced":
 			return `${label} door is already ${verb}.`;
 		case "offline":
-			return offlineText(label);
+			return offlineText(label, contacts);
 		case "busy":
 			return `${label} door is still ${verb} — wait a few seconds before trying again.`;
 	}
