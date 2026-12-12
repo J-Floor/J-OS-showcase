@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { FakeOccupancyProvider } from "../fakeOccupancyProvider.ts";
 
-import { readWebhook, secretMatches } from "./webhook.ts";
+import { readWebhook } from "./webhook.ts";
 
 const SECRET = "s3cret-for-tests";
 
@@ -13,13 +13,6 @@ function post(authorization?: string, body = "{}") {
 		headers: authorization ? { authorization } : {},
 	});
 }
-
-test("secretMatches: equal only, never with an unset secret", async () => {
-	expect(await secretMatches(SECRET, SECRET)).toBe(true);
-	expect(await secretMatches("nope", SECRET)).toBe(false);
-	expect(await secretMatches(null, SECRET)).toBe(false);
-	expect(await secretMatches("", undefined)).toBe(false);
-});
 
 test("404 when the provider has no webhook side", async () => {
 	const provider = new FakeOccupancyProvider({ count: 1 });

@@ -17,6 +17,7 @@ import type * as agreements_pdf from "../agreements/pdf.js";
 import type * as agreements_seal from "../agreements/seal.js";
 import type * as agreementsInternal from "../agreementsInternal.js";
 import type * as announceExistingPerks from "../announceExistingPerks.js";
+import type * as app from "../app.js";
 import type * as appViews from "../appViews.js";
 import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
@@ -63,9 +64,15 @@ import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as invariants from "../invariants.js";
 import type * as inventory from "../inventory.js";
+// legacy:start old-log-endpoints
 import type * as legacy_logCompat from "../legacy/logCompat.js";
+// legacy:end old-log-endpoints
+import type * as legacy_markers from "../legacy/markers.js";
+import type * as legacy_minBuild from "../legacy/minBuild.js";
 import type * as legacy_registry from "../legacy/registry.js";
+// legacy:start tour-seen
 import type * as legacy_restoreTourSeen from "../legacy/restoreTourSeen.js";
+// legacy:end tour-seen
 import type * as lib_activity_details from "../lib/activity/details.js";
 import type * as lib_activity_doorDetail from "../lib/activity/doorDetail.js";
 import type * as lib_activity_entry from "../lib/activity/entry.js";
@@ -81,6 +88,7 @@ import type * as lib_authGuard from "../lib/authGuard.js";
 import type * as lib_authRecords from "../lib/authRecords.js";
 import type * as lib_boardEvents from "../lib/boardEvents.js";
 import type * as lib_boardSignatories from "../lib/boardSignatories.js";
+import type * as lib_builds from "../lib/builds.js";
 import type * as lib_cascadeTriggers from "../lib/cascadeTriggers.js";
 import type * as lib_chat_constants from "../lib/chat/constants.js";
 import type * as lib_chat_http from "../lib/chat/http.js";
@@ -127,6 +135,7 @@ import type * as lib_fakeWebAnalyticsProvider from "../lib/fakeWebAnalyticsProvi
 import type * as lib_functionBuilders from "../lib/functionBuilders.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_invariants from "../lib/invariants.js";
+import type * as lib_legacyStats from "../lib/legacyStats.js";
 import type * as lib_lifecycle from "../lib/lifecycle.js";
 import type * as lib_lifecycleDiagram from "../lib/lifecycleDiagram.js";
 import type * as lib_lifecycleEffects from "../lib/lifecycleEffects.js";
@@ -160,6 +169,7 @@ import type * as lib_roles from "../lib/roles.js";
 import type * as lib_rosterDecisions from "../lib/rosterDecisions.js";
 import type * as lib_routes from "../lib/routes.js";
 import type * as lib_safeUrl from "../lib/safeUrl.js";
+import type * as lib_secret from "../lib/secret.js";
 import type * as lib_sha256 from "../lib/sha256.js";
 import type * as lib_signatures from "../lib/signatures.js";
 import type * as lib_time from "../lib/time.js";
@@ -248,7 +258,9 @@ import type * as opsAlerts from "../opsAlerts.js";
 import type * as people from "../people.js";
 import type * as perkRequests from "../perkRequests.js";
 import type * as perks from "../perks.js";
+// legacy:start old-log-endpoints
 import type * as personEvents from "../personEvents.js";
+// legacy:end old-log-endpoints
 import type * as projects from "../projects.js";
 import type * as purge from "../purge.js";
 import type * as remindUnsigned from "../remindUnsigned.js";
@@ -281,6 +293,7 @@ declare const fullApi: ApiFromModules<{
   "agreements/seal": typeof agreements_seal;
   agreementsInternal: typeof agreementsInternal;
   announceExistingPerks: typeof announceExistingPerks;
+  app: typeof app;
   appViews: typeof appViews;
   applications: typeof applications;
   auth: typeof auth;
@@ -327,9 +340,15 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   invariants: typeof invariants;
   inventory: typeof inventory;
+  // legacy:start old-log-endpoints
   "legacy/logCompat": typeof legacy_logCompat;
+  // legacy:end old-log-endpoints
+  "legacy/markers": typeof legacy_markers;
+  "legacy/minBuild": typeof legacy_minBuild;
   "legacy/registry": typeof legacy_registry;
+  // legacy:start tour-seen
   "legacy/restoreTourSeen": typeof legacy_restoreTourSeen;
+  // legacy:end tour-seen
   "lib/activity/details": typeof lib_activity_details;
   "lib/activity/doorDetail": typeof lib_activity_doorDetail;
   "lib/activity/entry": typeof lib_activity_entry;
@@ -345,6 +364,7 @@ declare const fullApi: ApiFromModules<{
   "lib/authRecords": typeof lib_authRecords;
   "lib/boardEvents": typeof lib_boardEvents;
   "lib/boardSignatories": typeof lib_boardSignatories;
+  "lib/builds": typeof lib_builds;
   "lib/cascadeTriggers": typeof lib_cascadeTriggers;
   "lib/chat/constants": typeof lib_chat_constants;
   "lib/chat/http": typeof lib_chat_http;
@@ -391,6 +411,7 @@ declare const fullApi: ApiFromModules<{
   "lib/functionBuilders": typeof lib_functionBuilders;
   "lib/functions": typeof lib_functions;
   "lib/invariants": typeof lib_invariants;
+  "lib/legacyStats": typeof lib_legacyStats;
   "lib/lifecycle": typeof lib_lifecycle;
   "lib/lifecycleDiagram": typeof lib_lifecycleDiagram;
   "lib/lifecycleEffects": typeof lib_lifecycleEffects;
@@ -424,6 +445,7 @@ declare const fullApi: ApiFromModules<{
   "lib/rosterDecisions": typeof lib_rosterDecisions;
   "lib/routes": typeof lib_routes;
   "lib/safeUrl": typeof lib_safeUrl;
+  "lib/secret": typeof lib_secret;
   "lib/sha256": typeof lib_sha256;
   "lib/signatures": typeof lib_signatures;
   "lib/time": typeof lib_time;
@@ -512,7 +534,9 @@ declare const fullApi: ApiFromModules<{
   people: typeof people;
   perkRequests: typeof perkRequests;
   perks: typeof perks;
+  // legacy:start old-log-endpoints
   personEvents: typeof personEvents;
+  // legacy:end old-log-endpoints
   projects: typeof projects;
   purge: typeof purge;
   remindUnsigned: typeof remindUnsigned;

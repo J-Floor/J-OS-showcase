@@ -56,6 +56,16 @@ jobs:
         if: steps.scope.outputs.affected == 'true'
         run: bunx --bun turbo run typecheck --filter=@j-os/web
 
+      # The build id names this deploy: the commit's time to the minute (UTC)
+      # and the short sha, the same format `buildIdOf` makes. The build reads
+      # it from its env, so a turbo cache hit cannot replay an older id.
+      - name: Name the build
+        id: build
+        if: steps.scope.outputs.affected == 'true'
+        run: |
+          seconds=$(git log -1 --format=%ct)
+          echo "id=$(date -u -d "@$seconds" +%Y-%m-%dT%H:%MZ).$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+
       # Deploy the Convex backend (cloud-to-cloud) and, via --cmd, build the SPA
       # with the deployed prod URL injected as VITE_CONVEX_URL. The build inherits
       # VITE_CONVEX_SITE_URL, VITE_RECAPTCHA_SITE_KEY and VITE_VAPID_PUBLIC_KEY
@@ -68,6 +78,7 @@ jobs:
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
           VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
           VITE_CONVEX_SITE_URL: ${{ secrets.VITE_CONVEX_SITE_URL }}
+          VITE_BUILD_ID: ${{ steps.build.outputs.id }}
         run: |
           bunx --bun convex deploy -y \
             --cmd-url-env-var-name VITE_CONVEX_URL \

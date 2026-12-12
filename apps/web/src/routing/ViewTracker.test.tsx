@@ -19,6 +19,8 @@ vi.mock("../shared/data/convex.ts", () => ({
 }));
 vi.mock("../lib/auth.ts", () => ({ authClient: {} }));
 
+import { BUILD_ID } from "../lib/buildId.ts";
+
 import { ViewTracker } from "./index.tsx";
 
 beforeEach(() => recordView.mockClear());
@@ -53,10 +55,13 @@ function tick() {
 test("sends only the keys the last location did not show", async () => {
 	const history = mount("/events");
 	await tick();
-	expect(sent()).toEqual([{ key: "page:events" }]);
+	expect(sent()).toEqual([{ key: "page:events", build: BUILD_ID }]);
 	history.set({ value: "/events?event=e1" });
 	await tick();
-	expect(sent()).toEqual([{ key: "page:events" }, { key: "event:e1" }]);
+	expect(sent()).toEqual([
+		{ key: "page:events", build: BUILD_ID },
+		{ key: "event:e1", build: BUILD_ID },
+	]);
 });
 
 test("a change that keeps the same keys sends nothing", async () => {
@@ -77,5 +82,5 @@ test("a key that leaves and comes back is sent again", async () => {
 	expect(sent()).toEqual([]);
 	history.set({ value: "/events?event=e1" });
 	await tick();
-	expect(sent()).toEqual([{ key: "event:e1" }]);
+	expect(sent()).toEqual([{ key: "event:e1", build: BUILD_ID }]);
 });

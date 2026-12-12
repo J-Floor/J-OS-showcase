@@ -1054,11 +1054,13 @@ describe("getPerkRequest", () => {
 			await expect(
 				asCaller.query(api.perkRequests.getPerkRequest, { requestId })
 			).rejects.toThrow(/Forbidden/);
+			// legacy:start old-log-endpoints
 			await expect(
 				asCaller.query(api.perkRequests.perkRequestHistory, {
 					requestId,
 				})
 			).rejects.toThrow(/Forbidden/);
+			// legacy:end old-log-endpoints
 		}
 	);
 
@@ -1067,9 +1069,11 @@ describe("getPerkRequest", () => {
 		await expect(
 			backend.query(api.perkRequests.getPerkRequest, { requestId })
 		).rejects.toThrow(/NotAuthenticated/);
+		// legacy:start old-log-endpoints
 		await expect(
 			backend.query(api.perkRequests.perkRequestHistory, { requestId })
 		).rejects.toThrow(/NotAuthenticated/);
+		// legacy:end old-log-endpoints
 	});
 
 	it("returns the board one request with its names joined in", async () => {

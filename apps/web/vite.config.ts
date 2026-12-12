@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -11,14 +12,39 @@ import devtools from "solid-devtools/vite";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+import { buildIdOf, DEV_BUILD } from "./convex/lib/builds.ts";
 import { APP_NAME } from "./src/lib/constants.ts";
 import { importMapPlugin } from "./vite/importMap.ts";
 import { manifestWithoutThemeColorPlugin } from "./vite/manifestThemeColor.ts";
 
+/** The build id from this checkout's commit. Throws outside git. */
+function gitBuildId(): string {
+	const git = (...args: string[]) =>
+		execFileSync("git", args, { encoding: "utf8" }).trim();
+	const seconds = Number(git("log", "-1", "--format=%ct"));
+	return buildIdOf(seconds, git("rev-parse", "--short=8", "HEAD"));
+}
+
+/** `VITE_BUILD_ID` names the deploy (the workflows set it); a production
+ *  build without it names itself from git, and never falls back to a dev id. */
+function buildIdFor(mode: string): string {
+	const fromEnv = process.env.VITE_BUILD_ID;
+	if (fromEnv) return fromEnv;
+	if (mode !== "production") return DEV_BUILD;
+	try {
+		return gitBuildId();
+	} catch (cause) {
+		throw new Error(
+			"A production build needs VITE_BUILD_ID or a git checkout to name it",
+			{ cause }
+		);
+	}
+}
+
 export default defineConfig(({ mode }) => ({
-	// solid-devtools transforms are dev-only; skip under test to avoid touching
-	// the edge-runtime/jsdom test build.
 	plugins: [
+		// solid-devtools transforms are dev-only; skip under test to avoid touching
+		// the edge-runtime/jsdom test build.
 		...(mode === "test" ? [] : [devtools({ autoname: true })]),
 		solidPlugin(mode),
 		importMapPlugin(),
@@ -103,6 +129,9 @@ export default defineConfig(({ mode }) => ({
 					manifestWithoutThemeColorPlugin(),
 				]),
 	],
+	define: {
+		"import.meta.env.VITE_BUILD_ID": JSON.stringify(buildIdFor(mode)),
+	},
 	resolve: {
 		tsconfigPaths: true,
 	},

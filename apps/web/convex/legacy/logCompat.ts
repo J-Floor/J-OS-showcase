@@ -164,8 +164,12 @@ const PERSON_EVENTS: Partial<Record<ActivityKind, EventBuilder>> = {
 					kind: "field_edit",
 					...base,
 					field: details.field,
-					...(details.before !== undefined && { before: details.before }),
-					...(details.after !== undefined && { after: details.after }),
+					...(details.before !== undefined && {
+						before: details.before,
+					}),
+					...(details.after !== undefined && {
+						after: details.after,
+					}),
 				}
 			: null,
 	"person.board_task": (details, base) =>
@@ -297,7 +301,9 @@ function keptDoorFields(row: ActivityRow, details: DoorDetails) {
 		...(details.durationMs !== undefined && {
 			durationMs: details.durationMs,
 		}),
-		...(details.actuation !== undefined && { actuation: details.actuation }),
+		...(details.actuation !== undefined && {
+			actuation: details.actuation,
+		}),
 		...(details.requestedAt !== undefined && {
 			requestedAt: details.requestedAt,
 		}),
@@ -326,7 +332,11 @@ async function doorLogRow(
 ): Promise<LogRow | null> {
 	const operation = operationOf(row.kind);
 	const { details, outcome } = row;
-	if (operation === undefined || details.type !== "door" || outcome === undefined)
+	if (
+		operation === undefined ||
+		details.type !== "door" ||
+		outcome === undefined
+	)
 		return null;
 	return {
 		_id: row._id as string as Id<"doorLog">,
@@ -457,7 +467,11 @@ export const listSince = can("manage")
 		args: { since: v.union(v.number(), v.null()) },
 		handler: async (context, { since }): Promise<LogRow[]> => {
 			calledLegacy("doorLog.listSince");
-			const rows = await doorLogRowsFrom(context, since ?? 0, LOG_HEAD_MAX);
+			const rows = await doorLogRowsFrom(
+				context,
+				since ?? 0,
+				LOG_HEAD_MAX
+			);
 			return doorLogRows(context, rows);
 		},
 	});
@@ -529,6 +543,8 @@ export const attempt = gatedInHandler.query({
 		if (activityId !== null)
 			return activityAttempt(context, person._id, activityId);
 		const doorId = context.db.normalizeId("doorLog", id);
-		return doorId === null ? null : legacyAttempt(context, person._id, doorId);
+		return doorId === null
+			? null
+			: legacyAttempt(context, person._id, doorId);
 	},
 });

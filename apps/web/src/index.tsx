@@ -38,6 +38,7 @@ import { bindConvexAuth, convex } from "./shared/data/convex.ts";
 import { toaster } from "./shared/toaster.ts";
 import { NoAccess } from "./shell/NoAccess.tsx";
 import { ThemeColorMeta } from "./shell/ThemeColorMeta.tsx";
+import { UpdateGate } from "./shell/UpdateGate.tsx";
 import { UpdatingOverlay } from "./shell/UpdatingOverlay.tsx";
 
 function Root(props: ParentProps) {
@@ -47,7 +48,9 @@ function Root(props: ParentProps) {
 			<ThemeColorMeta />
 			<ConvexProvider client={convex}>
 				<PageTitleTracker />
-				<AppErrorBoundary>{props.children}</AppErrorBoundary>
+				<UpdateGate>
+					<AppErrorBoundary>{props.children}</AppErrorBoundary>
+				</UpdateGate>
 			</ConvexProvider>
 			{/* Outside the route gate, so a failure toasts on every screen,
 			    including the no-access one. */}

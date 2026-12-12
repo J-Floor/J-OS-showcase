@@ -312,7 +312,9 @@ export const getPerkRequest = can("manage")
 		},
 	});
 
+// legacy:start old-log-endpoints
 export { perkRequestHistory } from "./legacy/logCompat.ts";
+// legacy:end old-log-endpoints
 
 /** Moves `request` to `status`: stamps who moved it, logs the event, and
  *  tells the requester when it lands on an answer. */

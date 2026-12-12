@@ -66,6 +66,16 @@ jobs:
         working-directory: target
         run: bunx --bun turbo run typecheck --filter=@j-os/web
 
+      # The build id names this deploy: the commit's time to the minute (UTC)
+      # and the short sha, the same format `buildIdOf` makes. It reads the
+      # app's checkout (target/), not the tooling one.
+      - name: Name the build
+        id: build
+        working-directory: target
+        run: |
+          seconds=$(git log -1 --format=%ct)
+          echo "id=$(date -u -d "@$seconds" +%Y-%m-%dT%H:%MZ).$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+
       # Same as prod's deploy step, against the staging backend: its functions
       # become the ref's. The staging site URL is the cloud URL's .convex.site
       # twin. The staging backend's SITE_URL is the staging origin, so sign-in
@@ -79,6 +89,7 @@ jobs:
           # Public key, kept as a repo variable: a deploy key may deploy but
           # not read the environment. Must match staging's VAPID_PUBLIC_KEY.
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY_STAGING }}
+          VITE_BUILD_ID: ${{ steps.build.outputs.id }}
           BACKEND: ${{ inputs.backend }}
           # The staging backend's public URL, for frontend-only runs that leave
           # its functions untouched.

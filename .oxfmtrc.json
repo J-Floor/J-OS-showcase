@@ -25,6 +25,6 @@
 		"**/convex/agreements/generated/",
 		"**/convex/_generated/",
 		"**/dist/",
-		"legacy/"
+		"/legacy/"
 	]
 }

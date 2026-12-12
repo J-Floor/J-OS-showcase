@@ -11,7 +11,12 @@ export function AppErrorBoundary(
 	props: ParentProps & Pick<ErrorBoundaryProps, "resetKey">
 ): JSX.Element {
 	return (
-		<ErrorBoundary onError={checkForUpdateNow} resetKey={props.resetKey}>
+		<ErrorBoundary
+			onError={() => {
+				void checkForUpdateNow();
+			}}
+			resetKey={props.resetKey}
+		>
 			{props.children}
 		</ErrorBoundary>
 	);

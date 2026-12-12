@@ -25,6 +25,18 @@ const RECORDED = JSON.parse(
 	)
 ) as Partial<Record<string, Gate>>;
 
+/** Recorded public functions deleted on purpose when legacy code retired. */
+const RETIRED = new Set<string>([
+	// legacy:start old-log-endpoints
+	// legacy:replace "doorLog.ts:attempt",
+	// legacy:replace "doorLog.ts:firstPageFloor",
+	// legacy:replace "doorLog.ts:listBefore",
+	// legacy:replace "doorLog.ts:listSince",
+	// legacy:replace "perkRequests.ts:perkRequestHistory",
+	// legacy:replace "personEvents.ts:listForPerson",
+	// legacy:end old-log-endpoints
+]);
+
 /** Public functions added after the recording, with the gate each must have. */
 const ADDED: Record<string, Gate> = {
 	"people.ts:listHosts": ["admin", "board"],
@@ -40,6 +52,9 @@ const ADDED: Record<string, Gate> = {
 	"log.ts:listBefore": ["admin", "board"],
 	"log.ts:listSince": ["admin", "board"],
 	"log.ts:search": ["admin", "board"],
+	"appViews.ts:activeBuilds": ["admin", "board"],
+	"app.ts:minBuild": "public",
+	// legacy:start old-log-endpoints
 	// The old log reads, moved for builds from before the activity log; their
 	// old paths re-export them with the same gates (`legacy/registry.ts`).
 	"legacy/logCompat.ts:attempt": "handler",
@@ -48,6 +63,7 @@ const ADDED: Record<string, Gate> = {
 	"legacy/logCompat.ts:listForPerson": ["admin", "board"],
 	"legacy/logCompat.ts:listSince": ["admin", "board"],
 	"legacy/logCompat.ts:perkRequestHistory": ["admin", "board"],
+	// legacy:end old-log-endpoints
 };
 
 /** The builder after `export const name =`: a permission chain (action,
@@ -126,6 +142,7 @@ describe("public function gates", () => {
 
 	it("every recorded public function keeps its gate", () => {
 		const changed = Object.entries(RECORDED)
+			.filter(([key]) => !RETIRED.has(key))
 			.filter(
 				([key, gate]) =>
 					JSON.stringify(current[key]) !== JSON.stringify(gate)
@@ -135,6 +152,12 @@ describe("public function gates", () => {
 					`${key}: recorded ${JSON.stringify(gate)}, now ${JSON.stringify(current[key])}`
 			);
 		expect(changed).toEqual([]);
+	});
+
+	it("lists as RETIRED only recorded functions that are gone", () => {
+		expect(
+			[...RETIRED].filter((key) => key in current || !(key in RECORDED))
+		).toEqual([]);
 	});
 
 	it("every public function added since the recording is listed in ADDED with its gate", () => {

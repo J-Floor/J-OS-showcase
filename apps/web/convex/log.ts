@@ -264,8 +264,8 @@ function attemptOf(
 /**
  * The caller's own app door attempt, live, for the Doors card. Null, never an
  * error, for a row that is not the caller's or holds no door attempt, so the
- * query cannot be used to probe for row ids. Same rules as `doorLog.attempt`,
- * over the activity row. It does not check `doorOpensFor`: someone whose
+ * query cannot be used to probe for row ids. The same rules as any door
+ * attempt read, over the activity row. It does not check `doorOpensFor`: someone whose
  * access lapses mid-attempt still sees how their own attempt ended.
  */
 export const attempt = gatedInHandler.query({

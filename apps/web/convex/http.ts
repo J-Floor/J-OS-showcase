@@ -8,6 +8,7 @@ import { CHAT_PATHS } from "./lib/chat/constants.ts";
 import { handleChatPost } from "./lib/chat/http.ts";
 import { parseBatch, parseHeartbeat } from "./lib/chat/suggestion.ts";
 import { PRESENCE_PATH, presenceHttpResponse } from "./lib/doorPresence.ts";
+import { LEGACY_STATS_PATH, statsAccess } from "./lib/legacyStats.ts";
 import {
 	HTTP_OK,
 	OCCUPANCY_WEBHOOK_PATH,
@@ -81,6 +82,28 @@ http.route({
 				at: Date.now(),
 			});
 		return new Response(null, { status: outcome.status });
+	}),
+});
+
+/**
+ * Build counts for the weekly CI job. Unauthenticated as a user on purpose:
+ * CI is not a person. It must carry the bearer token
+ * (`LEGACY_STATS_TOKEN`); with no token configured the route answers 404.
+ */
+http.route({
+	path: LEGACY_STATS_PATH,
+	method: "GET",
+	handler: httpAction(async (context, request) => {
+		const access = await statsAccess(
+			request.headers.get("authorization"),
+			process.env.LEGACY_STATS_TOKEN
+		);
+		if (access === "not found") return new Response(null, { status: 404 });
+		if (access === "unauthorized")
+			return new Response(null, { status: 401 });
+		return Response.json(
+			await context.runQuery(internal.appViews.legacyStats, {})
+		);
 	}),
 });
 

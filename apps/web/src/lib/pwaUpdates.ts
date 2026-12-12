@@ -23,7 +23,7 @@ type StartPwaUpdateChecksDeps = {
 
 const CHECK_INTERVAL_MS = 3_600_000;
 
-let checkNow: (() => void) | undefined;
+let checkNow: (() => Promise<void>) | undefined;
 
 /**
  * Checks for a new build right away, on the registration that
@@ -31,9 +31,12 @@ let checkNow: (() => void) | undefined;
  * stale bundle calling a renamed Convex function only sees "Server Error",
  * and a new build, if one is waiting, reloads the page through
  * {@link startReloadOnUpdate}.
+ *
+ * Resolves once the check settles, and at once when there is no
+ * registration or the device is offline. Never rejects.
  */
-export function checkForUpdateNow(): void {
-	checkNow?.();
+export function checkForUpdateNow(): Promise<void> {
+	return checkNow?.() ?? Promise.resolve();
 }
 
 /**
@@ -64,9 +67,9 @@ export function startPwaUpdateChecks(
 	// captured parameter itself) see the non-undefined type.
 	const sw = registration;
 
-	function checkForUpdate(): void {
+	async function checkForUpdate(): Promise<void> {
 		if (!isOnline()) return;
-		void sw.update().catch(() => {
+		await sw.update().catch(() => {
 			// A failed check (offline race, SW unregistered mid-flight) is not
 			// actionable here; the next trigger tries again.
 		});
@@ -75,11 +78,13 @@ export function startPwaUpdateChecks(
 	checkNow = checkForUpdate;
 
 	function onVisibilityChange(): void {
-		if (doc.visibilityState === "visible") checkForUpdate();
+		if (doc.visibilityState === "visible") void checkForUpdate();
 	}
 
 	doc.addEventListener("visibilitychange", onVisibilityChange);
-	const intervalId = setInterval(checkForUpdate, CHECK_INTERVAL_MS);
+	const intervalId = setInterval(() => {
+		void checkForUpdate();
+	}, CHECK_INTERVAL_MS);
 
 	return function cleanup(): void {
 		doc.removeEventListener("visibilitychange", onVisibilityChange);

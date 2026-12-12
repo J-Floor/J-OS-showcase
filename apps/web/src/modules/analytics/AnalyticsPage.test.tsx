@@ -8,13 +8,17 @@ import { sampleSummary } from "../../../convex/lib/fakeWebAnalyticsProvider.ts";
 
 const NOW = Date.UTC(2026, 10, 10, 12);
 
+// The App tab also reads the active builds (no args): an empty list.
 vi.mock("../../shared/data/useQuery.ts", () => ({
-	useQuery: () => ({
-		data: () => ({
-			days: 30,
-			configured: true,
-			snapshot: { fetchedAt: NOW, summary: sampleSummary() },
-		}),
+	useQuery: (_query: unknown, args: () => object) => ({
+		data: () =>
+			"days" in args()
+				? {
+						days: 30,
+						configured: true,
+						snapshot: { fetchedAt: NOW, summary: sampleSummary() },
+					}
+				: [],
 		isStale: () => false,
 		isLoading: () => false,
 		error: () => {},

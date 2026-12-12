@@ -21,6 +21,7 @@ import { api } from "../../convex/_generated/api";
 import { isAccessTier } from "../../convex/lib/roles.ts";
 import { AbilityProvider, Can } from "../lib/ability.tsx";
 import { authClient } from "../lib/auth.ts";
+import { BUILD_ID } from "../lib/buildId.ts";
 import { ignoreFailure } from "../lib/call.ts";
 import { APP_NAME } from "../lib/constants.ts";
 import { isUpdating } from "../lib/pwaUpdates.ts";
@@ -158,7 +159,8 @@ export function ViewTracker() {
 		);
 		for (const key of keys)
 			// Counting is best effort: a failure has nobody to tell.
-			if (!shown.has(key)) ignoreFailure(recordView.mutateAsync({ key }));
+			if (!shown.has(key))
+				ignoreFailure(recordView.mutateAsync({ key, build: BUILD_ID }));
 		shown = new Set(keys);
 	});
 	return null;

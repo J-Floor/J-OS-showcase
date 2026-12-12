@@ -407,6 +407,7 @@ describe("door attempts", () => {
 		expect(await jobs(backend)).toEqual([]);
 	});
 
+	// legacy:start door-attempt-chain
 	it("a poll or timeout carrying a doorLog id whose row still exists does nothing and does not throw", async () => {
 		const { backend, personId } = await withAda();
 		const old = await backend.run(async (context) =>
@@ -444,6 +445,7 @@ describe("door attempts", () => {
 		});
 		expect(await jobs(backend)).toEqual([]);
 	});
+	// legacy:end door-attempt-chain
 
 	it("attempt returns the caller's own attempt", async () => {
 		const { backend, personId } = await withAda();
@@ -481,6 +483,7 @@ describe("door attempts", () => {
 		).toBeNull();
 	});
 
+	// legacy:start old-log-endpoints
 	it("attempt is null for a row with no attempt", async () => {
 		const { backend, personId } = await withAda();
 		const id = await backend.run(async (context) =>
@@ -503,6 +506,7 @@ describe("door attempts", () => {
 				.query(api.doorLog.attempt, { id })
 		).toBeNull();
 	});
+	// legacy:end old-log-endpoints
 
 	it("attempt is null for a signed-in caller who has no person row", async () => {
 		const { backend, personId } = await withAda();

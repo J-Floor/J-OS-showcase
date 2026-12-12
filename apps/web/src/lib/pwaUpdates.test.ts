@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../../test-stubs/deferred.ts";
+
 import {
 	checkForUpdateNow,
 	isUpdating,
@@ -20,6 +22,7 @@ function createFakeDoc(
 	return Object.assign(new EventTarget(), { visibilityState });
 }
 
+/** A promise the test settles by hand. */
 function createFakeRegistration(): {
 	registration: ServiceWorkerRegistration;
 	update: ReturnType<typeof vi.fn>;
@@ -252,7 +255,7 @@ describe("checkForUpdateNow", () => {
 			doc: createFakeDoc(),
 			isOnline: () => true,
 		});
-		checkForUpdateNow();
+		void checkForUpdateNow();
 		expect(update).toHaveBeenCalledTimes(1);
 		stop();
 	});
@@ -263,7 +266,7 @@ describe("checkForUpdateNow", () => {
 			doc: createFakeDoc(),
 			isOnline: () => false,
 		});
-		checkForUpdateNow();
+		void checkForUpdateNow();
 		expect(update).not.toHaveBeenCalled();
 		stop();
 	});
@@ -275,7 +278,7 @@ describe("checkForUpdateNow", () => {
 			isOnline: () => true,
 		});
 		stop();
-		checkForUpdateNow();
+		void checkForUpdateNow();
 		expect(update).not.toHaveBeenCalled();
 	});
 
@@ -286,20 +289,55 @@ describe("checkForUpdateNow", () => {
 			isOnline: () => true,
 		});
 		startPwaUpdateChecks(undefined);
-		checkForUpdateNow();
+		void checkForUpdateNow();
 		expect(update).not.toHaveBeenCalled();
 	});
 
-	it("swallows a rejected update", async () => {
+	it("swallows a rejected update, and resolves", async () => {
 		const { registration, update } = createFakeRegistration();
 		update.mockRejectedValueOnce(new Error("offline race"));
 		const stop = startPwaUpdateChecks(registration, {
 			doc: createFakeDoc(),
 			isOnline: () => true,
 		});
-		checkForUpdateNow();
-		await Promise.resolve();
+		await expect(checkForUpdateNow()).resolves.toBeUndefined();
 		expect(update).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it("resolves only once the update check settles", async () => {
+		const { registration, update } = createFakeRegistration();
+		const check = deferred();
+		update.mockReturnValueOnce(check.promise);
+		const stop = startPwaUpdateChecks(registration, {
+			doc: createFakeDoc(),
+			isOnline: () => true,
+		});
+		let isResolved = false;
+		const pending = checkForUpdateNow().then(() => {
+			isResolved = true;
+		});
+		await Promise.resolve();
+		expect(isResolved).toBe(false);
+		check.settle();
+		await pending;
+		expect(isResolved).toBe(true);
+		stop();
+	});
+
+	it("resolves at once with no registration", async () => {
+		startPwaUpdateChecks(undefined);
+		await expect(checkForUpdateNow()).resolves.toBeUndefined();
+	});
+
+	it("resolves at once while offline, without calling update", async () => {
+		const { registration, update } = createFakeRegistration();
+		const stop = startPwaUpdateChecks(registration, {
+			doc: createFakeDoc(),
+			isOnline: () => false,
+		});
+		await expect(checkForUpdateNow()).resolves.toBeUndefined();
+		expect(update).not.toHaveBeenCalled();
 		stop();
 	});
 });

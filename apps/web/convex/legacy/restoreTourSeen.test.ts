@@ -1,15 +1,14 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
-import { internal } from "../_generated/api";
 import { runAndCollectLogs } from "../../test-stubs/runAndCollectLogs.ts";
 import { scheduledJobs } from "../../test-stubs/scheduledJobs.ts";
+import { internal } from "../_generated/api";
 import { MIGRATION_PAGE_SIZE } from "../lib/migrationPaging.ts";
 import schema from "../schema.ts";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const OVER_ONE_PAGE = MIGRATION_PAGE_SIZE + 1;
-
 
 type Tester = TestConvex<typeof schema>;
 
@@ -97,9 +96,12 @@ describe("restoreTourSeen", () => {
 				});
 		});
 
-		await backend.mutation(internal.legacy.restoreTourSeen.restoreTourSeen, {
-			dryRun: true,
-		});
+		await backend.mutation(
+			internal.legacy.restoreTourSeen.restoreTourSeen,
+			{
+				dryRun: true,
+			}
+		);
 		expect(await scheduledJobs(backend)).toEqual([]);
 
 		await runAndCollectLogs(backend, async () => {
@@ -109,7 +111,9 @@ describe("restoreTourSeen", () => {
 			);
 			const jobs = await scheduledJobs(backend);
 			expect(jobs).toHaveLength(1);
-			expect(jobs[0]?.name).toBe("legacy/restoreTourSeen:restoreTourSeen");
+			expect(jobs[0]?.name).toBe(
+				"legacy/restoreTourSeen:restoreTourSeen"
+			);
 			expect(jobs[0]?.args).toEqual([{ cursor: first.continueCursor }]);
 		});
 	});

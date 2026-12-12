@@ -291,7 +291,9 @@ describe("transition", () => {
 						doorKey: { completedAt: 1 },
 						visit: { completedAt: 1 },
 					},
+					// legacy:start tour-seen
 					tourSeen: true,
+					// legacy:end tour-seen
 				},
 			});
 			await context.db.insert("signatures", {
@@ -319,9 +321,12 @@ describe("transition", () => {
 		// stale zoned value would survive a cleared window.
 		expect(person?.accessUntilLocal).toBeUndefined();
 		expect(person?.onboarding?.steps.document).toBeUndefined();
-		// Space facts survive; the tour never runs twice.
+		// Space facts survive.
 		expect(person?.onboarding?.steps.rules).toBeDefined();
+		// legacy:start tour-seen
+		// The tour never runs twice.
 		expect(person?.onboarding?.tourSeen).toBe(true);
+		// legacy:end tour-seen
 		const allEvents = await eventsFor(backend, id);
 		expect(
 			allEvents.filter((event) => event.kind === "person.email")

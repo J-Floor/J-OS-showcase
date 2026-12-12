@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- one cohesive analytics module: view counts, the nightly purge, snapshots and build counts share its salt and hits */
 // Anonymous view counts. A view is counted once per person, per key, per
 // day: the viewer is a salted hash, and the nightly job deletes the day's
 // salt and hits, leaving only per-day counts per key. See
@@ -13,8 +14,10 @@ import {
 	type QueryCtx,
 } from "./_generated/server";
 import {
+	BUILD_KEY_RANGE,
 	bucketOf,
 	buildSummary,
+	buildViewKey,
 	MAX_KEYS_PER_DAY,
 	mergeToday,
 	NO_VIEWS,
@@ -33,7 +36,18 @@ import {
 	type ShownViewSummary,
 	type ViewKind,
 } from "./lib/appViews.ts";
+import {
+	type ActiveBuild,
+	BUILD_WINDOW_DAYS,
+	type BuildRow,
+	buildOrNone,
+	DEV_BUILD,
+	MAX_BUILDS_PER_DAY,
+	MAX_BUILDS_PER_VIEWER_DAY,
+	NO_BUILD,
+} from "./lib/builds.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { LegacyStats } from "./lib/legacyStats.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
 import { randomHex, sha256HexOfText } from "./lib/sha256.ts";
 import { SITE_TIMEZONE, todayIn } from "./lib/time.ts";
@@ -139,12 +153,79 @@ async function withinRateLimit(
 	return ok;
 }
 
-/** Counts one view of `key` by `person` today, unless it is not countable:
- *  no salt yet, already seen, a missing entity, or rate-limited. */
+/** Whether `key` is already in today's hits for this viewer. */
+function hitSeen(
+	context: MutationCtx,
+	day: string,
+	viewerHash: string,
+	key: string
+) {
+	return context.db
+		.query("viewHits")
+		.withIndex("by_day_viewer_key", (range) =>
+			range.eq("day", day).eq("viewerHash", viewerHash).eq("key", key)
+		)
+		.unique();
+}
+
+function insertHit(
+	context: MutationCtx,
+	day: string,
+	viewerHash: string,
+	key: string
+) {
+	return context.db.insert("viewHits", { day, viewerHash, key });
+}
+
+/** How many builds this viewer has already counted today. */
+function buildHitsToday(context: MutationCtx, day: string, viewerHash: string) {
+	return context.db
+		.query("viewHits")
+		.withIndex("by_day_viewer_key", (range) =>
+			range
+				.eq("day", day)
+				.eq("viewerHash", viewerHash)
+				.gte("key", BUILD_KEY_RANGE.from)
+				.lt("key", BUILD_KEY_RANGE.to)
+		)
+		.take(MAX_BUILDS_PER_VIEWER_DAY);
+}
+
+/** Counts a viewer once per build per day, up to MAX_BUILDS_PER_VIEWER_DAY
+ *  dated builds a day. `none` and `dev` always count: the retirement relies
+ *  on `none`, and one person may run several deploys in a day. Build hits share `viewHits` under a `build:` key, which no
+ *  view key can take (`parseViewKey` rejects it). */
+async function countBuild(
+	context: MutationCtx,
+	day: string,
+	viewerHash: string,
+	build: string
+): Promise<void> {
+	const key = buildViewKey(build);
+	if (await hitSeen(context, day, viewerHash, key)) return;
+	if (build !== NO_BUILD && build !== DEV_BUILD) {
+		const counted = await buildHitsToday(context, day, viewerHash);
+		if (counted.length >= MAX_BUILDS_PER_VIEWER_DAY) return;
+	}
+	await insertHit(context, day, viewerHash, key);
+	const row = await context.db
+		.query("buildDaily")
+		.withIndex("by_day_build", (range) =>
+			range.eq("day", day).eq("build", build)
+		)
+		.unique();
+	await (row
+		? context.db.patch(row._id, { viewers: row.viewers + 1 })
+		: context.db.insert("buildDaily", { day, build, viewers: 1 }));
+}
+
+/** Counts one view of `key` by `person` today, and the person's build, unless
+ *  the view is not countable: no salt yet, an unknown key, a missing entity,
+ *  or rate-limited. The build counts with the view, once per person per day. */
 async function countView(
 	context: MutationCtx,
 	person: Doc<"people">,
-	view: { key: string; parsed: ParsedViewKey }
+	view: { key: string; parsed: ParsedViewKey; build: string }
 ): Promise<void> {
 	const { key } = view;
 	const day = viewDay(Date.now());
@@ -165,29 +246,31 @@ async function countView(
 		return;
 	}
 	const viewerHash = await sha256HexOfText(`${salt.salt}:${person._id}`);
-	const seen = await context.db
-		.query("viewHits")
-		.withIndex("by_day_viewer_key", (range) =>
-			range.eq("day", day).eq("viewerHash", viewerHash).eq("key", key)
-		)
-		.unique();
-	if (seen) return;
+	const seen = await hitSeen(context, day, viewerHash, key);
 	// Only a key that names something is counted; its label is not stored.
-	const isKnown = (await keyLabel(context, view.parsed)) !== undefined;
+	const isKnown =
+		seen !== null || (await keyLabel(context, view.parsed)) !== undefined;
 	if (!isKnown || !(await withinRateLimit(context, person))) return;
-	await context.db.insert("viewHits", { day, viewerHash, key });
-	await addOne(context, { day, key }, bucketOf(person.tier));
+	if (!seen) {
+		await insertHit(context, day, viewerHash, key);
+		await addOne(context, { day, key }, bucketOf(person.tier));
+	}
+	await countBuild(context, day, viewerHash, view.build);
 }
 
 export const recordView = can("view")
 	.the("App")
 	.mutation({
-		args: { key: v.string() },
-		handler: async (context, { key }): Promise<null> => {
+		args: { key: v.string(), build: v.optional(v.string()) },
+		handler: async (context, { key, build }): Promise<null> => {
 			// Unknown or oversized keys stop here, before the salt or any view read.
 			const parsed = parseViewKey(key);
 			if (parsed)
-				await countView(context, context.viewer, { key, parsed });
+				await countView(context, context.viewer, {
+					key,
+					parsed,
+					build: buildOrNone(build),
+				});
 			return null;
 		},
 	});
@@ -233,8 +316,9 @@ const PURGE_BATCH = 500;
 const KEEP_DAYS = 365;
 const LONGEST_RANGE = 90;
 
-/** Deletes past days' hits and salts, and counts older than KEEP_DAYS.
- *  PURGE_BATCH rows per table per run; reschedules while any batch was full.
+/** Deletes past days' hits and salts, counts older than KEEP_DAYS, and build
+ *  counts older than LONGEST_RANGE. PURGE_BATCH rows per table per run;
+ *  reschedules while any batch was full.
  *  Deleting shrinks each range, so the next run reads fresh rows. */
 export const purgeExpired = internalMutation({
 	args: {},
@@ -254,9 +338,19 @@ export const purgeExpired = internalMutation({
 				range.lt("day", shiftDay(day, -KEEP_DAYS))
 			)
 			.take(PURGE_BATCH);
-		for (const row of [...hits, ...salts, ...old])
+		const builds = await context.db
+			.query("buildDaily")
+			.withIndex("by_day_build", (range) =>
+				range.lt("day", shiftDay(day, -LONGEST_RANGE))
+			)
+			.take(PURGE_BATCH);
+		for (const row of [...hits, ...salts, ...old, ...builds])
 			await context.db.delete(row._id);
-		if ([hits, salts, old].some((rows) => rows.length === PURGE_BATCH))
+		if (
+			[hits, salts, old, builds].some(
+				(rows) => rows.length === PURGE_BATCH
+			)
+		)
 			await context.scheduler.runAfter(
 				0,
 				internal.appViews.purgeExpired,
@@ -402,5 +496,94 @@ export const summary = can("view")
 				entities: await labelled(context, merged.entities),
 			};
 			return { days, builtAt: snapshot?.builtAt ?? null, summary: shown };
+		},
+	});
+
+/** One day's build rows: the first MAX_BUILDS_PER_DAY in build order, plus
+ *  `none` and `dev` read by name, so the cap never drops them. */
+async function buildRowsOf(
+	context: QueryCtx,
+	day: string
+): Promise<Doc<"buildDaily">[]> {
+	const capped = await context.db
+		.query("buildDaily")
+		.withIndex("by_day_build", (range) => range.eq("day", day))
+		.take(MAX_BUILDS_PER_DAY);
+	const reserved = await Promise.all(
+		[NO_BUILD, DEV_BUILD].map((build) =>
+			context.db
+				.query("buildDaily")
+				.withIndex("by_day_build", (range) =>
+					range.eq("day", day).eq("build", build)
+				)
+				.unique()
+		)
+	);
+	const rows = new Map<string, Doc<"buildDaily">>();
+	for (const row of [...capped, ...reserved])
+		if (row) rows.set(row.build, row);
+	return [...rows.values()];
+}
+
+/** The stats `GET /legacy/builds` serves, read in one transaction: `today`
+ *  is the site's today, `rows` cover the BUILD_WINDOW_DAYS complete days
+ *  before it, and `firstDay` is the earliest day counted (null before any). */
+export const legacyStats = internalQuery({
+	args: {},
+	handler: async (context): Promise<LegacyStats> => {
+		const today = viewDay(Date.now());
+		const first = await context.db
+			.query("buildDaily")
+			.withIndex("by_day_build")
+			.first();
+		const rows: BuildRow[] = [];
+		for (
+			let day = shiftDay(today, -BUILD_WINDOW_DAYS);
+			day < today;
+			day = shiftDay(day, 1)
+		) {
+			const dayRows = await buildRowsOf(context, day);
+			for (const row of dayRows)
+				rows.push({
+					day: row.day,
+					build: row.build,
+					viewers: row.viewers,
+				});
+		}
+		return { today, firstDay: first?.day ?? null, rows };
+	},
+});
+
+/** Newest build first, `dev` above every dated build, `none` last. */
+function newestFirst(first: ActiveBuild, second: ActiveBuild): number {
+	if (first.build === second.build) return 0;
+	if (first.build === NO_BUILD) return 1;
+	if (second.build === NO_BUILD) return -1;
+	return first.build < second.build ? 1 : -1;
+}
+
+/** Builds seen in the last BUILD_WINDOW_DAYS days, today included, with the
+ *  viewer-days each has summed over those days. */
+export const activeBuilds = can("view")
+	.the("Analytics")
+	.query({
+		args: {},
+		handler: async (context): Promise<ActiveBuild[]> => {
+			const day = viewDay(Date.now());
+			const viewerDays = new Map<string, number>();
+			for (let back = 0; back < BUILD_WINDOW_DAYS; back++) {
+				const dayRows = await buildRowsOf(
+					context,
+					shiftDay(day, -back)
+				);
+				for (const row of dayRows)
+					viewerDays.set(
+						row.build,
+						(viewerDays.get(row.build) ?? 0) + row.viewers
+					);
+			}
+			return [...viewerDays]
+				.map(([build, total]) => ({ build, viewerDays: total }))
+				.sort(newestFirst);
 		},
 	});

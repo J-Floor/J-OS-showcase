@@ -29,9 +29,13 @@ const view = {
 	},
 };
 
+const activeBuilds = [{ build: "2026-12-12T10:31Z.abc1234", viewerDays: 3 }];
+
+// Routed by args shape, not by the api reference: generated api proxies are
+// not stable across imports. `summary` takes `{ days }`; `activeBuilds` takes `{}`.
 vi.mock("../../../shared/data/useQuery.ts", () => ({
-	useQuery: () => ({
-		data: () => view,
+	useQuery: (_query: unknown, args: () => object) => ({
+		data: () => ("days" in args() ? view : activeBuilds),
 		isStale: () => false,
 		isLoading: () => false,
 		error: () => {},

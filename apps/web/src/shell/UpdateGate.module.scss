@@ -1,0 +1,5 @@
+/* Full-viewport box so the notice fills the screen, as NoAccess does. */
+.fill {
+	display: grid;
+	min-block-size: 100dvb;
+}

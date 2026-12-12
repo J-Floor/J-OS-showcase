@@ -46,6 +46,8 @@ import {
  * ungated fails the stale-entry check, so this list only shrinks by hand.
  */
 const PUBLIC_ON_PURPOSE: Record<string, string> = {
+	"app.ts:minBuild":
+		"the oldest supported build; signed-out builds must see the update screen too",
 	"auth.ts:getCurrentUser":
 		"returns the caller's own auth user (or null); nothing about anyone else",
 	"applications.ts:submitApplication":
@@ -76,6 +78,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"authorised by a hashed device token (one identical 401 for missing, unknown or revoked); read-only, returns that device's own power schedule, rate limited with the other device routes",
 	"http.ts:route WEBSITE_EVENTS_PATH":
 		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
+	"http.ts:route LEGACY_STATS_PATH":
+		"CI reads anonymous build counts with a shared bearer token (lib/legacyStats.ts)",
 	"http.ts:route OCCUPANCY_WEBHOOK_PATH":
 		"the counter webhook: the caller is a device, not a person; it must carry the shared secret, and it carries only anonymous counts",
 	"http.ts:route CHAT_PATHS[route]":

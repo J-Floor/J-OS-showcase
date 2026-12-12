@@ -38,6 +38,9 @@ export type ViewKind = (typeof VIEW_KINDS)[number];
 const PAGE_PREFIX = "page";
 const SEPARATOR = ":";
 const SLUG_MAX = 64;
+/** The head of a build's key in `viewHits`; not a view kind, so
+ *  `parseViewKey` rejects it. */
+const BUILD_KEY_PREFIX = "build";
 export const SNAPSHOT_TOP = 50;
 export const SHOWN_TOP = 10;
 export const MAX_KEYS_PER_DAY = 2000;
@@ -69,6 +72,18 @@ export function parseViewKey(key: string): ParsedViewKey | undefined {
 export function pageViewKey(moduleId: string): string {
 	return `${PAGE_PREFIX}${SEPARATOR}${moduleId}`;
 }
+
+/** The `viewHits` key that counts a viewer's build for a day. */
+export function buildViewKey(build: string): string {
+	return `${BUILD_KEY_PREFIX}${SEPARATOR}${build}`;
+}
+
+/** The `viewHits` key range that holds every build key: from `build:` up to
+ *  the next character after the separator. */
+export const BUILD_KEY_RANGE = {
+	from: buildViewKey(""),
+	to: `${BUILD_KEY_PREFIX}${String.fromCodePoint((SEPARATOR.codePointAt(0) ?? 0) + 1)}`,
+};
 
 export function bucketOf(tier: Tier): RoleBucket {
 	if (isBoardLevel(tier)) return "board";

@@ -104,10 +104,13 @@ export const record = internalMutation({
 });
 
 /** What every poll and the timeout carry: what the row does not store. `id`
- *  is an activity row; a `doorLog` id queued before the move is still
- *  accepted, and then does nothing (see `advanceAttempt`). */
+ *  is an activity row. */
 export const attemptChain = v.object({
+	// legacy:start door-attempt-chain
+	// A `doorLog` id queued before the move is still accepted, and does nothing.
+	// legacy:replace id: v.id("activityLog"),
 	id: v.union(v.id("activityLog"), v.id("doorLog")),
+	// legacy:end door-attempt-chain
 	action: doorAction,
 	positionBefore: doorPosition,
 });
@@ -207,9 +210,12 @@ async function advanceAttempt(
 	requestedAt: number;
 	slot: LockSlot;
 } | null> {
-	// A `doorLog` id queued before the move names no activity row: nothing to follow.
+	// legacy:start door-attempt-chain
+	// legacy:replace const id = chain.id;
+	// A doorLog id queued before the move names no activity row: nothing to follow.
 	const id = context.db.normalizeId("activityLog", chain.id);
 	if (id === null) return null;
+	// legacy:end door-attempt-chain
 	const row = await context.db.get(id);
 	if (row === null) return null;
 	const details = doorAttemptDetails(row);
@@ -285,9 +291,11 @@ export const actuationTimeout = internalMutation({
 	},
 });
 
+// legacy:start old-log-endpoints
 export {
 	attempt,
 	firstPageFloor,
 	listBefore,
 	listSince,
 } from "./legacy/logCompat.ts";
+// legacy:end old-log-endpoints

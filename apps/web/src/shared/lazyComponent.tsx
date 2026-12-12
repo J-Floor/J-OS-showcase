@@ -72,7 +72,7 @@ export function lazyComponent<Props extends object>(
 			preload().then(
 				(Loaded) => setComp(() => Loaded),
 				() => {
-					checkForUpdateNow();
+					void checkForUpdateNow();
 					setFailed(true);
 					states.onFail?.(props);
 				}

@@ -53,6 +53,16 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.21",
+		title: "App versions",
+		items: [
+			{
+				text: "Analytics: see which versions of the app people still run, under App views.",
+				audience: ANALYTICS_VIEWERS,
+			},
+		],
+	},
+	{
 		version: "1.20",
 		title: "One log",
 		items: [

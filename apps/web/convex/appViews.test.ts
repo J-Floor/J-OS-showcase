@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import { SHOWN_TOP } from "./lib/appViews.ts";
+import {
+	DEV_BUILD,
+	MAX_BUILDS_PER_DAY,
+	MAX_BUILDS_PER_VIEWER_DAY,
+	NO_BUILD,
+} from "./lib/builds.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
 import { sha256HexOfText } from "./lib/sha256.ts";
 import schema from "./schema.ts";
@@ -46,7 +52,12 @@ async function seed() {
 }
 
 function rowsOf<
-	Table extends "viewHits" | "viewDaily" | "viewSalts" | "people",
+	Table extends
+		| "viewHits"
+		| "viewDaily"
+		| "viewSalts"
+		| "people"
+		| "buildDaily",
 >(backend: TestConvex<typeof schema>, table: Table) {
 	return backend.run((context) => context.db.query(table).collect());
 }
@@ -143,7 +154,8 @@ describe("recordView", () => {
 		);
 		vi.setSystemTime(Date.UTC(2026, 10, 11, 12));
 		await member.mutation(api.appViews.recordView, { key: "page:events" });
-		const hits = await rowsOf(backend, "viewHits");
+		const allHits = await rowsOf(backend, "viewHits");
+		const hits = allHits.filter((hit) => hit.key === "page:events");
 		expect(hits).toHaveLength(2);
 		expect(new Set(hits.map((hit) => hit.viewerHash)).size).toBe(2);
 	});
@@ -500,5 +512,228 @@ describe("rebuildSnapshots and summary", () => {
 				.withIdentity(MEMBER)
 				.query(api.appViews.summary, { days: 7 })
 		).rejects.toThrow("Forbidden");
+	});
+});
+
+const BUILD = "2026-12-12T10:31Z.44afdff6";
+
+describe("build counts", () => {
+	it("counts a person once per build per day", async () => {
+		const { backend } = await seed();
+		const member = backend.withIdentity(MEMBER);
+		await member.mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		await member.mutation(api.appViews.recordView, {
+			key: "page:perks",
+			build: BUILD,
+		});
+		expect(await rowsOf(backend, "buildDaily")).toEqual([
+			expect.objectContaining({ day: TODAY, build: BUILD, viewers: 1 }),
+		]);
+	});
+
+	it("adds each other person to the build's viewers", async () => {
+		const { backend } = await seed();
+		await backend.withIdentity(MEMBER).mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		await backend.withIdentity(GUEST).mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		expect(await rowsOf(backend, "buildDaily")).toEqual([
+			expect.objectContaining({ build: BUILD, viewers: 2 }),
+		]);
+	});
+
+	it("counts a missing or garbage build as none", async () => {
+		const { backend } = await seed();
+		await backend
+			.withIdentity(MEMBER)
+			.mutation(api.appViews.recordView, { key: "page:events" });
+		await backend.withIdentity(GUEST).mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: "garbage",
+		});
+		expect(await rowsOf(backend, "buildDaily")).toEqual([
+			expect.objectContaining({ build: "none", viewers: 2 }),
+		]);
+	});
+
+	it("counts nothing for an unknown view key, build included", async () => {
+		const { backend } = await seed();
+		await backend.withIdentity(MEMBER).mutation(api.appViews.recordView, {
+			key: "nope:x",
+			build: BUILD,
+		});
+		expect(await rowsOf(backend, "buildDaily")).toHaveLength(0);
+	});
+
+	it("counts the build of a view already seen today", async () => {
+		const { backend } = await seed();
+		const member = backend.withIdentity(MEMBER);
+		await member.mutation(api.appViews.recordView, {
+			key: "page:events",
+		});
+		await member.mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		const rows = await rowsOf(backend, "buildDaily");
+		expect(rows.filter((row) => row.build === BUILD)).toEqual([
+			expect.objectContaining({ viewers: 1 }),
+		]);
+	});
+
+	it("activeBuilds is board-only, sums viewer-days, and sorts newest first with none last", async () => {
+		const { backend } = await seed();
+		await backend.withIdentity(MEMBER).mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		await backend.withIdentity(GUEST).mutation(api.appViews.recordView, {
+			key: "page:events",
+			build: BUILD,
+		});
+		await backend
+			.withIdentity(BOARD)
+			.mutation(api.appViews.recordView, { key: "page:events" });
+		expect(
+			await backend
+				.withIdentity(BOARD)
+				.query(api.appViews.activeBuilds, {})
+		).toEqual([
+			{ build: BUILD, viewerDays: 2 },
+			{ build: "none", viewerDays: 1 },
+		]);
+		await expect(
+			backend.withIdentity(MEMBER).query(api.appViews.activeBuilds, {})
+		).rejects.toThrow("Forbidden");
+	});
+
+	it("activeBuilds reads the last seven days only", async () => {
+		const { backend } = await seed();
+		await backend.run(async (context) => {
+			await context.db.insert("buildDaily", {
+				day: "2026-11-04",
+				build: BUILD,
+				viewers: 3,
+			});
+			await context.db.insert("buildDaily", {
+				day: "2026-11-03",
+				build: BUILD,
+				viewers: 5,
+			});
+		});
+		expect(
+			await backend
+				.withIdentity(BOARD)
+				.query(api.appViews.activeBuilds, {})
+		).toEqual([{ build: BUILD, viewerDays: 3 }]);
+	});
+
+	it("counts at most MAX_BUILDS_PER_VIEWER_DAY builds a viewer sends in a day", async () => {
+		const { backend } = await seed();
+		const member = backend.withIdentity(MEMBER);
+		const builds = Array.from(
+			{ length: MAX_BUILDS_PER_VIEWER_DAY + 1 },
+			(_, index) => `2026-12-12T10:${String(30 + index)}Z.44afdff6`
+		);
+		for (const build of builds)
+			await member.mutation(api.appViews.recordView, {
+				key: "page:events",
+				build,
+			});
+		// The cap never drops an old build: `none` still counts.
+		await member.mutation(api.appViews.recordView, { key: "page:events" });
+		const rows = await rowsOf(backend, "buildDaily");
+		expect(rows.map((row) => row.build).sort()).toEqual(
+			[...builds.slice(0, MAX_BUILDS_PER_VIEWER_DAY), NO_BUILD].sort()
+		);
+		expect(rows.every((row) => row.viewers === 1)).toBe(true);
+	});
+
+	it("keeps none and dev in a day with more builds than the cap", async () => {
+		const { backend } = await seed();
+		await backend.run(async (context) => {
+			for (let index = 0; index < MAX_BUILDS_PER_DAY; index++)
+				await context.db.insert("buildDaily", {
+					day: "2026-11-09",
+					build: `a${String(index).padStart(3, "0")}`,
+					viewers: 1,
+				});
+			for (const build of [NO_BUILD, DEV_BUILD])
+				await context.db.insert("buildDaily", {
+					day: "2026-11-09",
+					build,
+					viewers: 2,
+				});
+		});
+		const stats = await backend.query(internal.appViews.legacyStats, {});
+		expect(stats.rows).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ build: NO_BUILD, viewers: 2 }),
+				expect.objectContaining({ build: DEV_BUILD, viewers: 2 }),
+			])
+		);
+		expect(stats.rows).toHaveLength(MAX_BUILDS_PER_DAY + 2);
+	});
+
+	it("legacyStats covers the seven complete days before today", async () => {
+		const { backend } = await seed();
+		await backend.run(async (context) => {
+			for (const day of [
+				"2026-11-02",
+				"2026-11-03",
+				"2026-11-09",
+				"2026-11-10",
+				"2026-11-11",
+			])
+				await context.db.insert("buildDaily", {
+					day,
+					build: BUILD,
+					viewers: 1,
+				});
+		});
+		const stats = await backend.query(internal.appViews.legacyStats, {});
+		expect(stats).toEqual({
+			today: TODAY,
+			firstDay: "2026-11-02",
+			rows: [
+				expect.objectContaining({ day: "2026-11-03" }),
+				expect.objectContaining({ day: "2026-11-09" }),
+			],
+		});
+	});
+
+	it("legacyStats has a null firstDay and no rows before any build is counted", async () => {
+		const { backend } = await seed();
+		expect(await backend.query(internal.appViews.legacyStats, {})).toEqual({
+			today: TODAY,
+			firstDay: null,
+			rows: [],
+		});
+	});
+
+	it("purgeExpired deletes a build row 91 days old and keeps one 89 days old", async () => {
+		const { backend } = await seed();
+		await backend.run(async (context) => {
+			await context.db.insert("buildDaily", {
+				day: "2026-08-11",
+				build: BUILD,
+				viewers: 1,
+			});
+			await context.db.insert("buildDaily", {
+				day: "2026-08-13",
+				build: BUILD,
+				viewers: 1,
+			});
+		});
+		await backend.mutation(internal.appViews.purgeExpired, {});
+		const rows = await rowsOf(backend, "buildDaily");
+		expect(rows.map((row) => row.day)).toEqual(["2026-08-13"]);
 	});
 });

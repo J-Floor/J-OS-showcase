@@ -1,9 +1,8 @@
 import { parseJson } from "@j-os/result";
 import { ResultAsync } from "neverthrow";
 
-import { secretMatches } from "../occupancy/webhook.ts";
+import { bearerMatches } from "../secret.ts";
 
-const BEARER = "Bearer ";
 const BODY_MAX_CHARS = 2_000_000;
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
@@ -30,11 +29,12 @@ export async function handleChatPost<Value>(
 	deps: ChatPostDeps<Value>
 ): Promise<Response> {
 	if (!deps.secret) return status(HTTP_NOT_FOUND);
-	const header = request.headers.get("authorization");
-	const given = header?.startsWith(BEARER)
-		? header.slice(BEARER.length)
-		: null;
-	if (!(await secretMatches(given, deps.secret)))
+	if (
+		!(await bearerMatches(
+			request.headers.get("authorization"),
+			deps.secret
+		))
+	)
 		return status(HTTP_UNAUTHORIZED);
 	if (!(await deps.limit())) return status(HTTP_TOO_MANY);
 	const text = await request.text();

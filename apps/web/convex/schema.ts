@@ -415,11 +415,13 @@ export default defineSchema({
 						})
 					)
 				),
+				// legacy:start tour-seen
 				// Retired with the Welcome Tour: the current app neither reads nor
 				// writes it. App builds cached from before the removal still run
 				// the tour while it is missing, so it stays set
 				// (legacy/restoreTourSeen.ts; exit in legacy/registry.ts).
 				tourSeen: v.optional(v.boolean()),
+				// legacy:end tour-seen
 			})
 		),
 		// When this person dismissed the one-time "Getting in" intro (how the
@@ -729,6 +731,12 @@ export default defineSchema({
 		key: v.string(),
 		...roleCountsValidator.fields,
 	}).index("by_day_key", ["day", "key"]),
+	// Distinct viewers per app build per day (convex/appViews.ts), kept 90 days.
+	buildDaily: defineTable({
+		day: v.string(),
+		build: v.string(),
+		viewers: v.number(),
+	}).index("by_day_build", ["day", "build"]),
 	viewSnapshots: defineTable({
 		days: webAnalyticsRangeValidator,
 		builtAt: v.number(),

@@ -107,9 +107,24 @@ given login instead (it is used as given, with no linking).
 
 ## Compat code for old app builds
 
-A PWA tab keeps the build it loaded until it updates. Code that exists only
-so those builds keep working goes in `convex/legacy/`, with an entry in
-`legacy/registry.ts` saying where it lives and its exit condition (a date, a
-prod log line, or both). `legacy/registry.test.ts` fails once a date passes:
-check the log line in prod, then delete the item and its entry. A field that
-must stay in `schema.ts` gets an entry pointing at it.
+A PWA tab keeps the build it loaded until it updates. Code that exists only so
+those builds keep working goes in one of two places:
+
+- whole files in `convex/legacy/`, or
+- a `// legacy:start <name>` … `// legacy:end <name>` block in a file that
+  stays. A `// legacy:replace <code>` line inside a block gives the code that
+  stays once the block is removed (the block's other lines go).
+
+Each item has an entry in `legacy/registry.ts` with:
+
+- `since`: the day the deploy that made the code legacy went out.
+- `exit`: either `builds` (no app build older than `before` is left) or `date`
+  (the day after `after` has started).
+- `files`: whole files deleted with the item.
+- `dataStep`: a manual prod data step to run before the retire PR merges, when
+  the item needs one.
+
+`.github/workflows/legacy-sweep.yml` opens the retire PR weekly, once an item is
+quiet (≤ 2 viewer-days over 7 days of data) or 30 days after `since`, whichever
+comes first. It never merges that PR. An item whose PR is already open gets
+that PR refreshed (branch rebuilt from `main`, force-pushed), not a second PR.

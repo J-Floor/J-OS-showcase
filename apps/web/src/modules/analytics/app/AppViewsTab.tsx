@@ -16,6 +16,7 @@ import { rangeFromParameter, refreshedLabel } from "../analyticsView.ts";
 import { BreakdownCard, type BreakdownRow } from "../BreakdownCard.tsx";
 import { RangeSegment } from "../RangeSegment.tsx";
 
+import { ActiveBuilds } from "./ActiveBuilds.tsx";
 import styles from "./AppViewsTab.module.scss";
 import { entityHref, pageHref } from "./appViewsView.ts";
 
@@ -149,6 +150,9 @@ export function AppViewsTab(): JSX.Element {
 				/>
 			</ChartCard>
 			<Breakdowns summary={summary()} />
+			<div class={styles.breakdowns}>
+				<ActiveBuilds />
+			</div>
 			<Show when={builtAt()}>
 				{(at) => (
 					<p class={styles.updated}>

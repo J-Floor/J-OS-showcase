@@ -470,7 +470,9 @@ describe("legacy log endpoints", () => {
 				.withIdentity({ email: BOARD })
 				.query(api.doorLog.attempt, { id })
 		).toBeNull();
-		expect(log).toHaveBeenCalledWith("legacy endpoint called: doorLog.attempt");
+		expect(log).toHaveBeenCalledWith(
+			"legacy endpoint called: doorLog.attempt"
+		);
 	});
 });
 
@@ -586,7 +588,10 @@ describe("legacy log endpoints: floor, paging and scoping", () => {
 		await unlocks(
 			backend,
 			adaId,
-			Array.from({ length: DOOR_LOG_PAGE_SIZE + 5 }, (_, index) => index + 1)
+			Array.from(
+				{ length: DOOR_LOG_PAGE_SIZE + 5 },
+				(_, index) => index + 1
+			)
 		);
 		const board = backend.withIdentity({ email: BOARD });
 		const { since } = await board.query(api.doorLog.firstPageFloor, {});
@@ -712,7 +717,9 @@ describe("legacy log endpoints: floor, paging and scoping", () => {
 		]);
 
 		expect(
-			await board.query(api.personEvents.listForPerson, { personId: emptyId })
+			await board.query(api.personEvents.listForPerson, {
+				personId: emptyId,
+			})
 		).toEqual([]);
 	});
 });
@@ -743,7 +750,10 @@ describe("legacy log endpoints: caps, ids and fallbacks", () => {
 		await unlocks(
 			backend,
 			adaId,
-			Array.from({ length: DOOR_ACTION_CAP + 20 }, (_, index) => 1000 + index)
+			Array.from(
+				{ length: DOOR_ACTION_CAP + 20 },
+				(_, index) => 1000 + index
+			)
 		);
 
 		const history = await backend
@@ -779,7 +789,11 @@ describe("legacy log endpoints: caps, ids and fallbacks", () => {
 			await backend
 				.withIdentity({ email: MEMBER })
 				.query(api.doorLog.attempt, { id })
-		).toEqual({ actuation: "unconfirmed", durationMs: 3000, requestedAt: T0 });
+		).toEqual({
+			actuation: "unconfirmed",
+			durationMs: 3000,
+			requestedAt: T0,
+		});
 		expect(
 			await backend
 				.withIdentity({ email: BOARD })
