@@ -44,6 +44,11 @@ workflow runs the web, landing and playground builds on every PR that affects
 them; run
 `bun run build` locally to reproduce a failure there.
 
+**`tsc --noEmit -p .` checks nothing.** `apps/web/tsconfig.json` only lists
+project references. For a targeted type check run
+`tsc --noEmit -p tsconfig.app.json`; `bun run typecheck:convex` checks
+`convex/` with the deploy config.
+
 ## Tests
 
 - `apps/web` runs vitest under **edge-runtime** app-wide. A Solid component test
@@ -56,6 +61,9 @@ them; run
   destroyed work here before.
 - When a fixture breaks because a field became required, fix the fixture. Do not
   weaken what the test asserted to make it pass.
+- Fixtures whose order matters share one timestamp constant. Never rely on
+  two separate `Date.now()` calls tying. A test that is green locally and
+  red on a slow CI runner, around order or focus, has a timing assumption.
 
 ## Lint
 

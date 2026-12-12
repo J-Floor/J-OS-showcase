@@ -50,6 +50,20 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
 - Give a one-off migration a `dryRun` argument that reports what it would
   change. On prod, run it dry, then for real, then dry again to confirm
   nothing is left.
+- Installed app builds outlive a deploy: old clients keep reading removed
+  fields and calling deleted public functions. Leave the data an old client
+  reads as it expects. Clear it only after the prod logs stop showing
+  `Could not find public function` for the deleted functions.
+- Every notification kind reaches email, either at once (`urgent` or
+  `instant` with an `email` template under `emails/`, as in
+  `notify/kinds/doorAlert.ts`) or through the daily digest (`digest`). A
+  kind may be push-only only for a stated reason, given in a comment on the
+  kind, and the kind is listed in `PUSH_ONLY` in `notify/kinds.test.ts` (as
+  `eventStartingSoon` is).
+- Mutations come from the builders in `lib/functions.ts`:
+  `can(action).the(subject)`, `gatedInHandler` or `publicEndpoint`, and
+  `internalMutation` for internal ones. A new field that holds a URL goes into `urlsBySource`
+  in `lib/linkSources.ts`.
 
 ## Scheduled functions in tests
 
@@ -80,6 +94,10 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
   awaits the running ones. A test that needs a job's effect drives it inside
   the test (`test-stubs/runAndCollectLogs.ts`). `scheduledJobIsolation.test.ts`
   pins this.
+- Never call `finishAllScheduledFunctions`: it gives up after a fixed
+  10,000-tick budget, so it fails on a loaded CI runner. Use
+  `test-stubs/runAndCollectLogs.ts`, and make the call that schedules
+  inside its callback.
 
 ## Signed-in identity in tests
 

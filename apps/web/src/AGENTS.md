@@ -31,6 +31,17 @@ layer"), and so does an import of one: place it in a layer.
 - A module's `entity.ts` is its public surface. It is the one file another
   module may import.
 
+## Conventions
+
+- The product name is "J floor", with a lowercase f. Display strings use
+  `APP_NAME` from `src/lib/constants.ts`. Never bulk-rename "J Floor": some
+  matches are real network or device names, or seed data.
+- Never bridge a Convex query into `<Suspense>`. Gate on and read the same
+  accessor (`data() ?? []`, or the `Query` component). jsdom hides the
+  timing race this causes.
+- Board roster hooks load on demand and answer a microtask late, even when
+  their data is cached. Do not read them on the first render.
+
 ## Solid + Ark reactivity traps
 
 Each of these rendered correctly on first paint and then quietly stopped

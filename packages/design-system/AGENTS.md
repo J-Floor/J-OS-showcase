@@ -22,3 +22,10 @@ doesn't prevent:
   Ark machine) sees zeros and no `ResizeObserver`. Components that window or
   position based on measurement need those stubbed in the test, and should fall
   back to rendering everything when they cannot measure — slow beats blank.
+- **The design system holds only what a second app could use as is.** App
+  layout, modules, entities, routes and copy stay in `apps/web`. The design
+  system exposes props, slots or CSS custom properties for them instead.
+- **Anything at the end of a scroll-loaded list** (a skeleton, loader or
+  sentinel) needs `overflow-anchor: none`, or Chrome loads every page one
+  after the other. jsdom cannot show this: check in a real browser that one
+  scroll loads exactly one page.
