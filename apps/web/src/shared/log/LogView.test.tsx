@@ -10,6 +10,8 @@ import { LogView, type LogSource } from "./LogView.tsx";
 import { useLogSearch } from "./useLogSearch.ts";
 
 vi.mock("../data/useFlooredLog.ts", () => ({ useFlooredLog: vi.fn() }));
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
 vi.mock("../data/useQuery.ts", () => ({ useQuery: vi.fn() }));
 vi.mock("./useLogSearch.ts", () => ({ useLogSearch: vi.fn() }));
 
@@ -303,5 +305,72 @@ describe("LogView names the person a row is about", () => {
 		));
 		expect(screen.getByText("Added a note")).toBeInTheDocument();
 		expect(screen.queryByText("Grace Hopper: Added a note")).toBeNull();
+	});
+});
+
+describe("LogView never links a row to the subject on screen", () => {
+	const aboutAda = {
+		...perkRow("rowSelf", "Verified"),
+		kind: "person.note_added",
+		personId: "p1",
+		personName: "Ada Lovelace",
+		label: undefined,
+	};
+	const aboutGrace = {
+		...aboutAda,
+		_id: "rowOther",
+		personId: "p2",
+		personName: "Grace Hopper",
+	};
+
+	it("a row about the person whose card it is has no link; a row about someone else keeps one", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [aboutAda, aboutGrace],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: "p1" as never, side: "by" } }}
+			/>
+		));
+		expect(screen.queryByRole("link", { name: /Ada Lovelace/ })).toBeNull();
+		expect(
+			screen.getByRole("link", { name: /Grace Hopper/ })
+		).toHaveAttribute("href", "/community?person=p2");
+	});
+
+	it("a row about the record whose sheet it is has no link", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [
+				{
+					...perkRow("rowPerk", "Free coffee"),
+					subject: { table: "perks", id: "a", exists: true },
+				},
+			],
+		} as never);
+		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		expect(screen.queryByRole("link")).toBeNull();
+	});
+});
+
+describe("LogView opens a linked row through the router", () => {
+	it("a click on a row about someone else navigates to their card", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [
+				{
+					...perkRow("rowP", "Dinner"),
+					kind: "person.note_added",
+					personId: "p2",
+					personName: "Grace Hopper",
+					label: undefined,
+				},
+			],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: "p1" as never, side: "by" } }}
+			/>
+		));
+		fireEvent.click(screen.getByRole("link", { name: /Grace Hopper/ }));
+		expect(navigate).toHaveBeenCalledWith("/community?person=p2");
 	});
 });

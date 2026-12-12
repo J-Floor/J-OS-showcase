@@ -155,16 +155,36 @@ test("filters hiding every entry show No matches, and Clear filters brings them 
 	expect(screen.queryByText("No matches")).toBeNull();
 });
 
-test("shows a human-readable date for each entry", () => {
+test("shows each entry's date and time when no day header names the day", () => {
 	render(() => <Timeline entries={entries} />);
-	// Entry 4 (Emails) has no actor, so its meta row is the date alone —
-	// isolates the date assertion from the " · actor" concatenation.
-	const expected = new Date(1_760_000_000_000).toLocaleDateString(undefined, {
+	// Entry 4 (Emails) has no actor, so its meta row is the date and time
+	// alone, with no " · actor" after it.
+	const at = new Date(1_760_000_000_000);
+	const date = at.toLocaleDateString(undefined, {
 		year: "numeric",
 		month: "short",
 		day: "numeric",
 	});
-	expect(screen.getByText(expected)).toBeInTheDocument();
+	const time = at.toLocaleTimeString(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+	expect(screen.getByText(`${date}, ${time}`)).toBeInTheDocument();
+});
+
+test("under a day header, each entry shows only its time", () => {
+	const at = 1_760_000_000_000;
+	render(() => (
+		<Timeline
+			groupByDay
+			entries={[{ id: "t", at, kind: "K", title: "Timed" }]}
+		/>
+	));
+	const time = new Date(at).toLocaleTimeString(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+	expect(screen.getByText(time)).toBeInTheDocument();
 });
 
 test("a kind with only some entries muted starts visible (filter is per kind, not per entry)", () => {
@@ -642,4 +662,51 @@ describe("fix wave: ids, day headers, tone", () => {
 		).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /Comments/ })).toBeNull();
 	});
+});
+
+test("a linked row opens through the app's navigate; a click with a modifier stays the browser's", async () => {
+	const navigate = vi.fn();
+	render(() => (
+		<Timeline
+			navigate={navigate}
+			entries={[
+				{
+					id: "l",
+					at: 10,
+					kind: "K",
+					title: "Linked",
+					href: "/tasks?task=t1",
+				},
+			]}
+		/>
+	));
+	const link = screen.getByRole("link", { name: "Linked" });
+	const modified = new MouseEvent("click", {
+		bubbles: true,
+		cancelable: true,
+		ctrlKey: true,
+	});
+	link.dispatchEvent(modified);
+	expect(modified.defaultPrevented).toBe(false);
+	expect(navigate).not.toHaveBeenCalled();
+
+	const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+	link.dispatchEvent(plain);
+	expect(plain.defaultPrevented).toBe(true);
+	await waitFor(() => {
+		expect(navigate).toHaveBeenCalledWith("/tasks?task=t1");
+	});
+});
+
+test("without navigate a linked row is a plain link", () => {
+	render(() => (
+		<Timeline
+			entries={[
+				{ id: "l", at: 10, kind: "K", title: "Linked", href: "/x" },
+			]}
+		/>
+	));
+	const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+	screen.getByRole("link", { name: "Linked" }).dispatchEvent(plain);
+	expect(plain.defaultPrevented).toBe(false);
 });

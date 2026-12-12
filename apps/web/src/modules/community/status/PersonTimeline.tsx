@@ -1,5 +1,5 @@
-import { Button, Segment } from "@j-os/design-system";
-import { createSignal, For, type JSX } from "solid-js";
+import { Segment } from "@j-os/design-system";
+import { For, type JSX } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { logUrl } from "../../../shared/log/logLinks.ts";
@@ -7,33 +7,46 @@ import { LogView, type LogSubject } from "../../../shared/log/LogView.tsx";
 
 import styles from "./PersonTimeline.module.scss";
 
-/** Which side of the person the history shows: what they did to others, or
- *  what was done to them (and by whom). */
-type Side = "about" | "by";
+/** Which side of the person the log shows: what was done to them (Subject)
+ *  or what they did (Actor). */
+export type PersonLogSide = "about" | "by";
 
-const SIDES: { value: Side; label: string }[] = [
-	{ value: "about", label: "About them" },
-	{ value: "by", label: "By them" },
+const SIDES: { value: PersonLogSide; label: string }[] = [
+	{ value: "about", label: "Subject" },
+	{ value: "by", label: "Actor" },
 ];
 
-/** The person's history, with a switch between what happened to them and
- *  what they did. "Open in log" carries the side on screen. */
-export function PersonTimeline(props: { personId: Id<"people"> }): JSX.Element {
-	const [side, setSide] = createSignal<Side>("about");
+/** The full log page for one side of a person: rows about them, or rows by them. */
+export function personLogUrl(
+	personId: Id<"people">,
+	side: PersonLogSide
+): string {
+	return side === "about"
+		? logUrl({ person: personId })
+		: logUrl({ actor: personId });
+}
+
+/** The person's log, with a switch between the rows about them and the rows
+ *  by them. The sheet owns the side, so its header link can follow it. */
+export function PersonTimeline(props: {
+	personId: Id<"people">;
+	side: PersonLogSide;
+	onSideChange: (side: PersonLogSide) => void;
+}): JSX.Element {
 	function subject(): LogSubject {
-		return { person: props.personId, side: side() };
+		return { person: props.personId, side: props.side };
 	}
 	return (
 		<div class={styles.panel}>
 			<Segment.Root
-				label="Whose history"
+				aria-label="Show"
 				orientation="horizontal"
-				value={side()}
+				value={props.side}
 				onValueChange={(details) => {
 					const next = SIDES.find(
 						(option) => option.value === details.value
 					);
-					if (next) setSide(next.value);
+					if (next) props.onSideChange(next.value);
 				}}
 			>
 				<For each={SIDES}>
@@ -44,23 +57,7 @@ export function PersonTimeline(props: { personId: Id<"people"> }): JSX.Element {
 					)}
 				</For>
 			</Segment.Root>
-			<LogView
-				source={{ subject: subject() }}
-				emptyTitle="No history yet"
-			/>
-			<div>
-				<Button
-					as="a"
-					href={
-						side() === "about"
-							? logUrl({ person: props.personId })
-							: logUrl({ actor: props.personId })
-					}
-					variant="tertiary"
-				>
-					Open in log
-				</Button>
-			</div>
+			<LogView source={{ subject: subject() }} emptyTitle="No log yet" />
 		</div>
 	);
 }

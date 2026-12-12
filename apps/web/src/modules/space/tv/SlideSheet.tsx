@@ -19,7 +19,7 @@ import { NAME_MAX } from "../../../../convex/lib/validate.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx";
 import { SheetFooter } from "../../../shared/entity/SheetFooter.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 
 import { createSlideForm, type SlideMode } from "./createSlideForm.ts";
@@ -245,7 +245,7 @@ export function SlideSheet(props: SlideSheetProps): JSX.Element {
 					}
 				>
 					<SlideFields form={form} />
-					<HistorySection table="tvSlides" id={props.slideId} />
+					<LogSection table="tvSlides" id={props.slideId} />
 				</Show>
 			</Sheet.Body>
 			<SheetFooter error={form.error()}>

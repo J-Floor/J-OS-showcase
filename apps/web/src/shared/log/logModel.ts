@@ -6,8 +6,9 @@ import {
 	zonedLocalFromEpoch,
 	ISO_DATE_LENGTH,
 } from "../../../convex/lib/time.ts";
-import type { LogUrlFilter } from "../../shared/log/logLinks.ts";
-import type { LogSource } from "../../shared/log/LogView.tsx";
+
+import type { LogUrlFilter } from "./logLinks.ts";
+import type { LogSource } from "./LogView.tsx";
 
 /** The chip that shows every module: no `module` in the URL. */
 export const ALL_MODULES = "all";
@@ -66,4 +67,24 @@ export function isEmptyRange(url: LogUrlFilter): boolean {
 		url.to !== undefined &&
 		url.to <= url.from
 	);
+}
+
+/** Fields to change in a filter. An `undefined` value clears that field. */
+export type LogPatch = {
+	[Key in keyof LogUrlFilter]?: LogUrlFilter[Key] | undefined;
+};
+
+/** The filter after a change: the patch over the current fields, a field
+ *  set to undefined cleared, and the open entry dropped, since the change may
+ *  filter it out. */
+export function applyLogPatch(
+	current: LogUrlFilter,
+	patch: LogPatch
+): LogUrlFilter {
+	const fields: LogPatch = { ...current, ...patch, entry: undefined };
+	const next: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(fields)) {
+		if (value !== undefined) next[key] = value;
+	}
+	return next;
 }

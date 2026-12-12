@@ -20,8 +20,8 @@ afterEach(cleanup);
 
 // `PersonDetail` calls `useMutation(api.people.completeBoardStep)` directly
 // (for the Status section's board-task "Done" button) and opens two more
-// `useQuery` subscriptions: the History section's log, `api.log.forSubject`
-// (only while History is open), and, in the Info section's read-only view,
+// `useQuery` subscriptions: the Log section's log, `api.log.forSubject`
+// (only while the Log section is open), and, in the Info section's read-only view,
 // `api.people.attendedEvents`. Stub all three so the sheet renders without a
 // `ConvexProvider` — and, unlike `MembersTab.test.tsx`'s blanket
 // `data: () => undefined` stub (which only ever exercises `PersonTimeline`'s
@@ -32,9 +32,9 @@ afterEach(cleanup);
 // `InventoryPage.test.tsx`), so the mock routes by the query's stable string
 // name via `getFunctionName` rather than by reference.
 //
-// `timelineQueryCalls` counts ONLY the History subscription, so the History
+// `timelineQueryCalls` counts ONLY the Log subscription, so the Log
 // section's lazy mount is still provable: the Info section's
-// `attendedEvents` query is open by default regardless of History, and
+// `attendedEvents` query is open by default regardless of the Log section, and
 // counting it too would make that assertion fail for the wrong reason.
 const {
 	completeBoardStepMock,
@@ -54,6 +54,12 @@ const {
 	flaggedLinks: { current: Object.create(null) as Record<string, string> },
 }));
 
+// The Log section's rows open through the router; the sheet is rendered
+// here without one.
+vi.mock("@solidjs/router", async (original) => ({
+	...(await original<typeof import("@solidjs/router")>()),
+	useNavigate: () => vi.fn(),
+}));
 vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({
 		mutateAsync: completeBoardStepMock,
@@ -161,7 +167,7 @@ test("renders every status fact as its own labelled line", () => {
 	expect(screen.queryByText("Member agreement signed")).toBeNull();
 });
 
-test("opens Status, Info and Notes by default, and leaves History closed", () => {
+test("opens Status, Info and Notes by default, and leaves the Log section closed", () => {
 	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
@@ -180,13 +186,13 @@ test("opens Status, Info and Notes by default, and leaves History closed", () =>
 		"aria-expanded",
 		"true"
 	);
-	expect(screen.getByRole("button", { name: /History/ })).toHaveAttribute(
+	expect(screen.getByRole("button", { name: /^Log/ })).toHaveAttribute(
 		"aria-expanded",
 		"false"
 	);
 });
 
-test("does not subscribe to the timeline while History is closed", () => {
+test("does not subscribe to the timeline while the Log section is closed", () => {
 	timelineRows.current = [
 		{
 			_id: "e1",
@@ -215,7 +221,7 @@ test("does not subscribe to the timeline while History is closed", () => {
 	// `PersonTimeline.test.tsx` covers what renders once it is mounted.
 	expect(timelineQueryCalls.count).toBe(0);
 	expect(screen.queryByText("Door force_off")).toBeNull();
-	expect(screen.getByRole("button", { name: /History/ })).toHaveAttribute(
+	expect(screen.getByRole("button", { name: /^Log/ })).toHaveAttribute(
 		"aria-expanded",
 		"false"
 	);
@@ -657,7 +663,7 @@ test("edit mode keys its editors like the read-only view and leaves the name to 
 });
 
 test("no keyed value is rendered inside a collapsed section", () => {
-	// History starts closed and is lazily mounted: nothing in it can pair, so
+	// The Log section starts closed and is lazily mounted: nothing in it can pair, so
 	// every keyed value must sit in a section that is open.
 	const { container } = renderAs("board", () => (
 		<PersonDetail isOpen={isShown} person={fullPerson()} />
@@ -719,21 +725,21 @@ test("S toggles Status while the sheet is open, wherever focus is", () => {
 
 function historyExpanded(): string | null {
 	return screen
-		.getByRole("button", { name: /History/, hidden: true })
+		.getByRole("button", { name: /^Log/, hidden: true })
 		.getAttribute("aria-expanded");
 }
 
-test("H opens History for a board viewer, who can read the log", () => {
+test("H opens the Log section for a board viewer, who can read the log", () => {
 	renderSectionKeys();
 	fireEvent.keyDown(document.body, { key: "h" });
 	expect(historyExpanded()).toBe("true");
 });
 
-test("H is not bound for a member: no History section renders, and H opens nothing", () => {
+test("H is not bound for a member: no Log section renders, and H opens nothing", () => {
 	renderSectionKeys({ role: "member" });
 	fireEvent.keyDown(document.body, { key: "h" });
 	expect(
-		screen.queryByRole("button", { name: /History/, hidden: true })
+		screen.queryByRole("button", { name: /^Log/, hidden: true })
 	).toBeNull();
 });
 
@@ -799,12 +805,12 @@ test("N opens Notes and puts the cursor in the composer; a second press keeps No
 
 /** Every render here is a board: the Log section is board-only. */
 
-test("History is a board section: a member sees no History at all", () => {
+test("Log is a board section: a member sees no Log section at all", () => {
 	renderAs("member", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
 		/>
 	));
-	expect(screen.queryByRole("button", { name: /History/ })).toBeNull();
+	expect(screen.queryByRole("button", { name: /^Log/ })).toBeNull();
 });

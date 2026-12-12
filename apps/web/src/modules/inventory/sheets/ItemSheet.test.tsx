@@ -614,18 +614,18 @@ test("edit mode survives a save: a refetched item keeps the fields unlocked", ()
 	).toBeInTheDocument();
 });
 
-test("History: the board sees the section, and its log waits until it is opened", () => {
+test("Log section: the board sees the section, and its log waits until it is opened", () => {
 	renderAs("board", () => (
 		<ItemSheet open onOpenChange={() => {}} item={chair} />
 	));
-	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
 	expect(screen.queryByTestId("log-view")).toBeNull();
 });
 
-test("History: a member sees no History section", () => {
+test("Log section: a member sees no Log section", () => {
 	renderAs("member", () => (
 		<ItemSheet open onOpenChange={() => {}} item={chair} />
 	));
-	expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 	expect(screen.queryByTestId("log-view")).toBeNull();
 });

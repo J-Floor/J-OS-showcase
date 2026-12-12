@@ -16,7 +16,7 @@ import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx"
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import { dateToIso } from "../../../shared/time.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -194,7 +194,7 @@ function createProjectSheet(props: ProjectSheetProps, isEdit: () => boolean) {
 	};
 }
 
-/** The project's tasks, then its History: the sections below its fields. The
+/** The project's tasks, then its Log section: the sections below its fields. The
  *  task list is for a saved project only. */
 function ProjectRelated(props: {
 	project: ProjectSheetProps["project"];
@@ -211,7 +211,7 @@ function ProjectRelated(props: {
 					onTaskClick={props.onTaskClick}
 				/>
 			</Show>
-			<HistorySection table="projects" id={props.project?._id} />
+			<LogSection table="projects" id={props.project?._id} />
 		</>
 	);
 }

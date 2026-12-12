@@ -14,6 +14,7 @@ import {
 	doorEventLabel,
 	doorReactionText,
 } from "./doorWording.ts";
+import { bucketOf } from "./entryBucket.ts";
 import {
 	emailLabel,
 	eventLabel,
@@ -22,7 +23,6 @@ import {
 	stepLabel,
 } from "./lifecycleCopy.ts";
 import { subjectHref, personHref } from "./logLinks.ts";
-import { MODULE_LABEL } from "./moduleLabels.ts";
 
 /** What a builder adds to a timeline row. `entryBody` adds the id, time,
  *  actor, link and the deleted-subject note. */
@@ -90,7 +90,10 @@ function part(
 	fields: Pick<Body, "icon" | "title"> &
 		Partial<Pick<Body, "detail" | "muted" | "tone">>
 ): Body {
-	return { kind: MODULE_LABEL[entry.module], ...fields };
+	return {
+		kind: bucketOf(entry),
+		...fields,
+	};
 }
 
 /** A builder that words one row from its label alone. */

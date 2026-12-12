@@ -13,7 +13,7 @@ vi.mock("./LogView.tsx", () => ({
 	),
 }));
 
-import { HistorySection } from "./HistorySection.tsx";
+import { LogSection } from "./LogSection.tsx";
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -25,11 +25,11 @@ afterEach(() => {
 });
 
 function mountSection(role: Role, id: string | undefined) {
-	return renderAs(role, () => <HistorySection table="tasks" id={id} />);
+	return renderAs(role, () => <LogSection table="tasks" id={id} />);
 }
 
-function historyTrigger(): HTMLElement {
-	return screen.getByRole("button", { name: "History" });
+function logTrigger(): HTMLElement {
+	return screen.getByRole("button", { name: "Log" });
 }
 
 /** zag's accordion acts on a click only once its trigger has focus, as in a
@@ -41,49 +41,50 @@ async function press(element: HTMLElement): Promise<void> {
 	await vi.advanceTimersByTimeAsync(0);
 }
 
-describe("HistorySection", () => {
-	it("opens to the record's log, with Open in log beside it", async () => {
+describe("LogSection", () => {
+	it("opens to the record's log, with Open all logs in its header", async () => {
 		mountSection("board", "t1");
-		await press(historyTrigger());
+		await press(logTrigger());
 		expect(screen.getByTestId("log-view").textContent).toContain(
 			'"entity":"tasks:t1"'
 		);
-		expect(screen.getByText("Open in log").closest("a")).toHaveAttribute(
+		expect(screen.getByText("Open all logs").closest("a")).toHaveAttribute(
 			"href",
 			"/log?entity=tasks%3At1"
 		);
 	});
 
-	it("mounts no log until the section is opened", () => {
+	it("mounts no log until the section is opened, though its header links to the full log", () => {
 		mountSection("board", "t1");
-		expect(historyTrigger()).toBeInTheDocument();
+		expect(logTrigger()).toBeInTheDocument();
 		expect(screen.queryByTestId("log-view")).toBeNull();
-		expect(screen.queryByText("Open in log")).toBeNull();
+		// The header's link needs no open section.
+		expect(screen.getByText("Open all logs")).toBeInTheDocument();
 	});
 
 	it("closes, and reopens with the log back", async () => {
 		mountSection("board", "t1");
-		await press(historyTrigger());
+		await press(logTrigger());
 		expect(screen.getByTestId("log-view")).toBeInTheDocument();
 
-		await press(historyTrigger());
+		await press(logTrigger());
 		await vi.advanceTimersByTimeAsync(1000);
-		expect(historyTrigger()).toHaveAttribute("aria-expanded", "false");
+		expect(logTrigger()).toHaveAttribute("aria-expanded", "false");
 
-		await press(historyTrigger());
+		await press(logTrigger());
 		expect(screen.getByTestId("log-view")).toBeInTheDocument();
-		expect(screen.getByText("Open in log")).toBeInTheDocument();
+		expect(screen.getByText("Open all logs")).toBeInTheDocument();
 	});
 
 	it("renders nothing for a member", () => {
 		mountSection("member", "t1");
-		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 
 	it("renders nothing while there is no record yet", () => {
 		mountSection("board", undefined);
-		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 });

@@ -1,4 +1,4 @@
-import { Accordion, useOverlayCovered } from "@j-os/design-system";
+import { Accordion, Button, useOverlayCovered } from "@j-os/design-system";
 import type { Hotkey } from "@tanstack/solid-hotkeys";
 import { useMutation } from "convex-solidjs";
 import { type Accessor, createSignal, Show } from "solid-js";
@@ -13,7 +13,11 @@ import { createActionError } from "../../../shared/createActionError.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import { headline } from "../../../shared/log/lifecycleCopy.ts";
-import { PersonTimeline } from "../status/PersonTimeline.tsx";
+import {
+	personLogUrl,
+	PersonTimeline,
+	type PersonLogSide,
+} from "../status/PersonTimeline.tsx";
 import { StatusSection } from "../status/StatusSection.tsx";
 
 import { BoardNotes } from "./BoardNotes.tsx";
@@ -21,12 +25,13 @@ import { EditableDetail } from "./PersonEditor.tsx";
 import { ReadOnlyDetail } from "./PersonReadOnly.tsx";
 
 /** The sheet's collapsible sections and the key that toggles each — the key is
- * the section's own initial (Status/Info/Notes/History), shown as a header chip
+ * the section's own initial (Status/Info/Notes), shown as a header chip
  * while peeking and bound below. */
 const SECTION_KEYS = {
 	status: "S",
 	info: "I",
 	notes: "N",
+	// L is the page's "View log" key, so the Log section keeps H.
 	history: "H",
 } as const satisfies Record<string, Hotkey>;
 
@@ -44,7 +49,7 @@ const SECTIONS_SCOPE = "person-sections";
  * nothing. `assignNotes` goes on the Notes item as its `ref`.
  */
 function useSheetSections(isOpen: Accessor<boolean>, person: () => PersonRow) {
-	// Status, Info and Notes start open; History is the long audit log you
+	// Status, Info and Notes start open; Log is the long audit log you
 	// open deliberately.
 	const [openSections, setOpenSections] = createSignal<string[]>([
 		"status",
@@ -69,7 +74,7 @@ function useSheetSections(isOpen: Accessor<boolean>, person: () => PersonRow) {
 		});
 	}
 
-	// History is the board's: its key is bound only for a viewer who can read
+	// Log is the board's: its key is bound only for a viewer who can read
 	// the log, so a member's H does nothing. Read on each answer, so a role
 	// change applies.
 	const can = useCan();
@@ -164,9 +169,9 @@ function StatusSectionItem(props: {
 /**
  * Detail panel for a person inside the sheet, in four collapsible sections:
  * **Status** (what the machine says), **Info** (their profile), **Notes** (the
- * board's attributed thread) and **History** (the audit log).
+ * board's attributed thread) and **Log** (the audit log).
  *
- * Status, Info and Notes open by default; History does not — it is the longest
+ * Status, Info and Notes open by default; Log does not — it is the longest
  * section and the one you go looking for deliberately. All four can be open at
  * once.
  *
@@ -187,6 +192,8 @@ export function PersonDetail(props: {
 		() => props.isOpen(),
 		() => props.person
 	);
+	// The Log section's side: its toggle and its header link share it.
+	const [logSide, setLogSide] = createSignal<PersonLogSide>("about");
 
 	return (
 		<Accordion.Root
@@ -234,13 +241,26 @@ export function PersonDetail(props: {
 					<Accordion.ItemTitle
 						shortcut={sections.shortcut("history")}
 					>
-						History
+						Log
+						<Accordion.ItemAction>
+							<Button
+								as="a"
+								href={personLogUrl(props.person._id, logSide())}
+								variant="tertiary"
+							>
+								Open all logs
+							</Button>
+						</Accordion.ItemAction>
 					</Accordion.ItemTitle>
 					<Accordion.ItemContent>
 						{/* Mounted only once the section is opened: the timeline
 				    opens its own Convex subscription, and the sheet is
 				    re-rendered for every row the board steps through. */}
-						<PersonTimeline personId={props.person._id} />
+						<PersonTimeline
+							personId={props.person._id}
+							side={logSide()}
+							onSideChange={setLogSide}
+						/>
 					</Accordion.ItemContent>
 				</Accordion.Item>
 			</Can>

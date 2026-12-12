@@ -39,7 +39,7 @@ vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
 vi.mock("../../../shared/views/ViewCount.tsx");
 
 // The log has its own tests. Here it is a stub that shows the source it gets,
-// so a test can read which record its History section is on.
+// so a test can read which record its Log section is on.
 vi.mock("../../../shared/log/LogView.tsx", () => ({
 	LogView: (props: { source: unknown }) => (
 		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
@@ -458,18 +458,18 @@ test("category: a delete refused by its item types says why, in edit mode", asyn
 	expect(onOpenChange).not.toHaveBeenCalled();
 });
 
-test("History: the board sees the section, and its log waits until it is opened", () => {
+test("Log section: the board sees the section, and its log waits until it is opened", () => {
 	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
-	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
 	expect(screen.queryByTestId("log-view")).toBeNull();
 });
 
-test("History: a member sees no History section", () => {
+test("Log section: a member sees no Log section", () => {
 	renderAs("member", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
-	expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 	expect(screen.queryByTestId("log-view")).toBeNull();
 });

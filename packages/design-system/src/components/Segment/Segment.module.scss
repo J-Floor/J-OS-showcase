@@ -30,6 +30,11 @@
 .segment {
 	display: inline-flex;
 	flex-wrap: nowrap;
+
+	/* Hugs its options. With an auto width, a column flex or grid parent (the
+	   labelled field, or a consumer's panel) stretches the track to its full
+	   width and the options sit at one end of a long grey bar. */
+	inline-size: fit-content;
 	block-size: var(--jf-dimension-short-component-height);
 	background-color: var(--jf-surface-bg-sunken);
 	border-radius: var(--jf-radius-container);

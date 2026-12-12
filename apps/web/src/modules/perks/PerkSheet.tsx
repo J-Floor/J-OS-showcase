@@ -21,7 +21,7 @@ import { EntitySheetHeader } from "../../shared/entity/EntitySheetHeader.tsx";
 import { SheetCreateFooter } from "../../shared/entity/SheetCreateFooter.tsx";
 import { SheetFooter } from "../../shared/entity/SheetFooter.tsx";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
-import { HistorySection } from "../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../shared/log/LogSection.tsx";
 import type { SheetOpenProps } from "../../shared/types.ts";
 import { rowViewKey } from "../../shared/views/viewKey.ts";
 
@@ -121,7 +121,7 @@ function PerkDetailAccordion(props: {
 			<Can I="manage" the="Perks">
 				<PerkAdminRequests perk={props.perk} />
 			</Can>
-			<HistorySection table="perks" id={props.perk()._id} />
+			<LogSection table="perks" id={props.perk()._id} />
 		</Accordion.Root>
 	);
 }

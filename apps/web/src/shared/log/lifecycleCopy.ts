@@ -303,7 +303,7 @@ export function factLine(fact: StatusFact): FactLine {
 }
 
 /**
- * What happened, in words, for the sheet's History section.
+ * What happened, in words, for the sheet's Log section.
  *
  * The timeline used to print the machine's own tokens — "SIGN_AGREEMENT",
  * "member.active" — which is fine in an audit table and useless to a board
@@ -337,7 +337,7 @@ const EVENT_LABEL: Record<EventType, string> = {
  * vocabulary. The audit log keeps whatever was written at the time, so the
  * pre-statechart names outlive the code that wrote them — production holds 245
  * `SUBMIT` rows and 109 `SIGN_AGREEMENT` rows, and they were rendering as raw
- * tokens in the sheet's History section.
+ * tokens in the sheet's Log section.
  *
  * These are history: nothing writes them any more, and nothing should. Deleting
  * an entry here does not delete the rows it names — it just makes them
@@ -407,6 +407,14 @@ const FIELD_LABEL: Record<string, string> = {
 	hostNote: "Host note",
 	ventureName: "Venture",
 	"venture.name": "Venture",
+	"venture.productStage": "Product stage",
+	"venture.fundingStage": "Funding stage",
+	"venture.teamSize": "Team size",
+	"venture.description": "Venture description",
+	"venture.whyJoin": "Why they want to join",
+	"venture.pastBuilt": "What they built before",
+	"venture.links": "Links",
+	"venture.referral": "Referral",
 	vertical: "Verticals",
 	notes: "Board notes",
 };

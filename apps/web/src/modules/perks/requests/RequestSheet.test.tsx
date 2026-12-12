@@ -255,7 +255,7 @@ test("resting the pointer on the perk warms its peek", () => {
 
 test("shows the request's history section, and its log waits until opened", () => {
 	renderSheet();
-	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
 	expect(
 		backend.queried.some((query) => query.name === "log:forSubject")
 	).toBe(false);

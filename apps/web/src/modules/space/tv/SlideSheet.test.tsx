@@ -756,21 +756,21 @@ test("a slide that disappears while open gives way to the gone state", async () 
 /** Every render here is a board: the Log section is board-only. */
 
 describe("History in the activity log", () => {
-	test("the board sees the slide's History section, and its log waits until it is opened", async () => {
+	test("the board sees the slide's Log section, and its log waits until it is opened", async () => {
 		convexMock.set("tvContent:getConfigSlide", {
 			...HTML_SLIDE,
 			url: HTML_URL,
 		});
 		renderSheet(HTML_SLIDE._id);
 		expect(
-			await screen.findByRole("button", { name: "History" })
+			await screen.findByRole("button", { name: "Log" })
 		).toBeInTheDocument();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 
 	test("a new slide has no history yet", () => {
 		renderSheet(undefined);
-		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 });

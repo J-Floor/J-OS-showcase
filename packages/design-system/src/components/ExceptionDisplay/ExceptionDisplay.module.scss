@@ -21,9 +21,12 @@
 	color: var(--jf-status-fg);
 	text-align: center;
 
-	/* Size the glyph by font-size only (never font-family). The descendant
-	   selector (0,2,0) beats Icon's own `.icon` rule (0,1,0). */
-	[data-icon] {
+	/* Size the glyph by font-size only (never font-family). (0,3,0) beats both
+	   Icon's own `.icon` rule and the (0,2,0) `[data-icon]` rule of a typography
+	   mixin on an ancestor, such as a sheet section's accordion item: at equal
+	   specificity, load order decided, and in a sheet the icon fell to body
+	   size. */
+	.glyph[data-icon] {
 		/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- intentional literal; no design token for this glyph size */
 		font-size: 3rem;
 	}

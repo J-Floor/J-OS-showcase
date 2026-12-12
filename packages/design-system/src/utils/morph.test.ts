@@ -12,6 +12,7 @@ import {
 
 import {
 	claimHandoff,
+	followLink,
 	hasContainer,
 	joinHandoff,
 	morph,
@@ -78,6 +79,55 @@ test("the name moves from the source to the target, never on both", async () => 
 	});
 	expect(seen).toEqual([["to"]]);
 	expect(to.style.getPropertyValue("view-transition-name")).toBe("");
+});
+
+test("a followed link grows into the overlay the new page opens", async () => {
+	const seen = fakeTransitions();
+	const row = element("row");
+	const sheet = element("sheet");
+	let wasClaimed = false;
+	await followLink(row, () => {
+		// The new page's sheet opens inside the navigation.
+		row.remove();
+		wasClaimed = claimHandoff(() => sheet) !== null;
+		void joinHandoff(() => {});
+	});
+	expect(wasClaimed).toBe(true);
+	expect(seen).toEqual([["sheet"]]);
+});
+
+test("an overlay that opens a microtask into the navigation still claims it", async () => {
+	const seen = fakeTransitions();
+	const row = element("row");
+	const sheet = element("sheet");
+	let wasClaimed = false;
+	await followLink(row, () => {
+		row.remove();
+		queueMicrotask(() => {
+			wasClaimed = claimHandoff(() => sheet) !== null;
+			void joinHandoff(() => {});
+		});
+	});
+	expect(wasClaimed).toBe(true);
+	expect(seen).toEqual([["sheet"]]);
+});
+
+test("a followed link that no overlay claims names nothing in the new page", async () => {
+	const seen = fakeTransitions();
+	const row = element("row");
+	const navigated = vi.fn(() => {
+		row.remove();
+	});
+	await followLink(row, navigated);
+	expect(navigated).toHaveBeenCalledOnce();
+	expect(seen).toEqual([[]]);
+});
+
+test("without the API a followed link just navigates", async () => {
+	const row = element("row");
+	const navigated = vi.fn();
+	await followLink(row, navigated);
+	expect(navigated).toHaveBeenCalledOnce();
 });
 
 test("an overlay opening inside a closing one takes over its name", async () => {

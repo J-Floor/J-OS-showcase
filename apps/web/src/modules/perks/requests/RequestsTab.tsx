@@ -94,6 +94,7 @@ function RequestsBar(props: {
 		<div class={styles.bar}>
 			<Segment.Root
 				label="Group by"
+				class={styles.segment}
 				orientation="horizontal"
 				value={props.grouping()}
 				onValueChange={(details) => {

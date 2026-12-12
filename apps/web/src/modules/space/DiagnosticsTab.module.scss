@@ -18,6 +18,15 @@
 	min-block-size: 0;
 }
 
+/* The heading, with "Open all logs" at its trailing edge. */
+.header {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	align-items: center;
+	justify-content: space-between;
+}
+
 .heading {
 	@include typo.jf-typo-h3;
 

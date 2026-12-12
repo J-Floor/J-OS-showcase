@@ -10,7 +10,7 @@ import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { Category, CategoryPatch } from "../data/inventoryData.ts";
@@ -279,10 +279,7 @@ export function CategorySheet(props: CategorySheetProps): JSX.Element {
 						onOpenSectionChange={setOpenTypesSection}
 					/>
 				</Show>
-				<HistorySection
-					table="itemCategories"
-					id={props.category?._id}
-				/>
+				<LogSection table="itemCategories" id={props.category?._id} />
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

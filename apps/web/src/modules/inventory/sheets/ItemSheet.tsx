@@ -22,7 +22,7 @@ import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { EntityQrBlock } from "../../../shared/entity/EntityQr.tsx";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -422,7 +422,7 @@ export function ItemSheet(props: ItemSheetProps): JSX.Element {
 						/>
 					)}
 				</Show>
-				<HistorySection table="items" id={props.item?._id} />
+				<LogSection table="items" id={props.item?._id} />
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

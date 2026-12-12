@@ -67,7 +67,7 @@ export const CHANGELOG: ChangeEntry[] = [
 		title: "One log",
 		items: [
 			{
-				text: "Every change in the app now shows up in one log, under Log in the menu. Each person, perk, event, item, task and slide has its own History, and every page's menu opens its part of the log.",
+				text: "Every change in the app now shows up in one log, under Log in the menu. Each person, perk, event, item, task and slide has its own log, and every page's menu opens its part of the log.",
 				audience: LOG_VIEWERS,
 			},
 		],

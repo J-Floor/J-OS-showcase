@@ -51,8 +51,8 @@ vi.mock("../../shared/data/useQuery.ts", () => ({
 }));
 
 import { AbilityProvider, Can, type Role } from "../../lib/ability.tsx";
+import { fromOfDay, toOfDay } from "../../shared/log/logModel.ts";
 
-import { fromOfDay, toOfDay } from "./logModel.ts";
 import { LogPage } from "./LogPage.tsx";
 
 import { logModule } from "./index.ts";

@@ -54,7 +54,7 @@ describe("entryBody per module group", () => {
 		);
 		expect(entry).toMatchObject({
 			id: "row1",
-			kind: "People",
+			kind: "Field edits",
 			title: "Phone changed",
 			detail: "empty → 0770 000 000",
 			muted: true,

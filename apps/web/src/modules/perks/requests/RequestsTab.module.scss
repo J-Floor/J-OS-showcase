@@ -18,11 +18,21 @@
 	align-items: end;
 	justify-content: space-between;
 
-	/* On a phone the group-by control takes the bar's width (the segment
-	   stretches in its field, and `.option` shares it between the items). */
+	/* On a phone the group-by control takes the bar's width (see
+	   `.segment`). */
 	@include bp.phone {
 		flex-direction: column;
 		align-items: stretch;
+	}
+}
+
+/* The segment hugs its options by default; on a phone it takes the bar's
+   width, which `.option` shares between the items. Scoped under `.bar`, so
+   it outranks the design system's own `.segment` rule whatever the load
+   order. */
+.bar .segment {
+	@include bp.phone {
+		inline-size: 100%;
 	}
 }
 

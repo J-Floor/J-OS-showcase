@@ -25,7 +25,7 @@ export type ExceptionDisplayProps = {
  * screen of the same shape.
  *
  * Ported from EmboUI's ErrorBoundary layout. The big icon is sized in SCSS via
- * `.message [data-icon] { font-size }` — sizing the glyph by font-size only,
+ * `.message .glyph[data-icon] { font-size }` — sizing the glyph by font-size only,
  * never touching `font-family` (which would break the Material Symbols glyph).
  */
 export function ExceptionDisplay(props: ExceptionDisplayProps): JSX.Element {
@@ -33,7 +33,7 @@ export function ExceptionDisplay(props: ExceptionDisplayProps): JSX.Element {
 		<div class={styles.exceptionDisplay}>
 			<Status status={props.status ?? "neutral"}>
 				<div class={styles.message}>
-					<Icon>{props.icon}</Icon>
+					<Icon class={styles.glyph}>{props.icon}</Icon>
 					<h3 class={styles.title}>{props.title}</h3>
 					<Show when={props.description}>
 						<div class={styles.description}>

@@ -21,6 +21,32 @@
 	@include typo.jf-typo-body-regular;
 }
 
+/* The header row: the trigger takes it, and an ItemAction sits at its
+   trailing edge, outside the trigger button. */
+.itemHeader {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: var(--jf-spacing-close);
+	align-items: center;
+
+	/* The bar is the header's, not the trigger's, so it runs under the
+	   action too. */
+	background: var(--jf-surface-bg-raised);
+	border-radius: var(--jf-radius-container);
+
+	.triggerAnchor {
+		flex: 1;
+		min-inline-size: 0;
+	}
+}
+
+.itemAction {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
+	display: flex;
+	flex: none;
+	padding-inline-end: var(--jf-spacing-near);
+}
+
 /* The tooltip anchor around the trigger spans the full row, like the trigger. */
 .triggerAnchor {
 	display: block;
@@ -39,7 +65,7 @@
 	color: inherit;
 	text-align: start;
 	cursor: pointer;
-	background: var(--jf-surface-bg-raised);
+	background: none;
 	border: none;
 	border-radius: var(--jf-radius-container);
 

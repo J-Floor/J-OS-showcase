@@ -1,4 +1,6 @@
+@use "../../styles/hover";
 @use "../../styles/typography" as typo;
+@use "../../styles/utils";
 
 .timeline {
 	display: flex;
@@ -16,20 +18,35 @@
 }
 
 .entry {
+	position: relative;
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: var(--jf-spacing-near);
 	align-items: start;
+	padding: var(--jf-spacing-close);
+	background-clip: padding-box;
+	border-radius: var(--jf-radius-container);
 }
 
-.muted {
-	opacity: var(--jf-opacity-disabled);
+/* A linked entry is one target: the hover tint covers the whole row. */
+@media (hover: hover) {
+	.entry:has(.titleLink) {
+		@include hover.hover {
+			background-color: var(--jf-surface-bg-overlay);
+		}
+	}
 }
 
+/* One title line tall, with the title's type, so the icon centres on the
+   title's first line rather than sitting at the top of a taller line box. */
 .rail {
 	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
 	display: flex;
+	align-items: center;
+	block-size: 1lh;
 	color: var(--jf-fg-muted);
+
+	@include typo.jf-typo-body-regular;
 }
 
 .body {
@@ -80,13 +97,15 @@
 	gap: 0;
 	padding-block: var(--timeline-pad-top) var(--timeline-pad-bottom);
 
+	/* A transparent border, not padding: the row's tint, selection and link
+	   box stop at the padding box, so the spacing stays a gap. */
 	> li {
-		padding-block-end: var(--jf-spacing-near);
+		border-block-end: var(--jf-spacing-near) solid transparent;
 	}
 }
 
-/* A tint only: padding here would shift the selected row against its
-   neighbours. */
+/* A tint only: every row has the same padding, so the selected row does not
+   shift against its neighbours. */
 .selected {
 	border-radius: var(--jf-radius-container);
 	background: var(--jf-surface-bg-raised);
@@ -94,22 +113,45 @@
 
 /* A warning row: its title and detail take the warning foreground token. Not
    data-status: the global [data-status] rule sets display: contents, which
-   would drop the line's box out of the list and out of the measurement. A
-   link title keeps --jf-link. */
+   would drop the line's box out of the list and out of the measurement. */
 .entry[data-tone="warning"] {
 	.title,
+	.titleLink,
 	.detail {
 		color: var(--jf-warning-fg);
 	}
 }
 
+/* A linked title reads as the title, with no link colour or underline: its
+   box is stretched over the whole entry, so the row is the target. The focus
+   ring is drawn on that box, around the row. */
 .titleLink {
-	color: var(--jf-link);
+	color: var(--jf-fg-default);
+	text-decoration: none;
 
 	@include typo.jf-typo-body-regular;
+
+	&::after {
+		position: absolute;
+		inset: 0;
+		content: "";
+		border-radius: var(--jf-radius-container);
+	}
+
+	&:focus-visible {
+		outline: none;
+	}
+
+	&:focus-visible::after {
+		outline: var(--jf-border-width-accessibility) solid
+			var(--jf-border-strong);
+		outline-offset: 2px;
+	}
 }
 
+/* In line with the entries' text, which sits inside their padding. */
 .day {
+	padding-inline: var(--jf-spacing-close);
 	color: var(--jf-fg-muted);
 }
 
@@ -126,9 +168,25 @@
 	overflow-anchor: none;
 }
 
+/* Rows shaped like entries, shimmering, while the next page loads. */
 .loader {
-	display: grid;
-	place-items: center;
-	padding-block: var(--jf-spacing-near);
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	margin: 0;
+	padding: 0;
+	list-style: none;
 	overflow-anchor: none;
+}
+
+/* The rail's icon, as a square the size of the glyph (Icon's own size). */
+.railShimmer {
+	/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- Icon's base glyph size, as in Icon.module.scss; no token for it */
+	font-size: 1.3125rem;
+	inline-size: 1em;
+	block-size: 1em;
+}
+
+.statusText {
+	@include utils.screenreader;
 }

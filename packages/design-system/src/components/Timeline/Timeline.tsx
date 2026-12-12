@@ -9,11 +9,12 @@ import {
 } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
+import { followLink } from "../../utils/morph.ts";
 import { createSlotPart } from "../../utils/presence.tsx";
 import { Button } from "../Button/Button.tsx";
 import { EmptyState } from "../EmptyState/EmptyState.tsx";
 import { Icon, type IconProps } from "../Icon/Icon.tsx";
-import { Spinner } from "../Spinner/Spinner.tsx";
+import { Skeleton } from "../Skeleton/Skeleton.tsx";
 
 import styles from "./Timeline.module.scss";
 import { createEndOfList } from "./timelineEnd.ts";
@@ -40,15 +41,14 @@ export type TimelineEntry = {
 	actor?: string | undefined;
 	/** Filter bucket. One toggle is rendered per distinct kind. */
 	kind: string;
-	/** Low-signal entries (e.g. field edits): de-emphasised, and their kind
-	 *  starts filtered out. */
+	/** Low-signal entries (e.g. field edits): their kind starts filtered out.
+	 *  They are drawn like any other row: dimmed text reads as disabled. */
 	muted?: boolean | undefined;
-	/** Makes the title a link. */
+	/** Makes the whole row a link (the title's link box covers the row). */
 	href?: string | undefined;
 	/** Highlights the row (deep link). */
 	selected?: boolean | undefined;
-	/** Colours the title and detail as a warning. A link title keeps the link
-	 *  colour, so the reader still sees it as a link. */
+	/** Colours the title and detail as a warning, a linked title too. */
 	tone?: "warning" | undefined;
 };
 
@@ -82,6 +82,10 @@ type TimelineBaseProps = {
 	/** Render only the rows in view (@tanstack/solid-virtual, as Table does).
 	 *  Fixed at mount. */
 	virtualize?: boolean | undefined;
+	/** The app's router. A linked row then opens through it, and an overlay
+	 *  the new page opens grows out of the row. Without it, or on a click
+	 *  with a modifier key, the link is the browser's. */
+	navigate?: ((href: string) => void) | undefined;
 	/** Parts: a `Timeline.Empty` replaces the default empty state. */
 	children?: JSX.Element;
 };
@@ -94,6 +98,23 @@ const emptyPart = createSlotPart("Timeline", "Empty", "Timeline");
 
 const DEFAULT_ICON = ICONS.event;
 
+/** A link into this app: anything else stays the browser's. */
+function isSameOrigin(href: string): boolean {
+	return new URL(href, location.href).origin === location.origin;
+}
+
+/** A click the browser should keep: another button, or with a modifier key
+ *  (a new tab or window). */
+function isModifiedClick(event: MouseEvent): boolean {
+	return (
+		event.button !== 0 ||
+		event.altKey ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.shiftKey
+	);
+}
+
 function formatDate(at: number): string {
 	return new Date(at).toLocaleDateString(undefined, {
 		year: "numeric",
@@ -102,22 +123,44 @@ function formatDate(at: number): string {
 	});
 }
 
+/** When a row happened: its time under a day header, which already names the
+ *  day; else its date and time. */
+function formatWhen(at: number, isUnderDay: boolean): string {
+	const time = new Date(at).toLocaleTimeString(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+	return isUnderDay ? time : `${formatDate(at)}, ${time}`;
+}
+
 /** One event on the rail. */
 function EntryRow(props: {
 	entry: TimelineEntry;
 	index: number;
 	measure: (element: HTMLElement) => void;
+	isUnderDay: boolean;
+	navigate: ((href: string) => void) | undefined;
 }): JSX.Element {
+	let row: HTMLLIElement | undefined;
+	function follow(event: MouseEvent, href: string): void {
+		const { navigate } = props;
+		if (!navigate || !row || isModifiedClick(event) || !isSameOrigin(href))
+			return;
+		event.preventDefault();
+		void followLink(row, () => {
+			navigate(href);
+		});
+	}
 	return (
 		<li
 			ref={(element) => {
+				row = element;
 				props.measure(element);
 			}}
 			data-index={props.index}
 			data-tone={props.entry.tone}
 			class={styles.entry}
 			classList={{
-				[styles.muted]: props.entry.muted,
 				[styles.selected]: props.entry.selected,
 			}}
 			aria-current={props.entry.selected ? "true" : undefined}
@@ -133,7 +176,13 @@ function EntryRow(props: {
 					}
 				>
 					{(href) => (
-						<a class={styles.titleLink} href={href()}>
+						<a
+							class={styles.titleLink}
+							href={href()}
+							onClick={(event) => {
+								follow(event, href());
+							}}
+						>
 							{props.entry.title}
 						</a>
 					)}
@@ -142,7 +191,7 @@ function EntryRow(props: {
 					<span class={styles.detail}>{props.entry.detail}</span>
 				</Show>
 				<span class={styles.meta}>
-					{formatDate(props.entry.at)}
+					{formatWhen(props.entry.at, props.isUnderDay)}
 					<Show when={props.entry.actor}>
 						{(actor) => <> · {actor()}</>}
 					</Show>
@@ -206,6 +255,8 @@ function KindFilters(props: {
 function RailLines(props: {
 	lines: Accessor<TimelineItem<TimelineEntry>[]>;
 	windowing: TimelineWindow<TimelineItem<TimelineEntry>> | undefined;
+	isUnderDay: Accessor<boolean>;
+	navigate: ((href: string) => void) | undefined;
 }): JSX.Element {
 	function measure(element: HTMLElement): void {
 		props.windowing?.measure(element);
@@ -247,6 +298,8 @@ function RailLines(props: {
 									entry={row().entry}
 									index={row().index}
 									measure={measure}
+									isUnderDay={props.isUnderDay()}
+									navigate={props.navigate}
 								/>
 							)}
 						</Show>
@@ -275,6 +328,49 @@ function ordered(
 	if (order === "given") return [...entries];
 	// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 	return [...entries].sort((a, b) => b.at - a.at);
+}
+
+const LOADING_ROW_COUNT = 3;
+
+/** The list's end: the sentinel that asks for more as it scrolls into view,
+ *  and the loader while more is on its way. */
+function ListEnd(props: {
+	isWatched: boolean;
+	watch: (element: HTMLDivElement) => void;
+	loadingMore: boolean;
+}): JSX.Element {
+	return (
+		<>
+			<Show when={props.isWatched}>
+				<div
+					class={styles.sentinel}
+					ref={(element) => {
+						props.watch(element);
+					}}
+				/>
+			</Show>
+			<Show when={props.loadingMore}>
+				<div role="status">
+					<span class={styles.statusText}>Loading more</span>
+				</div>
+				<ul class={styles.loader} aria-hidden="true">
+					<For each={Array.from({ length: LOADING_ROW_COUNT })}>
+						{() => (
+							<li class={styles.entry}>
+								<span class={styles.rail}>
+									<Skeleton class={styles.railShimmer} />
+								</span>
+								<span class={styles.body}>
+									<Skeleton width="medium" />
+									<Skeleton width="short" />
+								</span>
+							</li>
+						)}
+					</For>
+				</ul>
+			</Show>
+		</>
+	);
 }
 
 /**
@@ -310,9 +406,10 @@ export function Timeline(props: TimelineProps): JSX.Element {
 		unique().filter((entry) => filter.on(entry.kind))
 	);
 
-	const lines = createMemo(() =>
-		buildTimelineItems(visible(), byDay(props.order, props.groupByDay))
-	);
+	function isUnderDay(): boolean {
+		return byDay(props.order, props.groupByDay);
+	}
+	const lines = createMemo(() => buildTimelineItems(visible(), isUnderDay()));
 
 	// Fixed at mount: a timeline either windows its lines or it does not.
 	const windowing = untrack(() => props.virtualize)
@@ -357,26 +454,21 @@ export function Timeline(props: TimelineProps): JSX.Element {
 					</EmptyState>
 				</Show>
 				<Show when={visible().length > 0}>
-					<RailLines lines={lines} windowing={windowing} />
+					<RailLines
+						lines={lines}
+						windowing={windowing}
+						isUnderDay={isUnderDay}
+						navigate={props.navigate}
+					/>
 				</Show>
-				<Show
-					when={
+				<ListEnd
+					isWatched={
 						props.onEndReached !== undefined &&
 						props.entries.length > 0
 					}
-				>
-					<div
-						class={styles.sentinel}
-						ref={(element) => {
-							end.watch(element);
-						}}
-					/>
-				</Show>
-				<Show when={props.loadingMore}>
-					<div class={styles.loader}>
-						<Spinner />
-					</div>
-				</Show>
+					watch={end.watch}
+					loadingMore={props.loadingMore === true}
+				/>
 			</div>
 		</emptyPart.Scope>
 	);

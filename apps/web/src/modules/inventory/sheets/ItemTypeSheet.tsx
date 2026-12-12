@@ -11,7 +11,7 @@ import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -210,7 +210,7 @@ function ItemTypeSavedFields(props: {
 	);
 }
 
-/** The type's items, then its History: the sections below its fields. The
+/** The type's items, then its Log section: the sections below its fields. The
  *  items list is for a saved type only. */
 function ItemTypeRelated(props: {
 	itemType: ItemTypeSheetProps["itemType"];
@@ -231,7 +231,7 @@ function ItemTypeRelated(props: {
 					onOpenSectionChange={props.onOpenItemsChange}
 				/>
 			</Show>
-			<HistorySection table="itemTypes" id={props.itemType?._id} />
+			<LogSection table="itemTypes" id={props.itemType?._id} />
 		</>
 	);
 }

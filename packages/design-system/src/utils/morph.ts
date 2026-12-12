@@ -457,6 +457,17 @@ export function joinHandoff(update: () => unknown): Promise<void> {
 	);
 }
 
+/**
+ * Follows a link out of `from` (a row): `go` (the app's navigation) runs as
+ * a morph's update, and an overlay that the new page opens in time claims
+ * it, so it grows out of `from` as a palette pick grows into its sheet.
+ */
+export function followLink(from: HTMLElement, go: () => void): Promise<void> {
+	return morph({ from, to: () => null, update: go, leadsAway: true }).then(
+		() => {}
+	);
+}
+
 type MorphOptions = {
 	from: HTMLElement | null;
 	to: () => HTMLElement | null;
@@ -467,6 +478,14 @@ type MorphOptions = {
 	/** A close's source and opener, handed to the overlay that claims its
 	 *  handoff. */
 	handsOn?: HandedOn | undefined;
+	/**
+	 * An open whose update leads to another page (a followed link): it has
+	 * no target of its own. Like a close it offers its handoff, and it grows
+	 * into the overlay that claims it there; `to` is not read. An overlay
+	 * that opens after the session's update has ended claims nothing: the
+	 * ghost paints nothing, so the page just changes.
+	 */
+	leadsAway?: boolean | undefined;
 };
 
 /** Animating, and not joining a running transition: its old snapshot is
@@ -557,7 +576,9 @@ class MorphEnds {
 				? this.handOff(scope, claimant)
 				: this.resolveClose(scope, this.target);
 		}
-		this.target = this.options.to();
+		this.target = this.options.leadsAway
+			? (handoffOf(scope).claimedTarget?.() ?? null)
+			: this.options.to();
 		return this.target && this.isSurface
 			? this.grow(scope, this.target)
 			: this.target;
@@ -902,7 +923,7 @@ export function morph(options: MorphOptions): Promise<{ handedOff: boolean }> {
 				ends.flyBoxes(flights);
 			});
 			captured = handoffOf(scope);
-			if (ends.isClosing) offer(captured, options);
+			if (ends.isClosing || options.leadsAway) offer(captured, options);
 			// A close's look waits for its target (resolve).
 			if (!ends.isClosing) scope.kind(lookKind(ends.openLook));
 			return options.update();

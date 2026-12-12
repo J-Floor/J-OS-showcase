@@ -11,6 +11,7 @@ import {
 	getPartStyles,
 	type WithPartClasses,
 } from "../../utils/partStyling.ts";
+import { createSlotPart } from "../../utils/presence.tsx";
 import { type ShortcutHint } from "../../utils/types.ts";
 import { Icon } from "../Icon/Icon.tsx";
 import { Kbd } from "../Kbd/Kbd.tsx";
@@ -68,6 +69,20 @@ function Item(props: AccordionItemProps): JSX.Element {
 	);
 }
 
+/**
+ * A control at the header's trailing edge, such as a link to the section's
+ * full page. Placed among `ItemTitle`'s children, it shows beside the trigger,
+ * outside it: a link or button cannot sit inside the trigger button.
+ */
+const actionPart = createSlotPart(
+	"Accordion",
+	"ItemAction",
+	"Accordion.ItemTitle",
+	{
+		unique: true,
+	}
+);
+
 export type AccordionItemTitleProps = Omit<
 	ArkAccordion.ItemTriggerProps,
 	"children"
@@ -90,51 +105,65 @@ function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 		"class",
 		"classOverride",
 	]);
-	return (
-		<ArkAccordion.ItemContext>
-			{(itemState) => (
-				<Tooltip.Anchor
-					label={itemState().expanded ? "Collapse" : "Expand"}
-					class={styles.triggerAnchor}
-				>
-					<ArkAccordion.ItemTrigger
-						{...triggerRest}
-						class={getPartStyles(styles, local, "itemTrigger")}
+	function trigger(): JSX.Element {
+		return (
+			<ArkAccordion.ItemContext>
+				{(itemState) => (
+					<Tooltip.Anchor
+						label={itemState().expanded ? "Collapse" : "Expand"}
+						class={styles.triggerAnchor}
 					>
-						<ArkAccordion.ItemIndicator
-							class={getPartStyles(
-								styles,
-								local,
-								"itemIndicator"
-							)}
+						<ArkAccordion.ItemTrigger
+							{...triggerRest}
+							class={getPartStyles(styles, local, "itemTrigger")}
 						>
-							<Icon>
-								{itemState().expanded
-									? ICONS.collapseAll
-									: ICONS.expandAll}
-							</Icon>
-						</ArkAccordion.ItemIndicator>
-						<span
-							class={clsx(
-								getPartStyles(styles, local, "itemTitle"),
-								local.class
-							)}
-						>
-							{local.children}
-						</span>
-						<Show when={local.shortcut} keyed>
-							{(shortcut) => (
-								<Kbd
-									shortcut={shortcut}
-									inline
-									class={styles.itemShortcut}
-								/>
-							)}
-						</Show>
-					</ArkAccordion.ItemTrigger>
-				</Tooltip.Anchor>
-			)}
-		</ArkAccordion.ItemContext>
+							<ArkAccordion.ItemIndicator
+								class={getPartStyles(
+									styles,
+									local,
+									"itemIndicator"
+								)}
+							>
+								<Icon>
+									{itemState().expanded
+										? ICONS.collapseAll
+										: ICONS.expandAll}
+								</Icon>
+							</ArkAccordion.ItemIndicator>
+							<span
+								class={clsx(
+									getPartStyles(styles, local, "itemTitle"),
+									local.class
+								)}
+							>
+								{local.children}
+							</span>
+							<Show when={local.shortcut} keyed>
+								{(shortcut) => (
+									<Kbd
+										shortcut={shortcut}
+										inline
+										class={styles.itemShortcut}
+									/>
+								)}
+							</Show>
+						</ArkAccordion.ItemTrigger>
+					</Tooltip.Anchor>
+				)}
+			</ArkAccordion.ItemContext>
+		);
+	}
+	return (
+		<actionPart.Scope>
+			<div class={styles.itemHeader}>
+				{trigger()}
+				<actionPart.Slot fallback={null}>
+					{(action) => (
+						<span class={styles.itemAction}>{action}</span>
+					)}
+				</actionPart.Slot>
+			</div>
+		</actionPart.Scope>
 	);
 }
 
@@ -174,4 +203,5 @@ export const Accordion = {
 	ItemTitle,
 	ItemSubtitle,
 	ItemContent,
+	ItemAction: actionPart.Part,
 };

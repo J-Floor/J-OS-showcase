@@ -136,3 +136,23 @@ test("a title's other element children stay inline with its text; only the subti
 		"Items(3)"
 	);
 });
+
+test("an ItemAction shows beside the trigger, outside the trigger button", () => {
+	render(() => (
+		<Accordion.Root>
+			<Accordion.Item value="one">
+				<Accordion.ItemTitle>
+					Log
+					<Accordion.ItemAction>
+						<a href="/log">Open all logs</a>
+					</Accordion.ItemAction>
+				</Accordion.ItemTitle>
+				<Accordion.ItemContent>Body</Accordion.ItemContent>
+			</Accordion.Item>
+		</Accordion.Root>
+	));
+	const link = screen.getByRole("link", { name: "Open all logs" });
+	const trigger = screen.getByRole("button", { name: /Log/ });
+	expect(trigger.contains(link)).toBe(false);
+	expect(trigger.textContent).not.toContain("Open all logs");
+});

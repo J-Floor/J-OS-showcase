@@ -326,17 +326,15 @@ describe("History in the activity log", () => {
 		renderAs("board", () => (
 			<TaskSheet open onOpenChange={() => {}} task={task} />
 		));
-		expect(
-			screen.getByRole("button", { name: "History" })
-		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 
-	test("a member sees no History section", () => {
+	test("a member sees no Log section", () => {
 		renderAs("member", () => (
 			<TaskSheet open onOpenChange={() => {}} task={task} />
 		));
-		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 });

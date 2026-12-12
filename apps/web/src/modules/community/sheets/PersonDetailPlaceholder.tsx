@@ -6,7 +6,7 @@ import { ICONS } from "../../../shared/icons.ts";
  * Placeholder field layout shown by `Sheet.Skeleton` while the
  * roster is still loading — a deep link can open the sheet before the
  * roster query has answered. Shaped like the loaded `PersonDetail` (its
- * Status/Info/Notes/History sections, with a handful of `PropertyRow`s
+ * Status/Info/Notes/Log sections, with a handful of `PropertyRow`s
  * under Info) so the measured shimmer has leaves matching that shape;
  * literal "placeholder" text, never real profile data.
  */
@@ -52,7 +52,7 @@ export function PersonDetailPlaceholder() {
 				</Accordion.ItemContent>
 			</Accordion.Item>
 			<Accordion.Item value="history">
-				<Accordion.ItemTitle>History</Accordion.ItemTitle>
+				<Accordion.ItemTitle>Log</Accordion.ItemTitle>
 				<Accordion.ItemContent>
 					<span>placeholder</span>
 				</Accordion.ItemContent>

@@ -5,6 +5,7 @@ import {
 	Timeline,
 	type TimelineEntry,
 } from "@j-os/design-system";
+import { useNavigate } from "@solidjs/router";
 import {
 	createMemo,
 	createSignal,
@@ -57,15 +58,32 @@ function queryOf(source: LogSource): string {
 	return "filter" in source ? (source.q ?? "") : "";
 }
 
+/** Whether a row's link leads to the subject on screen: the person whose
+ *  card it is, or the record whose sheet it is. Such a link goes nowhere. */
+function linksHere(row: LogEntry, subject: LogSubject | undefined): boolean {
+	if (subject === undefined) return false;
+	if ("entity" in subject)
+		return (
+			row.subject !== undefined &&
+			`${row.subject.table}:${row.subject.id}` === subject.entity
+		);
+	return row.subject === undefined && row.personId === subject.person;
+}
+
 function toEntries(
 	rows: LogEntry[],
 	selectedId: string | undefined,
-	view: EntryView
+	view: EntryView,
+	subject?: LogSubject
 ): TimelineEntry[] {
-	return rows.map((row) => ({
-		...entryBody(row, view),
-		selected: row._id === selectedId,
-	}));
+	return rows.map((row) => {
+		const entry = entryBody(row, view);
+		return {
+			...entry,
+			href: linksHere(row, subject) ? undefined : entry.href,
+			selected: row._id === selectedId,
+		};
+	});
 }
 
 /** The view a subject is drawn in: a person's own "About" side, or any other. */
@@ -122,6 +140,7 @@ function SubjectLog(props: {
 	emptyTitle?: string | undefined;
 	selectedId?: string | undefined;
 }): JSX.Element {
+	const navigate = useNavigate();
 	const rows = useQuery(
 		api.log.forSubject,
 		() => ({ subject: props.subject }),
@@ -134,10 +153,12 @@ function SubjectLog(props: {
 			<Query.Content of={rows.data()}>
 				{(list) => (
 					<Timeline
+						navigate={navigate}
 						entries={toEntries(
 							list(),
 							props.selectedId,
-							viewOf(props.subject)
+							viewOf(props.subject),
+							props.subject
 						)}
 						groupByDay
 					>
@@ -185,11 +206,13 @@ function PagedTimeline(props: {
 	/** Search keeps the server's relevance order; the floor log groups by day. */
 	ranked?: boolean;
 }): JSX.Element {
+	const navigate = useNavigate();
 	return (
 		<Query.Root data={props.rows()}>
 			<Query.Content of={props.rows()}>
 				{(rows) => (
 					<Timeline
+						navigate={navigate}
 						entries={toEntries(rows(), props.selectedId, "other")}
 						filters="none"
 						virtualize

@@ -1,4 +1,4 @@
-import { Accordion } from "@j-os/design-system";
+import { Accordion, Button } from "@j-os/design-system";
 import { Show } from "solid-js";
 
 import { defineDemo } from "../../../demo/types.ts";
@@ -26,6 +26,15 @@ export const accordionDemo = defineDemo({
 			<Accordion.Item value="react">
 				<Accordion.ItemTitle>
 					React
+					<Accordion.ItemAction>
+						<Button
+							as="a"
+							href="https://react.dev"
+							variant="tertiary"
+						>
+							Open docs
+						</Button>
+					</Accordion.ItemAction>
 					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
 							Meta (Facebook)

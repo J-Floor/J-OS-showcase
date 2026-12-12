@@ -20,36 +20,32 @@ import {
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { ACTIVITY_MODULES } from "../../../convex/lib/activity/kinds.ts";
-import { PersonSelect } from "../../shared/components/PersonSelect.tsx";
-import { useQuery } from "../../shared/data/useQuery.ts";
-import type { LogUrlFilter } from "../../shared/log/logLinks.ts";
-import { MODULE_LABEL } from "../../shared/log/moduleLabels.ts";
+import { PersonSelect } from "../components/PersonSelect.tsx";
+import { useQuery } from "../data/useQuery.ts";
 
 import styles from "./LogFilters.module.scss";
+import type { LogUrlFilter } from "./logLinks.ts";
 import {
 	ALL_MODULES,
 	dayOf,
 	fromOfDay,
 	lastDayOf,
+	type LogPatch,
 	toOfDay,
 } from "./logModel.ts";
+import { MODULE_LABEL } from "./moduleLabels.ts";
 
 /** How long a typed search waits before it reaches the URL. */
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** The chip text for an entity or a person until its name has loaded. */
-const ENTITY_CHIP_LABEL = "One item's history";
+const ENTITY_CHIP_LABEL = "One item's log";
 const PERSON_CHIP_LABEL = "One person's activity";
 /** The actor a URL names who is not on the roster (a removed account). */
 const UNLISTED_ACTOR = { firstName: "Unlisted", lastName: "person" };
 
 /** One person the actor picker and the person chip can name. */
 export type LogPerson = Pick<Doc<"people">, "_id" | "firstName" | "lastName">;
-
-/** Fields to write into the URL. An `undefined` value clears that field. */
-export type LogPatch = {
-	[Key in keyof LogUrlFilter]?: LogUrlFilter[Key] | undefined;
-};
 
 /** `replace` swaps the current history entry instead of pushing one. Only
  *  the search uses it: each keystroke pause is not a step back. */
@@ -60,6 +56,8 @@ type LogFiltersProps = {
 	/** Everyone an actor can be: the members and guests rosters. */
 	people: Accessor<LogPerson[] | undefined>;
 	onChange: (patch: LogPatch, options?: LogChangeOptions) => void;
+	/** Leaves out the module chips: a view pinned to one module. */
+	hideModules?: boolean;
 };
 
 /** The log's controls. Each one reads the URL and writes it back through
@@ -102,7 +100,9 @@ export function LogFilters(props: LogFiltersProps): JSX.Element {
 					}}
 				/>
 			</div>
-			<ModuleChips url={props.url} onChange={props.onChange} />
+			<Show when={props.hideModules !== true}>
+				<ModuleChips url={props.url} onChange={props.onChange} />
+			</Show>
 			<Show when={props.url().entity} keyed>
 				{(entity) => (
 					<EntityChip

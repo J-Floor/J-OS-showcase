@@ -8,7 +8,7 @@ import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { EntitySheetNav } from "../../../shared/entity/EntitySheetNav.tsx";
 import { SheetFooter } from "../../../shared/entity/SheetFooter.tsx";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
-import { HistorySection } from "../../../shared/log/HistorySection.tsx";
+import { LogSection } from "../../../shared/log/LogSection.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { RowViewCount } from "../../../shared/views/RowViewCount.tsx";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -138,7 +138,7 @@ export function RequestSheet(props: RequestSheetProps): JSX.Element {
 							}}
 						>
 							<RequestDetailsSection request={request} />
-							<HistorySection
+							<LogSection
 								table="perkRequests"
 								id={request()._id}
 							/>

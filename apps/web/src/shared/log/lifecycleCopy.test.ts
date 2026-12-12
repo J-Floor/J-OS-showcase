@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
+import { ventureValidator } from "../../../convex/schema.ts";
 import { ICONS } from "../icons.ts";
 
 import {
 	FLAG_FILTER_OPTIONS,
 	factLine,
+	fieldLabel,
 	flagFilterValue,
 	flagLabel,
 	headline,
@@ -144,5 +146,13 @@ describe("Flags column filter", () => {
 		expect(
 			flagFilterValue({ id: "agreement_missing", variant: "guest" })
 		).toBe("agreement_missing");
+	});
+});
+
+describe("fieldLabel", () => {
+	it("names every venture field in words, never by its path", () => {
+		for (const key of Object.keys(ventureValidator.fields)) {
+			expect(fieldLabel(`venture.${key}`)).not.toBe(`venture.${key}`);
+		}
 	});
 });

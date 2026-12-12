@@ -19,7 +19,13 @@ vi.mock("../../../shared/log/LogView.tsx", () => ({
 	),
 }));
 
-import { PersonTimeline } from "./PersonTimeline.tsx";
+import { createSignal } from "solid-js";
+
+import {
+	personLogUrl,
+	PersonTimeline,
+	type PersonLogSide,
+} from "./PersonTimeline.tsx";
 
 const PERSON = "p1" as Id<"people">;
 
@@ -27,50 +33,61 @@ function shownSource(): unknown {
 	return JSON.parse(screen.getByTestId("log-view").textContent);
 }
 
+/** The timeline as the sheet mounts it: the sheet owns the side. */
+function mount() {
+	const [side, setSide] = createSignal<PersonLogSide>("about");
+	render(() => (
+		<PersonTimeline
+			personId={PERSON}
+			side={side()}
+			onSideChange={setSide}
+		/>
+	));
+	return side;
+}
+
 describe("PersonTimeline", () => {
 	afterEach(() => {
 		cleanup();
 	});
 
-	it("shows what happened to the person by default", () => {
-		render(() => <PersonTimeline personId={PERSON} />);
+	it("shows the rows about the person on the Subject side", () => {
+		mount();
 		expect(shownSource()).toEqual({
 			subject: { person: PERSON, side: "about" },
 		});
-		expect(
-			screen.getByRole("link", { name: "Open in log" })
-		).toHaveAttribute("href", "/log?person=p1");
 	});
 
-	it("switches the log to what the person did, and the link with it", async () => {
-		render(() => <PersonTimeline personId={PERSON} />);
-		fireEvent.click(screen.getByRole("radio", { name: "By them" }));
+	it("Actor asks the sheet for the rows by the person, and shows them", async () => {
+		const side = mount();
+		fireEvent.click(screen.getByRole("radio", { name: "Actor" }));
 		await waitFor(() => {
+			expect(side()).toBe("by");
 			expect(shownSource()).toEqual({
 				subject: { person: PERSON, side: "by" },
 			});
 		});
-		expect(
-			screen.getByRole("link", { name: "Open in log" })
-		).toHaveAttribute("href", "/log?actor=p1");
 	});
 
-	it("switches back to About them", async () => {
-		render(() => <PersonTimeline personId={PERSON} />);
-		fireEvent.click(screen.getByRole("radio", { name: "By them" }));
+	it("switches back to Subject", async () => {
+		const side = mount();
+		fireEvent.click(screen.getByRole("radio", { name: "Actor" }));
 		await waitFor(() => {
-			expect(shownSource()).toEqual({
-				subject: { person: PERSON, side: "by" },
-			});
+			expect(side()).toBe("by");
 		});
-		fireEvent.click(screen.getByRole("radio", { name: "About them" }));
+		fireEvent.click(screen.getByRole("radio", { name: "Subject" }));
 		await waitFor(() => {
+			expect(side()).toBe("about");
 			expect(shownSource()).toEqual({
 				subject: { person: PERSON, side: "about" },
 			});
 		});
-		expect(
-			screen.getByRole("link", { name: "Open in log" })
-		).toHaveAttribute("href", "/log?person=p1");
+	});
+});
+
+describe("personLogUrl", () => {
+	it("opens the rows about the person, or the rows by them", () => {
+		expect(personLogUrl(PERSON, "about")).toBe("/log?person=p1");
+		expect(personLogUrl(PERSON, "by")).toBe("/log?actor=p1");
 	});
 });
