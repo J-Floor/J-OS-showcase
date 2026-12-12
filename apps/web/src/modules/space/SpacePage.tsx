@@ -1,8 +1,12 @@
 import { SearchInput, Tabs } from "@j-os/design-system";
-import { useSearchParams } from "@solidjs/router";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { useNavigate, useSearchParams } from "@solidjs/router";
+import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 
-import { useCan } from "../../lib/ability.tsx";
+import { Can, useAbility, useCan } from "../../lib/ability.tsx";
+import { ActionButton } from "../../shared/actions/ActionButton.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { HouseRules } from "../../shared/rules/HouseRules.tsx";
 import { RULES_SEARCH_LABEL } from "../../shared/rules/rulesContent.ts";
 
@@ -85,6 +89,47 @@ function BoardTabContent(props: { value: string }) {
 	);
 }
 
+/** The tab bar's actions: the house-rules search on the info tabs, and the
+ *  board's "View log" (`L`), which the space module's log opens from any tab. */
+function SpaceTabActions(props: {
+	infoTabs: ReturnType<typeof createSpaceTabs>["infoTabs"];
+	rulesQuery: string;
+	onRulesQueryChange: (query: string) => void;
+}): JSX.Element {
+	const viewLog = viewLogAction("space", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("space-view-log", [viewLog], () => true);
+	return (
+		<>
+			<For each={props.infoTabs()}>
+				{(tab) => (
+					<Tabs.Actions value={tab.value}>
+						<SearchInput
+							label={RULES_SEARCH_LABEL}
+							labelHidden
+							placeholder={RULES_SEARCH_LABEL}
+							class={styles.search}
+							value={props.rulesQuery}
+							onValueChange={props.onRulesQueryChange}
+						/>
+					</Tabs.Actions>
+				)}
+			</For>
+			<Can I="view" the="Log">
+				<Tabs.Actions>
+					<ActionButton
+						action={viewLog}
+						target={PAGE_TARGET}
+						variant="tertiary"
+					/>
+				</Tabs.Actions>
+			</Can>
+		</>
+	);
+}
+
 /**
  * The Space page: a tabbed dashboard. Access = door/WiFi utilities plus (for
  * guests) the access countdown; Rules = the house rules as searchable cards;
@@ -127,20 +172,11 @@ export function SpacePage() {
 						)}
 					</For>
 				</Tabs.List>
-				<For each={infoTabs()}>
-					{(tab) => (
-						<Tabs.Actions value={tab.value}>
-							<SearchInput
-								label={RULES_SEARCH_LABEL}
-								labelHidden
-								placeholder={RULES_SEARCH_LABEL}
-								class={styles.search}
-								value={rulesQuery()}
-								onValueChange={setRulesQuery}
-							/>
-						</Tabs.Actions>
-					)}
-				</For>
+				<SpaceTabActions
+					infoTabs={infoTabs}
+					rulesQuery={rulesQuery()}
+					onRulesQueryChange={setRulesQuery}
+				/>
 			</Tabs.Bar>
 			<Tabs.Content value="access">
 				<div class={styles.grid}>

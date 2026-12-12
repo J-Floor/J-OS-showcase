@@ -8,20 +8,17 @@ import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { EntitySheetNav } from "../../../shared/entity/EntitySheetNav.tsx";
 import { SheetFooter } from "../../../shared/entity/SheetFooter.tsx";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
+import { HistorySection } from "../../../shared/log/HistorySection.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { RowViewCount } from "../../../shared/views/RowViewCount.tsx";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import { requestEntity } from "../entity.ts";
 
 import { createRequestActions } from "./requestActions.ts";
-import {
-	RequestDetailsSection,
-	RequestHistorySection,
-	requestFields,
-} from "./RequestDetails.tsx";
+import { RequestDetailsSection, requestFields } from "./RequestDetails.tsx";
 import styles from "./RequestSheet.module.scss";
 
-const ALL_SECTIONS = ["details", "history"];
+const ALL_SECTIONS = ["details"];
 
 /** Where a request sheet's footer keys are live. */
 const REQUEST_SHEET_SCOPE = "request-sheet";
@@ -141,7 +138,10 @@ export function RequestSheet(props: RequestSheetProps): JSX.Element {
 							}}
 						>
 							<RequestDetailsSection request={request} />
-							<RequestHistorySection request={request} />
+							<HistorySection
+								table="perkRequests"
+								id={request()._id}
+							/>
 						</Accordion.Root>
 					)}
 				</Show>

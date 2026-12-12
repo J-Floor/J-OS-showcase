@@ -12,6 +12,7 @@ import { internalAction, internalQuery } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { emailChanged } from "./emails/generated/emailChanged.ts";
 import { emailUrls } from "./emails/urls.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import {
 	authRecordsFor,
 	renameLogin,
@@ -37,7 +38,7 @@ import {
 import {
 	addressesHeldBy,
 	addressesOf,
-	legacyDoorRows,
+	legacyAddressRows,
 	ownedBy,
 } from "./lib/erasure.ts";
 import type { InputError } from "./lib/errors/input.ts";
@@ -169,7 +170,7 @@ export const exportPerson = internalQuery({
 			"Export"
 		);
 		const legacyDoorLog = unwrapLogged(
-			await legacyDoorRows(context, addresses, budget),
+			await legacyAddressRows(context, addresses, budget),
 			"Export"
 		);
 		const auth = [];
@@ -286,20 +287,6 @@ export const getLastPath = gatedInHandler.query({
 	},
 });
 
-/**
- * `logFieldEdit` (`lifecycle.ts`) is documented scalars-only and compares with
- * `===`, so an array field (only `vertical` reaches it from `update`) would
- * never compare equal to a re-selection of the exact same values — every save
- * would log a spurious edit. Shallow-compares arrays; falls back to `===` for
- * everything else.
- */
-function isSameValue(before: unknown, after: unknown): boolean {
-	return Array.isArray(before) && Array.isArray(after)
-		? before.length === after.length &&
-				before.every((item, index) => item === after[index])
-		: before === after;
-}
-
 /** Free text as stored: trimmed, blank clears (null), and refused past its
  *  cap. Not given stays undefined. */
 function storedText(
@@ -353,11 +340,6 @@ async function applyFieldEdits(
 ): Promise<void> {
 	for (const [field, after] of Object.entries(edits)) {
 		const before = (person as Record<string, unknown>)[field];
-		// `logFieldEdit` is scalars-only and compares with `===` — an array
-		// (only `vertical` reaches this loop as one) is never `===` its own
-		// re-selected content, so re-saving the SAME verticals would log a
-		// spurious edit on every save without this shallow check.
-		if (isSameValue(before, after)) continue;
 		await logFieldEdit(context, {
 			personId: person._id,
 			field,
@@ -665,6 +647,13 @@ export const addNote = can("manage")
 						],
 					},
 				});
+				// The note text never goes in the log: only that one was added.
+				await logActivity(context, {
+					kind: "person.note_added",
+					personId: id,
+					actorId: context.viewer._id,
+					details: { type: "none" },
+				});
 			}
 			return null;
 		},
@@ -723,7 +712,6 @@ export const setHost = can("manage")
 					)
 				);
 			}
-			const actorId = await currentActorId(context);
 
 			const patch: DocPatch<Doc<"people">> = {};
 			if (hostedById !== undefined) {
@@ -731,20 +719,17 @@ export const setHost = can("manage")
 				// Setting a host id clears the legacy display-name fallback: the id
 				// is canonical.
 				patch.hostedBy = undefined;
-				await logFieldEdit(context, {
-					personId: id,
-					field: "hostedById",
-					before: person.hostedById,
-					after: patch.hostedById,
-					actorId,
-				});
-				await logFieldEdit(context, {
-					personId: id,
-					field: "hostedBy",
-					before: person.hostedBy,
-					after: undefined,
-					actorId,
-				});
+				// One row per change, with no host id: the log never says who hosts.
+				if (
+					person.hostedById !== patch.hostedById ||
+					person.hostedBy !== undefined
+				)
+					await logActivity(context, {
+						kind: "person.host_set",
+						personId: id,
+						actorId: context.viewer._id,
+						details: { type: "none" },
+					});
 			}
 			await context.db.patch(id, patch);
 			return null;
@@ -1000,7 +985,7 @@ export const kickOut = can("manage")
 					context,
 					id,
 					{ type: "KICK_OUT" },
-					await currentActorId(context)
+					context.viewer._id
 				)
 			);
 			return null;
@@ -1022,7 +1007,7 @@ export const upgradeGuestToMember = can("manage")
 					context,
 					id,
 					{ type: "PROMOTE_TO_MEMBER" },
-					await currentActorId(context)
+					context.viewer._id
 				)
 			);
 			return null;
@@ -1059,12 +1044,11 @@ export const completeBoardStep = can("manage")
 					boardSteps,
 				},
 			});
-			await context.db.insert("personEvents", {
+			await logActivity(context, {
+				kind: "person.board_task",
 				personId,
-				at: Date.now(),
-				...(actorId !== undefined && { actorId }),
-				kind: "board_task",
-				meta: stepId,
+				actorId: context.viewer._id,
+				details: { type: "step", stepId },
 			});
 			return null;
 		},
@@ -1114,17 +1098,29 @@ export const markBoardStepDone = internalMutation({
 					boardSteps: { ...done, [stepId]: { completedAt: now } },
 				},
 			});
-			await context.db.insert("personEvents", {
+			// No one is signed in here: the CLI ticked it, so it has no actor.
+			await logActivity(context, {
+				kind: "person.board_task",
 				personId: person._id,
-				at: now,
-				kind: "board_task",
-				meta: stepId,
+				system: true,
+				details: { type: "step", stepId },
 			});
 			result.marked.push(email);
 		}
 		return result;
 	},
 });
+
+const BOARD_STEP_LOOKUP_LIMIT = 100;
+
+/** A board-task row for `stepId` with no actor: a tick made from the CLI. */
+function isUnattributedTick(row: Doc<"activityLog">, stepId: string): boolean {
+	return (
+		row.details.type === "step" &&
+		row.details.stepId === stepId &&
+		row.actorId === undefined
+	);
+}
 
 /** Clear one person's board step and the timeline row it wrote, unless a board
  *  member ticked it themselves. */
@@ -1144,19 +1140,14 @@ async function unmarkBoardStep(
 			),
 		},
 	});
-	const events = await context.db
-		.query("personEvents")
-		.withIndex("by_personId_and_at", (range) =>
-			range.eq("personId", person._id)
+	const ticks = await context.db
+		.query("activityLog")
+		.withIndex("by_personId_and_kind_and_at", (range) =>
+			range.eq("personId", person._id).eq("kind", "person.board_task")
 		)
-		.collect();
-	for (const event of events)
-		if (
-			event.kind === "board_task" &&
-			event.meta === stepId &&
-			event.actorId === undefined
-		)
-			await context.db.delete(event._id);
+		.take(BOARD_STEP_LOOKUP_LIMIT);
+	for (const row of ticks)
+		if (isUnattributedTick(row, stepId)) await context.db.delete(row._id);
 	return "unmarked";
 }
 
@@ -1203,7 +1194,7 @@ export const unmarkBoardStepDone = internalMutation({
 /**
  * Record the first time the current person opened the Wi-Fi dialog. Idempotent:
  * a person who has already opened it once writes no further rows. Board-only
- * audit (personEvents is never shown to the person).
+ * audit (the activity log is never shown to the person).
  */
 export const logWifiOpen = can("view")
 	.the("Space")
@@ -1211,17 +1202,19 @@ export const logWifiOpen = can("view")
 		args: {},
 		handler: async (context) => {
 			const opened = await context.db
-				.query("personEvents")
-				.withIndex("by_person_and_kind", (range) =>
-					range.eq("personId", context.viewer._id).eq("kind", "wifi")
+				.query("activityLog")
+				.withIndex("by_personId_and_kind_and_at", (range) =>
+					range
+						.eq("personId", context.viewer._id)
+						.eq("kind", "person.wifi_open")
 				)
 				.first();
 			if (opened !== null) return;
-			await context.db.insert("personEvents", {
+			await logActivity(context, {
+				kind: "person.wifi_open",
 				personId: context.viewer._id,
-				at: Date.now(),
 				actorId: context.viewer._id,
-				kind: "wifi",
+				details: { type: "none" },
 			});
 		},
 	});

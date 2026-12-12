@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -14,6 +14,12 @@ afterEach(() => {
 
 // Mock convex-solidjs so TaskSheet's useTaskActions doesn't need a ConvexProvider.
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../../shared/views/ViewCount.tsx");
 
 const { mutate } = vi.hoisted(() => ({
@@ -33,6 +39,7 @@ vi.mock("../data/tasksData.tsx", async (importOriginal) => ({
 	useProjects: () => ({ data: () => [] }),
 }));
 
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 import type { Task } from "../data/tasksData.tsx";
 
 import { TaskSheet } from "./TaskSheet.tsx";
@@ -49,7 +56,7 @@ describe("TaskSheet nav prop", () => {
 	test("renders Previous and Next buttons when nav is provided", () => {
 		const onPrev = vi.fn();
 		const onNext = vi.fn();
-		render(() => (
+		renderAs("board", () => (
 			<TaskSheet
 				open
 				onOpenChange={() => {}}
@@ -73,7 +80,7 @@ describe("TaskSheet nav prop", () => {
 	test("calls onPrev / onNext when buttons are clicked", () => {
 		const onPrev = vi.fn();
 		const onNext = vi.fn();
-		render(() => (
+		renderAs("board", () => (
 			<TaskSheet
 				open
 				onOpenChange={() => {}}
@@ -93,7 +100,9 @@ describe("TaskSheet nav prop", () => {
 	});
 
 	test("nav buttons are absent when nav prop is not provided", () => {
-		render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+		renderAs("board", () => (
+			<TaskSheet open onOpenChange={() => {}} task={task} />
+		));
 		expect(
 			screen.queryByRole("button", { name: /previous/i })
 		).not.toBeInTheDocument();
@@ -106,7 +115,7 @@ describe("TaskSheet nav prop", () => {
 // --- tri-state: create / loading / loaded --------------------------------
 
 test("loading: shows a skeleton, not the create form or the 'New task' title", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} loading />);
+	renderAs("board", () => <TaskSheet open onOpenChange={() => {}} loading />);
 	expect(screen.queryByText("New task")).toBeNull();
 	expect(screen.queryByLabelText("Title")).toBeNull();
 	expect(screen.queryByRole("button", { name: /Create task/ })).toBeNull();
@@ -115,7 +124,7 @@ test("loading: shows a skeleton, not the create form or the 'New task' title", (
 });
 
 test("loading with a task also set (stale-during-refetch) still shows the skeleton, not the title", () => {
-	render(() => (
+	renderAs("board", () => (
 		<TaskSheet open onOpenChange={() => {}} task={task} loading />
 	));
 	expect(screen.queryByDisplayValue("Fix the bug")).toBeNull();
@@ -124,7 +133,7 @@ test("loading with a task also set (stale-during-refetch) still shows the skelet
 
 test("create: a typed title asks before Escape throws it away", async () => {
 	const onOpenChange = vi.fn();
-	render(() => <TaskSheet open onOpenChange={onOpenChange} />);
+	renderAs("board", () => <TaskSheet open onOpenChange={onOpenChange} />);
 	fireEvent.input(screen.getByLabelText("Title"), {
 		target: { value: "Fix the bug" },
 	});
@@ -134,7 +143,7 @@ test("create: a typed title asks before Escape throws it away", async () => {
 });
 
 test("no task, not loading: shows the create form and 'New task' title", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <TaskSheet open onOpenChange={() => {}} />);
 	expect(screen.getByText("New task")).toBeInTheDocument();
 	expect(screen.getByLabelText("Title")).toBeInTheDocument();
 	expect(
@@ -159,7 +168,9 @@ function titleField(): HTMLInputElement {
 test("typing a title and pausing sends no update until a commit", () => {
 	vi.useFakeTimers();
 	try {
-		render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+		renderAs("board", () => (
+			<TaskSheet open onOpenChange={() => {}} task={task} />
+		));
 		fireEvent.input(titleField(), { target: { value: "Renamed" } });
 		vi.advanceTimersByTime(500);
 		expect(mutate).not.toHaveBeenCalled();
@@ -169,7 +180,9 @@ test("typing a title and pausing sends no update until a commit", () => {
 });
 
 test("blur sends one update with the trimmed title", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={task} />
+	));
 	fireEvent.input(titleField(), { target: { value: "  Renamed  " } });
 	fireEvent.blur(titleField());
 	expect(mutate).toHaveBeenCalledOnce();
@@ -179,7 +192,9 @@ test("blur sends one update with the trimmed title", () => {
 });
 
 test("Enter sends the typed title", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={task} />
+	));
 	fireEvent.input(titleField(), { target: { value: "Renamed" } });
 	fireEvent.keyDown(titleField(), { key: "Enter" });
 	expect(mutate).toHaveBeenCalledOnce();
@@ -189,7 +204,9 @@ test("Enter sends the typed title", () => {
 });
 
 test("a cleared title sends nothing on blur and shows Required.", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={task} />
+	));
 	fireEvent.input(titleField(), { target: { value: "" } });
 	fireEvent.blur(titleField());
 	expect(mutate).not.toHaveBeenCalled();
@@ -197,7 +214,7 @@ test("a cleared title sends nothing on blur and shows Required.", () => {
 });
 
 test("create: the Create button is enabled as soon as a title is typed", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <TaskSheet open onOpenChange={() => {}} />);
 	const create = screen.getByRole("button", { name: /Create task/ });
 	expect(create).toBeDisabled();
 	fireEvent.input(titleField(), { target: { value: "Write the report" } });
@@ -205,7 +222,7 @@ test("create: the Create button is enabled as soon as a title is typed", () => {
 });
 
 test("create: Mod+Enter in the description creates the task with that description", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <TaskSheet open onOpenChange={() => {}} />);
 	fireEvent.input(titleField(), { target: { value: "Write the report" } });
 	const description = screen.getByLabelText("Description");
 	fireEvent.input(description, { target: { value: "Q3 numbers" } });
@@ -221,7 +238,9 @@ test("create: Mod+Enter in the description creates the task with that descriptio
 
 test("a typed title is committed to its task when the sheet is closed", () => {
 	const onOpenChange = vi.fn();
-	render(() => <TaskSheet open onOpenChange={onOpenChange} task={task} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={onOpenChange} task={task} />
+	));
 	titleField().focus();
 	fireEvent.input(titleField(), { target: { value: "Renamed" } });
 	// Moving to the close button blurs the title, which commits it.
@@ -236,7 +255,9 @@ test("a typed title is committed to its task when the sheet is closed", () => {
 
 test("a dirty title is saved to its own task when the sheet switches to another", async () => {
 	const [current, setCurrent] = createSignal<Task>(task);
-	render(() => <TaskSheet open onOpenChange={() => {}} task={current()} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={current()} />
+	));
 	fireEvent.input(titleField(), { target: { value: "Typed here" } });
 	setCurrent(otherTask);
 	await flushMicrotasks();
@@ -248,7 +269,9 @@ test("a dirty title is saved to its own task when the sheet switches to another"
 });
 
 test("a typed description, blurred, sends one update", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} task={task} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={task} />
+	));
 	const description = screen.getByLabelText("Description");
 	fireEvent.input(description, {
 		target: { value: "Gutter on the north side" },
@@ -273,7 +296,9 @@ const described = {
 } as never;
 
 test("a cleared description sends description: null", () => {
-	render(() => <TaskSheet open onOpenChange={() => {}} task={described} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={described} />
+	));
 	const description = screen.getByLabelText("Description");
 	fireEvent.input(description, { target: { value: "" } });
 	fireEvent.blur(description);
@@ -285,9 +310,33 @@ test("a cleared description sends description: null", () => {
 
 test("a dirty create title is not saved to a task the sheet switches to", () => {
 	const [current, setCurrent] = createSignal<Task | undefined>(undefined);
-	render(() => <TaskSheet open onOpenChange={() => {}} task={current()} />);
+	renderAs("board", () => (
+		<TaskSheet open onOpenChange={() => {}} task={current()} />
+	));
 	fireEvent.input(titleField(), { target: { value: "Draft" } });
 	setCurrent(otherTask);
 	expect(mutate).not.toHaveBeenCalled();
 	expect(titleField()).toHaveValue("Other task");
+});
+
+/** Every render here is a board: the Log section is board-only. */
+
+describe("History in the activity log", () => {
+	test("the board sees the record's log, with a link to it there", () => {
+		renderAs("board", () => (
+			<TaskSheet open onOpenChange={() => {}} task={task} />
+		));
+		expect(
+			screen.getByRole("button", { name: "History" })
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("log-view")).toBeNull();
+	});
+
+	test("a member sees no History section", () => {
+		renderAs("member", () => (
+			<TaskSheet open onOpenChange={() => {}} task={task} />
+		));
+		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByTestId("log-view")).toBeNull();
+	});
 });

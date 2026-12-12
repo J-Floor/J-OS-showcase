@@ -100,7 +100,7 @@ disagreeing.
 | `convex/lifecycle.ts`           | `applyEvent`, the effect executor, the scheduled sweep             |
 | `convex/doorRevoke.ts`          | the per-person Nuki key revoke (board/admin break-glass keys kept) |
 | `convex/door.ts`                | the board's manual override                                        |
-| `convex/personEvents.ts`        | the board-gated timeline query                                     |
+| `convex/log.ts`                 | the board-gated activity log reads (`lib/activity/read.ts`)        |
 
 ## Things that will surprise you
 
@@ -148,9 +148,10 @@ only signal that someone has been sitting somewhere too long.
 
 ## The audit log
 
-Every transition, email, board task, self-serve step and field edit writes a
-`personEvents` row. The sheet renders it as a timeline, with field edits
-collapsed by default so the shape of someone's history stays legible.
+Every transition, email, board task, self-serve step and field edit writes an
+`activityLog` row through `logActivity` (`convex/lib/activity/log.ts`). The
+sheet renders the person's rows as a timeline, with field edits collapsed by
+default so the shape of someone's history stays legible.
 
 If you add a write that a board member might later ask "who did that, and when"
 about, it belongs in the log. `logFieldEdit` handles field-level edits; it

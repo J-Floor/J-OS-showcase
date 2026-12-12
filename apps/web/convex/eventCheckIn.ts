@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { eventLive, insertAttendanceOnce } from "./lib/attendance.ts";
 import { redeemToken, type ConfirmStatus } from "./lib/confirmToken.ts";
 import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
@@ -32,7 +34,21 @@ export const checkInToEvent = can("view")
 			// Hard stop, no grace.
 			if (!eventLive(event, Date.now()))
 				return refuse({ type: "EventEnded" });
-			await insertAttendanceOnce(context, context.viewer._id, eventId);
+			// Logged only when a new attendance row lands: a repeat check-in changes nothing.
+			const wasAdded = await insertAttendanceOnce(
+				context,
+				context.viewer._id,
+				eventId
+			);
+			if (wasAdded)
+				await logActivity(context, {
+					kind: "event.checked_in",
+					actorId: context.viewer._id,
+					personId: context.viewer._id,
+					entity: entityKey("events", eventId),
+					label: event.name,
+					details: { type: "none" },
+				});
 			return { ok: true };
 		},
 	});
@@ -67,7 +83,21 @@ export const confirmEventInviteByToken = internalMutation({
 		const person = await context.db.get(redeemed.row.personId);
 		if (person === null || person.tier === "former")
 			return { status: "invalid" };
-		await insertAttendanceOnce(context, person._id, event._id);
+		// The person confirms their own invite, so they are the actor.
+		const wasAdded = await insertAttendanceOnce(
+			context,
+			person._id,
+			event._id
+		);
+		if (wasAdded)
+			await logActivity(context, {
+				kind: "event.checked_in",
+				actorId: person._id,
+				personId: person._id,
+				entity: entityKey("events", event._id),
+				label: event.name,
+				details: { type: "none" },
+			});
 		return { status: "verified" };
 	},
 });

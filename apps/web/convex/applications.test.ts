@@ -3,6 +3,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
@@ -10,6 +11,7 @@ import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
 
 import { api, components, internal } from "./_generated/api";
 import { validateApplicationInput } from "./applications.ts";
+import type { ActivityKind } from "./lib/activity/kinds.ts";
 import { hashConfirmToken, issueToken } from "./lib/confirmToken.ts";
 import {
 	EMAIL_LIMIT_COUNT,
@@ -119,6 +121,35 @@ async function seedEvent(backend: ReturnType<typeof convexTest>) {
 	});
 }
 
+/** The activityLog rows about one person, optionally of one kind. */
+/** The transition rows of one event on a person: the decision's own trail. */
+async function decisionRows(
+	backend: TestConvex<typeof schema>,
+	personId: string,
+	event: string
+) {
+	const rows = await activityFor(backend, personId, "person.transition");
+	return rows.filter(
+		(row) =>
+			row.details.type === "transition" && row.details.event === event
+	);
+}
+
+async function activityFor(
+	backend: TestConvex<typeof schema>,
+	personId: string,
+	kind?: ActivityKind
+) {
+	const rows = await backend.run((context) =>
+		context.db.query("activityLog").collect()
+	);
+	return rows.filter(
+		(row) =>
+			row.personId === personId &&
+			(kind === undefined || row.kind === kind)
+	);
+}
+
 describe("applications", () => {
 	it("lists applications", async () => {
 		const backend = convexTest(schema, modules);
@@ -221,21 +252,12 @@ describe("applications", () => {
 		// ...but the illegal SET_SCORE never moved this member anywhere.
 		expect(person?.tier).toBe("member");
 		expect(person?.stage).toBe("active");
-		const events = await backend.run(async (context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
-				)
-				.collect()
-		);
 		expect(
-			events.some(
-				(event) =>
-					event.kind === "field_edit" && event.field === "board.score"
-			)
-		).toBe(true);
-		expect(events.some((event) => event.kind === "transition")).toBe(false);
+			await activityFor(backend, id, "application.scored")
+		).toHaveLength(1);
+		expect(
+			await activityFor(backend, id, "person.transition")
+		).toHaveLength(0);
 	});
 
 	it("setScore is a no-op when the value is unchanged (no write, no audit noise)", async () => {
@@ -269,19 +291,8 @@ describe("applications", () => {
 		});
 		person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.board?.score).toBe(5);
-		const edits = await backend.run(async (context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
-				)
-				.collect()
-		);
 		expect(
-			edits.filter(
-				(event) =>
-					event.kind === "field_edit" && event.field === "board.score"
-			)
+			await activityFor(backend, id, "application.scored")
 		).toHaveLength(1);
 	});
 
@@ -316,23 +327,11 @@ describe("applications", () => {
 		expect(person?.board?.score).toBeUndefined();
 		expect(person?.stage).toBe("queued");
 		// The clear is audited too: a 7 → undefined field edit.
-		const cleared = await backend.run(async (context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
-				)
-				.collect()
-		);
-		expect(
-			cleared.some(
-				(event) =>
-					event.kind === "field_edit" &&
-					event.field === "board.score" &&
-					event.before === 7 &&
-					event.after === undefined
-			)
-		).toBe(true);
+		const scoreRows = await activityFor(backend, id, "application.scored");
+		expect(scoreRows.map((row) => row.details)).toEqual([
+			{ type: "fieldEdit", field: "score", before: null, after: 7 },
+			{ type: "fieldEdit", field: "score", before: 7, after: null },
+		]);
 	});
 });
 
@@ -430,17 +429,17 @@ describe("applications.decide", () => {
 		expect(person?.door?.override).toBe("force_off");
 		// Logged the same way the sheet's own control logs it, so the history
 		// does not depend on which surface the decision was made from.
-		const events = await backend.run(async (context) =>
+		const door = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
+				.query("activityLog")
+				.withIndex("by_personId_and_kind_and_at", (range) =>
+					range.eq("personId", id).eq("kind", "door.override")
 				)
 				.collect()
 		);
-		const door = events.filter((event) => event.kind === "door");
-		expect(door).toHaveLength(1);
-		expect(door[0].after).toBe("force_off");
+		expect(door.map((row) => row.details)).toEqual([
+			{ type: "doorOverride", state: "force_off" },
+		]);
 	});
 
 	it("leaves the door alone when access is allowed", async () => {
@@ -535,15 +534,7 @@ describe("applications.decide", () => {
 		expect(person?.tier).toBe("prospect");
 		expect(person?.stage).toBe("unverified");
 		expect(person?.stageSince).toBe(stageSince);
-		const events = await backend.run(async (context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
-				)
-				.collect()
-		);
-		expect(events).toHaveLength(0);
+		expect(await activityFor(backend, id)).toHaveLength(0);
 		const jobs = await backend.run((context) =>
 			context.db.system.query("_scheduled_functions").collect()
 		);
@@ -1768,14 +1759,7 @@ describe("submitApplication", () => {
 				.unique()
 		);
 		if (!armed) throw new Error("expected an armed row");
-		const eventsBefore = await backend.run((context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", armed._id)
-				)
-				.collect()
-		);
+		const eventsBefore = await activityFor(backend, armed._id);
 
 		// Throttled: must return the SAME neutral status a DELIVERED confirm
 		// returns (enumeration parity) WITHOUT re-arming the verify token via
@@ -1794,14 +1778,7 @@ describe("submitApplication", () => {
 				.unique()
 		);
 		expect(after).toEqual(armed);
-		const eventsAfter = await backend.run((context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", armed._id)
-				)
-				.collect()
-		);
+		const eventsAfter = await activityFor(backend, armed._id);
 		expect(eventsAfter).toHaveLength(eventsBefore.length);
 	});
 
@@ -1998,19 +1975,12 @@ describe("confirmApplication", () => {
 		const row = await backend.run((context) => context.db.get(id));
 		expect(row?.verifiedAt).toBeTypeOf("number");
 		expect(row?.stage).toBe("verified");
-		const events = await backend.run((context) =>
-			context.db
-				.query("personEvents")
-				.withIndex("by_personId_and_at", (range) =>
-					range.eq("personId", id)
-				)
-				.collect()
-		);
+		const emails = await activityFor(backend, id, "person.email");
 		expect(
-			events.some(
-				(event) =>
-					event.kind === "email" &&
-					event.meta === "applicationReceived"
+			emails.some(
+				(row) =>
+					row.details.type === "email" &&
+					row.details.template === "applicationReceived"
 			)
 		).toBe(true);
 		// The audit row alone doesn't prove the RIGHT function was scheduled:
@@ -2069,7 +2039,7 @@ describe("confirmApplication", () => {
 		expect(rows[0].payload?.firstName).toBe("Imposter");
 		expect(
 			await backend.run((context) =>
-				context.db.query("personEvents").collect()
+				context.db.query("activityLog").collect()
 			)
 		).toHaveLength(0);
 
@@ -2084,12 +2054,35 @@ describe("confirmApplication", () => {
 		expect(after.firstName).toBe("Imposter");
 		expect(after.tier).toBe("prospect");
 		expect(after.stage).toBe("verified");
-		const events = await backend.run((context) =>
-			context.db.query("personEvents").collect()
+		const transitions = await backend.run((context) =>
+			context.db.query("activityLog").collect()
 		);
 		expect(
-			events.flatMap((event) => (event.event ? [event.event] : []))
+			transitions.flatMap((row) =>
+				row.kind === "person.transition" &&
+				row.details.type === "transition"
+					? [row.details.event]
+					: []
+			)
 		).toEqual(["REAPPLY", "VERIFY_EMAIL"]);
+		// The staged submit is logged only now, by the owner's confirm.
+		const submitted = await activityFor(
+			backend,
+			formerId,
+			"application.submitted"
+		);
+		expect(submitted.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "application.submitted",
+				actor: "person",
+				actorId: formerId,
+				personId: formerId,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
 	});
 
 	it("a staged re-application that blanks the phone clears the stored phone on confirm", async () => {
@@ -2158,11 +2151,7 @@ describe("confirmApplication", () => {
 		expect(await backend.run((context) => context.db.get(id))).toEqual(
 			before
 		);
-		expect(
-			await backend.run((context) =>
-				context.db.query("personEvents").collect()
-			)
-		).toHaveLength(0);
+		expect(await activityFor(backend, id)).toHaveLength(0);
 	});
 
 	it("an own unverified row is still overwritten at re-submit", async () => {
@@ -2407,16 +2396,14 @@ async function seedProspect(backend: ReturnType<typeof convexTest>) {
 	);
 }
 
+/** The single-field edits logged for one person, with the actor on each. */
 async function fieldEdits(backend: TestConvex<typeof schema>, id: string) {
-	const rows = await backend.run(async (context) =>
-		context.db
-			.query("personEvents")
-			.withIndex("by_personId_and_at", (range) =>
-				range.eq("personId", id as never)
-			)
-			.collect()
+	const rows = await activityFor(backend, id, "person.field_edit");
+	return rows.flatMap((row) =>
+		row.details.type === "fieldEdit"
+			? [{ ...row.details, actorId: row.actorId }]
+			: []
 	);
-	return rows.filter((row) => row.kind === "field_edit");
 }
 
 // Pins Task 16's `people.update` — the single board field editor that replaced
@@ -2483,16 +2470,13 @@ describe("people.update", () => {
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.venture?.name).toBe("Analytical Engines Inc");
+		// Nested fields are logged by name only: no before or after values.
 		const edits = await fieldEdits(backend, id);
-		expect(edits).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({
-					field: "venture.name",
-					before: "Engine Co",
-					after: "Analytical Engines Inc",
-				}),
-			])
-		);
+		expect(edits).toEqual([
+			expect.objectContaining({ field: "venture.name" }),
+		]);
+		expect(edits[0]).not.toHaveProperty("before");
+		expect(edits[0]).not.toHaveProperty("after");
 	});
 
 	it("addNote appends an attributed note to the thread, crediting the actor", async () => {
@@ -2879,5 +2863,128 @@ describe("people.update", () => {
 		expect(await fieldEdits(backend, id)).toMatchObject([
 			{ field: "firstName" },
 		]);
+	});
+});
+
+async function seedVerifiedProspect(
+	backend: TestConvex<typeof schema>,
+	email: string
+) {
+	return backend.run(async (context) =>
+		context.db.insert("people", {
+			email,
+			firstName: "Ada",
+			lastName: "Lovelace",
+			tier: "prospect",
+			stage: "verified",
+			stageSince: Date.now(),
+			verifiedAt: Date.now(),
+		})
+	);
+}
+
+describe("application activity log", () => {
+	it("insertApplication logs one application.submitted row with the applicant as actor", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await backend.mutation(
+			internal.applications.insertApplication,
+			{ ...appInput, token: TOKEN }
+		);
+		const rows = await activityFor(backend, id, "application.submitted");
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "application.submitted",
+				actor: "person",
+				actorId: id,
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("confirmApplication logs one application.confirmed row with the applicant as actor", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedUnverified(backend);
+		await backend.run((context) =>
+			issueToken(context, {
+				token: "tok",
+				purpose: "application",
+				personId: id,
+				ttlMs: 1000,
+			})
+		);
+		await backend.action(api.applications.confirmApplication, {
+			token: "tok",
+		});
+		const rows = await activityFor(backend, id, "application.confirmed");
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "application.confirmed",
+				actor: "person",
+				actorId: id,
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("decide logs one person.transition row naming the decision, with the board member as actor", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard, boardId } = await seedBoard(backend);
+		const id = await seedVerifiedProspect(backend, "ada@example.com");
+		await asBoard.mutation(api.applications.decide, {
+			personId: id,
+			decision: { kind: "deny" },
+		});
+		const rows = await decisionRows(backend, id, "DENY");
+		expect(rows.map((row) => [row.actorId, row.details])).toEqual([
+			[
+				boardId,
+				expect.objectContaining({ type: "transition", event: "DENY" }),
+			],
+		]);
+	});
+
+	it("decideMany logs one person.transition row per applicant", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard, boardId } = await seedBoard(backend);
+		const first = await seedVerifiedProspect(backend, "ada@example.com");
+		const second = await seedVerifiedProspect(backend, "grace@example.com");
+		await asBoard.mutation(api.applications.decideMany, {
+			personIds: [first, second],
+			decision: { kind: "deny" },
+		});
+		for (const id of [first, second]) {
+			const rows = await decisionRows(backend, id, "DENY");
+			expect(rows.map((row) => row.actorId)).toEqual([boardId]);
+		}
+	});
+
+	it("undeny logs one UNDENY transition, and a refused decision writes no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard, boardId } = await seedBoard(backend);
+		const id = await seedVerifiedProspect(backend, "ada@example.com");
+		await asBoard.mutation(api.applications.decide, {
+			personId: id,
+			decision: { kind: "deny" },
+		});
+		await asBoard.mutation(api.applications.undeny, { personId: id });
+		const rows = await decisionRows(backend, id, "UNDENY");
+		expect(rows.map((row) => row.actorId)).toEqual([boardId]);
+
+		// A refused decision (a board member is not a prospect) writes no row.
+		await expect(
+			asBoard.mutation(api.applications.decide, {
+				personId: boardId,
+				decision: { kind: "deny" },
+			})
+		).rejects.toThrow();
+		expect(await decisionRows(backend, boardId, "DENY")).toHaveLength(0);
 	});
 });

@@ -1,12 +1,13 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
 import { components, internal } from "./_generated/api";
 import { issueToken } from "./lib/confirmToken.ts";
-import { BATCH_SIZE } from "./purge.ts";
+import { BATCH_SIZE, PURGE_WRITE_BUDGET } from "./purge.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -1186,5 +1187,504 @@ describe("purgeEmail and perks", () => {
 			status: "granted",
 		});
 		expect(kept.request?.statusById).toBeUndefined();
+	});
+});
+
+describe("purge and the activity log", () => {
+	it("erasure deletes the activity rows about the person and keeps, with actor unknown, the rows they made", async () => {
+		const backend = setup();
+		const { stayId } = await seedEverywhere(backend);
+		const at = Date.now();
+		const ids = await backend.run(async (context) => {
+			const gone = await context.db
+				.query("people")
+				.withIndex("by_email", (range) => range.eq("email", GONE.email))
+				.unique();
+			const goneId = gone?._id;
+			if (goneId === undefined) throw new Error("GONE not seeded");
+			return {
+				goneId,
+				about: await context.db.insert("activityLog", {
+					at,
+					kind: "person.transition",
+					module: "people",
+					actor: "person",
+					actorId: goneId,
+					personId: goneId,
+					details: { type: "transition", event: "promote" },
+				}),
+				madeByGone: await context.db.insert("activityLog", {
+					at,
+					kind: "person.transition",
+					module: "people",
+					actor: "person",
+					actorId: goneId,
+					personId: stayId,
+					details: { type: "transition", event: "promote" },
+				}),
+			};
+		});
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		const [about, madeBy] = await backend.run(async (context) =>
+			Promise.all([
+				context.db.get(ids.about),
+				context.db.get(ids.madeByGone),
+			])
+		);
+		expect(about).toBeNull();
+		expect(madeBy?.personId).toBe(stayId);
+		expect(madeBy?.actorId).toBeUndefined();
+		expect(madeBy?.actor).toBe("unknown");
+	});
+
+	it("erasure finds the address a field edit changed away from, and the door activity rows under it", async () => {
+		const backend = setup();
+		const { stayId } = await seedEverywhere(backend);
+		const at = Date.now();
+		const { ownEdit, legacyDoor, stayDoor } = await backend.run(
+			async (context) => {
+				const gone = await context.db
+					.query("people")
+					.withIndex("by_email", (range) =>
+						range.eq("email", GONE.email)
+					)
+					.unique();
+				const goneId = gone?._id;
+				if (goneId === undefined) throw new Error("GONE not seeded");
+				const edit = {
+					at,
+					kind: "person.field_edit" as const,
+					module: "people" as const,
+					actor: "person" as const,
+					actorId: goneId,
+					personId: goneId,
+					details: {
+						type: "fieldEdit" as const,
+						field: "email",
+						before: "activity-old@example.com",
+						after: GONE.email,
+					},
+				};
+				return {
+					ownEdit: await context.db.insert("activityLog", edit),
+					legacyDoor: await context.db.insert("activityLog", {
+						at,
+						kind: "door.unlock",
+						module: "door",
+						actor: "person",
+						email: "activity-old@example.com",
+						details: {
+							type: "door",
+							trigger: "app",
+							lockNames: ["Downstairs"],
+						},
+					}),
+					stayDoor: await context.db.insert("activityLog", {
+						at,
+						kind: "door.unlock",
+						module: "door",
+						actor: "person",
+						personId: stayId,
+						email: GONE.email,
+						details: {
+							type: "door",
+							trigger: "app",
+							lockNames: ["Downstairs"],
+						},
+					}),
+				};
+			}
+		);
+
+		const result = await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		expect(result.addresses).toContain("activity-old@example.com");
+		const [edit, door, kept] = await backend.run(async (context) =>
+			Promise.all([
+				context.db.get(ownEdit),
+				context.db.get(legacyDoor),
+				context.db.get(stayDoor),
+			])
+		);
+		expect(edit).toBeNull();
+		expect(door).toBeNull();
+		expect(kept?._id).toBe(stayDoor);
+	});
+
+	it("the abandoned purge deletes a prospect's activity rows and events with them", async () => {
+		const backend = convexTest(schema, modules);
+		const { goneId, activity } = await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "abandoned-log@example.com",
+				firstName: "Stale",
+				lastName: "Log",
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: Date.now() - 30 * DAY,
+			});
+			await context.db.insert("personEvents", {
+				personId,
+				at: Date.now(),
+				kind: "field_edit",
+				field: "firstName",
+			});
+			const rowId = await context.db.insert("activityLog", {
+				at: Date.now(),
+				kind: "application.submitted",
+				module: "people",
+				actor: "unknown",
+				personId,
+				details: { type: "none" },
+			});
+			return { goneId: personId, activity: rowId };
+		});
+
+		const { count } = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+
+		expect(count).toBe(1);
+		expect(
+			await backend.run(async (context) => [
+				await context.db.get(goneId),
+				await context.db.get(activity),
+			])
+		).toEqual([null, null]);
+	});
+
+	it("the abandoned purge keeps a prospect whose activity rows exceed one batch until they drain", async () => {
+		const backend = convexTest(schema, modules);
+		const goneId = await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "chatty-prospect@example.com",
+				firstName: "Chatty",
+				lastName: "Prospect",
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: Date.now() - 30 * DAY,
+			});
+			for (let index = 0; index < BATCH_SIZE + 1; index++) {
+				await context.db.insert("activityLog", {
+					at: Date.now(),
+					kind: "application.submitted",
+					module: "people",
+					actor: "unknown",
+					personId,
+					details: { type: "none" },
+				});
+			}
+			return personId;
+		});
+
+		const first = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+		expect(first.count).toBe(0);
+		expect(
+			await backend.run(async (context) => context.db.get(goneId))
+		).not.toBeNull();
+		expect(
+			await backend.run(async (context) =>
+				context.db
+					.query("activityLog")
+					.withIndex("by_personId_and_at", (range) =>
+						range.eq("personId", goneId)
+					)
+					.collect()
+			)
+		).toHaveLength(1);
+
+		const second = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+		expect(second.count).toBe(1);
+		expect(
+			await backend.run(async (context) => context.db.get(goneId))
+		).toBeNull();
+	});
+});
+
+describe("the abandoned purge and the rows a prospect acted on", () => {
+	it("keeps the rows the prospect made, with the actor unknown and no actor id", async () => {
+		const backend = convexTest(schema, modules);
+		const { goneId, made } = await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "acted-prospect@example.com",
+				firstName: "Acted",
+				lastName: "Prospect",
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: Date.now() - 30 * DAY,
+			});
+			const rowId = await context.db.insert("activityLog", {
+				at: Date.now(),
+				kind: "application.submitted",
+				module: "people",
+				actor: "person",
+				actorId: personId,
+				details: { type: "none" },
+			});
+			return { goneId: personId, made: rowId };
+		});
+
+		const { count } = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+
+		expect(count).toBe(1);
+		const [gone, kept] = await backend.run(async (context) => [
+			await context.db.get(goneId),
+			await context.db.get(made),
+		]);
+		expect(gone).toBeNull();
+		expect(kept).toMatchObject({ actor: "unknown" });
+		expect(kept?.actorId).toBeUndefined();
+	});
+
+	it("stops charging writes once the run's budget is spent, and leaves the prospects after it", async () => {
+		const backend = convexTest(schema, modules);
+		const prospects = await backend.run(async (context) => {
+			const ids = [];
+			for (let index = 0; index < 6; index++) {
+				const personId = await context.db.insert("people", {
+					email: `budget-${String(index)}@example.com`,
+					firstName: "Budget",
+					lastName: "Prospect",
+					tier: "prospect",
+					stage: "unverified",
+					stageSince: Date.now() - 30 * DAY,
+				});
+				for (let row = 0; row < BATCH_SIZE; row++)
+					await context.db.insert("activityLog", {
+						at: Date.now(),
+						kind: "application.submitted",
+						module: "people",
+						actor: "unknown",
+						personId,
+						details: { type: "none" },
+					});
+				ids.push(personId);
+			}
+			return ids;
+		});
+		expect(PURGE_WRITE_BUDGET / BATCH_SIZE).toBe(5);
+
+		const { count } = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+
+		expect(count).toBe(0);
+		const last = prospects.at(-1);
+		const untouched = await backend.run(async (context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_personId_and_at", (range) =>
+					range.eq("personId", last as NonNullable<typeof last>)
+				)
+				.collect()
+		);
+		expect(untouched).toHaveLength(BATCH_SIZE);
+	});
+
+	it("never starts a phase its budget cannot cover, so a run writes no more than the budget", async () => {
+		const backend = convexTest(schema, modules);
+		const prospects = await backend.run(async (context) => {
+			const ids = [];
+			for (let index = 0; index < 5; index++) {
+				const personId = await context.db.insert("people", {
+					email: `phase-budget-${String(index)}@example.com`,
+					firstName: "Phase",
+					lastName: "Budget",
+					tier: "prospect",
+					stage: "unverified",
+					stageSince: Date.now() - 30 * DAY,
+				});
+				for (let row = 0; row < 100; row++) {
+					await context.db.insert("activityLog", {
+						at: Date.now(),
+						kind: "application.submitted",
+						module: "people",
+						actor: "unknown",
+						personId,
+						details: { type: "none" },
+					});
+					await context.db.insert("personEvents", {
+						personId,
+						at: Date.now(),
+						kind: "field_edit",
+						field: "firstName",
+					});
+				}
+				ids.push(personId);
+			}
+			return ids;
+		});
+
+		const { count } = await backend.mutation(
+			internal.purge.purgeUnverified,
+			{}
+		);
+
+		// Three prospects take 201 writes each (603 of 1000). The fourth has its
+		// rows deleted, but the budget falls under a batch before its own row, so
+		// it waits for the next run, and the fifth never starts. The old check
+		// (budget above zero) let the fifth start and write past the budget.
+		expect(count).toBe(3);
+		const last = prospects.at(-1);
+		expect(
+			await backend.run((context) =>
+				context.db.get(last as NonNullable<typeof last>)
+			)
+		).not.toBeNull();
+	});
+});
+
+describe("purgeUnverified and the activity log", () => {
+	it("logs the count of prospects it purges", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.run(async (context) => {
+			const personId = await context.db.insert("people", {
+				email: "stale@example.com",
+				firstName: "Stale",
+				lastName: "Prospect",
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: Date.now(),
+			});
+			await issueToken(context, {
+				token: "stale-log",
+				purpose: "application",
+				personId,
+				ttlMs: -DAY,
+			});
+		});
+		await backend.mutation(internal.purge.purgeUnverified, {});
+		const rows = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.prospects_purged")
+				)
+				.collect()
+		);
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "system.prospects_purged",
+				actor: "system",
+				actorId: undefined,
+				personId: undefined,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "count", count: 1 },
+			},
+		]);
+		expect(rows[0]?.actor).toBe("system");
+	});
+
+	it("logs nothing when it purges no prospect", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.purge.purgeUnverified, {});
+		const rows = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.prospects_purged")
+				)
+				.collect()
+		);
+		expect(rows).toEqual([]);
+	});
+});
+
+describe("purgeEmail and the TV pairing approver", () => {
+	it("strips approvedBy from a pairing the person approved and leaves a valid pairing row", async () => {
+		const backend = setup();
+		const { goneId, stayId, pairingId, pollSecretHash } = await backend.run(
+			async (context) => {
+				const gone = await context.db.insert("people", {
+					email: GONE.email,
+					firstName: GONE.firstName,
+					lastName: GONE.lastName,
+					tier: "board",
+					stage: "active",
+					stageSince: Date.now(),
+				});
+				const stay = await context.db.insert("people", {
+					email: "stay.board@example.com",
+					firstName: "Stay",
+					lastName: "Board",
+					tier: "board",
+					stage: "active",
+					stageSince: Date.now(),
+				});
+				const pairing = await context.db.insert("tvPairings", {
+					codeHash: "code-erase",
+					pollSecretHash: "poll-erase",
+					expiresAt: Date.now() + DAY,
+					approved: true,
+					approvedBy: gone,
+				});
+				await context.db.insert("tvPairings", {
+					codeHash: "code-keep",
+					pollSecretHash: "poll-keep",
+					expiresAt: Date.now() + DAY,
+					approved: true,
+					approvedBy: stay,
+				});
+				return {
+					goneId: gone,
+					stayId: stay,
+					pairingId: pairing,
+					pollSecretHash: "poll-erase",
+				};
+			}
+		);
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		const after = await backend.run((context) => context.db.get(pairingId));
+		expect(after).not.toBeNull();
+		expect(after?.approved).toBe(true);
+		expect(Object.keys(after ?? {})).not.toContain("approvedBy");
+		const kept = await backend.run((context) =>
+			context.db
+				.query("tvPairings")
+				.withIndex("by_approvedBy", (range) =>
+					range.eq("approvedBy", stayId)
+				)
+				.collect()
+		);
+		expect(kept).toHaveLength(1);
+		expect(
+			await backend.run((context) =>
+				context.db
+					.query("tvPairings")
+					.withIndex("by_approvedBy", (range) =>
+						range.eq("approvedBy", goneId)
+					)
+					.collect()
+			)
+		).toEqual([]);
+		expect(
+			await backend.mutation(internal.tvInternal.claimPairing, {
+				pollSecretHash,
+				tokenHash: "t-erase",
+				now: Date.now(),
+			})
+		).toBe("claimed");
 	});
 });

@@ -38,7 +38,7 @@ import styles from "./UnlockCard.module.scss";
  *
  * Each tap fetches a fresh presence token (proof this device is on the J floor
  * network) and hands it to the unlock or lock action. Once the server accepts
- * the action, the card follows its attempt (`doorLog.attempt`) and says the
+ * the action, the card follows its attempt (`log.attempt`) and says the
  * door is open only after the door has actually reacted. The countdown then
  * runs for `durationMs` on the phone's own clock, from the moment the
  * reaction arrives: the attempt's `actuatedAt` is the server's clock, and a

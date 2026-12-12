@@ -42,13 +42,13 @@ const {
 	const doorContacts: { value: string | null | undefined } = {
 		value: null,
 	};
-	/** What `doorLog.attempt` returns per attempt id; a missing id is still
+	/** What `log.attempt` returns per attempt id; a missing id is still
 	 *  loading. `read` is pointed at a signal below, so the card re-renders
 	 *  when a test changes a row. */
 	const attemptRows: { read: (id: string) => unknown } = {
 		read: () => {},
 	};
-	/** How many `doorLog.attempt` subscriptions are open: each `useQuery`
+	/** How many `log.attempt` subscriptions are open: each `useQuery`
 	 *  opens one, its owner's cleanup closes it. */
 	const liveAttemptQueries = { count: 0 };
 	return {
@@ -89,14 +89,14 @@ vi.mock("convex-solidjs", async () => {
 			args: unknown
 		) => {
 			const name = getFunctionName(reference);
-			if (name === "doorLog:attempt") openAttemptQuery();
+			if (name === "log:attempt") openAttemptQuery();
 			if (name === "door:doorContacts")
 				return {
 					data: () => doorContacts.value,
 					isLoading: () => false,
 					error: () => {},
 				};
-			return name === "doorLog:attempt"
+			return name === "log:attempt"
 				? {
 						data: () =>
 							attemptRows.read((args as { id: string }).id),

@@ -217,10 +217,11 @@ afterEach(() => {
 	head.error = undefined;
 });
 
-test("groups rows under Today and Yesterday, newest first", () => {
+test("groups rows under Today and Yesterday, newest first", async () => {
 	head.data = [TASK, EVENT, GUEST];
 	serve({ since: null });
 	renderList();
+	await screen.findByRole("heading", { name: "Today" });
 	expect(
 		screen
 			.getAllByRole("heading", { level: 3 })
@@ -235,18 +236,20 @@ test("groups rows under Today and Yesterday, newest first", () => {
 	]);
 });
 
-test("unread rows carry the unread class, read rows do not", () => {
+test("unread rows carry the unread class, read rows do not", async () => {
 	head.data = [TASK, EVENT];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("New task assigned");
 	expect(rowOf("New task assigned")).toHaveClass(styles.unread);
 	expect(rowOf("Demo Night starts soon")).not.toHaveClass(styles.unread);
 });
 
-test("an unread row announces it is unread, a read row does not", () => {
+test("an unread row announces it is unread, a read row does not", async () => {
 	head.data = [TASK, EVENT];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("New task assigned");
 	expect(
 		screen.getByRole("button", { name: /New task assigned.*Unread/ })
 	).toBeInTheDocument();
@@ -255,11 +258,12 @@ test("an unread row announces it is unread, a read row does not", () => {
 	).toBeNull();
 });
 
-test("clicking a row that leads to another page closes the sheet, opens its page and marks it read", () => {
+test("clicking a row that leads to another page closes the sheet, opens its page and marks it read", async () => {
 	head.data = [TASK];
 	serve({ since: null });
 	const onClose = vi.fn();
 	renderList({ onClose });
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(onClose).toHaveBeenCalledOnce();
 	expect(navigate).toHaveBeenCalledWith("/tasks?task=n1");
@@ -272,6 +276,7 @@ test("a failed markRead still navigates, toasts, and leaves the row unread", asy
 	head.data = [TASK];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(navigate).toHaveBeenCalledWith("/tasks?task=n1");
 	await waitFor(() => {
@@ -392,10 +397,11 @@ test("a failed page says so and Try again fetches it", async () => {
 	expect(screen.queryByText("Couldn't load more.")).toBeNull();
 });
 
-test("an empty history shows the empty state", () => {
+test("an empty history shows the empty state", async () => {
 	head.data = [];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("No notifications yet");
 	expect(screen.getByText("No notifications yet")).toBeInTheDocument();
 	expect(
 		screen.getByText("Notifications sent to you show up here for 90 days.")
@@ -448,11 +454,12 @@ test("the floor is read on the first open only, not at mount", async () => {
 	).toHaveLength(1);
 });
 
-test("markAllRead marks every loaded row read at once and calls the mutation", () => {
+test("markAllRead marks every loaded row read at once and calls the mutation", async () => {
 	head.data = [TASK, EVENT, GUEST];
 	serve({ since: null });
 	const exposed: { inbox?: Inbox } = {};
 	renderList({ exposed });
+	await screen.findByText("New task assigned");
 	exposed.inbox?.markAllRead();
 	expect(markAllRead).toHaveBeenCalledWith({});
 	expect(rowOf("New task assigned")).not.toHaveClass(styles.unread);
@@ -493,6 +500,7 @@ test("a failed markAllRead puts the loaded rows back to unread", async () => {
 	serve({ since: null });
 	const exposed: { inbox?: Inbox } = {};
 	renderList({ exposed });
+	await screen.findByText("New task assigned");
 	exposed.inbox?.markAllRead();
 	expect(rowOf("New task assigned")).not.toHaveClass(styles.unread);
 	await waitFor(() => {
@@ -513,6 +521,7 @@ test("a failed markRead does not un-read a row a successful markAllRead covered"
 	serve({ since: null });
 	const exposed: { inbox?: Inbox } = {};
 	renderList({ exposed });
+	await screen.findByText("New task assigned");
 	exposed.inbox?.markRead("n1" as never);
 	exposed.inbox?.markAllRead();
 	await Promise.resolve();
@@ -555,11 +564,12 @@ test("a refetch with a new row on top keeps the existing rows' DOM", () => {
 	expect(screen.getByRole("heading", { name: "Today" })).toBe(heading);
 });
 
-test("a row naming an entity opens it as a peek over the sheet, which stays open", () => {
+test("a row naming an entity opens it as a peek over the sheet, which stays open", async () => {
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
 	const onClose = vi.fn();
 	renderList({ onClose });
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(setParams).toHaveBeenCalledWith(
 		{ open: "person:p1" },
@@ -570,12 +580,13 @@ test("a row naming an entity opens it as a peek over the sheet, which stays open
 	expect(markRead).toHaveBeenCalledWith({ id: "n1" });
 });
 
-test("a row naming an entity on the page on screen opens its sheet over the sheet, which stays open", () => {
+test("a row naming an entity on the page on screen opens its sheet over the sheet, which stays open", async () => {
 	location.pathname = "/community";
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
 	const onClose = vi.fn();
 	renderList({ onClose });
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(navigate).toHaveBeenCalledWith("/community?person=p1", {
 		replace: false,
@@ -722,34 +733,37 @@ test("closing the page's own sheet opened from the drawer leaves focus off the p
 	expect(dialogNamed("Notifications")).toHaveAttribute("data-state", "open");
 });
 
-test("a row naming an entity the viewer may not see navigates to its page instead", () => {
+test("a row naming an entity the viewer may not see navigates to its page instead", async () => {
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
 	renderList({ role: "member" });
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(navigate).toHaveBeenCalledWith("/community?person=p1");
 	expect(setParams).not.toHaveBeenCalled();
 });
 
-test("a row naming a page without a single entity navigates there", () => {
+test("a row naming a page without a single entity navigates there", async () => {
 	head.data = [{ ...TASK, url: "/space?tab=diagnostics" }];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
 	expect(navigate).toHaveBeenCalledWith("/space?tab=diagnostics");
 	expect(setParams).not.toHaveBeenCalled();
 });
 
-test("hovering a row preloads its entity's peek", () => {
+test("hovering a row preloads its entity's peek", async () => {
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("New task assigned");
 	preloadPeek.mockClear();
 	fireEvent.pointerEnter(rowOf("New task assigned"));
 	expect(preloadPeek).toHaveBeenCalledTimes(1);
 });
 
-test("rendering the list warms the peek of each kind its rows link to, once", () => {
+test("rendering the list warms the peek of each kind its rows link to, once", async () => {
 	head.data = [
 		{ ...TASK, url: "/community?person=p1" },
 		{ ...EVENT, url: "/community?person=p2" },
@@ -757,6 +771,7 @@ test("rendering the list warms the peek of each kind its rows link to, once", ()
 	];
 	serve({ since: null });
 	renderList();
+	await screen.findByText("Demo Night starts soon");
 	expect(preloadPeek).toHaveBeenCalledTimes(1);
 	expect(preloadEventPeek).toHaveBeenCalledTimes(1);
 	expect(preloadItemPeek).not.toHaveBeenCalled();

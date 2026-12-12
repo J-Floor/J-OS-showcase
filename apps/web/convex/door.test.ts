@@ -44,7 +44,7 @@ async function setup() {
  * `_scheduled_functions` system table — see `convex/lifecycle.test.ts`'s
  * `scheduledJobs` for why this is the only reliable way to prove the RIGHT
  * function was scheduled with the RIGHT args, as opposed to merely proving a
- * `personEvents` row exists. `convex-test` records a row here at
+ * `activityLog` row exists. `convex-test` records a row here at
  * `runAfter`/`runAt` time and only executes it if the test calls
  * `finishAllScheduledFunctions`, which this file deliberately never does.
  */
@@ -76,23 +76,26 @@ describe("door.setOverride", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", memberId)
 				)
 				.collect()
 		);
 		expect(events.at(-1)).toMatchObject({
-			kind: "door",
-			before: "none",
-			after: "force_off",
-			meta: "no night access until we talk",
+			kind: "door.override",
+			personId: memberId,
 			actorId: boardId,
+			details: { type: "doorOverride", state: "force_off" },
 		});
 		expect(events.at(-1)?.at).toBeTypeOf("number");
+		// The reason is free text: it stays on the person row and never reaches the log.
+		expect(JSON.stringify(events.at(-1))).not.toContain(
+			"no night access until we talk"
+		);
 
 		// The override is only real if the reconciler was actually asked to make
-		// the lock agree — a test that stops at `personEvents`/`door` would still
+		// the lock agree — a test that stops at `activityLog`/`door` would still
 		// pass if `setOverride` never scheduled anything, e.g. if it were
 		// swapped for some other scheduled job entirely.
 		const jobs = await scheduledJobs(backend);
@@ -100,13 +103,7 @@ describe("door.setOverride", () => {
 			expect.arrayContaining([
 				expect.objectContaining({
 					name: "doorRevoke:revokeUnlessBreakGlass",
-					args: [
-						{
-							personId: memberId,
-							trigger: "override",
-							detail: "no night access until we talk",
-						},
-					],
+					args: [{ personId: memberId, trigger: "override" }],
 				}),
 			])
 		);
@@ -172,13 +169,7 @@ describe("door.setOverride", () => {
 			expect.arrayContaining([
 				expect.objectContaining({
 					name: "doorRevoke:revokeUnlessBreakGlass",
-					args: [
-						{
-							personId: prospectId,
-							trigger: "override",
-							detail: "let them in for the demo night",
-						},
-					],
+					args: [{ personId: prospectId, trigger: "override" }],
 				}),
 			])
 		);
@@ -212,17 +203,17 @@ describe("door.setOverride", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", memberId)
 				)
 				.collect()
 		);
 		expect(events.at(-1)).toMatchObject({
-			kind: "door",
-			before: "force_off",
-			after: "none",
+			kind: "door.override",
+			personId: memberId,
 			actorId: boardId,
+			details: { type: "doorOverride", state: "none" },
 		});
 	});
 

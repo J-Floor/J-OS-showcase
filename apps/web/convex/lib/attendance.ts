@@ -36,6 +36,8 @@ export async function hasAttendance(
  * - Dedup: a person may confirm the same event twice (re-register →
  *   confirm), so an existing (person, event) row is left alone.
  *
+ * Resolves true when it inserted a row, false when it left the table alone.
+ *
  * Shared by every confirm flow (`settlePendingEvent` below, `visitors.ts`,
  * `eventCheckIn.ts`, `applications.ts`) so none of those modules has to import
  * another for it.
@@ -44,15 +46,16 @@ export async function insertAttendanceOnce(
 	context: MutationCtx,
 	personId: Id<"people">,
 	eventId: Id<"events">
-): Promise<void> {
+): Promise<boolean> {
 	const event = await context.db.get(eventId);
 	if (event === null || (await hasAttendance(context.db, personId, eventId)))
-		return;
+		return false;
 	await context.db.insert("eventAttendance", {
 		personId,
 		eventId,
 		confirmedAt: Date.now(),
 	});
+	return true;
 }
 
 /**

@@ -2,6 +2,8 @@ import { v } from "convex/values";
 
 import type { DatabaseReader } from "./_generated/server";
 import { internalQuery } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { TV_LIMITS, TV_PATHS } from "./lib/tv/constants.ts";
 import {
@@ -83,6 +85,19 @@ export const claimPairing = internalMutation({
 			createdAt: args.now,
 		});
 		await context.db.patch(row._id, { deviceId });
+		// The TV polls anonymously, so a pairing with no approver logs as a system job.
+		const actor =
+			row.approvedBy === undefined
+				? { system: true as const }
+				: { actorId: row.approvedBy };
+		await logActivity(context, {
+			kind: "tv.device_paired",
+			...actor,
+			entity: entityKey("tvDevices", deviceId),
+			related: entityKey("tvPairings", row._id),
+			label: row.label ?? "TV",
+			details: { type: "none" },
+		});
 		return "claimed";
 	},
 });

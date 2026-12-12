@@ -1,5 +1,7 @@
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
+
+import { activityRows } from "../test-stubs/activityRows.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -436,5 +438,186 @@ describe("items", () => {
 				assetTag: "nope",
 			})
 		).rejects.toThrow(/InvalidAssetTag/);
+	});
+});
+
+async function boardPersonId(backend: TestConvex<typeof schema>) {
+	return backend.run(async (context) => {
+		const person = await context.db
+			.query("people")
+			.withIndex("by_email", (range) => range.eq("email", BOARD_EMAIL))
+			.unique();
+		return person?._id;
+	});
+}
+
+describe("activity log", () => {
+	it("logs a category create, update and remove, one row each", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const actorId = await boardPersonId(backend);
+		const id = await asBoard.mutation(api.inventory.createCategory, {
+			name: "Kitchen",
+			description: "Shared appliances",
+		});
+		const createdRows = await activityRows(backend);
+		expect(createdRows).toHaveLength(1);
+		expect(createdRows[0]).not.toHaveProperty("personId");
+		expect(createdRows[0]).not.toHaveProperty("related");
+		expect(createdRows).toEqual([
+			expect.objectContaining({
+				kind: "inventory.category_created",
+				actor: "person",
+				actorId,
+				entity: `itemCategories:${id}`,
+				label: "Kitchen",
+				details: { type: "none" },
+			}),
+		]);
+
+		await asBoard.mutation(api.inventory.updateCategory, {
+			id,
+			name: "Pantry",
+			description: "",
+		});
+		const updated = await activityRows(backend);
+		expect(updated).toHaveLength(2);
+		expect(updated[1]).toMatchObject({
+			kind: "inventory.category_updated",
+			actorId,
+			entity: `itemCategories:${id}`,
+			label: "Pantry",
+			details: { type: "fields", fields: ["name", "description"] },
+		});
+
+		await asBoard.mutation(api.inventory.removeCategory, { id });
+		const removed = await activityRows(backend);
+		expect(removed).toHaveLength(3);
+		expect(removed[2]).toMatchObject({
+			kind: "inventory.category_removed",
+			actorId,
+			entity: `itemCategories:${id}`,
+			label: "Pantry",
+			details: { type: "none" },
+		});
+	});
+
+	it("logs the name values of a type rename and nothing for a no-op update", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const categoryId = await seedCategory(asBoard);
+		const typeId = await seedType(asBoard, categoryId, "Chair");
+		const seeded = await activityRows(backend);
+		expect(seeded).toHaveLength(2);
+		expect(seeded[1]).not.toHaveProperty("personId");
+		expect(seeded[1]).not.toHaveProperty("related");
+
+		await asBoard.mutation(api.inventory.updateItemType, {
+			id: typeId,
+			name: "Stool",
+		});
+		const renamed = await activityRows(backend);
+		expect(renamed).toHaveLength(3);
+		expect(renamed[2]).not.toHaveProperty("personId");
+		expect(renamed[2]).not.toHaveProperty("related");
+		expect(renamed[2]).toMatchObject({
+			kind: "inventory.item_type_updated",
+			entity: `itemTypes:${typeId}`,
+			label: "Stool",
+			details: {
+				type: "fieldEdit",
+				field: "name",
+				before: "Chair",
+				after: "Stool",
+			},
+		});
+
+		await asBoard.mutation(api.inventory.updateItemType, {
+			id: typeId,
+			name: "Stool",
+		});
+		expect(await activityRows(backend)).toHaveLength(3);
+	});
+
+	it("labels an item with its type name and printed asset tag, never its description", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const categoryId = await seedCategory(asBoard);
+		const chairId = await seedType(asBoard, categoryId, "Chair");
+		const tableId = await seedType(asBoard, categoryId, "Table");
+		const id = await asBoard.mutation(api.inventory.createItem, {
+			typeId: chairId,
+			assetTag: "a00001",
+			description: "Red, cracked leg",
+		});
+		const createdRows = await activityRows(backend);
+		expect(createdRows).toHaveLength(4);
+		const created = createdRows[3];
+		expect(created).not.toHaveProperty("personId");
+		expect(created).not.toHaveProperty("related");
+		expect(created).toMatchObject({
+			kind: "inventory.item_created",
+			entity: `items:${id}`,
+			label: "Chair A00001",
+			details: { type: "none" },
+		});
+		expect(created.label).not.toContain("cracked");
+
+		await asBoard.mutation(api.inventory.updateItem, {
+			id,
+			typeId: tableId,
+		});
+		const movedRows = await activityRows(backend);
+		expect(movedRows).toHaveLength(5);
+		const moved = movedRows[4];
+		expect(moved).toMatchObject({
+			kind: "inventory.item_updated",
+			entity: `items:${id}`,
+			label: "Table A00001",
+			details: { type: "fieldEdit", field: "typeId" },
+		});
+		expect(moved.details).not.toHaveProperty("before");
+
+		await asBoard.mutation(api.inventory.removeItem, { id });
+		const removedRows = await activityRows(backend);
+		expect(removedRows).toHaveLength(6);
+		expect(removedRows[5]).not.toHaveProperty("personId");
+		expect(removedRows[5]).not.toHaveProperty("related");
+		expect(removedRows[5]).toMatchObject({
+			kind: "inventory.item_removed",
+			entity: `items:${id}`,
+			label: "Table A00001",
+			details: { type: "none" },
+		});
+	});
+
+	it("logs no row when an item update changes nothing", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const categoryId = await seedCategory(asBoard);
+		const typeId = await seedType(asBoard, categoryId, "Chair");
+		const id = await asBoard.mutation(api.inventory.createItem, {
+			typeId,
+			assetTag: "A00001",
+		});
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.inventory.updateItem, {
+			id,
+			assetTag: "A00001",
+			typeId,
+		});
+		expect(await activityRows(backend)).toHaveLength(before.length);
+	});
+
+	it("writes no activity row when a delete is refused", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const categoryId = await seedCategory(asBoard);
+		await seedType(asBoard, categoryId, "Chair");
+		const before = await activityRows(backend);
+		await expect(
+			asBoard.mutation(api.inventory.removeCategory, { id: categoryId })
+		).rejects.toThrow(/CategoryNotEmpty/);
+		expect(await activityRows(backend)).toHaveLength(before.length);
 	});
 });

@@ -1,14 +1,18 @@
 import { EmptyState, FloatingToolbar, Table } from "@j-os/design-system";
+import { useNavigate } from "@solidjs/router";
+import type { JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
-import { Can } from "../../lib/ability.tsx";
+import { Can, useAbility } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { useRowPrefetch } from "../../shared/entity/useRowPrefetch.ts";
 import { ICONS } from "../../shared/icons.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 
 import { eventsEntity } from "./entity.ts";
 import { createEventsPageActions } from "./eventActions.ts";
@@ -24,6 +28,24 @@ import { SuggestedEvents } from "./SuggestedEvents.tsx";
  * labels it); the top bar holds the primary action on the right, floating
  * over the page on a phone.
  */
+/** The board's "View log": the events log, also on `L`. */
+function EventsViewLog(): JSX.Element {
+	const viewLog = viewLogAction("events", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("events-view-log", [viewLog], () => true);
+	return (
+		<Can I="view" the="Log">
+			<ActionButton
+				action={viewLog}
+				target={PAGE_TARGET}
+				variant="tertiary"
+			/>
+		</Can>
+	);
+}
+
 export function EventsPage() {
 	const events = useQuery(api.events.listEvents, {});
 	const prefetchRow = useRowPrefetch(eventsEntity);
@@ -46,7 +68,6 @@ export function EventsPage() {
 		openCreate,
 		isSheetOpen: open,
 	});
-
 	return (
 		<div class={styles.console}>
 			<div class={styles.bar}>
@@ -55,6 +76,7 @@ export function EventsPage() {
 						<ActionButton action={newEvent} target={PAGE_TARGET} />
 					</FloatingToolbar>
 				</Can>
+				<EventsViewLog />
 			</div>
 			<Can I="manage" the="Events">
 				<SuggestedEvents />

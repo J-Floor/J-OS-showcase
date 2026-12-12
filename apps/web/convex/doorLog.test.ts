@@ -3,195 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { DOOR_LOG_PAGE_SIZE } from "./lib/constants.ts";
 import { CONFIRM_POLL_MS, CONFIRM_WINDOW_MS } from "./lib/doorActuation.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
-
-async function insertBoard() {
-	const backend = convexTest(schema, modules);
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend;
-}
-
-function logRow(at: number) {
-	return {
-		at,
-		operation: "grant" as const,
-		trigger: "cron" as const,
-		email: "ada@example.com",
-		name: "Ada",
-		lockNames: [],
-		outcome: "ok" as const,
-	};
-}
-
-describe("doorLog chunked queries", () => {
-	const firstPage = { numItems: DOOR_LOG_PAGE_SIZE, cursor: null };
-
-	it("refuses non-board callers on all three", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) =>
-			context.db.insert("people", {
-				email: "ada@example.com",
-				firstName: "Ada",
-				lastName: "Lovelace",
-				tier: "member",
-				stage: "active",
-				stageSince: Date.now(),
-			})
-		);
-		const ada = backend.withIdentity({ email: "ada@example.com" });
-		await expect(ada.query(api.doorLog.firstPageFloor, {})).rejects.toThrow(
-			/Forbidden/
-		);
-		await expect(
-			ada.query(api.doorLog.listSince, { since: null })
-		).rejects.toThrow(/Forbidden/);
-		await expect(
-			ada.query(api.doorLog.listBefore, {
-				before: 1,
-				paginationOpts: firstPage,
-			})
-		).rejects.toThrow(/Forbidden/);
-	});
-
-	it("splits the log at the floor with no gap or overlap", async () => {
-		const backend = await insertBoard();
-		const total = DOOR_LOG_PAGE_SIZE + 25;
-		await backend.run(async (context) => {
-			for (let index = 1; index <= total; index++)
-				await context.db.insert("doorLog", logRow(index));
-		});
-		const board = backend.withIdentity({ email: "board@example.com" });
-
-		const { since } = await board.query(api.doorLog.firstPageFloor, {});
-		expect(since).toBe(total - DOOR_LOG_PAGE_SIZE + 1);
-
-		const head = await board.query(api.doorLog.listSince, { since });
-		expect(head).toHaveLength(DOOR_LOG_PAGE_SIZE);
-		expect(head.map((row) => row.at)).toEqual(
-			Array.from(
-				{ length: DOOR_LOG_PAGE_SIZE },
-				(_, index) => total - index
-			)
-		);
-
-		const older = await board.query(api.doorLog.listBefore, {
-			before: since!,
-			paginationOpts: firstPage,
-		});
-		expect(older.page).toHaveLength(25);
-		expect(older.isDone).toBe(true);
-
-		const ids = [...head, ...older.page].map((row) => row._id);
-		expect(new Set(ids).size).toBe(total);
-	});
-
-	it("keeps rows tied with the floor in the head only", async () => {
-		const backend = await insertBoard();
-		await backend.run(async (context) => {
-			for (let index = 1; index <= 10; index++)
-				await context.db.insert("doorLog", logRow(index));
-			for (let index = 0; index < 3; index++)
-				await context.db.insert("doorLog", logRow(500));
-			for (let index = 0; index < DOOR_LOG_PAGE_SIZE - 2; index++)
-				await context.db.insert("doorLog", logRow(1000 + index));
-		});
-		const board = backend.withIdentity({ email: "board@example.com" });
-
-		const { since } = await board.query(api.doorLog.firstPageFloor, {});
-		expect(since).toBe(500);
-		const head = await board.query(api.doorLog.listSince, { since });
-		expect(head.filter((row) => row.at === 500)).toHaveLength(3);
-		const older = await board.query(api.doorLog.listBefore, {
-			before: since!,
-			paginationOpts: firstPage,
-		});
-		expect(older.page.some((row) => row.at === 500)).toBe(false);
-		expect(older.page).toHaveLength(10);
-	});
-
-	it("returns a null floor and the whole log when it fits one page", async () => {
-		const backend = await insertBoard();
-		await backend.run(async (context) => {
-			for (let index = 1; index <= DOOR_LOG_PAGE_SIZE; index++)
-				await context.db.insert("doorLog", logRow(index));
-		});
-		const board = backend.withIdentity({ email: "board@example.com" });
-
-		const { since } = await board.query(api.doorLog.firstPageFloor, {});
-		expect(since).toBeNull();
-		const rows = await board.query(api.doorLog.listSince, { since });
-		expect(rows).toHaveLength(DOOR_LOG_PAGE_SIZE);
-	});
-
-	it("shows a row inserted after the floor in the head", async () => {
-		const backend = await insertBoard();
-		await backend.run(async (context) => {
-			for (let index = 1; index <= DOOR_LOG_PAGE_SIZE + 5; index++)
-				await context.db.insert("doorLog", logRow(index));
-		});
-		const board = backend.withIdentity({ email: "board@example.com" });
-		const { since } = await board.query(api.doorLog.firstPageFloor, {});
-
-		await backend.run(async (context) =>
-			context.db.insert("doorLog", logRow(9999))
-		);
-
-		const head = await board.query(api.doorLog.listSince, { since });
-		expect(head).toHaveLength(DOOR_LOG_PAGE_SIZE + 1);
-		expect(head[0]?.at).toBe(9999);
-	});
-
-	it("resolves actorName in the head and in older chunks", async () => {
-		const backend = await insertBoard();
-		await backend.run(async (context) => {
-			const board = await context.db
-				.query("people")
-				.withIndex("by_email", (range) =>
-					range.eq("email", "board@example.com")
-				)
-				.unique();
-			await context.db.insert("doorLog", {
-				...logRow(1),
-				actorId: board!._id,
-			});
-			await context.db.insert("doorLog", logRow(2));
-		});
-		const board = backend.withIdentity({ email: "board@example.com" });
-
-		const head = await board.query(api.doorLog.listSince, {
-			since: null,
-		});
-		expect(head.map((row) => row.actorName)).toEqual([undefined, "Bo Ard"]);
-		const older = await board.query(api.doorLog.listBefore, {
-			before: 3,
-			paginationOpts: firstPage,
-		});
-		expect(older.page.map((row) => row.actorName)).toEqual([
-			undefined,
-			"Bo Ard",
-		]);
-	});
-});
 
 describe("doorLog.record", () => {
 	it("inserts nothing for an empty batch", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.mutation(internal.doorLog.record, { rows: [] });
 		const rows = await backend.run(async (context) =>
-			context.db.query("doorLog").collect()
+			context.db.query("activityLog").collect()
 		);
 		expect(rows).toHaveLength(0);
 	});
@@ -220,8 +42,6 @@ describe("doorLog.record", () => {
 					operation: "unlock",
 					trigger: "app",
 					personId,
-					email: "ada@example.com",
-					name: "Ada Lovelace",
 					lockNames: ["Downstairs"],
 					outcome: "ok",
 					slot: "downstairs",
@@ -230,10 +50,70 @@ describe("doorLog.record", () => {
 		});
 
 		const rows = await backend.run(async (context) =>
-			context.db.query("doorLog").collect()
+			context.db.query("activityLog").collect()
 		);
 		expect(rows).toHaveLength(1);
-		expect(rows[0]?.slot).toBe("downstairs");
+		expect(rows[0]).toMatchObject({
+			kind: "door.unlock",
+			slot: "downstairs",
+			outcome: "ok",
+			personId,
+			label: "Downstairs",
+		});
+		expect(rows[0]?.email).toBeUndefined();
+	});
+
+	it("keeps a door row's detail only when it is system text", async () => {
+		const backend = convexTest(schema, modules);
+		const personId = await backend.run(async (context) =>
+			context.db.insert("people", {
+				email: "ada@example.com",
+				firstName: "Ada",
+				lastName: "Lovelace",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		function row(
+			trigger: "app" | "override",
+			outcome: "failed" | "ok",
+			detail: string
+		) {
+			return {
+				operation: "unlock" as const,
+				trigger,
+				personId,
+				lockNames: ["Downstairs"],
+				outcome,
+				detail,
+			};
+		}
+		await backend.mutation(internal.doorLog.record, {
+			rows: [
+				// Raw provider text: never written.
+				row("app", "failed", "the provider said 503"),
+				// A board member's reason on an override row: never written.
+				row("override", "ok", "let them in for the demo night"),
+				// A constant the server wrote: kept.
+				row("app", "failed", "offline"),
+			],
+		});
+		const rows = await backend.run(async (context) =>
+			context.db.query("activityLog").order("asc").collect()
+		);
+		expect(rows.map((written) => written.details)).toEqual([
+			{ type: "door", trigger: "app", lockNames: ["Downstairs"] },
+			{ type: "door", trigger: "override", lockNames: ["Downstairs"] },
+			{
+				type: "door",
+				trigger: "app",
+				lockNames: ["Downstairs"],
+				detail: "offline",
+			},
+		]);
+		expect(JSON.stringify(rows)).not.toContain("503");
+		expect(JSON.stringify(rows)).not.toContain("demo night");
 	});
 });
 
@@ -248,8 +128,19 @@ async function jobs(backend: TestConvex<typeof schema>) {
 	}));
 }
 
-async function rowOf(backend: TestConvex<typeof schema>, id: Id<"doorLog">) {
+async function rowOf(
+	backend: TestConvex<typeof schema>,
+	id: Id<"activityLog">
+) {
 	return backend.run(async (context) => context.db.get(id));
+}
+
+async function detailsOf(
+	backend: TestConvex<typeof schema>,
+	id: Id<"activityLog">
+) {
+	const row = await rowOf(backend, id);
+	return row?.details;
 }
 
 async function polls(backend: TestConvex<typeof schema>) {
@@ -296,8 +187,6 @@ describe("door attempts", () => {
 			action: "unlock" as const,
 			slot: "downstairs" as const,
 			personId,
-			email: ADA,
-			name: "Ada Lovelace",
 			lockName: "Downstairs",
 			durationMs: 3000,
 			positionBefore: "locked" as const,
@@ -322,19 +211,23 @@ describe("door attempts", () => {
 		const row = await rowOf(backend, id);
 		expect(row).toMatchObject({
 			at: T0,
-			operation: "unlock",
-			trigger: "app",
+			kind: "door.unlock",
 			outcome: "ok",
 			personId,
 			actorId: personId,
-			email: ADA,
 			slot: "downstairs",
-			lockNames: ["Downstairs"],
-			durationMs: 3000,
-			actuation: "accepted",
-			requestedAt: T0 - PROVIDER_LAG_MS,
+			label: "Downstairs",
+			details: {
+				type: "door",
+				trigger: "app",
+				lockNames: ["Downstairs"],
+				durationMs: 3000,
+				actuation: "accepted",
+				requestedAt: T0 - PROVIDER_LAG_MS,
+			},
 		});
-		expect(row).not.toHaveProperty("actuatedAt");
+		expect(row?.email).toBeUndefined();
+		expect(row?.details).not.toHaveProperty("actuatedAt");
 		expect(await jobs(backend)).toEqual([
 			{
 				name: "doorActions:pollActuation",
@@ -355,7 +248,7 @@ describe("door attempts", () => {
 			internal.doorLog.recordAttempt,
 			attemptArgs(personId, "actuated")
 		);
-		expect(await rowOf(backend, id)).toMatchObject({
+		expect(await detailsOf(backend, id)).toMatchObject({
 			actuation: "actuated",
 			requestedAt: T0,
 			actuatedAt: T0,
@@ -375,7 +268,7 @@ describe("door attempts", () => {
 			position: "unlocking",
 			at: T0 + CONFIRM_POLL_MS,
 		});
-		expect(await rowOf(backend, id)).toMatchObject({
+		expect(await detailsOf(backend, id)).toMatchObject({
 			actuation: "actuated",
 			actuatedAt: T0 + CONFIRM_POLL_MS,
 		});
@@ -398,7 +291,7 @@ describe("door attempts", () => {
 			position: "locked",
 			at: T0,
 		});
-		expect(await rowOf(backend, id)).toMatchObject({
+		expect(await detailsOf(backend, id)).toMatchObject({
 			actuation: "accepted",
 		});
 		const scheduled = await polls(backend);
@@ -435,7 +328,7 @@ describe("door attempts", () => {
 			id,
 			...CHAIN,
 		});
-		expect(await rowOf(backend, id)).toMatchObject({
+		expect(await detailsOf(backend, id)).toMatchObject({
 			actuation: "unconfirmed",
 		});
 	});
@@ -457,8 +350,8 @@ describe("door attempts", () => {
 			at: T0 + CONFIRM_WINDOW_MS + CONFIRM_POLL_MS,
 		});
 		const row = await rowOf(backend, id);
-		expect(row).toMatchObject({ actuation: "unconfirmed" });
-		expect(row?.actuatedAt).toBeUndefined();
+		expect(row?.details).toMatchObject({ actuation: "unconfirmed" });
+		expect(row?.details).not.toHaveProperty("actuatedAt");
 		expect(await polls(backend)).toHaveLength(1);
 	});
 
@@ -478,7 +371,7 @@ describe("door attempts", () => {
 			id,
 			...CHAIN,
 		});
-		expect(await rowOf(backend, id)).toMatchObject({
+		expect(await detailsOf(backend, id)).toMatchObject({
 			actuation: "actuated",
 			actuatedAt: T0 + CONFIRM_POLL_MS,
 		});
@@ -487,6 +380,36 @@ describe("door attempts", () => {
 	it("a reading for a row with no attempt changes nothing", async () => {
 		const { backend, personId } = await withAda();
 		const id = await backend.run(async (context) =>
+			context.db.insert("activityLog", {
+				at: T0,
+				kind: "door.unlock",
+				module: "door",
+				actor: "person",
+				actorId: personId,
+				personId,
+				label: "Downstairs",
+				slot: "downstairs",
+				outcome: "ok",
+				details: {
+					type: "door",
+					trigger: "app",
+					lockNames: ["Downstairs"],
+				},
+			})
+		);
+		await backend.mutation(internal.doorLog.applyActuationReading, {
+			id,
+			...CHAIN,
+			position: "unlocking",
+			at: T0,
+		});
+		expect(await detailsOf(backend, id)).not.toHaveProperty("actuation");
+		expect(await jobs(backend)).toEqual([]);
+	});
+
+	it("a poll or timeout carrying a doorLog id whose row still exists does nothing and does not throw", async () => {
+		const { backend, personId } = await withAda();
+		const old = await backend.run(async (context) =>
 			context.db.insert("doorLog", {
 				at: T0,
 				operation: "unlock",
@@ -496,16 +419,29 @@ describe("door attempts", () => {
 				name: "Ada Lovelace",
 				lockNames: ["Downstairs"],
 				outcome: "ok",
-				slot: "downstairs",
+				actuation: "accepted",
+				requestedAt: T0,
 			})
 		);
-		await backend.mutation(internal.doorLog.applyActuationReading, {
-			id,
-			...CHAIN,
-			position: "unlocking",
-			at: T0,
+		await expect(
+			backend.mutation(internal.doorLog.applyActuationReading, {
+				id: old,
+				...CHAIN,
+				position: "unlocking",
+				at: T0,
+			})
+		).resolves.toBeNull();
+		await expect(
+			backend.mutation(internal.doorLog.actuationTimeout, {
+				id: old,
+				...CHAIN,
+			})
+		).resolves.toBeNull();
+		expect(
+			await backend.run(async (context) => context.db.get(old))
+		).toMatchObject({
+			actuation: "accepted",
 		});
-		expect(await rowOf(backend, id)).not.toHaveProperty("actuation");
 		expect(await jobs(backend)).toEqual([]);
 	});
 
@@ -518,7 +454,7 @@ describe("door attempts", () => {
 		expect(
 			await backend
 				.withIdentity({ email: ADA })
-				.query(api.doorLog.attempt, { id })
+				.query(api.log.attempt, { id })
 		).toEqual({ actuation: "accepted", durationMs: 3000, requestedAt: T0 });
 	});
 
@@ -541,7 +477,7 @@ describe("door attempts", () => {
 		expect(
 			await backend
 				.withIdentity({ email: BEA })
-				.query(api.doorLog.attempt, { id })
+				.query(api.log.attempt, { id })
 		).toBeNull();
 	});
 
@@ -568,12 +504,25 @@ describe("door attempts", () => {
 		).toBeNull();
 	});
 
+	it("attempt is null for a signed-in caller who has no person row", async () => {
+		const { backend, personId } = await withAda();
+		const id = await backend.mutation(
+			internal.doorLog.recordAttempt,
+			attemptArgs(personId)
+		);
+		expect(
+			await backend
+				.withIdentity({ email: "stranger@example.com" })
+				.query(api.log.attempt, { id })
+		).toBeNull();
+	});
+
 	it("attempt is null when signed out", async () => {
 		const { backend, personId } = await withAda();
 		const id = await backend.mutation(
 			internal.doorLog.recordAttempt,
 			attemptArgs(personId)
 		);
-		expect(await backend.query(api.doorLog.attempt, { id })).toBeNull();
+		expect(await backend.query(api.log.attempt, { id })).toBeNull();
 	});
 });

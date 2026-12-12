@@ -2,6 +2,8 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { entitled } from "./lib/derive.ts";
@@ -58,7 +60,7 @@ async function insertProspect(
 async function eventsFor(backend: TestConvex<typeof schema>, personId: string) {
 	return backend.run(async (context) =>
 		context.db
-			.query("personEvents")
+			.query("activityLog")
 			.withIndex("by_personId_and_at", (range) =>
 				range.eq("personId", personId as never)
 			)
@@ -72,7 +74,7 @@ async function eventsFor(backend: TestConvex<typeof schema>, personId: string) {
  * ever EXECUTES it if the test calls `finishAllScheduledFunctions` — which
  * this file deliberately never does (the door provider isn't stubbed here). So this is the
  * only way to prove an effect scheduled the RIGHT function with the RIGHT
- * args, as opposed to just proving `personEvents` got a row: swapping
+ * args, as opposed to just proving the activity log got a row: swapping
  * `sendMemberUpgradeEmail` for `sendApprovalEmail` in the executor still
  * passes a test that only checks `meta`, because both write the same
  * `{ meta: "memberUpgrade" }` audit row — only the scheduled job's `name`
@@ -111,7 +113,7 @@ describe("transition", () => {
 		expect(person?.hostedById).toBe(boardId);
 
 		// SCHEDULE_WINDOW_EXPIRY, RECONCILE_DOOR and EMAIL:approval all fired —
-		// asserting the JOBS, not just the `personEvents` row, is what would
+		// asserting the JOBS, not just the activity row, is what would
 		// catch the wrong function being scheduled (e.g. `windowExpired` never
 		// scheduled, or the door never reconciled on the transition that turns
 		// access ON).
@@ -225,12 +227,15 @@ describe("transition", () => {
 
 		const events = await eventsFor(backend, id);
 		expect(
-			events.filter((event) => event.kind === "transition")
+			events.filter((event) => event.kind === "person.transition")
 		).toMatchObject([
 			{
-				event: "APPROVE_MEMBER",
-				from: "prospect.verified",
-				to: "member.onboarding",
+				details: {
+					type: "transition",
+					event: "APPROVE_MEMBER",
+					from: "prospect.verified",
+					to: "member.onboarding",
+				},
 				actorId: boardId,
 			},
 		]);
@@ -246,8 +251,12 @@ describe("transition", () => {
 		});
 
 		const allEvents = await eventsFor(backend, id);
-		const emails = allEvents.filter((event) => event.kind === "email");
-		expect(emails).toMatchObject([{ meta: "approval" }]);
+		const emails = allEvents.filter(
+			(event) => event.kind === "person.email"
+		);
+		expect(emails).toMatchObject([
+			{ details: { type: "email", template: "approval" } },
+		]);
 
 		// The audit row alone doesn't prove the RIGHT function was scheduled —
 		// see `scheduledJobs`'s doc comment.
@@ -315,12 +324,14 @@ describe("transition", () => {
 		expect(person?.onboarding?.tourSeen).toBe(true);
 		const allEvents = await eventsFor(backend, id);
 		expect(
-			allEvents.filter((event) => event.kind === "email")
-		).toMatchObject([{ meta: "memberUpgrade" }]);
+			allEvents.filter((event) => event.kind === "person.email")
+		).toMatchObject([
+			{ details: { type: "email", template: "memberUpgrade" } },
+		]);
 		// The exact swap this task exists to prevent: `sendApprovalEmail`
 		// scheduled instead of `sendMemberUpgradeEmail` on promotion. A test
-		// that only checks the `personEvents` `meta` field cannot catch this,
-		// since both write the identical `{ meta: "memberUpgrade" }` row.
+		// that only checks the logged `template` cannot catch this, since both
+		// write the identical `{ template: "memberUpgrade" }` row.
 		const jobs = await scheduledJobs(backend);
 		expect(jobs).toEqual(
 			expect.arrayContaining([
@@ -1137,6 +1148,51 @@ describe("windowExpired", () => {
 });
 
 describe("sweepExpiredWindows", () => {
+	it("logs each expired guest's window closing as one system transition", async () => {
+		const { backend } = await setup();
+		const missedId = await backend.run(async (context) =>
+			context.db.insert("people", {
+				email: "missed@example.com",
+				firstName: "Mis",
+				lastName: "Sed",
+				tier: "guest",
+				stage: "active",
+				stageSince: Date.now(),
+				accessUntil: Date.now() - 5 * DAY,
+			})
+		);
+
+		await backend.mutation(internal.lifecycle.sweepExpiredWindows, {});
+
+		const rows = await eventsFor(backend, missedId);
+		expect(
+			rows
+				.filter(
+					(row) =>
+						row.kind === "person.transition" &&
+						row.details.type === "transition" &&
+						row.details.event === "WINDOW_EXPIRED"
+				)
+				.map((row) => activityRowShape(row))
+		).toEqual([
+			{
+				kind: "person.transition",
+				actor: "system",
+				actorId: undefined,
+				personId: missedId,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: {
+					type: "transition",
+					event: "WINDOW_EXPIRED",
+					from: "guest.active",
+					to: "guest.expired",
+				},
+			},
+		]);
+	});
+
 	it("catches guests whose scheduled expiry never fired", async () => {
 		const { backend } = await setup();
 		const { missedId, currentId } = await backend.run(async (context) => {

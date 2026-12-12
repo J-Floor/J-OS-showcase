@@ -1,6 +1,10 @@
 /* tsgolint-disable no-deprecated -- these tests call the legacy tvSlides mutations on purpose, to pin that they refuse once a config is saved */
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
+
+import { activityShapes } from "../test-stubs/activityRows.ts";
+import { boardId } from "../test-stubs/boardId.ts";
+import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -113,13 +117,9 @@ function firstAssetFileId(backend: Backend) {
 	});
 }
 
-function buildJobs(backend: Backend) {
-	return backend.run(async (context) => {
-		const jobs = await context.db.system
-			.query("_scheduled_functions")
-			.collect();
-		return jobs.filter((job) => job.name === "tvPack:buildPack").length;
-	});
+async function buildJobs(backend: Backend) {
+	const jobs = await scheduledJobs(backend);
+	return jobs.filter((job) => job.name === "tvPack:buildPack").length;
 }
 
 function configVersion(backend: Backend) {
@@ -164,9 +164,7 @@ describe("addConfigSlide", () => {
 			'<slide id="slide-1" type="image" src="slides/slide-1.png" duration="15" enabled="true" title="Poster"/>'
 		);
 		expect(await assetPaths(backend)).toEqual(["slides/slide-1.png"]);
-		const jobs = await backend.run((context) =>
-			context.db.system.query("_scheduled_functions").collect()
-		);
+		const jobs = await scheduledJobs(backend);
 		expect(jobs.map((job) => job.name)).toEqual(["tvPack:buildPack"]);
 	});
 
@@ -1205,5 +1203,221 @@ describe("legacy blob holders", () => {
 				fileId: held,
 			})
 		).rejects.toThrow();
+	});
+});
+
+const SLIDE_B: TvConfigSlide = {
+	id: "b",
+	type: "image",
+	src: "slides/b.png",
+	duration: 15,
+	enabled: true,
+	title: "B",
+};
+
+async function configEntity(backend: TestConvex<typeof schema>) {
+	const id = await backend.run(async (context) => {
+		const row = await context.db.query("tvConfig").first();
+		return row?._id;
+	});
+	return `tvConfig:${String(id)}`;
+}
+
+describe("activity log", () => {
+	it("logs a slide edit with its changed field names, and nothing for an edit that changes nothing", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+			id: "a",
+			title: "Lobby",
+		});
+		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+			id: "a",
+			title: "Lobby",
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slide_updated",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "Lobby",
+				details: { type: "fields", fields: ["title"] },
+			},
+		]);
+	});
+
+	it("logs a move with its positions, and nothing when the slide is already at the end", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+			id: "a",
+			direction: "down",
+		});
+		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+			id: "a",
+			direction: "down",
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slide_moved",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "A",
+				details: { type: "move", from: 0, to: 1 },
+			},
+		]);
+	});
+
+	it("logs a removal under the removed slide's title", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		await asBoard.mutation(api.tvContent.removeConfigSlide, { id: "b" });
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slide_removed",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "B",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs a reorder once, and nothing when the order is unchanged", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+			ids: ["b", "a"],
+		});
+		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+			ids: ["b", "a"],
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slides_reordered",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "Slide list",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs an added slide under its title", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, { transition: "fade", slides: [SLIDE_A] });
+		const fileId = await store(backend, "image/png");
+		await asBoard.mutation(api.tvContent.addConfigSlide, {
+			title: "Poster",
+			kind: "image",
+			fileId,
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slide_added",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "Poster",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs a same-named file replacement as a changed file, under the slide title", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		const fileId = await store(backend, "image/png");
+		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+			id: "b",
+			fileId,
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_slide_updated",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "B",
+				details: { type: "fields", fields: ["file"] },
+			},
+		]);
+	});
+
+	it("logs nothing for a save refused with problems", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		const xml = serializeConfig({
+			transition: "fade",
+			slides: [{ ...SLIDE_A, src: "slides/missing.png" }, SLIDE_B],
+		});
+		const result = await asBoard.mutation(api.tvContent.saveConfigXml, {
+			xml,
+			expectedVersion: 1,
+		});
+		expect(result.ok).toBe(false);
+		expect(await activityShapes(backend)).toEqual([]);
+	});
+
+	it("logs a saved config.xml as the slide list", async () => {
+		const { backend, asBoard } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [SLIDE_A, SLIDE_B],
+		});
+		const xml = serializeConfig({
+			transition: "fade",
+			slides: [{ ...SLIDE_A, title: "Lobby" }, SLIDE_B],
+		});
+		await asBoard.mutation(api.tvContent.saveConfigXml, {
+			xml,
+			expectedVersion: 1,
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.config_saved",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: await configEntity(backend),
+				related: undefined,
+				label: "Slide list",
+				details: { type: "none" },
+			},
+		]);
 	});
 });

@@ -6,15 +6,15 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { internalQuery } from "./_generated/server";
+import { DOOR_KIND } from "./lib/activity/doorDetail.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { doorOpensFor } from "./lib/derive.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
 import type { DoorPosition } from "./lib/doorProvider.ts";
 import { internalMutation } from "./lib/functions.ts";
-import { displayName } from "./lib/names.ts";
 import { doorAction, doorPosition, lockSlot } from "./schema.ts";
 
-type DoorPerson = { email: string; name: string; personId: Id<"people"> };
+type DoorPerson = { email: string; personId: Id<"people"> };
 
 /**
  * The signed-in caller's `people` row, or null unless they are authenticated,
@@ -33,10 +33,10 @@ type DoorActionWho = DoorPerson & {
 	 *  THIS action (`args.action`) on THIS door (`args.lock`) from the app, plus
 	 *  that row's `durationMs` (a row without one blocks nothing), for the
 	 *  per-door, per-action debounce. Read from the NEWEST ok row for the door —
-	 *  an exact index lookup on `personId + slot + outcome "ok"`, `slot` being
-	 *  set ONLY on app unlock/lock rows (see `schema.ts#doorLogRow`), so a
-	 *  grant/revoke row never carries a slot and can never match. That newest
-	 *  row counts only if its `operation` equals the requested action: locking
+	 *  an exact index lookup on `personId + slot + outcome "ok"` in `activityLog`,
+	 *  `slot` being set ONLY on app unlock/lock rows (see `doorLog.recordAttempt`),
+	 *  so a grant/revoke row never carries a slot and can never match. That newest
+	 *  row counts only if its `kind` equals the requested action's: locking
 	 *  right after an unlock (or the reverse) is a new intent, not a repeat. A
 	 *  successful action on the OTHER door does not count either, so tapping
 	 *  downstairs then upstairs within the window opens both. Undefined
@@ -64,7 +64,7 @@ export const doorActionContext = internalQuery({
 		if (!person) return null;
 
 		const last = await context.db
-			.query("doorLog")
+			.query("activityLog")
 			.withIndex("by_personId_and_slot_and_outcome_and_at", (range) =>
 				range
 					.eq("personId", person._id)
@@ -73,14 +73,15 @@ export const doorActionContext = internalQuery({
 			)
 			.order("desc")
 			.first();
+		const durationMs =
+			last?.details.type === "door" ? last.details.durationMs : undefined;
 
 		return {
 			email: person.email,
-			name: displayName(person),
 			personId: person._id,
 			lastSameActionUntil:
-				last?.operation === args.action
-					? last.at + (last.durationMs ?? 0)
+				last?.kind === DOOR_KIND[args.action]
+					? last.at + (durationMs ?? 0)
 					: undefined,
 		};
 	},

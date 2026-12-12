@@ -16,6 +16,7 @@ import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx"
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
+import { HistorySection } from "../../../shared/log/HistorySection.tsx";
 import { dateToIso } from "../../../shared/time.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -193,6 +194,28 @@ function createProjectSheet(props: ProjectSheetProps, isEdit: () => boolean) {
 	};
 }
 
+/** The project's tasks, then its History: the sections below its fields. The
+ *  task list is for a saved project only. */
+function ProjectRelated(props: {
+	project: ProjectSheetProps["project"];
+	tasks: Parameters<typeof ProjectTasksSection>[0]["tasks"];
+	projects: Parameters<typeof ProjectTasksSection>[0]["projects"];
+	onTaskClick: Parameters<typeof ProjectTasksSection>[0]["onTaskClick"];
+}): JSX.Element {
+	return (
+		<>
+			<Show when={props.project}>
+				<ProjectTasksSection
+					tasks={props.tasks}
+					projects={props.projects}
+					onTaskClick={props.onTaskClick}
+				/>
+			</Show>
+			<HistorySection table="projects" id={props.project?._id} />
+		</>
+	);
+}
+
 export function ProjectSheet(props: ProjectSheetProps): JSX.Element {
 	function isEdit() {
 		return props.project !== undefined;
@@ -260,13 +283,12 @@ export function ProjectSheet(props: ProjectSheetProps): JSX.Element {
 					)}
 				</Show>
 
-				<Show when={isEdit()}>
-					<ProjectTasksSection
-						tasks={tasksOf(props.project, tasks.data())}
-						projects={projects.data() ?? []}
-						onTaskClick={props.onTaskClick}
-					/>
-				</Show>
+				<ProjectRelated
+					project={props.project}
+					tasks={tasksOf(props.project, tasks.data())}
+					projects={projects.data() ?? []}
+					onTaskClick={props.onTaskClick}
+				/>
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

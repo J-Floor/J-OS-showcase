@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { logActivity } from "./lib/activity/log.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { doorOpensFor, type DoorOverride } from "./lib/derive.ts";
 import { can, gatedInHandler } from "./lib/functions.ts";
@@ -14,11 +15,11 @@ import { doorOverride } from "./schema.ts";
  * Board control of the door, independent of the lifecycle: `force_off` closes
  * it for someone otherwise entitled, `force_on` opens it for someone who is not.
  * The override survives promotions and window changes — clearing it is its own
- * board act, and every change is logged with who and why.
+ * board act, and every change is logged with who (the reason stays on the person).
  *
  * This is not a machine event because it changes no tier and no stage. It
- * writes `door`, appends a `door` audit row, and asks the reconciler to make
- * the lock agree.
+ * writes `door`, appends a `door.override` activity row, and asks the reconciler
+ * to make the lock agree.
  */
 /**
  * Write an override, log it, and ask the lock to agree.
@@ -54,14 +55,13 @@ export async function applyDoorOverride(
 			}),
 		},
 	});
-	await context.db.insert("personEvents", {
+	// The reason is free text typed by a board member: it stays on the person
+	// row and never reaches the log, so only the state goes here.
+	await logActivity(context, {
+		kind: "door.override",
 		personId,
-		at: now,
-		...(actorId !== undefined && { actorId }),
-		kind: "door",
-		before: person.door?.override ?? "none",
-		after: override,
-		...(reason !== undefined && { meta: reason }),
+		...(actorId === undefined ? { system: true as const } : { actorId }),
+		details: { type: "doorOverride", state: override },
 	});
 	await context.scheduler.runAfter(
 		0,
@@ -69,7 +69,6 @@ export async function applyDoorOverride(
 		{
 			personId,
 			trigger: "override",
-			...(reason !== undefined && { detail: reason }),
 		}
 	);
 }

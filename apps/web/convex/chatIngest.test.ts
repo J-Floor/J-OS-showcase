@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it, vi } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 
 import { internal } from "./_generated/api";
@@ -555,5 +556,107 @@ describe("purgeExpired", () => {
 		expect(jobs.map((job) => job.name)).toContain(
 			"chatIngest:purgeExpired"
 		);
+	});
+});
+
+describe("system log rows", () => {
+	it("logs one count row for the suggestions a batch inserts, and none for an update-only batch", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [event, { ...event, sourceKey: "event:msg-b" }],
+			now: NOW,
+		});
+		const received = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.suggestions_received")
+				)
+				.collect()
+		);
+		expect(received.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "system.suggestions_received",
+				actor: "system",
+				actorId: undefined,
+				personId: undefined,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "count", count: 2 },
+			},
+		]);
+		expect(received[0]?.actor).toBe("system");
+
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [event],
+			now: NOW + 1000,
+		});
+		const after = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.suggestions_received")
+				)
+				.collect()
+		);
+		expect(after).toHaveLength(1);
+	});
+
+	it("logs the count of expired suggestions it deletes, and nothing when it deletes none", async () => {
+		const backend = convexTest(schema, modules);
+		const day = 86_400_000;
+		await backend.run(async (context) => {
+			await context.db.insert("chatSuggestions", {
+				kind: "congrats",
+				payload: {
+					kind: "congrats",
+					congrats: {
+						founderName: "Ada Example",
+						quote: "We shipped",
+						milestoneType: "launch",
+					},
+				},
+				citedMessages: cited,
+				confidence: 0.9,
+				firstSeenAt: NOW - 500 * day,
+				sourceKey: "old-one",
+				status: "rejected",
+				decidedAt: NOW - 31 * day,
+			});
+		});
+		await backend.mutation(internal.chatIngest.purgeExpired, { now: NOW });
+		const rows = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.suggestions_purged")
+				)
+				.collect()
+		);
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "system.suggestions_purged",
+				actor: "system",
+				actorId: undefined,
+				personId: undefined,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "count", count: 1 },
+			},
+		]);
+		expect(rows[0]?.actor).toBe("system");
+
+		await backend.mutation(internal.chatIngest.purgeExpired, { now: NOW });
+		const again = await backend.run((context) =>
+			context.db
+				.query("activityLog")
+				.withIndex("by_kind_and_at", (range) =>
+					range.eq("kind", "system.suggestions_purged")
+				)
+				.collect()
+		);
+		expect(again).toHaveLength(1);
 	});
 });

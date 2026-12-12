@@ -48,8 +48,20 @@ const PERK_MANAGERS = { action: "manage", subject: "Perks" } as const;
 
 /** Who creates and edits events: the board. */
 const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
+/** Who sees the Log module: the board. */
+const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
+	{
+		version: "1.20",
+		title: "One log",
+		items: [
+			{
+				text: "Every change in the app now shows up in one log, under Log in the menu. Each person, perk, event, item, task and slide has its own History, and every page's menu opens its part of the log.",
+				audience: LOG_VIEWERS,
+			},
+		],
+	},
 	{
 		version: "1.19",
 		title: "Admins host guests",

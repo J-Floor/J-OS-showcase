@@ -1,0 +1,24 @@
+@use "@j-os/design-system/typography" as typo;
+
+.header {
+	@include typo.jf-typo-body-small;
+
+	margin-block-end: var(--jf-spacing-near);
+	color: var(--jf-fg-muted);
+}
+
+.retry {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--jf-spacing-near);
+	justify-content: center;
+	padding-block: var(--jf-spacing-near);
+}
+
+.note {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	color: var(--jf-fg-muted);
+}

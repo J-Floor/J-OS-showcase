@@ -5,15 +5,10 @@ import {
 	createMemoryHistory,
 	useLocation,
 } from "@solidjs/router";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { renderAs } from "../../../test-stubs/renderAs.tsx";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
 
 import { projectEntity } from "./entity.ts";
@@ -24,6 +19,12 @@ const { taskRows } = vi.hoisted(() => ({
 }));
 
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../shared/views/ViewCount.tsx");
 
 vi.mock("convex-solidjs", () => ({
@@ -54,7 +55,7 @@ const project = {
 const seen: { location?: ReturnType<typeof useLocation> } = {};
 
 function renderPeek(history = createMemoryHistory()) {
-	render(() => (
+	renderAs("board", () => (
 		<MemoryRouter history={history}>
 			<Route
 				path="*"
@@ -149,3 +150,5 @@ test("closing a task peek opened from a project peek returns to the page", async
 		expect(seen.location?.search).toBe("");
 	});
 });
+
+/** Every render here is a board: the Log section is board-only. */

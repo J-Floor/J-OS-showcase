@@ -73,3 +73,62 @@
 .toggleOff {
 	opacity: var(--jf-opacity-disabled);
 }
+
+/* Windowed: the spacers stand in for the lines outside the window, and each
+   line keeps its own bottom spacing so its measured height includes it. */
+.windowed {
+	gap: 0;
+	padding-block: var(--timeline-pad-top) var(--timeline-pad-bottom);
+
+	> li {
+		padding-block-end: var(--jf-spacing-near);
+	}
+}
+
+/* A tint only: padding here would shift the selected row against its
+   neighbours. */
+.selected {
+	border-radius: var(--jf-radius-container);
+	background: var(--jf-surface-bg-raised);
+}
+
+/* A warning row: its title and detail take the warning foreground token. Not
+   data-status: the global [data-status] rule sets display: contents, which
+   would drop the line's box out of the list and out of the measurement. A
+   link title keeps --jf-link. */
+.entry[data-tone="warning"] {
+	.title,
+	.detail {
+		color: var(--jf-warning-fg);
+	}
+}
+
+.titleLink {
+	color: var(--jf-link);
+
+	@include typo.jf-typo-body-regular;
+}
+
+.day {
+	color: var(--jf-fg-muted);
+}
+
+.dayLabel {
+	margin: 0;
+
+	@include typo.jf-typo-body-bold;
+}
+
+/* The end-of-list sentinel and loader sit at the list's end. Without this,
+   Chrome's scroll anchoring chain-loads every page while they stay in view. */
+.sentinel {
+	block-size: var(--jf-border-width-decorative);
+	overflow-anchor: none;
+}
+
+.loader {
+	display: grid;
+	place-items: center;
+	padding-block: var(--jf-spacing-near);
+	overflow-anchor: none;
+}

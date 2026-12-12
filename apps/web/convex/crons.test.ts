@@ -128,7 +128,7 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(19);
+		expect(Object.keys(crons.crons)).toHaveLength(20);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {
@@ -194,6 +194,19 @@ describe("crons", () => {
 		});
 		expect(job.name).toBe(
 			getFunctionName(internal.tvEvents.reconcileEventSlides)
+		);
+	});
+
+	it("registers the system log purge at 02:35 UTC", () => {
+		const job = crons.crons["purge system log entries older than 90 days"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "daily",
+			hourUTC: 2,
+			minuteUTC: 35,
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.accessLogRetention.purgeSystemEvents)
 		);
 	});
 });

@@ -9,7 +9,7 @@ export const eventFields = defineFields({
 	endsAt: { label: "Ends", icon: ICONS.end },
 	description: { label: "Description", icon: ICONS.description },
 	link: { label: "Link", icon: ICONS.link },
-	picture: { label: "Picture", icon: ICONS.placeholder },
+	picture: { label: "Picture", icon: ICONS.picture },
 	showOnTv: { label: "Show on TV", icon: ICONS.space },
 	tvUntil: { label: "Show until", icon: ICONS.date },
 	showOnWebsite: { label: "Show on website", icon: ICONS.website },

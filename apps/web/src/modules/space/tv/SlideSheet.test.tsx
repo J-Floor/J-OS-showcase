@@ -1,17 +1,12 @@
 // @vitest-environment happy-dom
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { tvMessages } from "../../../../convex/lib/errors/tv.ts";
 import { TV_LIMITS } from "../../../../convex/lib/tv/constants.ts";
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 
 import { SlideSheet } from "./SlideSheet.tsx";
 
@@ -22,6 +17,12 @@ const convexMock = vi.hoisted(() => ({
 	set: vi.fn<(name: string, value: unknown) => void>(),
 	mutate: vi.fn<(name: string, args: unknown) => Promise<unknown>>(() =>
 		Promise.resolve(null)
+	),
+}));
+
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
 	),
 }));
 
@@ -106,9 +107,11 @@ beforeEach(() => {
 	convexMock.mutate.mockReset();
 	answerMutations();
 	fetchMock.mockReset();
+	// A slide's HTML is read with text(), an upload's answer with json().
 	fetchMock.mockResolvedValue({
 		ok: true,
 		json: () => Promise.resolve({ storageId: "storage-1" }),
+		text: () => Promise.resolve(""),
 	});
 	vi.stubGlobal("fetch", fetchMock);
 	convexMock.set("tvContent:listConfigSlides", [HTML_SLIDE]);
@@ -122,7 +125,7 @@ afterEach(() => {
 
 function renderSheet(slideId?: string) {
 	const onOpenChange = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<SlideSheet open onOpenChange={onOpenChange} slideId={slideId} />
 	));
 	return { onOpenChange };
@@ -536,7 +539,7 @@ test("opening another slide does not keep the last one's draft or let it be save
 		url: HTML_URL,
 	});
 	const [slideId, setSlideId] = createSignal<string | undefined>("slide-a");
-	render(() => (
+	renderAs("board", () => (
 		<SlideSheet open onOpenChange={vi.fn()} slideId={slideId()} />
 	));
 	await waitFor(() => {
@@ -617,7 +620,7 @@ test("a slow save does not close a sheet that was closed meanwhile", async () =>
 	const finish = holdCreate();
 	const onOpenChange = vi.fn();
 	const [isOpen, setOpen] = createSignal(true);
-	render(() => (
+	renderAs("board", () => (
 		<SlideSheet
 			open={isOpen()}
 			onOpenChange={onOpenChange}
@@ -748,4 +751,26 @@ test("a slide that disappears while open gives way to the gone state", async () 
 	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 	fireEvent.click(screen.getByRole("button", { name: "Save" }));
 	expect(call("tvContent:updateConfigSlide")).toHaveLength(0);
+});
+
+/** Every render here is a board: the Log section is board-only. */
+
+describe("History in the activity log", () => {
+	test("the board sees the slide's History section, and its log waits until it is opened", async () => {
+		convexMock.set("tvContent:getConfigSlide", {
+			...HTML_SLIDE,
+			url: HTML_URL,
+		});
+		renderSheet(HTML_SLIDE._id);
+		expect(
+			await screen.findByRole("button", { name: "History" })
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("log-view")).toBeNull();
+	});
+
+	test("a new slide has no history yet", () => {
+		renderSheet(undefined);
+		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByTestId("log-view")).toBeNull();
+	});
 });

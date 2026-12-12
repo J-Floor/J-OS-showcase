@@ -1,10 +1,14 @@
 import { TableSkeleton, Tabs } from "@j-os/design-system";
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { Can } from "../../lib/ability.tsx";
+import { Can, useAbility } from "../../lib/ability.tsx";
+import { ActionButton } from "../../shared/actions/ActionButton.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { isTabKey } from "../../shared/tabKey.ts";
 import type { Identified } from "../../shared/types.ts";
 
@@ -105,6 +109,11 @@ function useRosterTabs() {
 }
 
 function CommunityTabBar() {
+	const viewLog = viewLogAction("people", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("community-view-log", [viewLog], () => true);
 	return (
 		<Tabs.Bar>
 			<Tabs.List>
@@ -119,6 +128,13 @@ function CommunityTabBar() {
 			{/* Spans all three rosters, so it belongs to no one tab. */}
 			<Tabs.Actions>
 				<ExportActions />
+				<Can I="view" the="Log">
+					<ActionButton
+						action={viewLog}
+						target={PAGE_TARGET}
+						variant="tertiary"
+					/>
+				</Can>
 			</Tabs.Actions>
 		</Tabs.Bar>
 	);

@@ -31,6 +31,7 @@ export const PERMISSIONS = {
 		Tasks: CORE_AND_BOARD,
 		Inventory: BOARD_LEVEL,
 		Analytics: BOARD_LEVEL,
+		Log: BOARD_LEVEL,
 		Perks: COMMUNITY_TIERS,
 		App: ACCESS_TIERS,
 	},

@@ -840,12 +840,12 @@ describe("setPerkRequestStatus", () => {
 		vi.setSystemTime(T0 + 5000);
 		await move("granted");
 		const [before] = await requestRows(backend);
-		const eventsBefore = await perkEvents(backend);
+		const eventsBefore = await perkActivity(backend);
 		const jobsBefore = await dispatches(backend);
 		vi.setSystemTime(T0 + 6000);
 		await move("granted");
 		expect(await requestRows(backend)).toEqual([before]);
-		expect(await perkEvents(backend)).toEqual(eventsBefore);
+		expect(await perkActivity(backend)).toEqual(eventsBefore);
 		expect(await dispatches(backend)).toEqual(jobsBefore);
 		expect(before).toEqual(
 			expect.objectContaining({
@@ -947,36 +947,38 @@ describe("setPerkRequestStatus tells the requester", () => {
 	});
 });
 
-async function perkEvents(backend: Backend) {
+/** Every perk-request activity row, as the assertions compare them. */
+async function perkActivity(backend: Backend) {
 	const rows = await backend.run((context) =>
-		context.db
-			.query("personEvents")
-			.withIndex("by_kind_and_at", (range) => range.eq("kind", "perk"))
-			.collect()
+		context.db.query("activityLog").collect()
 	);
-	return rows.map(
-		({ personId, actorId, event, perkRequestId, meta, at }) => ({
-			personId,
-			actorId,
-			event,
-			perkRequestId,
-			meta: meta as { perkId: Id<"perks"> },
-			at,
-		})
-	);
+	return rows
+		.filter((row) => row.kind.startsWith("perkRequest."))
+		.map(
+			({ kind, actorId, personId, entity, related, label, details }) => ({
+				kind,
+				actorId,
+				personId,
+				entity,
+				related,
+				label,
+				details,
+			})
+		);
 }
 
 describe("perk request history events", () => {
 	it("writes one requested event, with the requester as actor, for a new request", async () => {
 		const { backend, perkId, requesterId, requestId } = await requested();
-		expect(await perkEvents(backend)).toEqual([
+		expect(await perkActivity(backend)).toEqual([
 			{
-				personId: requesterId,
+				kind: "perkRequest.requested",
 				actorId: requesterId,
-				event: "requested",
-				perkRequestId: requestId,
-				meta: { perkId },
-				at: T0,
+				personId: requesterId,
+				entity: `perkRequests:${requestId}`,
+				related: `perks:${perkId}`,
+				label: "Cloud credits",
+				details: { type: "perkRequest", status: "requested" },
 			},
 		]);
 	});
@@ -984,7 +986,7 @@ describe("perk request history events", () => {
 	it("writes nothing when the request is answered with the open one", async () => {
 		const { backend, perkId, asRequester } = await requested();
 		await asRequester.mutation(api.perkRequests.requestPerk, { perkId });
-		expect(await perkEvents(backend)).toHaveLength(1);
+		expect(await perkActivity(backend)).toHaveLength(1);
 	});
 
 	it("writes one event per real status change, with the board member as actor", async () => {
@@ -994,15 +996,16 @@ describe("perk request history events", () => {
 		await move("contacted");
 		vi.setSystemTime(T0 + 6000);
 		await move("contacted");
-		const events = await perkEvents(backend);
-		expect(events.filter((row) => row.event === "contacted")).toEqual([
+		const events = await perkActivity(backend);
+		expect(events.slice(1)).toEqual([
 			{
-				personId: requesterId,
+				kind: "perkRequest.status",
 				actorId: contactId,
-				event: "contacted",
-				perkRequestId: requestId,
-				meta: { perkId },
-				at: T0 + 5000,
+				personId: requesterId,
+				entity: `perkRequests:${requestId}`,
+				related: `perks:${perkId}`,
+				label: "Cloud credits",
+				details: { type: "perkRequest", status: "contacted" },
 			},
 		]);
 		expect(events).toHaveLength(2);
@@ -1010,7 +1013,7 @@ describe("perk request history events", () => {
 });
 
 describe("a request with no events of its own", () => {
-	it("logs only the move: its past is backfillPerkEvents' to write", async () => {
+	it("logs only the move, not a past it never logged", async () => {
 		const { backend, perkId, requesterId, contactId, asBoard } =
 			await setup();
 		const requestId = await backend.run((context) =>
@@ -1027,14 +1030,15 @@ describe("a request with no events of its own", () => {
 			requestId,
 			status: "granted",
 		});
-		expect(await perkEvents(backend)).toEqual([
+		expect(await perkActivity(backend)).toEqual([
 			{
-				personId: requesterId,
+				kind: "perkRequest.status",
 				actorId: contactId,
-				event: "granted",
-				perkRequestId: requestId,
-				meta: { perkId },
-				at: T0,
+				personId: requesterId,
+				entity: `perkRequests:${requestId}`,
+				related: `perks:${perkId}`,
+				label: "Cloud credits",
+				details: { type: "perkRequest", status: "granted" },
 			},
 		]);
 	});
@@ -1111,40 +1115,5 @@ describe("getPerkRequest", () => {
 		expect(
 			await asBoard.query(api.perkRequests.getPerkRequest, { requestId })
 		).toBeNull();
-	});
-});
-
-describe("perkRequestHistory", () => {
-	it("returns the request's own events, newest first, for the board", async () => {
-		const {
-			backend,
-			asBoard,
-			perkId,
-			contactId,
-			requesterId,
-			requestId,
-			move,
-		} = await requested();
-		vi.setSystemTime(T0 + 5000);
-		await move("granted");
-		// Another request by someone else stays out of this one's history.
-		await seedPerson(backend, OTHER);
-		await backend
-			.withIdentity({ email: OTHER })
-			.mutation(api.perkRequests.requestPerk, { perkId });
-		const history = await asBoard.query(
-			api.perkRequests.perkRequestHistory,
-			{ requestId }
-		);
-		expect(
-			history.map((entry) => [
-				entry.kind,
-				entry.kind === "perk" ? entry.event : undefined,
-				entry.actorId,
-			])
-		).toEqual([
-			["perk", "granted", contactId],
-			["perk", "requested", requesterId],
-		]);
 	});
 });

@@ -4,6 +4,8 @@ import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { requireRole } from "./lib/authGuard.ts";
 import { tvMessages } from "./lib/errors/tv.ts";
 import { internalMutation } from "./lib/functions.ts";
@@ -17,6 +19,7 @@ import {
 } from "./lib/tv/boardUpload.ts";
 import { missingFromPack, withEventSlides } from "./lib/tv/configEdits.ts";
 import {
+	ensureConfig,
 	isAwaitingMigration,
 	fitsPack,
 	isPackSizeOk,
@@ -167,7 +170,7 @@ function sizeProblems(
 export const replacePack = internalMutation({
 	args: { xml: v.string(), assets: v.array(packFile) },
 	handler: async (context, args): Promise<ImportOutcome> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
+		const actor = unwrap(await requireRole(context, BOARD_LEVEL));
 		const imported = parseConfigXml(args.xml);
 		invariant(imported.isOk(), "importPack passed unparsed XML");
 		const { config: current, isSaved } = await readConfig(context.db);
@@ -204,7 +207,15 @@ export const replacePack = internalMutation({
 			await context.db.insert("tvAssets", asset);
 		// After the swap, so "a remaining pack file holds it" sees the new rows.
 		for (const row of replaced) await deleteIfUnheld(context, row.fileId);
+		const config = await ensureConfig(context);
 		await writeConfig(context, merged.value);
+		await logActivity(context, {
+			kind: "tv.pack_imported",
+			actorId: actor._id,
+			entity: entityKey("tvConfig", config._id),
+			label: "Slide pack",
+			details: { type: "none" },
+		});
 		return { ok: true };
 	},
 });

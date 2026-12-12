@@ -1,58 +1,76 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-// Property 4 (timeline renders events / gives a sensible empty state) needs
-// `PersonTimeline` itself mounted, which calls `useQuery` — stub it out (as
-// CountdownCard.test.tsx and MembersTab.test.tsx already do) so it renders
-// without a ConvexProvider, with data supplied per test through a shared ref.
-// Declared before the import below so `vi.mock`'s hoist lands above it.
-const { queryDataRef } = vi.hoisted(() => ({
-	queryDataRef: { current: undefined as unknown[] | undefined },
-}));
-
-vi.mock("convex-solidjs", () => ({
-	useQuery: () => ({
-		data: () => queryDataRef.current,
-		isLoading: () => false,
-		error: () => {},
-	}),
-}));
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 
+// The log has its own tests. Here it is a stub that writes the source it is
+// handed into the DOM. It reads `props.source` inside JSX, so a switch in the
+// timeline shows up as new text, as the real log would re-read its source.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 import { PersonTimeline } from "./PersonTimeline.tsx";
 
-function row(over: Record<string, unknown>): Record<string, unknown> {
-	return { _id: "e1", at: 1_800_000_000_000, kind: "transition", ...over };
+const PERSON = "p1" as Id<"people">;
+
+function shownSource(): unknown {
+	return JSON.parse(screen.getByTestId("log-view").textContent);
 }
 
 describe("PersonTimeline", () => {
 	afterEach(() => {
 		cleanup();
-		queryDataRef.current = undefined;
 	});
 
-	it("renders the person's events", () => {
-		queryDataRef.current = [
-			row({ kind: "door", after: "force_off", actorName: "Sara" }),
-		];
-		render(() => <PersonTimeline personId={"p1" as Id<"people">} />);
+	it("shows what happened to the person by default", () => {
+		render(() => <PersonTimeline personId={PERSON} />);
+		expect(shownSource()).toEqual({
+			subject: { person: PERSON, side: "about" },
+		});
 		expect(
-			screen.getByText("Door access blocked by the board")
-		).toBeInTheDocument();
+			screen.getByRole("link", { name: "Open in log" })
+		).toHaveAttribute("href", "/log?person=p1");
 	});
 
-	it("shows a skeleton list, not Loading text, while events load", () => {
-		queryDataRef.current = undefined;
-		render(() => <PersonTimeline personId={"p1" as Id<"people">} />);
-		expect(screen.getByRole("status")).toBeInTheDocument();
-		expect(screen.queryByText(/loading…/i)).toBeNull();
+	it("switches the log to what the person did, and the link with it", async () => {
+		render(() => <PersonTimeline personId={PERSON} />);
+		fireEvent.click(screen.getByRole("radio", { name: "By them" }));
+		await waitFor(() => {
+			expect(shownSource()).toEqual({
+				subject: { person: PERSON, side: "by" },
+			});
+		});
+		expect(
+			screen.getByRole("link", { name: "Open in log" })
+		).toHaveAttribute("href", "/log?actor=p1");
 	});
 
-	it("shows something sensible, not an empty box, for a person with no events", () => {
-		queryDataRef.current = [];
-		render(() => <PersonTimeline personId={"p1" as Id<"people">} />);
-		expect(screen.getByText("No history yet")).toBeInTheDocument();
+	it("switches back to About them", async () => {
+		render(() => <PersonTimeline personId={PERSON} />);
+		fireEvent.click(screen.getByRole("radio", { name: "By them" }));
+		await waitFor(() => {
+			expect(shownSource()).toEqual({
+				subject: { person: PERSON, side: "by" },
+			});
+		});
+		fireEvent.click(screen.getByRole("radio", { name: "About them" }));
+		await waitFor(() => {
+			expect(shownSource()).toEqual({
+				subject: { person: PERSON, side: "about" },
+			});
+		});
+		expect(
+			screen.getByRole("link", { name: "Open in log" })
+		).toHaveAttribute("href", "/log?person=p1");
 	});
 });

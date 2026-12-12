@@ -5,11 +5,16 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
-import { afterEach, expect, test } from "vitest";
+import { createSignal } from "solid-js";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 afterEach(cleanup);
 
-import { Timeline, type TimelineEntry } from "./Timeline.tsx";
+import {
+	Timeline,
+	type TimelineEntry,
+	type TimelineProps,
+} from "./Timeline.tsx";
 
 const entries: TimelineEntry[] = [
 	{ id: "1", at: 1_700_000_000_000, kind: "Transitions", title: "Applied" },
@@ -202,4 +207,439 @@ test("every entry kind (icon, detail, no-actor, muted) renders its title", () =>
 		expect(screen.getByText(entry.title)).toBeInTheDocument();
 	}
 	expect(screen.getByText("some detail")).toBeInTheDocument();
+});
+
+/**
+ * Stubs IntersectionObserver and returns a `fire` that calls the callback the
+ * component registered, with the given entries. jsdom has no observer.
+ */
+function stubIntersectionObserver(): (isIntersecting: boolean) => void {
+	const observed: { callback?: IntersectionObserverCallback } = {};
+	class StubIntersectionObserver {
+		constructor(callback: IntersectionObserverCallback) {
+			observed.callback = callback;
+		}
+		observe(): void {}
+		unobserve(): void {}
+		disconnect(): void {}
+	}
+	vi.stubGlobal("IntersectionObserver", StubIntersectionObserver);
+	return (isIntersecting) => {
+		observed.callback?.(
+			[{ isIntersecting }] as IntersectionObserverEntry[],
+			{} as IntersectionObserver
+		);
+	};
+}
+
+/** `count` entries, one per hour, newest last. */
+function manyEntries(count: number): TimelineEntry[] {
+	return Array.from({ length: count }, (_, index) => ({
+		id: `e${String(index)}`,
+		at: 1_700_000_000_000 + index * 3_600_000,
+		kind: "K",
+		title: `Event ${String(index)}`,
+	}));
+}
+
+describe("controlled mode", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	test('filters="none" renders no kind toggles and shows every entry', () => {
+		render(() => <Timeline entries={entries} filters="none" />);
+		expect(screen.queryByRole("button")).toBeNull();
+		// The muted kind is not collapsed when the parent does the filtering.
+		expect(screen.getByText("Notes changed")).toBeInTheDocument();
+		expect(screen.getByText("Email sent: approval")).toBeInTheDocument();
+		expect(screen.getAllByRole("listitem")).toHaveLength(entries.length);
+	});
+
+	test.each([
+		{ href: "/community/tasks?id=1", isLink: true },
+		{ href: undefined, isLink: false },
+	])("href=$href renders a link: $isLink", ({ href, isLink }) => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "1",
+						at: 1_700_000_000_000,
+						kind: "Transitions",
+						title: "Applied",
+						href,
+					},
+				]}
+			/>
+		));
+		const link = screen.queryByRole("link", { name: "Applied" });
+		if (!isLink) {
+			expect(link).toBeNull();
+			return;
+		}
+		expect(link?.tagName).toBe("A");
+		expect(link).toHaveAttribute("href", href);
+	});
+
+	test("selected sets aria-current on that row only", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{ id: "1", at: 2, kind: "K", title: "First" },
+					{
+						id: "2",
+						at: 1,
+						kind: "K",
+						title: "Second",
+						selected: true,
+					},
+				]}
+			/>
+		));
+		const rows = screen.getAllByRole("listitem");
+		expect(rows[0]).not.toHaveAttribute("aria-current");
+		expect(rows[1]).toHaveAttribute("aria-current", "true");
+	});
+
+	test("onEndReached fires once while the sentinel stays on screen", () => {
+		const intersect = stubIntersectionObserver();
+		const onEndReached = vi.fn();
+		render(() => (
+			<Timeline entries={entries} onEndReached={onEndReached} />
+		));
+		intersect(true);
+		intersect(true);
+		expect(onEndReached).toHaveBeenCalledTimes(1);
+	});
+
+	test("onEndReached does not fire while the sentinel is off screen", () => {
+		const intersect = stubIntersectionObserver();
+		const onEndReached = vi.fn();
+		render(() => (
+			<Timeline entries={entries} onEndReached={onEndReached} />
+		));
+		intersect(false);
+		expect(onEndReached).not.toHaveBeenCalled();
+	});
+
+	test("loadingMore shows the loader", () => {
+		render(() => <Timeline entries={entries} loadingMore />);
+		expect(screen.getByRole("status")).toBeInTheDocument();
+	});
+
+	test("no loader without loadingMore", () => {
+		render(() => <Timeline entries={entries} />);
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	test("groupByDay renders one header per day, newest day first", () => {
+		const day = 86_400_000;
+		const base = new Date(2026, 5, 10, 12).getTime();
+		render(() => (
+			<Timeline
+				groupByDay
+				entries={[
+					{ id: "a", at: base, kind: "K", title: "Morning" },
+					{ id: "b", at: base + 60_000, kind: "K", title: "Noon" },
+					{ id: "c", at: base - day, kind: "K", title: "Yesterday" },
+				]}
+			/>
+		));
+		const headings = screen.getAllByRole("heading", { level: 3 });
+		expect(headings).toHaveLength(2);
+		expect(headings[0]).toHaveTextContent(
+			new Date(base + 60_000).toLocaleDateString(undefined, {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			})
+		);
+		expect(screen.getByText("Yesterday")).toBeInTheDocument();
+	});
+
+	test("without groupByDay there are no day headers", () => {
+		render(() => <Timeline entries={entries} />);
+		expect(screen.queryByRole("heading")).toBeNull();
+	});
+
+	test("virtualize renders only a window of a long list when it can measure", () => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+			400
+		);
+		vi.spyOn(
+			HTMLElement.prototype,
+			"getBoundingClientRect"
+		).mockReturnValue({ top: 0, height: 49 } as DOMRect);
+		const long = manyEntries(200);
+		render(() => (
+			<div
+				ref={(element) => {
+					element.style.setProperty("overflow-y", "auto");
+				}}
+			>
+				<Timeline entries={long} virtualize />
+			</div>
+		));
+		const rendered = screen.getAllByRole("listitem").length;
+		expect(rendered).toBeGreaterThan(0);
+		expect(rendered).toBeLessThan(long.length);
+		expect(screen.getByText("Event 199")).toBeInTheDocument();
+	});
+
+	test("virtualize falls back to rendering every row when it cannot measure", () => {
+		const long = manyEntries(200);
+		render(() => <Timeline entries={long} virtualize />);
+		expect(screen.getAllByRole("listitem")).toHaveLength(long.length);
+	});
+});
+
+describe("review fixes", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	test("onEndReached re-fires after the entry count grows, sentinel still visible", () => {
+		const fire = stubIntersectionObserver();
+		const onEndReached = vi.fn();
+		const [items, setItems] = createSignal(manyEntries(3));
+		render(() => (
+			<Timeline entries={items()} onEndReached={onEndReached} />
+		));
+		fire(true);
+		expect(onEndReached).toHaveBeenCalledTimes(1);
+		setItems(manyEntries(6));
+		expect(onEndReached).toHaveBeenCalledTimes(2);
+	});
+
+	test("onEndReached re-fires after a load that added no entries", () => {
+		const fire = stubIntersectionObserver();
+		const onEndReached = vi.fn();
+		const [loading, setLoading] = createSignal(false);
+		render(() => (
+			<Timeline
+				entries={manyEntries(3)}
+				loadingMore={loading()}
+				onEndReached={onEndReached}
+			/>
+		));
+		fire(true);
+		expect(onEndReached).toHaveBeenCalledTimes(1);
+		setLoading(true);
+		setLoading(false);
+		expect(onEndReached).toHaveBeenCalledTimes(2);
+	});
+
+	test("no sentinel and no onEndReached for an empty timeline", () => {
+		const fire = stubIntersectionObserver();
+		const onEndReached = vi.fn();
+		render(() => <Timeline entries={[]} onEndReached={onEndReached} />);
+		fire(true);
+		expect(onEndReached).not.toHaveBeenCalled();
+	});
+
+	test("a focused row link keeps its DOM node when the entries update", () => {
+		const [items, setItems] = createSignal<TimelineEntry[]>([
+			{
+				id: "a",
+				at: 2_000_000_000_000,
+				kind: "K",
+				title: "Newest",
+				href: "/a",
+			},
+			{ id: "b", at: 1_000_000_000_000, kind: "K", title: "Older" },
+		]);
+		render(() => <Timeline entries={items()} />);
+		const link = screen.getByRole("link", { name: "Newest" });
+		link.focus();
+		setItems((previous) => [
+			...previous,
+			{ id: "c", at: 500_000_000_000, kind: "K", title: "Oldest" },
+		]);
+		expect(screen.getByRole("link", { name: "Newest" })).toBe(link);
+		expect(document.activeElement).toBe(link);
+	});
+
+	test("groupByDay follows its prop reactively", () => {
+		const [grouped, setGrouped] = createSignal(false);
+		const base = new Date(2026, 5, 10, 12).getTime();
+		render(() => (
+			<Timeline
+				groupByDay={grouped()}
+				entries={[
+					{ id: "a", at: base, kind: "K", title: "Morning" },
+					{
+						id: "b",
+						at: base - 86_400_000,
+						kind: "K",
+						title: "Yesterday",
+					},
+				]}
+			/>
+		));
+		expect(screen.queryByRole("heading")).toBeNull();
+		setGrouped(true);
+		expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+	});
+});
+
+describe("order", () => {
+	const ranked: TimelineEntry[] = [
+		{ id: "best", at: 1_700_000_000_000, kind: "Matches", title: "Best" },
+		{
+			id: "second",
+			at: 1_800_000_000_000,
+			kind: "Matches",
+			title: "Second",
+		},
+	];
+
+	test('"given" keeps the order the entries arrive in, not newest first', () => {
+		render(() => (
+			<Timeline entries={ranked} order="given" filters="none" />
+		));
+		const titles = screen
+			.getAllByRole("listitem")
+			.map((li) => li.textContent);
+		expect(titles[0]).toContain("Best");
+		expect(titles[1]).toContain("Second");
+	});
+
+	test('"newest" (the default) still sorts newest first', () => {
+		render(() => <Timeline entries={ranked} filters="none" />);
+		const titles = screen
+			.getAllByRole("listitem")
+			.map((li) => li.textContent);
+		expect(titles[0]).toContain("Second");
+	});
+
+	test('"given" appends a loaded page after the rows already shown', () => {
+		const [list, setList] = createSignal(ranked);
+		render(() => (
+			<Timeline entries={list()} order="given" filters="none" />
+		));
+		setList([
+			...ranked,
+			{
+				id: "third",
+				at: 1_600_000_000_000,
+				kind: "Matches",
+				title: "Third",
+			},
+		]);
+		const titles = screen
+			.getAllByRole("listitem")
+			.map((li) => li.textContent);
+		expect(titles).toHaveLength(3);
+		expect(titles[0]).toContain("Best");
+		expect(titles[1]).toContain("Second");
+		expect(titles[2]).toContain("Third");
+	});
+
+	test('"given" with day headers is rejected by the type', () => {
+		// @ts-expect-error -- given order cannot group by day: the type forbids it
+		const props: TimelineProps = {
+			entries: ranked,
+			order: "given",
+			groupByDay: true,
+		};
+		expect(props.order).toBe("given");
+	});
+
+	test('"given" renders each row once, keyed by its id', () => {
+		const list = [
+			...ranked,
+			{
+				id: "third",
+				at: 1_600_000_000_000,
+				kind: "Matches",
+				title: "Third",
+			},
+		];
+		render(() => <Timeline entries={list} order="given" filters="none" />);
+		const items = screen.getAllByRole("listitem");
+		expect(items).toHaveLength(3);
+		expect(screen.getAllByText("Third")).toHaveLength(1);
+	});
+});
+
+/** Nine in the morning, on the Nth day of January 2026. */
+function day(hour: number): number {
+	return new Date(2026, 0, 10 + hour, 9).getTime();
+}
+
+describe("fix wave: ids, day headers, tone", () => {
+	test("a repeated id is dropped and the first entry wins", () => {
+		const list: TimelineEntry[] = [
+			{ id: "dup", at: 1_800_000_000_000, kind: "A", title: "First" },
+			{ id: "dup", at: 1_700_000_000_000, kind: "A", title: "Second" },
+		];
+		render(() => <Timeline entries={list} />);
+		expect(screen.getAllByRole("listitem")).toHaveLength(1);
+		expect(screen.getByText("First")).toBeInTheDocument();
+		expect(screen.queryByText("Second")).toBeNull();
+	});
+
+	test("a dropped duplicate on another day leaves no orphan day header", () => {
+		const list: TimelineEntry[] = [
+			{ id: "dup", at: day(1), kind: "A", title: "First" },
+			{ id: "dup", at: day(2), kind: "A", title: "Second" },
+		];
+		render(() => <Timeline entries={list} groupByDay />);
+		expect(screen.getAllByRole("heading")).toHaveLength(1);
+	});
+
+	test("groupByDay is ignored for order given, even if a caller passes it", () => {
+		const props = {
+			entries,
+			order: "given",
+			groupByDay: true,
+		} as unknown as TimelineProps;
+		render(() => <Timeline {...props} />);
+		expect(screen.queryByRole("heading")).toBeNull();
+	});
+
+	test("groupByDay still shows day headers under the default order", () => {
+		render(() => <Timeline entries={entries} groupByDay />);
+		expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
+	});
+
+	test("a warning tone marks the row, and a row without one has no tone", () => {
+		const list: TimelineEntry[] = [
+			{
+				id: "w",
+				at: 1_800_000_000_000,
+				kind: "A",
+				title: "Late",
+				tone: "warning",
+			},
+			{ id: "n", at: 1_700_000_000_000, kind: "A", title: "Fine" },
+		];
+		render(() => <Timeline entries={list} />);
+		const [late, fine] = screen.getAllByRole("listitem");
+		expect(late).toHaveAttribute("data-tone", "warning");
+		expect(fine).not.toHaveAttribute("data-tone");
+	});
+
+	test("kind counts and toggles count one entry per id", () => {
+		const list: TimelineEntry[] = [
+			{ id: "x", at: 1_800_000_000_000, kind: "Emails", title: "Sent" },
+			{ id: "x", at: 1_700_000_000_000, kind: "Comments", title: "Dup" },
+			{ id: "y", at: 1_750_000_000_000, kind: "Notes", title: "Other" },
+		];
+		render(() => <Timeline entries={list} />);
+		expect(
+			screen.getByRole("button", { name: "Emails (1)" })
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /Comments/ })).toBeNull();
+	});
 });

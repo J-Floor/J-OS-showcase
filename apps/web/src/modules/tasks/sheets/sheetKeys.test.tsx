@@ -3,7 +3,6 @@ import { ShortcutPeekProvider } from "@j-os/design-system";
 import {
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
@@ -26,6 +25,12 @@ afterEach(() => {
 });
 
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../../shared/views/ViewCount.tsx");
 
 vi.mock("convex-solidjs", () => ({
@@ -40,6 +45,8 @@ vi.mock("../data/tasksData.tsx", async (importOriginal) => ({
 	useProjects: () => ({ data: () => [] }),
 	useTasks: () => ({ data: () => [] }),
 }));
+
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 
 import { ProjectSheet } from "./ProjectSheet.tsx";
 import { TaskSheet } from "./TaskSheet.tsx";
@@ -69,7 +76,7 @@ async function confirmDelete(title: string): Promise<void> {
 
 function renderTask(props: { task?: unknown; open?: boolean } = {}) {
 	const onOpenChange = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<ConfirmProvider>
 			<TaskSheet
 				open={props.open ?? true}
@@ -82,7 +89,7 @@ function renderTask(props: { task?: unknown; open?: boolean } = {}) {
 }
 
 function renderProject(props: { project?: unknown; open?: boolean } = {}) {
-	render(() => (
+	renderAs("board", () => (
 		<ConfirmProvider>
 			<ProjectSheet
 				open={props.open ?? true}
@@ -167,7 +174,7 @@ test("Mod+Enter does nothing on an open task, or a closed create form", () => {
 
 test("the Create task button shows its key's chip while peeking", () => {
 	const [open] = createSignal(true);
-	render(() => (
+	renderAs("board", () => (
 		<ShortcutPeekProvider>
 			<ShortcutPeekButton />
 			<TaskSheet open={open()} onOpenChange={() => {}} />
@@ -233,3 +240,5 @@ test("the Delete project button names its key", () => {
 		screen.getByRole("button", { name: /Delete project/ })
 	).toHaveAttribute("aria-keyshortcuts", "Delete");
 });
+
+/** Every render here is a board: the Log section is board-only. */

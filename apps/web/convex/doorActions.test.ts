@@ -3,6 +3,7 @@ import { errAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { CONFIRM_POLL_MS, CONFIRM_WINDOW_MS } from "./lib/doorActuation.ts";
 import { mintPresenceToken } from "./lib/doorPresence.ts";
 import { setDoorProviderForTests } from "./lib/doorProvider.ts";
@@ -53,10 +54,32 @@ function fake(isOnline = true) {
 	return provider;
 }
 
+/**
+ * The door activity rows, flattened to the fields the assertions below name:
+ * the kind's operation, the row's slot, outcome and people, and its door
+ * details. The details are the whole of a door row's content, so nothing
+ * here is a field the log does not hold.
+ */
+function doorView(row: Doc<"activityLog">): Record<string, unknown> {
+	return {
+		_id: row._id,
+		at: row.at,
+		kind: row.kind,
+		operation: row.kind.slice("door.".length),
+		personId: row.personId,
+		actorId: row.actorId,
+		slot: row.slot,
+		outcome: row.outcome,
+		label: row.label,
+		...(row.details.type === "door" && row.details),
+	};
+}
+
 async function logRows(backend: TestConvex<typeof schema>) {
-	return backend.run(async (context) =>
-		context.db.query("doorLog").collect()
+	const rows = await backend.run(async (context) =>
+		context.db.query("activityLog").collect()
 	);
+	return rows.map((row) => doorView(row));
 }
 
 /** Runs the scheduled work due in the next `ms`, one `CONFIRM_POLL_MS`
@@ -132,10 +155,9 @@ describe("unlockDoor", () => {
 		expect(rows).toHaveLength(1);
 		expect(outcome).toEqual({ status: "ok", attemptId: rows[0]._id });
 		expect(rows[0]).toMatchObject({
-			operation: "unlock",
+			kind: "door.unlock",
 			trigger: "app",
 			outcome: "ok",
-			email: BOARD,
 			slot: "downstairs",
 			lockNames: ["J Floor City - Downstairs"],
 			durationMs: FAKE_ACTION_DURATION_MS,
@@ -325,16 +347,25 @@ describe("unlockDoor", () => {
 			const person = people.find(
 				(candidate) => candidate.email === BOARD
 			);
-			await context.db.insert("doorLog", {
-				trigger: "app",
-				email: BOARD,
-				name: "Bo Ard",
-				...(person !== undefined && { personId: person._id }),
-				lockNames: ["J Floor City - Downstairs"],
-				operation: "unlock",
-				outcome: "ok",
+			if (person === undefined) throw new Error("seed: no board person");
+			await context.db.insert("activityLog", {
+				at: extra.at,
+				kind: "door.unlock",
+				module: "door",
+				actor: "person",
+				actorId: person._id,
+				personId: person._id,
+				label: "J Floor City - Downstairs",
 				slot: "downstairs",
-				...extra,
+				outcome: "ok",
+				details: {
+					type: "door",
+					trigger: "app",
+					lockNames: ["J Floor City - Downstairs"],
+					...(extra.durationMs !== undefined && {
+						durationMs: extra.durationMs,
+					}),
+				},
 			});
 		});
 	}
@@ -434,9 +465,11 @@ describe("unlockDoor", () => {
 			operation: "unlock",
 			outcome: "failed",
 			slot: "upstairs",
-			detail: "the provider said 503",
 			lockNames: ["upstairs"],
 		});
+		// The provider's own words are never written to the row, only to the logs.
+		expect(await firstLogRow(backend)).not.toHaveProperty("detail");
+		expect(JSON.stringify(await logRows(backend))).not.toContain("503");
 	});
 
 	it("lockDoor locks the upstairs door and logs a lock row", async () => {
@@ -456,10 +489,9 @@ describe("unlockDoor", () => {
 		const rows = await logRows(backend);
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({
-			operation: "lock",
+			kind: "door.lock",
 			trigger: "app",
 			outcome: "ok",
-			email: BOARD,
 			slot: "upstairs",
 			lockNames: ["J Floor City - Upstairs"],
 		});
@@ -652,8 +684,8 @@ describe("unlockDoor", () => {
 			operation: "lock",
 			outcome: "failed",
 			slot: "upstairs",
-			detail: "the provider said 503",
 		});
+		expect(await firstLogRow(backend)).not.toHaveProperty("detail");
 	});
 
 	/** Signs the board member in and lets the clock catch up with the commit
@@ -1121,20 +1153,24 @@ describe("pollActuation", () => {
 				stage: "active",
 				stageSince: T0,
 			});
-			return context.db.insert("doorLog", {
+			return context.db.insert("activityLog", {
 				at: T0,
-				operation: "unlock",
-				trigger: "app",
-				personId,
+				kind: "door.unlock",
+				module: "door",
+				actor: "person",
 				actorId: personId,
-				email: EMAIL,
-				name: "Ada",
-				lockNames: ["J Floor City - Downstairs"],
-				outcome: "ok",
+				personId,
+				label: "J Floor City - Downstairs",
 				slot: "downstairs",
-				durationMs: FAKE_ACTION_DURATION_MS,
-				actuation: "accepted",
-				requestedAt: T0,
+				outcome: "ok",
+				details: {
+					type: "door",
+					trigger: "app",
+					lockNames: ["J Floor City - Downstairs"],
+					durationMs: FAKE_ACTION_DURATION_MS,
+					actuation: "accepted",
+					requestedAt: T0,
+				},
 			});
 		});
 		return { backend, id };
@@ -1154,8 +1190,7 @@ describe("pollActuation", () => {
 		expect(
 			await backend.run(async (context) => context.db.get(id))
 		).toMatchObject({
-			actuation: "actuated",
-			actuatedAt: T0,
+			details: { actuation: "actuated", actuatedAt: T0 },
 		});
 	});
 
@@ -1176,7 +1211,7 @@ describe("pollActuation", () => {
 		expect(
 			await backend.run(async (context) => context.db.get(id))
 		).toMatchObject({
-			actuation: "accepted",
+			details: { actuation: "accepted" },
 		});
 		const jobs = await backend.run(async (context) =>
 			context.db.system.query("_scheduled_functions").collect()

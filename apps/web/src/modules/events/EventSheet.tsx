@@ -16,6 +16,7 @@ import { createDraftGuard } from "../../shared/entity/createDraftGuard.ts";
 import { EntitySheetHeader } from "../../shared/entity/EntitySheetHeader.tsx";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { ICONS } from "../../shared/icons.ts";
+import { HistorySection } from "../../shared/log/HistorySection.tsx";
 import type { SheetOpenProps } from "../../shared/types.ts";
 import { rowViewKey } from "../../shared/views/viewKey.ts";
 
@@ -136,6 +137,7 @@ function EventDetailAccordion(props: {
 					attendees={props.attendees}
 				/>
 			</Show>
+			<HistorySection table="events" id={props.event()._id} />
 		</Accordion.Root>
 	);
 }

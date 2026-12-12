@@ -3,6 +3,8 @@ import { convexTest } from "convex-test";
 import { ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, vi, describe } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+
 import { api, internal } from "./_generated/api";
 import { drawSignedPdf } from "./agreements/pdf.ts";
 import schema from "./schema.ts";
@@ -724,5 +726,47 @@ describe("verifyAgreement gate", () => {
 				.withIdentity({ email: "board@example.com" })
 				.action(api.agreements.verifyAgreement, { personId })
 		).toEqual({ ok: false });
+	});
+});
+
+describe("agreement activity log", () => {
+	it("recordSignature logs one agreement.signed row against the signature", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedPerson(backend, "ada@example.com", "member");
+		const fileId = await backend.run((context) =>
+			context.storage.store(new Blob(["x"]))
+		);
+		await backend.mutation(internal.agreementsInternal.recordSignature, {
+			personId: id,
+			email: "ada@example.com",
+			variant: "member",
+			signedName: "Ada Lovelace",
+			agreementVersion: "1",
+			agreementHash: "h",
+			signedAt: Date.now(),
+			fileId,
+		});
+		const signature = await backend.run((context) =>
+			context.db
+				.query("signatures")
+				.withIndex("by_person", (range) => range.eq("personId", id))
+				.unique()
+		);
+		const rows = await backend.run((context) =>
+			context.db.query("activityLog").collect()
+		);
+		const signed = rows.filter((row) => row.kind === "agreement.signed");
+		expect(signed.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "agreement.signed",
+				actor: "person",
+				actorId: id,
+				personId: id,
+				entity: `signatures:${signature?._id}`,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
 	});
 });

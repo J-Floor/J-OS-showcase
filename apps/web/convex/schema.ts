@@ -2,6 +2,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { activityKind, activityModule } from "./lib/activity/kinds.ts";
 import { roleCountsValidator, viewSummaryValidator } from "./lib/appViews.ts";
 import {
 	chatHeartbeat,
@@ -311,6 +312,59 @@ export const perkRequestStatus = v.union(
 	...PERK_REQUEST_STATUSES.map((status) => v.literal(status))
 );
 
+/** A scalar a field edit may keep (allow-listed fields only). */
+export const editValue = v.union(v.string(), v.number(), v.boolean(), v.null());
+
+/** One details shape per activity-log kind family. Defined here, not in
+ *  `lib/activity/details.ts`, because it reads the door validators above and
+ *  `details.ts` importing this file would be a cycle. `details.ts` re-exports it. */
+export const activityDetails = v.union(
+	v.object({ type: v.literal("none") }),
+	v.object({
+		type: v.literal("fieldEdit"),
+		field: v.string(),
+		before: v.optional(editValue),
+		after: v.optional(editValue),
+	}),
+	v.object({
+		type: v.literal("fields"),
+		// Names only: which fields changed, no values.
+		fields: v.array(v.string()),
+	}),
+	v.object({
+		type: v.literal("transition"),
+		event: v.string(),
+		from: v.optional(v.string()),
+		to: v.optional(v.string()),
+	}),
+	v.object({ type: v.literal("step"), stepId: v.string() }),
+	v.object({ type: v.literal("email"), template: v.string() }),
+	v.object({
+		type: v.literal("merge"),
+		droppedEmail: v.optional(v.string()),
+	}),
+	v.object({
+		type: v.literal("door"),
+		trigger: doorLogTrigger,
+		lockNames: v.array(v.string()),
+		detail: v.optional(v.string()),
+		durationMs: v.optional(v.number()),
+		actuation: v.optional(doorActuation),
+		requestedAt: v.optional(v.number()),
+		actuatedAt: v.optional(v.number()),
+	}),
+	v.object({
+		type: v.literal("doorOverride"),
+		// What `door.ts` stores today in `after`. No `reason`: `setOverride`
+		// takes it as free text from the client.
+		state: doorOverride,
+	}),
+	v.object({ type: v.literal("perkRequest"), status: perkRequestStatus }),
+	v.object({ type: v.literal("chat"), suggestionKind }),
+	v.object({ type: v.literal("count"), count: v.number() }),
+	v.object({ type: v.literal("move"), from: v.number(), to: v.number() })
+);
+
 export default defineSchema({
 	people: defineTable({
 		// email is unique: sign-in mails a link to it. The name pair is display-only.
@@ -364,7 +418,7 @@ export default defineSchema({
 				// Retired with the Welcome Tour: the current app neither reads nor
 				// writes it. App builds cached from before the removal still run
 				// the tour while it is missing, so it stays set
-				// (`migrations:restoreTourSeen`) until those builds are gone.
+				// (legacy/restoreTourSeen.ts; exit in legacy/registry.ts).
 				tourSeen: v.optional(v.boolean()),
 			})
 		),
@@ -474,6 +528,54 @@ export default defineSchema({
 		.index("by_person_and_kind", ["personId", "kind"])
 		.index("by_kind_and_at", ["kind", "at"])
 		.index("by_perkRequestId_and_at", ["perkRequestId", "at"]),
+	/**
+	 * The activity log: everything people and the system did
+	 * (`lib/activity/log.ts`). One row per action. `personId` is the person
+	 * the row is about; `entity` and `related` name other subjects as
+	 * "<table>:<id>" and never a person. `slot` and `outcome` are set only on
+	 * door rows, for the unlock debounce.
+	 */
+	activityLog: defineTable({
+		at: v.number(),
+		kind: activityKind,
+		module: activityModule,
+		actor: v.union(
+			v.literal("person"),
+			v.literal("system"),
+			v.literal("unknown")
+		),
+		actorId: v.optional(v.id("people")),
+		personId: v.optional(v.id("people")),
+		entity: v.optional(v.string()),
+		related: v.optional(v.string()),
+		label: v.optional(v.string()),
+		email: v.optional(v.string()),
+		slot: v.optional(lockSlot),
+		outcome: v.optional(doorLogOutcome),
+		details: activityDetails,
+	})
+		.index("by_at", ["at"])
+		.index("by_module_and_at", ["module", "at"])
+		.index("by_kind_and_at", ["kind", "at"])
+		.index("by_actorId_and_at", ["actorId", "at"])
+		.index("by_actorId_and_personId_and_at", ["actorId", "personId", "at"])
+		.index("by_personId_and_at", ["personId", "at"])
+		.index("by_entity_and_at", ["entity", "at"])
+		.index("by_related_and_at", ["related", "at"])
+		.index("by_email", ["email"])
+		.index("by_personId_and_slot_and_outcome_and_at", [
+			"personId",
+			"slot",
+			"outcome",
+			"at",
+		])
+		.index("by_personId_and_kind_and_at", ["personId", "kind", "at"])
+		.index("by_module_and_actorId_and_at", ["module", "actorId", "at"])
+		.index("by_module_and_personId_and_at", ["module", "personId", "at"])
+		.searchIndex("search_label", {
+			searchField: "label",
+			filterFields: ["module", "actorId", "personId"],
+		}),
 	/**
 	 * Per-person UI state that changes often (the last module route viewed).
 	 * Kept off `people` on purpose: the roster queries are live subscriptions
@@ -933,11 +1035,14 @@ export default defineSchema({
 		pollSecretHash: v.string(),
 		expiresAt: v.number(),
 		label: v.optional(v.string()),
-		/** A board member approved it. A flag, not a person id: TV rows hold no person reference. */
+		/** A board member approved it. */
 		approved: v.optional(v.boolean()),
+		/** The board member who approved it; the claim logs the device under them. Erasure strips it; a pairing names its approver until the sweep deletes it. */
+		approvedBy: v.optional(v.id("people")),
 		/** Set when the device token was handed to the TV; the row is then spent. */
 		deviceId: v.optional(v.id("tvDevices")),
 	})
+		.index("by_approvedBy", ["approvedBy"])
 		.index("by_codeHash", ["codeHash"])
 		.index("by_pollSecretHash", ["pollSecretHash"])
 		.index("by_expiresAt", ["expiresAt"]),

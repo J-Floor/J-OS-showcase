@@ -160,26 +160,6 @@ The JSON travels as one shell argument, and Linux caps a single argument at
 about 128 KB. A handwriting PNG is a few KB, far below that; a much larger file
 fails with "Argument list too long" before it reaches Convex.
 
-Real `stageSince`, not the cutover moment:
-
-```bash
-bunx convex run backfillStageSince:preview --prod
-```
-
-```bash
-bunx convex run backfillStageSince:run --prod
-```
-
-Fix approvals/signatures dated 2025-12-31 (run BEFORE `backfillStageSince`):
-
-```bash
-bunx convex run fixImportedDates:preview --prod
-```
-
-```bash
-bunx convex run fixImportedDates:run --prod
-```
-
 Fix the `accessFrom` year 2026→2025 typo (no `dryRun` on these):
 
 ```bash

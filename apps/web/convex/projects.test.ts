@@ -1,8 +1,11 @@
 // @vitest-environment edge-runtime
 import { convexTest, type TestConvex } from "convex-test";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 
+import { activityRows, activityShapes } from "../test-stubs/activityRows.ts";
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -81,9 +84,7 @@ async function taskCount(
 /** convex-test records a scheduled job when it is queued (see
  *  convex/AGENTS.md), so its name and args prove which function was queued. */
 async function detachJobs(backend: ReturnType<typeof convexTest>) {
-	const jobs = await backend.run((context) =>
-		context.db.system.query("_scheduled_functions").collect()
-	);
+	const jobs = await scheduledJobs(backend);
 	return jobs.filter((job) => job.name === "projects:detachProjectTasks");
 }
 
@@ -253,9 +254,7 @@ test("the leader email deep-links to the project, not the timeline", async () =>
 		name: "Apollo",
 		leaderId,
 	});
-	const jobs = await backend.run((context) =>
-		context.db.system.query("_scheduled_functions").collect()
-	);
+	const jobs = await scheduledJobs(backend);
 	expect(jobs).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({
@@ -357,5 +356,147 @@ describe("project text rules", () => {
 		const row = await backend.run(async (context) => context.db.get(id));
 		expect(row?.startDate).toBe(30);
 		expect(row?.endDate).toBe(40);
+	});
+});
+
+describe("project activity log", () => {
+	const BOARD_EMAIL = "b@example.org";
+
+	async function seedBoardWithId(backend: TestConvex<typeof schema>) {
+		const boardId = await backend.run((context) =>
+			context.db.insert("people", {
+				email: BOARD_EMAIL,
+				firstName: "B",
+				lastName: "O",
+				tier: "board",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		return { board: backend.withIdentity({ email: BOARD_EMAIL }), boardId };
+	}
+
+	it("create logs project.created with the name as label", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard, boardId } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "project.created",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `projects:${id}`,
+				related: undefined,
+				label: "Launch",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("one changed field logs project.updated with its values", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard, boardId } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.update, { id, name: "Launch 2" });
+		const rows = await activityRows(backend);
+		expect(rows.slice(1).map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "project.updated",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `projects:${id}`,
+				related: undefined,
+				label: "Launch 2",
+				details: {
+					type: "fieldEdit",
+					field: "name",
+					before: "Launch",
+					after: "Launch 2",
+				},
+			},
+		]);
+	});
+
+	it("several changed fields log their names only", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.update, {
+			id,
+			name: "Launch 2",
+			startDate: Date.parse("2026-06-01"),
+		});
+		const rows = await activityRows(backend);
+		expect(rows[1]?.details).toEqual({
+			type: "fields",
+			fields: ["name", "startDate"],
+		});
+	});
+
+	it("an update that changes nothing writes no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.update, { id, name: "Launch" });
+		expect(await activityRows(backend)).toHaveLength(1);
+	});
+
+	it("remove logs project.removed with the name read before the delete", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard, boardId } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.remove, { id });
+		const rows = await activityRows(backend);
+		expect(rows.slice(1).map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "project.removed",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `projects:${id}`,
+				related: undefined,
+				label: "Launch",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("a second remove of a gone project writes no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard } = await seedBoardWithId(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.remove, { id });
+		await asBoard.mutation(api.projects.remove, { id });
+		const rows = await activityRows(backend);
+		const removed = rows.filter((row) => row.kind === "project.removed");
+		expect(removed).toHaveLength(1);
+	});
+	it("a leader change logs the field name only, never the person id", async () => {
+		const backend = convexTest(schema, modules);
+		const { board: asBoard } = await seedBoardWithId(backend);
+		const leaderId = await seedLeader(backend);
+		const id = await asBoard.mutation(api.projects.create, {
+			name: "Launch",
+		});
+		await asBoard.mutation(api.projects.update, { id, leaderId });
+		const rows = await activityRows(backend);
+		expect(rows[1]?.details).toEqual({
+			type: "fieldEdit",
+			field: "leaderId",
+		});
 	});
 });

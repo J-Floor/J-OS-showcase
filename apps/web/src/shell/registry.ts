@@ -2,6 +2,7 @@ import { analyticsModule } from "../modules/analytics/index.ts";
 import { communityModule } from "../modules/community/index.ts";
 import { eventsModule } from "../modules/events/index.ts";
 import { inventoryModule } from "../modules/inventory/index.ts";
+import { logModule } from "../modules/log/index.ts";
 import { perksModule } from "../modules/perks/index.ts";
 import { spaceModule } from "../modules/space/index.ts";
 import { tasksModule } from "../modules/tasks/index.ts";
@@ -20,5 +21,6 @@ export const modules: ModuleManifest[] = [
 	inventoryModule,
 	perksModule,
 	tasksModule,
+	logModule,
 	analyticsModule,
 ];

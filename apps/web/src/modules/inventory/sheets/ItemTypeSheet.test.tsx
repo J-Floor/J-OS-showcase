@@ -1,14 +1,9 @@
 // @vitest-environment happy-dom
 import { ShortcutPeekProvider } from "@j-os/design-system";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
+/** The sheet's Log section is board-only, so every render here is a board. */
 import { afterEach, expect, test, vi } from "vitest";
 
 const { mockCreate, mockUpdate, mockRemove, mockUseItemsByType } = vi.hoisted(
@@ -44,6 +39,14 @@ vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
 // The board-only view badge reads a query these tests do not serve.
 vi.mock("../../../shared/views/ViewCount.tsx");
 
+// The log has its own tests. Here it is a stub that shows the source it gets,
+// so a test can read which record its History section is on.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../data/inventoryData.ts", () => ({
 	useCategories: () => ({
 		data: () => [
@@ -77,6 +80,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemTypeColumns } from "../columns/itemTypeColumns.tsx";
@@ -96,7 +100,7 @@ const chairType: ItemType = {
 };
 
 test("new item type: Create is disabled until a name and category are set", () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	expect(screen.getByText("New item type")).toBeInTheDocument();
 	expect(
 		screen.getByRole("button", { name: /Create item type/ })
@@ -104,7 +108,7 @@ test("new item type: Create is disabled until a name and category are set", () =
 });
 
 test("editing an existing item type shows its fields and no create button", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	expect(screen.getByRole("heading", { name: "Chair" })).toBeInTheDocument();
@@ -119,7 +123,7 @@ test("editing an existing item type shows its fields and no create button", () =
 });
 
 test("an item type's category cannot be cleared", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	fireEvent.click(screen.getByRole("button", { name: "Unlock to edit" }));
@@ -128,7 +132,7 @@ test("an item type's category cannot be cleared", () => {
 });
 
 test("blurring the name field autosaves that field only", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -143,7 +147,7 @@ test("blurring the name field autosaves that field only", () => {
 });
 
 test("edit mode: the items accordion lists the type's items by asset tag", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	expect(mockUseItemsByType).toHaveBeenCalledWith(chairType._id);
@@ -153,7 +157,7 @@ test("edit mode: the items accordion lists the type's items by asset tag", () =>
 });
 
 test("create mode: no items sublist is rendered and no type id is requested", () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	expect(mockUseItemsByType).toHaveBeenCalledWith(undefined);
 	expect(screen.queryByText(/^Items \(/)).not.toBeInTheDocument();
 	expect(screen.queryByText("A00001")).not.toBeInTheDocument();
@@ -162,7 +166,9 @@ test("create mode: no items sublist is rendered and no type id is requested", ()
 // --- tri-state: create / loading / loaded --------------------------------
 
 test("loading: shows a skeleton, not the create form or the 'New item type' title", () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} loading />);
+	renderAs("board", () => (
+		<ItemTypeSheet open onOpenChange={() => {}} loading />
+	));
 	expect(screen.queryByText("New item type")).toBeNull();
 	expect(screen.queryByLabelText("Name")).toBeNull();
 	expect(
@@ -173,7 +179,7 @@ test("loading: shows a skeleton, not the create form or the 'New item type' titl
 });
 
 test("loading with an item type also set (stale-during-refetch) still shows the skeleton, not the name", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet
 			open
 			onOpenChange={() => {}}
@@ -186,7 +192,7 @@ test("loading with an item type also set (stale-during-refetch) still shows the 
 });
 
 test("no item type, not loading: shows the create form and 'New item type' title", () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	expect(screen.getByText("New item type")).toBeInTheDocument();
 	expect(screen.getByLabelText("Name")).toBeInTheDocument();
 	expect(
@@ -195,7 +201,7 @@ test("no item type, not loading: shows the create form and 'New item type' title
 });
 
 test("items still loading: skeleton list and count skeleton, no '(0)' or empty copy", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet
 			open
 			onOpenChange={() => {}}
@@ -211,7 +217,7 @@ test("items still loading: skeleton list and count skeleton, no '(0)' or empty c
 });
 
 test("items loaded empty: shows (0) and the empty copy", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet
 			open
 			onOpenChange={() => {}}
@@ -231,7 +237,7 @@ test("morph: the item type's columns pair with the sheet values showing the same
 	expect(row.title).toBe("name");
 	expect(row.cells).toEqual(["categoryName", "description"]);
 
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	// The name column is the row's title: it flies into the sheet title.
@@ -239,13 +245,13 @@ test("morph: the item type's columns pair with the sheet values showing the same
 });
 
 test("the header names the item type in edit mode and says 'New item type' in create mode", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	expect(screen.getByRole("heading", { name: "Chair" })).toBeInTheDocument();
 	cleanup();
 
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	expect(
 		screen.getByRole("heading", { name: "New item type" })
 	).toBeInTheDocument();
@@ -254,7 +260,7 @@ test("the header names the item type in edit mode and says 'New item type' in cr
 // --- keys: E unlocks, Delete deletes ---------------------------------------
 
 test("item type: E unlocks the fields, once; they start locked", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -268,7 +274,7 @@ test("item type: E unlocks the fields, once; they start locked", () => {
 test("item type: Delete removes the open row once; typing, a shut sheet and a create form ignore it", async () => {
 	mockRemove.mockResolvedValue(undefined);
 	const [open, setOpen] = createSignal(true);
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet
 			open={open()}
 			onOpenChange={() => {}}
@@ -294,14 +300,14 @@ test("item type: Delete removes the open row once; typing, a shut sheet and a cr
 	expect(mockRemove).not.toHaveBeenCalled();
 	cleanup();
 
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	fireEvent.keyDown(document, { key: "Delete" });
 	await Promise.resolve();
 	expect(mockRemove).not.toHaveBeenCalled();
 });
 
 test("item type: the header Delete and unlock buttons name their keys in a chip while peeking", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ShortcutPeekProvider>
 			<ShortcutPeekButton />
 			<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
@@ -332,7 +338,7 @@ async function fillCreateForm(description?: string): Promise<void> {
 test("create mode: Create sends the name, category and description, then closes the sheet", async () => {
 	mockCreate.mockResolvedValue(undefined);
 	const onOpenChange = vi.fn();
-	render(() => <ItemTypeSheet open onOpenChange={onOpenChange} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={onOpenChange} />);
 	await fillCreateForm("Height adjustable");
 	const create = screen.getByRole("button", { name: /Create item type/ });
 	await waitFor(() => {
@@ -354,7 +360,7 @@ test("create mode: Create sends the name, category and description, then closes 
 
 test("create mode: the description is sent as typed; the server leaves a blank one out", async () => {
 	mockCreate.mockResolvedValue(undefined);
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	await fillCreateForm("   ");
 	const create = screen.getByRole("button", { name: /Create item type/ });
 	await waitFor(() => {
@@ -372,7 +378,7 @@ test("create mode: the description is sent as typed; the server leaves a blank o
 });
 
 test("create mode: a name and category are both needed before anything is sent", async () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	fireEvent.input(screen.getByLabelText("Name"), {
 		target: { value: "Desk" },
 	});
@@ -386,7 +392,7 @@ test("create mode: a name and category are both needed before anything is sent",
 test("create mode: a refused create shows the reason and keeps the sheet open", async () => {
 	mockCreate.mockRejectedValue(new Error("refused"));
 	const onOpenChange = vi.fn();
-	render(() => <ItemTypeSheet open onOpenChange={onOpenChange} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={onOpenChange} />);
 	await fillCreateForm();
 	const create = screen.getByRole("button", { name: /Create item type/ });
 	await waitFor(() => {
@@ -398,7 +404,7 @@ test("create mode: a refused create shows the reason and keeps the sheet open", 
 });
 
 test("item type: typing a name sends no update until it is blurred", async () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	fireEvent.input(screen.getByLabelText("Name"), {
@@ -409,7 +415,7 @@ test("item type: typing a name sends no update until it is blurred", async () =>
 });
 
 test("item type: a blank name refused on blur sends nothing and says Required.", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -420,7 +426,7 @@ test("item type: a blank name refused on blur sends nothing and says Required.",
 });
 
 test("item type: a cleared description saves null on blur", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet
 			open
 			onOpenChange={() => {}}
@@ -440,7 +446,7 @@ test("item type: a cleared description saves null on blur", () => {
 
 test("item type: typing a name then closing sends one update to that type", () => {
 	const onOpenChange = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={onOpenChange} itemType={chairType} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -464,7 +470,7 @@ test("item type: switching to another type without a blur saves only the first t
 		name: "Stool",
 	};
 	const [shown, setShown] = createSignal<ItemType | undefined>(chairType);
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={shown()} />
 	));
 	fireEvent.input(screen.getByLabelText("Name"), {
@@ -483,7 +489,7 @@ test("item type: switching to another type without a blur saves only the first t
 });
 
 test("item type: a name typed in create mode enables Create without any write", () => {
-	render(() => <ItemTypeSheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <ItemTypeSheet open onOpenChange={() => {}} />);
 	expect(mockUpdate).not.toHaveBeenCalled();
 	fireEvent.input(screen.getByLabelText("Name"), {
 		target: { value: "Armchair" },
@@ -499,7 +505,7 @@ test("item type: a delete refused by its items says why, in edit mode", async ()
 			message: "Items still use this item type.",
 		})
 	);
-	render(() => (
+	renderAs("board", () => (
 		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
 	));
 	fireEvent.keyDown(document, { key: "Delete" });
@@ -507,4 +513,20 @@ test("item type: a delete refused by its items says why, in edit mode", async ()
 		await screen.findByText("Items still use this item type.")
 	).toBeInTheDocument();
 	expect(mockRemove).toHaveBeenCalledWith(chairType._id);
+});
+
+test("History: the board sees the section, and its log waits until it is opened", () => {
+	renderAs("board", () => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(screen.queryByTestId("log-view")).toBeNull();
+});
+
+test("History: a member sees no History section", () => {
+	renderAs("member", () => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+	expect(screen.queryByTestId("log-view")).toBeNull();
 });

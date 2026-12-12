@@ -44,8 +44,8 @@ vi.mock("convex-solidjs", async () => {
 
 import { createDoorAttempt } from "./doorAttempt.ts";
 
-function attemptId(value: string): Id<"doorLog"> {
-	return value as Id<"doorLog">;
+function attemptId(value: string): Id<"activityLog"> {
+	return value as Id<"activityLog">;
 }
 
 afterEach(() => {

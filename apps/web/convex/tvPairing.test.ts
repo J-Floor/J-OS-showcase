@@ -1,5 +1,8 @@
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { activityShapes } from "../test-stubs/activityRows.ts";
+import { boardId } from "../test-stubs/boardId.ts";
 
 import { api, internal } from "./_generated/api";
 import { TV_CORS_HEADERS, TV_LIMITS } from "./lib/tv/constants.ts";
@@ -14,7 +17,7 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-type Backend = ReturnType<typeof convexTest>;
+type Backend = TestConvex<typeof schema>;
 
 async function seedPerson(
 	backend: Backend,
@@ -460,5 +463,121 @@ describe("preflightResponse", () => {
 		const response = preflightResponse();
 		expect(response.status).toBe(204);
 		expectCors(response);
+	});
+});
+
+describe("claim logs the device", () => {
+	it("logs one device row under the approver, related to the pairing", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const { code, pollSecretHash } = await start(backend, "1");
+		await asBoard.mutation(api.tv.approvePairing, {
+			code,
+			label: "Lounge TV",
+		});
+		expect(await activityShapes(backend)).toEqual([]);
+		const pairingId = await backend.run(async (context) => {
+			const row = await context.db
+				.query("tvPairings")
+				.withIndex("by_pollSecretHash", (range) =>
+					range.eq("pollSecretHash", pollSecretHash)
+				)
+				.first();
+			return row?._id;
+		});
+		await backend.mutation(internal.tvInternal.claimPairing, {
+			pollSecretHash,
+			tokenHash: "t1",
+			now: Date.now(),
+		});
+		const [device] = await devices(backend);
+		const deviceId = device._id;
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.device_paired",
+				actor: "person",
+				actorId: await boardId(backend),
+				personId: undefined,
+				entity: `tvDevices:${String(deviceId)}`,
+				related: `tvPairings:${String(pairingId)}`,
+				label: "Lounge TV",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs as a system job when the pairing has no approver", async () => {
+		const backend = convexTest(schema, modules);
+		const pollSecretHash = "poll-legacy";
+		const pairingId = await backend.run((context) =>
+			context.db.insert("tvPairings", {
+				codeHash: "unused",
+				pollSecretHash,
+				expiresAt: Date.now() + 60_000,
+				label: "Old TV",
+				approved: true,
+			})
+		);
+		await backend.mutation(internal.tvInternal.claimPairing, {
+			pollSecretHash,
+			tokenHash: "t1",
+			now: Date.now(),
+		});
+		const [device] = await devices(backend);
+		const deviceId = device._id;
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "tv.device_paired",
+				actor: "system",
+				actorId: undefined,
+				personId: undefined,
+				entity: `tvDevices:${String(deviceId)}`,
+				related: `tvPairings:${pairingId}`,
+				label: "Old TV",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs nothing for an approved pairing that expired before the claim", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.run((context) =>
+			context.db.insert("tvPairings", {
+				codeHash: "unused",
+				pollSecretHash: "poll-expired",
+				expiresAt: 1_000,
+				approved: true,
+			})
+		);
+		const outcome = await backend.mutation(
+			internal.tvInternal.claimPairing,
+			{ pollSecretHash: "poll-expired", tokenHash: "t1", now: 2_000 }
+		);
+		expect(outcome).toBe("expired");
+		expect(await activityShapes(backend)).toEqual([]);
+	});
+
+	it("logs nothing for an approved pairing refused at the device cap", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.run(async (context) => {
+			for (let index = 0; index < TV_LIMITS.maxDevices; index++)
+				await context.db.insert("tvDevices", {
+					tokenHash: `full-${index}`,
+					label: "TV",
+					createdAt: 1,
+				});
+			await context.db.insert("tvPairings", {
+				codeHash: "unused",
+				pollSecretHash: "poll-capped",
+				expiresAt: Date.now() + 60_000,
+				approved: true,
+			});
+		});
+		const outcome = await backend.mutation(
+			internal.tvInternal.claimPairing,
+			{ pollSecretHash: "poll-capped", tokenHash: "t1", now: Date.now() }
+		);
+		expect(outcome).toBe("unknown");
+		expect(await activityShapes(backend)).toEqual([]);
 	});
 });

@@ -4,12 +4,15 @@ import type { Infer } from "convex/values";
 
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { type MutationCtx } from "./_generated/server";
+import type { ActivityEntry } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { DAY_MS } from "./lib/constants.ts";
 import { developmentAdminEmail } from "./lib/devAdmin.ts";
 import { normalizeEmail, personByEmail } from "./lib/emailAddress.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { insertSignature } from "./lib/signatures.ts";
 import type { Wifi } from "./lib/wifi.ts";
+import { actorFor } from "./lifecycle.ts";
 import type { vertical } from "./schema.ts";
 
 type Vertical = Infer<typeof vertical>;
@@ -432,6 +435,7 @@ function offsetByDays(
 const WIPED_TABLES = [
 	"signatures",
 	"personEvents",
+	"activityLog",
 	"purgeLog",
 	"personState",
 	"people",
@@ -506,28 +510,8 @@ const DAYS_BEFORE_STAGE = {
 	fieldEdit: 2,
 };
 
-type HistoryKind =
-	| "transition"
-	| "field_edit"
-	| "board_task"
-	| "step"
-	| "door"
-	| "email";
-
-type HistoryRow = {
-	at: number;
-	kind: HistoryKind;
-	event?: string;
-	from?: string;
-	to?: string;
-	field?: string;
-	before?: unknown;
-	after?: unknown;
-	meta?: unknown;
-	actorId?: Id<"people">;
-};
-
 type HistoryContext = {
+	personId: Id<"people">;
 	actorId: Id<"people"> | undefined;
 	entry: SeedEntry;
 	stageSince: number;
@@ -538,42 +522,58 @@ function daysBefore(stageSince: number, days: number): number {
 }
 
 function signUpRows({
+	personId,
 	actorId,
 	entry,
 	stageSince,
-}: HistoryContext): HistoryRow[] {
-	// Everyone applied and was verified.
-	const rows: HistoryRow[] = [
+}: HistoryContext): ActivityEntry[] {
+	// Everyone applied and was verified. The applicant acted, not a board member.
+	const rows: ActivityEntry[] = [
 		{
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.signUp),
-			kind: "transition",
-			event: "SIGN_UP",
-			to: "prospect.unverified",
+			kind: "person.transition",
+			personId,
+			actorId: personId,
+			details: {
+				type: "transition",
+				event: "SIGN_UP",
+				to: "prospect.unverified",
+			},
 		},
 		{
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.verify),
-			kind: "transition",
-			event: "VERIFY_EMAIL",
-			from: "prospect.unverified",
-			to: "prospect.verified",
+			kind: "person.transition",
+			personId,
+			actorId: personId,
+			details: {
+				type: "transition",
+				event: "VERIFY_EMAIL",
+				from: "prospect.unverified",
+				to: "prospect.verified",
+			},
 		},
 	];
 	if (entry.score !== undefined)
 		rows.push({
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.scored),
-			kind: "transition",
-			event: "SET_SCORE",
-			to: "prospect.queued",
-			...(actorId !== undefined && { actorId }),
+			kind: "person.transition",
+			personId,
+			...actorFor(actorId),
+			details: {
+				type: "transition",
+				event: "SET_SCORE",
+				to: "prospect.queued",
+			},
 		});
 	return rows;
 }
 
 function approvalRows({
+	personId,
 	actorId,
 	entry,
 	stageSince,
-}: HistoryContext): HistoryRow[] {
+}: HistoryContext): ActivityEntry[] {
 	const tier = entry.person?.tier;
 	if (tier === undefined) return [];
 	const approved = tier === "guest" ? "APPROVE_GUEST" : "APPROVE_MEMBER";
@@ -581,67 +581,88 @@ function approvalRows({
 	return [
 		{
 			at: approvedAt,
-			kind: "transition",
-			event: approved,
-			from: "prospect.queued",
-			to: `${tier === "former" ? "member" : tier}.onboarding`,
-			...(actorId !== undefined && { actorId }),
+			kind: "person.transition",
+			personId,
+			...actorFor(actorId),
+			details: {
+				type: "transition",
+				event: approved,
+				from: "prospect.queued",
+				to: `${tier === "former" ? "member" : tier}.onboarding`,
+			},
 		},
-		{ at: approvedAt + ONE_SECOND, kind: "email", meta: "approval" },
+		{
+			at: approvedAt + ONE_SECOND,
+			kind: "person.email",
+			personId,
+			system: true,
+			details: { type: "email", template: "approval" },
+		},
 	];
 }
 
 function signedRows(
-	{ actorId, stageSince }: HistoryContext,
+	{ personId, actorId, stageSince }: HistoryContext,
 	signedVariant: SignedVariant
-): HistoryRow[] {
+): ActivityEntry[] {
 	if (signedVariant === null) return [];
 	return [
 		{
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.document),
-			kind: "step",
-			meta: "document",
+			kind: "person.step",
+			personId,
+			actorId: personId,
+			details: { type: "step", stepId: "document" },
 		},
 		{
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.boardTask),
-			kind: "board_task",
-			meta: "Add to WhatsApp group",
-			...(actorId !== undefined && { actorId }),
+			kind: "person.board_task",
+			personId,
+			...actorFor(actorId),
+			details: { type: "step", stepId: "whatsapp" },
 		},
 	];
 }
 
 function doorRows({
+	personId,
 	actorId,
 	entry,
 	stageSince,
-}: HistoryContext): HistoryRow[] {
+}: HistoryContext): ActivityEntry[] {
 	if (!entry.door) return [];
 	return [
 		{
 			at: stageSince + ONE_SECOND,
-			kind: "door",
-			after: entry.door.override,
-			meta: entry.door.reason,
-			...(actorId !== undefined && { actorId }),
+			kind: "door.override",
+			personId,
+			...actorFor(actorId),
+			details: { type: "doorOverride", state: entry.door.override },
 		},
 	];
 }
 
 function formerRows({
+	personId,
 	actorId,
 	entry,
 	stageSince,
-}: HistoryContext): HistoryRow[] {
+}: HistoryContext): ActivityEntry[] {
 	if (entry.person?.tier !== "former") return [];
 	return [
 		{
 			at: stageSince,
-			kind: "transition",
-			event:
-				entry.person.formerReason === "left" ? "MARK_LEFT" : "KICK_OUT",
-			to: "former.active",
-			...(actorId !== undefined && { actorId }),
+			kind: "person.transition",
+			personId,
+			...actorFor(actorId),
+			details: {
+				type: "transition",
+				event:
+					entry.person.formerReason === "left"
+						? "MARK_LEFT"
+						: "KICK_OUT",
+				to: "former.active",
+			},
 		},
 	];
 }
@@ -666,8 +687,8 @@ async function seedHistory(
 	}
 ): Promise<void> {
 	const { personId, actorId, entry, stageSince } = args;
-	const history = { actorId, entry, stageSince };
-	const rows: HistoryRow[] = [
+	const history = { personId, actorId, entry, stageSince };
+	const rows: ActivityEntry[] = [
 		...signUpRows(history),
 		...approvalRows(history),
 		...signedRows(history, args.signedVariant),
@@ -676,16 +697,18 @@ async function seedHistory(
 		// One field edit, so the timeline's collapsed-by-default kind is populated.
 		{
 			at: daysBefore(stageSince, DAYS_BEFORE_STAGE.fieldEdit),
-			kind: "field_edit",
-			field: "phone",
-			before: undefined,
-			after: "+1 555 0100",
-			...(actorId !== undefined && { actorId }),
+			kind: "person.field_edit",
+			personId,
+			...actorFor(actorId),
+			details: {
+				type: "fieldEdit",
+				field: "phone",
+				after: "+1 555 0100",
+			},
 		},
 	];
 
-	for (const row of rows)
-		await context.db.insert("personEvents", { personId, ...row });
+	for (const row of rows) await logActivity(context, row);
 }
 
 /** The agreement an entry's CURRENT tier requires, if any. */

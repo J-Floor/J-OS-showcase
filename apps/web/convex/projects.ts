@@ -6,6 +6,9 @@ import { err, ok, type Result } from "neverthrow";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, updateDetails } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { authorizeEdit } from "./lib/authGuard.ts";
 import { isActiveBoardLevel } from "./lib/derive.ts";
 import { presentFields } from "./lib/docPatch.ts";
@@ -151,6 +154,13 @@ export const create = can("manage")
 				...presentFields({ ...optional, description }),
 				createdBy: context.viewer._id,
 			});
+			await logActivity(context, {
+				kind: "project.created",
+				actorId: context.viewer._id,
+				entity: entityKey("projects", id),
+				label: name,
+				details: { type: "none" },
+			});
 			await notifyNewProjectLeader(context, {
 				projectId: id,
 				projectName: name,
@@ -194,6 +204,15 @@ export const update = can("manage")
 				)
 			);
 			await context.db.patch(id, clean);
+			const edits = fieldChanges("projects", existing, clean);
+			if (edits.length > 0)
+				await logActivity(context, {
+					kind: "project.updated",
+					actorId: context.viewer._id,
+					entity: entityKey("projects", id),
+					label: (clean.name as string | undefined) ?? existing.name,
+					details: updateDetails(edits),
+				});
 			if (patch.leaderId !== undefined) {
 				await notifyNewProjectLeader(context, {
 					projectId: id,
@@ -221,6 +240,13 @@ export const remove = can("manage")
 				// are detached after, in bounded batches; until then a card's
 				// projectId matches no project, which the tasks UI shows as none.
 				await context.db.delete(id);
+				await logActivity(context, {
+					kind: "project.removed",
+					actorId: context.viewer._id,
+					entity: entityKey("projects", id),
+					label: project.name,
+					details: { type: "none" },
+				});
 				await context.scheduler.runAfter(
 					0,
 					internal.projects.detachProjectTasks,
@@ -235,6 +261,7 @@ export const remove = can("manage")
  * Bounded batch detach of one project's tasks over the `by_project` index.
  * Reschedules itself while a batch comes back full. It converges because
  * clearing `projectId` takes each task out of the range it reads.
+ * Not logged: this is the cascade of `project.removed`, which already records the act.
  */
 export const detachProjectTasks = internalMutation({
 	args: { projectId: v.id("projects") },

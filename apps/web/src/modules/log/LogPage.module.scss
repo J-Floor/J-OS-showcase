@@ -1,0 +1,37 @@
+@use "@j-os/design-system/typography" as typo;
+@use "../../shared/listShell" as shell;
+
+.console {
+	@include shell.console;
+}
+
+.bar {
+	margin-block-end: var(--jf-spacing-near);
+}
+
+.panel:not([hidden]) {
+	@include shell.panel;
+}
+
+.notice {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	align-items: center;
+	justify-content: space-between;
+	margin-block-end: var(--jf-spacing-near);
+}
+
+.noticeText {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	color: var(--jf-fg-muted);
+}
+
+.rangeError {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	color: var(--jf-error-fg);
+}

@@ -8,7 +8,7 @@ import {
 
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { DoorAttemptView } from "../../../convex/doorLog.ts";
+import type { DoorAttemptView } from "../../../convex/lib/activity/doorDetail.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 
 export type DoorAttemptWatch = {
@@ -17,7 +17,7 @@ export type DoorAttemptWatch = {
 	 *  still loading. */
 	result: Accessor<DoorAttemptView | null | undefined>;
 	/** Follows the attempt with this id, dropping any other. */
-	watch: (id: Id<"doorLog">) => void;
+	watch: (id: Id<"activityLog">) => void;
 	stop: () => void;
 };
 
@@ -44,13 +44,13 @@ export function createDoorAttempt(): DoorAttemptWatch {
 		setQuery(null);
 	}
 
-	function watch(id: Id<"doorLog">) {
+	function watch(id: Id<"activityLog">) {
 		stop();
 		if (isClosed) return;
 		createRoot((disposeRoot) => {
 			dispose = disposeRoot;
 			const attempt = useQuery(
-				api.doorLog.attempt,
+				api.log.attempt,
 				{ id },
 				{ keepPreviousData: false, linger: false }
 			);

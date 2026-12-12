@@ -5,6 +5,7 @@ import { type MutationCtx } from "../_generated/server";
 import { scheduleGuestExpiringSoon } from "../notify/guests.ts";
 import { notify } from "../notify/notify.ts";
 
+import { logActivity } from "./activity/log.ts";
 import { onboardingWithoutStep } from "./lifecycle.ts";
 import { type Effect, type LifecycleEvent } from "./lifecycleTypes.ts";
 import { displayName } from "./names.ts";
@@ -64,13 +65,12 @@ async function scheduleEffectEmail(
 
 const EFFECT_HANDLERS: { [Kind in Effect["type"]]: EffectHandler<Kind> } = {
 	EMAIL: async (context, person, effect) => {
-		// Every lifecycle email is auditable: one row per send, kind "email",
-		// with the template in `meta`.
-		await context.db.insert("personEvents", {
+		// Every lifecycle email is auditable: one row per send, with the template.
+		await logActivity(context, {
+			kind: "person.email",
 			personId: person._id,
-			at: Date.now(),
-			kind: "email",
-			meta: effect.template,
+			system: true,
+			details: { type: "email", template: effect.template },
 		});
 		await scheduleEffectEmail(context, person, effect.template);
 	},

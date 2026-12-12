@@ -4,6 +4,9 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, fieldNames } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
@@ -75,7 +78,12 @@ export const approvePairing = can("manage")
 			).length;
 			if (active.length + reserved >= TV_LIMITS.maxDevices)
 				refuse({ type: "TvTooManyDevices" });
-			await context.db.patch(row._id, { label, approved: true });
+			// The device is logged when its TV claims it (`tvInternal.claimPairing`).
+			await context.db.patch(row._id, {
+				label,
+				approved: true,
+				approvedBy: context.viewer._id,
+			});
 		},
 	});
 
@@ -252,6 +260,13 @@ export const createSlide = can("manage")
 				updatedAt: Date.now(),
 			});
 			await bumpVersion(context);
+			await logActivity(context, {
+				kind: "tv.slide_created",
+				actorId: context.viewer._id,
+				entity: entityKey("tvSlides", id),
+				label: title,
+				details: { type: "none" },
+			});
 			return id;
 		},
 	});
@@ -328,6 +343,18 @@ export const updateSlide = can("manage")
 			if (args.enabled !== undefined) patch.enabled = args.enabled;
 			await context.db.patch(slide._id, patch);
 			await bumpVersion(context);
+			// `updatedAt` is the TV's download marker, not a board edit.
+			const edited: Partial<Doc<"tvSlides">> = { ...patch };
+			delete edited.updatedAt;
+			const changes = fieldChanges("tvSlides", slide, edited);
+			if (changes.length > 0)
+				await logActivity(context, {
+					kind: "tv.slide_updated",
+					actorId: context.viewer._id,
+					entity: entityKey("tvSlides", slide._id),
+					label: patch.title ?? slide.title,
+					details: { type: "fields", fields: fieldNames(changes) },
+				});
 		},
 	});
 
@@ -346,6 +373,13 @@ export const deleteSlide = can("manage")
 			if (slide.fileId) await context.storage.delete(slide.fileId);
 			await context.db.delete(slide._id);
 			await bumpVersion(context);
+			await logActivity(context, {
+				kind: "tv.slide_deleted",
+				actorId: context.viewer._id,
+				entity: entityKey("tvSlides", slide._id),
+				label: slide.title,
+				details: { type: "none" },
+			});
 		},
 	});
 
@@ -383,6 +417,17 @@ export const moveSlide = can("manage")
 			await context.db.patch(slide._id, { position: neighbour.position });
 			await context.db.patch(neighbour._id, { position: slide.position });
 			await bumpVersion(context);
+			await logActivity(context, {
+				kind: "tv.slide_moved",
+				actorId: context.viewer._id,
+				entity: entityKey("tvSlides", slide._id),
+				label: slide.title,
+				details: {
+					type: "move",
+					from: slide.position,
+					to: neighbour.position,
+				},
+			});
 		},
 	});
 
@@ -404,23 +449,33 @@ export const setTransition = can("manage")
 		args: { transition: transitionValue },
 		handler: async (context, args): Promise<void> => {
 			const config = await ensureConfig(context);
-			if (config.xml !== undefined) {
-				await editConfig(context, (current) => ({
-					...current,
-					transition: args.transition,
-				}));
-				return;
-			}
-			await context.db.patch(config._id, {
+			await (config.xml === undefined
+				? context.db.patch(config._id, {
+						transition: args.transition,
+						version: config.version + 1,
+					})
+				: editConfig(context, (current) => ({
+						...current,
+						transition: args.transition,
+					})));
+			const changes = fieldChanges("tvConfig", config, {
 				transition: args.transition,
-				version: config.version + 1,
 			});
+			const [change] = changes;
+			if (changes.length > 0)
+				await logActivity(context, {
+					kind: "tv.transition_set",
+					actorId: context.viewer._id,
+					entity: entityKey("tvConfig", config._id),
+					label: "Transition",
+					details: change,
+				});
 		},
 	});
 
 /**
  * Board-only: the paired TVs: every live one plus the latest revoked ones.
- * Device rows hold no person reference, so erasing a board member cannot affect this.
+ * Device rows hold no person reference, so erasing a board member cannot change this list.
  */
 export const listDevices = can("manage")
 	.the("Space")
@@ -457,6 +512,33 @@ async function boardDevice(
 	return getOrRefuse(context.db, id, { type: "TvDeviceNotFound" });
 }
 
+type ScheduleDay = NonNullable<Doc<"tvDevices">["schedule"]>[number];
+
+/** Field-by-field equality of two weekly schedules; absent equals absent. */
+function isSameSchedule(
+	before: readonly ScheduleDay[] | undefined,
+	after: readonly ScheduleDay[] | undefined
+): boolean {
+	if (before === undefined || after === undefined) return before === after;
+	return (
+		before.length === after.length &&
+		before.every((day, index) => {
+			const other = after[index];
+			return (
+				day.day === other.day &&
+				day.closed === other.closed &&
+				day.on === other.on &&
+				day.off === other.off
+			);
+		})
+	);
+}
+
+/** A TV's name for the log; a TV with no name reads as "TV". */
+function deviceLabel(device: Doc<"tvDevices">): string {
+	return device.label.trim() === "" ? "TV" : device.label;
+}
+
 /** Board-only: cut a TV off. Its token stops working; the row stays listed. */
 export const revokeDevice = can("manage")
 	.the("Space")
@@ -464,8 +546,15 @@ export const revokeDevice = can("manage")
 		args: { id: v.id("tvDevices") },
 		handler: async (context, args): Promise<void> => {
 			const device = await boardDevice(context, args.id);
-			if (device.revokedAt === undefined)
-				await context.db.patch(device._id, { revokedAt: Date.now() });
+			if (device.revokedAt !== undefined) return;
+			await context.db.patch(device._id, { revokedAt: Date.now() });
+			await logActivity(context, {
+				kind: "tv.device_revoked",
+				actorId: context.viewer._id,
+				entity: entityKey("tvDevices", device._id),
+				label: deviceLabel(device),
+				details: { type: "none" },
+			});
 		},
 	});
 
@@ -480,6 +569,13 @@ export const deleteDevice = can("manage")
 			if (device.revokedAt === undefined)
 				refuse({ type: "TvDeviceNotRevoked" });
 			await context.db.delete(device._id);
+			await logActivity(context, {
+				kind: "tv.device_deleted",
+				actorId: context.viewer._id,
+				entity: entityKey("tvDevices", device._id),
+				label: deviceLabel(device),
+				details: { type: "none" },
+			});
 		},
 	});
 
@@ -494,10 +590,19 @@ export const setDeviceSchedule = can("manage")
 				refuse({ type: "TvDeviceNotFound" });
 			const checked = validateSchedule(args.days);
 			if (checked.isErr()) refuse({ type: "TvScheduleInvalid" });
+			const schedule =
+				checked.value.length === 0 ? undefined : checked.value;
 			await context.db.patch(device._id, {
-				schedule:
-					checked.value.length === 0 ? undefined : checked.value,
+				schedule,
 				scheduleVersion: (device.scheduleVersion ?? 0) + 1,
+			});
+			if (isSameSchedule(device.schedule, schedule)) return;
+			await logActivity(context, {
+				kind: "tv.device_schedule_set",
+				actorId: context.viewer._id,
+				entity: entityKey("tvDevices", device._id),
+				label: deviceLabel(device),
+				details: { type: "none" },
 			});
 		},
 	});

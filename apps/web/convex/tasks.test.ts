@@ -1,7 +1,9 @@
 // @vitest-environment edge-runtime
-import { convexTest } from "convex-test";
-import { describe, expect, test } from "vitest";
+import { convexTest, type TestConvex } from "convex-test";
+import { describe, expect, it, test } from "vitest";
 
+import { activityRows, activityShapes } from "../test-stubs/activityRows.ts";
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 
 import { api } from "./_generated/api";
@@ -229,5 +231,310 @@ describe("task text rules", () => {
 		await board.mutation(api.tasks.update, { id, title: "  T  " });
 		const row = await backend.run(async (context) => context.db.get(id));
 		expect(row?.title).toBe("T");
+	});
+});
+
+async function seedProject(backend: TestConvex<typeof schema>) {
+	return backend.run((context) =>
+		context.db.insert("projects", { name: "Launch" })
+	);
+}
+
+describe("task activity log", () => {
+	it("create with a project logs task.created with the project as related", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const projectId = await seedProject(backend);
+		const id = await board.mutation(api.tasks.create, {
+			title: "Ship it",
+			projectId,
+		});
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "task.created",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${id}`,
+				related: `projects:${projectId}`,
+				label: "Ship it",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("create without a project logs no related key", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Loose" });
+		const rows = await activityRows(backend);
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "task.created",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${id}`,
+				related: undefined,
+				label: "Loose",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("one changed field logs task.updated with its values", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
+		await board.mutation(api.tasks.update, { id, status: "done" });
+		const rows = await activityRows(backend);
+		expect(rows.slice(1).map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "task.updated",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${id}`,
+				related: undefined,
+				label: "Ship it",
+				details: {
+					type: "fieldEdit",
+					field: "status",
+					before: "backlog",
+					after: "done",
+				},
+			},
+		]);
+	});
+
+	it("several changed fields log their names, and the label is the new title", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
+		await board.mutation(api.tasks.update, {
+			id,
+			title: "Ship it now",
+			status: "in_progress",
+		});
+		const rows = await activityRows(backend);
+		expect(rows[1]).toMatchObject({
+			kind: "task.updated",
+			label: "Ship it now",
+			details: { type: "fields" },
+		});
+		const details = rows[1]?.details;
+		expect(
+			details.type === "fields" ? [...details.fields].sort() : null
+		).toEqual(["status", "title"]);
+	});
+
+	it("an assignee change logs the field with no person ids", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const assigneeId = await backend.run((context) =>
+			context.db.insert("people", {
+				email: "a@example.org",
+				firstName: "A",
+				lastName: "Z",
+				tier: "board",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
+		await board.mutation(api.tasks.update, {
+			id,
+			assigneeIds: [assigneeId],
+		});
+		const rows = await activityRows(backend);
+		expect(rows[1]?.details).toEqual({
+			type: "fieldEdit",
+			field: "assigneeIds",
+		});
+	});
+
+	it("an update that changes nothing writes no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
+		await board.mutation(api.tasks.update, { id, status: "backlog" });
+		expect(await activityRows(backend)).toHaveLength(1);
+	});
+
+	it("remove logs task.removed with the title and project read before the delete", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const projectId = await seedProject(backend);
+		const id = await board.mutation(api.tasks.create, {
+			title: "Ship it",
+			projectId,
+		});
+		await board.mutation(api.tasks.remove, { id });
+		const rows = await activityRows(backend);
+		expect(rows.slice(1).map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "task.removed",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${id}`,
+				related: `projects:${projectId}`,
+				label: "Ship it",
+				details: { type: "none" },
+			},
+		]);
+	});
+	it("updateMany logs one task.updated row per task that changed", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const first = await board.mutation(api.tasks.create, { title: "One" });
+		const second = await board.mutation(api.tasks.create, { title: "Two" });
+		const finished = await board.mutation(api.tasks.create, {
+			title: "Done already",
+			status: "done",
+		});
+		await board.mutation(api.tasks.updateMany, {
+			ids: [first, second, finished],
+			status: "done",
+		});
+		const shapes = await activityShapes(backend);
+		const rows = shapes.slice(3);
+		expect(rows).toEqual([
+			{
+				kind: "task.updated",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${first}`,
+				related: undefined,
+				label: "One",
+				details: {
+					type: "fieldEdit",
+					field: "status",
+					before: "backlog",
+					after: "done",
+				},
+			},
+			{
+				kind: "task.updated",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${second}`,
+				related: undefined,
+				label: "Two",
+				details: {
+					type: "fieldEdit",
+					field: "status",
+					before: "backlog",
+					after: "done",
+				},
+			},
+		]);
+	});
+
+	it("removeMany logs one task.removed row per deleted task", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const projectId = await seedProject(backend);
+		const first = await board.mutation(api.tasks.create, {
+			title: "One",
+			projectId,
+		});
+		const second = await board.mutation(api.tasks.create, { title: "Two" });
+		await board.mutation(api.tasks.removeMany, { ids: [first, second] });
+		const shapes = await activityShapes(backend);
+		const rows = shapes.slice(2);
+		expect(rows).toEqual([
+			{
+				kind: "task.removed",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${first}`,
+				related: `projects:${projectId}`,
+				label: "One",
+				details: { type: "none" },
+			},
+			{
+				kind: "task.removed",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${second}`,
+				related: undefined,
+				label: "Two",
+				details: { type: "none" },
+			},
+		]);
+	});
+	it("moving a task to another project logs the new project as related", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const from = await seedProject(backend);
+		const to = await backend.run((context) =>
+			context.db.insert("projects", { name: "Next" })
+		);
+		const id = await board.mutation(api.tasks.create, {
+			title: "Ship it",
+			projectId: from,
+		});
+		await board.mutation(api.tasks.update, { id, projectId: to });
+		const rows = await activityRows(backend);
+		expect(rows[1]).toMatchObject({
+			kind: "task.updated",
+			related: `projects:${to}`,
+			details: { type: "fieldEdit", field: "projectId" },
+		});
+	});
+
+	it("clearing a task's project logs the old project as related", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const from = await seedProject(backend);
+		const id = await board.mutation(api.tasks.create, {
+			title: "Ship it",
+			projectId: from,
+		});
+		await board.mutation(api.tasks.update, { id, projectId: null });
+		const rows = await activityRows(backend);
+		expect(rows[1]).toMatchObject({
+			kind: "task.updated",
+			related: `projects:${from}`,
+		});
+	});
+
+	it("a second remove of a gone task writes no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { board } = await seedBoard(backend);
+		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
+		await board.mutation(api.tasks.remove, { id });
+		await board.mutation(api.tasks.remove, { id });
+		const rows = await activityRows(backend);
+		expect(rows.filter((row) => row.kind === "task.removed")).toHaveLength(
+			1
+		);
+	});
+
+	it("removeMany skips an id already gone and logs only the rest", async () => {
+		const backend = convexTest(schema, modules);
+		const { board, boardId } = await seedBoard(backend);
+		const gone = await board.mutation(api.tasks.create, { title: "Gone" });
+		const live = await board.mutation(api.tasks.create, { title: "Live" });
+		await board.mutation(api.tasks.remove, { id: gone });
+		await board.mutation(api.tasks.removeMany, { ids: [gone, live] });
+		const shapes = await activityShapes(backend);
+		expect(shapes.slice(3)).toEqual([
+			{
+				kind: "task.removed",
+				actor: "person",
+				actorId: boardId,
+				personId: undefined,
+				entity: `tasks:${live}`,
+				related: undefined,
+				label: "Live",
+				details: { type: "none" },
+			},
+		]);
 	});
 });

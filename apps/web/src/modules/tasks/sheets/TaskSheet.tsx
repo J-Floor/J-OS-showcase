@@ -16,6 +16,7 @@ import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx"
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
+import { HistorySection } from "../../../shared/log/HistorySection.tsx";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { Task } from "../data/tasksData.tsx";
@@ -237,6 +238,7 @@ export function TaskSheet(props: TaskSheetProps): JSX.Element {
 						/>
 					)}
 				</Show>
+				<HistorySection table="tasks" id={props.task?._id} />
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

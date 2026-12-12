@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, expect, test, vi } from "vitest";
+import { describe, afterEach, expect, test, vi } from "vitest";
 
 import { sheetSkeleton } from "../../../../test-stubs/morphKeys.tsx";
 import { flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
@@ -23,6 +17,12 @@ afterEach(() => {
 // ConvexProvider. useMutation ignores its argument here, so the real
 // generated api module (imported by tasksData.tsx) can load unmocked.
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../../shared/views/ViewCount.tsx");
 
 const { mutate, taskRows, projectRows } = vi.hoisted(() => ({
@@ -44,6 +44,8 @@ vi.mock("../data/tasksData.tsx", async (importOriginal) => ({
 	useTasks: () => ({ data: () => taskRows.current }),
 }));
 
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
+
 import { ProjectSheet } from "./ProjectSheet.tsx";
 
 const project = {
@@ -56,7 +58,7 @@ const project = {
 // --- tri-state: create / loading / loaded --------------------------------
 
 test("loading: shows a skeleton, not the create form or the 'New project' title", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -72,7 +74,7 @@ test("loading: shows a skeleton, not the create form or the 'New project' title"
 });
 
 test("loading with a project also set (stale-during-refetch) still shows the skeleton, not the name", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -86,7 +88,7 @@ test("loading with a project also set (stale-during-refetch) still shows the ske
 });
 
 test("no project, not loading: shows the create form and 'New project' title", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet open onOpenChange={() => {}} onTaskClick={() => {}} />
 	));
 	expect(screen.getByText("New project")).toBeInTheDocument();
@@ -97,7 +99,7 @@ test("no project, not loading: shows the create form and 'New project' title", (
 });
 
 test("tasks undefined: shows a skeleton list, not 'No tasks yet.'", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -111,7 +113,7 @@ test("tasks undefined: shows a skeleton list, not 'No tasks yet.'", () => {
 
 test("tasks empty: shows 'No tasks yet.'", () => {
 	taskRows.current = [];
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -136,7 +138,7 @@ test("on a page (no peek) a task click calls the tab's handler and leaves the UR
 		},
 	];
 	const onTaskClick = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -223,7 +225,7 @@ function typeStart(day: string, month: string, year: string): void {
 }
 
 function renderDated() {
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -301,7 +303,7 @@ test("a dirty start saves from the dates of the project it began on, after a swi
 	} as never;
 	projectRows.current = [dated, other];
 	const [current, setCurrent] = createSignal<unknown>(dated);
-	render(() => (
+	renderAs("board", () => (
 		<ProjectSheet
 			open
 			onOpenChange={() => {}}
@@ -331,5 +333,37 @@ test("a dirty start saves from the dates of the project it began on, after a swi
 			id: "project-1",
 			startDate: Date.parse("2026-03-15"),
 		});
+	});
+});
+
+/** Every render here is a board: the Log section is board-only. */
+
+describe("History in the activity log", () => {
+	test("the board sees the record's log, with a link to it there", () => {
+		renderAs("board", () => (
+			<ProjectSheet
+				open
+				onOpenChange={() => {}}
+				onTaskClick={() => {}}
+				project={project}
+			/>
+		));
+		expect(
+			screen.getByRole("button", { name: "History" })
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("log-view")).toBeNull();
+	});
+
+	test("a member sees no History section", () => {
+		renderAs("member", () => (
+			<ProjectSheet
+				open
+				onOpenChange={() => {}}
+				onTaskClick={() => {}}
+				project={project}
+			/>
+		));
+		expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+		expect(screen.queryByTestId("log-view")).toBeNull();
 	});
 });

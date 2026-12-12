@@ -1,14 +1,9 @@
 // @vitest-environment happy-dom
 import { ShortcutPeekProvider } from "@j-os/design-system";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
+/** The sheet's Log section is board-only, so every render here is a board. */
 import { afterEach, expect, test, vi } from "vitest";
 
 const { mockCreate, mockUpdate, mockRemove, mockUseItemTypesByCategory } =
@@ -43,6 +38,14 @@ vi.mock("../../../shared/links/useFlaggedLinks.ts", () => ({
 // The board-only view badge reads a query these tests do not serve.
 vi.mock("../../../shared/views/ViewCount.tsx");
 
+// The log has its own tests. Here it is a stub that shows the source it gets,
+// so a test can read which record its History section is on.
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../data/inventoryData.ts", () => ({
 	useCategoryActions: () => ({
 		create: mockCreate,
@@ -66,6 +69,7 @@ import {
 	sheetSkeleton,
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { categoryColumns } from "../columns/categoryColumns.tsx";
@@ -81,7 +85,7 @@ const furniture: Category = {
 };
 
 test("new category: Create is disabled until a name is entered", () => {
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	expect(screen.getByText("New category")).toBeInTheDocument();
 	expect(
 		screen.getByRole("button", { name: /Create category/ })
@@ -100,7 +104,7 @@ test("new category: Create is disabled until a name is entered", () => {
 });
 
 test("editing an existing category shows its fields and no create button", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	expect(
@@ -116,7 +120,7 @@ test("editing an existing category shows its fields and no create button", () =>
 });
 
 test("blurring the name field autosaves that field only", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -131,7 +135,7 @@ test("blurring the name field autosaves that field only", () => {
 });
 
 test("edit mode: the item types accordion lists the category's types by name", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	expect(mockUseItemTypesByCategory).toHaveBeenCalledWith(furniture._id);
@@ -141,7 +145,7 @@ test("edit mode: the item types accordion lists the category's types by name", (
 });
 
 test("create mode: no item-types sublist is rendered and no category id is requested", () => {
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	expect(mockUseItemTypesByCategory).toHaveBeenCalledWith(undefined);
 	expect(screen.queryByText(/^Item types \(/)).not.toBeInTheDocument();
 	expect(screen.queryByText("Chair")).not.toBeInTheDocument();
@@ -150,7 +154,9 @@ test("create mode: no item-types sublist is rendered and no category id is reque
 // --- tri-state: create / loading / loaded --------------------------------
 
 test("loading: shows the skeleton (shaped like the loaded fields), not the create form or the 'New category' title", () => {
-	render(() => <CategorySheet open onOpenChange={() => {}} loading />);
+	renderAs("board", () => (
+		<CategorySheet open onOpenChange={() => {}} loading />
+	));
 	expect(screen.queryByText("New category")).toBeNull();
 	expect(screen.queryByLabelText("Name")).toBeNull();
 	expect(
@@ -161,7 +167,7 @@ test("loading: shows the skeleton (shaped like the loaded fields), not the creat
 });
 
 test("loading with a category also set (stale-during-refetch) still shows the skeleton, not the name", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet
 			open
 			onOpenChange={() => {}}
@@ -174,7 +180,7 @@ test("loading with a category also set (stale-during-refetch) still shows the sk
 });
 
 test("no category, not loading: shows the create form and 'New category' title", () => {
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	expect(screen.getByText("New category")).toBeInTheDocument();
 	expect(screen.getByLabelText("Name")).toBeInTheDocument();
 	expect(
@@ -183,7 +189,7 @@ test("no category, not loading: shows the create form and 'New category' title",
 });
 
 test("item types still loading: skeleton list and count skeleton, no '(0)' or empty copy", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet
 			open
 			onOpenChange={() => {}}
@@ -199,7 +205,7 @@ test("item types still loading: skeleton list and count skeleton, no '(0)' or em
 });
 
 test("item types loaded empty: shows (0) and the empty copy", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet
 			open
 			onOpenChange={() => {}}
@@ -220,7 +226,7 @@ test("a refused create keeps the sheet open and says why; a later success closes
 	);
 	mockCreate.mockResolvedValueOnce("itemCategories:new");
 	const onOpenChange = vi.fn();
-	render(() => <CategorySheet open onOpenChange={onOpenChange} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={onOpenChange} />);
 	fireEvent.input(screen.getByLabelText("Name"), {
 		target: { value: "IT" },
 	});
@@ -251,7 +257,7 @@ test("morph: the category's columns pair with the sheet values showing the same 
 	expect(row.title).toBe("name");
 	expect(row.cells).toEqual(["description"]);
 
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	// The name column is the row's title: it flies into the sheet title.
@@ -259,7 +265,7 @@ test("morph: the category's columns pair with the sheet values showing the same 
 });
 
 test("the header names the category in edit mode and says 'New category' in create mode", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	expect(
@@ -267,7 +273,7 @@ test("the header names the category in edit mode and says 'New category' in crea
 	).toBeInTheDocument();
 	cleanup();
 
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	expect(
 		screen.getByRole("heading", { name: "New category" })
 	).toBeInTheDocument();
@@ -276,7 +282,7 @@ test("the header names the category in edit mode and says 'New category' in crea
 // --- keys: E unlocks, Delete deletes ---------------------------------------
 
 test("category: E unlocks the fields, once; they start locked", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -290,7 +296,7 @@ test("category: E unlocks the fields, once; they start locked", () => {
 test("category: Delete removes the open row once; typing, a shut sheet and a create form ignore it", async () => {
 	mockRemove.mockResolvedValue(undefined);
 	const [open, setOpen] = createSignal(true);
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet
 			open={open()}
 			onOpenChange={() => {}}
@@ -316,14 +322,14 @@ test("category: Delete removes the open row once; typing, a shut sheet and a cre
 	expect(mockRemove).not.toHaveBeenCalled();
 	cleanup();
 
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	fireEvent.keyDown(document, { key: "Delete" });
 	await Promise.resolve();
 	expect(mockRemove).not.toHaveBeenCalled();
 });
 
 test("category: the header Delete and unlock buttons name their keys in a chip while peeking", () => {
-	render(() => (
+	renderAs("board", () => (
 		<ShortcutPeekProvider>
 			<ShortcutPeekButton />
 			<CategorySheet open onOpenChange={() => {}} category={furniture} />
@@ -340,7 +346,7 @@ test("category: the header Delete and unlock buttons name their keys in a chip w
 });
 
 test("category: typing a name sends no update until it is blurred", async () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	fireEvent.input(screen.getByLabelText("Name"), {
@@ -351,7 +357,7 @@ test("category: typing a name sends no update until it is blurred", async () => 
 });
 
 test("category: a blank name refused on blur sends nothing and says Required.", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -362,7 +368,7 @@ test("category: a blank name refused on blur sends nothing and says Required.", 
 });
 
 test("category: a cleared description saves null on blur", () => {
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={furniture} />
 	));
 	fireEvent.keyDown(document, { key: "e" });
@@ -378,7 +384,7 @@ test("category: a cleared description saves null on blur", () => {
 
 test("category: typing a name then closing sends one update to that category", () => {
 	const onOpenChange = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={onOpenChange} category={furniture} />
 	));
 	const name = screen.getByLabelText("Name");
@@ -404,7 +410,7 @@ test("category: switching to another category without a blur saves only the firs
 		name: "Lighting",
 	};
 	const [shown, setShown] = createSignal<Category | undefined>(furniture);
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={() => {}} category={shown()} />
 	));
 	fireEvent.input(screen.getByLabelText("Name"), {
@@ -423,7 +429,7 @@ test("category: switching to another category without a blur saves only the firs
 });
 
 test("category: create mode: a name typed enables Create and writes nothing", () => {
-	render(() => <CategorySheet open onOpenChange={() => {}} />);
+	renderAs("board", () => <CategorySheet open onOpenChange={() => {}} />);
 	expect(mockCreate).not.toHaveBeenCalled();
 	fireEvent.input(screen.getByLabelText("Name"), {
 		target: { value: "Seating" },
@@ -441,7 +447,7 @@ test("category: a delete refused by its item types says why, in edit mode", asyn
 		})
 	);
 	const onOpenChange = vi.fn();
-	render(() => (
+	renderAs("board", () => (
 		<CategorySheet open onOpenChange={onOpenChange} category={furniture} />
 	));
 	fireEvent.keyDown(document, { key: "Delete" });
@@ -450,4 +456,20 @@ test("category: a delete refused by its item types says why, in edit mode", asyn
 	).toBeInTheDocument();
 	expect(mockRemove).toHaveBeenCalledWith(furniture._id);
 	expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+test("History: the board sees the section, and its log waits until it is opened", () => {
+	renderAs("board", () => (
+		<CategorySheet open onOpenChange={() => {}} category={furniture} />
+	));
+	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(screen.queryByTestId("log-view")).toBeNull();
+});
+
+test("History: a member sees no History section", () => {
+	renderAs("member", () => (
+		<CategorySheet open onOpenChange={() => {}} category={furniture} />
+	));
+	expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+	expect(screen.queryByTestId("log-view")).toBeNull();
 });

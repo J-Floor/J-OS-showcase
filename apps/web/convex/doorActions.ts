@@ -35,11 +35,11 @@ async function recordDoorLog(
 	await context.runMutation(internal.doorLog.record, { rows: [row] });
 }
 
-/** What an app door action returns. `attemptId` (ok only): the door-log row
- *  that follows the door's reaction (`doorLog.attempt`); null only when that
+/** What an app door action returns. `attemptId` (ok only): the activity row
+ *  that follows the door's reaction (`log.attempt`); null only when that
  *  row could not be written. */
 export type DoorActionOutcome =
-	| { status: "ok"; attemptId: Id<"doorLog"> | null }
+	| { status: "ok"; attemptId: Id<"activityLog"> | null }
 	| { status: "offline" | "busy" | "debounced" };
 
 const doorActionArgs = v.object({
@@ -48,7 +48,7 @@ const doorActionArgs = v.object({
 });
 
 /**
- * Writes the door-log row for an action the provider accepted, which also
+ * Writes the activity row for an action the provider accepted, which also
  * starts watching for the door's reaction (`doorLog.recordAttempt`). Returns
  * the row's id, or null when the write failed: the door has already acted by
  * here, so a lost row is logged and never turned into an error for the
@@ -57,14 +57,14 @@ const doorActionArgs = v.object({
 async function recordAccepted(
 	context: ActionCtx,
 	attempt: {
-		who: { email: string; name: string; personId: Id<"people"> };
+		who: { email: string; personId: Id<"people"> };
 		slot: LockSlot;
 		doorAction: DoorAction;
 		result: Extract<DoorActionResult, { status: "ok" }>;
 		requestedAt: number;
 		fnName: string;
 	}
-): Promise<Id<"doorLog"> | null> {
+): Promise<Id<"activityLog"> | null> {
 	const { who, slot, doorAction, result, requestedAt, fnName } = attempt;
 	const state = transition(
 		{ phase: "sent", action: doorAction, requestedAt },
@@ -87,8 +87,6 @@ async function recordAccepted(
 			action: doorAction,
 			slot,
 			personId: who.personId,
-			email: who.email,
-			name: who.name,
 			lockName: result.lockName,
 			durationMs: result.durationMs,
 			positionBefore: result.positionBefore,
@@ -103,7 +101,7 @@ async function recordAccepted(
 	return null;
 }
 
-type DoorActionWho = { email: string; name: string; personId: Id<"people"> };
+type DoorActionWho = { email: string; personId: Id<"people"> };
 
 /**
  * The three gates in front of an actuation: presence, who, debounce. Returns
@@ -138,8 +136,6 @@ function doorLogBase(who: DoorActionWho, doorAction: DoorAction) {
 	return {
 		operation: doorAction,
 		trigger: "app" as const,
-		email: who.email,
-		name: who.name,
 		personId: who.personId,
 		actorId: who.personId,
 	};
@@ -227,10 +223,10 @@ async function recordRefusal(
  * debounce can index on exactly, rather than matching free-text prose: see
  * `doorActionContext`. An accepted action's row is its attempt
  * (`doorLog.recordAttempt`), which goes on to record when the door reacted;
- * its id is what the card follows. `detail` is prose only here: absent on
- * success, `"offline"` when the lock couldn't be reached, `"still carrying
- * out the previous command"` on a `busy` row (the lock's 'still busy'
- * refusal), and the caught error's message on a thrown failure.
+ * its id is what the card follows. `detail` is only system text: `"offline"`
+ * when the lock couldn't be reached, `"still carrying out the previous
+ * command"` on a `busy` row (the lock's 'still busy' refusal). A provider's
+ * error text is never written to the row; it goes to the logs only.
  *
  * User-facing refusals (not configured / off-network / not entitled) are
  * `DoorError` results, unwrapped into a `ConvexError` so their message
@@ -263,14 +259,18 @@ async function actuateDoor(
 	// By slot: the provider resolves it to its own lock, and its
 	// "is this lock configured" check lives there too.
 	const actuated = await provider.actuate(args.lock, doorAction);
-	if (actuated.isErr())
+	if (actuated.isErr()) {
+		// oxlint-disable-next-line eslint/no-console -- the provider's own words stay out of the door row, so the logs are their only trace
+		console.error(
+			`${functionName}: provider failed (${args.lock}): ${doorErrorDetail(actuated.error)}`
+		);
 		await recordDoorLog(context, {
 			...base,
 			slot: args.lock,
 			lockNames: [args.lock],
 			outcome: "failed",
-			detail: doorErrorDetail(actuated.error),
 		});
+	}
 	const result = unwrap(actuated);
 	await clearPositionCacheAfterActuation(
 		context,

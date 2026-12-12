@@ -15,6 +15,7 @@ import {
 	on,
 } from "solid-js";
 
+import type { ScrollParent } from "../../utils/windowVirtualizer.ts";
 import { Deferred } from "../Deferred/Deferred.tsx";
 
 import type { RenderItem } from "./rowGroups.ts";
@@ -28,7 +29,7 @@ import {
 	renderRow,
 	type RowContext,
 } from "./TableRow.tsx";
-import type { RowVirtualizer, ScrollParent } from "./virtualRows.ts";
+import type { RowVirtualizer } from "./virtualRows.ts";
 
 /** What the body reads from the table it renders in. */
 export type BodyContext<Data extends Record<string, unknown>> =
@@ -153,49 +154,11 @@ function renderVirtualItem<Data extends Record<string, unknown>>(
 function VirtualBody<Data extends Record<string, unknown>>(body: {
 	context: BodyContext<Data>;
 }): JSX.Element {
-	// Frozen while `hidden()`: with the scroll parent at 0 height there is
-	// nothing to window against, so re-reading the virtualiser would
-	// collapse the window to nothing.
-	//
-	// `virtualizer.getVirtualItems()` is NOT a plain array — the solid
-	// wrapper keeps it in a Solid store and updates it via `reconcile()`
-	// (keyed by row index) on every internal recompute, including the one
-	// triggered by the scroll parent's own resize-to-0. `reconcile` mutates
-	// that store's array in place, so simply holding onto the reference
-	// returned here would still collapse to empty the moment the store
-	// recomputes — caching has to take its own copy of the *array*, not the
-	// live store, to actually freeze. The per-item objects inside stay the
-	// live store's own proxies (reconcile keeps their identity stable by
-	// index), which is what lets `<For>` leave the already-mounted `<tr>`s
-	// alone.
-	//
-	// Also freeze on RE-SHOW, not just while hidden: virtual-core's
-	// `calculateRange` returns `[]` whenever the viewport's `outerSize` is
-	// 0, so the store sits empty for the whole time the table is hidden.
-	// On return, Table's own `ResizeObserver` fires and flips `hidden()`
-	// false BEFORE the virtualiser has recomputed against the new size —
-	// so the first read after a resize can still see the stale empty
-	// store. Reading straight off `hidden()` alone would unmount every
-	// row for that one frame (padTop/padBottom collapse to 0, forcing a
-	// layout via the `scrollMargin` getter's `getBoundingClientRect`),
-	// which is the exact freeze this code exists to prevent — just
-	// retriggered on the way back in. Guarding on "the live store just
-	// went empty while we know there ARE rows to render" catches that
-	// frame regardless of which observer fires first, so this no longer
-	// depends on Table's resize observer registering before the
-	// virtualiser's.
-	let lastItems: VirtualItem[] = [];
-	const items = createMemo(() => {
-		const live = body.context.rows.virtualizer.getVirtualItems();
-		if (
-			body.context.scroll.hidden() ||
-			(live.length === 0 && body.context.renderItems().length > 0)
-		) {
-			return lastItems;
-		}
-		lastItems = [...live];
-		return lastItems;
-	});
+	// Frozen while hidden or re-showing: see `frozenItems` in
+	// utils/windowVirtualizer.ts.
+	function items(): VirtualItem[] {
+		return body.context.rows.frozenItems();
+	}
 	function padTop(): number {
 		return items()[0]
 			? items()[0].start -

@@ -4,7 +4,6 @@ import { MemoryRouter, Route } from "@solidjs/router";
 import {
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
@@ -26,6 +25,12 @@ const { rows } = vi.hoisted(() => ({
 }));
 
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../shared/views/ViewCount.tsx");
 
 vi.mock("./data/tasksData.tsx", () => ({
@@ -49,6 +54,8 @@ vi.mock("../../shared/data/boardLevel.tsx", () => ({
 		data: () => [{ _id: "u1", firstName: "Ada", lastName: "Lovelace" }],
 	}),
 }));
+
+import { renderAs } from "../../../test-stubs/renderAs.tsx";
 
 import { TaskCard } from "./kanban/TaskCard.tsx";
 import { TaskSheet } from "./sheets/TaskSheet.tsx";
@@ -138,7 +145,7 @@ function settle(ms = 20): Promise<void> {
 }
 
 function renderProjectsTab() {
-	return render(() => (
+	return renderAs("board", () => (
 		<JFloorProvider>
 			<MemoryRouter>
 				<Route
@@ -261,7 +268,7 @@ test("a task card's fields carry the keys of the task sheet's rows", () => {
 		projectId: "p1",
 		dueDate: Date.parse("2026-06-22"),
 	} as never;
-	render(() => (
+	renderAs("board", () => (
 		<>
 			<TaskCard task={task} projects={projects} onClick={() => {}} />
 			<TaskSheet open onOpenChange={() => {}} task={task} />
@@ -282,3 +289,5 @@ test("a task card's fields carry the keys of the task sheet's rows", () => {
 		})
 	).toBeTruthy();
 });
+
+/** Every render here is a board: the Log section is board-only. */

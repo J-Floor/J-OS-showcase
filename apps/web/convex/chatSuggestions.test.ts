@@ -1,5 +1,7 @@
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
+
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 
 import { api, internal } from "./_generated/api";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
@@ -588,5 +590,190 @@ describe("follow-ups of an approved event", () => {
 		const row = await byKey(backend, "event:a#msg-z");
 		expect(row?.status).toBe("pending");
 		expect(row?.payload).not.toHaveProperty("event.matchedEventId");
+	});
+});
+
+async function loggedCount(backend: TestConvex<typeof schema>) {
+	const rows = await loggedRows(backend);
+	return rows.length;
+}
+
+/** Every row the decisions wrote. The seed's own `system.*` rows are left out. */
+async function loggedRows(backend: TestConvex<typeof schema>) {
+	const rows = await backend.run((context) =>
+		context.db.query("activityLog").collect()
+	);
+	return rows
+		.filter((row) => !row.kind.startsWith("system."))
+		.map((row) => activityRowShape(row));
+}
+
+describe("suggestion decisions in the activity log", () => {
+	it("approveEvent logs one approved row linked to the new event, and no event.created", async () => {
+		const {
+			backend,
+			boardId: actor,
+			byKind,
+			asBoard,
+		} = await seed([eventSuggestion("a")]);
+		const id = byKind("event");
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Demo night",
+				...times,
+			}
+		);
+		expect(await loggedRows(backend)).toEqual([
+			{
+				kind: "chatSuggestion.approved",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `chatSuggestions:${id}`,
+				related: `events:${eventId}`,
+				label: "Demo night",
+				details: { type: "chat", suggestionKind: "event" },
+			},
+		]);
+	});
+
+	it("approve of a congrats logs the milestone label and never the founder, quote or ask", async () => {
+		const {
+			backend,
+			boardId: actor,
+			byKind,
+			asBoard,
+		} = await seed([congrats]);
+		const id = byKind("congrats");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: {
+				founderName: "Jane Example",
+				quote: "Our private quote",
+				ask: "Our private ask",
+			},
+		});
+		const rows = await loggedRows(backend);
+		expect(rows).toEqual([
+			{
+				kind: "chatSuggestion.approved",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `chatSuggestions:${id}`,
+				related: undefined,
+				label: "Congrats suggestion: funding",
+				details: { type: "chat", suggestionKind: "congrats" },
+			},
+		]);
+		const text = JSON.stringify(rows);
+		expect(text).not.toContain("Jane Example");
+		expect(text).not.toContain("Our private quote");
+		expect(text).not.toContain("Our private ask");
+	});
+
+	it("approve of an opinion logs the edited title", async () => {
+		const {
+			backend,
+			boardId: actor,
+			byKind,
+			asBoard,
+		} = await seed([opinion]);
+		const id = byKind("opinion");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: { title: "Tabs beat spaces, edited" },
+		});
+		expect(await loggedRows(backend)).toEqual([
+			{
+				kind: "chatSuggestion.approved",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `chatSuggestions:${id}`,
+				related: undefined,
+				label: "Tabs beat spaces, edited",
+				details: { type: "chat", suggestionKind: "opinion" },
+			},
+		]);
+	});
+
+	it("reject logs the label from the stored payload", async () => {
+		const {
+			backend,
+			boardId: actor,
+			byKind,
+			asBoard,
+		} = await seed([opinion]);
+		const id = byKind("opinion");
+		await asBoard.mutation(api.chatSuggestions.reject, { id });
+		expect(await loggedRows(backend)).toEqual([
+			{
+				kind: "chatSuggestion.rejected",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `chatSuggestions:${id}`,
+				related: undefined,
+				label: "Tabs beat spaces",
+				details: { type: "chat", suggestionKind: "opinion" },
+			},
+		]);
+	});
+
+	it("markDone logs a done row for a change suggestion", async () => {
+		const {
+			backend,
+			boardId: actor,
+			byKind,
+			asBoard,
+		} = await seed([eventSuggestion("b", "change")]);
+		const id = byKind("event");
+		await asBoard.mutation(api.chatSuggestions.markDone, { id });
+		expect(await loggedRows(backend)).toEqual([
+			{
+				kind: "chatSuggestion.done",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `chatSuggestions:${id}`,
+				related: undefined,
+				label: "Demo night",
+				details: { type: "chat", suggestionKind: "event" },
+			},
+		]);
+	});
+
+	it("remove logs the deleted row's label, read before the delete", async () => {
+		const { backend, byKind, asBoard } = await seed([congrats]);
+		const id = byKind("congrats");
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: { founderName: "Jane Example", quote: "Quote" },
+		});
+		const before = await loggedCount(backend);
+		await asBoard.mutation(api.chatSuggestions.remove, { id });
+		const rows = await loggedRows(backend);
+		expect(rows.slice(before)).toEqual([
+			expect.objectContaining({
+				kind: "chatSuggestion.deleted",
+				entity: `chatSuggestions:${id}`,
+				label: "Congrats suggestion: funding",
+				details: { type: "chat", suggestionKind: "congrats" },
+			}),
+		]);
+	});
+
+	it("a refused decision logs nothing", async () => {
+		const { backend, byKind, asBoard } = await seed([opinion]);
+		const id = byKind("opinion");
+		await asBoard.mutation(api.chatSuggestions.reject, { id });
+		const before = await loggedCount(backend);
+		await expect(
+			asBoard.mutation(api.chatSuggestions.reject, { id })
+		).rejects.toThrow("SuggestionAlreadyDecided");
+		expect(await loggedRows(backend)).toHaveLength(before);
 	});
 });

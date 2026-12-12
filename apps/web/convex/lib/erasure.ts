@@ -13,6 +13,21 @@ export function ownedBy(doc: object, personId: string): boolean {
 }
 
 /**
+ * The row as erasure leaves it when the person made it: an activity row keeps
+ * its entry, with its actor now unknown. Any other row is returned as given.
+ */
+export function unknownActor<Value extends object>(
+	table: string,
+	fields: object,
+	value: Value,
+	personId: string
+): Value {
+	const { actorId } = fields as Partial<Doc<"activityLog">>;
+	if (table !== "activityLog" || actorId !== personId) return value;
+	return { ...value, actor: "unknown" };
+}
+
+/**
  * Every address `person` has used, read from what the walk found before
  * anything is deleted: the current one, both sides of each email change in
  * their own history.
@@ -31,6 +46,15 @@ export function addressesOf(
 				personEvent.field === "email"
 			)
 				found.push(personEvent.before, personEvent.after);
+		}
+		if (table === "activityLog") {
+			const row = doc as unknown as Doc<"activityLog">;
+			if (
+				row.kind === "person.field_edit" &&
+				row.details.type === "fieldEdit" &&
+				row.details.field === "email"
+			)
+				found.push(row.details.before, row.details.after);
 		}
 	}
 	return [
@@ -69,17 +93,21 @@ export async function addressesHeldBy(
 	return ok(own);
 }
 
+/** A row that carries only an address: a door-log row, or an activity-log
+ *  row, written before `personId` was stored. */
+export type LegacyAddressRow = Doc<"doorLog"> | Doc<"activityLog">;
+
 /**
- * Door-log rows written before `personId` was stored, found by address. A row
- * that carries a `personId` is never one of these: the walk finds the
- * person's own by id, and one naming anybody else is theirs.
+ * Rows written before `personId` was stored, found by address: the door log,
+ * and the activity log. A row that carries a `personId` is never one of these:
+ * the walk finds the person's own by id, and one naming anybody else is theirs.
  */
-export async function legacyDoorRows(
+export async function legacyAddressRows(
 	context: QueryCtx,
 	addresses: string[],
 	budget: ReadBudget
-): Promise<Result<Doc<"doorLog">[], PeopleError>> {
-	const rows = [];
+): Promise<Result<LegacyAddressRow[], PeopleError>> {
+	const rows: LegacyAddressRow[] = [];
 	for (const address of addresses) {
 		const found = await takeCharged(
 			context.db
@@ -90,6 +118,17 @@ export async function legacyDoorRows(
 		);
 		if (found.isErr()) return err(found.error);
 		rows.push(...found.value.filter((row) => row.personId === undefined));
+		const activity = await takeCharged(
+			context.db
+				.query("activityLog")
+				.withIndex("by_email", (range) => range.eq("email", address)),
+			budget,
+			"activityLog"
+		);
+		if (activity.isErr()) return err(activity.error);
+		rows.push(
+			...activity.value.filter((row) => row.personId === undefined)
+		);
 	}
 	return ok(rows);
 }

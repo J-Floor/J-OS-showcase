@@ -1,9 +1,13 @@
+/* oxlint-disable eslint/max-lines -- one cohesive inventory module: categories, item types and items share the label and update helpers */
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, updateDetails } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { parseAssetTag } from "./lib/assetTag.ts";
 import type { DocPatch } from "./lib/docPatch.ts";
 import type { InventoryError } from "./lib/errors/inventory.ts";
@@ -20,6 +24,23 @@ export type ItemRow = Doc<"items"> & {
 
 function requireName(raw: string): Result<string, InventoryError> {
 	return requiredText<InventoryError>(raw, { type: "NameRequired" });
+}
+
+type InventoryTable = "itemCategories" | "itemTypes" | "items";
+/** The details of one `*_updated` row, or null when the patch changed
+ *  nothing (then no row is logged). */
+function inventoryUpdateDetails(
+	table: InventoryTable,
+	before: object,
+	patch: object
+): ReturnType<typeof updateDetails> | null {
+	const changes = fieldChanges(table, before, patch);
+	return changes.length === 0 ? null : updateDetails(changes);
+}
+
+/** An item's label as printed: the type's name and the asset tag. */
+function itemLabel(type: Doc<"itemTypes">, assetTag: string): string {
+	return `${type.name} ${assetTag}`;
 }
 
 // dry-ignore -- different table, index and error from assertAssetTagFree
@@ -135,10 +156,18 @@ export const createCategory = can("manage")
 			const name = unwrap(requireName(args.name));
 			unwrap(await assertCategoryNameFree(context, name));
 			const description = normalizeText(args.description) ?? undefined;
-			return context.db.insert("itemCategories", {
+			const id = await context.db.insert("itemCategories", {
 				name,
 				...(description !== undefined && { description }),
 			});
+			await logActivity(context, {
+				kind: "inventory.category_created",
+				actorId: context.viewer._id,
+				entity: entityKey("itemCategories", id),
+				label: name,
+				details: { type: "none" },
+			});
+			return id;
 		},
 	});
 
@@ -151,7 +180,7 @@ export const updateCategory = can("manage")
 			description: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<null> => {
-			await requireRow(context, "itemCategories", args.id);
+			const before = await requireRow(context, "itemCategories", args.id);
 			const patch: DocPatch<
 				Pick<Doc<"itemCategories">, "name" | "description">
 			> = {};
@@ -164,6 +193,19 @@ export const updateCategory = can("manage")
 				patch.description =
 					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
+			const details = inventoryUpdateDetails(
+				"itemCategories",
+				before,
+				patch
+			);
+			if (details)
+				await logActivity(context, {
+					kind: "inventory.category_updated",
+					actorId: context.viewer._id,
+					entity: entityKey("itemCategories", args.id),
+					label: patch.name ?? before.name,
+					details,
+				});
 			return null;
 		},
 	});
@@ -173,13 +215,20 @@ export const removeCategory = can("manage")
 	.mutation({
 		args: { id: v.id("itemCategories") },
 		handler: async (context, { id }): Promise<null> => {
-			await requireRow(context, "itemCategories", id);
+			const before = await requireRow(context, "itemCategories", id);
 			const types = await context.db
 				.query("itemTypes")
 				.withIndex("by_category", (range) => range.eq("categoryId", id))
 				.take(DELETE_GUARD_PROBE);
 			if (types.length > 0) refuse({ type: "CategoryNotEmpty" });
 			await context.db.delete(id);
+			await logActivity(context, {
+				kind: "inventory.category_removed",
+				actorId: context.viewer._id,
+				entity: entityKey("itemCategories", id),
+				label: before.name,
+				details: { type: "none" },
+			});
 			return null;
 		},
 	});
@@ -233,13 +282,42 @@ export const createItemType = can("manage")
 			const name = unwrap(requireName(args.name));
 			unwrap(await assertTypeNameFree(context, args.categoryId, name));
 			const description = normalizeText(args.description) ?? undefined;
-			return context.db.insert("itemTypes", {
+			const id = await context.db.insert("itemTypes", {
 				name,
 				categoryId: args.categoryId,
 				...(description !== undefined && { description }),
 			});
+			await logActivity(context, {
+				kind: "inventory.item_type_created",
+				actorId: context.viewer._id,
+				entity: entityKey("itemTypes", id),
+				label: name,
+				details: { type: "none" },
+			});
+			return id;
 		},
 	});
+
+/** Validates a type's new name and category against its current row and
+ *  returns the pair the row ends with. A name clash inside the category
+ *  refuses the write. */
+async function checkTypeName(
+	context: QueryCtx,
+	id: Id<"itemTypes">,
+	existing: Doc<"itemTypes">,
+	args: { name?: string; categoryId?: Id<"itemCategories"> }
+): Promise<{ name: string; categoryId: Id<"itemCategories"> }> {
+	const categoryId = args.categoryId ?? existing.categoryId;
+	if (args.categoryId !== undefined)
+		await requireRow(context, "itemCategories", args.categoryId);
+	const name =
+		args.name === undefined
+			? existing.name
+			: unwrap(requireName(args.name));
+	if (name !== existing.name || categoryId !== existing.categoryId)
+		unwrap(await assertTypeNameFree(context, categoryId, name, id));
+	return { name, categoryId };
+}
 
 export const updateItemType = can("manage")
 	.the("Inventory")
@@ -252,17 +330,12 @@ export const updateItemType = can("manage")
 		},
 		handler: async (context, args): Promise<null> => {
 			const existing = await requireRow(context, "itemTypes", args.id);
-			const categoryId = args.categoryId ?? existing.categoryId;
-			if (args.categoryId !== undefined)
-				await requireRow(context, "itemCategories", args.categoryId);
-			const name =
-				args.name === undefined
-					? existing.name
-					: unwrap(requireName(args.name));
-			if (name !== existing.name || categoryId !== existing.categoryId)
-				unwrap(
-					await assertTypeNameFree(context, categoryId, name, args.id)
-				);
+			const { name, categoryId } = await checkTypeName(
+				context,
+				args.id,
+				existing,
+				args
+			);
 			const patch: DocPatch<
 				Pick<Doc<"itemTypes">, "name" | "categoryId" | "description">
 			> = {};
@@ -272,6 +345,19 @@ export const updateItemType = can("manage")
 				patch.description =
 					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
+			const details = inventoryUpdateDetails(
+				"itemTypes",
+				existing,
+				patch
+			);
+			if (details)
+				await logActivity(context, {
+					kind: "inventory.item_type_updated",
+					actorId: context.viewer._id,
+					entity: entityKey("itemTypes", args.id),
+					label: name,
+					details,
+				});
 			return null;
 		},
 	});
@@ -281,13 +367,20 @@ export const removeItemType = can("manage")
 	.mutation({
 		args: { id: v.id("itemTypes") },
 		handler: async (context, { id }): Promise<null> => {
-			await requireRow(context, "itemTypes", id);
+			const before = await requireRow(context, "itemTypes", id);
 			const items = await context.db
 				.query("items")
 				.withIndex("by_type", (range) => range.eq("typeId", id))
 				.take(DELETE_GUARD_PROBE);
 			if (items.length > 0) refuse({ type: "ItemTypeNotEmpty" });
 			await context.db.delete(id);
+			await logActivity(context, {
+				kind: "inventory.item_type_removed",
+				actorId: context.viewer._id,
+				entity: entityKey("itemTypes", id),
+				label: before.name,
+				details: { type: "none" },
+			});
 			return null;
 		},
 	});
@@ -354,15 +447,23 @@ export const createItem = can("manage")
 			description: v.optional(v.string()),
 		},
 		handler: async (context, args): Promise<Id<"items">> => {
-			await requireRow(context, "itemTypes", args.typeId);
+			const type = await requireRow(context, "itemTypes", args.typeId);
 			const assetTag = unwrap(parseAssetTag(args.assetTag));
 			unwrap(await assertAssetTagFree(context, assetTag));
 			const description = normalizeText(args.description) ?? undefined;
-			return context.db.insert("items", {
+			const id = await context.db.insert("items", {
 				typeId: args.typeId,
 				assetTag,
 				...(description !== undefined && { description }),
 			});
+			await logActivity(context, {
+				kind: "inventory.item_created",
+				actorId: context.viewer._id,
+				entity: entityKey("items", id),
+				label: itemLabel(type, assetTag),
+				details: { type: "none" },
+			});
+			return id;
 		},
 	});
 
@@ -376,9 +477,11 @@ export const updateItem = can("manage")
 			description: clearable(v.string()),
 		},
 		handler: async (context, args): Promise<null> => {
-			await requireRow(context, "items", args.id);
-			if (args.typeId !== undefined)
-				await requireRow(context, "itemTypes", args.typeId);
+			const before = await requireRow(context, "items", args.id);
+			const newType =
+				args.typeId === undefined
+					? undefined
+					: await requireRow(context, "itemTypes", args.typeId);
 			const patch: DocPatch<
 				Pick<Doc<"items">, "typeId" | "assetTag" | "description">
 			> = {};
@@ -392,6 +495,19 @@ export const updateItem = can("manage")
 				patch.description =
 					normalizeText(args.description) ?? undefined;
 			await context.db.patch(args.id, patch);
+			const details = inventoryUpdateDetails("items", before, patch);
+			if (details) {
+				const type =
+					newType ??
+					(await requireRow(context, "itemTypes", before.typeId));
+				await logActivity(context, {
+					kind: "inventory.item_updated",
+					actorId: context.viewer._id,
+					entity: entityKey("items", args.id),
+					label: itemLabel(type, patch.assetTag ?? before.assetTag),
+					details,
+				});
+			}
 			return null;
 		},
 	});
@@ -401,8 +517,16 @@ export const removeItem = can("manage")
 	.mutation({
 		args: { id: v.id("items") },
 		handler: async (context, { id }): Promise<null> => {
-			await requireRow(context, "items", id);
+			const before = await requireRow(context, "items", id);
+			const type = await requireRow(context, "itemTypes", before.typeId);
 			await context.db.delete(id);
+			await logActivity(context, {
+				kind: "inventory.item_removed",
+				actorId: context.viewer._id,
+				entity: entityKey("items", id),
+				label: itemLabel(type, before.assetTag),
+				details: { type: "none" },
+			});
 			return null;
 		},
 	});

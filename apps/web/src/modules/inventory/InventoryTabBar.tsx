@@ -1,9 +1,13 @@
 import { Tabs } from "@j-os/design-system";
+import { useNavigate } from "@solidjs/router";
 import { For } from "solid-js";
 
+import { Can, useAbility } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { RowActionButton } from "../../shared/actions/RowActions.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 
 import type { createInventoryPageActions } from "./inventoryActions.ts";
 import { INVENTORY_TABS } from "./inventoryTabs.ts";
@@ -14,6 +18,11 @@ import { INVENTORY_TABS } from "./inventoryTabs.ts";
 export function InventoryTabBar(props: {
 	actions: ReturnType<typeof createInventoryPageActions>;
 }) {
+	const viewLog = viewLogAction("inventory", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("inventory-view-log", [viewLog], () => true);
 	return (
 		<Tabs.Bar>
 			<Tabs.List>
@@ -52,6 +61,15 @@ export function InventoryTabBar(props: {
 					target={PAGE_TARGET}
 				/>
 			</Tabs.Actions>
+			<Can I="view" the="Log">
+				<Tabs.Actions>
+					<ActionButton
+						action={viewLog}
+						target={PAGE_TARGET}
+						variant="tertiary"
+					/>
+				</Tabs.Actions>
+			</Can>
 		</Tabs.Bar>
 	);
 }

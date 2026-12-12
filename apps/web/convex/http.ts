@@ -26,6 +26,7 @@ import {
 	preflightResponse,
 	slideResponse,
 	startPairingResponse,
+	type StartDeps,
 } from "./lib/tv/http.ts";
 import {
 	WEBSITE_EVENTS_PATH,
@@ -140,8 +141,8 @@ function limiter(context: HttpContext) {
 		rateLimiter.limit(context, name, { key }).then(({ ok }) => ok);
 }
 
-/** The pairing handlers' dependencies, bound to one request's Convex context. */
-function pairDeps(context: HttpContext): PairDeps {
+/** The start route needs no claim, so it gets these dependencies only. */
+function startDeps(context: HttpContext): StartDeps {
 	return {
 		limit: limiter(context),
 		start: (hashes, now) =>
@@ -149,12 +150,19 @@ function pairDeps(context: HttpContext): PairDeps {
 				...hashes,
 				now,
 			}),
+		now: Date.now,
+	};
+}
+
+/** The pairing poll's dependencies, bound to one request's Convex context. */
+function pairDeps(context: HttpContext): PairDeps {
+	return {
+		...startDeps(context),
 		claim: (args, now) =>
 			context.runMutation(internal.tvInternal.claimPairing, {
 				...args,
 				now,
 			}),
-		now: Date.now,
 	};
 }
 
@@ -168,7 +176,7 @@ http.route({
 	path: TV_PATHS.pairStart,
 	method: "POST",
 	handler: httpAction((context, request) =>
-		startPairingResponse(request, pairDeps(context))
+		startPairingResponse(request, startDeps(context))
 	),
 });
 http.route({

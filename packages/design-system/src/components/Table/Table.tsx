@@ -9,6 +9,8 @@ import type {
 import clsx from "clsx";
 import { type Accessor, type JSX, createEffect } from "solid-js";
 
+import { createScrollParent } from "../../utils/windowVirtualizer.ts";
+
 import {
 	BatchActions,
 	SelectionProvider,
@@ -28,7 +30,7 @@ import styles from "./Table.module.scss";
 import { type BodyContext, TableBody } from "./TableBody.tsx";
 import { TableHead } from "./TableHead.tsx";
 import type { JfColumnDefinition } from "./types.ts";
-import { createRowVirtualizer, createScrollParent } from "./virtualRows.ts";
+import { createRowVirtualizer } from "./virtualRows.ts";
 
 export type TableRootProps<Data extends Record<string, unknown>> = {
 	columns: JfColumnDefinition<Data>[];

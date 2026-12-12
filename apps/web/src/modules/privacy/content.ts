@@ -9,7 +9,7 @@ import {
 export const PRIVACY_META = {
 	org: `${ORG_LEGAL_NAME} · ${ORG_LOCATION}`,
 	governingLaw: "Swiss Federal Act on Data Protection (nDSG)",
-	updated: "November 2026",
+	updated: "December 2026",
 };
 
 type PrivacyBlock =
@@ -200,6 +200,10 @@ export const PRIVACY_SECTIONS: readonly {
 			{
 				kind: "p",
 				text: "The door access log and the Wi-Fi record are deleted automatically after 12 months, unless a longer retention period is required by law or for the investigation of a security incident.",
+			},
+			{
+				kind: "p",
+				text: "The app keeps an activity log of who changed what, for audit. Door and Wi-Fi entries are deleted after 12 months and automatic system entries after 90 days. Other entries are kept while needed for audit, and are erased with your data on request (Section 8).",
 			},
 			{
 				kind: "p",

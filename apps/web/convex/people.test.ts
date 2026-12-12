@@ -2,6 +2,8 @@ import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { boardId } from "../test-stubs/boardId.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 
 import { api, internal } from "./_generated/api";
@@ -362,6 +364,8 @@ describe("kickOut", () => {
 	});
 });
 
+const BOSS_EMAIL = "boss@example.com";
+
 describe("upgradeGuestToMember", () => {
 	it("upgradeGuestToMember re-opens the agreement instead of just relabelling", async () => {
 		const backend = convexTest(schema, modules);
@@ -401,6 +405,58 @@ describe("upgradeGuestToMember", () => {
 			expect(person?.stage).toBe("onboarding");
 			expect(person?.onboarding?.steps.document).toBeUndefined();
 			expect(person?.accessUntil).toBeUndefined();
+		});
+	});
+
+	it("logs one PROMOTE_TO_MEMBER transition with the board member as actor", async () => {
+		const backend = convexTest(schema, modules);
+		await runAndCollectLogs(backend, async () => {
+			await seedBoard(backend);
+			const boardMember = await boardId(backend, BOSS_EMAIL);
+			const id = await backend.run(async (context) => {
+				const personId = await context.db.insert("people", {
+					email: "gia@example.com",
+					firstName: "Gia",
+					lastName: "Guest",
+					tier: "guest",
+					stage: "active",
+					stageSince: Date.now(),
+					accessUntil: Date.now() + 86_400_000,
+					onboarding: { steps: { document: { completedAt: 1 } } },
+				});
+				await context.db.insert("signatures", {
+					personId,
+					email: "gia@example.com",
+					variant: "guest",
+					signedName: "Gia Guest",
+					agreementVersion: "1",
+					agreementHash: "h",
+					signedAt: Date.now(),
+				});
+				return personId;
+			});
+
+			await asBoard(backend).mutation(api.people.upgradeGuestToMember, {
+				id,
+			});
+
+			const rows = await backend.run((context) =>
+				context.db
+					.query("activityLog")
+					.withIndex("by_personId_and_kind_and_at", (range) =>
+						range.eq("personId", id).eq("kind", "person.transition")
+					)
+					.collect()
+			);
+			expect(rows.map((row) => [row.actorId, row.details])).toEqual([
+				[
+					boardMember,
+					expect.objectContaining({
+						type: "transition",
+						event: "PROMOTE_TO_MEMBER",
+					}),
+				],
+			]);
 		});
 	});
 });
@@ -1123,7 +1179,7 @@ describe("the machine owns every member and guest write", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
@@ -1181,9 +1237,9 @@ describe("the machine owns every member and guest write", () => {
 
 			// Property: promoting a guest sends the upgrade email (not the fresh
 			// approval one) and does not touch the door. Asserting the scheduled
-			// job's NAME and ARGS, not just that `personEvents` recorded an
+			// job's NAME and ARGS, not just that the activity log recorded an
 			// "email" row, is what would catch `sendApprovalEmail` being scheduled
-			// by mistake — both write the identical `{ meta: "memberUpgrade" }`
+			// by mistake — both write the identical `{ template: "memberUpgrade" }`
 			// audit row, so only the job queue tells them apart.
 			const jobs = await backend.run((context) =>
 				context.db.system.query("_scheduled_functions").collect()
@@ -1413,15 +1469,15 @@ describe("the machine owns every member and guest write", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
 				.collect()
 		);
 		expect(events.at(-1)).toMatchObject({
-			kind: "board_task",
-			meta: "whatsapp",
+			kind: "person.board_task",
+			details: { type: "step", stepId: "whatsapp" },
 		});
 	});
 
@@ -1796,7 +1852,7 @@ describe("updateOwnProfile", () => {
 			.mutation(api.people.updateOwnProfile, { ventureName: "NewCo" });
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
@@ -1805,8 +1861,9 @@ describe("updateOwnProfile", () => {
 		expect(
 			events.some(
 				(event) =>
-					event.kind === "field_edit" &&
-					event.field === "venture.name"
+					event.kind === "person.field_edit" &&
+					event.details.type === "fieldEdit" &&
+					event.details.field === "venture.name"
 			)
 		).toBe(true);
 	});
@@ -1884,17 +1941,23 @@ async function giveVentureStages(
 	);
 }
 
+/** The field-edit details the activity log holds for a person, oldest first. */
 async function fieldEdits(
 	backend: TestConvex<typeof schema>,
 	id: Id<"people">
 ) {
-	return backend.run(async (context) =>
+	const rows = await backend.run(async (context) =>
 		context.db
-			.query("personEvents")
+			.query("activityLog")
 			.withIndex("by_personId_and_at", (range) =>
 				range.eq("personId", id)
 			)
 			.collect()
+	);
+	return rows.flatMap((row) =>
+		row.kind === "person.field_edit" && row.details.type === "fieldEdit"
+			? [row.details]
+			: []
 	);
 }
 
@@ -1918,15 +1981,22 @@ describe("null clears the venture stage fields", () => {
 		expect(row?.venture?.whyJoin).toBe("KEEP why");
 		expect(row?.venture?.name).toBe("OldCo");
 		const events = await fieldEdits(backend, id);
+		// Nested fields are names-only in the log: no values are kept.
 		function edit(field: string) {
 			return events.find((event) => event.field === field);
 		}
-		expect(edit("venture.productStage")?.before).toBe("mvp");
-		expect(edit("venture.productStage")?.after).toBeNull();
-		expect(edit("venture.fundingStage")?.before).toBe("seed");
-		expect(edit("venture.fundingStage")?.after).toBeNull();
-		expect(edit("venture.teamSize")?.before).toBe(3);
-		expect(edit("venture.teamSize")?.after).toBeNull();
+		expect(edit("venture.productStage")).toEqual({
+			type: "fieldEdit",
+			field: "venture.productStage",
+		});
+		expect(edit("venture.fundingStage")).toEqual({
+			type: "fieldEdit",
+			field: "venture.fundingStage",
+		});
+		expect(edit("venture.teamSize")).toEqual({
+			type: "fieldEdit",
+			field: "venture.teamSize",
+		});
 	});
 
 	it("updateOwnProfile: leaving the stage fields out keeps them", async () => {
@@ -1961,8 +2031,7 @@ describe("null clears the venture stage fields", () => {
 		const events = await fieldEdits(backend, id);
 		expect(
 			events.find((event) => event.field === "venture.productStage")
-				?.after
-		).toBeNull();
+		).toBeDefined();
 	});
 
 	it("updateOwnProfile: clearing stage fields that were never set logs nothing", async () => {
@@ -1980,7 +2049,7 @@ describe("null clears the venture stage fields", () => {
 		expect(Object.keys(row?.venture ?? {})).not.toContain("productStage");
 		const events = await fieldEdits(backend, id);
 		expect(
-			events.filter((event) => event.field?.startsWith("venture."))
+			events.filter((event) => event.field.startsWith("venture."))
 		).toEqual([]);
 	});
 });
@@ -1996,13 +2065,15 @@ describe("logWifiOpen", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
 				.collect()
 		);
-		expect(events.filter((event) => event.kind === "wifi")).toHaveLength(1);
+		expect(
+			events.filter((event) => event.kind === "person.wifi_open")
+		).toHaveLength(1);
 	});
 
 	it("refuses a former member and writes nothing", async () => {
@@ -2025,9 +2096,9 @@ describe("logWifiOpen", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.filter((expression) =>
-					expression.eq(expression.field("kind"), "wifi")
+					expression.eq(expression.field("kind"), "person.wifi_open")
 				)
 				.collect()
 		);
@@ -2051,13 +2122,15 @@ describe("logWifiOpen", () => {
 			.mutation(api.people.logWifiOpen, {});
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
 				.collect()
 		);
-		expect(events.filter((event) => event.kind === "wifi")).toHaveLength(1);
+		expect(
+			events.filter((event) => event.kind === "person.wifi_open")
+		).toHaveLength(1);
 	});
 
 	it("writes nothing when there is no matching person", async () => {
@@ -2070,9 +2143,9 @@ describe("logWifiOpen", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.filter((expression) =>
-					expression.eq(expression.field("kind"), "wifi")
+					expression.eq(expression.field("kind"), "person.wifi_open")
 				)
 				.collect()
 		);
@@ -2270,7 +2343,7 @@ describe("unmarkBoardStepDone", () => {
 				await context.db.get(cli),
 				await context.db.get(board),
 				await context.db
-					.query("personEvents")
+					.query("activityLog")
 					.withIndex("by_personId_and_at", (range) =>
 						range.eq("personId", cli)
 					)
@@ -2308,15 +2381,19 @@ describe("addDirect", () => {
 			);
 			const events = await backend.run((context) =>
 				context.db
-					.query("personEvents")
+					.query("activityLog")
 					.withIndex("by_personId_and_at", (range) =>
 						range.eq("personId", id)
 					)
 					.collect()
 			);
-			expect(events.some((event) => event.to === "staff.active")).toBe(
-				true
-			);
+			expect(
+				events.some(
+					(event) =>
+						event.details.type === "transition" &&
+						event.details.to === "staff.active"
+				)
+			).toBe(true);
 		});
 	});
 
@@ -2505,7 +2582,7 @@ describe("people.update text rules", () => {
 			(event) => event.field === "phone" && event.before === "0123"
 		);
 		expect(clear).toBeDefined();
-		expect(clear?.after).toBeUndefined();
+		expect(clear?.after).toBeNull();
 	});
 
 	it("a null venture name removes the key", async () => {
@@ -2612,5 +2689,207 @@ describe("addDirect text rules", () => {
 			})
 		).rejects.toThrow("First name is required.");
 		expect(await stateOfEmail(backend, "blank@example.com")).toBeNull();
+	});
+});
+
+async function activityOf(
+	backend: TestConvex<typeof schema>,
+	id: Id<"people">
+) {
+	return backend.run((context) =>
+		context.db
+			.query("activityLog")
+			.withIndex("by_personId_and_at", (range) =>
+				range.eq("personId", id)
+			)
+			.collect()
+	);
+}
+
+describe("activity log rows for person writes", () => {
+	it("setGuestAccess logs one transition row naming the board member", async () => {
+		const backend = convexTest(schema, modules);
+		await runAndCollectLogs(backend, async () => {
+			await seedBoard(backend);
+			const pid = await backend.run(async (context) =>
+				context.db.insert("people", {
+					email: "g@example.com",
+					firstName: "G",
+					lastName: "",
+					tier: "guest",
+					stage: "active",
+					stageSince: Date.now(),
+				})
+			);
+			const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+			await asBoard(backend).mutation(api.people.setGuestAccess, {
+				id: pid,
+				expiresAt,
+			});
+			const rows = await activityOf(backend, pid);
+			expect(rows.map((row) => activityRowShape(row))).toEqual([
+				{
+					kind: "person.transition",
+					actor: "person",
+					actorId: await boardId(backend, BOSS_EMAIL),
+					personId: pid,
+					entity: undefined,
+					related: undefined,
+					label: undefined,
+					details: {
+						type: "transition",
+						event: "EXTEND_WINDOW",
+						from: "guest.active",
+						to: "guest.active",
+					},
+				},
+			]);
+		});
+	});
+
+	it("kickOut logs one transition row naming the board member", async () => {
+		const backend = convexTest(schema, modules);
+		await runAndCollectLogs(backend, async () => {
+			await seedBoard(backend);
+			const pid = await backend.run(async (context) =>
+				context.db.insert("people", {
+					email: "m@example.com",
+					firstName: "M",
+					lastName: "",
+					tier: "member",
+					stage: "active",
+					stageSince: Date.now(),
+				})
+			);
+			await asBoard(backend).mutation(api.people.kickOut, { id: pid });
+			const rows = await activityOf(backend, pid);
+			expect(rows.map((row) => activityRowShape(row))).toEqual([
+				{
+					kind: "person.transition",
+					actor: "person",
+					actorId: await boardId(backend, BOSS_EMAIL),
+					personId: pid,
+					entity: undefined,
+					related: undefined,
+					label: undefined,
+					details: {
+						type: "transition",
+						event: "KICK_OUT",
+						from: "member.active",
+						to: "former.active",
+					},
+				},
+			]);
+		});
+	});
+
+	it("setHost logs one host_set row with no host id, and none when the host is unchanged", async () => {
+		const backend = convexTest(schema, modules);
+		await runAndCollectLogs(backend, async () => {
+			await seedBoard(backend);
+			const pid = await backend.run(async (context) =>
+				context.db.insert("people", {
+					email: "g@example.com",
+					firstName: "G",
+					lastName: "",
+					tier: "guest",
+					stage: "active",
+					stageSince: Date.now(),
+				})
+			);
+			const host = await boardId(backend, BOSS_EMAIL);
+			await asBoard(backend).mutation(api.people.setHost, {
+				id: pid,
+				hostedById: host,
+			});
+			await asBoard(backend).mutation(api.people.setHost, {
+				id: pid,
+				hostedById: host,
+			});
+			const all = await activityOf(backend, pid);
+			const rows = all.filter((row) => row.kind === "person.host_set");
+			expect(rows.map((row) => activityRowShape(row))).toEqual([
+				{
+					kind: "person.host_set",
+					actor: "person",
+					actorId: host,
+					personId: pid,
+					entity: undefined,
+					related: undefined,
+					label: undefined,
+					details: { type: "none" },
+				},
+			]);
+			expect(JSON.stringify(rows[0].details)).not.toContain(host);
+		});
+	});
+
+	it("addNote logs one note row naming the board member, without the text", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+
+		await asBoard(backend).mutation(api.people.addNote, {
+			id,
+			text: "Confidential remark",
+		});
+
+		const rows = await activityOf(backend, id);
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "person.note_added",
+				actor: "person",
+				actorId: await boardId(backend, BOSS_EMAIL),
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
+		expect(JSON.stringify(rows)).not.toContain("Confidential remark");
+	});
+
+	it("addNote with blank text logs nothing", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await seedMiaAndBoard(backend);
+		await asBoard(backend).mutation(api.people.addNote, {
+			id,
+			text: "   ",
+		});
+		const rows = await activityOf(backend, id);
+		expect(rows.some((row) => row.kind === "person.note_added")).toBe(
+			false
+		);
+	});
+
+	it("markBoardStepDone logs a system board_task row with no actor", async () => {
+		const backend = convexTest(schema, modules);
+		const id = await backend.run(async (context) =>
+			context.db.insert("people", {
+				email: "cli@example.com",
+				firstName: "Cli",
+				lastName: "",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		await backend.mutation(internal.people.markBoardStepDone, {
+			stepId: "whatsapp",
+			emails: ["cli@example.com"],
+		});
+		const rows = await activityOf(backend, id);
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "person.board_task",
+				actor: "system",
+				actorId: undefined,
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "step", stepId: "whatsapp" },
+			},
+		]);
 	});
 });

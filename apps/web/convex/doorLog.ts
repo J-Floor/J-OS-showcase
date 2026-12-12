@@ -1,11 +1,11 @@
-import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { DOOR_LOG_PAGE_SIZE } from "./lib/constants.ts";
-import { personForCurrentUser } from "./lib/currentPerson.ts";
+import { DOOR_KIND, keptDoorDetail } from "./lib/activity/doorDetail.ts";
+import type { ActivityEntry } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import {
 	CONFIRM_POLL_MS,
 	CONFIRM_WINDOW_MS,
@@ -14,121 +14,107 @@ import {
 	transition,
 	type ActuationEvent,
 	type ActuationState,
-	type StoredAttempt,
 } from "./lib/doorActuation.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
-import { can, gatedInHandler, internalMutation } from "./lib/functions.ts";
-import { withActorNames } from "./lib/names.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	doorAction,
 	doorActuation,
+	doorLogOperation,
 	doorLogRow,
 	doorPosition,
 	lockSlot,
 } from "./schema.ts";
 
-export type LogRow = Doc<"doorLog"> & { actorName: string | undefined };
-
-/** The `at` of the DOOR_LOG_PAGE_SIZE-th newest row, or null when the log fits one page. */
-export const firstPageFloor = can("manage")
-	.the("Space")
-	.query({
-		args: {},
-		handler: async (context): Promise<{ since: number | null }> => {
-			const rows = await context.db
-				.query("doorLog")
-				.withIndex("by_at")
-				.order("desc")
-				.take(DOOR_LOG_PAGE_SIZE + 1);
-			const floor =
-				rows.length > DOOR_LOG_PAGE_SIZE
-					? rows[DOOR_LOG_PAGE_SIZE - 1]
-					: undefined;
-			return { since: floor ? floor.at : null };
-		},
-	});
-
-/** Every row with `at >= since` (all rows when null), newest first. */
-export const listSince = can("manage")
-	.the("Space")
-	.query({
-		args: { since: v.union(v.number(), v.null()) },
-		handler: async (context, { since }): Promise<LogRow[]> => {
-			const rows = await context.db
-				.query("doorLog")
-				.withIndex("by_at", (range) =>
-					since === null ? range : range.gte("at", since)
-				)
-				.order("desc")
-				.collect();
-			return withActorNames(context, rows);
-		},
-	});
-
-/** One chunk of rows with `at < before`, newest first. */
-export const listBefore = can("manage")
-	.the("Space")
-	.query({
-		args: { before: v.number(), paginationOpts: paginationOptsValidator },
-		handler: async (
-			context,
-			{ before, paginationOpts }
-		): Promise<PaginationResult<LogRow>> => {
-			const result = await context.db
-				.query("doorLog")
-				.withIndex("by_at", (range) => range.lt("at", before))
-				.order("desc")
-				.paginate(paginationOpts);
-			return {
-				...result,
-				page: await withActorNames(context, result.page),
-			};
-		},
-	});
-
-/** A row `record` accepts: stored rows may lack `personId`, new ones may not. */
+/** A door row `record` writes. Only what the activity row keeps: a person's
+ *  name or email is not stored on a door row, so the callers do not send one. */
 export const doorLogRecordRow = v.object({
-	...doorLogRow.fields,
+	operation: doorLogOperation,
+	trigger: doorLogRow.fields.trigger,
+	detail: v.optional(v.string()),
 	personId: v.id("people"),
+	lockNames: v.array(v.string()),
+	outcome: doorLogRow.fields.outcome,
+	actorId: v.optional(v.id("people")),
+	slot: v.optional(lockSlot),
+	durationMs: v.optional(v.number()),
 });
 
-/** Append one or more door-log rows. */
-export const record = internalMutation({
-	args: { rows: v.array(doorLogRecordRow) },
-	handler: async (context, { rows }): Promise<null> => {
-		const at = Date.now();
-		for (const row of rows) {
-			await context.db.insert("doorLog", {
-				at,
-				operation: row.operation,
+/** The door kinds, each written under its own `door.*` activity kind. */
+type DoorKind = (typeof DOOR_KIND)[keyof typeof DOOR_KIND];
+
+/** The fields a door entry carries. The four door kinds share one shape, so
+ *  one type checks the fields for whichever kind `DOOR_KIND` names. */
+type DoorEntryFields = DistributiveOmit<
+	Extract<ActivityEntry, { kind: "door.grant" }>,
+	"kind"
+>;
+
+/** `Omit` applied to each member of a union, so the actor branches survive. */
+type DistributiveOmit<Member, Key extends PropertyKey> = Member extends unknown
+	? Omit<Member, Key>
+	: never;
+
+/** A door's activity entry. The only cast in the door writers: `kind` is one
+ *  of the four door kinds, and every one of them takes `DoorEntryFields`. */
+function doorEntry(kind: DoorKind, fields: DoorEntryFields): ActivityEntry {
+	return { ...fields, kind } as ActivityEntry;
+}
+
+/** Writes one door row as its `door.*` activity row. A row with no `actorId`
+ *  is a job's (the revoke), so its actor is `system`. `detail` is kept by the
+ *  same rule the migration uses (`keptDoorDetail`). */
+async function logDoorRow(
+	context: MutationCtx,
+	row: Infer<typeof doorLogRecordRow>
+): Promise<void> {
+	const detail = keptDoorDetail(row.trigger, row.detail);
+	await logActivity(
+		context,
+		doorEntry(DOOR_KIND[row.operation], {
+			...(row.actorId === undefined
+				? { system: true as const }
+				: { actorId: row.actorId }),
+			personId: row.personId,
+			...(row.lockNames.length > 0 && {
+				label: row.lockNames.join(", "),
+			}),
+			...(row.slot !== undefined && { slot: row.slot }),
+			outcome: row.outcome,
+			details: {
+				type: "door" as const,
 				trigger: row.trigger,
-				...(row.detail !== undefined && { detail: row.detail }),
-				personId: row.personId,
-				email: row.email,
-				name: row.name,
 				lockNames: row.lockNames,
-				outcome: row.outcome,
-				...(row.actorId !== undefined && { actorId: row.actorId }),
-				...(row.slot !== undefined && { slot: row.slot }),
+				...(detail !== undefined && { detail }),
 				...(row.durationMs !== undefined && {
 					durationMs: row.durationMs,
 				}),
-			});
-		}
+			},
+		})
+	);
+}
+
+/** Append one or more door-log rows, as `door.*` activity rows. */
+export const record = internalMutation({
+	args: { rows: v.array(doorLogRecordRow) },
+	handler: async (context, { rows }): Promise<null> => {
+		for (const row of rows) await logDoorRow(context, row);
 		return null;
 	},
 });
 
-/** What every poll and the timeout carry: what the row does not store. */
+/** What every poll and the timeout carry: what the row does not store. `id`
+ *  is an activity row; a `doorLog` id queued before the move is still
+ *  accepted, and then does nothing (see `advanceAttempt`). */
 export const attemptChain = v.object({
-	id: v.id("doorLog"),
+	id: v.union(v.id("activityLog"), v.id("doorLog")),
 	action: doorAction,
 	positionBefore: doorPosition,
 });
 type AttemptChain = Infer<typeof attemptChain>;
 
 /**
- * Writes the door-log row for an app unlock or lock the provider accepted:
+ * Writes the activity row for an app unlock or lock the provider accepted:
  * the attempt the Doors card follows (`attempt`). While the door has not
  * been seen to react (`accepted`), also schedules the first poll and the
  * timeout, in the same transaction. The timeout is its own job rather than
@@ -140,8 +126,6 @@ export const recordAttempt = internalMutation({
 		action: doorAction,
 		slot: lockSlot,
 		personId: v.id("people"),
-		email: v.string(),
-		name: v.string(),
 		lockName: v.string(),
 		durationMs: v.number(),
 		positionBefore: doorPosition,
@@ -149,25 +133,28 @@ export const recordAttempt = internalMutation({
 		requestedAt: v.number(),
 		actuatedAt: v.optional(v.number()),
 	},
-	handler: async (context, args): Promise<Id<"doorLog">> => {
-		const id = await context.db.insert("doorLog", {
-			at: Date.now(),
-			operation: args.action,
-			trigger: "app",
-			personId: args.personId,
-			actorId: args.personId,
-			email: args.email,
-			name: args.name,
-			lockNames: [args.lockName],
-			outcome: "ok",
-			slot: args.slot,
-			durationMs: args.durationMs,
-			actuation: args.actuation,
-			requestedAt: args.requestedAt,
-			...(args.actuatedAt !== undefined && {
-				actuatedAt: args.actuatedAt,
-			}),
-		});
+	handler: async (context, args): Promise<Id<"activityLog">> => {
+		const id = await logActivity(
+			context,
+			doorEntry(DOOR_KIND[args.action], {
+				actorId: args.personId,
+				personId: args.personId,
+				label: args.lockName,
+				slot: args.slot,
+				outcome: "ok",
+				details: {
+					type: "door",
+					trigger: "app",
+					lockNames: [args.lockName],
+					durationMs: args.durationMs,
+					actuation: args.actuation,
+					requestedAt: args.requestedAt,
+					...(args.actuatedAt !== undefined && {
+						actuatedAt: args.actuatedAt,
+					}),
+				},
+			})
+		);
 		if (args.actuation === "accepted") {
 			const chain: AttemptChain = {
 				id,
@@ -189,6 +176,22 @@ export const recordAttempt = internalMutation({
 	},
 });
 
+/** The door details of an activity row that holds a whole attempt, or null. */
+function doorAttemptDetails(row: Doc<"activityLog">) {
+	const { details } = row;
+	if (
+		details.type !== "door" ||
+		details.actuation === undefined ||
+		details.requestedAt === undefined
+	)
+		return null;
+	return {
+		...details,
+		actuation: details.actuation,
+		requestedAt: details.requestedAt,
+	};
+}
+
 /**
  * Feeds `event` to the attempt stored on row `id` and stores the phase it
  * moves to. A phase that does not change is not written, so a late poll or
@@ -204,18 +207,20 @@ async function advanceAttempt(
 	requestedAt: number;
 	slot: LockSlot;
 } | null> {
-	const row = await context.db.get(chain.id);
-	if (
-		row?.actuation === undefined ||
-		row.requestedAt === undefined ||
-		row.slot === undefined
-	)
-		return null;
+	// A `doorLog` id queued before the move names no activity row: nothing to follow.
+	const id = context.db.normalizeId("activityLog", chain.id);
+	if (id === null) return null;
+	const row = await context.db.get(id);
+	if (row === null) return null;
+	const details = doorAttemptDetails(row);
+	if (details === null || row.slot === undefined) return null;
 	const state = attemptState(
 		{
-			actuation: row.actuation,
-			requestedAt: row.requestedAt,
-			...(row.actuatedAt !== undefined && { actuatedAt: row.actuatedAt }),
+			actuation: details.actuation,
+			requestedAt: details.requestedAt,
+			...(details.actuatedAt !== undefined && {
+				actuatedAt: details.actuatedAt,
+			}),
 		},
 		chain.action,
 		chain.positionBefore
@@ -223,11 +228,20 @@ async function advanceAttempt(
 	const next = transition(state, event);
 	const stored = storedAttempt(next);
 	if (next.phase !== state.phase && stored)
-		await context.db.patch(chain.id, {
-			actuation: stored.actuation,
-			actuatedAt: stored.actuatedAt,
+		await context.db.patch(id, {
+			details: {
+				...details,
+				actuation: stored.actuation,
+				...(stored.actuatedAt !== undefined && {
+					actuatedAt: stored.actuatedAt,
+				}),
+			},
 		});
-	return { phase: next.phase, requestedAt: row.requestedAt, slot: row.slot };
+	return {
+		phase: next.phase,
+		requestedAt: details.requestedAt,
+		slot: row.slot,
+	};
 }
 
 /**
@@ -271,34 +285,9 @@ export const actuationTimeout = internalMutation({
 	},
 });
 
-/** One attempt as the Doors card follows it. */
-export type DoorAttemptView = StoredAttempt & { durationMs: number };
-
-/**
- * The caller's own app door attempt, live, for the Doors card. Null, never an
- * error, for a row that is not the caller's or holds no attempt, so the query
- * cannot be used to probe for row ids. It does not check `doorOpensFor`:
- * someone whose access lapses mid-attempt still sees how their own attempt
- * ended. The board's log queries stay board-only.
- */
-export const attempt = gatedInHandler.query({
-	args: { id: v.id("doorLog") },
-	handler: async (context, { id }): Promise<DoorAttemptView | null> => {
-		const person = await personForCurrentUser(context);
-		const row = await context.db.get(id);
-		if (
-			!person ||
-			row?.personId !== person._id ||
-			row.actuation === undefined ||
-			row.requestedAt === undefined ||
-			row.durationMs === undefined
-		)
-			return null;
-		return {
-			actuation: row.actuation,
-			durationMs: row.durationMs,
-			requestedAt: row.requestedAt,
-			...(row.actuatedAt !== undefined && { actuatedAt: row.actuatedAt }),
-		};
-	},
-});
+export {
+	attempt,
+	firstPageFloor,
+	listBefore,
+	listSince,
+} from "./legacy/logCompat.ts";

@@ -9,6 +9,7 @@ export const MODULE_PATHS = [
 	"/tasks",
 	"/inventory",
 	"/perks",
+	"/log",
 	"/analytics",
 ] as const;
 

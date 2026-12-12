@@ -34,7 +34,6 @@ describe("doorTargetFor", () => {
 		).toEqual({
 			status: "target",
 			email: "ada@example.com",
-			name: "Ada Lovelace",
 			keepsBreakGlass: false,
 		});
 	});
@@ -123,7 +122,7 @@ describe("the door write gate", () => {
 		expect(fetchSpy).not.toHaveBeenCalled();
 		expect(
 			await backend.run(async (context) =>
-				context.db.query("doorLog").collect()
+				context.db.query("activityLog").collect()
 			)
 		).toEqual([]);
 	});
@@ -166,9 +165,10 @@ function expiredGuest(
 	);
 }
 
+/** The door activity rows, read straight off the log. */
 async function logRows(backend: TestConvex<typeof schema>) {
 	return backend.run(async (context) =>
-		context.db.query("doorLog").collect()
+		context.db.query("activityLog").collect()
 	);
 }
 
@@ -254,18 +254,23 @@ describe("revokeUnlessBreakGlass", () => {
 			detail: "under review",
 		});
 
+		// A revoke is a job's act (no actor), so its actor is `system`.
 		expect(await logRows(backend)).toEqual([
 			expect.objectContaining({
-				operation: "revoke",
-				trigger: "override",
-				detail: "under review",
-				email: "expired@example.com",
+				kind: "door.revoke",
+				actor: "system",
 				personId: id,
-				lockNames: [
-					"J Floor City - Downstairs",
-					"J Floor City - Upstairs",
-				],
+				label: "J Floor City - Downstairs, J Floor City - Upstairs",
 				outcome: "ok",
+				// The override's reason is the board member's own text: never kept.
+				details: {
+					type: "door",
+					trigger: "override",
+					lockNames: [
+						"J Floor City - Downstairs",
+						"J Floor City - Upstairs",
+					],
+				},
 			}),
 		]);
 	});

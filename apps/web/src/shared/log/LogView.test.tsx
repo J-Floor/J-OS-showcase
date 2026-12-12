@@ -1,0 +1,307 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useFlooredLog } from "../data/useFlooredLog.ts";
+import { useQuery } from "../data/useQuery.ts";
+
+import { LogView, type LogSource } from "./LogView.tsx";
+import { useLogSearch } from "./useLogSearch.ts";
+
+vi.mock("../data/useFlooredLog.ts", () => ({ useFlooredLog: vi.fn() }));
+vi.mock("../data/useQuery.ts", () => ({ useQuery: vi.fn() }));
+vi.mock("./useLogSearch.ts", () => ({ useLogSearch: vi.fn() }));
+
+function perkRow(id: string, title: string, at = 1_800_000_000_000) {
+	return {
+		_id: id,
+		at,
+		kind: "perk.created",
+		module: "perks",
+		actor: "system",
+		label: title,
+		details: { type: "none" },
+	};
+}
+
+/** A floored log as the hook returns it: an accessor for each field. */
+function floored(
+	rows: unknown[] | undefined,
+	isLoadMoreFailed = false,
+	isFailed = false
+) {
+	return {
+		rows: () => rows,
+		failed: () => isFailed,
+		canLoadMore: () => true,
+		loadingMore: () => false,
+		loadMoreFailed: () => isLoadMoreFailed,
+		loadMore: vi.fn(() => Promise.resolve()),
+	};
+}
+
+/** The search as the hook returns it. */
+function search(
+	rows: unknown[] | undefined,
+	isLoadMoreFailed = false,
+	isFailed = false
+) {
+	return {
+		rows: () => rows,
+		failed: () => isFailed,
+		loadMoreFailed: () => isLoadMoreFailed,
+		loadingMore: () => false,
+		loadMore: vi.fn(),
+		retry: vi.fn(),
+	};
+}
+
+/** Subject rows keyed by the subject's entity, so a switch shows the new
+ *  subject's rows only. The mock reads the args accessor, as the real hook. */
+const ROWS_BY_ENTITY: Record<string, unknown[]> = {
+	"perks:a": [perkRow("rowA", "Row for subject A")],
+	"perks:b": [perkRow("rowB", "Row for subject B")],
+};
+
+/** A subject query as convex-solidjs runs one: each mounted instance holds
+ *  the data it last showed. With keepPreviousData on, a changed subject keeps
+ *  showing that data until its own rows arrive, so the mock stays on the old
+ *  rows (the rows for B never arrive in this test). With it off, the
+ *  instance shows the new subject's rows at once. */
+function subjectQuery(
+	_query: unknown,
+	args: () => { subject: { entity: string } },
+	options:
+		| { keepPreviousData?: boolean }
+		| (() => { keepPreviousData?: boolean })
+) {
+	const resolved = typeof options === "function" ? options() : options;
+	const shouldKeep = resolved.keepPreviousData !== false;
+	let shownFor: string | undefined;
+	let shown: unknown[] | undefined;
+	return {
+		data: () => {
+			const entity = args().subject.entity;
+			if (shownFor === undefined || !shouldKeep) {
+				shown = ROWS_BY_ENTITY[entity];
+				shownFor = entity;
+			}
+			return shown;
+		},
+	};
+}
+
+beforeEach(() => {
+	vi.mocked(useFlooredLog).mockReturnValue(
+		floored([perkRow("row1", "Free coffee")]) as never
+	);
+	vi.mocked(useQuery).mockImplementation(subjectQuery as never);
+	vi.mocked(useLogSearch).mockReturnValue(
+		search([perkRow("match1", "Free coffee")]) as never
+	);
+});
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+describe("LogView sources", () => {
+	it("pages the whole log when given a filter", () => {
+		render(() => <LogView source={{ filter: { module: "perks" } }} />);
+		expect(useFlooredLog).toHaveBeenCalled();
+		expect(useQuery).not.toHaveBeenCalled();
+		expect(useLogSearch).not.toHaveBeenCalled();
+		expect(screen.getByText("Free coffee")).toBeInTheDocument();
+	});
+
+	it("reads one bounded history when given a subject, without keeping the last one's rows", () => {
+		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		expect(useQuery).toHaveBeenCalled();
+		expect(useFlooredLog).not.toHaveBeenCalled();
+		expect(useLogSearch).not.toHaveBeenCalled();
+		expect(vi.mocked(useQuery).mock.calls[0]?.[2]).toEqual({
+			keepPreviousData: false,
+		});
+	});
+
+	it("searches, under a Best matches header, when given a q", () => {
+		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		expect(useLogSearch).toHaveBeenCalled();
+		expect(useFlooredLog).not.toHaveBeenCalled();
+		expect(screen.getByText("Best matches")).toBeInTheDocument();
+	});
+
+	it("shows the empty title once a filtered log has loaded with no rows", () => {
+		vi.mocked(useFlooredLog).mockReturnValue(floored([]) as never);
+		render(() => (
+			<LogView source={{ filter: {} }} emptyTitle="Nothing here" />
+		));
+		expect(screen.getByText("Nothing here")).toBeInTheDocument();
+	});
+
+	it("does not show the empty title while the log is still loading", () => {
+		vi.mocked(useFlooredLog).mockReturnValue(floored(undefined) as never);
+		render(() => (
+			<LogView source={{ filter: {} }} emptyTitle="Nothing here" />
+		));
+		expect(screen.queryByText("Nothing here")).toBeNull();
+	});
+});
+
+describe("LogView switching on one mounted view", () => {
+	it("A to B shows only B's rows, never A's", () => {
+		const [source, setSource] = createSignal<LogSource>({
+			subject: { entity: "perks:a" },
+		});
+		render(() => <LogView source={source()} />);
+		expect(screen.getByText("Row for subject A")).toBeInTheDocument();
+
+		setSource({ subject: { entity: "perks:b" } });
+		expect(screen.getByText("Row for subject B")).toBeInTheDocument();
+		expect(screen.queryByText("Row for subject A")).toBeNull();
+	});
+
+	it("asks convex for each subject with keepPreviousData off", () => {
+		render(() => <LogView source={{ subject: { entity: "perks:a" } }} />);
+		for (const call of vi.mocked(useQuery).mock.calls) {
+			expect(call[2]).toEqual({ keepPreviousData: false });
+		}
+	});
+
+	it("A to B to A shows A's rows again, not a stale mix", () => {
+		const [source, setSource] = createSignal<LogSource>({
+			subject: { entity: "perks:a" },
+		});
+		render(() => <LogView source={source()} />);
+		setSource({ subject: { entity: "perks:b" } });
+		setSource({ subject: { entity: "perks:a" } });
+		expect(screen.getByText("Row for subject A")).toBeInTheDocument();
+		expect(screen.queryByText("Row for subject B")).toBeNull();
+	});
+
+	it("filter to q shows the matches only, and the floored rows go", () => {
+		const [source, setSource] = createSignal<LogSource>({ filter: {} });
+		render(() => <LogView source={source()} />);
+		expect(screen.getByText("Free coffee")).toBeInTheDocument();
+		expect(screen.queryByText("Best matches")).toBeNull();
+
+		setSource({ filter: {}, q: "coffee" });
+		expect(screen.getByText("Best matches")).toBeInTheDocument();
+		expect(useLogSearch).toHaveBeenCalled();
+	});
+
+	it("q to subject drops the search matches", () => {
+		const [source, setSource] = createSignal<LogSource>({
+			filter: {},
+			q: "coffee",
+		});
+		render(() => <LogView source={source()} />);
+		expect(screen.getByText("Best matches")).toBeInTheDocument();
+
+		setSource({ subject: { entity: "perks:b" } });
+		expect(screen.queryByText("Best matches")).toBeNull();
+		expect(screen.getByText("Row for subject B")).toBeInTheDocument();
+	});
+});
+
+describe("LogView failures", () => {
+	it("keeps the loaded rows and offers Try again when an older page fails", () => {
+		const log = floored([perkRow("row1", "Free coffee")], true);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		render(() => <LogView source={{ filter: {} }} />);
+		expect(screen.getByText("Free coffee")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(log.loadMore).toHaveBeenCalledTimes(1);
+	});
+
+	it("offers Try again for a failed floor head and reads the floor again", () => {
+		vi.mocked(useFlooredLog).mockReturnValue(
+			floored(undefined, false, true) as never
+		);
+		render(() => <LogView source={{ filter: {} }} />);
+		expect(screen.getByText("Couldn't load the log")).toBeInTheDocument();
+		const before = vi.mocked(useFlooredLog).mock.calls.length;
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(vi.mocked(useFlooredLog).mock.calls.length).toBeGreaterThan(
+			before
+		);
+	});
+
+	it("keeps the matches and offers Try again when a later search page fails", () => {
+		const matches = search([perkRow("match1", "Free coffee")], true);
+		vi.mocked(useLogSearch).mockReturnValue(matches as never);
+		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		expect(screen.getByText("Free coffee")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(matches.retry).toHaveBeenCalledTimes(1);
+	});
+
+	it("offers Try again for a failed first search page", () => {
+		const matches = search(undefined, false, true);
+		vi.mocked(useLogSearch).mockReturnValue(matches as never);
+		render(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		expect(screen.getByText("Couldn't search the log")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(matches.retry).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows no Try again while nothing has failed", () => {
+		render(() => <LogView source={{ filter: {} }} />);
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+	});
+});
+
+describe("LogView search order", () => {
+	it("keeps the server's relevance order, not newest first", () => {
+		vi.mocked(useLogSearch).mockReturnValue(
+			search([
+				perkRow("best", "Best match", 1_700_000_000_000),
+				perkRow("newer", "Newer match", 1_800_000_000_000),
+			]) as never
+		);
+		render(() => <LogView source={{ filter: {}, q: "match" }} />);
+		const items = screen
+			.getAllByRole("listitem")
+			.map((li) => li.textContent);
+		expect(items[0]).toContain("Best match");
+		expect(items[1]).toContain("Newer match");
+	});
+});
+
+describe("LogView names the person a row is about", () => {
+	const personRow = {
+		...perkRow("rowP", "Dinner"),
+		kind: "person.note_added",
+		personName: "Grace Hopper",
+		label: undefined,
+	};
+
+	it("leads each row with the person on the By-them side", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [personRow],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: "p1" as never, side: "by" } }}
+			/>
+		));
+		expect(
+			screen.getByText("Grace Hopper: Added a note")
+		).toBeInTheDocument();
+	});
+
+	it("does not repeat the name on the About side", () => {
+		vi.mocked(useQuery).mockReturnValueOnce({
+			data: () => [personRow],
+		} as never);
+		render(() => (
+			<LogView
+				source={{ subject: { person: "p1" as never, side: "about" } }}
+			/>
+		));
+		expect(screen.getByText("Added a note")).toBeInTheDocument();
+		expect(screen.queryByText("Grace Hopper: Added a note")).toBeNull();
+	});
+});

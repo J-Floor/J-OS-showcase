@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { MemoryRouter, Route } from "@solidjs/router";
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, screen } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 afterEach(cleanup);
 
@@ -11,34 +10,42 @@ vi.mock("./tabs/ProjectsTab.tsx", () => ({
 	ProjectsTab: () => <div>projects-tab</div>,
 }));
 
-import { AbilityProvider, type Role } from "../../lib/ability.tsx";
+import {
+	everyToolbarHoldsAControl,
+	renderAs,
+} from "../../../test-stubs/renderAs.tsx";
+import { type Role } from "../../lib/ability.tsx";
 
 import { TasksPage } from "./TasksPage.tsx";
 
 // MemoryRouter is required because TasksPage now uses useSearchParams to keep
 // the active tab in the URL.
-function renderAs(role: Role) {
-	return render(() => (
-		<MemoryRouter>
-			<Route
-				path="*"
-				component={() => (
-					<AbilityProvider role={role}>
-						<TasksPage />
-					</AbilityProvider>
-				)}
-			/>
-		</MemoryRouter>
-	));
+function renderPage(role: Role) {
+	return renderAs(role, () => <TasksPage />, { at: "/" });
 }
 
 test("board sees both tab triggers", () => {
-	renderAs("board");
+	renderPage("board");
 	expect(screen.getByText("Tasks")).toBeInTheDocument();
 	expect(screen.getByText("Projects")).toBeInTheDocument();
 });
 
 test("member sees no tabs (permission denied)", () => {
-	renderAs("member");
+	renderPage("member");
 	expect(screen.queryByText("Projects")).not.toBeInTheDocument();
+});
+
+test("View log: the board has it in the tab bar; core sees the page without it, and no empty toolbar", () => {
+	renderPage("board");
+	expect(
+		screen.getByRole("button", { name: "View log" })
+	).toBeInTheDocument();
+	expect(everyToolbarHoldsAControl()).toBe(true);
+	cleanup();
+	// Tasks is open to core and up, not to members: a member sees no tabs, so
+	// the toolbar check would hold for nothing. Core renders the page.
+	renderPage("core");
+	expect(screen.getByText("Tasks")).toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
+	expect(everyToolbarHoldsAControl()).toBe(true);
 });

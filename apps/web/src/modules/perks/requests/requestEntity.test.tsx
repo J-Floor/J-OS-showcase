@@ -166,17 +166,14 @@ test("reads nothing and holds no rows while no request was asked for", () => {
 	expect(reads.every((read) => !read.enabled)).toBe(true);
 });
 
-test("warms the request and its history for the sheet", () => {
+test("warms the request for the sheet", () => {
 	requestEntity.prefetch?.(row("r1"), () => true);
 	expect(
 		prefetch.mock.calls.map(([query, args]) => [
 			getFunctionName(query),
 			args,
 		])
-	).toEqual([
-		["perkRequests:getPerkRequest", { requestId: "r1" }],
-		["perkRequests:perkRequestHistory", { requestId: "r1" }],
-	]);
+	).toEqual([["perkRequests:getPerkRequest", { requestId: "r1" }]]);
 });
 
 test("a malformed id is a dead link, not a request forever loading", async () => {

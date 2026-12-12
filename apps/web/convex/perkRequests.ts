@@ -3,8 +3,8 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { historyFor } from "./history/historyFor.ts";
-import type { HistoryEntry } from "./history/types.ts";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { can } from "./lib/functions.ts";
 import { displayName, nameOf } from "./lib/names.ts";
 import {
@@ -112,8 +112,9 @@ async function joinRequests(
 	return rows.filter((row): row is PerkRequestRow => row !== null);
 }
 
-/** Logs a request made or moved to `event` in the requester's history, in
- *  the same mutation as the row change. `history/` reads these back. */
+/** Logs a request made or moved to `event` in the activity log, in the same
+ *  mutation as the row change. `perkTitle` is the label, absent when the perk
+ *  is gone. */
 export async function appendPerkEvent(
 	context: MutationCtx,
 	request: Pick<Doc<"perkRequests">, "_id" | "personId" | "perkId">,
@@ -121,17 +122,29 @@ export async function appendPerkEvent(
 		event,
 		at,
 		actorId,
-	}: { event: PerkRequestStatus; at: number; actorId?: Id<"people"> }
+		perkTitle,
+	}: {
+		event: PerkRequestStatus;
+		at: number;
+		actorId: Id<"people">;
+		perkTitle: string | undefined;
+	}
 ): Promise<void> {
-	await context.db.insert("personEvents", {
-		personId: request.personId,
+	const common = {
 		at,
-		...(actorId !== undefined && { actorId }),
-		kind: "perk",
-		event,
-		perkRequestId: request._id,
-		meta: { perkId: request.perkId },
-	});
+		actorId,
+		personId: request.personId,
+		entity: entityKey("perkRequests", request._id),
+		related: entityKey("perks", request.perkId),
+		...(perkTitle !== undefined && { label: perkTitle }),
+		details: { type: "perkRequest" as const, status: event },
+	};
+	await logActivity(
+		context,
+		event === "requested"
+			? { kind: "perkRequest.requested", ...common }
+			: { kind: "perkRequest.status", ...common }
+	);
 }
 
 /** The person's open request for this perk, if any. Newest first, since an
@@ -192,7 +205,12 @@ export const requestPerk = can("view")
 			await appendPerkEvent(
 				context,
 				{ _id: requestId, personId: context.viewer._id, perkId },
-				{ event: "requested", at: now, actorId: context.viewer._id }
+				{
+					event: "requested",
+					at: now,
+					actorId: context.viewer._id,
+					perkTitle: perk.title,
+				}
 			);
 			await notify(context, "perkRequested", {
 				requestId,
@@ -294,16 +312,7 @@ export const getPerkRequest = can("manage")
 		},
 	});
 
-/** One request's history for its sheet, newest first: its own events.
- *  Capped by `historyFor`. */
-export const perkRequestHistory = can("manage")
-	.the("Perks")
-	.query({
-		args: { requestId: v.id("perkRequests") },
-		handler: async (context, { requestId }): Promise<HistoryEntry[]> => {
-			return historyFor(context, { perkRequestId: requestId });
-		},
-	});
+export { perkRequestHistory } from "./legacy/logCompat.ts";
 
 /** Moves `request` to `status`: stamps who moved it, logs the event, and
  *  tells the requester when it lands on an answer. */
@@ -314,17 +323,18 @@ async function moveRequest(
 	actorId: Id<"people">
 ): Promise<void> {
 	const now = Date.now();
+	const perk = await context.db.get(request.perkId);
 	await appendPerkEvent(context, request, {
 		event: status,
 		at: now,
 		actorId,
+		perkTitle: perk?.title,
 	});
 	await context.db.patch(request._id, {
 		status,
 		statusAt: now,
 		statusById: actorId,
 	});
-	const perk = await context.db.get(request.perkId);
 	if (perk && isAnswer(status)) {
 		await notify(context, "perkRequestOutcome", {
 			requestId: request._id,

@@ -33,6 +33,21 @@ const ADDED: Record<string, Gate> = {
 	"lifecycle.ts:transitionMany": ["admin", "board"],
 	"applications.ts:decideMany": ["admin", "board"],
 	"door.ts:doorContacts": "handler",
+	"log.ts:attempt": "handler",
+	"log.ts:entityLabel": ["admin", "board"],
+	"log.ts:firstPageFloor": ["admin", "board"],
+	"log.ts:forSubject": ["admin", "board"],
+	"log.ts:listBefore": ["admin", "board"],
+	"log.ts:listSince": ["admin", "board"],
+	"log.ts:search": ["admin", "board"],
+	// The old log reads, moved for builds from before the activity log; their
+	// old paths re-export them with the same gates (`legacy/registry.ts`).
+	"legacy/logCompat.ts:attempt": "handler",
+	"legacy/logCompat.ts:firstPageFloor": ["admin", "board"],
+	"legacy/logCompat.ts:listBefore": ["admin", "board"],
+	"legacy/logCompat.ts:listForPerson": ["admin", "board"],
+	"legacy/logCompat.ts:listSince": ["admin", "board"],
+	"legacy/logCompat.ts:perkRequestHistory": ["admin", "board"],
 };
 
 /** The builder after `export const name =`: a permission chain (action,
@@ -73,7 +88,26 @@ function gateOf(match: RegExpMatchArray): Gate {
 		: sorted(tableTiers(action, subject));
 }
 
-/** `file:export` → gate, for every public export in `sources`. */
+/** `export { a, b } from "./other.ts";`: a function path kept by re-export. */
+const RE_EXPORT = /^export \{([^}]+)\} from "\.\/([^"]+)";/gm;
+
+/** The gates `file` re-exports from `target`, keyed by `file`'s own path. */
+function reExportedGates(
+	gates: Record<string, Gate>,
+	file: string,
+	target: string,
+	names: string
+): Record<string, Gate> {
+	const kept: Record<string, Gate> = {};
+	for (const name of names.split(",").map((part) => part.trim())) {
+		const key = `${target}:${name}`;
+		if (Object.hasOwn(gates, key)) kept[`${file}:${name}`] = gates[key];
+	}
+	return kept;
+}
+
+/** `file:export` → gate, for every public export in `sources`. A re-exported
+ *  function keeps its old path, so it carries the gate of its definition. */
 function gatesIn(sources: ReadonlyMap<string, string>): Record<string, Gate> {
 	const out: Record<string, Gate> = {};
 	for (const [file, source] of sources) {
@@ -81,6 +115,9 @@ function gatesIn(sources: ReadonlyMap<string, string>): Record<string, Gate> {
 		for (const match of source.matchAll(EXPORT))
 			out[`${file}:${match[1]}`] = gateOf(match);
 	}
+	for (const [file, source] of sources)
+		for (const [, names = "", target = ""] of source.matchAll(RE_EXPORT))
+			Object.assign(out, reExportedGates(out, file, target, names));
 	return out;
 }
 

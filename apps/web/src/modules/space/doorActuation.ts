@@ -3,7 +3,7 @@ import { createEffect, on } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { DoorAttemptView } from "../../../convex/doorLog.ts";
+import type { DoorAttemptView } from "../../../convex/lib/activity/doorDetail.ts";
 import { canLock, type LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { type DoorAction } from "../../../convex/lib/doorProvider.ts";
 import { call } from "../../lib/call.ts";
@@ -133,7 +133,11 @@ function createDoorAttempts(
 			attempts[slot].stop();
 		},
 		/** Follows the attempt the server accepted for `action` on `slot`. */
-		follow(slot: LockSlot, action: DoorAction, attemptId: Id<"doorLog">) {
+		follow(
+			slot: LockSlot,
+			action: DoorAction,
+			attemptId: Id<"activityLog">
+		) {
 			awaiting.set(slot, action);
 			attempts[slot].watch(attemptId);
 		},
@@ -144,7 +148,7 @@ function createDoorAttempts(
  * Sends a door's unlock or lock and follows it to the end. Each tap fetches a
  * fresh presence token (proof this device is on the J floor network) and
  * hands it to the action. Once the server accepts the action, the door's
- * attempt (`doorLog.attempt`) is followed, and the slot's state machine
+ * attempt (`log.attempt`) is followed, and the slot's state machine
  * (`createDoorSlots`) moves on when the door actually reacts. The hold then
  * runs for `durationMs` on the phone's own clock, from the moment the reaction
  * arrives: the attempt's `actuatedAt` is the server's clock, and a phone's

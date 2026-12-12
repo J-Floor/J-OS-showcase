@@ -1,14 +1,21 @@
 // @vitest-environment happy-dom
 import { MemoryRouter, Route } from "@solidjs/router";
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, screen } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { renderAs } from "../../../test-stubs/renderAs.tsx";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
 
 import { projectEntity, taskEntity } from "./entity.ts";
 import { TaskPeek } from "./TaskPeek.tsx";
 
 // The board-only view badge reads a query these tests do not serve.
+vi.mock("../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("../../shared/views/ViewCount.tsx");
 
 vi.mock("convex-solidjs", () => ({
@@ -39,7 +46,7 @@ test("both kinds have a peek", () => {
 });
 
 test("the task peek shows the row and the link to its page, without arrows", () => {
-	render(() => (
+	renderAs("board", () => (
 		<MemoryRouter>
 			<Route
 				path="*"
@@ -71,3 +78,5 @@ test("the task peek shows the row and the link to its page, without arrows", () 
 	expect(screen.queryByRole("button", { name: /previous/i })).toBeNull();
 	expect(screen.queryByRole("button", { name: /next/i })).toBeNull();
 });
+
+/** Every render here is a board: the Log section is board-only. */

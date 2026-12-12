@@ -6,6 +6,9 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { perkPath, perkRequestPath } from "./emails/urls.ts";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, updateDetails } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import type { InputError } from "./lib/errors/input.ts";
 import type { PerksError } from "./lib/errors/perks.ts";
 import { can, internalMutation } from "./lib/functions.ts";
@@ -267,6 +270,13 @@ export const createPerk = can("create")
 				createdBy: context.viewer._id,
 				createdAt: now,
 			});
+			await logActivity(context, {
+				kind: "perk.created",
+				actorId: context.viewer._id,
+				entity: entityKey("perks", perkId),
+				label: text.title,
+				details: { type: "none" },
+			});
 			// A perk entered after its last day is a record, not news.
 			if (!isPerkExpired(text.validUntil, now)) {
 				await notify(context, "perkAdded", {
@@ -310,11 +320,21 @@ export const updatePerk = can("manage")
 			// required field. A cleared link or end date patches as undefined,
 			// which removes it.
 			const text = unwrap(cleanPerkText(mergedText(existing, update)));
-			await context.db.patch(perkId, {
+			const patch = {
 				...text,
 				category: category ?? existing.category,
 				contactId: contactId ?? existing.contactId,
-			});
+			};
+			await context.db.patch(perkId, patch);
+			const changes = fieldChanges("perks", existing, patch);
+			if (changes.length > 0)
+				await logActivity(context, {
+					kind: "perk.updated",
+					actorId: context.viewer._id,
+					entity: entityKey("perks", perkId),
+					label: text.title,
+					details: updateDetails(changes),
+				});
 			return null;
 		},
 	});
@@ -327,7 +347,16 @@ export const deletePerk = can("manage")
 			// A second click or tab finds it gone and does nothing: the first
 			// delete already queued the purge (lib/cascadeTriggers).
 			const perk = await context.db.get(perkId);
-			if (perk) await context.db.delete(perkId);
+			if (perk) {
+				await context.db.delete(perkId);
+				await logActivity(context, {
+					kind: "perk.deleted",
+					actorId: context.viewer._id,
+					entity: entityKey("perks", perkId),
+					label: perk.title,
+					details: { type: "none" },
+				});
+			}
 			return null;
 		},
 	});

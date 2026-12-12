@@ -8,6 +8,7 @@ apps/web/.convex-tmp
 
 # Lint caches
 .stylelintcache
+.eslintcache*
 
 apps/web/agreements/*.pdf
 

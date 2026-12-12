@@ -14,17 +14,7 @@ export const perkRequestQuery: QuerySpec<
 	args: (requestId) => ({ requestId }),
 };
 
-/** One request's history, read by its sheet. */
-export const perkRequestHistoryQuery: QuerySpec<
-	typeof api.perkRequests.perkRequestHistory,
-	Id<"perkRequests">
-> = {
-	query: api.perkRequests.perkRequestHistory,
-	args: (requestId) => ({ requestId }),
-};
-
-/** Warms what a request's sheet reads: the request and its history. */
+/** Warms what a request's sheet reads: the request. */
 export function prefetchRequestSheet(requestId: Id<"perkRequests">): void {
 	prefetchSpec(perkRequestQuery, requestId);
-	prefetchSpec(perkRequestHistoryQuery, requestId);
 }

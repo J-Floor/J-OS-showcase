@@ -5,13 +5,14 @@ import { type Accessor, createSignal, Show } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
 import type { PersonRow } from "../../../../convex/people.ts";
+import { Can, useCan } from "../../../lib/ability.tsx";
 import { call } from "../../../lib/call.ts";
 import { createActionKeys } from "../../../shared/actions/createActionKeys.ts";
 import type { ActionDescriptor } from "../../../shared/actions/shortcuts.ts";
 import { createActionError } from "../../../shared/createActionError.ts";
-import { headline } from "../../../shared/history/lifecycleCopy.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
+import { headline } from "../../../shared/log/lifecycleCopy.ts";
 import { PersonTimeline } from "../status/PersonTimeline.tsx";
 import { StatusSection } from "../status/StatusSection.tsx";
 
@@ -68,22 +69,30 @@ function useSheetSections(isOpen: Accessor<boolean>, person: () => PersonRow) {
 		});
 	}
 
-	const actions = Object.entries(SECTION_KEYS).map(
-		([value, hotkey]): ActionDescriptor<PersonRow> => ({
-			id: `section-${value}`,
-			label: value === "notes" ? "Write a note" : `Toggle ${value}`,
-			icon: ICONS.expandAll,
-			hotkey,
-			can: () => true,
-			run: () => {
-				if (value === "notes") startNote();
-				else toggleSection(value);
-			},
-		})
-	);
+	// History is the board's: its key is bound only for a viewer who can read
+	// the log, so a member's H does nothing. Read on each answer, so a role
+	// change applies.
+	const can = useCan();
+	function actions(): ActionDescriptor<PersonRow>[] {
+		return Object.entries(SECTION_KEYS)
+			.filter(
+				([value]) => value !== "history" || can.I("view").the("Log")
+			)
+			.map(([value, hotkey]): ActionDescriptor<PersonRow> => ({
+				id: `section-${value}`,
+				label: value === "notes" ? "Write a note" : `Toggle ${value}`,
+				icon: ICONS.expandAll,
+				hotkey,
+				can: () => true,
+				run: () => {
+					if (value === "notes") startNote();
+					else toggleSection(value);
+				},
+			}));
+	}
 	createActionKeys<PersonRow>({
 		scope: SECTIONS_SCOPE,
-		actions: () => actions,
+		actions,
 		target: () => (isOpen() ? person() : undefined),
 		active: isOpen,
 	});
@@ -220,17 +229,21 @@ export function PersonDetail(props: {
 					<BoardNotes person={props.person} />
 				</Accordion.ItemContent>
 			</Accordion.Item>
-			<Accordion.Item value="history">
-				<Accordion.ItemTitle shortcut={sections.shortcut("history")}>
-					History
-				</Accordion.ItemTitle>
-				<Accordion.ItemContent>
-					{/* Mounted only once the section is opened: the timeline
-			    opens its own Convex subscription, and the sheet is
-			    re-rendered for every row the board steps through. */}
-					<PersonTimeline personId={props.person._id} />
-				</Accordion.ItemContent>
-			</Accordion.Item>
+			<Can I="view" the="Log">
+				<Accordion.Item value="history">
+					<Accordion.ItemTitle
+						shortcut={sections.shortcut("history")}
+					>
+						History
+					</Accordion.ItemTitle>
+					<Accordion.ItemContent>
+						{/* Mounted only once the section is opened: the timeline
+				    opens its own Convex subscription, and the sheet is
+				    re-rendered for every row the board steps through. */}
+						<PersonTimeline personId={props.person._id} />
+					</Accordion.ItemContent>
+				</Accordion.Item>
+			</Can>
 		</Accordion.Root>
 	);
 }

@@ -13,6 +13,7 @@ import { alreadyUnderReview } from "./emails/generated/alreadyUnderReview.ts";
 import { reapplyAfter } from "./emails/generated/reapplyAfter.ts";
 import { verifyApplication } from "./emails/generated/verifyApplication.ts";
 import { confirmUrl, emailUrls } from "./emails/urls.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import {
 	eventLive,
 	insertAttendanceOnce,
@@ -55,13 +56,7 @@ import {
 	TEXT_MAX,
 	VENTURE_NAME_MAX,
 } from "./lib/validate.ts";
-import {
-	applyEvent,
-	applyEventIfLegal,
-	applyToAll,
-	currentActorId,
-	logFieldEdit,
-} from "./lifecycle.ts";
+import { applyEvent, applyEventIfLegal, applyToAll } from "./lifecycle.ts";
 import { withStatus } from "./people.ts";
 import {
 	fundingStage,
@@ -318,13 +313,17 @@ export const setScore = can("manage")
 			// Nothing to do when the value is unchanged (incl. clearing an already
 			// unscored person): no write, no audit row, no redundant SET_SCORE.
 			if (before !== value) {
-				const actorId = await currentActorId(context);
-				await logFieldEdit(context, {
-					personId,
-					field: "board.score",
-					before,
-					after: value,
+				const actorId = context.viewer._id;
+				await logActivity(context, {
+					kind: "application.scored",
 					actorId,
+					personId,
+					details: {
+						type: "fieldEdit",
+						field: "score",
+						before: before ?? null,
+						after: value ?? null,
+					},
 				});
 				// Clearing must drop the score, not keep the old one.
 				const board = { ...(person.board ?? {}) };
@@ -382,13 +381,14 @@ function eventForDecision(decision: BoardDecisionArgs): LifecycleEvent {
 	}
 }
 
-/** Applies one decision: the machine event, then the door block a guest
- *  approval may ask for, in the same transaction. */
+/** Applies one decision: the machine event (which logs its own transition
+ *  row, naming the decision), then the door block a guest approval may ask
+ *  for, in the same transaction. */
 async function applyDecision(
 	context: MutationCtx,
 	personId: Id<"people">,
 	decision: BoardDecisionArgs,
-	actorId: Id<"people"> | undefined
+	actorId: Id<"people">
 ): Promise<void> {
 	unwrap(
 		await applyEvent(context, personId, eventForDecision(decision), actorId)
@@ -426,7 +426,7 @@ export const decide = can("manage")
 				context,
 				personId,
 				decision,
-				await currentActorId(context)
+				context.viewer._id
 			);
 			return null;
 		},
@@ -444,8 +444,13 @@ export const decideMany = can("manage")
 				context,
 				personIds,
 				eventForDecision(decision),
-				(personId, actorId) =>
-					applyDecision(context, personId, decision, actorId)
+				(personId) =>
+					applyDecision(
+						context,
+						personId,
+						decision,
+						context.viewer._id
+					)
 			);
 			return null;
 		},
@@ -462,7 +467,7 @@ export const undeny = can("manage")
 					context,
 					personId,
 					{ type: "UNDENY" },
-					await currentActorId(context)
+					context.viewer._id
 				)
 			);
 			return null;
@@ -518,8 +523,11 @@ export const insertApplication = internalMutation({
 		}
 
 		let personId: Id<"people">;
+		// The applicant is the actor of their own submission. A staged
+		// re-application (returned above) writes no row, so it logs nothing:
+		// a stranger's submit must not add a row to a member's history.
 		if (existing) {
-			// Re-application reuses the row: personEvents keeps every prior
+			// Re-application reuses the row: its activity history keeps every prior
 			// denial, approval and kick, the machine resets the score, and the
 			// board's written notes survive on purpose.
 			// A blank phone clears the stored one: the form is the whole answer.
@@ -544,6 +552,12 @@ export const insertApplication = internalMutation({
 				...fields,
 			});
 		}
+		await logActivity(context, {
+			kind: "application.submitted",
+			actorId: personId,
+			personId,
+			details: { type: "none" },
+		});
 		await issueToken(context, {
 			token,
 			purpose: "application",
@@ -684,6 +698,13 @@ export const confirmApplicationByToken = internalMutation({
 				verifiedAt: now,
 			});
 			unwrap(await applyEvent(context, person._id, { type: "REAPPLY" }));
+			// The staged submit is proven only now, by the owner's click.
+			await logActivity(context, {
+				kind: "application.submitted",
+				actorId: person._id,
+				personId: person._id,
+				details: { type: "none" },
+			});
 		} else {
 			await context.db.patch(person._id, { verifiedAt: now });
 		}
@@ -699,6 +720,12 @@ export const confirmApplicationByToken = internalMutation({
 		// VERIFY_EMAIL's effects send the "we've received it" email and notify
 		// the board — this mutation does not send anything itself.
 		unwrap(await applyEvent(context, person._id, { type: "VERIFY_EMAIL" }));
+		await logActivity(context, {
+			kind: "application.confirmed",
+			actorId: person._id,
+			personId: person._id,
+			details: { type: "none" },
+		});
 		return { status: "verified" };
 	},
 });

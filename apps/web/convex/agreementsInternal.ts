@@ -6,6 +6,8 @@ import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { agreementVariantFor, entitled } from "./lib/derive.ts";
 import { internalMutation } from "./lib/functions.ts";
@@ -136,7 +138,7 @@ export const recordSignature = internalMutation({
 				await context.db.delete(signature._id);
 			}
 		}
-		await insertSignature(context, {
+		const signatureId = await insertSignature(context, {
 			personId: args.personId,
 			email: args.email,
 			variant: args.variant,
@@ -152,6 +154,13 @@ export const recordSignature = internalMutation({
 			...(args.certFingerprint !== undefined && {
 				certFingerprint: args.certFingerprint,
 			}),
+		});
+		await logActivity(context, {
+			kind: "agreement.signed",
+			actorId: args.personId,
+			personId: args.personId,
+			entity: entityKey("signatures", signatureId),
+			details: { type: "none" },
 		});
 		// Completing the document step is what asks the machine to re-evaluate
 		// activation, now that compliance can be met.

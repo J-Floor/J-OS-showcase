@@ -17,6 +17,7 @@ export const VIEW_PAGES: Record<string, string> = {
 	perks: "Perks",
 	tasks: "Tasks",
 	analytics: "Analytics",
+	log: "Log",
 };
 
 /** Entity kinds a view key may name: the `key` of every entity descriptor.

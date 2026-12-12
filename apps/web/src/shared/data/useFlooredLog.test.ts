@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { waitFor } from "@solidjs/testing-library";
-import { createEffect, createRoot, createSignal } from "solid-js";
+import {
+	createEffect,
+	createRoot,
+	createSignal,
+	onCleanup,
+	type Accessor,
+} from "solid-js";
 import {
 	afterEach,
 	beforeEach,
@@ -12,15 +18,24 @@ import {
 } from "vitest";
 
 type Row = { _id: string; at: number };
+type Args = Record<string, string>;
 
 type State = {
 	floor: { since: number | null };
 	floorFailures: number;
 	floorCalls: number;
 	floorGate: Promise<void> | undefined;
+	spaceGates: Partial<Record<string, Promise<void>>>;
+	spaceFloors: Partial<Record<string, { since: number | null }>>;
 	headError: Error | undefined;
 	listBefore: Mock<(args: unknown) => Promise<unknown>>;
 	headArgs: unknown[];
+	/** Floors returned in order before `floor` takes over. */
+	floorQueue: { since: number | null }[];
+	/** Keep the last head data while a new key has none (keepPreviousData). */
+	keepPrevious: boolean;
+	/** Cleanups run by mocked head queries: one per disposed head root. */
+	headDisposals: number;
 };
 
 const state = vi.hoisted((): State => ({
@@ -28,35 +43,66 @@ const state = vi.hoisted((): State => ({
 	floorFailures: 0,
 	floorCalls: 0,
 	floorGate: undefined,
+	spaceGates: {},
+	spaceFloors: {},
 	headError: undefined,
 	listBefore: vi.fn(),
 	headArgs: [],
+	floorQueue: [],
+	keepPrevious: false,
+	headDisposals: 0,
 }));
 
-const [head, setHead] = createSignal<Row[] | undefined>([]);
+// Head results keyed by the exact args the query was called with, as Convex
+// caches them: one object per key, returned again on a return to that key.
+const [heads, setHeads] = createSignal<Partial<Record<string, Row[]>>>({});
+
+function setHead(
+	rows: Row[],
+	args: Record<string, unknown> = {},
+	since: number | null = state.floor.since
+): void {
+	const key = JSON.stringify({ ...args, since });
+	setHeads((prev) => ({ ...prev, [key]: rows }));
+}
 
 vi.mock("convex-solidjs", () => ({
 	useQuery: (
 		_reference: unknown,
 		args: () => unknown,
 		options: () => { enabled: boolean }
-	) => ({
-		data: () => {
-			if (!options().enabled) return;
-			state.headArgs.push(args());
-			return head();
-		},
-		error: () => state.headError,
-	}),
+	) => {
+		onCleanup(() => {
+			state.headDisposals++;
+		});
+		let last: Row[] | undefined;
+		return {
+			data: () => {
+				if (!options().enabled) return;
+				const current = args() as Record<string, unknown>;
+				state.headArgs.push(current);
+				const fresh = heads()[JSON.stringify(current)];
+				if (fresh !== undefined) last = fresh;
+				return state.keepPrevious ? (fresh ?? last) : fresh;
+			},
+			error: () => state.headError,
+		};
+	},
 	useConvexClient: () => ({
 		query: (reference: string, args: unknown) => {
 			if (reference === "firstPageFloor") {
 				state.floorCalls++;
 				const isFail = state.floorFailures > 0;
 				if (isFail) state.floorFailures--;
-				return (state.floorGate ?? Promise.resolve()).then(() => {
+				const space = (args as { space?: string }).space ?? "";
+				const queued = state.floorQueue.shift();
+				const gate =
+					state.spaceGates[space] ??
+					state.floorGate ??
+					Promise.resolve();
+				return gate.then(() => {
 					if (isFail) throw new Error("boom");
-					return state.floor;
+					return state.spaceFloors[space] ?? queued ?? state.floor;
 				});
 			}
 			return state.listBefore(args);
@@ -65,7 +111,6 @@ vi.mock("convex-solidjs", () => ({
 }));
 
 import {
-	mergeRows,
 	useFlooredLog,
 	type FlooredLog,
 	type FlooredLogQueries,
@@ -76,7 +121,7 @@ const QUERIES = {
 	firstPageFloor: "firstPageFloor",
 	listSince: "listSince",
 	listBefore: "listBefore",
-} as unknown as FlooredLogQueries<Row>;
+} as unknown as FlooredLogQueries<Row, Args>;
 
 function row(id: string, at = 0): Row {
 	return { _id: id, at };
@@ -91,16 +136,18 @@ let dispose: (() => void) | undefined;
 function mount(
 	options: {
 		start?: () => boolean;
+		args?: Accessor<Args>;
 		watch?: (log: FlooredLog<Row>) => void;
 	} = {}
 ): FlooredLog<Row> {
 	const shouldStart = options.start ?? (() => true);
 	return createRoot((disposeRoot) => {
 		dispose = disposeRoot;
-		const log = useFlooredLog<Row>({
+		const log = useFlooredLog<Row, Args>({
 			queries: QUERIES,
 			pageSize: PAGE_SIZE,
 			start: shouldStart,
+			args: options.args ?? (() => ({})),
 		});
 		const { watch } = options;
 		if (watch)
@@ -116,22 +163,19 @@ beforeEach(() => {
 	state.floorFailures = 0;
 	state.floorCalls = 0;
 	state.floorGate = undefined;
+	state.spaceGates = {};
+	state.spaceFloors = {};
 	state.headError = undefined;
 	state.listBefore = vi.fn();
 	state.headArgs = [];
-	setHead([]);
+	setHeads({});
+	state.floorQueue = [];
+	state.keepPrevious = false;
 });
 
 afterEach(() => {
 	dispose?.();
 	dispose = undefined;
-});
-
-describe("mergeRows", () => {
-	it("keeps order and drops rows present in both lists", () => {
-		const merged = mergeRows([row("a"), row("b")], [row("b"), row("c")]);
-		expect(merged.map((entry) => entry._id)).toEqual(["a", "b", "c"]);
-	});
 });
 
 describe("useFlooredLog", () => {
@@ -314,5 +358,243 @@ describe("useFlooredLog", () => {
 		await log.loadMore();
 		expect(log.canLoadMore()).toBe(false);
 		expect(idle.some((seen) => seen.canLoadMore)).toBe(false);
+	});
+
+	it("changing args resets rows to the new head and calls listBefore with the new args", async () => {
+		const [args, setArgs] = createSignal<Args>({ space: "s1" });
+		setHead([row("a")], { space: "s1" });
+		state.listBefore.mockResolvedValueOnce(page([row("o1")], "c1", true));
+		const log = mount({ args });
+		await waitFor(() => {
+			expect(log.canLoadMore()).toBe(true);
+		});
+		await log.loadMore();
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["a", "o1"]);
+		expect(log.canLoadMore()).toBe(false);
+
+		setArgs({ space: "s2" });
+		expect(log.rows()).toBeUndefined();
+		await waitFor(() => {
+			expect(state.headArgs.at(-1)).toEqual({ space: "s2", since: 100 });
+		});
+		expect(log.rows()).toBeUndefined();
+
+		setHead([row("b")], { space: "s2" });
+		state.listBefore.mockResolvedValueOnce(page([row("p")], "c9", true));
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["b"]);
+		});
+		expect(state.floorCalls).toBe(2);
+		expect(log.canLoadMore()).toBe(true);
+
+		await log.loadMore();
+		expect(state.listBefore).toHaveBeenLastCalledWith({
+			space: "s2",
+			before: 100,
+			paginationOpts: { numItems: PAGE_SIZE, cursor: null },
+		});
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["b", "p"]);
+	});
+
+	it("toggling back to args whose head is cached shows that head before the other args deliver", async () => {
+		const [args, setArgs] = createSignal<Args>({ space: "s1" });
+		setHead([row("a")], { space: "s1" });
+		const log = mount({ args });
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["a"]);
+		});
+
+		setArgs({ space: "s2" });
+		await waitFor(() => {
+			expect(state.headArgs.at(-1)).toEqual({ space: "s2", since: 100 });
+		});
+		expect(log.rows()).toBeUndefined();
+
+		setArgs({ space: "s1" });
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["a"]);
+		});
+		expect(state.headArgs.at(-1)).toEqual({ space: "s1", since: 100 });
+	});
+
+	it("an older page in flight when the args change never lands in the new list", async () => {
+		const [args, setArgs] = createSignal<Args>({ space: "s1" });
+		setHead([row("a")]);
+		const gate: { release?: (value: unknown) => void } = {};
+		state.listBefore.mockReturnValueOnce(
+			new Promise((resolve) => {
+				gate.release = resolve;
+			})
+		);
+		const log = mount({ args });
+		await waitFor(() => {
+			expect(log.canLoadMore()).toBe(true);
+		});
+		const pending = log.loadMore();
+		expect(log.loadingMore()).toBe(true);
+
+		setArgs({ space: "s2" });
+		setHead([row("b")], { space: "s2" });
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["b"]);
+		});
+		expect(log.loadingMore()).toBe(false);
+
+		gate.release?.(page([row("old")], "c1", true));
+		await pending;
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["b"]);
+		expect(log.loadingMore()).toBe(false);
+		expect(log.canLoadMore()).toBe(true);
+	});
+
+	it("a floor in flight for the old args is ignored once the args change", async () => {
+		const [args, setArgs] = createSignal<Args>({ space: "s1" });
+		const gate: { open?: () => void } = {};
+		state.spaceGates.s1 = new Promise<void>((resolve) => {
+			gate.open = resolve;
+		});
+		state.spaceFloors.s1 = { since: 100 };
+		state.spaceFloors.s2 = { since: 200 };
+		setHead([row("a")]);
+		const log = mount({ args });
+		await Promise.resolve();
+
+		setArgs({ space: "s2" });
+		setHead([row("b")], { space: "s2" }, 200);
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["b"]);
+		});
+		expect(state.headArgs.at(-1)).toEqual({ space: "s2", since: 200 });
+
+		gate.open?.();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(state.headArgs.at(-1)).toEqual({ space: "s2", since: 200 });
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["b"]);
+		expect(log.failed()).toBe(false);
+	});
+});
+
+describe("useFlooredLog head roots", () => {
+	it("disposes a key's head root when the args change, and the last one on unmount", async () => {
+		const [args, setArgs] = createSignal<Args>({ space: "s1" });
+		setHead([row("a")], { space: "s1" });
+		state.headDisposals = 0;
+		const log = mount({ args });
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["a"]);
+		});
+		expect(state.headDisposals).toBe(0);
+
+		setArgs({ space: "s2" });
+		expect(state.headDisposals).toBe(1);
+
+		dispose?.();
+		expect(state.headDisposals).toBe(2);
+	});
+});
+
+describe("useFlooredLog headMax", () => {
+	it("with headMax set, a full head restarts from a fresh floor", async () => {
+		const [args] = createSignal<Args>({});
+		state.floor = { since: 100 };
+		setHead([row("a")]);
+		state.listBefore.mockResolvedValueOnce(page([row("o")], "c1", true));
+		const log = createRoot((disposeRoot) => {
+			dispose = disposeRoot;
+			return useFlooredLog<Row, Args>({
+				queries: QUERIES,
+				pageSize: PAGE_SIZE,
+				start: () => true,
+				args,
+				headMax: 3,
+			});
+		});
+		await waitFor(() => {
+			expect(log.canLoadMore()).toBe(true);
+		});
+		await log.loadMore();
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["a", "o"]);
+
+		// The head now holds three rows: the floor is read again, lower
+		// rows that were cut come back as the head of the new floor.
+		setHead([row("a"), row("b"), row("c")], {}, 100);
+		state.floor = { since: 50 };
+		setHead([row("x")], {}, 50);
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["x"]);
+		});
+		expect(state.floorCalls).toBe(2);
+		expect(log.canLoadMore()).toBe(true);
+
+		state.listBefore.mockResolvedValueOnce(page([row("y")], "c9", true));
+		await log.loadMore();
+		expect(state.listBefore).toHaveBeenLastCalledWith({
+			before: 50,
+			paginationOpts: { numItems: PAGE_SIZE, cursor: null },
+		});
+		expect(log.rows()?.map((entry) => entry._id)).toEqual(["x", "y"]);
+	});
+
+	it("without headMax a full head is served as is", async () => {
+		state.floor = { since: 100 };
+		setHead([row("a"), row("b"), row("c")]);
+		const log = mount();
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual([
+				"a",
+				"b",
+				"c",
+			]);
+		});
+		expect(state.floorCalls).toBe(1);
+	});
+});
+
+function mountWithHeadMax(headMax: number) {
+	const [args] = createSignal<Args>({});
+	return createRoot((disposeRoot) => {
+		dispose = disposeRoot;
+		return useFlooredLog<Row, Args>({
+			queries: QUERIES,
+			pageSize: PAGE_SIZE,
+			start: () => true,
+			args,
+			headMax,
+		});
+	});
+}
+
+describe("useFlooredLog headMax re-floor guards", () => {
+	it("a head that reads the same floor again stops re-flooring", async () => {
+		state.floor = { since: 100 };
+		setHead([row("a"), row("b"), row("c")], {}, 100);
+		const log = mountWithHeadMax(3);
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual([
+				"a",
+				"b",
+				"c",
+			]);
+		});
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		expect(state.floorCalls).toBe(2);
+	});
+
+	it("keepPreviousData does not re-trip on the old full head after a re-floor", async () => {
+		state.keepPrevious = true;
+		state.floorQueue = [{ since: 100 }, { since: 50 }];
+		state.floor = { since: 50 };
+		setHead([row("a"), row("b"), row("c")], {}, 100);
+		const log = mountWithHeadMax(3);
+		await waitFor(() => {
+			expect(state.floorCalls).toBe(2);
+		});
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		expect(state.floorCalls).toBe(2);
+		setHead([row("x")], {}, 50);
+		await waitFor(() => {
+			expect(log.rows()?.map((entry) => entry._id)).toEqual(["x"]);
+		});
 	});
 });

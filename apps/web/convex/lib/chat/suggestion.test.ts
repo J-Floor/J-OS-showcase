@@ -7,7 +7,12 @@ import {
 	SOURCE_KEY_MAX,
 	TEXT_MAX,
 } from "./constants.ts";
-import { parseBatch, parseHeartbeat, toStoredEvent } from "./suggestion.ts";
+import {
+	parseBatch,
+	parseHeartbeat,
+	suggestionLabel,
+	toStoredEvent,
+} from "./suggestion.ts";
 
 describe("toStoredEvent", () => {
 	it("composes Zurich IXDTF times from a date and times", () => {
@@ -322,5 +327,65 @@ describe("parsers drop unknown keys", () => {
 		expect(parsed).toEqual(heartbeat);
 		expect(parsed).not.toHaveProperty("extra");
 		expect(parsed?.counts).not.toHaveProperty("extra");
+	});
+});
+
+describe("suggestionLabel", () => {
+	it("labels an event by its name", () => {
+		expect(
+			suggestionLabel({
+				payload: {
+					kind: "event",
+					event: {
+						name: "Demo night",
+						eventKind: "new",
+						dateAgreed: true,
+						timeGuessed: false,
+						atJfloorScore: 0.9,
+					},
+				},
+			})
+		).toBe("Demo night");
+	});
+
+	it("labels an opinion by its title", () => {
+		expect(
+			suggestionLabel({
+				payload: { kind: "opinion", opinion: { title: "Tabs win" } },
+			})
+		).toBe("Tabs win");
+	});
+
+	it("labels a congrats by its milestone", () => {
+		expect(
+			suggestionLabel({
+				payload: {
+					kind: "congrats",
+					congrats: {
+						founderName: "Ada Example",
+						quote: "We closed the round",
+						milestoneType: "funding",
+					},
+				},
+			})
+		).toBe("Congrats suggestion: funding");
+	});
+
+	it("never holds the founder, the quote, the ask or a cited message", () => {
+		const label = suggestionLabel({
+			payload: {
+				kind: "congrats",
+				congrats: {
+					founderName: "Jane Example",
+					quote: "Private quote text",
+					ask: "Private ask text",
+					milestoneType: "launch",
+				},
+			},
+		});
+		expect(label).toBe("Congrats suggestion: launch");
+		expect(label).not.toContain("Jane Example");
+		expect(label).not.toContain("Private quote text");
+		expect(label).not.toContain("Private ask text");
 	});
 });

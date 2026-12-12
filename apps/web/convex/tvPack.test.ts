@@ -2,6 +2,8 @@ import { convexTest } from "convex-test";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { tvMessages } from "./lib/errors/tv.ts";
@@ -1351,5 +1353,78 @@ describe("importPack", () => {
 				fileIds: [loose],
 			})
 		).toBe(false);
+	});
+});
+
+describe("activity log", () => {
+	it("logs one pack import under the slide pack, by the board member who imported it", async () => {
+		const backend = newBackend();
+		const { asBoard } = await boardAndMember(backend);
+		await seedWithEvent(backend);
+		const upload = await uploadZip(
+			backend,
+			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
+		);
+		await asBoard.action(api.tvPack.importPack, { storageId: upload });
+		const rows = await backend.run(async (context) => {
+			const configRow = await context.db.query("tvConfig").first();
+			const person = await context.db
+				.query("people")
+				.withIndex("by_email", (range) =>
+					range.eq("email", "board@example.com")
+				)
+				.unique();
+			const logged = await context.db.query("activityLog").collect();
+			return {
+				configId: configRow?._id,
+				actorId: person?._id,
+				rows: logged.map((row) => activityRowShape(row)),
+			};
+		});
+		expect(rows.rows).toEqual([
+			{
+				kind: "tv.pack_imported",
+				actor: "person",
+				actorId: rows.actorId,
+				personId: undefined,
+				entity: `tvConfig:${String(rows.configId)}`,
+				related: undefined,
+				label: "Slide pack",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs nothing when the import comes back with problems", async () => {
+		const backend = newBackend();
+		const { asBoard } = await boardAndMember(backend);
+		const upload = await uploadZip(
+			backend,
+			zipSync({ "config.xml": strToU8(PACK_XML) })
+		);
+		const result = await asBoard.action(api.tvPack.importPack, {
+			storageId: upload,
+		});
+		expect(result.ok).toBe(false);
+		const logged = await backend.run((context) =>
+			context.db.query("activityLog").collect()
+		);
+		expect(logged).toEqual([]);
+	});
+
+	it("logs nothing when a member tries the import and is refused", async () => {
+		const backend = newBackend();
+		const { asMember } = await boardAndMember(backend);
+		const upload = await uploadZip(
+			backend,
+			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
+		);
+		await expect(
+			asMember.action(api.tvPack.importPack, { storageId: upload })
+		).rejects.toThrow("Forbidden");
+		const logged = await backend.run((context) =>
+			context.db.query("activityLog").collect()
+		);
+		expect(logged).toEqual([]);
 	});
 });

@@ -9,11 +9,9 @@ import { Show, type Accessor, type JSX } from "solid-js";
 import { SITE_TIMEZONE } from "../../../../convex/lib/time.ts";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { PersonListItem } from "../../../shared/components/PersonListItem.tsx";
-import { useQuery } from "../../../shared/data/useQuery.ts";
 import { warmPeek } from "../../../shared/entity/lazyPeek.tsx";
 import { useOpenPeek } from "../../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
-import { HistoryTimeline } from "../../../shared/history/HistoryTimeline.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatDateIn } from "../../../shared/time.ts";
@@ -21,7 +19,6 @@ import { personEntity } from "../../community/entity.ts";
 import { perksEntity } from "../entity.ts";
 import { perkFields } from "../fields.ts";
 
-import { perkRequestHistoryQuery } from "./requestQueries.ts";
 import styles from "./RequestSheet.module.scss";
 
 /** A request's fields, as its sheet lists them. */
@@ -118,23 +115,6 @@ export function RequestDetailsSection(props: {
 					</PropertyRow>
 				)}
 			</Show>
-		</SheetSection>
-	);
-}
-
-/** The request's own history, newest first: made, then each move the
- *  board made, and by whom. */
-export function RequestHistorySection(props: {
-	request: Accessor<PerkRequestRow>;
-}): JSX.Element {
-	const history = useQuery(
-		perkRequestHistoryQuery.query,
-		() => perkRequestHistoryQuery.args(props.request()._id),
-		{ keepPreviousData: false }
-	);
-	return (
-		<SheetSection value="history" title="History">
-			<HistoryTimeline entries={history.data()} />
 		</SheetSection>
 	);
 }

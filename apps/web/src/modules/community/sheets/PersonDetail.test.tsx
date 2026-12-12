@@ -1,12 +1,6 @@
 // @vitest-environment happy-dom
 import { Sheet, ShortcutPeekProvider } from "@j-os/design-system";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { createSignal } from "solid-js";
@@ -19,15 +13,15 @@ import {
 	keyedValue,
 	morphKeyOf,
 } from "../../../../test-stubs/morphKeys.tsx";
-import { factLine, headline } from "../../../shared/history/lifecycleCopy.ts";
+import { factLine, headline } from "../../../shared/log/lifecycleCopy.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 
 afterEach(cleanup);
 
 // `PersonDetail` calls `useMutation(api.people.completeBoardStep)` directly
 // (for the Status section's board-task "Done" button) and opens two more
-// `useQuery` subscriptions: `PersonTimeline`'s
-// `api.personEvents.listForPerson` and, in the Info section's read-only view,
+// `useQuery` subscriptions: the History section's log, `api.log.forSubject`
+// (only while History is open), and, in the Info section's read-only view,
 // `api.people.attendedEvents`. Stub all three so the sheet renders without a
 // `ConvexProvider` — and, unlike `MembersTab.test.tsx`'s blanket
 // `data: () => undefined` stub (which only ever exercises `PersonTimeline`'s
@@ -38,7 +32,7 @@ afterEach(cleanup);
 // `InventoryPage.test.tsx`), so the mock routes by the query's stable string
 // name via `getFunctionName` rather than by reference.
 //
-// `timelineQueryCalls` counts ONLY the timeline subscription, so the History
+// `timelineQueryCalls` counts ONLY the History subscription, so the History
 // section's lazy mount is still provable: the Info section's
 // `attendedEvents` query is open by default regardless of History, and
 // counting it too would make that assertion fail for the wrong reason.
@@ -99,6 +93,8 @@ vi.mock("convex-solidjs", () => ({
 	useConvexClient: () => ({ query: () => Promise.resolve(null) }),
 }));
 
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
+
 import { PersonDetail } from "./PersonDetail.tsx";
 
 /** The sheet around the detail is open. */
@@ -145,7 +141,7 @@ afterEach(() => {
 });
 
 test("renders every status fact as its own labelled line", () => {
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -166,7 +162,7 @@ test("renders every status fact as its own labelled line", () => {
 });
 
 test("opens Status, Info and Notes by default, and leaves History closed", () => {
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -200,7 +196,7 @@ test("does not subscribe to the timeline while History is closed", () => {
 			actorName: "Sara",
 		},
 	];
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -230,7 +226,7 @@ test('shows "Came from" listing the attended event(s) when the person came throu
 		{ eventId: "event1", name: "Hackathon Demo Night", confirmedAt: 0 },
 		{ eventId: "event2", name: "Open House", confirmedAt: 0 },
 	];
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -243,7 +239,7 @@ test('shows "Came from" listing the attended event(s) when the person came throu
 });
 
 test('renders no "Came from" row for a person who never attended an event', () => {
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -253,7 +249,7 @@ test('renders no "Came from" row for a person who never attended an event', () =
 });
 
 test("summarises the section with the headline, so a collapsed Status still says something", () => {
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -265,7 +261,7 @@ test("summarises the section with the headline, so a collapsed Status still says
 test("shows what they told us when they applied, not just their contact details", () => {
 	// These fields used to live only in the Applications sheet, so approving
 	// someone hid the reason they were approved.
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({
@@ -289,7 +285,7 @@ test("shows what they told us when they applied, not just their contact details"
 });
 
 test('clicking "Done" on a board task dispatches the step id to completeBoardStep, not the label', () => {
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({
@@ -332,7 +328,7 @@ test("edit mode offers every field the read-only view shows", () => {
 	};
 	const labels = ["Description", "Past built", "Why join", "Referral"];
 
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER, venture })}
@@ -342,7 +338,7 @@ test("edit mode offers every field the read-only view shows", () => {
 		expect(screen.getByText(label)).toBeInTheDocument();
 	cleanup();
 
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER, venture })}
@@ -379,7 +375,7 @@ function commitEmail(from: string, to: string): void {
 
 test("a refused email shows the server's reason and puts the stored email back", async () => {
 	rejectNextUpdateWithClash();
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER, email: "old@example.com" })}
@@ -403,7 +399,7 @@ test("a redacted server error shows a generic message, not the raw text", async 
 			new Error("[CONVEX M(people:update)] [Request ID: 1] Server Error")
 		)
 	);
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER, email: "old@example.com" })}
@@ -421,7 +417,9 @@ test("switching the sheet to another person clears the email error", async () =>
 	const [current, setCurrent] = createSignal(
 		person({ status: ACTIVE_MEMBER, _id: "p1", email: "old@example.com" })
 	);
-	render(() => <PersonDetail isOpen={isShown} person={current()} editing />);
+	renderAs("board", () => (
+		<PersonDetail isOpen={isShown} person={current()} editing />
+	));
 	commitEmail("old@example.com", "taken@example.com");
 	await screen.findByRole("alert");
 	setCurrent(
@@ -441,7 +439,9 @@ test("a refusal that lands after switching person is not shown on the new one", 
 	const [current, setCurrent] = createSignal(
 		person({ status: ACTIVE_MEMBER, _id: "p1", email: "old@example.com" })
 	);
-	render(() => <PersonDetail isOpen={isShown} person={current()} editing />);
+	renderAs("board", () => (
+		<PersonDetail isOpen={isShown} person={current()} editing />
+	));
 	commitEmail("old@example.com", "taken@example.com");
 	setCurrent(
 		person({ status: ACTIVE_MEMBER, _id: "p2", email: "other@example.com" })
@@ -459,7 +459,7 @@ test("a flagged venture link is shown as text, not a clickable anchor", () => {
 	onTestFinished(() => {
 		flaggedLinks.current = {};
 	});
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({
@@ -487,7 +487,9 @@ test("a saved email shows the new address", () => {
 	const [current, setCurrent] = createSignal(
 		person({ status: ACTIVE_MEMBER, _id: "p1", email: "old@example.com" })
 	);
-	render(() => <PersonDetail isOpen={isShown} person={current()} editing />);
+	renderAs("board", () => (
+		<PersonDetail isOpen={isShown} person={current()} editing />
+	));
 	commitEmail("old@example.com", "new@example.org");
 	expect(completeBoardStepMock).toHaveBeenCalledWith(
 		expect.objectContaining({ id: "p1", email: "new@example.org" })
@@ -501,7 +503,7 @@ test("a saved email shows the new address", () => {
 
 test("a later successful email commit clears the error", async () => {
 	rejectNextUpdateWithClash();
-	render(() => (
+	renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER, email: "old@example.com" })}
@@ -521,7 +523,7 @@ test("a later successful email commit clears the error", async () => {
 
 test('renders the "Came from" row with a skeleton value while attended events load', () => {
 	attendedEventsRows.current = undefined;
-	const { container } = render(() => (
+	const { container } = renderAs("board", () => (
 		<PersonDetail
 			isOpen={isShown}
 			person={person({ status: ACTIVE_MEMBER })}
@@ -591,7 +593,7 @@ const READ_ONLY_KEYS = [
 ];
 
 test("each sheet value showing a roster column carries that column's key, once", () => {
-	const { container } = render(() => (
+	const { container } = renderAs("board", () => (
 		<PersonDetail isOpen={isShown} person={fullPerson()} />
 	));
 	const counts = keyCounts(container);
@@ -607,7 +609,7 @@ test("each sheet value showing a roster column carries that column's key, once",
 });
 
 test("a value whose sheet label is worded differently carries the column's key under its own label", () => {
-	const { container } = render(() => (
+	const { container } = renderAs("board", () => (
 		<PersonDetail isOpen={isShown} person={fullPerson()} />
 	));
 	/** The label of the PropertyRow holding the keyed value. */
@@ -626,7 +628,7 @@ test("a value whose sheet label is worded differently carries the column's key u
 });
 
 test("edit mode keys its editors like the read-only view and leaves the name to the title", () => {
-	const { container } = render(() => (
+	const { container } = renderAs("board", () => (
 		<PersonDetail isOpen={isShown} person={fullPerson()} editing />
 	));
 	const counts = keyCounts(container);
@@ -657,7 +659,7 @@ test("edit mode keys its editors like the read-only view and leaves the name to 
 test("no keyed value is rendered inside a collapsed section", () => {
 	// History starts closed and is lazily mounted: nothing in it can pair, so
 	// every keyed value must sit in a section that is open.
-	const { container } = render(() => (
+	const { container } = renderAs("board", () => (
 		<PersonDetail isOpen={isShown} person={fullPerson()} />
 	));
 	const keyed = keyedIn(container);
@@ -672,10 +674,13 @@ test("no keyed value is rendered inside a collapsed section", () => {
 
 /** The detail inside its sheet, with a second sheet the test opens over it
  *  and the peek toggle, as the roster renders it. */
-function renderSectionKeys(options?: { editing?: boolean }) {
+function renderSectionKeys(options?: {
+	editing?: boolean;
+	role?: "board" | "member";
+}) {
 	const [isOpen, setOpen] = createSignal(true);
 	const [isCovered, setCovered] = createSignal(false);
-	render(() => (
+	renderAs(options?.role ?? "board", () => (
 		<ShortcutPeekProvider>
 			<ShortcutPeekButton />
 			<Sheet.Root open={isOpen()} onOpenChange={() => {}}>
@@ -710,6 +715,26 @@ test("S toggles Status while the sheet is open, wherever focus is", () => {
 	expect(statusExpanded()).toBe("false");
 	fireEvent.keyDown(document.body, { key: "s" });
 	expect(statusExpanded()).toBe("true");
+});
+
+function historyExpanded(): string | null {
+	return screen
+		.getByRole("button", { name: /History/, hidden: true })
+		.getAttribute("aria-expanded");
+}
+
+test("H opens History for a board viewer, who can read the log", () => {
+	renderSectionKeys();
+	fireEvent.keyDown(document.body, { key: "h" });
+	expect(historyExpanded()).toBe("true");
+});
+
+test("H is not bound for a member: no History section renders, and H opens nothing", () => {
+	renderSectionKeys({ role: "member" });
+	fireEvent.keyDown(document.body, { key: "h" });
+	expect(
+		screen.queryByRole("button", { name: /History/, hidden: true })
+	).toBeNull();
 });
 
 test("a held section key toggles once", () => {
@@ -770,4 +795,16 @@ test("N opens Notes and puts the cursor in the composer; a second press keeps No
 	expect(notes).toHaveAttribute("aria-expanded", "true");
 	fireEvent.keyDown(document.body, { key: "n" });
 	expect(notes).toHaveAttribute("aria-expanded", "true");
+});
+
+/** Every render here is a board: the Log section is board-only. */
+
+test("History is a board section: a member sees no History at all", () => {
+	renderAs("member", () => (
+		<PersonDetail
+			isOpen={isShown}
+			person={person({ status: ACTIVE_MEMBER })}
+		/>
+	));
+	expect(screen.queryByRole("button", { name: /History/ })).toBeNull();
 });

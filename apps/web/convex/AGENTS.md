@@ -104,3 +104,12 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
 `withIdentity({ email })` links the person holding that email to a login before
 each call, so it writes `people.authUserId`. Pass `subject` to sign in as a
 given login instead (it is used as given, with no linking).
+
+## Compat code for old app builds
+
+A PWA tab keeps the build it loaded until it updates. Code that exists only
+so those builds keep working goes in `convex/legacy/`, with an entry in
+`legacy/registry.ts` saying where it lives and its exit condition (a date, a
+prod log line, or both). `legacy/registry.test.ts` fails once a date passes:
+check the log line in prod, then delete the item and its entry. A field that
+must stay in `schema.ts` gets an entry pointing at it.

@@ -1,17 +1,14 @@
 // @vitest-environment happy-dom
 import "@testing-library/jest-dom/vitest";
-import { MemoryRouter, Route, createMemoryHistory } from "@solidjs/router";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { getFunctionName } from "convex/server";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { AbilityProvider, type Role } from "../../lib/ability.tsx";
+import {
+	everyToolbarHoldsAControl,
+	renderAs,
+} from "../../../test-stubs/renderAs.tsx";
+import { type Role } from "../../lib/ability.tsx";
 
 import styles from "./PerksPage.module.scss";
 import { PerksPage } from "./PerksPage.tsx";
@@ -84,20 +81,9 @@ afterEach(() => {
 });
 
 function renderAt(path: string, role: Role) {
-	const history = createMemoryHistory();
-	history.set({ value: path, scroll: false, replace: true });
-	render(() => (
-		<MemoryRouter history={history}>
-			<Route
-				path="*"
-				component={() => (
-					<AbilityProvider role={role}>
-						<PerksPage />
-					</AbilityProvider>
-				)}
-			/>
-		</MemoryRouter>
-	));
+	const { history } = renderAs(role, () => <PerksPage />, { at: path });
+	if (history === undefined)
+		throw new Error("renderAs with a URL returns its history");
 	return history;
 }
 
@@ -266,4 +252,16 @@ test("picking the Perks tab by hand closes the open request and drops ?request="
 	await waitFor(() => {
 		expect(lastRequestSheet()?.open).toBe(false);
 	});
+});
+
+test("View log: the board has it in the tab bar; a member gets none and no empty toolbar", () => {
+	renderAt("/perks", "board");
+	expect(
+		screen.getByRole("button", { name: "View log" })
+	).toBeInTheDocument();
+	expect(everyToolbarHoldsAControl()).toBe(true);
+	cleanup();
+	renderAt("/perks", "member");
+	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
+	expect(everyToolbarHoldsAControl()).toBe(true);
 });

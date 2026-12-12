@@ -1,0 +1,43 @@
+@use "@j-os/design-system/breakpoints" as bp;
+
+.filters {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	min-inline-size: 0;
+}
+
+/* Search, actor and the two dates share one row. The search takes the
+   spare width; on a phone each control takes the full row. */
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	align-items: end;
+
+	> :first-child {
+		flex: 1 1 16rem;
+		min-inline-size: 0;
+	}
+
+	@include bp.phone {
+		flex-direction: column;
+		align-items: stretch;
+
+		/* In a column the 16rem basis would be a height. */
+		> :first-child {
+			flex: none;
+		}
+	}
+}
+
+/* One line of module chips. On a phone it scrolls sideways instead of
+   wrapping into a tall stack. */
+/* stylelint-disable defensive-css/require-scrollbar-gutter -- the bar hides its scrollbar, so there is no gutter to keep */
+.chips {
+	max-inline-size: 100%;
+	overflow-inline: auto;
+	overscroll-behavior-inline: contain;
+	scrollbar-width: none;
+}
+/* stylelint-enable defensive-css/require-scrollbar-gutter */

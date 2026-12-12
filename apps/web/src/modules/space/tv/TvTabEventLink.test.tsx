@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { MemoryRouter, Route, createMemoryHistory } from "@solidjs/router";
-import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
+import { cleanup, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { renderAs } from "../../../../test-stubs/renderAs.tsx";
 import { ConfirmProvider } from "../../../shared/confirm.tsx";
 
 import { TvTab } from "./TvTab.tsx";
@@ -14,6 +15,12 @@ const convexMock = vi.hoisted(() => ({
 	set: vi.fn<(name: string, value: unknown) => void>(),
 	mutate: vi.fn<(name: string, args: unknown) => Promise<unknown>>(() =>
 		Promise.resolve(null)
+	),
+}));
+
+vi.mock("../../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
 	),
 }));
 
@@ -85,7 +92,7 @@ afterEach(cleanup);
 function renderAt(slideId: string) {
 	const history = createMemoryHistory();
 	history.set({ value: `/space?tab=tv&slide=${slideId}` });
-	return render(() => (
+	return renderAs("board", () => (
 		<MemoryRouter history={history}>
 			<Route
 				path="*"
@@ -141,3 +148,5 @@ test("a cold ?slide link to an event's slide, opened before the list loads, clos
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
+
+/** Every render here is a board: the Log section is board-only. */

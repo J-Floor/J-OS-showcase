@@ -1,15 +1,11 @@
 // @vitest-environment happy-dom
-import { MemoryRouter, Route, createMemoryHistory } from "@solidjs/router";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { AbilityProvider } from "../../lib/ability.tsx";
+import {
+	everyToolbarHoldsAControl,
+	renderAs,
+} from "../../../test-stubs/renderAs.tsx";
 import { RULES_SEARCH_LABEL } from "../../shared/rules/rulesContent.ts";
 
 import { SpacePage } from "./SpacePage.tsx";
@@ -71,20 +67,7 @@ afterEach(() => {
 });
 
 function renderSpace(role: "member" | "board" | "staff", url = "/") {
-	const history = createMemoryHistory();
-	history.set({ value: url });
-	return render(() => (
-		<MemoryRouter history={history}>
-			<Route
-				path="*"
-				component={() => (
-					<AbilityProvider role={role}>
-						<SpacePage />
-					</AbilityProvider>
-				)}
-			/>
-		</MemoryRouter>
-	));
+	return renderAs(role, () => <SpacePage />, { at: url });
 }
 
 // MemoryRouter is required because SpacePage now uses useSearchParams to keep
@@ -218,4 +201,16 @@ test("the TV tab shows the TV panel and not the diagnostics one", async () => {
 		await screen.findByRole("button", { name: "Add slide" })
 	).toBeInTheDocument();
 	expect(doorHealthCalls.count).toBe(0);
+});
+
+test("View log: the board has it in the tab bar; a member gets none and no empty toolbar", () => {
+	renderSpace("board");
+	expect(
+		screen.getByRole("button", { name: "View log" })
+	).toBeInTheDocument();
+	expect(everyToolbarHoldsAControl()).toBe(true);
+	cleanup();
+	renderSpace("member");
+	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
+	expect(everyToolbarHoldsAControl()).toBe(true);
 });

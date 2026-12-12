@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { activityRows } from "../test-stubs/activityRows.ts";
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
@@ -71,6 +73,15 @@ async function seed(backend: Value) {
 			at: 1,
 			actorId: drop,
 			kind: "wifi",
+		});
+		await context.db.insert("activityLog", {
+			at: 1,
+			kind: "person.transition",
+			module: "people",
+			actor: "person",
+			actorId: drop,
+			personId: drop,
+			details: { type: "transition", event: "promote" },
 		});
 		await context.db.insert("tasks", {
 			title: "t",
@@ -195,6 +206,16 @@ describe("merge", () => {
 	it("moves every reference, patches the kept row, audits, and deletes the drop", async () => {
 		const backend = convexTest(schema, modules);
 		const { keep, drop, guest } = await seed(backend);
+		// A TV pairing the dropped person approved: a person reference the merge must move.
+		const pairing = await backend.run((context) =>
+			context.db.insert("tvPairings", {
+				codeHash: "code-hash",
+				pollSecretHash: "poll-hash",
+				expiresAt: Date.now() + 60_000,
+				approved: true,
+				approvedBy: drop,
+			})
+		);
 		await backend.mutation(internal.merge.apply, {
 			keepId: keep,
 			dropId: drop,
@@ -213,25 +234,23 @@ describe("merge", () => {
 			expect(guestRow?.board?.noteLog?.[0]?.authorId).toBe(keep);
 			expect(guestRow?.door?.byId).toBe(keep);
 			expect(guestRow?.onboarding?.boardSteps?.whatsapp.byId).toBe(keep);
+			const movedPairing = await context.db.get(pairing);
+			expect(movedPairing?.approvedBy).toBe(keep);
 			for (const table of peopleReferenceTables()) {
 				const tableRows = await context.db
 					.query(table as "people")
 					.collect();
-				const documents = tableRows.filter(
-					// The merge audit row names the dropped id on purpose.
-					(document) =>
-						(document as { kind?: string }).kind !== "merge"
-				);
-				expect(documents.length).toBeGreaterThan(0);
-				expect(JSON.stringify(documents)).not.toContain(drop);
+				expect(tableRows.length).toBeGreaterThan(0);
+				// The merge audit row names the dropped email, never its id.
+				expect(JSON.stringify(tableRows)).not.toContain(drop);
 			}
-			const auditEvents = await context.db
-				.query("personEvents")
-				.collect();
-			const audit = auditEvents.find((event) => event.kind === "merge");
+			const auditEvents = await context.db.query("activityLog").collect();
+			const audit = auditEvents.find(
+				(event) => event.kind === "person.merge"
+			);
 			expect(audit?.personId).toBe(keep);
-			expect(audit?.meta).toEqual({
-				dropId: drop,
+			expect(audit?.details).toEqual({
+				type: "merge",
 				droppedEmail: "drop@example.com",
 			});
 		});
@@ -550,8 +569,10 @@ describe("merge", () => {
 			const guestPerson = await context.db.get(guest);
 			expect(keptPerson?.venture).toBeUndefined();
 			expect(guestPerson?.hostedById).toBe(drop);
-			const events = await context.db.query("personEvents").collect();
-			expect(events.some((event) => event.kind === "merge")).toBe(false);
+			const events = await context.db.query("activityLog").collect();
+			expect(events.some((event) => event.kind === "person.merge")).toBe(
+				false
+			);
 			expect(events.every((event) => event.personId === drop)).toBe(true);
 		});
 	});
@@ -747,9 +768,29 @@ describe("merge.run", () => {
 		expect(fake.calls.revokes).toEqual([["a-dn"]]);
 		await backend.run(async (context) => {
 			expect(await context.db.get(drop)).toBeNull();
+			// The seeded legacy row and the revoke row both moved to the kept person.
 			const logged = await context.db.query("doorLog").collect();
-			expect(logged.map((row) => row.personId)).toEqual([keep, keep]);
+			expect(logged.map((row) => row.personId)).toEqual([keep]);
 		});
+		const rows = await activityRows(backend);
+		const revokes = rows.filter((row) => row.kind === "door.revoke");
+		expect(revokes.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "door.revoke",
+				actor: "system",
+				actorId: undefined,
+				personId: keep,
+				entity: undefined,
+				related: undefined,
+				label: "J Floor City - Downstairs",
+				details: {
+					type: "door",
+					trigger: "lifecycle",
+					detail: "MERGE",
+					lockNames: ["J Floor City - Downstairs"],
+				},
+			},
+		]);
 	});
 
 	it("leaves the provider account alone when it is the kept person's", async () => {
@@ -859,10 +900,9 @@ describe("merge.run", () => {
 		});
 
 		expect(fake.calls.revokes).toEqual([["a-dn"]]);
-		const logged = await backend.run((context) =>
-			context.db.query("doorLog").collect()
-		);
-		expect(logged.map((row) => row.personId)).toEqual([ids.keep]);
+		const rows = await activityRows(backend);
+		const revokes = rows.filter((row) => row.kind === "door.revoke");
+		expect(revokes.map((row) => row.personId)).toEqual([ids.keep]);
 	});
 
 	it("revokes nothing when the merge is refused", async () => {
@@ -1097,5 +1137,50 @@ describe("merge login link", () => {
 		});
 		const person = await backend.run((context) => context.db.get(keep));
 		expect(person?.authUserId).toBe(keepLogin);
+	});
+});
+
+describe("merge activity log", () => {
+	it("moves the activity rows naming the dropped person to the kept person, personId and actorId alike", async () => {
+		const backend = convexTest(schema, modules);
+		const { keep, drop, guest } = await seed(backend);
+		const at = Date.now();
+		const ids = await backend.run(async (context) => [
+			await context.db.insert("activityLog", {
+				at,
+				kind: "person.transition",
+				module: "people",
+				actor: "person",
+				actorId: drop,
+				personId: drop,
+				details: { type: "transition", event: "promote" },
+			}),
+			await context.db.insert("activityLog", {
+				at,
+				kind: "person.field_edit",
+				module: "people",
+				actor: "person",
+				actorId: drop,
+				personId: guest,
+				details: {
+					type: "fieldEdit",
+					field: "firstName",
+					before: "A",
+					after: "B",
+				},
+			}),
+		]);
+		await backend.mutation(internal.merge.apply, {
+			keepId: keep,
+			dropId: drop,
+			patch: {},
+		});
+		const [own, others] = await backend.run(async (context) =>
+			Promise.all(ids.map((id) => context.db.get(id)))
+		);
+		expect(own?.personId).toBe(keep);
+		expect(own?.actorId).toBe(keep);
+		expect(others?.personId).toBe(guest);
+		expect(others?.actorId).toBe(keep);
 	});
 });

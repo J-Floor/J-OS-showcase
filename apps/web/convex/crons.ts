@@ -9,7 +9,7 @@ const crons = cronJobs();
 // (CET, UTC+1) mapping — 02:00 Zurich — and drifts to 03:00 (CEST, UTC+2) in
 // summer; DST shifts it by an hour either way. The jobs are staggered 15 min
 // apart (01:15, 01:30, 01:45, then the lifecycle check at 02:00, the purges
-// through 02:45, the view-count purge and salts together at 02:50, the
+// through 02:45 with the system-log purge at 02:35, the view-count purge and salts together at 02:50, the
 // snapshot rebuild at 02:55, and the TV event reconcile in its own 03:00
 // slot) and carry no dependency on each other; see each note. The hourly
 // occupancy job runs at minute 0 too, so it shares that minute with the 02:00
@@ -60,6 +60,15 @@ crons.daily(
 	"purge Wi-Fi open events older than 12 months",
 	{ hourUTC: 2, minuteUTC: 30 },
 	internal.accessLogRetention.purgeWifiEvents,
+	{}
+);
+
+// System log entries (retention counts, suggestion and prospect purges) are
+// kept 90 days. Runs in batches and reschedules itself while a batch is full.
+crons.daily(
+	"purge system log entries older than 90 days",
+	{ hourUTC: 2, minuteUTC: 35 },
+	internal.accessLogRetention.purgeSystemEvents,
 	{}
 );
 

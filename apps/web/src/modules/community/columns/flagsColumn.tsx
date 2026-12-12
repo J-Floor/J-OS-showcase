@@ -4,7 +4,7 @@ import type { PersonStatus } from "../../../../convex/lib/derive.ts";
 import {
 	FLAG_FILTER_OPTIONS,
 	flagFilterValue,
-} from "../../../shared/history/lifecycleCopy.ts";
+} from "../../../shared/log/lifecycleCopy.ts";
 import { FlagsCell } from "../status/FlagsCell.tsx";
 
 const FLAGS_COLUMN_SIZE = 240;

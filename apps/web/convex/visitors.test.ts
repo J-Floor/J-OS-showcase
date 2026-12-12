@@ -2,9 +2,11 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
 
 import { api, internal } from "./_generated/api";
+import type { ActivityKind } from "./lib/activity/kinds.ts";
 import { settlePendingEvent } from "./lib/attendance.ts";
 import { hashConfirmToken, issueToken } from "./lib/confirmToken.ts";
 import {
@@ -1615,5 +1617,106 @@ describe("invite dedup (per person + event)", () => {
 		);
 		expect(tokens).toHaveLength(1);
 		expect(tokens[0].tokenHash).toBe(await hashConfirmToken("inv-2"));
+	});
+});
+
+/** The activityLog rows of one kind. */
+async function activityKinds(backend: Tester, kind: ActivityKind) {
+	const rows = await backend.run((context) =>
+		context.db.query("activityLog").collect()
+	);
+	return rows.filter((row) => row.kind === kind);
+}
+
+describe("visitor activity log", () => {
+	const TOKEN = "b".repeat(64);
+	const VISITOR = {
+		firstName: "Ada",
+		lastName: "Lovelace",
+		email: "ada@example.com",
+	};
+
+	async function visitorId(backend: Tester) {
+		const person = await backend.run((context) =>
+			context.db
+				.query("people")
+				.withIndex("by_email", (range) =>
+					range.eq("email", VISITOR.email)
+				)
+				.unique()
+		);
+		if (!person) throw new Error("expected the visitor row");
+		return person._id;
+	}
+
+	it("a new registration logs one visitor.registered row for the new person", async () => {
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await backend.mutation(internal.visitors.insertOrResendVisitor, {
+			...VISITOR,
+			eventId,
+			token: TOKEN,
+		});
+		const id = await visitorId(backend);
+		const rows = await activityKinds(backend, "visitor.registered");
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "visitor.registered",
+				actor: "person",
+				actorId: id,
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("a resend by an existing visitor writes no visitor.registered row", async () => {
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await backend.mutation(internal.visitors.insertOrResendVisitor, {
+			...VISITOR,
+			eventId,
+			token: TOKEN,
+		});
+		await backend.mutation(internal.visitors.insertOrResendVisitor, {
+			...VISITOR,
+			eventId,
+			token: "c".repeat(64),
+		});
+		expect(await activityKinds(backend, "visitor.registered")).toHaveLength(
+			1
+		);
+	});
+
+	it("a verified visitor confirm logs one visitor.confirmed row", async () => {
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await backend.mutation(internal.visitors.insertOrResendVisitor, {
+			...VISITOR,
+			eventId,
+			token: TOKEN,
+		});
+		const result = await backend.mutation(
+			internal.visitors.confirmVisitorByToken,
+			{ token: TOKEN }
+		);
+		expect(result.status).toBe("verified");
+		const id = await visitorId(backend);
+		const rows = await activityKinds(backend, "visitor.confirmed");
+		expect(rows.map((row) => activityRowShape(row))).toEqual([
+			{
+				kind: "visitor.confirmed",
+				actor: "person",
+				actorId: id,
+				personId: id,
+				entity: undefined,
+				related: undefined,
+				label: undefined,
+				details: { type: "none" },
+			},
+		]);
 	});
 });

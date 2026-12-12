@@ -328,6 +328,7 @@ describe("the phone bar's more item", () => {
 			"/inventory",
 			"/perks",
 			"/tasks",
+			"/log",
 			"/analytics",
 		]);
 	});

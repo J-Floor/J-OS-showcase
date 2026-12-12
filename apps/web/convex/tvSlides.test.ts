@@ -627,20 +627,11 @@ describe("tv devices", () => {
 		expect(list).toHaveLength(21);
 	});
 
-	it("a device row and a pairing row hold no person reference", async () => {
+	it("a device row holds no person reference", async () => {
 		const { backend } = await setup();
 		const [id] = await seedDevices(backend, 1);
-		const pairingId = await backend.run((context) =>
-			context.db.insert("tvPairings", {
-				codeHash: "c",
-				pollSecretHash: "p",
-				expiresAt: 1,
-				approved: true,
-			})
-		);
 		await backend.run(async (context) => {
 			const device = await context.db.get(id);
-			const pairing = await context.db.get(pairingId);
 			expect(
 				Object.keys(device!).toSorted((left, right) =>
 					left.localeCompare(right)
@@ -654,8 +645,6 @@ describe("tv devices", () => {
 					"tokenHash",
 				].toSorted((left, right) => left.localeCompare(right))
 			);
-			expect(pairing!.approved).toBe(true);
-			expect(Object.keys(pairing!)).not.toContain("approvedBy");
 		});
 	});
 });

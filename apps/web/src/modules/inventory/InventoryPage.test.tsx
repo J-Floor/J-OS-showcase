@@ -125,6 +125,10 @@ vi.mock("./print/printInventoryList.ts", () => ({
 	printInventoryList: mockPrint,
 }));
 
+import {
+	everyToolbarHoldsAControl,
+	renderAs,
+} from "../../../test-stubs/renderAs.tsx";
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
@@ -187,25 +191,20 @@ function detectThenHang(raw: string) {
 	);
 }
 
-function renderAs(role: Role) {
-	return render(() => (
-		<MemoryRouter>
-			<Route
-				path="*"
-				component={() => (
-					<AbilityProvider role={role}>
-						<ConfirmProvider>
-							<InventoryPage />
-						</ConfirmProvider>
-					</AbilityProvider>
-				)}
-			/>
-		</MemoryRouter>
-	));
+function renderPage(role: Role) {
+	return renderAs(
+		role,
+		() => (
+			<ConfirmProvider>
+				<InventoryPage />
+			</ConfirmProvider>
+		),
+		{ at: "/" }
+	);
 }
 
 test("board sees all three tab triggers and add buttons", () => {
-	renderAs("board");
+	renderPage("board");
 	expect(screen.getByRole("tab", { name: "Items" })).toBeInTheDocument();
 	expect(screen.getByRole("tab", { name: "Item types" })).toBeInTheDocument();
 	expect(screen.getByRole("tab", { name: "Categories" })).toBeInTheDocument();
@@ -216,7 +215,7 @@ test("board sees all three tab triggers and add buttons", () => {
 });
 
 test("member sees no inventory tabs", () => {
-	renderAs("member");
+	renderPage("member");
 	expect(
 		screen.queryByRole("tab", { name: "Items" })
 	).not.toBeInTheDocument();
@@ -227,14 +226,14 @@ test("member sees no inventory tabs", () => {
 
 test("Scan QR opens the camera dialog", async () => {
 	hangUntilAbort();
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	expect(await screen.findByText("Scan asset tag")).toBeInTheDocument();
 });
 
 test("an invalid QR payload keeps the scanner open with an error", async () => {
 	detectThenHang("not-a-tag");
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	expect(
 		await screen.findByText(
@@ -247,7 +246,7 @@ test("an invalid QR payload keeps the scanner open with an error", async () => {
 test("an unknown asset tag closes the scanner and asks whether to add it", async () => {
 	detectThenHang("Z00099");
 	mockQuery.mockResolvedValue(null);
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	expect(await screen.findByText("No item for Z00099")).toBeInTheDocument();
 	expect(
@@ -268,7 +267,7 @@ test("an unknown asset tag closes the scanner and asks whether to add it", async
 test("declining the unknown-tag question adds nothing", async () => {
 	detectThenHang("Z00099");
 	mockQuery.mockResolvedValue(null);
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 	await waitFor(() => {
@@ -282,27 +281,14 @@ test("declining the unknown-tag question adds nothing", async () => {
 test("confirming the unknown-tag question opens a new item with that tag", async () => {
 	detectThenHang("Z00099");
 	mockQuery.mockResolvedValue(null);
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	fireEvent.click(await screen.findByRole("button", { name: "Add item" }));
 	expect(await screen.findByText("New item Z00099")).toBeInTheDocument();
 });
 
 function renderAt(start: string) {
-	const history = createMemoryHistory();
-	history.set({ value: start, scroll: false, replace: true });
-	return render(() => (
-		<MemoryRouter history={history}>
-			<Route
-				path="/inventory"
-				component={() => (
-					<AbilityProvider role="board">
-						<InventoryPage />
-					</AbilityProvider>
-				)}
-			/>
-		</MemoryRouter>
-	));
+	return renderAs("board", () => <InventoryPage />, { at: start });
 }
 
 const chairType = {
@@ -329,7 +315,7 @@ test("scanning a full deep-link URL opens the matching item", async () => {
 	itemsData.current = [chairItem];
 	mockQuery.mockResolvedValue({ _id: "items:chair" });
 	detectThenHang("https://x.test/inventory?tab=items&item=A00001");
-	renderAs("board");
+	renderPage("board");
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	// The scan dialog and the item sheet are both `role="dialog"`, and the
 	// scan-to-item handoff is async (resolves the tag, closes the scanner,
@@ -428,7 +414,7 @@ test("the toolbar Print button prints the whole list in query order", async () =
 	// query order is preserved. One row would pass even if it truncated.
 	const deskItem = { ...chairItem, _id: "items:desk", assetTag: "A00002" };
 	itemsData.current = [deskItem, chairItem];
-	renderAs("board");
+	renderPage("board");
 	const print = screen.getByRole("button", {
 		name: /print inventory list/i,
 	});
@@ -442,7 +428,7 @@ test("the toolbar Print button prints the whole list in query order", async () =
 
 test("the toolbar Print button is disabled when there are no items", () => {
 	itemsData.current = [];
-	renderAs("board");
+	renderPage("board");
 	expect(
 		screen.getByRole("button", { name: /print inventory list/i })
 	).toBeDisabled();
@@ -580,4 +566,16 @@ test("the items tab hands its batch keys no focus while the scanner is open", as
 	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
 	await screen.findByText("Scan asset tag");
 	expect(tab).toHaveAttribute("data-active", "false");
+});
+
+test("View log: the board has it in the tab bar; a member gets none and no empty toolbar", () => {
+	renderPage("board");
+	expect(
+		screen.getByRole("button", { name: "View log" })
+	).toBeInTheDocument();
+	expect(everyToolbarHoldsAControl()).toBe(true);
+	cleanup();
+	renderPage("member");
+	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
+	expect(everyToolbarHoldsAControl()).toBe(true);
 });

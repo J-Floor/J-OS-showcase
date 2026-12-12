@@ -16,7 +16,7 @@ import {
 } from "@solidjs/testing-library";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 afterEach(cleanup);
 
@@ -48,7 +48,6 @@ vi.mock("convex-solidjs", () => ({
 }));
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import type { HistoryEntry } from "../../../../convex/history/types.ts";
 import { SITE_TIMEZONE } from "../../../../convex/lib/time.ts";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { AbilityProvider } from "../../../lib/ability.tsx";
@@ -84,35 +83,6 @@ const REQUEST: PerkRequestRow = {
 	statusByName: "Grace Hopper",
 };
 
-const HISTORY: HistoryEntry[] = [
-	{
-		kind: "perk",
-		_id: "event2",
-		at: Date.parse("2026-10-21T09:00:00Z"),
-		event: "contacted",
-		perkRequestId: REQUEST._id,
-		perkId: REQUEST.perkId,
-		perkTitle: "Cloud credits",
-		partner: "Acme Cloud",
-		actorName: "Cleo Board",
-	},
-	{
-		kind: "perk",
-		_id: "event1",
-		at: Date.parse("2026-10-20T09:00:00Z"),
-		event: "requested",
-		perkRequestId: REQUEST._id,
-		perkId: REQUEST.perkId,
-		perkTitle: "Cloud credits",
-		partner: "Acme Cloud",
-		actorName: "Ada Lovelace",
-	},
-];
-
-beforeEach(() => {
-	backend.queries.set("perkRequests:perkRequestHistory", HISTORY);
-});
-
 afterEach(() => {
 	backend.queries.clear();
 	backend.queried.length = 0;
@@ -120,7 +90,12 @@ afterEach(() => {
 });
 
 function renderSheet(
-	props: { request?: PerkRequestRow; loading?: boolean; open?: boolean } = {
+	props: {
+		request?: PerkRequestRow;
+		loading?: boolean;
+		open?: boolean;
+		role?: "board" | "member";
+	} = {
 		request: REQUEST,
 	}
 ) {
@@ -137,7 +112,7 @@ function renderSheet(
 				component={() => (
 					<ShortcutPeekProvider>
 						<ShortcutPeekButton />
-						<AbilityProvider role="board">
+						<AbilityProvider role={props.role ?? "board"}>
 							<RequestSheet
 								open={props.open ?? true}
 								onOpenChange={() => {}}
@@ -278,20 +253,20 @@ test("resting the pointer on the perk warms its peek", () => {
 	}
 });
 
-test("shows the request's own history, newest first", () => {
+test("shows the request's history section, and its log waits until opened", () => {
 	renderSheet();
+	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
 	expect(
-		backend.queried.find(
-			(query) => query.name === "perkRequests:perkRequestHistory"
-		)?.args
-	).toEqual({ requestId: "request1" });
-	const entries = within(sheet()).getAllByText(
-		/^(Contacted|Requested) Cloud credits$/
-	);
-	expect(entries.map((entry) => entry.textContent)).toEqual([
-		"Contacted Cloud credits",
-		"Requested Cloud credits",
-	]);
+		backend.queried.some((query) => query.name === "log:forSubject")
+	).toBe(false);
+});
+
+test("a member sees no history section", () => {
+	renderSheet({ request: REQUEST, role: "member" });
+	expect(within(sheet()).queryByText("History")).toBeNull();
+	expect(
+		backend.queried.some((query) => query.name === "log:forSubject")
+	).toBe(false);
 });
 
 test("offers Contacted, Granted and Declined, the current status disabled with why", () => {
@@ -386,8 +361,6 @@ test("while the request loads: no actions, and no history read", () => {
 		within(sheet()).queryByRole("button", { name: /Granted/ })
 	).toBeNull();
 	expect(
-		backend.queried.some(
-			(query) => query.name === "perkRequests:perkRequestHistory"
-		)
+		backend.queried.some((query) => query.name === "log:forSubject")
 	).toBe(false);
 });

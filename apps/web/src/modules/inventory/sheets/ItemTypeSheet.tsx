@@ -11,6 +11,7 @@ import type { SheetNavState } from "../../../shared/entity/createSheetNav.ts";
 import { createEntityDraft } from "../../../shared/entity/entityCommands.ts";
 import { SheetCreateFooter } from "../../../shared/entity/SheetCreateFooter.tsx";
 import { InlineError } from "../../../shared/InlineError.tsx";
+import { HistorySection } from "../../../shared/log/HistorySection.tsx";
 import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
@@ -209,6 +210,32 @@ function ItemTypeSavedFields(props: {
 	);
 }
 
+/** The type's items, then its History: the sections below its fields. The
+ *  items list is for a saved type only. */
+function ItemTypeRelated(props: {
+	itemType: ItemTypeSheetProps["itemType"];
+	items: ReturnType<typeof useOpenTypeItems>;
+	openItems: Accessor<string[]>;
+	onOpenItemsChange: (sections: string[]) => void;
+}): JSX.Element {
+	return (
+		<>
+			<Show when={props.itemType}>
+				<RelatedListSection
+					value="items"
+					title="Items"
+					emptyText="No items yet"
+					rows={() => props.items.data()}
+					label={(row) => row.assetTag}
+					openSection={props.openItems}
+					onOpenSectionChange={props.onOpenItemsChange}
+				/>
+			</Show>
+			<HistorySection table="itemTypes" id={props.itemType?._id} />
+		</>
+	);
+}
+
 /** The create form's own fields: name, category and description, then the last
  *  action's failure. Nothing here is written until Create. */
 function ItemTypeNewFields(props: {
@@ -248,10 +275,6 @@ export function ItemTypeSheet(props: ItemTypeSheetProps): JSX.Element {
 	const [openItemsSection, setOpenItemsSection] = createSignal<string[]>([
 		"items",
 	]);
-
-	function isEdit() {
-		return props.itemType !== undefined;
-	}
 
 	const itemsQuery = useOpenTypeItems(props);
 	const actions = createItemTypeActions(props, form);
@@ -308,17 +331,12 @@ export function ItemTypeSheet(props: ItemTypeSheetProps): JSX.Element {
 						/>
 					)}
 				</Show>
-				<Show when={isEdit()}>
-					<RelatedListSection
-						value="items"
-						title="Items"
-						emptyText="No items yet"
-						rows={() => itemsQuery.data()}
-						label={(row) => row.assetTag}
-						openSection={openItemsSection}
-						onOpenSectionChange={setOpenItemsSection}
-					/>
-				</Show>
+				<ItemTypeRelated
+					itemType={props.itemType}
+					items={itemsQuery}
+					openItems={openItemsSection}
+					onOpenItemsChange={setOpenItemsSection}
+				/>
 			</Sheet.Body>
 			<SheetCreateFooter
 				create={actions.create}

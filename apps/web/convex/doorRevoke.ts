@@ -28,7 +28,6 @@ import {
 } from "./lib/doorProvider.ts";
 import { doorProvider, doorWritesEnabled } from "./lib/doorProviderEnv.ts";
 import { normalizeEmail } from "./lib/emailAddress.ts";
-import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
 
 /**
@@ -41,7 +40,6 @@ export type DoorTarget =
 	| {
 			status: "target";
 			email: string;
-			name: string;
 			/** The provider account-user id resolved for this person in the past,
 			 *  when there is one — `managedAuthsOf` matches on the stored id OR
 			 *  the email (ignoring case), since the provider-side email can go stale. */
@@ -60,7 +58,6 @@ export const doorTargetFor = internalQuery({
 		return {
 			status: "target",
 			email: person.email,
-			name: displayName(person),
 			...(person.door?.doorUserId !== undefined && {
 				doorUserId: person.door.doorUserId,
 			}),
@@ -189,8 +186,6 @@ export const revokeUnlessBreakGlass = internalAction({
 				operation: "revoke",
 				trigger,
 				...(detail !== undefined && { detail }),
-				email: target.email,
-				name: target.name,
 				personId,
 				lockNames: lockNamesFromModel(model, [
 					...new Set(auths.map((auth) => auth.lockId)),

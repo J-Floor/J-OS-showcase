@@ -3,6 +3,9 @@ import { parseAbsolute } from "@internationalized/date";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { activityRows, rowsAfter } from "../test-stubs/activityRows.ts";
+import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
+
 import { api, internal } from "./_generated/api";
 import {
 	SITE_TIMEZONE,
@@ -255,9 +258,7 @@ describe("deleteEvent", () => {
 		// enqueue time. Assert the purge job's name AND args are exactly right;
 		// asserting merely "a job exists" wouldn't catch scheduling the wrong
 		// function or the wrong eventId.
-		const jobs = await backend.run((context) =>
-			context.db.system.query("_scheduled_functions").collect()
-		);
+		const jobs = await scheduledJobs(backend);
 		expect(jobs).toHaveLength(1);
 		expect(jobs[0].name).toBe("events:purgeEventAttendance");
 		expect(jobs[0].args).toEqual([{ eventId }]);
@@ -1235,17 +1236,13 @@ describe("event picture", () => {
 	});
 });
 
-function pendingSyncs(backend: ReturnType<typeof convexTest>) {
-	return backend.run(async (context) => {
-		const jobs = await context.db.system
-			.query("_scheduled_functions")
-			.collect();
-		return jobs.filter(
-			(job) =>
-				job.name === "tvEvents:syncEventSlide" &&
-				job.state.kind === "pending"
-		);
-	});
+async function pendingSyncs(backend: ReturnType<typeof convexTest>) {
+	const jobs = await scheduledJobs(backend);
+	return jobs.filter(
+		(job) =>
+			job.name === "tvEvents:syncEventSlide" &&
+			job.state.kind === "pending"
+	);
 }
 
 describe("events on the TV", () => {
@@ -1541,5 +1538,183 @@ describe("createEvent text rules", () => {
 			context.db.query("events").collect()
 		);
 		expect(rows).toEqual([]);
+	});
+});
+
+/** Rows logged since `before` was read. */
+describe("activity log", () => {
+	it("createEvent logs one event.created row with the caller as actor", async () => {
+		const backend = convexTest(schema, modules);
+		const { boardId, asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const rows = await activityRows(backend);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			kind: "event.created",
+			actorId: boardId,
+			actor: "person",
+			module: "events",
+			entity: `events:${eventId}`,
+			label: eventInput.name,
+			details: { type: "none" },
+		});
+		expect(rows[0].personId).toBeUndefined();
+		expect(rows[0].related).toBeUndefined();
+	});
+
+	it("updateEvent logs one field edit with its values for the name", async () => {
+		const backend = convexTest(schema, modules);
+		const { boardId, asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			name: "Renamed Demo Night",
+		});
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0]).toMatchObject({
+			kind: "event.updated",
+			actorId: boardId,
+			entity: `events:${eventId}`,
+			label: "Renamed Demo Night",
+			details: {
+				type: "fieldEdit",
+				field: "name",
+				before: eventInput.name,
+				after: "Renamed Demo Night",
+			},
+		});
+	});
+
+	it("updateEvent logs a description change as a field name with no values", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			description: "Bring a laptop and a secret plan",
+		});
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0].details).toEqual({
+			type: "fieldEdit",
+			field: "description",
+		});
+		expect(JSON.stringify(fresh[0])).not.toContain("secret plan");
+	});
+
+	it("updateEvent with nothing changed logs no row", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			name: eventInput.name,
+		});
+		expect(await activityRows(backend)).toHaveLength(before.length);
+	});
+
+	it("updateEvent with several changes logs one fields row naming each", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			name: "Renamed Demo Night",
+			description: "Notes",
+		});
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0].details).toEqual({
+			type: "fields",
+			fields: ["name", "description"],
+		});
+	});
+
+	it("deleteEvent logs one event.deleted row", async () => {
+		const backend = convexTest(schema, modules);
+		const { boardId, asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0]).toMatchObject({
+			kind: "event.deleted",
+			actorId: boardId,
+			entity: `events:${eventId}`,
+			label: eventInput.name,
+			details: { type: "none" },
+		});
+	});
+	it("a lone Starts edit logs one fieldEdit with the epoch before and after", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const startBefore = await backend.run(async (context) =>
+			context.db.get(eventId)
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			startsAtLocal: "2026-10-01T19:00:00+02:00[Europe/Zurich]",
+		});
+		const startAfter = await backend.run(async (context) =>
+			context.db.get(eventId)
+		);
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0].details).toEqual({
+			type: "fieldEdit",
+			field: "startsAt",
+			before: startBefore?.startsAt,
+			after: startAfter?.startsAt,
+		});
+	});
+
+	it("a Starts and Ends edit logs one fields row naming the two epochs", async () => {
+		const backend = convexTest(schema, modules);
+		const { asBoard } = await seedBoard(backend);
+		const eventId = await asBoard.mutation(
+			api.events.createEvent,
+			eventInput
+		);
+		const before = await activityRows(backend);
+		await asBoard.mutation(api.events.updateEvent, {
+			eventId,
+			startsAtLocal: "2026-10-01T19:00:00+02:00[Europe/Zurich]",
+			endsAtLocal: "2026-10-01T23:00:00+02:00[Europe/Zurich]",
+		});
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0].details).toEqual({
+			type: "fields",
+			fields: ["startsAt", "endsAt"],
+		});
 	});
 });

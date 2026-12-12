@@ -104,14 +104,18 @@ describe("onboarding.completeStep", () => {
 
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
 				.collect()
 		);
 		expect(events).toMatchObject([
-			{ kind: "step", meta: "rules", actorId: id },
+			{
+				kind: "person.step",
+				details: { type: "step", stepId: "rules" },
+				actorId: id,
+			},
 		]);
 	});
 
@@ -168,13 +172,15 @@ describe("onboarding.completeStep", () => {
 		// And the rejections left no transition rows behind.
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)
 				.collect()
 		);
-		expect(events.every((event) => event.kind === "step")).toBe(true);
+		expect(events.every((event) => event.kind === "person.step")).toBe(
+			true
+		);
 	});
 
 	it("activates on the last step when the agreement is already on file", async () => {
@@ -255,7 +261,7 @@ describe("onboarding.completeStep", () => {
 		expect(Object.keys(person?.onboarding?.steps ?? {})).toEqual(["rules"]);
 		const events = await backend.run(async (context) =>
 			context.db
-				.query("personEvents")
+				.query("activityLog")
 				.withIndex("by_personId_and_at", (range) =>
 					range.eq("personId", id)
 				)

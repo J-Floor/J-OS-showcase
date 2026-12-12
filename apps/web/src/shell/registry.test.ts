@@ -33,6 +33,7 @@ test("the modules run in phone priority order", () => {
 		"inventory",
 		"perks",
 		"tasks",
+		"log",
 		"analytics",
 	]);
 });

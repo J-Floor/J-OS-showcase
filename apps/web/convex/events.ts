@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one cohesive events module: create, edit, delete and the shared update patch read the same fields */
 import { invariant } from "@j-os/result";
 import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
@@ -6,6 +7,9 @@ import { err, ok, type Result } from "neverthrow";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type MutationCtx } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, updateDetails } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { eventLive } from "./lib/attendance.ts";
 import type { DocPatch } from "./lib/docPatch.ts";
 import type { EventsError } from "./lib/errors/events.ts";
@@ -58,12 +62,22 @@ export const createEvent = can("create")
 		): Promise<Id<"events">> => {
 			const createdBy = await currentActorId(context);
 			invariant(createdBy, "No acting person.");
-			return insertEvent(context, {
+			const eventId = await insertEvent(context, {
 				name,
 				startsAtLocal,
 				endsAtLocal,
 				createdBy,
 			});
+			const created = await context.db.get(eventId);
+			invariant(created, "event vanished during its own insert");
+			await logActivity(context, {
+				kind: "event.created",
+				actorId: createdBy,
+				entity: entityKey("events", eventId),
+				label: created.name,
+				details: { type: "none" },
+			});
+			return eventId;
 		},
 	});
 
@@ -112,7 +126,17 @@ export const deleteEvent = can("manage")
 			// by a few scheduler ticks; nothing reads attendance without the event.
 			// The delete trigger (lib/cascadeTriggers) cancels the reminder and TV
 			// jobs, drops the picture and schedules the attendance purge.
+			const event = await getOrRefuse(context.db, eventId, {
+				type: "EventNotFound",
+			});
 			await context.db.delete(eventId);
+			await logActivity(context, {
+				kind: "event.deleted",
+				actorId: context.viewer._id,
+				entity: entityKey("events", eventId),
+				label: event.name,
+				details: { type: "none" },
+			});
 		},
 	});
 
@@ -178,6 +202,14 @@ function timeFieldsPatch(
 			? {}
 			: { endsAt: times.endsAt, endsAtLocal: fields.endsAtLocal }),
 	};
+}
+
+/** Drops the zoned `*Local` mirrors of the epoch fields: the epoch is the logged field. */
+function withoutLocalMirrors(patch: Record<string, unknown>) {
+	const logged = { ...patch };
+	delete logged.startsAtLocal;
+	delete logged.endsAtLocal;
+	return logged;
 }
 
 /** Raw input beyond this is refused before normalising (percent-encoding can grow a link about sixfold). */
@@ -328,14 +360,30 @@ export const updateEvent = can("manage")
 				showOnTv,
 				tvUntilLocal,
 			});
-			await context.db.patch(eventId, {
+			const patch = {
 				name,
 				...websiteFlagPatch(showOnWebsite),
 				...timeFieldsPatch(fields, { startsAt, endsAt }),
 				...extra,
-			});
+			};
+			await context.db.patch(eventId, patch);
 			const updated = await context.db.get(eventId);
 			invariant(updated, "event vanished during its own update");
+			// The epoch is the logged time field; its *Local mirror is the same change
+			// and would double the entry. The description logs as a field name only.
+			const edits = fieldChanges(
+				"events",
+				existing,
+				withoutLocalMirrors(patch)
+			);
+			if (edits.length > 0)
+				await logActivity(context, {
+					kind: "event.updated",
+					actorId: context.viewer._id,
+					entity: entityKey("events", eventId),
+					label: updated.name,
+					details: updateDetails(edits),
+				});
 			// Every other field here can change the TV slide; an event never on the
 			// TV has none. The website flag alone is not on the slide.
 			if (
@@ -388,9 +436,8 @@ export const listWebsiteEvents = internalQuery({
 });
 
 /**
- * An event's confirmed attendees, newest first, with names resolved. Mirrors
- * personEvents.listForPerson's name-cache shape, though a cache buys little
- * here since each row is a distinct person by definition.
+ * An event's confirmed attendees, newest first, with names resolved. Each
+ * row is a distinct person, so each name is read once and no cache is kept.
  */
 export const listEventAttendees = can("manage")
 	.the("Events")

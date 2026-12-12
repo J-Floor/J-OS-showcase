@@ -7,6 +7,7 @@ import type { Doc } from "./_generated/dataModel";
 import { eventInvite } from "./emails/generated/eventInvite.ts";
 import { verifyVisitor } from "./emails/generated/verifyVisitor.ts";
 import { confirmUrl, emailUrls } from "./emails/urls.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { eventLive, insertAttendanceOnce } from "./lib/attendance.ts";
 import {
 	issueToken,
@@ -190,6 +191,8 @@ export const insertOrResendVisitor = internalMutation({
 		const email = normalizeEmail(args.email);
 		const existing = await personByEmail(context, email);
 
+		// An existing person: a resend is an unproven request on their row, so it
+		// logs nothing. Only the insert below writes the row.
 		if (existing) {
 			const purpose =
 				existing.tier === "visitor" ? "visitor" : "eventInvite";
@@ -214,6 +217,13 @@ export const insertOrResendVisitor = internalMutation({
 			door: { override: "none" },
 			board: {},
 			submittedAt: Date.now(),
+		});
+		// The registration row; the existing-person branch above logs nothing.
+		await logActivity(context, {
+			kind: "visitor.registered",
+			actorId: personId,
+			personId,
+			details: { type: "none" },
 		});
 		await issueToken(context, {
 			token: args.token,
@@ -287,6 +297,12 @@ export const confirmVisitorByToken = internalMutation({
 			...(person.verifiedAt === undefined ? { verifiedAt: now } : {}),
 		});
 		await insertAttendanceOnce(context, person._id, event._id);
+		await logActivity(context, {
+			kind: "visitor.confirmed",
+			actorId: person._id,
+			personId: person._id,
+			details: { type: "none" },
+		});
 		return { status: "verified", who };
 	},
 });

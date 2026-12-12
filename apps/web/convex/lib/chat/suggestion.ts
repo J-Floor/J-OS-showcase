@@ -128,6 +128,18 @@ export type StoredEvent = Omit<
 >;
 export type StoredPayload = Infer<typeof storedPayload>;
 
+/** The activity-log label of a suggestion: its event name, its opinion title,
+ *  or the milestone of a congrats. Never the founder, the quote, the ask or a
+ *  cited message: those are free text and stay out of the log. */
+export function suggestionLabel(suggestion: {
+	payload: StoredPayload;
+}): string {
+	const { payload } = suggestion;
+	if (payload.kind === "event") return payload.event.name;
+	if (payload.kind === "opinion") return payload.opinion.title;
+	return `Congrats suggestion: ${payload.congrats.milestoneType}`;
+}
+
 const ISO_DATE_LENGTH = 10;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

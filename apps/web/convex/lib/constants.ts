@@ -27,6 +27,12 @@ export const VERIFY_TTL_MS = 604_800_000;
 
 export const DOOR_LOG_PAGE_SIZE = 100;
 
+/** Rows per older page of the activity log. */
+export const LOG_PAGE_SIZE = 100;
+
+/** Most head rows the live activity log reads in one query; a head that reaches it re-reads its floor. */
+export const LOG_HEAD_MAX = 500;
+
 export const NOTIFICATIONS_PAGE_SIZE = 50;
 
 export const UNREAD_COUNT_CAP = 99;

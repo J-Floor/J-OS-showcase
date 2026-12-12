@@ -2,7 +2,13 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { suggestionStatus } from "./lib/chat/suggestion.ts";
+import { entityKey } from "./lib/activity/entry.ts";
+import { logActivity } from "./lib/activity/log.ts";
+import {
+	type StoredPayload,
+	suggestionLabel,
+	suggestionStatus,
+} from "./lib/chat/suggestion.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
@@ -19,6 +25,48 @@ async function pendingRow(
 	});
 	if (row.status !== "pending") refuse({ type: "SuggestionAlreadyDecided" });
 	return row;
+}
+
+/** The activity row for an approved suggestion, in the approve mutation's
+ *  transaction. Its kind is the payload's own (`congrats` or `opinion`). */
+async function logApproved(
+	context: MutationCtx,
+	id: Id<"chatSuggestions">,
+	decidedBy: Id<"people">,
+	payload: StoredPayload
+): Promise<void> {
+	await logActivity(context, {
+		kind: "chatSuggestion.approved",
+		actorId: decidedBy,
+		entity: entityKey("chatSuggestions", id),
+		label: suggestionLabel({ payload }),
+		details: { type: "chat", suggestionKind: payload.kind },
+	});
+}
+
+/** Closes a pending suggestion: its status, who decided and when, and the
+ *  log row that names the close. `reject` and `markDone` both use it. */
+async function closeSuggestion(
+	context: MutationCtx,
+	close: {
+		decidedBy: Id<"people">;
+		id: Id<"chatSuggestions">;
+		row: Doc<"chatSuggestions">;
+		status: "rejected" | "done";
+	}
+): Promise<null> {
+	const { decidedBy, id, row, status } = close;
+	await context.db.patch(id, { status, decidedAt: Date.now(), decidedBy });
+	const shared = {
+		actorId: decidedBy,
+		entity: entityKey("chatSuggestions", id),
+		label: suggestionLabel(row),
+		details: { type: "chat" as const, suggestionKind: row.kind },
+	};
+	await (status === "rejected"
+		? logActivity(context, { ...shared, kind: "chatSuggestion.rejected" })
+		: logActivity(context, { ...shared, kind: "chatSuggestion.done" }));
+	return null;
 }
 
 export const list = can("view")
@@ -83,6 +131,18 @@ export const approveEvent = can("manage")
 				eventId,
 				citedMessages: [],
 			});
+			// The event row is the record of its creation: no event.created here.
+			// The label is the stored name: insertEvent trims it.
+			const created = await context.db.get(eventId);
+			if (!created) refuse({ type: "EventNotFound" });
+			await logActivity(context, {
+				kind: "chatSuggestion.approved",
+				actorId: decidedBy,
+				entity: entityKey("chatSuggestions", id),
+				related: entityKey("events", eventId),
+				label: created.name,
+				details: { type: "chat", suggestionKind: "event" },
+			});
 			return eventId;
 		},
 	});
@@ -114,26 +174,24 @@ export const approve = can("manage")
 				unwrap(checkLength(congrats.quote, DESCRIPTION_MAX));
 				unwrap(checkLength(congrats.ask, DESCRIPTION_MAX));
 				const { founderName, quote, ask } = congrats;
-				await context.db.patch(id, {
-					...decided,
-					payload: {
-						kind: "congrats",
-						congrats: {
-							milestoneType: row.payload.congrats.milestoneType,
-							founderName,
-							quote,
-							...(ask ? { ask } : {}),
-						},
+				const payload: StoredPayload = {
+					kind: "congrats",
+					congrats: {
+						milestoneType: row.payload.congrats.milestoneType,
+						founderName,
+						quote,
+						...(ask ? { ask } : {}),
 					},
-				});
+				};
+				await context.db.patch(id, { ...decided, payload });
+				await logApproved(context, id, decidedBy, payload);
 				return null;
 			}
 			if (row.payload.kind === "opinion" && opinion) {
 				unwrap(checkLength(opinion.title, NAME_MAX));
-				await context.db.patch(id, {
-					...decided,
-					payload: { kind: "opinion", opinion },
-				});
+				const payload: StoredPayload = { kind: "opinion", opinion };
+				await context.db.patch(id, { ...decided, payload });
+				await logApproved(context, id, decidedBy, payload);
 				return null;
 			}
 			return refuse({ type: "SuggestionWrongKind" });
@@ -145,14 +203,13 @@ export const reject = can("manage")
 	.mutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
-			const decidedBy = context.viewer._id;
-			await pendingRow(context, id);
-			await context.db.patch(id, {
+			const row = await pendingRow(context, id);
+			return closeSuggestion(context, {
+				decidedBy: context.viewer._id,
+				id,
+				row,
 				status: "rejected",
-				decidedAt: Date.now(),
-				decidedBy,
 			});
-			return null;
 		},
 	});
 
@@ -161,19 +218,18 @@ export const markDone = can("manage")
 	.mutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
-			const decidedBy = context.viewer._id;
 			const row = await pendingRow(context, id);
 			if (
 				row.payload.kind !== "event" ||
 				row.payload.event.eventKind === "new"
 			)
 				refuse({ type: "SuggestionWrongKind" });
-			await context.db.patch(id, {
+			return closeSuggestion(context, {
+				decidedBy: context.viewer._id,
+				id,
+				row,
 				status: "done",
-				decidedAt: Date.now(),
-				decidedBy,
 			});
-			return null;
 		},
 	});
 
@@ -187,7 +243,15 @@ export const remove = can("manage")
 			});
 			if (row.status !== "approved" || row.kind === "event")
 				refuse({ type: "SuggestionWrongKind" });
+			// Read before the delete, so the label survives it.
 			await context.db.delete(id);
+			await logActivity(context, {
+				kind: "chatSuggestion.deleted",
+				actorId: context.viewer._id,
+				entity: entityKey("chatSuggestions", id),
+				label: suggestionLabel(row),
+				details: { type: "chat", suggestionKind: row.kind },
+			});
 			return null;
 		},
 	});

@@ -918,3 +918,15 @@ test("requests (board): a live update to another request keeps this one's refusa
 	expect(requestItem("Ada Lovelace")).toBe(ada);
 	expect(within(ada).getByText("You can't do that.")).toBeInTheDocument();
 });
+
+test("History: the board's perk sheet shows the section, and its log waits until opened", () => {
+	renderSheet("board", { perk: perkRow() });
+	expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+	expect(backend.queried).not.toContain("log:forSubject");
+});
+
+test("History: a member's perk sheet has no log section", () => {
+	renderSheet("member", { perk: perkRow() });
+	expect(backend.queried).not.toContain("log:forSubject");
+	expect(screen.queryByText("Open in log")).toBeNull();
+});

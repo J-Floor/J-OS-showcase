@@ -45,10 +45,14 @@ function callerKey(request: Request): string {
 	return request.headers.get("cf-connecting-ip") ?? "unknown";
 }
 
+/** The dependencies a pairing start needs: no claim, so starting a pairing
+ *  cannot reach the claim's log (`tv.device_paired`). */
+export type StartDeps = Pick<PairDeps, "limit" | "now" | "start">;
+
 /** A TV asks for a pairing: two fresh secrets, only their hashes are stored. */
 export async function startPairingResponse(
 	request: Request,
-	deps: PairDeps
+	deps: StartDeps
 ): Promise<Response> {
 	if (!(await deps.limit("tvPairStart", callerKey(request))))
 		return json({ error: "rate-limited" }, HTTP_TOO_MANY_REQUESTS);

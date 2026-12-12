@@ -4,6 +4,9 @@ import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { entityKey, type EntityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, updateDetails } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { authorizeEdit } from "./lib/authGuard.ts";
 import { TASK_BATCH_MAX } from "./lib/constants.ts";
 import { isActiveBoardLevel } from "./lib/derive.ts";
@@ -79,6 +82,36 @@ async function notifyNewTaskAssignees(
 	}
 }
 
+/** A task's `related` key when it has a project; absent otherwise. */
+function projectRelated(projectId: Id<"projects"> | null | undefined): {
+	related?: EntityKey<"projects">;
+} {
+	return projectId ? { related: entityKey("projects", projectId) } : {};
+}
+
+/** One `task.updated` row for a write to a task read as `before`. Nothing is
+ *  logged when no field changed. `after` is the patch handed to `db.patch`. */
+async function logTaskUpdate(
+	context: MutationCtx,
+	actorId: Id<"people">,
+	before: Doc<"tasks">,
+	after: Record<string, unknown>
+): Promise<void> {
+	const edits = fieldChanges("tasks", before, after);
+	if (edits.length === 0) return;
+	// A move logs the new project; a clear logs the old one, so its history shows the task leaving.
+	const projectId =
+		(after.projectId as Id<"projects"> | undefined) ?? before.projectId;
+	await logActivity(context, {
+		kind: "task.updated",
+		actorId,
+		entity: entityKey("tasks", before._id),
+		...projectRelated(projectId),
+		label: (after.title as string | undefined) ?? before.title,
+		details: updateDetails(edits),
+	});
+}
+
 /** A task with the names of its assignees that still exist, in `assigneeIds`
  *  order. An assignee whose row is gone is left out, so the names are not
  *  index-aligned with `assigneeIds`. */
@@ -149,6 +182,14 @@ export const create = can("manage")
 					args.dueDate !== null && { dueDate: args.dueDate }),
 				createdBy: context.viewer._id,
 			});
+			await logActivity(context, {
+				kind: "task.created",
+				actorId: context.viewer._id,
+				entity: entityKey("tasks", id),
+				...projectRelated(args.projectId),
+				label: title,
+				details: { type: "none" },
+			});
 			await notifyNewTaskAssignees(context, {
 				taskId: id,
 				title,
@@ -185,6 +226,7 @@ export const update = can("manage")
 					)
 				);
 			await context.db.patch(id, clean);
+			await logTaskUpdate(context, context.viewer._id, prior, clean);
 			if (patch.assigneeIds !== undefined) {
 				await notifyNewTaskAssignees(context, {
 					taskId: id,
@@ -203,7 +245,19 @@ export const remove = can("manage")
 	.mutation({
 		args: { id: v.id("tasks") },
 		handler: async (context, { id }) => {
-			await context.db.delete(id);
+			// Read first: the title and project are gone once the row is deleted.
+			const task = await context.db.get(id);
+			if (task) {
+				await context.db.delete(id);
+				await logActivity(context, {
+					kind: "task.removed",
+					actorId: context.viewer._id,
+					entity: entityKey("tasks", id),
+					...projectRelated(task.projectId),
+					label: task.title,
+					details: { type: "none" },
+				});
+			}
 			return null;
 		},
 	});
@@ -218,9 +272,16 @@ export const updateMany = can("manage")
 		handler: async (context, { ids, status }) => {
 			unwrap(checkBatch(ids, TASK_BATCH_MAX));
 			const tasks = await asyncMap(ids, (id) => context.db.get(id));
-			if (tasks.some((task) => task === null))
-				refuse({ type: "TaskNotFound" });
-			for (const id of ids) await context.db.patch(id, { status });
+			const found = tasks.filter(
+				(task): task is Doc<"tasks"> => task !== null
+			);
+			if (found.length !== ids.length) refuse({ type: "TaskNotFound" });
+			for (const task of found) {
+				await context.db.patch(task._id, { status });
+				await logTaskUpdate(context, context.viewer._id, task, {
+					status,
+				});
+			}
 			return null;
 		},
 	});
@@ -234,8 +295,18 @@ export const removeMany = can("manage")
 		handler: async (context, { ids }) => {
 			unwrap(checkBatch(ids, TASK_BATCH_MAX));
 			const tasks = await asyncMap(ids, (id) => context.db.get(id));
-			for (const task of tasks)
-				if (task !== null) await context.db.delete(task._id);
+			for (const task of tasks) {
+				if (task === null) continue;
+				await context.db.delete(task._id);
+				await logActivity(context, {
+					kind: "task.removed",
+					actorId: context.viewer._id,
+					entity: entityKey("tasks", task._id),
+					...projectRelated(task.projectId),
+					label: task.title,
+					details: { type: "none" },
+				});
+			}
 			return null;
 		},
 	});

@@ -15,6 +15,18 @@ import {
 	scrub,
 	type Sources,
 } from "../test-stubs/convexSources.ts";
+import {
+	lineOf,
+	functionBlocks,
+	isFunctionDeclaration,
+	enclosingFunctions,
+	relativeImports,
+	escapeRegExp,
+	publicFunctions,
+	PUBLIC_EXPORT,
+	reachIndex,
+	doesReach,
+} from "../test-stubs/sourceScan.ts";
 
 import {
 	CHAIN_METHODS,
@@ -79,21 +91,6 @@ const GATE_CALL = new RegExp(
 	].join("|")
 );
 
-/** `export const name = builder(` (an optional type annotation allowed). A
- *  permission builder (`can("manage").the("Guests").mutation(`) carries its
- *  own gate; `publicEndpoint.query(` does not, so its handler must reach one
- *  or the function is listed in PUBLIC_ON_PURPOSE. */
-const PUBLIC_BUILDER_CALL = [
-	String.raw`${PERMISSION_BUILDER}\([^)]*\)\s*\.the\([^)]*\)\s*\.(?:${CHAIN_METHODS.join("|")})`,
-	String.raw`(?:${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN_METHODS.join("|")})`,
-	RAW_BUILDERS.join("|"),
-].join("|");
-
-const PUBLIC_EXPORT = new RegExp(
-	String.raw`^export const (\w+)\s*(?::[^=\n]+)?=\s*(${PUBLIC_BUILDER_CALL})\(`,
-	"gm"
-);
-
 const PUBLIC_BUILDER = new RegExp(
 	`^(?:${[...RAW_BUILDERS, PERMISSION_BUILDER, ...KIND_BUILDERS].join("|")})$`
 );
@@ -130,271 +127,9 @@ const DOOR_FACTORY_IMPORTER = "lib/doorProviderEnv.ts";
 // Source reading and a minimal tokenizer
 // ---------------------------------------------------------------------------
 
-function lineOf(source: string, index: number): number {
-	return source.slice(0, index).split("\n").length;
-}
-
-/** Index of the bracket closing the one at `open` (same bracket type). */
-function matchingClose(code: string, open: number): number {
-	const opener = code.charAt(open);
-	const closer = opener === "(" ? ")" : "}";
-	let depth = 0;
-	for (let index = open; index < code.length; index++) {
-		const character = code.charAt(index);
-		if (character === opener) depth++;
-		else if (character === closer) {
-			depth--;
-			if (depth === 0) return index;
-		}
-	}
-	return code.length;
-}
-
-/** Characters that can precede a `{` opening a type literal, not a body. */
-const TYPE_BRACE_PRECEDERS = new Set(["<", ":", "|", "&", "(", ",", "="]);
-
-/** The body brace of a function whose parameter list closes at `paramsEnd`,
- *  skipping object types in the return annotation; -1 when it has none. */
-function bodyOpen(code: string, paramsEnd: number): number {
-	let index = paramsEnd + 1;
-	while (index < code.length) {
-		const character = code.charAt(index);
-		if (character === ";" || character === "=") return -1;
-		if (character !== "{") {
-			index++;
-			continue;
-		}
-		const before = code.slice(paramsEnd + 1, index).trimEnd();
-		if (!TYPE_BRACE_PRECEDERS.has(before.slice(-1))) return index;
-		index = matchingClose(code, index) + 1;
-	}
-	return -1;
-}
-
-type FunctionBlock = { name: string; start: number; end: number };
-
-const FUNCTION_DECLARATION = String.raw`\bfunction\s+(\w+)\s*(?:<[^>(]*>\s*)?\(`;
-const METHOD_DECLARATION = String.raw`^[\t ]*(?:async\s+)?(\w+)\s*\(`;
-
-const NOT_A_FUNCTION = new Set([
-	"if",
-	"for",
-	"while",
-	"switch",
-	"catch",
-	"return",
-	"function",
-]);
-
-/**
- * Named functions in `code`: `function name(` declarations, and with
- * `shouldIncludeMethods` also object-literal methods (`name(…) {` at a line start).
- */
-function functionBlocks(
-	code: string,
-	shouldIncludeMethods: boolean
-): FunctionBlock[] {
-	const header = shouldIncludeMethods
-		? new RegExp(`${FUNCTION_DECLARATION}|${METHOD_DECLARATION}`, "gm")
-		: new RegExp(FUNCTION_DECLARATION, "g");
-	const blocks: FunctionBlock[] = [];
-	for (const match of code.matchAll(header)) {
-		const name = match[1] || match[2];
-		if (NOT_A_FUNCTION.has(name)) continue;
-		const open = bodyOpen(
-			code,
-			matchingClose(code, match.index + match[0].length - 1)
-		);
-		if (open === -1) continue;
-		blocks.push({ name, start: open, end: matchingClose(code, open) });
-	}
-	return blocks;
-}
-
-/** True when the identifier at `index` is the name in a `function name(`
- *  declaration rather than a call. */
-function isFunctionDeclaration(code: string, index: number): boolean {
-	return code.slice(0, index).trimEnd().endsWith("function");
-}
-
-/** Names of the functions containing `index`, innermost first. */
-function enclosingFunctions(blocks: FunctionBlock[], index: number): string[] {
-	return (
-		blocks
-			.filter((block) => block.start < index && index < block.end)
-			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
-			.sort((a, b) => b.start - a.start)
-			.map((block) => block.name)
-	);
-}
-
-/** The text of the builder call opening at `open`; throws if it runs into the
- *  next export, which means the tokenizer lost its place. */
-function callText(file: string, code: string, open: number): string {
-	const text = code.slice(open, matchingClose(code, open) + 1);
-	if (/\nexport\s/.test(text))
-		throw new Error(
-			`${file}: could not find the end of the call at line ${String(lineOf(code, open))}`
-		);
-	return text;
-}
-
-/** Local name → `file#exportedName` for each named relative import. */
-function relativeImports(
-	file: string,
-	code: string,
-	source: string
-): Map<string, string> {
-	const out = new Map<string, string>();
-	for (const match of code.matchAll(
-		/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"/g
-	)) {
-		const specStart = match.index + match[0].length;
-		const spec = source.slice(specStart, source.indexOf('"', specStart));
-		if (!spec.startsWith(".")) continue;
-		const joined = posix.normalize(posix.join(posix.dirname(file), spec));
-		const target = joined.endsWith(".ts") ? joined : `${joined}.ts`;
-		const parts = match[1].split(",");
-		for (const part of parts) {
-			const [exported, local] = part
-				.replace(/^\s*type\s+/, "")
-				.split(/\bas\b/)
-				.map((segment) => segment.trim());
-			if (exported) out.set(local || exported, `${target}#${exported}`);
-		}
-	}
-	return out;
-}
-
-/** The `internal.a.b.name` reference for export `name` of `file`. */
-function internalReference(file: string, name: string): string {
-	return `internal.${file.replace(/\.ts$/, "").replaceAll("/", ".")}.${name}`;
-}
-
-function escapeRegExp(text: string): string {
-	return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 // ---------------------------------------------------------------------------
 // Rule 1: public functions need an auth gate
 // ---------------------------------------------------------------------------
-
-type GateIndex = {
-	/** `file#function` keys of helpers that (transitively) call a gate. */
-	helpers: Set<string>;
-	/** `internal.x.y` references of internal functions that call a gate. */
-	internals: Set<string>;
-	imports: Map<string, Map<string, string>>;
-};
-
-function doesReferenceGate(
-	file: string,
-	text: string,
-	index: GateIndex
-): boolean {
-	if (GATE_CALL.test(text)) return true;
-	for (const match of text.matchAll(/\binternal(?:\.\w+)+/g))
-		if (index.internals.has(match[0])) return true;
-	for (const match of text.matchAll(/\b\w+\b/g)) {
-		if (index.helpers.has(`${file}#${match[0]}`)) return true;
-		const imported = index.imports.get(file)?.get(match[0]);
-		if (imported !== undefined && index.helpers.has(imported)) return true;
-	}
-	return false;
-}
-
-/**
- * Every helper function and internal Convex function that reaches a gate,
- * closed transitively: a helper calling a gated helper (same file or
- * imported), or an action running a gated internal query, is gated too.
- * Helpers are keyed per file so a same-named function elsewhere cannot vouch
- * for an ungated one.
- */
-function gateIndex(sources: Sources): GateIndex {
-	const index: GateIndex = {
-		helpers: new Set(),
-		internals: new Set(),
-		imports: new Map(),
-	};
-	const candidates: {
-		file: string;
-		key: string;
-		internal: boolean;
-		text: string;
-	}[] = [];
-	for (const [file, source] of sources) {
-		const code = codeOf(source);
-		index.imports.set(file, relativeImports(file, code, source));
-		for (const block of functionBlocks(code, false))
-			candidates.push({
-				file,
-				key: `${file}#${block.name}`,
-				internal: false,
-				text: code.slice(block.start, block.end),
-			});
-		for (const match of code.matchAll(
-			/^export const (\w+)\s*=\s*internal(?:Query|Mutation|Action)\(/gm
-		))
-			candidates.push({
-				file,
-				key: internalReference(file, match[1]),
-				internal: true,
-				text: callText(file, code, match.index + match[0].length - 1),
-			});
-	}
-	let isChanged = true;
-	while (isChanged) {
-		isChanged = false;
-		for (const candidate of candidates) {
-			const set = candidate.internal ? index.internals : index.helpers;
-			if (
-				set.has(candidate.key) ||
-				!doesReferenceGate(candidate.file, candidate.text, index)
-			)
-				continue;
-			set.add(candidate.key);
-			isChanged = true;
-		}
-	}
-	return index;
-}
-
-/** Every public query / mutation / action / HTTP route, keyed as in
- *  PUBLIC_ON_PURPOSE, with the text of its builder call. */
-function publicFunctions(
-	sources: Sources
-): { file: string; key: string; text: string }[] {
-	const out: { file: string; key: string; text: string }[] = [];
-	for (const [file, source] of sources) {
-		const code = codeOf(source);
-		const exported = new Set<number>();
-		for (const match of code.matchAll(PUBLIC_EXPORT)) {
-			const open = match.index + match[0].length - 1;
-			exported.add(open);
-			out.push({
-				file,
-				key: `${file}:${match[1]}`,
-				text: `${match[2]}${callText(file, code, open)}`,
-			});
-		}
-		for (const match of code.matchAll(/\bhttpAction\(/g)) {
-			const open = match.index + match[0].length - 1;
-			if (exported.has(open)) continue;
-			const path = [
-				...code.slice(0, match.index).matchAll(/\bpath:\s*([^,\n]+)/g),
-			].pop();
-			const route = path
-				? path[1].trim()
-				: `line ${String(lineOf(code, match.index))}`;
-			out.push({
-				file,
-				key: `${file}:route ${route}`,
-				text: callText(file, code, open),
-			});
-		}
-	}
-	return out;
-}
 
 /**
  * Keys of public functions whose handler reaches no auth gate. The check is
@@ -402,15 +137,11 @@ function publicFunctions(
  * handler (even inside `scheduler.runAfter`) counts as reaching the gate.
  */
 function ungatedPublicFunctions(sources: Sources): string[] {
-	const index = gateIndex(sources);
+	const index = reachIndex(sources, GATE_CALL);
 	return publicFunctions(sources)
 		.filter(
 			(publicFunction) =>
-				!doesReferenceGate(
-					publicFunction.file,
-					publicFunction.text,
-					index
-				)
+				!doesReach(publicFunction.file, publicFunction.text, index)
 		)
 		.map((publicFunction) => publicFunction.key);
 }

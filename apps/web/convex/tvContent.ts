@@ -1,9 +1,14 @@
-import { asyncMap } from "convex-helpers";
+/* oxlint-disable eslint/max-lines -- the board's config.xml pack surface (slides, config, save, reads) in one cohesive module */
 // Board-only reads and edits of the TV's config.xml pack. `tv.ts` keeps the
 // legacy tvSlides API (removed in a cleanup PR) and the TV devices.
+import { invariant } from "@j-os/result";
+import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
 
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import { fieldChanges, fieldNames } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import {
@@ -38,6 +43,34 @@ import { checkDuration, cleanTitle } from "./lib/tv/slideChecks.ts";
 import { assetAt, checkReplacement, putFile } from "./lib/tv/slideFiles.ts";
 
 const slideKind = v.union(v.literal("image"), v.literal("html"));
+
+/** Runs a board edit of the show and says whether it changed it (a version bump). */
+async function editShow(
+	context: MutationCtx,
+	edit: (config: TvConfig) => TvConfig
+): Promise<{ version: number; isChanged: boolean }> {
+	const { version: before } = await readTvConfig(context.db);
+	const version = await editConfig(context, edit);
+	return { version, isChanged: version !== before };
+}
+
+/** The singleton config row's id, for the log's `entity`; a board edit has just written it. */
+async function configEntity(context: MutationCtx) {
+	const row = await context.db.query("tvConfig").first();
+	invariant(row, "tvConfig row exists after a board edit");
+	return entityKey("tvConfig", row._id);
+}
+
+/** The slide fields the log tracks, borrowing the `tvSlides` allow-list. `file` is a path: named, never shown. */
+// dry-ignore -- picks a slide's logged fields; chat-ingest's citedMessage maps a message alike, in another app
+function trackedOf(slide: TvConfigSlide) {
+	return {
+		title: slide.title,
+		durationSec: slide.duration,
+		enabled: slide.enabled,
+		file: slide.src,
+	};
+}
 
 async function eventName(
 	context: QueryCtx,
@@ -223,10 +256,19 @@ export const saveConfigXml = can("manage")
 						describeProblem(problem)
 					),
 				};
-			return {
-				ok: true,
-				version: await editConfig(context, () => parsed.value),
-			};
+			const { version: next } = await editShow(
+				context,
+				() => parsed.value
+			);
+			if (serializeConfig(saved) !== serializeConfig(parsed.value))
+				await logActivity(context, {
+					kind: "tv.config_saved",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: "Slide list",
+					details: { type: "none" },
+				});
+			return { ok: true, version: next };
 		},
 	});
 
@@ -255,7 +297,7 @@ export const addConfigSlide = can("manage")
 					fileId: args.fileId,
 				}
 			);
-			await editConfig(context, (current) =>
+			const { isChanged } = await editShow(context, (current) =>
 				unwrap(
 					appendSlide(current, {
 						id,
@@ -268,6 +310,14 @@ export const addConfigSlide = can("manage")
 				)
 			);
 			await putFile(context, source, file);
+			if (isChanged)
+				await logActivity(context, {
+					kind: "tv.config_slide_added",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: title,
+					details: { type: "none" },
+				});
 			return id;
 		},
 	});
@@ -309,6 +359,24 @@ export const updateConfigSlide = can("manage")
 			);
 			if (replacement)
 				await putFile(context, replacement.path, replacement.file);
+			const { config: after } = await readConfig(context.db);
+			const next = after.slides.find((other) => other.id === args.id);
+			invariant(next, "an edited config slide is still in the show");
+			// A same-extension replacement keeps `src`, so it is named here, not by the diff.
+			const fields = new Set(
+				fieldNames(
+					fieldChanges("tvSlides", trackedOf(slide), trackedOf(next))
+				)
+			);
+			if (replacement !== undefined) fields.add("file");
+			if (fields.size > 0)
+				await logActivity(context, {
+					kind: "tv.config_slide_updated",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: next.title ?? next.id,
+					details: { type: "fields", fields: [...fields] },
+				});
 			return null;
 		},
 	});
@@ -322,9 +390,24 @@ export const moveConfigSlide = can("manage")
 			direction: v.union(v.literal("up"), v.literal("down")),
 		},
 		handler: async (context, args): Promise<null> => {
+			const { config: before } = await readConfig(context.db);
 			await editConfig(context, (current) =>
 				unwrap(moveSlide(current, args.id, args.direction))
 			);
+			const { config: after } = await readConfig(context.db);
+			const from = before.slides.findIndex(
+				(slide) => slide.id === args.id
+			);
+			const to = after.slides.findIndex((slide) => slide.id === args.id);
+			const moved = after.slides[to];
+			if (from !== to)
+				await logActivity(context, {
+					kind: "tv.config_slide_moved",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: moved.title ?? moved.id,
+					details: { type: "move", from, to },
+				});
 			return null;
 		},
 	});
@@ -335,9 +418,17 @@ export const reorderConfigSlides = can("manage")
 	.mutation({
 		args: { ids: v.array(v.string()) },
 		handler: async (context, args): Promise<null> => {
-			await editConfig(context, (current) =>
+			const { isChanged } = await editShow(context, (current) =>
 				unwrap(reorderSlides(current, args.ids))
 			);
+			if (isChanged)
+				await logActivity(context, {
+					kind: "tv.config_slides_reordered",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: "Slide list",
+					details: { type: "none" },
+				});
 			return null;
 		},
 	});
@@ -348,9 +439,18 @@ export const removeConfigSlide = can("manage")
 	.mutation({
 		args: { id: v.string() },
 		handler: async (context, args): Promise<null> => {
-			await editConfig(context, (current) =>
+			const { slide } = await slideOrRefuse(context, args.id);
+			const { isChanged } = await editShow(context, (current) =>
 				unwrap(removeSlide(current, args.id))
 			);
+			if (isChanged)
+				await logActivity(context, {
+					kind: "tv.config_slide_removed",
+					actorId: context.viewer._id,
+					entity: await configEntity(context),
+					label: slide.title ?? slide.id,
+					details: { type: "none" },
+				});
 			return null;
 		},
 	});

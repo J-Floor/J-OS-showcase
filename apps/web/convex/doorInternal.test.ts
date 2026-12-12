@@ -3,9 +3,44 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
+
+/** A door activity row as the door writers store it: kind, slot and outcome
+ *  at the top, the door details under `details`. Upstairs unless told otherwise. */
+function doorRow(
+	personId: Id<"people">,
+	row: {
+		at: number;
+		kind: "door.grant" | "door.revoke" | "door.unlock" | "door.lock";
+		outcome: "ok" | "failed" | "busy";
+		slot?: "downstairs" | "upstairs";
+		durationMs?: number;
+		trigger?: "app" | "resend";
+		detail?: string;
+	}
+) {
+	return {
+		at: row.at,
+		kind: row.kind,
+		module: "door" as const,
+		actor: "person" as const,
+		actorId: personId,
+		personId,
+		label: "Upstairs",
+		outcome: row.outcome,
+		...(row.slot !== undefined && { slot: row.slot }),
+		details: {
+			type: "door" as const,
+			trigger: row.trigger ?? ("app" as const),
+			lockNames: ["Upstairs"],
+			...(row.durationMs !== undefined && { durationMs: row.durationMs }),
+			...(row.detail !== undefined && { detail: row.detail }),
+		},
+	};
+}
 
 describe("doorInternal.doorActionContext", () => {
 	const EMAIL = "board@example.com";
@@ -39,7 +74,6 @@ describe("doorInternal.doorActionContext", () => {
 				})
 		).toEqual({
 			email: EMAIL,
-			name: "Bo Ard",
 			personId,
 			lastSameActionUntil: undefined,
 		});
@@ -72,7 +106,6 @@ describe("doorInternal.doorActionContext", () => {
 					})
 			).toEqual({
 				email: EMAIL,
-				name: "Bo Ard",
 				personId,
 				lastSameActionUntil: undefined,
 			});
@@ -171,43 +204,42 @@ describe("doorInternal.doorActionContext", () => {
 	it("reports the latest SUCCESSFUL unlock of THIS door only", async () => {
 		const backend = convexTest(schema, modules);
 		const personId = await seed(backend, {});
-		const base = {
-			trigger: "app" as const,
-			email: EMAIL,
-			name: "Bo Ard",
-			personId,
-			lockNames: ["Upstairs"],
-		};
 		await backend.run(async (context) => {
 			// The successful unlock this test proves is picked up.
-			await context.db.insert("doorLog", {
-				...base,
-				at: 1_000,
-				operation: "unlock",
-				outcome: "ok",
-				slot: "upstairs",
-				durationMs: 3_000,
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 1_000,
+					kind: "door.unlock",
+					outcome: "ok",
+					slot: "upstairs",
+					durationMs: 3_000,
+				})
+			);
 			// A FAILED unlock of the same door — still carries `slot` (every
 			// unlock row does), so this row proves the `outcome: "ok"` filter
 			// still matters, not just the `slot` filter.
-			await context.db.insert("doorLog", {
-				...base,
-				at: 2_000,
-				operation: "unlock",
-				outcome: "failed",
-				slot: "upstairs",
-				detail: "offline",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 2_000,
+					kind: "door.unlock",
+					outcome: "failed",
+					slot: "upstairs",
+					detail: "offline",
+				})
+			);
 			// A same-person, ok-outcome GRANT row — never carries `slot`. Proves
 			// the lookup can't be satisfied by a non-unlock row.
-			await context.db.insert("doorLog", {
-				...base,
-				trigger: "resend",
-				at: 3_000,
-				operation: "grant",
-				outcome: "ok",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 3_000,
+					kind: "door.grant",
+					outcome: "ok",
+					trigger: "resend",
+				})
+			);
 		});
 		const who = await backend
 			.withIdentity({ email: EMAIL })
@@ -222,17 +254,15 @@ describe("doorInternal.doorActionContext", () => {
 		const backend = convexTest(schema, modules);
 		const personId = await seed(backend, {});
 		await backend.run(async (context) => {
-			await context.db.insert("doorLog", {
-				trigger: "app",
-				email: EMAIL,
-				name: "Bo Ard",
-				personId,
-				lockNames: ["Upstairs"],
-				at: 1_000,
-				operation: "unlock",
-				outcome: "ok",
-				slot: "upstairs",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 1_000,
+					kind: "door.unlock",
+					outcome: "ok",
+					slot: "upstairs",
+				})
+			);
 		});
 		const who = await backend
 			.withIdentity({ email: EMAIL })
@@ -245,21 +275,20 @@ describe("doorInternal.doorActionContext", () => {
 
 	it("ignores a granted OK row with no slot", async () => {
 		// A non-unlock row can never satisfy the debounce lookup, because only
-		// `operation: "unlock"` rows carry `slot` — this is what makes
-		// `operation === "unlock"` implied by a match instead of checked.
+		// `door.unlock` / `door.lock` rows carry `slot` — this is what makes
+		// the kind match implied by a match instead of checked.
 		const backend = convexTest(schema, modules);
 		const personId = await seed(backend, {});
 		await backend.run(async (context) => {
-			await context.db.insert("doorLog", {
-				trigger: "resend",
-				email: EMAIL,
-				name: "Bo Ard",
-				personId,
-				lockNames: ["Upstairs"],
-				at: 1_000,
-				operation: "grant",
-				outcome: "ok",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 1_000,
+					kind: "door.grant",
+					outcome: "ok",
+					trigger: "resend",
+				})
+			);
 		});
 		const who = await backend
 			.withIdentity({ email: EMAIL })
@@ -274,17 +303,15 @@ describe("doorInternal.doorActionContext", () => {
 		const backend = convexTest(schema, modules);
 		const personId = await seed(backend, {});
 		await backend.run(async (context) => {
-			await context.db.insert("doorLog", {
-				trigger: "app",
-				email: EMAIL,
-				name: "Bo Ard",
-				personId,
-				lockNames: ["Downstairs"],
-				at: 5_000,
-				operation: "unlock",
-				outcome: "ok",
-				slot: "downstairs",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, {
+					at: 5_000,
+					kind: "door.unlock",
+					outcome: "ok",
+					slot: "downstairs",
+				})
+			);
 		});
 		const who = await backend
 			.withIdentity({ email: EMAIL })
@@ -302,26 +329,19 @@ describe("doorInternal.doorActionContext", () => {
 		const backend = convexTest(schema, modules);
 		const personId = await seed(backend, {});
 		const base = {
-			trigger: "app" as const,
-			email: EMAIL,
-			name: "Bo Ard",
-			personId,
-			lockNames: ["Upstairs"],
 			outcome: "ok" as const,
 			slot: "upstairs" as const,
 			durationMs: 3_000,
 		};
 		await backend.run(async (context) => {
-			await context.db.insert("doorLog", {
-				...base,
-				at: 1_000,
-				operation: "unlock",
-			});
-			await context.db.insert("doorLog", {
-				...base,
-				at: 2_000,
-				operation: "lock",
-			});
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, { ...base, at: 1_000, kind: "door.unlock" })
+			);
+			await context.db.insert(
+				"activityLog",
+				doorRow(personId, { ...base, at: 2_000, kind: "door.lock" })
+			);
 		});
 		const as = backend.withIdentity({ email: EMAIL });
 		const forLock = await as.query(

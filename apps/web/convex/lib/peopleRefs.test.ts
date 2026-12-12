@@ -21,6 +21,7 @@ describe("peopleReferenceTables", () => {
 			)
 		).toEqual(
 			[
+				"activityLog",
 				"chatSuggestions",
 				"confirmTokens",
 				"eventAttendance",
@@ -36,6 +37,7 @@ describe("peopleReferenceTables", () => {
 				"pushSubscriptions",
 				"signatures",
 				"tasks",
+				"tvPairings",
 			].sort((first, second) => first.localeCompare(second))
 		);
 	});
@@ -50,6 +52,7 @@ describe("peopleReferencePlans", () => {
 			.sort((first, second) => first.localeCompare(second));
 		expect(walked).toEqual(
 			[
+				"activityLog",
 				"chatSuggestions",
 				"confirmTokens",
 				"eventAttendance",
@@ -60,6 +63,7 @@ describe("peopleReferencePlans", () => {
 				"personState",
 				"pushSubscriptions",
 				"signatures",
+				"tvPairings",
 			].sort((first, second) => first.localeCompare(second))
 		);
 		const logPlan = {

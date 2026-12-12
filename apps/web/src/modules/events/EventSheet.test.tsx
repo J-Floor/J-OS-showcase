@@ -41,6 +41,12 @@ let attendeesData: typeof attendees | undefined = attendees;
  *  throws the refusal, so a sheet that reads one crashes. */
 let refusedQueries: string[] = [];
 
+vi.mock("../../shared/log/LogView.tsx", () => ({
+	LogView: (props: { source: unknown }) => (
+		<output data-testid="log-view">{JSON.stringify(props.source)}</output>
+	),
+}));
+
 vi.mock("convex-solidjs", async () => {
 	const { getFunctionName } = await import("convex/server");
 	return {
@@ -1154,4 +1160,15 @@ test("edit mode survives a save: a live refetch of the same event keeps the shee
 			"Renamed Night"
 		);
 	});
+});
+
+test("History (board): the section is there, and its log waits until it is opened", () => {
+	renderSheet("board", { event });
+	expect(screen.queryByTestId("log-view")).toBeNull();
+});
+
+test("History (member): no log section", () => {
+	renderSheet("member", { event });
+	expect(screen.queryByTestId("log-view")).toBeNull();
+	expect(screen.queryByText("Open in log")).toBeNull();
 });

@@ -4,11 +4,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-	internalQuery,
-	type MutationCtx,
-	type QueryCtx,
-} from "./_generated/server";
+import { internalQuery, type QueryCtx } from "./_generated/server";
+import { logActivity } from "./lib/activity/log.ts";
 import {
 	authUsersPage,
 	type LinkOutcome,
@@ -21,14 +18,12 @@ import {
 	peopleByEmail,
 } from "./lib/emailAddress.ts";
 import { internalMutation } from "./lib/functions.ts";
+import { onboardingWithoutStep } from "./lib/lifecycle.ts";
 import {
-	isMembershipActive,
-	isStateId,
-	onboardingWithoutStep,
-	stateOf,
-} from "./lib/lifecycle.ts";
+	MIGRATION_PAGE_SIZE,
+	PAGED_MIGRATION_ARGS,
+} from "./lib/migrationPaging.ts";
 import { clearable } from "./lib/validate.ts";
-import { appendPerkEvent } from "./perkRequests.ts";
 
 /**
  * One-off data fixes, run via `bunx convex run migrations:<name>` (CLI/dashboard
@@ -101,8 +96,6 @@ export const fixImportYear = internalMutation({
 //   bunx convex run migrations:findEmailCollisions --prod   # resolve by hand first
 //   bunx convex run migrations:migrateEmailCase --prod
 //   bunx convex run migrations:previewEmailCase --prod      # page until empty
-
-const MIGRATION_PAGE_SIZE = 100;
 
 /** One cursor page of `people`; a missing cursor starts at the beginning. */
 async function peoplePage(
@@ -200,54 +193,6 @@ export const migrateEmailCase = internalMutation({
 });
 
 /**
- * One-off: stamp `people.activatedAt` for rows that were active before the
- * field existed. Idempotent: rows that already have it are skipped.
- * - membership tier in `active`: `stageSince`.
- * - `former`, or `guest.expired`: the earliest transition into a membership
- *   `*.active` state, if any. A former who left mid-onboarding stays unset.
- */
-export const backfillActivatedAt = internalMutation({
-	args: {},
-	handler: async (context): Promise<{ set: number }> => {
-		let set = 0;
-		// tsgolint-disable-next-line no-collect-in-mutation -- completed one-off over a few hundred people; paginate before re-running on a larger table
-		const people = await context.db.query("people").collect();
-		for (const person of people) {
-			if (person.activatedAt !== undefined) continue;
-			let at: number | undefined;
-			if (isMembershipActive(stateOf(person))) {
-				at = person.stageSince;
-			} else if (
-				person.tier === "former" ||
-				(person.tier === "guest" && person.stage === "expired")
-			) {
-				// tsgolint-disable-next-line no-collect-in-mutation -- one person's events, in a completed one-off
-				const events = await context.db
-					.query("personEvents")
-					.withIndex("by_personId_and_at", (range) =>
-						range.eq("personId", person._id)
-					)
-					.collect();
-				at = events
-					// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
-					.toSorted((a, b) => a.at - b.at)
-					.find(
-						(event) =>
-							event.kind === "transition" &&
-							event.to !== undefined &&
-							isStateId(event.to) &&
-							isMembershipActive(event.to)
-					)?.at;
-			}
-			if (at === undefined) continue;
-			await context.db.patch(person._id, { activatedAt: at });
-			set += 1;
-		}
-		return { set };
-	},
-});
-
-/**
  * One-off: an active guest with no guest agreement on file (a member
  * agreement does not count) goes back to onboarding with the document step
  * re-opened, so the wizard asks them to sign. Refuses anyone else. Audited as a REPAIR transition.
@@ -281,117 +226,19 @@ export const repairGuestWithoutAgreement = internalMutation({
 			stageSince: now,
 			onboarding: onboardingWithoutStep(person.onboarding, "document"),
 		});
-		await context.db.insert("personEvents", {
-			personId,
+		await logActivity(context, {
 			at: now,
-			kind: "transition",
-			event: "REPAIR",
-			from: "guest.active",
-			to: "guest.onboarding",
+			kind: "person.transition",
+			personId,
+			system: true,
+			details: {
+				type: "transition",
+				event: "REPAIR",
+				from: "guest.active",
+				to: "guest.onboarding",
+			},
 		});
 		return null;
-	},
-});
-
-/** What a request's row still records of its past: Requested, by the
- *  requester, and its current status, by whoever set it, once it moved. */
-function perkStepsOf(
-	request: Doc<"perkRequests">
-): Parameters<typeof appendPerkEvent>[2][] {
-	const requested = {
-		event: "requested" as const,
-		at: request.requestedAt,
-		actorId: request.personId,
-	};
-	if (request.status === "requested") return [requested];
-	return [
-		requested,
-		{
-			event: request.status,
-			at: request.statusAt,
-			...(request.statusById !== undefined && {
-				actorId: request.statusById,
-			}),
-		},
-	];
-}
-
-/** How many of a request's history events the backfill reads to see which
- *  steps are logged: a request moves a handful of times. */
-const PERK_EVENTS_READ_PER_REQUEST = 100;
-
-/** The steps of `request` (`perkStepsOf`) its history does not log yet: a
- *  step is logged when an event of its status exists for the request. */
-async function missingPerkSteps(
-	context: MutationCtx,
-	request: Doc<"perkRequests">
-): Promise<ReturnType<typeof perkStepsOf>> {
-	const logged = await context.db
-		.query("personEvents")
-		.withIndex("by_perkRequestId_and_at", (range) =>
-			range.eq("perkRequestId", request._id)
-		)
-		.take(PERK_EVENTS_READ_PER_REQUEST);
-	const events = new Set(logged.map((row) => row.event));
-	return perkStepsOf(request).filter((step) => !events.has(step.event));
-}
-
-/** Arguments of a paged migration: where the last page ended, and whether
- *  to only report. */
-const PAGED_MIGRATION_ARGS = {
-	cursor: clearable(v.string()),
-	dryRun: v.optional(v.boolean()),
-};
-
-/**
- * One-off: write the `perk` history events of requests made before those
- * were logged, from what their row still records (`perkStepsOf`). Each step
- * is written only when the request's history lacks an event of that status,
- * so a request moved after the deploy (its move logged, its Requested not)
- * still gets its Requested, and a re-run is a no-op.
- * One cursor page of `perkRequests` per transaction; a real run schedules the
- * next page, so one CLI call walks the table. A dry run writes and schedules
- * nothing and reports one page: pass its `continueCursor` back as `cursor`
- * until `isDone` (Convex allows one paginated query per transaction, so a
- * dry run cannot total every page itself).
- *
- *   bunx convex run migrations:backfillPerkEvents '{"dryRun":true}' --prod
- *   bunx convex run migrations:backfillPerkEvents '{"dryRun":true,"cursor":"<continueCursor>"}' --prod  # until isDone
- *   bunx convex run migrations:backfillPerkEvents --prod
- *   bunx convex run migrations:backfillPerkEvents '{"dryRun":true}' --prod  # 0 left, every page
- */
-export const backfillPerkEvents = internalMutation({
-	args: PAGED_MIGRATION_ARGS,
-	handler: async (context, { cursor, dryRun }) => {
-		const page = await context.db.query("perkRequests").paginate({
-			cursor: cursor ?? null,
-			numItems: MIGRATION_PAGE_SIZE,
-		});
-		let requests = 0;
-		let events = 0;
-		for (const request of page.page) {
-			const steps = await missingPerkSteps(context, request);
-			if (steps.length === 0) continue;
-			requests++;
-			events += steps.length;
-			if (dryRun === true) continue;
-			for (const step of steps)
-				await appendPerkEvent(context, request, step);
-		}
-		if (dryRun !== true && !page.isDone) {
-			await context.scheduler.runAfter(
-				0,
-				internal.migrations.backfillPerkEvents,
-				{ cursor: page.continueCursor }
-			);
-		}
-		return {
-			requests,
-			events,
-			isDone: page.isDone,
-			continueCursor: page.continueCursor,
-			dryRun: dryRun === true,
-		};
 	},
 });
 
@@ -429,7 +276,7 @@ async function isOrphanPerkRow(
  * One-off: delete the notification-history rows of perks deleted before
  * `deletePerk` purged them (`perks.purgePerkNotifications`): rows linking to
  * a perk or perk request that no longer exists. Re-running finds nothing.
- * Paged and dry-run as `backfillPerkEvents` is:
+ * Paged and dry-run as `PAGED_MIGRATION_ARGS` describes:
  *
  *   bunx convex run migrations:removeOrphanPerkNotifications '{"dryRun":true}' --prod
  *   bunx convex run migrations:removeOrphanPerkNotifications '{"dryRun":true,"cursor":"<continueCursor>"}' --prod  # until isDone
@@ -468,7 +315,7 @@ export const removeOrphanPerkNotifications = internalMutation({
 /**
  * One-off: link every existing login to the person holding its email
  * (`linkLogin`, as a sign-in does). Re-running links nothing new.
- * Paged and dry-run as `backfillPerkEvents` is:
+ * Paged and dry-run as `PAGED_MIGRATION_ARGS` describes:
  *
  *   bunx convex run migrations:linkAuthUsers '{"dryRun":true}' --prod
  *   bunx convex run migrations:linkAuthUsers '{"dryRun":true,"cursor":"<continueCursor>"}' --prod  # until isDone
@@ -504,50 +351,6 @@ export const linkAuthUsers = internalMutation({
 		}
 		return {
 			...counts,
-			isDone: page.isDone,
-			continueCursor: page.continueCursor,
-			dryRun: dryRun === true,
-		};
-	},
-});
-
-/**
- * One-off: set `onboarding.tourSeen` on every onboarding record. App builds
- * cached from before the Welcome Tour's removal still run the tour whenever
- * the flag is missing, and can no longer save it. Setting it stops them; the
- * current app ignores it. Re-running sets nothing.
- * Paged and dry-run as `backfillPerkEvents` is:
- *
- *   bunx convex run migrations:restoreTourSeen '{"dryRun":true}' --prod
- *   bunx convex run migrations:restoreTourSeen --prod
- *   bunx convex run migrations:restoreTourSeen '{"dryRun":true}' --prod  # set 0, every page
- */
-export const restoreTourSeen = internalMutation({
-	args: PAGED_MIGRATION_ARGS,
-	handler: async (context, { cursor, dryRun }) => {
-		const page = await context.db.query("people").paginate({
-			cursor: cursor ?? null,
-			numItems: MIGRATION_PAGE_SIZE,
-		});
-		let set = 0;
-		for (const person of page.page) {
-			if (!person.onboarding || person.onboarding.tourSeen === true)
-				continue;
-			set++;
-			if (dryRun !== true)
-				await context.db.patch(person._id, {
-					onboarding: { ...person.onboarding, tourSeen: true },
-				});
-		}
-		if (dryRun !== true && !page.isDone) {
-			await context.scheduler.runAfter(
-				0,
-				internal.migrations.restoreTourSeen,
-				{ cursor: page.continueCursor }
-			);
-		}
-		return {
-			set,
 			isDone: page.isDone,
 			continueCursor: page.continueCursor,
 			dryRun: dryRun === true,

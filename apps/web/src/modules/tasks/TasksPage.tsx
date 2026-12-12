@@ -1,7 +1,11 @@
 import { Tabs, PermissionDenied } from "@j-os/design-system";
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 
-import { Can } from "../../lib/ability.tsx";
+import { Can, useAbility } from "../../lib/ability.tsx";
+import { ActionButton } from "../../shared/actions/ActionButton.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { tabKeyOf } from "../../shared/tabKey.ts";
 
 import { ProjectsTab } from "./tabs/ProjectsTab.tsx";
@@ -14,6 +18,11 @@ type TasksTabKey = (typeof TAB_KEYS)[number];
 /** Board/admin Tasks module: kanban (Tasks) + timeline (Projects). */
 export function TasksPage() {
 	const [params, setParams] = useSearchParams();
+	const viewLog = viewLogAction("tasks", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("tasks-view-log", [viewLog], () => true);
 
 	/** The tab on screen — `Tabs.Root` falls back for an unrecognised value
 	 *  without rewriting the URL, so `?tab=bogus` shows Tasks while the param
@@ -48,6 +57,15 @@ export function TasksPage() {
 						<Tabs.Trigger value="tasks">Tasks</Tabs.Trigger>
 						<Tabs.Trigger value="projects">Projects</Tabs.Trigger>
 					</Tabs.List>
+					<Can I="view" the="Log">
+						<Tabs.Actions>
+							<ActionButton
+								action={viewLog}
+								target={PAGE_TARGET}
+								variant="tertiary"
+							/>
+						</Tabs.Actions>
+					</Can>
 				</Tabs.Bar>
 				<Tabs.Content value="tasks">
 					<TasksTab

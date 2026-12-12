@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { logActivity } from "./lib/activity/log.ts";
 import {
 	CHAT_QUIET_MS,
 	DECIDED_RETENTION_MS,
@@ -185,8 +186,14 @@ export const upsertSuggestions = internalMutation({
 				insertedByKind[input.kind] += 1;
 			}
 		}
-		if (inserted > 0)
+		if (inserted > 0) {
 			await notify(context, "chatSuggestionsReady", insertedByKind);
+			await logActivity(context, {
+				kind: "system.suggestions_received",
+				system: true,
+				details: { type: "count", count: inserted },
+			});
+		}
 		return { inserted, updated };
 	},
 });
@@ -332,6 +339,13 @@ export const purgeExpired = internalMutation({
 				internal.chatIngest.purgeExpired,
 				{}
 			);
-		return { deleted: counts.reduce((sum, count) => sum + count, 0) };
+		const deleted = counts.reduce((sum, count) => sum + count, 0);
+		if (deleted > 0)
+			await logActivity(context, {
+				kind: "system.suggestions_purged",
+				system: true,
+				details: { type: "count", count: deleted },
+			});
+		return { deleted };
 	},
 });

@@ -1,5 +1,8 @@
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
+
+import { activityShapes } from "../test-stubs/activityRows.ts";
+import { boardId } from "../test-stubs/boardId.ts";
 
 import { api } from "./_generated/api";
 import { readWifi } from "./lib/wifi.ts";
@@ -221,5 +224,98 @@ describe("readWifi", () => {
 			ssid: "net",
 			password: "pw",
 		});
+	});
+});
+
+async function loggedCount(backend: TestConvex<typeof schema>) {
+	const rows = await activityShapes(backend);
+	return rows.length;
+}
+
+async function wifiId(backend: TestConvex<typeof schema>) {
+	const row = await backend.run((context) =>
+		context.db.query("wifiConfig").first()
+	);
+	if (!row) throw new Error("no wifiConfig row");
+	return row._id;
+}
+
+describe("wifi.update activity log", () => {
+	it("logs one wifi.updated row naming the fields, never their values", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		const actor = await boardId(backend);
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Example Net",
+			password: "example-pass",
+		});
+		const id = await wifiId(backend);
+		expect(await activityShapes(backend)).toEqual([
+			{
+				kind: "wifi.updated",
+				actor: "person",
+				actorId: actor,
+				personId: undefined,
+				entity: `wifiConfig:${id}`,
+				related: undefined,
+				label: "Wi-Fi",
+				details: { type: "fields", fields: ["ssid", "password"] },
+			},
+		]);
+	});
+
+	it("logs only the password name when only the password changes", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Example Net",
+			password: "first-pass",
+		});
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Example Net",
+			password: "second-pass",
+		});
+		const rows = await activityShapes(backend);
+		expect(rows).toHaveLength(2);
+		expect(rows[1]?.details).toEqual({
+			type: "fields",
+			fields: ["password"],
+		});
+		expect(JSON.stringify(rows)).not.toContain("second-pass");
+		expect(JSON.stringify(rows)).not.toContain("Example Net");
+	});
+
+	it("logs only the ssid name when only the ssid changes, never either SSID", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Old Net",
+			password: "example-pass",
+		});
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "New Net",
+			password: "example-pass",
+		});
+		const rows = await activityShapes(backend);
+		expect(rows).toHaveLength(2);
+		expect(rows[1]?.details).toEqual({ type: "fields", fields: ["ssid"] });
+		const text = JSON.stringify(rows);
+		expect(text).not.toContain("Old Net");
+		expect(text).not.toContain("New Net");
+	});
+
+	it("logs nothing when the save changes nothing", async () => {
+		const backend = convexTest(schema, modules);
+		const asBoard = await seedBoard(backend);
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Example Net",
+			password: "example-pass",
+		});
+		const before = await loggedCount(backend);
+		await asBoard.mutation(api.wifi.update, {
+			ssid: "Example Net",
+			password: "example-pass",
+		});
+		expect(await activityShapes(backend)).toHaveLength(before);
 	});
 });

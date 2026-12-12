@@ -6,6 +6,8 @@ import { err, ok, type Result } from "neverthrow";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx } from "./_generated/server";
+import { fieldChanges } from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { checkBoardEvent } from "./lib/boardEvents.ts";
 import { TRIAGE_BATCH_MAX } from "./lib/constants.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
@@ -114,6 +116,14 @@ export async function loadFacts(
 	);
 }
 
+/** The actor of a log row: the person who acted, or `system` for a job or
+ *  anything with no person behind it. */
+export function actorFor(
+	actorId: Id<"people"> | undefined
+): { actorId: Id<"people"> } | { system: true } {
+	return actorId === undefined ? { system: true } : { actorId };
+}
+
 /** Board member behind the current call, or undefined for system events. */
 export async function currentActorId(
 	context: MutationCtx
@@ -185,14 +195,11 @@ export async function applyEvent(
 				}
 			: {}),
 	});
-	await context.db.insert("personEvents", {
+	await logActivity(context, {
+		kind: "person.transition",
 		personId,
-		at: Date.now(),
-		...(actorId !== undefined && { actorId }),
-		kind: "transition",
-		event: event.type,
-		from,
-		to: next,
+		...actorFor(actorId),
+		details: { type: "transition", event: event.type, from, to: next },
 	});
 
 	for (const effect of effects)
@@ -249,22 +256,19 @@ export async function applyToAll(
 	context: MutationCtx,
 	personIds: Id<"people">[],
 	event: LifecycleEvent,
-	apply: (
-		personId: Id<"people">,
-		actorId: Id<"people"> | undefined
-	) => Promise<void>
+	apply: (personId: Id<"people">) => Promise<void>
 ): Promise<void> {
 	unwrap(checkBatch(personIds, TRIAGE_BATCH_MAX));
 	unwrap(await checkBoardEvent(context, event, Date.now()));
 	for (const personId of personIds)
 		unwrap(await checkEventLegal(context, personId, event));
-	const actorId = await currentActorId(context);
-	for (const personId of personIds) await apply(personId, actorId);
+	for (const personId of personIds) await apply(personId);
 }
 
 /**
- * Append a field-edit row to the audit log. Scalars only — every caller passes
- * a string, number or undefined, and the existing editors commit on blur, so
+ * Append a field-edit row to the activity log. One field per call; the values
+ * are kept only for allow-listed scalars (`fieldChanges`). Nothing is logged
+ * when the field did not change, and the existing editors commit on blur, so
  * this is one row per deliberate edit rather than one per keystroke.
  */
 export async function logFieldEdit(
@@ -283,15 +287,18 @@ export async function logFieldEdit(
 		actorId?: Id<"people"> | undefined;
 	}
 ): Promise<void> {
-	if (before === after) return;
-	await context.db.insert("personEvents", {
+	const changes = fieldChanges(
+		"people",
+		{ [field]: before },
+		{ [field]: after }
+	);
+	if (changes.length === 0) return;
+	const [change] = changes;
+	await logActivity(context, {
+		kind: "person.field_edit",
 		personId,
-		at: Date.now(),
-		...(actorId !== undefined && { actorId }),
-		kind: "field_edit",
-		field,
-		before,
-		after,
+		...actorFor(actorId),
+		details: change,
 	});
 }
 
@@ -355,14 +362,16 @@ export const transitionMany = can("manage")
 	.mutation({
 		args: { personIds: v.array(v.id("people")), event: lifecycleEvent },
 		handler: async (context, { personIds, event }) => {
-			await applyToAll(
-				context,
-				personIds,
-				event,
-				async (personId, actorId) => {
-					unwrap(await applyEvent(context, personId, event, actorId));
-				}
-			);
+			await applyToAll(context, personIds, event, async (personId) => {
+				unwrap(
+					await applyEvent(
+						context,
+						personId,
+						event,
+						context.viewer._id
+					)
+				);
+			});
 			return null;
 		},
 	});

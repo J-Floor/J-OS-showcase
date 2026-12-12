@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { activityRows, rowsAfter } from "../test-stubs/activityRows.ts";
+
 import { api, internal } from "./_generated/api";
 import { issueToken } from "./lib/confirmToken.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
@@ -524,5 +526,146 @@ describe("checkInToEvent", () => {
 			context.db.query("eventAttendance").collect()
 		);
 		expect(rows).toHaveLength(0);
+	});
+});
+
+/** Rows logged since `before` was read. */
+describe("activity log", () => {
+	it("checkInToEvent logs one event.checked_in row for the caller", async () => {
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		const email = "log-member@example.org";
+		const personId = await backend.run((context) =>
+			context.db.insert("people", {
+				email,
+				firstName: "Log",
+				lastName: "Member",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		const before = await activityRows(backend);
+		await backend
+			.withIdentity({ email })
+			.mutation(api.eventCheckIn.checkInToEvent, { eventId });
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0]).toMatchObject({
+			kind: "event.checked_in",
+			actorId: personId,
+			personId,
+			entity: `events:${eventId}`,
+			label: "Hack Night",
+			details: { type: "none" },
+		});
+	});
+
+	it("a repeat checkInToEvent logs no second row", async () => {
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		const email = "log-repeat@example.org";
+		await backend.run((context) =>
+			context.db.insert("people", {
+				email,
+				firstName: "Log",
+				lastName: "Repeat",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		const asMember = backend.withIdentity({ email });
+		await asMember.mutation(api.eventCheckIn.checkInToEvent, { eventId });
+		const before = await activityRows(backend);
+		await asMember.mutation(api.eventCheckIn.checkInToEvent, { eventId });
+		expect(await activityRows(backend)).toHaveLength(before.length);
+	});
+
+	it("confirmEventInvite logs one event.checked_in row with the person as actor", async () => {
+		const backend = createTester();
+		await backend.run((context) =>
+			context.db.insert("wifiConfig", {
+				ssid: "Test Net",
+				password: "test-wifi-password",
+			})
+		);
+		const eventId = await seedEvent(backend);
+		const personId = await backend.run((context) =>
+			context.db.insert("people", {
+				email: "invitee@example.org",
+				firstName: "Invi",
+				lastName: "Tee",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		await backend.run((context) =>
+			issueToken(context, {
+				token: "log-inv",
+				purpose: "eventInvite",
+				personId,
+				eventId,
+				ttlMs: 60_000,
+			})
+		);
+		const before = await activityRows(backend);
+		const result = await backend.action(
+			api.eventCheckIn.confirmEventInvite,
+			{
+				token: "log-inv",
+			}
+		);
+		expect(result.status).toBe("verified");
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0]).toMatchObject({
+			kind: "event.checked_in",
+			actorId: personId,
+			personId,
+			entity: `events:${eventId}`,
+			label: "Hack Night",
+			details: { type: "none" },
+		});
+	});
+
+	it("confirmEventInvite for a person already checked in logs no row", async () => {
+		const backend = createTester();
+		await backend.run((context) =>
+			context.db.insert("wifiConfig", {
+				ssid: "Test Net",
+				password: "test-wifi-password",
+			})
+		);
+		const eventId = await seedEvent(backend);
+		const email = "already-in@example.org";
+		const personId = await backend.run((context) =>
+			context.db.insert("people", {
+				email,
+				firstName: "Already",
+				lastName: "In",
+				tier: "member",
+				stage: "active",
+				stageSince: Date.now(),
+			})
+		);
+		await backend
+			.withIdentity({ email })
+			.mutation(api.eventCheckIn.checkInToEvent, { eventId });
+		await backend.run((context) =>
+			issueToken(context, {
+				token: "log-dup",
+				purpose: "eventInvite",
+				personId,
+				eventId,
+				ttlMs: 60_000,
+			})
+		);
+		const before = await activityRows(backend);
+		await backend.action(api.eventCheckIn.confirmEventInvite, {
+			token: "log-dup",
+		});
+		expect(await activityRows(backend)).toHaveLength(before.length);
 	});
 });

@@ -1,6 +1,14 @@
 import { v } from "convex/values";
 
+import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
+import { entityKey } from "./lib/activity/entry.ts";
+import {
+	type FieldChange,
+	fieldChanges,
+	fieldNames,
+} from "./lib/activity/fieldEdits.ts";
+import { logActivity } from "./lib/activity/log.ts";
 import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { checkLength, SSID_MAX, WIFI_PASSWORD_MAX } from "./lib/validate.ts";
@@ -61,8 +69,25 @@ export const update = can("manage")
 				refuse({ type: "WifiPasswordRequired" });
 
 			const existing = await context.db.query("wifiConfig").first();
-			await (existing
-				? context.db.patch(existing._id, { ssid, password })
-				: context.db.insert("wifiConfig", { ssid, password }));
+			const next = { ssid, password };
+			let id: Id<"wifiConfig">;
+			let changes: FieldChange[];
+			if (existing) {
+				id = existing._id;
+				changes = fieldChanges("wifiConfig", existing, next);
+				await context.db.patch(id, next);
+			} else {
+				id = await context.db.insert("wifiConfig", next);
+				changes = fieldChanges("wifiConfig", {}, next);
+			}
+			// Names only: the log never keeps the SSID or the password.
+			if (changes.length > 0)
+				await logActivity(context, {
+					kind: "wifi.updated",
+					actorId: context.viewer._id,
+					entity: entityKey("wifiConfig", id),
+					label: "Wi-Fi",
+					details: { type: "fields", fields: fieldNames(changes) },
+				});
 		},
 	});

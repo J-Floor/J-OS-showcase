@@ -9,6 +9,7 @@ import {
 	type MutationCtx,
 	type QueryCtx,
 } from "./_generated/server";
+import { logActivity } from "./lib/activity/log.ts";
 import { hasAttendance } from "./lib/attendance.ts";
 import { eraseLogin, renameLogin } from "./lib/authRecords.ts";
 import { keepsBreakGlassKey } from "./lib/derive.ts";
@@ -30,6 +31,7 @@ import {
 	unwrapLogged,
 } from "./lib/result.ts";
 import { syncSignedVariants } from "./lib/signatures.ts";
+import { actorFor } from "./lifecycle.ts";
 import { withoutSystemFields } from "./people.ts";
 
 const mergeArgs = {
@@ -218,22 +220,19 @@ async function recordMerge(
 	context: MutationCtx,
 	{
 		keepId,
-		dropId,
 		droppedEmail,
 		actorId,
 	}: {
 		keepId: Id<"people">;
-		dropId: Id<"people">;
 		droppedEmail: string;
 		actorId: Id<"people"> | undefined;
 	}
 ): Promise<void> {
-	await context.db.insert("personEvents", {
+	await logActivity(context, {
+		kind: "person.merge",
 		personId: keepId,
-		at: Date.now(),
-		...(actorId !== undefined && { actorId }),
-		kind: "merge",
-		meta: { dropId, droppedEmail },
+		...actorFor(actorId),
+		details: { type: "merge", droppedEmail },
 	});
 }
 
@@ -293,7 +292,6 @@ export const apply = internalMutation({
 		if (keep) await syncSignedVariants(context, keep);
 		await recordMerge(context, {
 			keepId,
-			dropId,
 			droppedEmail: result.drop.email,
 			actorId,
 		});

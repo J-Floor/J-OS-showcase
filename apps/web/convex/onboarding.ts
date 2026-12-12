@@ -4,6 +4,7 @@ import { err, ok, type Result } from "neverthrow";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { logActivity } from "./lib/activity/log.ts";
 import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { entitled } from "./lib/derive.ts";
 import type { AuthError } from "./lib/errors/auth.ts";
@@ -73,12 +74,11 @@ export async function markStepComplete(
 	const steps = { ...prev.steps, [stepId]: { completedAt: Date.now() } };
 	await context.db.patch(personId, { onboarding: { ...prev, steps } });
 	// The person is their own actor here: the timeline shows their name.
-	await context.db.insert("personEvents", {
+	await logActivity(context, {
+		kind: "person.step",
 		personId,
-		at: Date.now(),
 		actorId: personId,
-		kind: "step",
-		meta: stepId,
+		details: { type: "step", stepId },
 	});
 	// Still blocked (another step or the agreement) is an ordinary outcome.
 	await applyEventIfLegal(context, personId, {

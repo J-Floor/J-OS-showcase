@@ -1,14 +1,16 @@
 import { Tabs } from "@j-os/design-system";
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createMemo, createSignal, Show, type JSX } from "solid-js";
 
-import { Can } from "../../lib/ability.tsx";
+import { Can, useAbility } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
+import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
 import {
 	PAGE_TARGET,
 	type ActionDescriptor,
 	type PageTarget,
 } from "../../shared/actions/shortcuts.ts";
+import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { tabKeyOf } from "../../shared/tabKey.ts";
 
 import { PerksList } from "./PerksList.tsx";
@@ -19,12 +21,31 @@ const TAB_KEYS = ["perks", "requests"] as const;
 
 type PerksTabKey = (typeof TAB_KEYS)[number];
 
+/** The board's "View log": the perks log, from either tab. */
+function PerksViewLog(): JSX.Element {
+	const viewLog = viewLogAction("perks", {
+		ability: useAbility(),
+		navigate: useNavigate(),
+	});
+	bindPageKeys("perks-view-log", [viewLog], () => true);
+	return (
+		<Can I="view" the="Log">
+			<Tabs.Actions>
+				<ActionButton
+					action={viewLog}
+					target={PAGE_TARGET}
+					variant="tertiary"
+				/>
+			</Tabs.Actions>
+		</Can>
+	);
+}
+
 /** The board's page: the perks, and every request for them, on
  *  `?tab=perks|requests`. The tabs are the list shell: the root is the
  *  console, and each panel is the bounded box its table fills. */
 function BoardPerks(): JSX.Element {
 	const [params, setParams] = useSearchParams();
-
 	/** The tab on screen: `Tabs.Root` falls back for an unknown value without
 	 *  rewriting the URL, so `?tab=bogus` shows Perks while the param still
 	 *  says `bogus`. */
@@ -94,6 +115,7 @@ function BoardPerks(): JSX.Element {
 					</Show>
 				</Tabs.Actions>
 			</Can>
+			<PerksViewLog />
 			<Tabs.Content value="perks" class={styles.panel}>
 				<PerksList
 					newPerkRef={setNewPerk}

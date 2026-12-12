@@ -1095,3 +1095,118 @@ describe("purgeRequestNotifications", () => {
 		expect(await scheduledJobs(backend)).toHaveLength(1);
 	});
 });
+
+/** Every activity row, as the assertions compare them. */
+async function loggedActivity(backend: Tester) {
+	const rows = await backend.run((context) =>
+		context.db.query("activityLog").collect()
+	);
+	return rows.map(
+		({ kind, actorId, personId, entity, related, label, details }) => ({
+			kind,
+			actorId,
+			personId,
+			entity,
+			related,
+			label,
+			details,
+		})
+	);
+}
+
+async function activityCount(backend: Tester): Promise<number> {
+	const rows = await loggedActivity(backend);
+	return rows.length;
+}
+
+async function addedSince(backend: Tester, before: number) {
+	const rows = await loggedActivity(backend);
+	return rows.slice(before);
+}
+
+describe("perk writes in the activity log", () => {
+	it("logs one perk.created row for a new perk, with the admin as actor", async () => {
+		const { backend, boardId, contactId, asBoard } = await setup();
+		const perkId = await asBoard.mutation(
+			api.perks.createPerk,
+			perkInput(contactId)
+		);
+		expect(await loggedActivity(backend)).toEqual([
+			{
+				kind: "perk.created",
+				actorId: boardId,
+				personId: undefined,
+				entity: `perks:${perkId}`,
+				related: undefined,
+				label: "Hosting credits",
+				details: { type: "none" },
+			},
+		]);
+	});
+
+	it("logs a perk.updated row with the one field's values", async () => {
+		const { backend, boardId, perkId, asBoard } = await setupWithPerk();
+		const before = await activityCount(backend);
+		await asBoard.mutation(api.perks.updatePerk, {
+			perkId,
+			title: "  Bigger credits ",
+		});
+		expect(await addedSince(backend, before)).toEqual([
+			{
+				kind: "perk.updated",
+				actorId: boardId,
+				personId: undefined,
+				entity: `perks:${perkId}`,
+				related: undefined,
+				label: "Bigger credits",
+				details: {
+					type: "fieldEdit",
+					field: "title",
+					before: "Hosting credits",
+					after: "Bigger credits",
+				},
+			},
+		]);
+	});
+
+	it("logs a perk.updated row naming each changed field when several change", async () => {
+		const { backend, perkId, asBoard } = await setupWithPerk();
+		const before = await activityCount(backend);
+		await asBoard.mutation(api.perks.updatePerk, {
+			perkId,
+			title: "Bigger credits",
+			category: "software",
+		});
+		const [row] = await addedSince(backend, before);
+		expect(row.details).toEqual({
+			type: "fields",
+			fields: ["title", "category"],
+		});
+	});
+
+	it("logs nothing when an update changes no field", async () => {
+		const { backend, perkId, asBoard } = await setupWithPerk();
+		const before = await activityCount(backend);
+		await asBoard.mutation(api.perks.updatePerk, {
+			perkId,
+			title: "  Hosting credits ",
+		});
+		expect(await loggedActivity(backend)).toHaveLength(before);
+	});
+
+	it("logs one perk.deleted row, and none for a perk already gone", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+		try {
+			const { backend, perkId, asBoard } = await setupWithPerk();
+			const before = await activityCount(backend);
+			await asBoard.mutation(api.perks.deletePerk, { perkId });
+			await asBoard.mutation(api.perks.deletePerk, { perkId });
+			const added = await addedSince(backend, before);
+			expect(added.map((row) => [row.kind, row.label])).toEqual([
+				["perk.deleted", "Hosting credits"],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
