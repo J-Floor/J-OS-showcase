@@ -24,7 +24,7 @@ import { readWifi } from "./lib/wifi.ts";
  */
 export const get = can("view")
 	.the("SpaceInfo")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (
 			context
@@ -54,7 +54,7 @@ export const read = internalQuery({
  */
 export const update = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { ssid: v.string(), password: v.string() },
 		handler: async (context, args): Promise<void> => {
 			unwrap(checkLength(args.ssid, SSID_MAX));

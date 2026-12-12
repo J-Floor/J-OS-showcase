@@ -50,7 +50,7 @@ const ATTENDEE_ROSTER_CAP = 500;
 
 export const createEvent = can("create")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: {
 			name: v.string(),
 			startsAtLocal: v.string(),
@@ -97,7 +97,7 @@ function listing(event: Doc<"events">, canSeeTv: boolean): Doc<"events"> {
 
 export const listEvents = can("view")
 	.the("Events")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<Doc<"events">[]> => {
 			// Any entitled member with space access may see the event list (the
@@ -116,7 +116,7 @@ export const listEvents = can("view")
 
 export const deleteEvent = can("manage")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<void> => {
 			// Delete the event doc first: it vanishes from listEvents/getEventPublic
@@ -303,7 +303,7 @@ function isWebsiteOnlyChange(
 
 export const updateEvent = can("manage")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: {
 			eventId: v.id("events"),
 			name: v.optional(v.string()),
@@ -441,7 +441,7 @@ export const listWebsiteEvents = internalQuery({
  */
 export const listEventAttendees = can("manage")
 	.the("Events")
-	.query({
+	.asQuery({
 		args: { eventId: v.id("events") },
 		handler: async (
 			context,
@@ -487,7 +487,7 @@ export const listEventAttendees = can("manage")
 		},
 	});
 
-export const getEventPublic = publicEndpoint.query({
+export const getEventPublic = publicEndpoint.asQuery({
 	args: { eventId: v.id("events") },
 	handler: async (
 		context,
@@ -518,7 +518,7 @@ export const getEventPublic = publicEndpoint.query({
 
 export const generateEventPictureUploadUrl = can("manage")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: {},
 		handler: (context): Promise<string> => boardUploadUrl(context),
 	});
@@ -526,7 +526,7 @@ export const generateEventPictureUploadUrl = can("manage")
 /** Drops an upload the form abandoned, unless an event or a TV slide holds it. */
 export const discardEventPictureUpload = can("manage")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: { fileId: v.id("_storage") },
 		handler: (context, { fileId }): Promise<void> =>
 			discardUnheldUpload(context, fileId),
@@ -534,7 +534,7 @@ export const discardEventPictureUpload = can("manage")
 
 export const getEventPictureUrl = can("view")
 	.the("Events")
-	.query({
+	.asQuery({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<string | null> => {
 			const event = await context.db.get(eventId);

@@ -44,7 +44,7 @@ const subjectArgument = v.union(
 /** The `at` of the LOG_PAGE_SIZE-th newest row, or null when one page holds the whole log. */
 export const firstPageFloor = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: { filter: logFilter },
 		handler: async (
 			context,
@@ -71,7 +71,7 @@ export const firstPageFloor = can("view")
 /** Every row with `at >= since` (all rows when null), newest first, at most LOG_HEAD_MAX. */
 export const listSince = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: { filter: logFilter, since: v.union(v.number(), v.null()) },
 		handler: async (context, { filter, since }): Promise<LogEntry[]> => {
 			const resolved = resolveFilter(context, filter);
@@ -94,7 +94,7 @@ export const listSince = can("view")
  */
 export const listBefore = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: {
 			filter: logFilter,
 			before: v.number(),
@@ -143,7 +143,7 @@ export const listBefore = can("view")
  *  Relevance order from the search index, one page at a time. */
 export const search = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: {
 			text: v.string(),
 			module: v.optional(activityModule),
@@ -205,7 +205,7 @@ async function personRows(
 /** The history of one person (as subject or as actor) or one entity, newest first. */
 export const forSubject = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: { subject: subjectArgument },
 		handler: async (context, { subject }): Promise<LogEntry[]> => {
 			if ("entity" in subject) {
@@ -238,7 +238,7 @@ const ENTITY_LABEL_SCAN = 20;
  *  the key is not a table key. Names the entity in the log's entity chip. */
 export const entityLabel = can("view")
 	.the("Log")
-	.query({
+	.asQuery({
 		args: { entity: v.string() },
 		handler: async (context, { entity }): Promise<string | null> => {
 			if (subjectOf(entity) === null) return null;
@@ -268,7 +268,7 @@ function attemptOf(
  * attempt read, over the activity row. It does not check `doorOpensFor`: someone whose
  * access lapses mid-attempt still sees how their own attempt ended.
  */
-export const attempt = gatedInHandler.query({
+export const attempt = gatedInHandler.asQuery({
 	args: { id: v.id("activityLog") },
 	handler: async (context, { id }): Promise<DoorAttemptView | null> => {
 		const person = await personForCurrentUser(context);

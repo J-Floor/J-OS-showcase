@@ -289,7 +289,7 @@ describe("door poll delivery", () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(
 			backend.action(internal.notify.doorPoll.poll, {})
-		).rejects.toThrow(/AlertNotSent/);
+		).toBeRefusedAs("AlertNotSent");
 		expect(logged).toHaveBeenCalledWith(
 			"[alert] door-online not sent",
 			expect.objectContaining({ message: "dispatch down" })

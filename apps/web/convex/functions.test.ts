@@ -2,58 +2,35 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { triggers } from "./lib/functions.ts";
-import type { Tier } from "./lib/lifecycleTypes.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-async function seedPerson(
-	backend: ReturnType<typeof convexTest>,
-	{ tier, email }: { tier: Tier; email: string }
-): Promise<Id<"people">> {
-	return backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "F",
-			lastName: "L",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
-
 test("can(manage Tasks) refuses a member", async () => {
 	const backend = convexTest(schema, modules);
-	await seedPerson(backend, { tier: "member", email: "m@example.com" });
+	const member = await someoneIn("member").signsInTo(backend);
 	await expect(
-		backend
-			.withIdentity({ email: "m@example.com" })
-			.mutation(api.projects.create, { name: "P" })
-	).rejects.toThrow(/Forbidden/);
+		member.mutation(api.projects.create, { name: "P" })
+	).toBeRefusedAs("Forbidden");
 });
 
 test("can(manage Tasks) refuses a signed-out caller", async () => {
 	const backend = convexTest(schema, modules);
 	await expect(
 		backend.mutation(api.projects.create, { name: "P" })
-	).rejects.toThrow(/NotAuthenticated/);
+	).toBeRefusedAs("NotAuthenticated");
 });
 
 test("can(manage Tasks) injects the viewer", async () => {
 	const backend = convexTest(schema, modules);
-	const core = await seedPerson(backend, {
-		tier: "core",
-		email: "c@example.com",
-	});
-	const id = await backend
-		.withIdentity({ email: "c@example.com" })
-		.mutation(api.projects.create, { name: "P" });
+	const core = await someoneIn("core").signsInTo(backend);
+	const id = await core.mutation(api.projects.create, { name: "P" });
 	const row = await backend.run((context) => context.db.get(id));
-	expect(row?.createdBy).toBe(core);
+	expect(row?.createdBy).toBe(core.id);
 });
 
 test("a registered trigger sees writes made through mutation", async () => {
@@ -65,10 +42,8 @@ test("a registered trigger sees writes made through mutation", async () => {
 	});
 	try {
 		const backend = convexTest(schema, modules);
-		await seedPerson(backend, { tier: "core", email: "c@example.com" });
-		await backend
-			.withIdentity({ email: "c@example.com" })
-			.mutation(api.projects.create, { name: "P" });
+		const core = await someoneIn("core").signsInTo(backend);
+		await core.mutation(api.projects.create, { name: "P" });
 		expect(seen).toContain("insert");
 	} finally {
 		if (previous === undefined) delete triggers.registered.projects;
@@ -108,28 +83,22 @@ test("a registered trigger sees writes made through internalMutation", async () 
 
 test("the permission table gates like the role builder it replaces", async () => {
 	const backend = convexTest(schema, modules);
-	await seedPerson(backend, { tier: "core", email: "c@example.com" });
-	await seedPerson(backend, { tier: "staff", email: "s@example.com" });
-	const asCore = backend.withIdentity({ email: "c@example.com" });
-	const asStaff = backend.withIdentity({ email: "s@example.com" });
-	await expect(asCore.query(api.tasks.list, {})).resolves.toEqual([]);
-	await expect(asStaff.query(api.tasks.list, {})).rejects.toThrow(
-		/Forbidden/
-	);
+	const core = await someoneIn("core").signsInTo(backend);
+	const staff = await someoneIn("staff").signsInTo(backend);
+	await expect(core.query(api.tasks.list, {})).resolves.toEqual([]);
+	await expect(staff.query(api.tasks.list, {})).toBeRefusedAs("Forbidden");
 });
 
 test("an action's gate refuses a caller outside the tiers", async () => {
 	const backend = convexTest(schema, modules);
-	await seedPerson(backend, { tier: "member", email: "m@example.com" });
-	await seedPerson(backend, { tier: "board", email: "b@example.com" });
-	const asMember = backend.withIdentity({ email: "m@example.com" });
-	const asBoard = backend.withIdentity({ email: "b@example.com" });
+	const member = await someoneIn("member").signsInTo(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const tiers = ["board", "admin"];
 	await expect(
-		asMember.query(internal.lib.functions.callerRefusal, { tiers })
+		member.query(internal.lib.functions.callerRefusal, { tiers })
 	).resolves.toEqual({ type: "Forbidden" });
 	await expect(
-		asBoard.query(internal.lib.functions.callerRefusal, { tiers })
+		board.query(internal.lib.functions.callerRefusal, { tiers })
 	).resolves.toBeNull();
 	await expect(
 		backend.query(internal.lib.functions.callerRefusal, { tiers })

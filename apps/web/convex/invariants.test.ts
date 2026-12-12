@@ -302,7 +302,7 @@ describe("invariants.check", () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(
 			backend.action(internal.invariants.check, {})
-		).rejects.toThrow(/AlertNotSent/);
+		).toBeRefusedAs("AlertNotSent");
 		expect(logged).toHaveBeenCalledWith(
 			"[alert] lifecycle-invariants not sent",
 			expect.objectContaining({ message: "dispatch down" })

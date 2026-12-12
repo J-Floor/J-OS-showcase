@@ -2,7 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityShapes } from "../test-stubs/activityRows.ts";
-import { boardId } from "../test-stubs/boardId.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import { readWifi } from "./lib/wifi.ts";
@@ -10,49 +10,18 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-const MEMBER_EMAIL = "member@example.com";
-const BOARD_EMAIL = "board@example.com";
-
-async function seedMember(backend: ReturnType<typeof convexTest>) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email: MEMBER_EMAIL,
-			firstName: "Mem",
-			lastName: "Ber",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: MEMBER_EMAIL });
-}
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Board",
-			lastName: "Member",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: BOARD_EMAIL });
-}
-
 describe("wifi.get", () => {
 	it("throws when no wifiConfig row has been written", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
-		await expect(asMember.query(api.wifi.get, {})).rejects.toThrow(
+		const asMember = await someoneIn("member").signsInTo(backend);
+		await expect(asMember.query(api.wifi.get, {})).toBeRefusedAs(
 			"WifiNotConfigured"
 		);
 	});
 
 	it("returns the wifiConfig row when one has been written", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await backend.run((context) =>
 			context.db.insert("wifiConfig", {
 				ssid: "Custom SSID",
@@ -70,7 +39,7 @@ describe("wifi.get", () => {
 
 	it("rejects an unauthenticated caller", async () => {
 		const backend = convexTest(schema, modules);
-		await expect(backend.query(api.wifi.get, {})).rejects.toThrow(
+		await expect(backend.query(api.wifi.get, {})).toBeRefusedAs(
 			"NotAuthenticated"
 		);
 	});
@@ -80,7 +49,7 @@ describe("wifi.get", () => {
 		const asStranger = backend.withIdentity({
 			email: "stranger@example.com",
 		});
-		await expect(asStranger.query(api.wifi.get, {})).rejects.toThrow(
+		await expect(asStranger.query(api.wifi.get, {})).toBeRefusedAs(
 			"Forbidden"
 		);
 	});
@@ -98,66 +67,66 @@ describe("wifi.get", () => {
 			})
 		);
 		const asVisitor = backend.withIdentity({ email: "vera@example.com" });
-		await expect(asVisitor.query(api.wifi.get, {})).rejects.toThrow(
+		await expect(asVisitor.query(api.wifi.get, {})).toBeRefusedAs(
 			"Forbidden"
 		);
 	});
 });
 
 describe("wifi.update", () => {
-	it("rejects a non-board caller (requireRole)", async () => {
+	it("rejects a non-board caller (requireCaller(...).toBeAmong)", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.wifi.update, {
 				ssid: "New SSID",
 				password: "new-pass",
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("rejects an empty ssid after trim", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.wifi.update, {
+			board.mutation(api.wifi.update, {
 				ssid: "   ",
 				password: "new-pass",
 			})
-		).rejects.toThrow("WifiSsidRequired");
+		).toBeRefusedAs("WifiSsidRequired");
 	});
 
 	it("rejects an empty password after trim", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.wifi.update, {
+			board.mutation(api.wifi.update, {
 				ssid: "New SSID",
 				password: "   ",
 			})
-		).rejects.toThrow("WifiPasswordRequired");
+		).toBeRefusedAs("WifiPasswordRequired");
 	});
 
 	it("upserts the singleton row, and get reflects it after", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 
-		await asBoard.mutation(api.wifi.update, {
+		await board.mutation(api.wifi.update, {
 			ssid: "First SSID",
 			password: "first-pass",
 		});
-		expect(await asBoard.query(api.wifi.get, {})).toEqual({
+		expect(await board.query(api.wifi.get, {})).toEqual({
 			ssid: "First SSID",
 			password: "first-pass",
 		});
 
 		// A second update patches the existing row rather than inserting a
 		// second one.
-		await asBoard.mutation(api.wifi.update, {
+		await board.mutation(api.wifi.update, {
 			ssid: "Second SSID",
 			password: "second-pass",
 		});
-		expect(await asBoard.query(api.wifi.get, {})).toEqual({
+		expect(await board.query(api.wifi.get, {})).toEqual({
 			ssid: "Second SSID",
 			password: "second-pass",
 		});
@@ -172,12 +141,12 @@ describe("wifi.update", () => {
 		// update validates it is non-blank but must NOT trim what it stores. If a
 		// future change trims args.password, this goes red.
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		await asBoard.mutation(api.wifi.update, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.wifi.update, {
 			ssid: "Spaced SSID",
 			password: "  pass with spaces  ",
 		});
-		expect(await asBoard.query(api.wifi.get, {})).toEqual({
+		expect(await board.query(api.wifi.get, {})).toEqual({
 			ssid: "Spaced SSID",
 			password: "  pass with spaces  ",
 		});
@@ -185,19 +154,19 @@ describe("wifi.update", () => {
 
 	it("rejects an over-long ssid and password", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.wifi.update, {
+			board.mutation(api.wifi.update, {
 				ssid: "s".repeat(65),
 				password: "ok",
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 		await expect(
-			asBoard.mutation(api.wifi.update, {
+			board.mutation(api.wifi.update, {
 				ssid: "ok",
 				password: "p".repeat(129),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 	});
 });
 
@@ -243,9 +212,8 @@ async function wifiId(backend: TestConvex<typeof schema>) {
 describe("wifi.update activity log", () => {
 	it("logs one wifi.updated row naming the fields, never their values", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const actor = await boardId(backend);
-		await asBoard.mutation(api.wifi.update, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.wifi.update, {
 			ssid: "Example Net",
 			password: "example-pass",
 		});
@@ -254,7 +222,7 @@ describe("wifi.update activity log", () => {
 			{
 				kind: "wifi.updated",
 				actor: "person",
-				actorId: actor,
+				actorId: board.id,
 				personId: undefined,
 				entity: `wifiConfig:${id}`,
 				related: undefined,
@@ -266,12 +234,12 @@ describe("wifi.update activity log", () => {
 
 	it("logs only the password name when only the password changes", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		await asBoard.mutation(api.wifi.update, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.wifi.update, {
 			ssid: "Example Net",
 			password: "first-pass",
 		});
-		await asBoard.mutation(api.wifi.update, {
+		await board.mutation(api.wifi.update, {
 			ssid: "Example Net",
 			password: "second-pass",
 		});
@@ -287,12 +255,12 @@ describe("wifi.update activity log", () => {
 
 	it("logs only the ssid name when only the ssid changes, never either SSID", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		await asBoard.mutation(api.wifi.update, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.wifi.update, {
 			ssid: "Old Net",
 			password: "example-pass",
 		});
-		await asBoard.mutation(api.wifi.update, {
+		await board.mutation(api.wifi.update, {
 			ssid: "New Net",
 			password: "example-pass",
 		});
@@ -306,13 +274,13 @@ describe("wifi.update activity log", () => {
 
 	it("logs nothing when the save changes nothing", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		await asBoard.mutation(api.wifi.update, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.wifi.update, {
 			ssid: "Example Net",
 			password: "example-pass",
 		});
 		const before = await loggedCount(backend);
-		await asBoard.mutation(api.wifi.update, {
+		await board.mutation(api.wifi.update, {
 			ssid: "Example Net",
 			password: "example-pass",
 		});

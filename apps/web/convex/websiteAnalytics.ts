@@ -83,7 +83,7 @@ async function upsertSnapshot(
 
 export const snapshot = can("view")
 	.the("Analytics")
-	.query({
+	.asQuery({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }): Promise<SnapshotView> => {
 			return {
@@ -134,7 +134,7 @@ export const recordFailure = internalMutation({
 
 export const refresh = can("view")
 	.the("Analytics")
-	.action({
+	.asAction({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }): Promise<RefreshOutcome> => {
 			const provider = webAnalyticsProvider();

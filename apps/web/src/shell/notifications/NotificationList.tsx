@@ -12,11 +12,8 @@ import {
 	untrack,
 } from "solid-js";
 
-import { useAbility } from "../../lib/ability.tsx";
-import {
-	canView,
-	descriptorForLink,
-} from "../../shared/entity/entityDescriptor.ts";
+import { useCan } from "../../lib/ability.tsx";
+import { descriptorForLink } from "../../shared/entity/entityDescriptor.ts";
 import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
 import { useOpenEntity } from "../../shared/entity/openEntity.ts";
 import { ICONS } from "../../shared/icons.ts";
@@ -191,12 +188,11 @@ function useOpenRow(
 ): (row: InboxRow) => void {
 	const navigate = useNavigate();
 	const openEntity = useOpenEntity();
-	const ability = useAbility();
+	const can = useCan();
 	return (row) => {
 		const link = descriptorForLink(row.url, entityDescriptors);
 		// A kind the viewer may not peek at goes to its page, as any link does.
-		if (link && canView(ability(), link.desc))
-			openEntity(link.desc, link.slug);
+		if (link && can.I.open(link.desc)) openEntity(link.desc, link.slug);
 		else {
 			onClose();
 			navigate(row.url);
@@ -208,16 +204,12 @@ function useOpenRow(
 /** A touch screen has no hover, so the first intent is the tap itself, too
  *  late for the morph. Warms each kind the rows link to, once, as they show. */
 function useWarmKinds(rows: () => Map<string, InboxRow>): void {
-	const ability = useAbility();
+	const can = useCan();
 	const warmed = new Set<string>();
 	createEffect(() => {
 		for (const row of rows().values()) {
 			const link = descriptorForLink(row.url, entityDescriptors);
-			if (
-				!link ||
-				warmed.has(link.desc.key) ||
-				!canView(ability(), link.desc)
-			)
+			if (!link || warmed.has(link.desc.key) || !can.I.open(link.desc))
 				continue;
 			warmed.add(link.desc.key);
 			warmPeek(link.desc);

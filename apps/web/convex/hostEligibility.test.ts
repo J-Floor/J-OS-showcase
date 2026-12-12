@@ -74,7 +74,7 @@ describe("people.setHost", () => {
 				id: guestId,
 				hostedById: hostId,
 			})
-		).rejects.toThrow(/HostNotEligible/);
+		).toBeRefusedAs("HostNotEligible");
 		const guest = await backend.run((context) => context.db.get(guestId));
 		expect(guest?.hostedById).toBeUndefined();
 	});
@@ -92,7 +92,7 @@ describe("people.setHost", () => {
 				id: guestId,
 				hostedById: pastAdmin,
 			})
-		).rejects.toThrow(/HostNotEligible/);
+		).toBeRefusedAs("HostNotEligible");
 	});
 
 	it("clears a host on someone who is not a guest", async () => {
@@ -138,7 +138,7 @@ describe("people.setHost", () => {
 				id: memberId,
 				hostedById: adminId,
 			})
-		).rejects.toThrow(/NotAGuest/);
+		).toBeRefusedAs("NotAGuest");
 	});
 });
 
@@ -203,7 +203,7 @@ describe("guest approval and expiry on public paths", () => {
 				personId: id,
 				decision: { kind: "guest", hostedById: memberId },
 			})
-		).rejects.toThrow(/HostNotEligible/);
+		).toBeRefusedAs("HostNotEligible");
 		const person = await backend.run((context) => context.db.get(id));
 		expect(person?.tier).toBe("prospect");
 	});
@@ -217,7 +217,7 @@ describe("guest approval and expiry on public paths", () => {
 				personId: id,
 				decision: { kind: "guest", until: Date.now() - DAY },
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 	});
 
 	it("rejects a guest approval through the lifecycle naming a member as host", async () => {
@@ -233,7 +233,7 @@ describe("guest approval and expiry on public paths", () => {
 				personId: id,
 				event: { type: "APPROVE_GUEST", hostedById: memberId },
 			})
-		).rejects.toThrow(/HostNotEligible/);
+		).toBeRefusedAs("HostNotEligible");
 		const person = await backend.run((context) => context.db.get(id));
 		expect(person?.tier).toBe("prospect");
 	});
@@ -251,7 +251,7 @@ describe("guest approval and expiry on public paths", () => {
 					personId: id,
 					decision: { kind: "guest", until: now },
 				})
-			).rejects.toThrow(/ExpiryInPast/);
+			).toBeRefusedAs("ExpiryInPast");
 		} finally {
 			vi.useRealTimers();
 		}
@@ -278,19 +278,19 @@ describe("guest approval and expiry on public paths", () => {
 				personId: guestId,
 				event: { type: "EXTEND_WINDOW", until: past },
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 		await expect(
 			asBoard.mutation(api.people.setGuestAccess, {
 				id: guestId,
 				expiresAt: past,
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 		const id = await prospect(backend);
 		await expect(
 			asBoard.mutation(api.lifecycle.transition, {
 				personId: id,
 				event: { type: "APPROVE_GUEST", until: past },
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 	});
 });

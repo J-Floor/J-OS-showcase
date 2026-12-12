@@ -1,12 +1,11 @@
 import type { CommandPaletteItem } from "@j-os/design-system";
 import { createEffect, createSignal, For, type JSX } from "solid-js";
 
-import { useAbility, useCan } from "../../lib/ability.tsx";
+import { useCan } from "../../lib/ability.tsx";
 import { PALETTE_TABS } from "../../modules/community/communityTabs.ts";
 import { communityModule } from "../../modules/community/index.ts";
 import { inventoryModule } from "../../modules/inventory/index.ts";
 import { INVENTORY_TABS } from "../../modules/inventory/inventoryTabs.ts";
-import { canView } from "../../shared/entity/entityDescriptor.ts";
 import { entityDescriptors } from "../entity/entityDescriptors.ts";
 import { EntitySource } from "../entity/EntitySource.tsx";
 import { prefetchModule } from "../prefetchModule.ts";
@@ -98,7 +97,7 @@ export function SearchSources(props: {
 	onEntities: (items: CommandPaletteItem[]) => void;
 	onLoading: (isLoading: boolean) => void;
 }): JSX.Element {
-	const ability = useAbility();
+	const can = useCan();
 	const initialItemsByKey: Record<string, CommandPaletteItem[] | undefined> =
 		Object.fromEntries(
 			entityDescriptors.map((descriptor) => [descriptor.key, undefined])
@@ -116,7 +115,7 @@ export function SearchSources(props: {
 		props.onLoading(
 			entityDescriptors.some(
 				(descriptor) =>
-					canView(ability(), descriptor) &&
+					can.I.open(descriptor) &&
 					answered[descriptor.key] === undefined
 			)
 		);

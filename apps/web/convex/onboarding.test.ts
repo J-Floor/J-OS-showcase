@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api } from "./_generated/api";
 import schema from "./schema.ts";
 
@@ -73,23 +75,6 @@ async function onboardingMember(backend: ReturnType<typeof convexTest>) {
 	);
 }
 
-async function personWithTier(
-	tier: "prospect" | "guest" | "member" | "former"
-) {
-	const backend = convexTest(schema, modules);
-	await backend.run(async (context) => {
-		await context.db.insert("people", {
-			email: "ada@example.com",
-			firstName: "Ada",
-			lastName: "Lovelace",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		});
-	});
-	return backend.withIdentity({ email: "ada@example.com" });
-}
-
 describe("onboarding.completeStep", () => {
 	it("records a step and writes one audit row naming the person themselves", async () => {
 		const backend = convexTest(schema, modules);
@@ -126,7 +111,7 @@ describe("onboarding.completeStep", () => {
 			backend
 				.withIdentity({ email: "ada@example.com" })
 				.mutation(api.onboarding.completeStep, { stepId: "document" })
-		).rejects.toThrow(/DocumentStepNeedsSignature/);
+		).toBeRefusedAs("DocumentStepNeedsSignature");
 	});
 
 	it("rejects an unknown step id", async () => {
@@ -287,7 +272,7 @@ describe("onboarding.completeStep", () => {
 			backend
 				.withIdentity({ email: "gone@example.com" })
 				.mutation(api.onboarding.completeStep, { stepId: "rules" })
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 	});
 });
 
@@ -401,7 +386,7 @@ describe("onboarding.setDoorsIntroSeen", () => {
 			backend
 				.withIdentity({ email: "nobody@example.com" })
 				.mutation(api.onboarding.setDoorsIntroSeen, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("refuses a former member and writes nothing", async () => {
@@ -420,7 +405,7 @@ describe("onboarding.setDoorsIntroSeen", () => {
 			backend
 				.withIdentity({ email: "gone@example.com" })
 				.mutation(api.onboarding.setDoorsIntroSeen, {})
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 		const unseen = await backend.run(async (context) => context.db.get(id));
 		expect(unseen?.doorsIntroSeenAt).toBeUndefined();
 	});
@@ -542,7 +527,7 @@ describe("onboarding.resume", () => {
 			backend
 				.withIdentity({ email: "ada@example.com" })
 				.mutation(api.onboarding.resume, {})
-		).rejects.toThrow(/NotOnboarding/);
+		).toBeRefusedAs("NotOnboarding");
 	});
 });
 
@@ -556,7 +541,9 @@ describe("onboarding.whatsappInvite", () => {
 			"WHATSAPP_INVITE_URL",
 			"https://chat.whatsapp.com/EXAMPLEINVITE"
 		);
-		const asAda = await personWithTier("member");
+		const asAda = await someoneIn("member").signsInTo(
+			convexTest(schema, modules)
+		);
 		expect(await asAda.query(api.onboarding.whatsappInvite, {})).toBe(
 			"https://chat.whatsapp.com/EXAMPLEINVITE"
 		);
@@ -564,7 +551,9 @@ describe("onboarding.whatsappInvite", () => {
 
 	it("returns null when the link is not configured", async () => {
 		vi.stubEnv("WHATSAPP_INVITE_URL", undefined);
-		const asAda = await personWithTier("member");
+		const asAda = await someoneIn("member").signsInTo(
+			convexTest(schema, modules)
+		);
 		expect(await asAda.query(api.onboarding.whatsappInvite, {})).toBeNull();
 	});
 
@@ -576,7 +565,7 @@ describe("onboarding.whatsappInvite", () => {
 		const backend = convexTest(schema, modules);
 		await expect(
 			backend.query(api.onboarding.whatsappInvite, {})
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 	});
 
 	for (const tier of ["prospect", "former"] as const) {
@@ -585,10 +574,12 @@ describe("onboarding.whatsappInvite", () => {
 				"WHATSAPP_INVITE_URL",
 				"https://chat.whatsapp.com/EXAMPLEINVITE"
 			);
-			const asAda = await personWithTier(tier);
+			const asAda = await someoneIn(tier).signsInTo(
+				convexTest(schema, modules)
+			);
 			await expect(
 				asAda.query(api.onboarding.whatsappInvite, {})
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 		});
 	}
 });

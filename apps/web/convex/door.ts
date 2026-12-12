@@ -75,7 +75,7 @@ export async function applyDoorOverride(
 
 export const setOverride = can("manage")
 	.the("Members")
-	.mutation({
+	.asMutation({
 		args: {
 			personId: v.id("people"),
 			override: doorOverride,
@@ -92,7 +92,7 @@ export const setOverride = can("manage")
  * `DOOR_CONTACTS` env var, shown as is. Served only to people whose door
  * opens for them right now. Null when unset or blank.
  */
-export const doorContacts = gatedInHandler.query({
+export const doorContacts = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context): Promise<string | null> => {
 		const person = await personForCurrentUser(context);

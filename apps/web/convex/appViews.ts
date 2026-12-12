@@ -260,7 +260,7 @@ async function countView(
 
 export const recordView = can("view")
 	.the("App")
-	.mutation({
+	.asMutation({
 		args: { key: v.string(), build: v.optional(v.string()) },
 		handler: async (context, { key, build }): Promise<null> => {
 			// Unknown or oversized keys stop here, before the salt or any view read.
@@ -277,7 +277,7 @@ export const recordView = can("view")
 
 export const today = can("view")
 	.the("Analytics")
-	.query({
+	.asQuery({
 		args: { key: v.string() },
 		handler: async (context, { key }): Promise<RoleCounts> => {
 			const row = await dailyRow(context, viewDay(Date.now()), key);
@@ -471,7 +471,7 @@ async function labelled(
  *  of the day that drops out of `daily` in that gap; that is accepted. */
 export const summary = can("view")
 	.the("Analytics")
-	.query({
+	.asQuery({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }) => {
 			const day = viewDay(Date.now());
@@ -566,7 +566,7 @@ function newestFirst(first: ActiveBuild, second: ActiveBuild): number {
  *  viewer-days each has summed over those days. */
 export const activeBuilds = can("view")
 	.the("Analytics")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<ActiveBuild[]> => {
 			const day = viewDay(Date.now());

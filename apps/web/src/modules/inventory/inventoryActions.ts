@@ -1,5 +1,5 @@
 import { createActionKeys } from "../../shared/actions/createActionKeys.ts";
-import { bindPageKeys, newAction } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf, newAction } from "../../shared/actions/sheetActions.tsx";
 import {
 	CREATE_TARGET,
 	type ActionDescriptor,
@@ -86,16 +86,14 @@ export function createInventoryPageActions(options: {
 		},
 	};
 
-	bindPageKeys(
-		PAGE_SCOPE,
-		[newItem, newType, newCategory, scan],
-		() => !options.isOverlayOpen()
-	);
-	bindPageKeys(
-		PRINT_SCOPE,
-		[printList],
-		() => !options.isOverlayOpen() && options.selectedCount() === 0
-	);
+	bindKeysOf([newItem, newType, newCategory, scan])
+		.toPage(PAGE_SCOPE)
+		.onlyWhile(() => !options.isOverlayOpen());
+	bindKeysOf([printList])
+		.toPage(PRINT_SCOPE)
+		.onlyWhile(
+			() => !options.isOverlayOpen() && options.selectedCount() === 0
+		);
 	return { newItem, newType, newCategory, scan, printList };
 }
 

@@ -2,9 +2,9 @@ import { SearchInput, Tabs } from "@j-os/design-system";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 
-import { Can, useAbility, useCan } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { HouseRules } from "../../shared/rules/HouseRules.tsx";
@@ -97,10 +97,10 @@ function SpaceTabActions(props: {
 	onRulesQueryChange: (query: string) => void;
 }): JSX.Element {
 	const viewLog = viewLogAction("space", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("space-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("space-view-log");
 	return (
 		<>
 			<For each={props.infoTabs()}>

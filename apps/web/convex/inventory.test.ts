@@ -1,7 +1,8 @@
-import { convexTest, type TestConvex } from "convex-test";
+import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityRows } from "../test-stubs/activityRows.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -9,50 +10,19 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-const BOARD_EMAIL = "boss@example.com";
-const MEMBER_EMAIL = "m@example.com";
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: BOARD_EMAIL });
-}
-
-async function seedMember(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: MEMBER_EMAIL,
-			firstName: "M",
-			lastName: "",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: MEMBER_EMAIL });
-}
-
 async function seedCategory(
-	asBoard: ReturnType<ReturnType<typeof convexTest>["withIdentity"]>,
+	board: ReturnType<ReturnType<typeof convexTest>["withIdentity"]>,
 	name = "Furniture"
 ): Promise<Id<"itemCategories">> {
-	return asBoard.mutation(api.inventory.createCategory, { name });
+	return board.mutation(api.inventory.createCategory, { name });
 }
 
 async function seedType(
-	asBoard: ReturnType<ReturnType<typeof convexTest>["withIdentity"]>,
+	board: ReturnType<ReturnType<typeof convexTest>["withIdentity"]>,
 	categoryId: Id<"itemCategories">,
 	name = "Chair"
 ): Promise<Id<"itemTypes">> {
-	return asBoard.mutation(api.inventory.createItemType, {
+	return board.mutation(api.inventory.createItemType, {
 		name,
 		categoryId,
 	});
@@ -61,52 +31,52 @@ async function seedType(
 describe("auth", () => {
 	it("rejects a member on every inventory query and mutation", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.query(api.inventory.listCategories, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asMember.query(api.inventory.listItemTypes, {})
-		).rejects.toThrow(/Forbidden/);
-		await expect(
-			asMember.query(api.inventory.listItems, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
+		await expect(asMember.query(api.inventory.listItems, {})).toBeRefusedAs(
+			"Forbidden"
+		);
 		await expect(
 			asMember.query(api.inventory.getItemByAssetTag, {
 				assetTag: "A00001",
 			})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asMember.mutation(api.inventory.createCategory, { name: "X" })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("rejects a member on the sheet list queries", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const asMember = await seedMember(backend);
-		const categoryId = await seedCategory(asBoard);
-		const typeId = await seedType(asBoard, categoryId);
+		const board = await someoneIn("board").signsInTo(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const typeId = await seedType(board, categoryId);
 		await expect(
 			asMember.query(api.inventory.listItemTypesByCategory, {
 				categoryId,
 			})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asMember.query(api.inventory.listItemsByType, { typeId })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
 describe("categories", () => {
 	it("creates, lists, updates, and deletes a category", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const id = await asBoard.mutation(api.inventory.createCategory, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const id = await board.mutation(api.inventory.createCategory, {
 			name: "  Kitchen  ",
 			description: "  Shared appliances  ",
 		});
-		const listed = await asBoard.query(api.inventory.listCategories, {});
+		const listed = await board.query(api.inventory.listCategories, {});
 		expect(listed).toHaveLength(1);
 		expect(listed[0]).toMatchObject({
 			_id: id,
@@ -114,43 +84,41 @@ describe("categories", () => {
 			description: "Shared appliances",
 		});
 
-		await asBoard.mutation(api.inventory.updateCategory, {
+		await board.mutation(api.inventory.updateCategory, {
 			id,
 			name: "Pantry",
 			description: "",
 		});
-		const after = await asBoard.query(api.inventory.listCategories, {});
+		const after = await board.query(api.inventory.listCategories, {});
 		expect(after[0]).toMatchObject({ name: "Pantry" });
 		expect(after[0].description).toBeUndefined();
 
-		await asBoard.mutation(api.inventory.removeCategory, { id });
-		expect(await asBoard.query(api.inventory.listCategories, {})).toEqual(
-			[]
-		);
+		await board.mutation(api.inventory.removeCategory, { id });
+		expect(await board.query(api.inventory.listCategories, {})).toEqual([]);
 	});
 
 	it("rejects a blank name and a duplicate name", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.inventory.createCategory, { name: "   " })
-		).rejects.toThrow(/NameRequired/);
-		await asBoard.mutation(api.inventory.createCategory, { name: "IT" });
+			board.mutation(api.inventory.createCategory, { name: "   " })
+		).toBeRefusedAs("NameRequired");
+		await board.mutation(api.inventory.createCategory, { name: "IT" });
 		await expect(
-			asBoard.mutation(api.inventory.createCategory, { name: "IT" })
-		).rejects.toThrow(/CategoryNameTaken/);
+			board.mutation(api.inventory.createCategory, { name: "IT" })
+		).toBeRefusedAs("CategoryNameTaken");
 	});
 
 	it("lists only the item types that belong to the given category", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const av = await seedCategory(asBoard, "AV");
-		const it = await seedCategory(asBoard, "IT");
-		await seedType(asBoard, av, "Projector");
-		await seedType(asBoard, it, "Router");
-		await seedType(asBoard, it, "Cable");
+		const board = await someoneIn("board").signsInTo(backend);
+		const av = await seedCategory(board, "AV");
+		const it = await seedCategory(board, "IT");
+		await seedType(board, av, "Projector");
+		await seedType(board, it, "Router");
+		await seedType(board, it, "Cable");
 
-		const avTypes = await asBoard.query(
+		const avTypes = await board.query(
 			api.inventory.listItemTypesByCategory,
 			{ categoryId: av }
 		);
@@ -158,7 +126,7 @@ describe("categories", () => {
 			expect.objectContaining({ name: "Projector" }),
 		]);
 
-		const itTypes = await asBoard.query(
+		const itTypes = await board.query(
 			api.inventory.listItemTypesByCategory,
 			{ categoryId: it }
 		);
@@ -167,10 +135,10 @@ describe("categories", () => {
 
 	it("returns an empty list for a category with no item types", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
 		expect(
-			await asBoard.query(api.inventory.listItemTypesByCategory, {
+			await board.query(api.inventory.listItemTypesByCategory, {
 				categoryId,
 			})
 		).toEqual([]);
@@ -178,41 +146,41 @@ describe("categories", () => {
 
 	it("refuses to delete a category that still has item types", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		await seedType(asBoard, categoryId);
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		await seedType(board, categoryId);
 		await expect(
-			asBoard.mutation(api.inventory.removeCategory, { id: categoryId })
-		).rejects.toThrow(/CategoryNotEmpty/);
+			board.mutation(api.inventory.removeCategory, { id: categoryId })
+		).toBeRefusedAs("CategoryNotEmpty");
 	});
 
 	it("still blocks the delete once item types outnumber the guard's probe", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
 		// More children than the guard probes: the existence check reads with
 		// `.take()`, not `.collect()`, so this must still block the delete
 		// without reading the whole table.
 		for (let index = 0; index < 21; index++) {
-			await seedType(asBoard, categoryId, `Type ${String(index)}`);
+			await seedType(board, categoryId, `Type ${String(index)}`);
 		}
 		await expect(
-			asBoard.mutation(api.inventory.removeCategory, { id: categoryId })
-		).rejects.toThrow(/CategoryNotEmpty/);
+			board.mutation(api.inventory.removeCategory, { id: categoryId })
+		).toBeRefusedAs("CategoryNotEmpty");
 	});
 });
 
 describe("item types", () => {
 	it("creates with a denormalized category name and updates", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard, "AV");
-		const id = await asBoard.mutation(api.inventory.createItemType, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board, "AV");
+		const id = await board.mutation(api.inventory.createItemType, {
 			name: "Projector",
 			categoryId,
 			description: "HDMI",
 		});
-		const listed = await asBoard.query(api.inventory.listItemTypes, {});
+		const listed = await board.query(api.inventory.listItemTypes, {});
 		expect(listed).toHaveLength(1);
 		expect(listed[0]).toMatchObject({
 			_id: id,
@@ -221,14 +189,14 @@ describe("item types", () => {
 			description: "HDMI",
 		});
 
-		const other = await seedCategory(asBoard, "IT");
-		await asBoard.mutation(api.inventory.updateItemType, {
+		const other = await seedCategory(board, "IT");
+		await board.mutation(api.inventory.updateItemType, {
 			id,
 			name: "Beamer",
 			categoryId: other,
 			description: null,
 		});
-		const after = await asBoard.query(api.inventory.listItemTypes, {});
+		const after = await board.query(api.inventory.listItemTypes, {});
 		expect(after[0]).toMatchObject({
 			name: "Beamer",
 			categoryName: "IT",
@@ -238,21 +206,21 @@ describe("item types", () => {
 
 	it("rejects a duplicate name inside the same category, allows it in another", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const av = await seedCategory(asBoard, "AV");
-		const it = await seedCategory(asBoard, "IT");
-		await asBoard.mutation(api.inventory.createItemType, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const av = await seedCategory(board, "AV");
+		const it = await seedCategory(board, "IT");
+		await board.mutation(api.inventory.createItemType, {
 			name: "Cable",
 			categoryId: av,
 		});
 		await expect(
-			asBoard.mutation(api.inventory.createItemType, {
+			board.mutation(api.inventory.createItemType, {
 				name: "Cable",
 				categoryId: av,
 			})
-		).rejects.toThrow(/ItemTypeNameTaken/);
+		).toBeRefusedAs("ItemTypeNameTaken");
 		await expect(
-			asBoard.mutation(api.inventory.createItemType, {
+			board.mutation(api.inventory.createItemType, {
 				name: "Cable",
 				categoryId: it,
 			})
@@ -261,48 +229,48 @@ describe("item types", () => {
 
 	it("refuses to delete a type that still has items", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		const typeId = await seedType(asBoard, categoryId);
-		await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const typeId = await seedType(board, categoryId);
+		await board.mutation(api.inventory.createItem, {
 			typeId,
 			assetTag: "A00001",
 		});
 		await expect(
-			asBoard.mutation(api.inventory.removeItemType, { id: typeId })
-		).rejects.toThrow(/ItemTypeNotEmpty/);
+			board.mutation(api.inventory.removeItemType, { id: typeId })
+		).toBeRefusedAs("ItemTypeNotEmpty");
 	});
 
 	it("still blocks the delete once items outnumber the guard's probe", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		const typeId = await seedType(asBoard, categoryId);
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const typeId = await seedType(board, categoryId);
 		// More children than the guard probes: it reads with `.take()`.
 		for (let index = 0; index < 21; index++) {
-			await asBoard.mutation(api.inventory.createItem, {
+			await board.mutation(api.inventory.createItem, {
 				typeId,
 				assetTag: `A${String(index).padStart(5, "0")}`,
 			});
 		}
 		await expect(
-			asBoard.mutation(api.inventory.removeItemType, { id: typeId })
-		).rejects.toThrow(/ItemTypeNotEmpty/);
+			board.mutation(api.inventory.removeItemType, { id: typeId })
+		).toBeRefusedAs("ItemTypeNotEmpty");
 	});
 });
 
 describe("items", () => {
 	it("creates with denormalized type and category names", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard, "Furniture");
-		const typeId = await seedType(asBoard, categoryId, "Chair");
-		const id = await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board, "Furniture");
+		const typeId = await seedType(board, categoryId, "Chair");
+		const id = await board.mutation(api.inventory.createItem, {
 			typeId,
 			assetTag: " a00001 ",
 			description: "Red",
 		});
-		const listed = await asBoard.query(api.inventory.listItems, {});
+		const listed = await board.query(api.inventory.listItems, {});
 		expect(listed).toHaveLength(1);
 		expect(listed[0]).toMatchObject({
 			_id: id,
@@ -316,62 +284,62 @@ describe("items", () => {
 
 	it("rejects a malformed tag and a duplicate tag", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const typeId = await seedType(asBoard, await seedCategory(asBoard));
+		const board = await someoneIn("board").signsInTo(backend);
+		const typeId = await seedType(board, await seedCategory(board));
 		await expect(
-			asBoard.mutation(api.inventory.createItem, {
+			board.mutation(api.inventory.createItem, {
 				typeId,
 				assetTag: "nope",
 			})
-		).rejects.toThrow(/InvalidAssetTag/);
-		await asBoard.mutation(api.inventory.createItem, {
+		).toBeRefusedAs("InvalidAssetTag");
+		await board.mutation(api.inventory.createItem, {
 			typeId,
 			assetTag: "B00001",
 		});
 		await expect(
-			asBoard.mutation(api.inventory.createItem, {
+			board.mutation(api.inventory.createItem, {
 				typeId,
 				assetTag: "B00001",
 			})
-		).rejects.toThrow(/AssetTagTaken/);
+		).toBeRefusedAs("AssetTagTaken");
 	});
 
 	it("updates the type and tag, then deletes the item", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const furniture = await seedCategory(asBoard, "Furniture");
-		const chair = await seedType(asBoard, furniture, "Chair");
-		const table = await seedType(asBoard, furniture, "Table");
-		const id = await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const furniture = await seedCategory(board, "Furniture");
+		const chair = await seedType(board, furniture, "Chair");
+		const table = await seedType(board, furniture, "Table");
+		const id = await board.mutation(api.inventory.createItem, {
 			typeId: chair,
 			assetTag: "C00001",
 		});
-		await asBoard.mutation(api.inventory.updateItem, {
+		await board.mutation(api.inventory.updateItem, {
 			id,
 			typeId: table,
 			assetTag: "C00002",
 			description: "Oak",
 		});
-		const listed = await asBoard.query(api.inventory.listItems, {});
+		const listed = await board.query(api.inventory.listItems, {});
 		expect(listed[0]).toMatchObject({
 			typeName: "Table",
 			assetTag: "C00002",
 			description: "Oak",
 		});
-		await asBoard.mutation(api.inventory.removeItem, { id });
-		expect(await asBoard.query(api.inventory.listItems, {})).toEqual([]);
+		await board.mutation(api.inventory.removeItem, { id });
+		expect(await board.query(api.inventory.listItems, {})).toEqual([]);
 	});
 
 	it("looks up an item by asset tag, including trimmed lowercase input", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard, "Furniture");
-		const typeId = await seedType(asBoard, categoryId, "Chair");
-		const id = await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board, "Furniture");
+		const typeId = await seedType(board, categoryId, "Chair");
+		const id = await board.mutation(api.inventory.createItem, {
 			typeId,
 			assetTag: "A00001",
 		});
-		const found = await asBoard.query(api.inventory.getItemByAssetTag, {
+		const found = await board.query(api.inventory.getItemByAssetTag, {
 			assetTag: " a00001 ",
 		});
 		expect(found).toMatchObject({
@@ -385,24 +353,24 @@ describe("items", () => {
 
 	it("lists only the items that belong to the given type", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const furniture = await seedCategory(asBoard, "Furniture");
-		const chair = await seedType(asBoard, furniture, "Chair");
-		const table = await seedType(asBoard, furniture, "Table");
-		await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const furniture = await seedCategory(board, "Furniture");
+		const chair = await seedType(board, furniture, "Chair");
+		const table = await seedType(board, furniture, "Table");
+		await board.mutation(api.inventory.createItem, {
 			typeId: chair,
 			assetTag: "A00002",
 		});
-		await asBoard.mutation(api.inventory.createItem, {
+		await board.mutation(api.inventory.createItem, {
 			typeId: chair,
 			assetTag: "A00001",
 		});
-		await asBoard.mutation(api.inventory.createItem, {
+		await board.mutation(api.inventory.createItem, {
 			typeId: table,
 			assetTag: "B00001",
 		});
 
-		const chairItems = await asBoard.query(api.inventory.listItemsByType, {
+		const chairItems = await board.query(api.inventory.listItemsByType, {
 			typeId: chair,
 		});
 		expect(chairItems.map((row) => row.assetTag)).toEqual([
@@ -410,7 +378,7 @@ describe("items", () => {
 			"A00002",
 		]);
 
-		const tableItems = await asBoard.query(api.inventory.listItemsByType, {
+		const tableItems = await board.query(api.inventory.listItemsByType, {
 			typeId: table,
 		});
 		expect(tableItems.map((row) => row.assetTag)).toEqual(["B00001"]);
@@ -418,45 +386,35 @@ describe("items", () => {
 
 	it("returns an empty list for a type with no items", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const typeId = await seedType(asBoard, await seedCategory(asBoard));
+		const board = await someoneIn("board").signsInTo(backend);
+		const typeId = await seedType(board, await seedCategory(board));
 		expect(
-			await asBoard.query(api.inventory.listItemsByType, { typeId })
+			await board.query(api.inventory.listItemsByType, { typeId })
 		).toEqual([]);
 	});
 
 	it("returns null for an unused tag and rejects a malformed one", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		expect(
-			await asBoard.query(api.inventory.getItemByAssetTag, {
+			await board.query(api.inventory.getItemByAssetTag, {
 				assetTag: "Z00099",
 			})
 		).toBeNull();
 		await expect(
-			asBoard.query(api.inventory.getItemByAssetTag, {
+			board.query(api.inventory.getItemByAssetTag, {
 				assetTag: "nope",
 			})
-		).rejects.toThrow(/InvalidAssetTag/);
+		).toBeRefusedAs("InvalidAssetTag");
 	});
 });
-
-async function boardPersonId(backend: TestConvex<typeof schema>) {
-	return backend.run(async (context) => {
-		const person = await context.db
-			.query("people")
-			.withIndex("by_email", (range) => range.eq("email", BOARD_EMAIL))
-			.unique();
-		return person?._id;
-	});
-}
 
 describe("activity log", () => {
 	it("logs a category create, update and remove, one row each", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const actorId = await boardPersonId(backend);
-		const id = await asBoard.mutation(api.inventory.createCategory, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const actorId = board.id;
+		const id = await board.mutation(api.inventory.createCategory, {
 			name: "Kitchen",
 			description: "Shared appliances",
 		});
@@ -475,7 +433,7 @@ describe("activity log", () => {
 			}),
 		]);
 
-		await asBoard.mutation(api.inventory.updateCategory, {
+		await board.mutation(api.inventory.updateCategory, {
 			id,
 			name: "Pantry",
 			description: "",
@@ -490,7 +448,7 @@ describe("activity log", () => {
 			details: { type: "fields", fields: ["name", "description"] },
 		});
 
-		await asBoard.mutation(api.inventory.removeCategory, { id });
+		await board.mutation(api.inventory.removeCategory, { id });
 		const removed = await activityRows(backend);
 		expect(removed).toHaveLength(3);
 		expect(removed[2]).toMatchObject({
@@ -504,15 +462,15 @@ describe("activity log", () => {
 
 	it("logs the name values of a type rename and nothing for a no-op update", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		const typeId = await seedType(asBoard, categoryId, "Chair");
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const typeId = await seedType(board, categoryId, "Chair");
 		const seeded = await activityRows(backend);
 		expect(seeded).toHaveLength(2);
 		expect(seeded[1]).not.toHaveProperty("personId");
 		expect(seeded[1]).not.toHaveProperty("related");
 
-		await asBoard.mutation(api.inventory.updateItemType, {
+		await board.mutation(api.inventory.updateItemType, {
 			id: typeId,
 			name: "Stool",
 		});
@@ -532,7 +490,7 @@ describe("activity log", () => {
 			},
 		});
 
-		await asBoard.mutation(api.inventory.updateItemType, {
+		await board.mutation(api.inventory.updateItemType, {
 			id: typeId,
 			name: "Stool",
 		});
@@ -541,11 +499,11 @@ describe("activity log", () => {
 
 	it("labels an item with its type name and printed asset tag, never its description", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		const chairId = await seedType(asBoard, categoryId, "Chair");
-		const tableId = await seedType(asBoard, categoryId, "Table");
-		const id = await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const chairId = await seedType(board, categoryId, "Chair");
+		const tableId = await seedType(board, categoryId, "Table");
+		const id = await board.mutation(api.inventory.createItem, {
 			typeId: chairId,
 			assetTag: "a00001",
 			description: "Red, cracked leg",
@@ -563,7 +521,7 @@ describe("activity log", () => {
 		});
 		expect(created.label).not.toContain("cracked");
 
-		await asBoard.mutation(api.inventory.updateItem, {
+		await board.mutation(api.inventory.updateItem, {
 			id,
 			typeId: tableId,
 		});
@@ -578,7 +536,7 @@ describe("activity log", () => {
 		});
 		expect(moved.details).not.toHaveProperty("before");
 
-		await asBoard.mutation(api.inventory.removeItem, { id });
+		await board.mutation(api.inventory.removeItem, { id });
 		const removedRows = await activityRows(backend);
 		expect(removedRows).toHaveLength(6);
 		expect(removedRows[5]).not.toHaveProperty("personId");
@@ -593,15 +551,15 @@ describe("activity log", () => {
 
 	it("logs no row when an item update changes nothing", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		const typeId = await seedType(asBoard, categoryId, "Chair");
-		const id = await asBoard.mutation(api.inventory.createItem, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		const typeId = await seedType(board, categoryId, "Chair");
+		const id = await board.mutation(api.inventory.createItem, {
 			typeId,
 			assetTag: "A00001",
 		});
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.inventory.updateItem, {
+		await board.mutation(api.inventory.updateItem, {
 			id,
 			assetTag: "A00001",
 			typeId,
@@ -611,13 +569,13 @@ describe("activity log", () => {
 
 	it("writes no activity row when a delete is refused", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
-		const categoryId = await seedCategory(asBoard);
-		await seedType(asBoard, categoryId, "Chair");
+		const board = await someoneIn("board").signsInTo(backend);
+		const categoryId = await seedCategory(board);
+		await seedType(board, categoryId, "Chair");
 		const before = await activityRows(backend);
 		await expect(
-			asBoard.mutation(api.inventory.removeCategory, { id: categoryId })
-		).rejects.toThrow(/CategoryNotEmpty/);
+			board.mutation(api.inventory.removeCategory, { id: categoryId })
+		).toBeRefusedAs("CategoryNotEmpty");
 		expect(await activityRows(backend)).toHaveLength(before.length);
 	});
 });

@@ -21,7 +21,7 @@ import {
 	openRequestsOf,
 	parsePerkDate,
 } from "./lib/perks.ts";
-import { tiersFor } from "./lib/permissions.ts";
+import { isAllowed } from "./lib/permissions.ts";
 import { readOnce, type Readers } from "./lib/readOnce.ts";
 import { getOrRefuse, unwrap } from "./lib/result.ts";
 import { normalizeHttpUrl } from "./lib/safeUrl.ts";
@@ -214,7 +214,7 @@ async function requestablePerks(
 
 export const listPerks = can("view")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<PerkRow[]> => {
 			// Every community tier browses perks and may request one. Staff get
@@ -224,9 +224,7 @@ export const listPerks = can("view")
 			const now = Date.now();
 			// Who may manage perks keeps expired ones in view, to renew or
 			// remove them.
-			const perks = tiersFor("manage", "Perks").includes(
-				context.viewer.tier
-			)
+			const perks = isAllowed(context.viewer).to("manage").the("Perks")
 				? all
 				: await requestablePerks(context, context.viewer._id, all, now);
 			// Each contact is read once, however many perks name them.
@@ -240,7 +238,7 @@ export const listPerks = can("view")
 
 export const createPerk = can("create")
 	.the("Perks")
-	.mutation({
+	.asMutation({
 		args: {
 			partner: v.string(),
 			title: v.string(),
@@ -292,7 +290,7 @@ export const createPerk = can("create")
 
 export const updatePerk = can("manage")
 	.the("Perks")
-	.mutation({
+	.asMutation({
 		args: {
 			perkId: v.id("perks"),
 			partner: v.optional(v.string()),
@@ -341,7 +339,7 @@ export const updatePerk = can("manage")
 
 export const deletePerk = can("manage")
 	.the("Perks")
-	.mutation({
+	.asMutation({
 		args: { perkId: v.id("perks") },
 		handler: async (context, { perkId }): Promise<null> => {
 			// A second click or tab finds it gone and does nothing: the first

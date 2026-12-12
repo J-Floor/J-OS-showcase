@@ -3,8 +3,8 @@ import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
-import { boardId } from "../test-stubs/boardId.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -12,6 +12,23 @@ import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import schema, { tier } from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
+
+const BOSS_EMAIL = "boss@example.com";
+
+const MIA_PROFILE = {
+	email: "mia@example.com",
+	firstName: "Mia",
+	lastName: "Chen",
+	phone: "old",
+	vertical: ["ai" as const],
+	venture: {
+		name: "OldCo",
+		description: "old desc",
+		whyJoin: "KEEP why",
+		pastBuilt: "KEEP past",
+		referral: "KEEP ref",
+	},
+};
 
 describe("getCurrentRole", () => {
 	it("returns none when no people row matches", async () => {
@@ -148,27 +165,10 @@ describe("admin has board-level access", () => {
 	});
 });
 
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "boss@example.com",
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
-
-function asBoard(backend: ReturnType<typeof convexTest>) {
-	return backend.withIdentity({ email: "boss@example.com" });
-}
-
 describe("listGuests agreement from signedVariants", () => {
 	it("reads hasAgreement and status off the person, not signatures", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			for (const [email, signedVariants] of [
 				["signed@example.com", ["guest"] as const],
@@ -186,7 +186,7 @@ describe("listGuests agreement from signedVariants", () => {
 					}),
 				});
 		});
-		const guests = await asBoard(backend).query(api.people.listGuests, {});
+		const guests = await board.query(api.people.listGuests, {});
 		const signed = guests.find(
 			(guest) => guest.email === "signed@example.com"
 		);
@@ -208,7 +208,9 @@ describe("listGuests agreement from signedVariants", () => {
 describe("listMembers / listGuests", () => {
 	it("scopes each list and is board-gated", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend);
+		const board = await someoneIn("board", { email: BOSS_EMAIL }).signsInTo(
+			backend
+		);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
 				email: "m@example.com",
@@ -227,11 +229,8 @@ describe("listMembers / listGuests", () => {
 				stageSince: Date.now(),
 			});
 		});
-		const members = await asBoard(backend).query(
-			api.people.listMembers,
-			{}
-		);
-		const guests = await asBoard(backend).query(api.people.listGuests, {});
+		const members = await board.query(api.people.listMembers, {});
+		const guests = await board.query(api.people.listGuests, {});
 		// listMembers returns members + board (the Members tab groups both); guests
 		// are scoped to guest type only.
 		expect(
@@ -239,7 +238,7 @@ describe("listMembers / listGuests", () => {
 				.map((person) => person.email)
 				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
-		).toEqual(["boss@example.com", "m@example.com"]);
+		).toEqual([BOSS_EMAIL, "m@example.com"]);
 		expect(guests.map((guest) => guest.email)).toEqual(["g@example.com"]);
 	});
 
@@ -266,7 +265,9 @@ describe("listMembers / listGuests", () => {
 describe("roster former split", () => {
 	it("keeps each former person on the tab of the tier they left", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend);
+		const board = await someoneIn("board", { email: BOSS_EMAIL }).signsInTo(
+			backend
+		);
 		const now = Date.now();
 		function former(
 			email: string,
@@ -297,11 +298,8 @@ describe("roster former split", () => {
 			);
 			await context.db.insert("people", former("fn@example.com"));
 		});
-		const members = await asBoard(backend).query(
-			api.people.listMembers,
-			{}
-		);
-		const guests = await asBoard(backend).query(api.people.listGuests, {});
+		const members = await board.query(api.people.listMembers, {});
+		const guests = await board.query(api.people.listGuests, {});
 		expect(guests.map((guest) => guest.email)).toEqual(["fg@example.com"]);
 		expect(
 			members
@@ -309,7 +307,7 @@ describe("roster former split", () => {
 				// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 				.sort((a, b) => a.localeCompare(b))
 		).toEqual([
-			"boss@example.com",
+			BOSS_EMAIL,
 			"fm@example.com",
 			"fn@example.com",
 			"fs@example.com",
@@ -321,7 +319,7 @@ describe("kickOut", () => {
 	it("moves a member to former, keeps the tier and clears access window", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const pid = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "m@example.com",
@@ -334,7 +332,7 @@ describe("kickOut", () => {
 					accessUntil: Date.now() + 86_400_000,
 				})
 			);
-			await asBoard(backend).mutation(api.people.kickOut, { id: pid });
+			await board.mutation(api.people.kickOut, { id: pid });
 			const doc = await backend.run(async (context) =>
 				context.db.get(pid)
 			);
@@ -364,13 +362,11 @@ describe("kickOut", () => {
 	});
 });
 
-const BOSS_EMAIL = "boss@example.com";
-
 describe("upgradeGuestToMember", () => {
 	it("upgradeGuestToMember re-opens the agreement instead of just relabelling", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const id = await backend.run(async (context) => {
 				const personId = await context.db.insert("people", {
 					email: "gia@example.com",
@@ -394,7 +390,7 @@ describe("upgradeGuestToMember", () => {
 				return personId;
 			});
 
-			await asBoard(backend).mutation(api.people.upgradeGuestToMember, {
+			await board.mutation(api.people.upgradeGuestToMember, {
 				id,
 			});
 
@@ -411,8 +407,7 @@ describe("upgradeGuestToMember", () => {
 	it("logs one PROMOTE_TO_MEMBER transition with the board member as actor", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
-			const boardMember = await boardId(backend, BOSS_EMAIL);
+			const board = await someoneIn("board").signsInTo(backend);
 			const id = await backend.run(async (context) => {
 				const personId = await context.db.insert("people", {
 					email: "gia@example.com",
@@ -436,7 +431,7 @@ describe("upgradeGuestToMember", () => {
 				return personId;
 			});
 
-			await asBoard(backend).mutation(api.people.upgradeGuestToMember, {
+			await board.mutation(api.people.upgradeGuestToMember, {
 				id,
 			});
 
@@ -450,7 +445,7 @@ describe("upgradeGuestToMember", () => {
 			);
 			expect(rows.map((row) => [row.actorId, row.details])).toEqual([
 				[
-					boardMember,
+					board.id,
 					expect.objectContaining({
 						type: "transition",
 						event: "PROMOTE_TO_MEMBER",
@@ -465,7 +460,7 @@ describe("setGuestAccess", () => {
 	it("extends a guest's window through the machine (board caller)", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const pid = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "g@example.com",
@@ -477,7 +472,7 @@ describe("setGuestAccess", () => {
 				})
 			);
 			const expiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
-			await asBoard(backend).mutation(api.people.setGuestAccess, {
+			await board.mutation(api.people.setGuestAccess, {
 				id: pid,
 				expiresAt: expiry,
 			});
@@ -515,7 +510,9 @@ describe("setGuestAccess", () => {
 describe("listBoardLevel", () => {
 	it("returns only board + admin, board-gated", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend); // boss@example.com (board)
+		const board = await someoneIn("board", { email: BOSS_EMAIL }).signsInTo(
+			backend
+		);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
 				email: "admin@example.com",
@@ -542,10 +539,7 @@ describe("listBoardLevel", () => {
 				stageSince: Date.now(),
 			});
 		});
-		const boardLevel = await asBoard(backend).query(
-			api.people.listBoardLevel,
-			{}
-		);
+		const boardLevel = await board.query(api.people.listBoardLevel, {});
 		expect(
 			boardLevel
 				.map((person) => person.tier)
@@ -559,7 +553,7 @@ describe("listBoardLevel", () => {
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
-				email: "boss@example.com",
+				email: BOSS_EMAIL,
 				firstName: "Boss",
 				lastName: "Hogg",
 				tier: "board",
@@ -606,28 +600,16 @@ describe("listBoardLevel", () => {
 			backend
 				.withIdentity({ email: "member@example.com" })
 				.query(api.people.listBoardLevel, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 });
-
-async function seedStaff(backend: ReturnType<typeof convexTest>) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email: "staff@example.com",
-			firstName: "Sam",
-			lastName: "Staff",
-			tier: "staff",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: "staff@example.com" });
-}
 
 describe("staff access", () => {
 	it("staff reads the board contacts and their own row", async () => {
 		const backend = convexTest(schema, modules);
-		const asStaff = await seedStaff(backend);
+		const asStaff = await someoneIn("staff", {
+			firstName: "Sam",
+		}).signsInTo(backend);
 		await expect(
 			asStaff.query(api.people.listBoardContacts, {})
 		).resolves.toEqual([]);
@@ -641,7 +623,7 @@ describe("staff access", () => {
 
 	it("staff is refused events, Wi-Fi and notification prefs", async () => {
 		const backend = convexTest(schema, modules);
-		const asStaff = await seedStaff(backend);
+		const asStaff = await someoneIn("staff").signsInTo(backend);
 		await expect(
 			asStaff.query(api.events.listEvents, {})
 		).rejects.toThrow();
@@ -653,9 +635,9 @@ describe("staff access", () => {
 
 	it("staff shows on the Members tab", async () => {
 		const backend = convexTest(schema, modules);
-		await seedStaff(backend);
-		await seedBoard(backend);
-		const rows = await asBoard(backend).query(api.people.listMembers, {});
+		await someoneIn("staff").signsInTo(backend);
+		const board = await someoneIn("board").signsInTo(backend);
+		const rows = await board.query(api.people.listMembers, {});
 		expect(rows.map((row) => row.tier)).toContain("staff");
 	});
 });
@@ -673,45 +655,32 @@ async function storedPath(
 	});
 }
 
-async function seedBoardId(backend: ReturnType<typeof convexTest>) {
-	return backend.run((context) =>
-		context.db.insert("people", {
-			email: "boss@example.com",
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
-
 describe("setLastPath", () => {
 	it("stores a valid module path in personState, not on people", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedBoardId(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		// Sign in first: the harness links the person to a login on first use.
-		await asBoard(backend).query(api.people.getCurrentRole, {});
-		const before = await backend.run((context) => context.db.get(id));
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		await board.query(api.people.getCurrentRole, {});
+		const before = await backend.run((context) => context.db.get(board.id));
+		await board.mutation(api.people.setLastPath, {
 			path: "/tasks",
 		});
-		expect(await storedPath(backend, id)).toBe("/tasks");
-		expect(await backend.run((context) => context.db.get(id))).toEqual(
-			before
-		);
+		expect(await storedPath(backend, board.id)).toBe("/tasks");
+		expect(
+			await backend.run((context) => context.db.get(board.id))
+		).toEqual(before);
 	});
 
 	it("updates the one personState row on a new path", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedBoardId(backend);
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.people.setLastPath, {
 			path: "/tasks",
 		});
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		await board.mutation(api.people.setLastPath, {
 			path: "/community",
 		});
-		expect(await storedPath(backend, id)).toBe("/community");
+		expect(await storedPath(backend, board.id)).toBe("/community");
 		const rows = await backend.run((context) =>
 			context.db.query("personState").collect()
 		);
@@ -720,14 +689,14 @@ describe("setLastPath", () => {
 
 	it("skips the write when the path is unchanged", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoardId(backend);
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.people.setLastPath, {
 			path: "/tasks",
 		});
 		const [first] = await backend.run((context) =>
 			context.db.query("personState").collect()
 		);
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		await board.mutation(api.people.setLastPath, {
 			path: "/tasks",
 		});
 		const [second] = await backend.run((context) =>
@@ -738,21 +707,19 @@ describe("setLastPath", () => {
 
 	it("ignores a path that isn't a module route", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedBoardId(backend);
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.people.setLastPath, {
 			path: "/bogus",
 		});
-		expect(await storedPath(backend, id)).toBeNull();
+		expect(await storedPath(backend, board.id)).toBeNull();
 	});
 });
 
 describe("getLastPath", () => {
 	it("returns null with no stored path", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend);
-		expect(
-			await asBoard(backend).query(api.people.getLastPath, {})
-		).toBeNull();
+		const board = await someoneIn("board").signsInTo(backend);
+		expect(await board.query(api.people.getLastPath, {})).toBeNull();
 	});
 
 	it("returns null for a caller with no person row", async () => {
@@ -766,13 +733,11 @@ describe("getLastPath", () => {
 
 	it("returns the stored path", async () => {
 		const backend = convexTest(schema, modules);
-		await seedBoard(backend);
-		await asBoard(backend).mutation(api.people.setLastPath, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.people.setLastPath, {
 			path: "/tasks",
 		});
-		expect(await asBoard(backend).query(api.people.getLastPath, {})).toBe(
-			"/tasks"
-		);
+		expect(await board.query(api.people.getLastPath, {})).toBe("/tasks");
 	});
 });
 
@@ -793,7 +758,7 @@ describe("setLastPath access", () => {
 			backend
 				.withIdentity({ email: "gone@example.com" })
 				.mutation(api.people.setLastPath, { path: "/tasks" })
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 		expect(await storedPath(backend, id)).toBeNull();
 	});
 
@@ -1081,25 +1046,11 @@ describe("attendedEvents", () => {
 	});
 });
 
-async function boardTester(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: "board@example.com" });
-}
-
 describe("the machine owns every member and guest write", () => {
 	it("kickOut moves a member to former and remembers the tier", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			const asBoard = await boardTester(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const id = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "ada@example.com",
@@ -1112,7 +1063,7 @@ describe("the machine owns every member and guest write", () => {
 				})
 			);
 
-			await asBoard.mutation(api.people.kickOut, { id });
+			await board.mutation(api.people.kickOut, { id });
 
 			const person = await backend.run(async (context) =>
 				context.db.get(id)
@@ -1156,7 +1107,7 @@ describe("the machine owns every member and guest write", () => {
 		// `ctx.db.patch` actually load-bearing, rather than a comment nobody
 		// checks.
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const before = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "ada@example.com",
@@ -1171,8 +1122,8 @@ describe("the machine owns every member and guest write", () => {
 		const id = before!._id;
 
 		await expect(
-			asBoard.mutation(api.people.upgradeGuestToMember, { id })
-		).rejects.toThrow(/IllegalTransition/);
+			board.mutation(api.people.upgradeGuestToMember, { id })
+		).toBeRefusedAs("IllegalTransition");
 
 		const after = await backend.run(async (context) => context.db.get(id));
 		expect(after).toEqual(before);
@@ -1196,7 +1147,7 @@ describe("the machine owns every member and guest write", () => {
 	it("upgradeGuestToMember re-opens the agreement instead of just relabelling", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			const asBoard = await boardTester(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const id = await backend.run(async (context) => {
 				const personId = await context.db.insert("people", {
 					email: "gia@example.com",
@@ -1225,7 +1176,7 @@ describe("the machine owns every member and guest write", () => {
 				return personId;
 			});
 
-			await asBoard.mutation(api.people.upgradeGuestToMember, { id });
+			await board.mutation(api.people.upgradeGuestToMember, { id });
 
 			const person = await backend.run(async (context) =>
 				context.db.get(id)
@@ -1275,7 +1226,7 @@ describe("the machine owns every member and guest write", () => {
 
 	it("listMembers reports the promoted guest's outstanding member agreement", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "gia@example.com",
@@ -1298,7 +1249,7 @@ describe("the machine owns every member and guest write", () => {
 			return personId;
 		});
 
-		const rows = await asBoard.query(api.people.listMembers, {});
+		const rows = await board.query(api.people.listMembers, {});
 		const gia = rows.find((row) => row._id === id);
 		expect(gia?.status.flags).toContainEqual({
 			id: "agreement_missing",
@@ -1310,7 +1261,11 @@ describe("the machine owns every member and guest write", () => {
 
 	it("names the board member who suspended a door in the status flag", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board", {
+			email: "board@example.com",
+			firstName: "Bo",
+			lastName: "Ard",
+		}).signsInTo(backend);
 		const boardId = await backend.run(async (context) => {
 			const board = await context.db
 				.query("people")
@@ -1336,7 +1291,7 @@ describe("the machine owns every member and guest write", () => {
 			})
 		);
 
-		const rows = await asBoard.query(api.people.listMembers, {});
+		const rows = await board.query(api.people.listMembers, {});
 		expect(rows.find((row) => row._id === id)?.status.flags).toContainEqual(
 			{
 				id: "door_suspended",
@@ -1351,7 +1306,7 @@ describe("the machine owns every member and guest write", () => {
 		// neither a file nor a link, so "signed a variant" and "has a document
 		// to open" cannot disagree.
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const now = Date.now();
 		const ids = await backend.run(async (context) => {
 			const withDoc = await context.db.insert("people", {
@@ -1379,13 +1334,13 @@ describe("the machine owns every member and guest write", () => {
 			return { withDoc };
 		});
 
-		const rows = await asBoard.query(api.people.listMembers, {});
+		const rows = await board.query(api.people.listMembers, {});
 		function row(id: Id<"people">) {
 			return rows.find((candidate) => candidate._id === id);
 		}
 		expect(row(ids.withDoc)?.hasAgreement).toBe(true);
 		expect(
-			await asBoard.query(api.people.getAgreementUrl, {
+			await board.query(api.people.getAgreementUrl, {
 				personId: ids.withDoc,
 			})
 		).toBe("https://drive.example/agreement.pdf");
@@ -1393,7 +1348,7 @@ describe("the machine owns every member and guest write", () => {
 
 	it("keeps expired guests in the Guests tab and former members in the Members tab", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
 				email: "expired@example.com",
@@ -1423,8 +1378,8 @@ describe("the machine owns every member and guest write", () => {
 			});
 		});
 
-		const guestRows = await asBoard.query(api.people.listGuests, {});
-		const memberRows = await asBoard.query(api.people.listMembers, {});
+		const guestRows = await board.query(api.people.listGuests, {});
+		const memberRows = await board.query(api.people.listMembers, {});
 		const guests = guestRows.map((row) => row.email);
 		const members = memberRows.map((row) => row.email);
 		expect(
@@ -1437,7 +1392,7 @@ describe("the machine owns every member and guest write", () => {
 
 	it("completeBoardStep records who did it and clears the open task", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		// `onboarding`, not `active`: board tasks are only open during onboarding
 		// (personStatus gates them), which is what stops every settled member and
 		// every board row showing a phantom "Add to WhatsApp group" forever.
@@ -1453,7 +1408,7 @@ describe("the machine owns every member and guest write", () => {
 			})
 		);
 
-		const before = await asBoard.query(api.people.listMembers, {});
+		const before = await board.query(api.people.listMembers, {});
 		expect(
 			before.find((row) => row._id === id)?.status.boardTasks
 		).toContainEqual({
@@ -1461,12 +1416,12 @@ describe("the machine owns every member and guest write", () => {
 			label: "Add to WhatsApp group",
 		});
 
-		await asBoard.mutation(api.people.completeBoardStep, {
+		await board.mutation(api.people.completeBoardStep, {
 			personId: id,
 			stepId: "whatsapp",
 		});
 
-		const after = await asBoard.query(api.people.listMembers, {});
+		const after = await board.query(api.people.listMembers, {});
 		expect(after.find((row) => row._id === id)?.status.boardTasks).toEqual(
 			[]
 		);
@@ -1487,7 +1442,7 @@ describe("the machine owns every member and guest write", () => {
 
 	it("completeBoardStep rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		await boardTester(backend);
+		await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -1507,7 +1462,7 @@ describe("the machine owns every member and guest write", () => {
 					personId: id,
 					stepId: "whatsapp",
 				})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.onboarding?.boardSteps).toEqual({});
@@ -1518,7 +1473,7 @@ describe("the machine owns every member and guest write", () => {
 		// thing standing between the console and an arbitrary key written into
 		// `onboarding.boardSteps`.
 		const backend = convexTest(schema, modules);
-		const asBoard = await boardTester(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -1532,7 +1487,7 @@ describe("the machine owns every member and guest write", () => {
 		);
 
 		await expect(
-			asBoard.mutation(api.people.completeBoardStep, {
+			board.mutation(api.people.completeBoardStep, {
 				personId: id,
 				stepId: "not-a-real-step",
 			})
@@ -1545,7 +1500,7 @@ describe("the machine owns every member and guest write", () => {
 	it("setGuestAccess extends the window through the machine", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			const asBoard = await boardTester(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			// This guest already did their part before the window lapsed — steps
 			// complete, agreement signed — so re-opening the window lands them back
 			// in guest.active rather than guest.onboarding (a guest whose onboarding
@@ -1583,7 +1538,7 @@ describe("the machine owns every member and guest write", () => {
 			});
 			const until = Date.now() + 30 * 86_400_000;
 
-			await asBoard.mutation(api.people.setGuestAccess, {
+			await board.mutation(api.people.setGuestAccess, {
 				id,
 				expiresAt: until,
 			});
@@ -1622,7 +1577,7 @@ describe("the gates read tier alone", () => {
 			backend
 				.withIdentity({ email: "ex@example.com" })
 				.query(api.people.getCurrentPerson, {})
-		).rejects.toThrow(/Forbidden|Access expired/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("an approved guest can sign in", async () => {
@@ -1687,7 +1642,7 @@ describe("the gates read tier alone", () => {
 	});
 });
 
-describe("requireRole(ACCESS_TIERS): every sign-in tier is admitted, an expired window is not", () => {
+describe("requireCaller(...).toBeAmong(ACCESS_TIERS): every sign-in tier is admitted, an expired window is not", () => {
 	// `ACCESS_TIERS` is the sign-in allow-list. A negative-only assertion (e.g.
 	// "does not contain prospect/former") is satisfied by an empty array, so
 	// each tier needs its own positive exercise through the real gate —
@@ -1750,7 +1705,7 @@ describe("requireRole(ACCESS_TIERS): every sign-in tier is admitted, an expired 
 	});
 
 	it("refuses a correctly-tiered guest whose access window has expired", async () => {
-		// The `entitled` half of `requireRole` is the sole replacement for
+		// The `entitled` half of `requireCaller(...).toBeAmong` is the sole replacement for
 		// `accessActive`'s window/revocation enforcement. This row passes the
 		// tier check outright (`guest` is in ACCESS_TIERS, stage is `active`) so a
 		// rejection here can only come from the window check, not from
@@ -1758,7 +1713,7 @@ describe("requireRole(ACCESS_TIERS): every sign-in tier is admitted, an expired 
 		// branch already gets pinned elsewhere in this file. The
 		// `/Access expired or revoked/` string also belongs to `onboarding.ts`'s
 		// unrelated guard, so asserting via `getCurrentPerson` (not onboarding)
-		// is what actually pins `requireRole`'s own branch.
+		// is what actually pins `requireCaller(...).toBeAmong`'s own branch.
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
@@ -1776,36 +1731,17 @@ describe("requireRole(ACCESS_TIERS): every sign-in tier is admitted, an expired 
 			backend
 				.withIdentity({ email: "expired-window@example.com" })
 				.query(api.people.getCurrentPerson, {})
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 	});
 });
-
-async function seedOwnProfileMember(backend: ReturnType<typeof convexTest>) {
-	return backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "mia@example.com",
-			firstName: "Mia",
-			lastName: "Chen",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-			phone: "old",
-			vertical: ["ai"],
-			venture: {
-				name: "OldCo",
-				description: "old desc",
-				whyJoin: "KEEP why",
-				pastBuilt: "KEEP past",
-				referral: "KEEP ref",
-			},
-		})
-	);
-}
 
 describe("updateOwnProfile", () => {
 	it("writes only whitelisted fields and preserves locked venture answers", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const idPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = idPerson.id;
 		vi.stubEnv("SAFE_BROWSING_API_KEY", "");
 		const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 		try {
@@ -1850,7 +1786,10 @@ describe("updateOwnProfile", () => {
 
 	it("logs an audit row per changed scalar field", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await backend
 			.withIdentity({ email: "mia@example.com" })
 			.mutation(api.people.updateOwnProfile, { ventureName: "NewCo" });
@@ -1874,7 +1813,7 @@ describe("updateOwnProfile", () => {
 
 	it("rejects a javascript: URL in links", async () => {
 		const backend = convexTest(schema, modules);
-		await seedOwnProfileMember(backend);
+		await someoneIn("member", MIA_PROFILE).signsInTo(backend);
 		await expect(
 			backend
 				.withIdentity({ email: "mia@example.com" })
@@ -1912,19 +1851,6 @@ describe("updateOwnProfile", () => {
 		).rejects.toThrow();
 	});
 });
-
-async function seedWifiMember(backend: ReturnType<typeof convexTest>) {
-	return backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "ada@example.com",
-			firstName: "Ada",
-			lastName: "Lovelace",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
 
 async function giveVentureStages(
 	backend: ReturnType<typeof convexTest>,
@@ -1968,7 +1894,10 @@ async function fieldEdits(
 describe("null clears the venture stage fields", () => {
 	it("updateOwnProfile: null removes productStage, fundingStage and teamSize", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await giveVentureStages(backend, id);
 		await backend
 			.withIdentity({ email: "mia@example.com" })
@@ -2005,7 +1934,10 @@ describe("null clears the venture stage fields", () => {
 
 	it("updateOwnProfile: leaving the stage fields out keeps them", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await giveVentureStages(backend, id);
 		await backend
 			.withIdentity({ email: "mia@example.com" })
@@ -2018,21 +1950,21 @@ describe("null clears the venture stage fields", () => {
 
 	it("people.update: the board's null removes the same three fields", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
-		await giveVentureStages(backend, id);
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		const { board, miaId } = await seedMiaAndBoard(backend);
+		await giveVentureStages(backend, miaId);
+		await board.mutation(api.people.update, {
+			id: miaId,
 			productStage: null,
 			fundingStage: null,
 			teamSize: null,
 		});
-		const row = await backend.run(async (context) => context.db.get(id));
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		const keys = Object.keys(row?.venture ?? {});
 		expect(keys).not.toContain("productStage");
 		expect(keys).not.toContain("fundingStage");
 		expect(keys).not.toContain("teamSize");
 		expect(row?.venture?.whyJoin).toBe("KEEP why");
-		const events = await fieldEdits(backend, id);
+		const events = await fieldEdits(backend, miaId);
 		expect(
 			events.find((event) => event.field === "venture.productStage")
 		).toBeDefined();
@@ -2040,7 +1972,10 @@ describe("null clears the venture stage fields", () => {
 
 	it("updateOwnProfile: clearing stage fields that were never set logs nothing", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await backend
 			.withIdentity({ email: "mia@example.com" })
 			.mutation(api.people.updateOwnProfile, {
@@ -2061,7 +1996,12 @@ describe("null clears the venture stage fields", () => {
 describe("logWifiOpen", () => {
 	it("records the first Wi-Fi open once and is idempotent", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedWifiMember(backend);
+		const adaPerson = await someoneIn("member", {
+			email: "ada@example.com",
+			firstName: "Ada",
+			lastName: "Lovelace",
+		}).signsInTo(backend);
+		const id = adaPerson.id;
 		const asAda = backend.withIdentity({ email: "ada@example.com" });
 
 		await asAda.mutation(api.people.logWifiOpen, {});
@@ -2096,7 +2036,7 @@ describe("logWifiOpen", () => {
 			backend
 				.withIdentity({ email: "gone@example.com" })
 				.mutation(api.people.logWifiOpen, {})
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 
 		const events = await backend.run(async (context) =>
 			context.db
@@ -2143,7 +2083,7 @@ describe("logWifiOpen", () => {
 			backend
 				.withIdentity({ email: "ghost@example.com" })
 				.mutation(api.people.logWifiOpen, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 
 		const events = await backend.run(async (context) =>
 			context.db
@@ -2289,7 +2229,7 @@ describe("unmarkBoardStepDone", () => {
 		const backend = convexTest(schema, modules);
 		const [cli, board] = await backend.run(async (context) => {
 			const boss = await context.db.insert("people", {
-				email: "boss@example.com",
+				email: BOSS_EMAIL,
 				firstName: "Boss",
 				lastName: "",
 				tier: "board",
@@ -2497,13 +2437,13 @@ describe("addDirect", () => {
 				lastName: "X",
 				tier: "staff",
 			})
-		).rejects.toThrow(/InvalidEmail/);
+		).toBeRefusedAs("InvalidEmail");
 	});
 });
 
 async function seedMiaAndBoard(backend: ReturnType<typeof convexTest>) {
-	await seedBoard(backend);
-	return backend.run(async (context) =>
+	const board = await someoneIn("board").signsInTo(backend);
+	const miaId = await backend.run(async (context) =>
 		context.db.insert("people", {
 			email: "mia2@example.com",
 			firstName: "Mia",
@@ -2513,6 +2453,7 @@ async function seedMiaAndBoard(backend: ReturnType<typeof convexTest>) {
 			stageSince: Date.now(),
 		})
 	);
+	return { board, miaId };
 }
 
 describe("input length caps", () => {
@@ -2524,22 +2465,22 @@ describe("input length caps", () => {
 			asMia.mutation(api.people.updateOwnProfile, {
 				phone: "1".repeat(51),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 		await expect(
 			asMia.mutation(api.people.updateOwnProfile, {
 				ventureName: "v".repeat(301),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 		await expect(
 			asMia.mutation(api.people.updateOwnProfile, {
 				description: "d".repeat(5001),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 	});
 
 	it("the board update rejects over-long text fields", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
+		const { board, miaId } = await seedMiaAndBoard(backend);
 		const cases: [Record<string, string>, RegExp][] = [
 			[{ phone: "1".repeat(51) }, /FieldTooLong/],
 			[{ ventureName: "v".repeat(301) }, /FieldTooLong/],
@@ -2550,38 +2491,38 @@ describe("input length caps", () => {
 		];
 		for (const [fields, message] of cases) {
 			await expect(
-				asBoard(backend).mutation(api.people.update, { id, ...fields })
+				board.mutation(api.people.update, { id: miaId, ...fields })
 			).rejects.toThrow(message);
 		}
 	});
 
 	it("addNote rejects an over-long note", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
+		const { board, miaId } = await seedMiaAndBoard(backend);
 		await expect(
-			asBoard(backend).mutation(api.people.addNote, {
-				id,
+			board.mutation(api.people.addNote, {
+				id: miaId,
 				text: "n".repeat(5001),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 	});
 });
 
 describe("people.update text rules", () => {
 	it("a blank phone clears it and logs the clear", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		const { board, miaId } = await seedMiaAndBoard(backend);
+		await board.mutation(api.people.update, {
+			id: miaId,
 			phone: "0123",
 		});
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		await board.mutation(api.people.update, {
+			id: miaId,
 			phone: "  ",
 		});
-		const row = await backend.run(async (context) => context.db.get(id));
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		expect("phone" in (row ?? {})).toBe(false);
-		const events = await fieldEdits(backend, id);
+		const events = await fieldEdits(backend, miaId);
 		const clear = events.find(
 			(event) => event.field === "phone" && event.before === "0123"
 		);
@@ -2591,53 +2532,53 @@ describe("people.update text rules", () => {
 
 	it("a null venture name removes the key", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		const { board, miaId } = await seedMiaAndBoard(backend);
+		await board.mutation(api.people.update, {
+			id: miaId,
 			ventureName: "Co",
 		});
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		await board.mutation(api.people.update, {
+			id: miaId,
 			ventureName: null,
 		});
-		const row = await backend.run(async (context) => context.db.get(id));
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		expect(Object.keys(row?.venture ?? {})).not.toContain("name");
 	});
 
 	it("trims a kept text value", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
-		await asBoard(backend).mutation(api.people.update, {
-			id,
+		const { board, miaId } = await seedMiaAndBoard(backend);
+		await board.mutation(api.people.update, {
+			id: miaId,
 			whyJoin: "  kept  ",
 		});
-		const row = await backend.run(async (context) => context.db.get(id));
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		expect(row?.venture?.whyJoin).toBe("kept");
 	});
 
 	it("refuses a blank first name and keeps the stored one", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
+		const { board, miaId } = await seedMiaAndBoard(backend);
 		await expect(
-			asBoard(backend).mutation(api.people.update, {
-				id,
+			board.mutation(api.people.update, {
+				id: miaId,
 				firstName: "  ",
 			})
-		).rejects.toThrow("First name is required.");
-		const row = await backend.run(async (context) => context.db.get(id));
+		).toBeRefusedAs("FirstNameRequired");
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		expect(row?.firstName).toBe("Mia");
 	});
 
 	it("refuses a blank last name and keeps the stored one", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
+		const { board, miaId } = await seedMiaAndBoard(backend);
 		await expect(
-			asBoard(backend).mutation(api.people.update, {
-				id,
+			board.mutation(api.people.update, {
+				id: miaId,
 				lastName: "  ",
 			})
-		).rejects.toThrow("Last name is required.");
-		const row = await backend.run(async (context) => context.db.get(id));
+		).toBeRefusedAs("LastNameRequired");
+		const row = await backend.run(async (context) => context.db.get(miaId));
 		expect(row?.lastName).toBe("Chen");
 	});
 });
@@ -2645,7 +2586,10 @@ describe("people.update text rules", () => {
 describe("people.updateOwnProfile text rules", () => {
 	it("an empty phone removes it", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await backend
 			.withIdentity({ email: "mia@example.com" })
 			.mutation(api.people.updateOwnProfile, { phone: "" });
@@ -2655,7 +2599,10 @@ describe("people.updateOwnProfile text rules", () => {
 
 	it("a padded description is stored trimmed", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedOwnProfileMember(backend);
+		const miaPerson = await someoneIn("member", MIA_PROFILE).signsInTo(
+			backend
+		);
+		const id = miaPerson.id;
 		await backend
 			.withIdentity({ email: "mia@example.com" })
 			.mutation(api.people.updateOwnProfile, { description: "  x " });
@@ -2691,7 +2638,7 @@ describe("addDirect text rules", () => {
 				lastName: "Lamarr",
 				tier: "staff",
 			})
-		).rejects.toThrow("First name is required.");
+		).toBeRefusedAs("FirstNameRequired");
 		expect(await stateOfEmail(backend, "blank@example.com")).toBeNull();
 	});
 });
@@ -2714,7 +2661,7 @@ describe("activity log rows for person writes", () => {
 	it("setGuestAccess logs one transition row naming the board member", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const pid = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "g@example.com",
@@ -2726,7 +2673,7 @@ describe("activity log rows for person writes", () => {
 				})
 			);
 			const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-			await asBoard(backend).mutation(api.people.setGuestAccess, {
+			await board.mutation(api.people.setGuestAccess, {
 				id: pid,
 				expiresAt,
 			});
@@ -2735,7 +2682,7 @@ describe("activity log rows for person writes", () => {
 				{
 					kind: "person.transition",
 					actor: "person",
-					actorId: await boardId(backend, BOSS_EMAIL),
+					actorId: board.id,
 					personId: pid,
 					entity: undefined,
 					related: undefined,
@@ -2754,7 +2701,7 @@ describe("activity log rows for person writes", () => {
 	it("kickOut logs one transition row naming the board member", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const pid = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "m@example.com",
@@ -2765,13 +2712,13 @@ describe("activity log rows for person writes", () => {
 					stageSince: Date.now(),
 				})
 			);
-			await asBoard(backend).mutation(api.people.kickOut, { id: pid });
+			await board.mutation(api.people.kickOut, { id: pid });
 			const rows = await activityOf(backend, pid);
 			expect(rows.map((row) => activityRowShape(row))).toEqual([
 				{
 					kind: "person.transition",
 					actor: "person",
-					actorId: await boardId(backend, BOSS_EMAIL),
+					actorId: board.id,
 					personId: pid,
 					entity: undefined,
 					related: undefined,
@@ -2790,7 +2737,7 @@ describe("activity log rows for person writes", () => {
 	it("setHost logs one host_set row with no host id, and none when the host is unchanged", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
-			await seedBoard(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 			const pid = await backend.run(async (context) =>
 				context.db.insert("people", {
 					email: "g@example.com",
@@ -2801,12 +2748,12 @@ describe("activity log rows for person writes", () => {
 					stageSince: Date.now(),
 				})
 			);
-			const host = await boardId(backend, BOSS_EMAIL);
-			await asBoard(backend).mutation(api.people.setHost, {
+			const host = board.id;
+			await board.mutation(api.people.setHost, {
 				id: pid,
 				hostedById: host,
 			});
-			await asBoard(backend).mutation(api.people.setHost, {
+			await board.mutation(api.people.setHost, {
 				id: pid,
 				hostedById: host,
 			});
@@ -2830,20 +2777,20 @@ describe("activity log rows for person writes", () => {
 
 	it("addNote logs one note row naming the board member, without the text", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
+		const { board, miaId } = await seedMiaAndBoard(backend);
 
-		await asBoard(backend).mutation(api.people.addNote, {
-			id,
+		await board.mutation(api.people.addNote, {
+			id: miaId,
 			text: "Confidential remark",
 		});
 
-		const rows = await activityOf(backend, id);
+		const rows = await activityOf(backend, miaId);
 		expect(rows.map((row) => activityRowShape(row))).toEqual([
 			{
 				kind: "person.note_added",
 				actor: "person",
-				actorId: await boardId(backend, BOSS_EMAIL),
-				personId: id,
+				actorId: board.id,
+				personId: miaId,
 				entity: undefined,
 				related: undefined,
 				label: undefined,
@@ -2855,12 +2802,12 @@ describe("activity log rows for person writes", () => {
 
 	it("addNote with blank text logs nothing", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedMiaAndBoard(backend);
-		await asBoard(backend).mutation(api.people.addNote, {
-			id,
+		const { board, miaId } = await seedMiaAndBoard(backend);
+		await board.mutation(api.people.addNote, {
+			id: miaId,
 			text: "   ",
 		});
-		const rows = await activityOf(backend, id);
+		const rows = await activityOf(backend, miaId);
 		expect(rows.some((row) => row.kind === "person.note_added")).toBe(
 			false
 		);

@@ -9,7 +9,7 @@ import { useNavigate } from "@solidjs/router";
 import type { Hotkey } from "@tanstack/solid-hotkeys";
 import { Show, createMemo, createSignal, type JSX } from "solid-js";
 
-import { useAbility } from "../../lib/ability.tsx";
+import { useCan } from "../../lib/ability.tsx";
 import { ICONS } from "../../shared/icons.ts";
 import { viewLogPaletteItems } from "../../shared/log/ViewLogAction.ts";
 
@@ -74,7 +74,7 @@ function SearchField(props: {
  */
 export function GlobalSearch(): JSX.Element {
 	const navigate = useNavigate();
-	const ability = useAbility();
+	const can = useCan();
 	const [open, setOpen] = createSignal(false);
 	const [entities, setEntities] = createSignal<CommandPaletteItem[]>([]);
 	const [loading, setLoading] = createSignal(false);
@@ -84,7 +84,7 @@ export function GlobalSearch(): JSX.Element {
 	const items = createMemo(() => [
 		...pageItems(navigate),
 		...tabItems(navigate),
-		...viewLogPaletteItems({ ability, navigate }),
+		...viewLogPaletteItems({ can, navigate }),
 		...entities(),
 	]);
 

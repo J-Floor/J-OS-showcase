@@ -3,9 +3,9 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { Can, useAbility } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
@@ -110,10 +110,10 @@ function useRosterTabs() {
 
 function CommunityTabBar() {
 	const viewLog = viewLogAction("people", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("community-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("community-view-log");
 	return (
 		<Tabs.Bar>
 			<Tabs.List>
@@ -314,7 +314,7 @@ function CommunityConsole() {
  * Members / Guests / Insights tabs, plus their own My profile); a plain member/guest sees only a read-only member
  * directory with no tab chrome. Driven by the CASL ability so the same layout
  * is reused, just with parts gated. Access itself is enforced upstream
- * (`AuthedGate`) and on the server (`requireRole`).
+ * (`AuthedGate`) and on the server (`requireCaller(...).toBeAmong`).
  */
 export function CommunityPage() {
 	return (

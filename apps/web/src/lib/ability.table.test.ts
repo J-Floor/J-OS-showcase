@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ACCESS_TIERS } from "../../convex/lib/roles.ts";
 
-import { defineAbilityFor, type Role } from "./ability.tsx";
+import { someoneIn, type Role } from "./ability.tsx";
 
 const ROLES: Role[] = [...ACCESS_TIERS, "none"];
 const BOARD = ["board", "admin"];
@@ -72,10 +72,9 @@ describe("the ability grants what it always granted", () => {
 		for (const [subject, roles] of Object.entries(subjects))
 			it(`${action} ${subject}`, () => {
 				const granted = ROLES.filter((role) =>
-					defineAbilityFor(role).can(
-						action as "view",
-						subject as "Community"
-					)
+					someoneIn(role)
+						.can(action as "view")
+						.the(subject as "Community")
 				);
 				expect(granted.toSorted(byName)).toEqual(
 					[...roles].sort(byName)

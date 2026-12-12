@@ -4,9 +4,9 @@ import type { JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
-import { Can, useAbility } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
@@ -31,10 +31,10 @@ import { SuggestedEvents } from "./SuggestedEvents.tsx";
 /** The board's "View log": the events log, also on `L`. */
 function EventsViewLog(): JSX.Element {
 	const viewLog = viewLogAction("events", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("events-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("events-view-log");
 	return (
 		<Can I="view" the="Log">
 			<ActionButton

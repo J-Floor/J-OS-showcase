@@ -1,6 +1,8 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api } from "./_generated/api";
 import { access } from "./lib/derive.ts";
 import schema from "./schema.ts";
@@ -10,32 +12,16 @@ const DAY = 86_400_000;
 
 async function setup() {
 	const backend = convexTest(schema, modules);
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	const memberId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "ada@example.com",
-			firstName: "Ada",
-			lastName: "Lovelace",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
+	const asBoard = await someoneIn("board").signsInTo(backend);
+	const asMember = await someoneIn("member", {
+		email: "ada@example.com",
+	}).signsInTo(backend);
 	return {
 		backend,
-		asBoard: backend.withIdentity({ email: "board@example.com" }),
-		asMember: backend.withIdentity({ email: "ada@example.com" }),
-		boardId,
-		memberId,
+		asBoard,
+		asMember,
+		boardId: asBoard.id,
+		memberId: asMember.id,
 	};
 }
 
@@ -284,7 +270,7 @@ describe("door.setOverride", () => {
 					personId: memberId,
 					override: "force_on",
 				})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 });
 

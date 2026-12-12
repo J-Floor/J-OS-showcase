@@ -7,7 +7,7 @@ import { PERK_REQUEST_LIST_CAP } from "../../../../convex/lib/perks.ts";
 import { LOCALE, SITE_TIMEZONE, todayIn } from "../../../../convex/lib/time.ts";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { ActionButton } from "../../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../../shared/actions/sheetActions.tsx";
 import {
 	PAGE_TARGET,
 	type ActionDescriptor,
@@ -71,8 +71,10 @@ function DownloadCsvButton(props: {
 			);
 		},
 	};
-	// tsgolint-disable-next-line solid-reactivity -- read by the keys' own tracked options
-	bindPageKeys("perk-requests", [download], () => props.active());
+	bindKeysOf([download])
+		.toPage("perk-requests")
+		// tsgolint-disable-next-line solid-reactivity -- read by the keys' own tracked options
+		.onlyWhile(() => props.active());
 	return (
 		<ActionButton
 			action={download}

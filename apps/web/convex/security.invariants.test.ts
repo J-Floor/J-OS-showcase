@@ -86,10 +86,10 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"Chat bot routes (suggestions and heartbeat, via chatRoute): the bot is not a person. Shared secret (CHAT_INGEST_SECRET), 404 when unset, rate limited, internal mutations only.",
 };
 
-/** Calls that establish who the caller is (and, for requireRole, what they may do). */
+/** Calls that establish who the caller is (and, for requireCaller, what they may do). */
 const GATE_CALL = new RegExp(
 	[
-		String.raw`\b(?:requireRole|personForCurrentUser)\(`,
+		String.raw`\b(?:requireCaller\([^)]*\)\s*\.toBeAmong|personForCurrentUser)\(`,
 		String.raw`\b[A-Za-z_$][\w$]*\.auth\.getUserIdentity\(`,
 		String.raw`(?<![\w$.])${PERMISSION_BUILDER}\([^)]*\)\s*\.the\(`,
 	].join("|")
@@ -103,7 +103,7 @@ const PUBLIC_BUILDER = new RegExp(
  *  the matched `export const name = ...(` text. */
 const CHAIN_BUILDERS = new Set([PERMISSION_BUILDER, ...KIND_BUILDERS]);
 const CHAIN_BUILDER_CALL = new RegExp(
-	String.raw`(?<![\w$.])(?:${PERMISSION_BUILDER}|(?:${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN_METHODS.join("|")}))\(`,
+	String.raw`(?<![\w$.])(?:${PERMISSION_BUILDER}|(?:${KIND_BUILDERS.join("|")})\s*\.(?:${Object.values(CHAIN_METHODS).join("|")}))\(`,
 	"g"
 );
 
@@ -151,7 +151,7 @@ function ungatedPublicFunctions(sources: Sources): string[] {
 }
 
 /** The permission builder in lib/functions.ts holds the gate for every
- *  function built from it: `forTiers` must call `requireRole`, and `can`
+ *  function built from it: `forTiers` must call `requireCaller(...).toBeAmong`, and `can`
  *  must build on `forTiers`. */
 const ROLE_BUILDER_MODULE = "lib/functions.ts";
 
@@ -166,8 +166,10 @@ function roleBuilderViolations(source: string): string[] {
 	const forTiers = bodyOf("forTiers");
 	if (forTiers === undefined)
 		out.push(`${ROLE_BUILDER_MODULE}: forTiers is missing`);
-	else if (!/\brequireRole\(/.test(forTiers))
-		out.push(`${ROLE_BUILDER_MODULE}: forTiers does not call requireRole`);
+	else if (!/\brequireCaller\([^)]*\)\s*\.toBeAmong\(/.test(forTiers))
+		out.push(
+			`${ROLE_BUILDER_MODULE}: forTiers does not call requireCaller(...).toBeAmong`
+		);
 	if (!/\bforTiers\(/.test(bodyOf("can") ?? ""))
 		out.push(`${ROLE_BUILDER_MODULE}: can is not built by forTiers`);
 	return out;
@@ -260,7 +262,7 @@ function isInsideExport(
 }
 
 /** Calls of an imported query / mutation / action builder, or of a chain
- *  builder (`can(`, `publicEndpoint.query(`), that are not an
+ *  builder (`can(`, `publicEndpoint.asQuery(`), that are not an
  *  `export const name = builder(` site, so publicFunctions cannot see them. */
 function hiddenPublicBuilders(sources: Sources): string[] {
 	const out: string[] = [];
@@ -522,7 +524,7 @@ describe("security invariants (convex/)", () => {
 			missing
 				.map(
 					(key) =>
-						`${key}: build it with can(...); or build it with gatedInHandler and call requireRole / personForCurrentUser (or a helper or internal query that calls one) in its handler; or, if it is public by design, build it with publicEndpoint and list it in PUBLIC_ON_PURPOSE with a reason`
+						`${key}: build it with can(...); or build it with gatedInHandler and call requireCaller(...).toBeAmong / personForCurrentUser (or a helper or internal query that calls one) in its handler; or, if it is public by design, build it with publicEndpoint and list it in PUBLIC_ON_PURPOSE with a reason`
 				)
 				.join("\n")
 		).toEqual([]);
@@ -609,11 +611,11 @@ describe("security invariants self-checks", () => {
 		const sample = new Map([
 			[
 				"lib/guard.ts",
-				`export async function requireMember(ctx) { return requireRole(ctx, ["member"]); }`,
+				`export async function requireMember(ctx) { return requireCaller(ctx).toBeAmong(["member"]); }`,
 			],
 			[
 				"other.ts",
-				`function check(ctx) { return requireRole(ctx, ["board"]); }`,
+				`function check(ctx) { return requireCaller(ctx).toBeAmong(["board"]); }`,
 			],
 			[
 				"sample.ts",
@@ -623,11 +625,12 @@ describe("security invariants self-checks", () => {
 					`function viaLocal(ctx) { return personForCurrentUser(ctx); }`,
 					`export const leak = query({ args: {}, handler: async (ctx) => ctx.db.query("people").collect() });`,
 					`export const commented = query({ args: {}, handler: async (ctx) => {`,
-					`	// requireRole(ctx, ["board"])`,
-					`	throw new Error("requireRole(ctx) missing");`,
+					`	// requireCaller(ctx).toBeAmong(["board"])`,
+					`	throw new Error("requireCaller(ctx) missing");`,
 					`} });`,
 					`export const sameName = mutation({ args: {}, handler: async (ctx) => check(ctx) });`,
-					`export const direct = query({ args: {}, handler: async (ctx) => { await requireRole(ctx, ["board"]); } });`,
+					`export const direct = query({ args: {}, handler: async (ctx) => { await requireCaller(ctx).toBeAmong(["board"]); } });`,
+					`export const bare = gatedInHandler.asQuery({ args: {}, handler: async (ctx) => { requireCaller(ctx); return null; } });`,
 					`export const identity = query({ args: {}, handler: async (ctx) => ctx.auth.getUserIdentity() });`,
 					`export const helper = mutation({ args: {}, handler: async (ctx) => viaLocal(ctx) });`,
 					`export const imported = mutation({ args: {}, handler: async (ctx) => requireMember(ctx) });`,
@@ -647,11 +650,22 @@ describe("security invariants self-checks", () => {
 			ungatedPublicFunctions(sample).sort((a, b) => a.localeCompare(b))
 		).toEqual([
 			"http.ts:route SECRET_PATH",
+			"sample.ts:bare",
 			"sample.ts:commented",
 			"sample.ts:leak",
 			"sample.ts:sameName",
 			"sample.ts:viaUngatedInternal",
 		]);
+	});
+
+	it("flags a raw Convex builder in a backend file as public and ungated", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				`export const leak = query({ args: {}, handler: async () => null });`,
+			],
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual(["sample.ts:leak"]);
 	});
 
 	it("sees a typed export and flags a public builder called elsewhere", () => {
@@ -687,8 +701,8 @@ describe("security invariants self-checks", () => {
 			[
 				"auth.ts",
 				[
-					`export const getCurrentUser = gatedInHandler.query({ args: {}, handler: async (ctx) => ctx.auth.getUserIdentity() });`,
-					`export const leak = publicEndpoint.query({ args: {}, handler: async () => null });`,
+					`export const getCurrentUser = gatedInHandler.asQuery({ args: {}, handler: async (ctx) => ctx.auth.getUserIdentity() });`,
+					`export const leak = publicEndpoint.asQuery({ args: {}, handler: async () => null });`,
 				].join("\n"),
 			],
 		]);
@@ -704,18 +718,18 @@ describe("security invariants self-checks", () => {
 				"sample.ts",
 				[
 					`import { can, gatedInHandler, publicEndpoint } from "./lib/functions.ts";`,
-					`export const gated = can("manage").the("Guests").mutation({ args: {}, handler: async () => null });`,
-					`export const gatedQuery = can("view").the("Tasks").query({ args: {}, handler: async () => null });`,
-					`export const open = publicEndpoint.query({ args: {}, handler: async (ctx) => ctx.db.query("people").collect() });`,
-					`export const checked = gatedInHandler.mutation({ args: {}, handler: async (ctx) => requireRole(ctx, ["board"]) });`,
-					`const later = publicEndpoint.mutation({});`,
+					`export const gated = can("manage").the("Guests").asMutation({ args: {}, handler: async () => null });`,
+					`export const gatedQuery = can("view").the("Tasks").asQuery({ args: {}, handler: async () => null });`,
+					`export const open = publicEndpoint.asQuery({ args: {}, handler: async (ctx) => ctx.db.query("people").collect() });`,
+					`export const checked = gatedInHandler.asMutation({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+					`const later = publicEndpoint.asMutation({});`,
 					`const builder = can("view").the("Tasks");`,
 				].join("\n"),
 			],
 		]);
 		expect(ungatedPublicFunctions(sample)).toEqual(["sample.ts:open"]);
 		expect(hiddenPublicBuilders(sample)).toEqual([
-			"sample.ts:6 calls publicEndpoint.mutation outside export const",
+			"sample.ts:6 calls publicEndpoint.asMutation outside export const",
 			"sample.ts:7 calls can outside export const",
 		]);
 		const operator = new Map([
@@ -723,28 +737,38 @@ describe("security invariants self-checks", () => {
 				"migrations.ts",
 				[
 					`import { can } from "./lib/functions.ts";`,
-					`export const roleRun = can("manage").the("Members").mutation({ args: {}, handler: async () => null });`,
+					`export const roleRun = can("manage").the("Members").asMutation({ args: {}, handler: async () => null });`,
 				].join("\n"),
 			],
 		]);
 		expect(operatorModuleViolations(operator)).toEqual([
-			`migrations.ts:roleRun is a public can("${" ".repeat(6)}").the("${" ".repeat(7)}").mutation`,
+			`migrations.ts:roleRun is a public can("${" ".repeat(6)}").the("${" ".repeat(7)}").asMutation`,
 			"migrations.ts imports the public builder can",
 		]);
 	});
 
-	it("flags a permission builder that no longer reaches requireRole", () => {
+	it("flags a permission builder that no longer reaches requireCaller(...).toBeAmong", () => {
 		const gated = [
-			"function forTiers(tiers) { async function viewer(c) { return requireRole(c, tiers); } return { viewer }; }",
+			"function forTiers(tiers) { async function viewer(c) { return requireCaller(c).toBeAmong(tiers); } return { viewer }; }",
 			"export function can(action) { return { the: (subject) => forTiers(tiersFor(action, subject)) }; }",
 		].join("\n");
 		expect(roleBuilderViolations(gated)).toEqual([]);
 		expect(
 			roleBuilderViolations(
-				gated.replace("requireRole(c, tiers)", "null")
+				gated.replace("requireCaller(c).toBeAmong(tiers)", "null")
 			)
 		).toEqual([
-			`${ROLE_BUILDER_MODULE}: forTiers does not call requireRole`,
+			`${ROLE_BUILDER_MODULE}: forTiers does not call requireCaller(...).toBeAmong`,
+		]);
+		expect(
+			roleBuilderViolations(
+				gated.replace(
+					"requireCaller(c).toBeAmong(tiers)",
+					"requireCaller(c)"
+				)
+			)
+		).toEqual([
+			`${ROLE_BUILDER_MODULE}: forTiers does not call requireCaller(...).toBeAmong`,
 		]);
 		expect(
 			roleBuilderViolations(
@@ -798,8 +822,8 @@ describe("security invariants self-checks", () => {
 				"sample.ts",
 				[
 					`import { publicEndpoint as pe, gatedInHandler as gh } from "./lib/functions.ts";`,
-					`export const leak = pe.query({ args: {}, handler: async () => null });`,
-					`export const gated = gh.query({ args: {}, handler: async (ctx) => requireRole(ctx, ["board"]) });`,
+					`export const leak = pe.asQuery({ args: {}, handler: async () => null });`,
+					`export const gated = gh.asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
 				].join("\n"),
 			],
 		]);
@@ -815,7 +839,7 @@ describe("security invariants self-checks", () => {
 			`export const callerRefusal = internalQuery({ args: {}, handler: async () => null });`,
 			`function forTiers(tiers) {`,
 			`	return {`,
-			`		action: customAction(action, customCtx(async (context) => {`,
+			`		asAction: customAction(action, customCtx(async (context) => {`,
 			`			const refusal = await context.runQuery(CALLER_REFUSAL, { tiers: [...tiers] });`,
 			`			if (refusal !== null) refuse(refusal);`,
 			`			return {};`,

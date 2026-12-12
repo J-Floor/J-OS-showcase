@@ -96,7 +96,7 @@ export const writeDoorHealthCache = internalMutation({
 
 export const doorHealth = can("manage")
 	.the("Space")
-	.action({
+	.asAction({
 		args: {},
 		handler: async (context): Promise<DoorHealthResult> => {
 			// Serve a recent reading rather than fanning a live provider round-trip out

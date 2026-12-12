@@ -2,9 +2,9 @@ import { Tabs } from "@j-os/design-system";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createMemo, createSignal, Show, type JSX } from "solid-js";
 
-import { Can, useAbility } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import {
 	PAGE_TARGET,
 	type ActionDescriptor,
@@ -24,10 +24,10 @@ type PerksTabKey = (typeof TAB_KEYS)[number];
 /** The board's "View log": the perks log, from either tab. */
 function PerksViewLog(): JSX.Element {
 	const viewLog = viewLogAction("perks", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("perks-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("perks-view-log");
 	return (
 		<Can I="view" the="Log">
 			<Tabs.Actions>

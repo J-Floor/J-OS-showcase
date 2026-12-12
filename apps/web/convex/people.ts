@@ -185,13 +185,14 @@ export const exportPerson = internalQuery({
 	},
 });
 
-export const getCurrentRole = gatedInHandler.query({
+export const getCurrentRole = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
 		// Prospects, former people and visitors are not access tiers, and an
 		// expired or not-yet-started window reads as no access — matching
-		// requireRole. (Visitors are registration-only: no sign-in, no web app.)
+		// requireCaller(...).toBeAmong. (Visitors are registration-only: no
+		// sign-in, no web app.)
 		return person &&
 			isAccessTier(person.tier) &&
 			entitled(person, Date.now())
@@ -202,7 +203,7 @@ export const getCurrentRole = gatedInHandler.query({
 
 export const getCurrentPerson = can("view")
 	.the("App")
-	.query({
+	.asQuery({
 		args: {},
 		handler: (context) => selfView(context.viewer),
 	});
@@ -267,7 +268,7 @@ export const addDirect = internalMutation({
 // roster subscription.
 export const setLastPath = can("view")
 	.the("App")
-	.mutation({
+	.asMutation({
 		args: { path: v.string() },
 		handler: async (context, { path }) => {
 			if (!isModulePath(path)) return;
@@ -277,7 +278,7 @@ export const setLastPath = can("view")
 	});
 
 /** The caller's last-viewed module route, or null. Read by `/` only. */
-export const getLastPath = gatedInHandler.query({
+export const getLastPath = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -442,7 +443,7 @@ async function resolveEmailChange(
  */
 export const update = can("manage")
 	.the("Members")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("people"),
 			firstName: v.optional(v.string()),
@@ -563,7 +564,7 @@ export const sendEmailChangedNotice = internalAction({
  */
 export const updateOwnProfile = can("view")
 	.the("App")
-	.mutation({
+	.asMutation({
 		args: {
 			phone: clearable(v.string()),
 			vertical: v.optional(v.array(vertical)),
@@ -622,7 +623,7 @@ export const updateOwnProfile = can("view")
  */
 export const addNote = can("manage")
 	.the("Members")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("people"), text: v.string() },
 		handler: async (context, { id, text }) => {
 			unwrap(checkLength(text, TEXT_MAX));
@@ -666,7 +667,7 @@ export const addNote = can("manage")
  */
 export const setGuestAccess = can("manage")
 	.the("Guests")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("people"), expiresAt: v.number() },
 		handler: async (context, { id, expiresAt }) => {
 			const event = { type: "EXTEND_WINDOW", until: expiresAt } as const;
@@ -690,7 +691,7 @@ export const setGuestAccess = can("manage")
 // canonical.
 export const setHost = can("manage")
 	.the("Guests")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("people"),
 			hostedById: clearable(v.id("people")),
@@ -885,7 +886,7 @@ export async function withStatus(
  */
 export const listMembers = can("view")
 	.the("Members")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const rows = [
@@ -902,7 +903,7 @@ export const listMembers = can("view")
 // isBoardLevel). Any signed-in person, staff included, may read it.
 export const listBoardContacts = can("view")
 	.the("Community")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const now = Date.now();
@@ -925,7 +926,7 @@ export const listBoardContacts = can("view")
 /** The Guests tab: guests at any stage, plus former guests. */
 export const listGuests = can("view")
 	.the("Guests")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const rows = [
@@ -949,7 +950,7 @@ async function activeBoardLevel(context: QueryCtx): Promise<Doc<"people">[]> {
  *  these, unfiltered. */
 export const listHosts = can("view")
 	.the("Guests")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const people = await activeBoardLevel(context);
@@ -962,7 +963,7 @@ export const listHosts = can("view")
 // see the Tasks board) but the list itself stays board-level only.
 export const listBoardLevel = can("view")
 	.the("Tasks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const people = await activeBoardLevel(context);
@@ -977,7 +978,7 @@ export const listBoardLevel = can("view")
  */
 export const kickOut = can("manage")
 	.the("Members")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("people") },
 		handler: async (context, { id }) => {
 			unwrap(
@@ -999,7 +1000,7 @@ export const kickOut = can("manage")
  */
 export const upgradeGuestToMember = can("manage")
 	.the("Guests")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("people") },
 		handler: async (context, { id }) => {
 			unwrap(
@@ -1021,7 +1022,7 @@ export const upgradeGuestToMember = can("manage")
  */
 export const completeBoardStep = can("manage")
 	.the("Members")
-	.mutation({
+	.asMutation({
 		args: { personId: v.id("people"), stepId: v.string() },
 		handler: async (context, { personId, stepId }) => {
 			invariant(
@@ -1198,7 +1199,7 @@ export const unmarkBoardStepDone = internalMutation({
  */
 export const logWifiOpen = can("view")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {},
 		handler: async (context) => {
 			const opened = await context.db
@@ -1224,7 +1225,7 @@ export const logWifiOpen = can("view")
 // `sourceUrl`. Returns null when the person has no signature on file.
 export const getAgreementUrl = can("view")
 	.the("Members")
-	.query({
+	.asQuery({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {
 			const sigs = await getManyFrom(
@@ -1248,7 +1249,7 @@ export const getAgreementUrl = can("view")
 // reference.
 export const attendedEvents = can("view")
 	.the("Members")
-	.query({
+	.asQuery({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {
 			const rows = await getManyFrom(

@@ -10,10 +10,9 @@ import {
 	type JSX,
 } from "solid-js";
 
-import { useAbility } from "../../lib/ability.tsx";
+import { useCan } from "../../lib/ability.tsx";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import {
-	canView,
 	entityPath,
 	slugOf,
 	type EntityDescriptor,
@@ -151,7 +150,7 @@ function createLoadedKind(
 export function PeekHost(): JSX.Element {
 	const [params, setParams] = useSearchParams();
 	const navigate = useNavigate();
-	const ability = useAbility();
+	const can = useCan();
 	// One slot per kind that has a peek.
 	const peekable = entityDescriptors.filter(
 		(desc) => desc.peek !== undefined
@@ -163,9 +162,7 @@ export function PeekHost(): JSX.Element {
 	// mounts, not even for the length of a close.
 	function descriptor() {
 		const desc = peekable.find((entry) => entry.key === wanted()?.kind);
-		return desc !== undefined && canView(ability(), desc)
-			? desc
-			: undefined;
+		return desc !== undefined && can.I.open(desc) ? desc : undefined;
 	}
 	const clear = createParameterClearer(
 		PEEK_PARAM,

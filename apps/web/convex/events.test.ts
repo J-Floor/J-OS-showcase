@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityRows, rowsAfter } from "../test-stubs/activityRows.ts";
 import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import {
@@ -18,37 +19,6 @@ import { EVENT_LINK_MAX } from "./lib/validate.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
-
-const BOARD_EMAIL = "boss@example.com";
-const MEMBER_EMAIL = "m@example.com";
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { boardId, asBoard: backend.withIdentity({ email: BOARD_EMAIL }) };
-}
-
-async function seedMember(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: MEMBER_EMAIL,
-			firstName: "M",
-			lastName: "",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email: MEMBER_EMAIL });
-}
 
 const eventInput = {
 	name: "Hackathon Demo Night",
@@ -64,7 +34,7 @@ function localFromEpoch(ms: number): string {
 describe("createEvent", () => {
 	it("rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.createEvent, eventInput)
 		).rejects.toThrow();
@@ -72,8 +42,8 @@ describe("createEvent", () => {
 
 	it("stores name/dates with the caller as createdBy", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -83,14 +53,14 @@ describe("createEvent", () => {
 		expect(doc?.name).toBe(eventInput.name);
 		expect(doc?.startsAt).toBe(utcFromLocal(eventInput.startsAtLocal));
 		expect(doc?.endsAt).toBe(utcFromLocal(eventInput.endsAtLocal));
-		expect(doc?.createdBy).toBe(boardId);
+		expect(doc?.createdBy).toBe(board.id);
 		expect(doc?.createdAt).toEqual(expect.any(Number));
 	});
 
 	it("stores IXDTF local + derived cached epoch", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const id = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const id = await board.mutation(api.events.createEvent, {
 			name: "Demo",
 			startsAtLocal: "2026-09-20T00:01:00+02:00[Europe/Zurich]",
 			endsAtLocal: "2026-09-20T23:59:00+02:00[Europe/Zurich]",
@@ -112,56 +82,56 @@ describe("createEvent", () => {
 
 	it("rejects starts after ends", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				name: "Backwards",
 				startsAtLocal: "2026-10-01T22:01:00+02:00[Europe/Zurich]",
 				endsAtLocal: eventInput.endsAtLocal,
 			})
-		).rejects.toThrow(/EventStartAfterEnd/);
+		).toBeRefusedAs("EventStartAfterEnd");
 	});
 
 	it("rejects a non-Europe/Zurich embedded zone on startsAtLocal", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				name: "Wrong Zone",
 				startsAtLocal: "2026-10-01T09:00:00-07:00[America/Los_Angeles]",
 				endsAtLocal: eventInput.endsAtLocal,
 			})
-		).rejects.toThrow(/EventTimesNotInSiteZone/);
+		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
 
 	it("rejects a non-Europe/Zurich embedded zone on endsAtLocal", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				name: "Wrong Zone",
 				startsAtLocal: eventInput.startsAtLocal,
 				endsAtLocal: "2026-10-01T15:00:00-07:00[America/Los_Angeles]",
 			})
-		).rejects.toThrow(/EventTimesNotInSiteZone/);
+		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
 
 	it("rejects a local time with no embedded zone", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				name: "No Zone",
 				startsAtLocal: "2026-10-01T09:00:00+02:00",
 				endsAtLocal: eventInput.endsAtLocal,
 			})
-		).rejects.toThrow(/InvalidZonedValue/);
+		).toBeRefusedAs("InvalidZonedValue");
 	});
 
 	it("accepts an Europe/Zurich embedded zone (still works)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -175,9 +145,9 @@ describe("createEvent", () => {
 describe("listEvents", () => {
 	it("lets any entitled member see the list (view is granted to guests+)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		await asBoard.mutation(api.events.createEvent, eventInput);
-		const asMember = await seedMember(backend);
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.events.createEvent, eventInput);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		const all = await asMember.query(api.events.listEvents, {});
 		expect(all).toHaveLength(1);
 		expect(all[0].name).toBe(eventInput.name);
@@ -188,26 +158,26 @@ describe("listEvents", () => {
 		const asStranger = backend.withIdentity({
 			email: "nobody@example.com",
 		});
-		await expect(
-			asStranger.query(api.events.listEvents, {})
-		).rejects.toThrow("Forbidden");
+		await expect(asStranger.query(api.events.listEvents, {})).toBeRefusedAs(
+			"Forbidden"
+		);
 	});
 
 	it("returns events newest first", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const firstId = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const firstId = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "Older",
 		});
 		await backend.run(async (context) =>
 			context.db.patch(firstId, { createdAt: Date.now() - 1000 })
 		);
-		const secondId = await asBoard.mutation(api.events.createEvent, {
+		const secondId = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "Newer",
 		});
-		const all = await asBoard.query(api.events.listEvents, {});
+		const all = await board.query(api.events.listEvents, {});
 		expect(all.map((event) => event._id)).toEqual([secondId, firstId]);
 	});
 });
@@ -215,12 +185,12 @@ describe("listEvents", () => {
 describe("deleteEvent", () => {
 	it("rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.deleteEvent, { eventId })
 		).rejects.toThrow();
@@ -228,14 +198,14 @@ describe("deleteEvent", () => {
 
 	it("deletes the event immediately and schedules the attendance purge", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await backend.run((context) =>
 			context.db.insert("eventAttendance", {
-				personId: boardId,
+				personId: board.id,
 				eventId,
 				confirmedAt: Date.now(),
 			})
@@ -246,7 +216,7 @@ describe("deleteEvent", () => {
 			)
 		).toHaveLength(1);
 
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 
 		// The event itself is gone synchronously.
 		const result = await backend.query(api.events.getEventPublic, {
@@ -276,15 +246,15 @@ describe("deleteEvent", () => {
 describe("purgeEventAttendance", () => {
 	it("deletes an event's attendance rows in a bounded batch", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await backend.run(async (context) => {
 			for (let index = 0; index < 3; index++) {
 				await context.db.insert("eventAttendance", {
-					personId: boardId,
+					personId: board.id,
 					eventId,
 					confirmedAt: Date.now(),
 				});
@@ -311,12 +281,12 @@ describe("purgeEventAttendance", () => {
 describe("updateEvent", () => {
 	it("rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.updateEvent, {
 				eventId,
@@ -327,12 +297,12 @@ describe("updateEvent", () => {
 
 	it("patches only the name, leaving dates unchanged", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Renamed Demo Night",
 		});
@@ -354,14 +324,14 @@ describe("updateEvent", () => {
 
 	it("patches startsAtLocal and endsAtLocal, leaving the name unchanged", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const newStartsAtLocal = "2026-11-01T18:00:00+01:00[Europe/Zurich]";
 		const newEndsAtLocal = "2026-11-01T22:00:00+01:00[Europe/Zurich]";
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: newStartsAtLocal,
 			endsAtLocal: newEndsAtLocal,
@@ -380,14 +350,14 @@ describe("updateEvent", () => {
 
 	it("rejects a blank name (leaves the event labelled)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await expect(
-			asBoard.mutation(api.events.updateEvent, { eventId, name: "   " })
-		).rejects.toThrow(/EventNameRequired/);
+			board.mutation(api.events.updateEvent, { eventId, name: "   " })
+		).toBeRefusedAs("EventNameRequired");
 		const doc = await backend.run(async (context) =>
 			context.db.get(eventId)
 		);
@@ -396,18 +366,18 @@ describe("updateEvent", () => {
 
 	it("rejects a lone Starts edit that would invert the interval", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		// Move Starts to after the existing Ends — must be rejected, not stored.
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				startsAtLocal: "2026-10-01T22:01:00+02:00[Europe/Zurich]",
 			})
-		).rejects.toThrow(/EventStartAfterEnd/);
+		).toBeRefusedAs("EventStartAfterEnd");
 		const doc = await backend.run(async (context) =>
 			context.db.get(eventId)
 		);
@@ -419,7 +389,7 @@ describe("updateEvent", () => {
 
 	it("supplying only startsAtLocal updates just the start fields, leaving endsAtLocal as it was", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		// A row inserted directly (bypassing createEvent), with *Local derived
 		// from its own epochs (required by the schema).
 		const legacyStartsAt = utcFromLocal(eventInput.startsAtLocal);
@@ -438,14 +408,14 @@ describe("updateEvent", () => {
 				),
 				endsAt: legacyEndsAt,
 				endsAtLocal: legacyEndsAtLocal,
-				createdBy: boardId,
+				createdBy: board.id,
 				createdAt: Date.now(),
 			})
 		);
 		// Must stay before the existing (untouched) endsAt, which is
 		// eventInput's 2026-10-01T22:00 Zurich.
 		const newStartsAtLocal = "2026-09-25T09:00:00+02:00[Europe/Zurich]";
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: newStartsAtLocal,
 		});
@@ -467,13 +437,13 @@ describe("updateEvent", () => {
 		// fields.endsAtLocal`, this row's *Local would be wiped and this
 		// assertion would catch it.
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const newStartsAtLocal = "2026-09-25T09:00:00+02:00[Europe/Zurich]";
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: newStartsAtLocal,
 		});
@@ -486,7 +456,7 @@ describe("updateEvent", () => {
 
 	it("accepts an edit when both *Local are supplied", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const startsAt = utcFromLocal(eventInput.startsAtLocal);
 		const endsAt = utcFromLocal(eventInput.endsAtLocal);
 		const eventId = await backend.run((context) =>
@@ -496,11 +466,11 @@ describe("updateEvent", () => {
 				startsAtLocal: zonedLocalFromEpoch(startsAt, SITE_TIMEZONE),
 				endsAt,
 				endsAtLocal: zonedLocalFromEpoch(endsAt, SITE_TIMEZONE),
-				createdBy: boardId,
+				createdBy: board.id,
 				createdAt: Date.now(),
 			})
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: eventInput.startsAtLocal,
 			endsAtLocal: eventInput.endsAtLocal,
@@ -512,44 +482,44 @@ describe("updateEvent", () => {
 
 	it("rejects a non-Europe/Zurich embedded zone on a supplied startsAtLocal", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				startsAtLocal: "2026-10-01T09:00:00-07:00[America/Los_Angeles]",
 			})
-		).rejects.toThrow(/EventTimesNotInSiteZone/);
+		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
 
 	it("rejects a non-Europe/Zurich embedded zone on a supplied endsAtLocal", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				endsAtLocal: "2026-10-01T15:00:00-07:00[America/Los_Angeles]",
 			})
-		).rejects.toThrow(/EventTimesNotInSiteZone/);
+		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
 
 	it("accepts an Europe/Zurich embedded zone on update (still works)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		// Before eventInput's existing endsAtLocal (2026-10-01T22:00 Zurich).
 		const newStartsAtLocal = "2026-10-01T19:00:00+02:00[Europe/Zurich]";
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: newStartsAtLocal,
 		});
@@ -561,12 +531,12 @@ describe("updateEvent", () => {
 describe("listEventAttendees", () => {
 	it("rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.query(api.events.listEventAttendees, { eventId })
 		).rejects.toThrow();
@@ -574,8 +544,8 @@ describe("listEventAttendees", () => {
 
 	it("resolves attendees to name/email/confirmedAt, newest first", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -614,7 +584,7 @@ describe("listEventAttendees", () => {
 			});
 		});
 
-		const attendees = await asBoard.query(api.events.listEventAttendees, {
+		const attendees = await board.query(api.events.listEventAttendees, {
 			eventId,
 		});
 
@@ -636,8 +606,8 @@ describe("listEventAttendees", () => {
 
 	it("skips an attendance row whose person no longer exists", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -660,7 +630,7 @@ describe("listEventAttendees", () => {
 		);
 		await backend.run(async (context) => context.db.delete(ghost));
 
-		const attendees = await asBoard.query(api.events.listEventAttendees, {
+		const attendees = await board.query(api.events.listEventAttendees, {
 			eventId,
 		});
 		expect(attendees).toEqual([]);
@@ -670,7 +640,7 @@ describe("listEventAttendees", () => {
 describe("getEventPublic", () => {
 	it("returns name, dates (epoch + zoned), and ended, unauthenticated", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		// Dated relative to now, so `ended: false` holds whatever day this
 		// runs. eventInput's fixed date passed on 2026-10-01 and turned this red.
 		const now = Date.now();
@@ -679,10 +649,7 @@ describe("getEventPublic", () => {
 			startsAtLocal: localFromEpoch(now + 86_400_000),
 			endsAtLocal: localFromEpoch(now + 2 * 86_400_000),
 		};
-		const eventId = await asBoard.mutation(
-			api.events.createEvent,
-			upcoming
-		);
+		const eventId = await board.mutation(api.events.createEvent, upcoming);
 		const result = await backend.query(api.events.getEventPublic, {
 			eventId,
 		});
@@ -712,8 +679,8 @@ describe("getEventPublic", () => {
 
 	it("returns null for a missing event", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -726,8 +693,8 @@ describe("getEventPublic", () => {
 
 	it("ended is false for an event whose endsAt is still in the future (boundary: now + 100000)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Still Open",
 			startsAtLocal: localFromEpoch(Date.now()),
 			endsAtLocal: localFromEpoch(Date.now() + 100_000),
@@ -740,8 +707,8 @@ describe("getEventPublic", () => {
 
 	it("ended is true for an event whose endsAt is in the past (boundary: now - 1000)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Already Over",
 			startsAtLocal: localFromEpoch(Date.now() - 200_000),
 			endsAtLocal: localFromEpoch(Date.now() - 1000),
@@ -756,20 +723,20 @@ describe("getEventPublic", () => {
 describe("event name length cap", () => {
 	it("createEvent and updateEvent reject a 201-char name", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const message = /FieldTooLong/;
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				...eventInput,
 				name: "n".repeat(201),
 			})
 		).rejects.toThrow(message);
-		const eventId = await asBoard.mutation(
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				name: "n".repeat(201),
 			})
@@ -780,27 +747,27 @@ describe("event name length cap", () => {
 describe("updateEvent on a vanished event", () => {
 	it("is EventNotFound", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await backend.run((context) => context.db.delete(eventId));
 		await expect(
-			asBoard.mutation(api.events.updateEvent, { eventId, name: "Gone" })
-		).rejects.toThrow(/EventNotFound/);
+			board.mutation(api.events.updateEvent, { eventId, name: "Gone" })
+		).toBeRefusedAs("EventNotFound");
 	});
 });
 
 describe("event TV fields", () => {
 	it("stores description, showOnTv and a cutoff from a zoned local", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			description: "Demos and drinks.",
 			showOnTv: true,
@@ -814,18 +781,18 @@ describe("event TV fields", () => {
 	});
 	it("resets the cutoff with null", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			tvUntilLocal: "2026-10-03T12:00:00+02:00[Europe/Zurich]",
 		});
 		const before = await backend.run((context) => context.db.get(eventId));
 		expect(before?.tvUntil).toBeDefined();
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			tvUntilLocal: null,
 		});
@@ -834,46 +801,46 @@ describe("event TV fields", () => {
 	});
 	it("refuses a cutoff in another zone", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				tvUntilLocal: "2026-10-03T12:00:00-07:00[America/Los_Angeles]",
 			})
-		).rejects.toThrow(/EventTimesNotInSiteZone/);
+		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
 	it("refuses a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.updateEvent, {
 				eventId,
 				showOnTv: true,
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 	it("clears the description with an empty or blank string", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		for (const blank of ["", "   "]) {
-			await asBoard.mutation(api.events.updateEvent, {
+			await board.mutation(api.events.updateEvent, {
 				eventId,
 				description: "Demos and drinks.",
 			});
-			await asBoard.mutation(api.events.updateEvent, {
+			await board.mutation(api.events.updateEvent, {
 				eventId,
 				description: blank,
 			});
@@ -885,21 +852,21 @@ describe("event TV fields", () => {
 
 async function seedEvent() {
 	const backend = convexTest(schema, modules);
-	const { asBoard } = await seedBoard(backend);
-	const eventId = await asBoard.mutation(api.events.createEvent, eventInput);
-	return { backend, asBoard, eventId };
+	const board = await someoneIn("board").signsInTo(backend);
+	const eventId = await board.mutation(api.events.createEvent, eventInput);
+	return { backend, board, eventId };
 }
 
 describe("event link", () => {
 	it("stores the link normalised and clears it with null", async () => {
-		const { backend, asBoard, eventId } = await seedEvent();
-		await asBoard.mutation(api.events.updateEvent, {
+		const { backend, board, eventId } = await seedEvent();
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: "  example.com/demo-night ",
 		});
 		let row = await backend.run((context) => context.db.get(eventId));
 		expect(row?.link).toBe("https://example.com/demo-night");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: null,
 		});
@@ -907,12 +874,12 @@ describe("event link", () => {
 		expect(row?.link).toBeUndefined();
 	});
 	it("clears the link with a blank string", async () => {
-		const { backend, asBoard, eventId } = await seedEvent();
-		await asBoard.mutation(api.events.updateEvent, {
+		const { backend, board, eventId } = await seedEvent();
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: "https://example.com/e",
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: "   ",
 		});
@@ -920,69 +887,69 @@ describe("event link", () => {
 		expect(row?.link).toBeUndefined();
 	});
 	it("refuses a non-http link and an over-long one", async () => {
-		const { asBoard, eventId } = await seedEvent();
+		const { board, eventId } = await seedEvent();
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				link: "javascript:alert(1)",
 			})
-		).rejects.toThrow(/LinkNotHttp/);
+		).toBeRefusedAs("LinkNotHttp");
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				link: `https://example.com/${"a".repeat(EVENT_LINK_MAX + 1)}`,
 			})
-		).rejects.toThrow(/LinkTooLong/);
+		).toBeRefusedAs("LinkTooLong");
 	});
 	it("refuses a non-ASCII link that normalises beyond the cap", async () => {
-		const { backend, asBoard, eventId } = await seedEvent();
+		const { backend, board, eventId } = await seedEvent();
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				link: `example.com/?q=${"é".repeat(900)}x`,
 			})
-		).rejects.toThrow(/LinkTooLong/);
+		).toBeRefusedAs("LinkTooLong");
 		const row = await backend.run((context) => context.db.get(eventId));
 		expect(row?.link).toBeUndefined();
 	});
 	it("stores a link just under the cap", async () => {
-		const { backend, asBoard, eventId } = await seedEvent();
+		const { backend, board, eventId } = await seedEvent();
 		const prefix = "https://example.com/";
 		const link = prefix + "a".repeat(EVENT_LINK_MAX - prefix.length);
-		await asBoard.mutation(api.events.updateEvent, { eventId, link });
+		await board.mutation(api.events.updateEvent, { eventId, link });
 		const row = await backend.run((context) => context.db.get(eventId));
 		expect(row?.link).toBe(link);
 	});
 	it("refuses a non-board caller", async () => {
 		const { backend, eventId } = await seedEvent();
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.updateEvent, {
 				eventId,
 				link: "https://example.com/e",
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 	it("lists the link for the board only", async () => {
-		const { backend, asBoard, eventId } = await seedEvent();
-		await asBoard.mutation(api.events.updateEvent, {
+		const { backend, board, eventId } = await seedEvent();
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: "https://example.com/e",
 		});
-		const asMember = await seedMember(backend);
-		const [forBoard] = await asBoard.query(api.events.listEvents, {});
+		const asMember = await someoneIn("member").signsInTo(backend);
+		const [forBoard] = await board.query(api.events.listEvents, {});
 		const [forMember] = await asMember.query(api.events.listEvents, {});
 		expect(forBoard.link).toBe("https://example.com/e");
 		expect(forMember.link).toBeUndefined();
 	});
 	it("re-syncs the slide of an event on the TV when only the link changes", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
-		const { backend, asBoard, eventId } = await seedEvent();
+		const { backend, board, eventId } = await seedEvent();
 		await backend.run((context) =>
 			context.db.patch(eventId, { showOnTv: true })
 		);
 		expect(await pendingSyncs(backend)).toEqual([]);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: "https://example.com/e",
 		});
@@ -1000,18 +967,18 @@ async function storeBlob(backend: ReturnType<typeof convexTest>, type: string) {
 describe("event picture", () => {
 	it("attaches a valid image and deletes the old blob on replace", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const first = await storeBlob(backend, "image/png");
 		const second = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: first,
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: second,
 		});
@@ -1019,30 +986,30 @@ describe("event picture", () => {
 			context.storage.getUrl(first)
 		);
 		expect(gone).toBeNull();
-		const url = await asBoard.query(api.events.getEventPictureUrl, {
+		const url = await board.query(api.events.getEventPictureUrl, {
 			eventId,
 		});
 		expect(url).not.toBeNull();
 	});
 	it("refuses a non-image blob and keeps the old picture", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const good = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: good,
 		});
 		const bad = await storeBlob(backend, "text/plain");
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId,
 				pictureId: bad,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 		expect(
 			await backend.run((context) => context.storage.getUrl(good))
 		).not.toBeNull();
@@ -1051,40 +1018,34 @@ describe("event picture", () => {
 	});
 	it("refuses a picture another event or a slide already holds", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const first = await asBoard.mutation(
-			api.events.createEvent,
-			eventInput
-		);
-		const second = await asBoard.mutation(
-			api.events.createEvent,
-			eventInput
-		);
+		const board = await someoneIn("board").signsInTo(backend);
+		const first = await board.mutation(api.events.createEvent, eventInput);
+		const second = await board.mutation(api.events.createEvent, eventInput);
 		const shared = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId: first,
 			pictureId: shared,
 		});
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId: second,
 				pictureId: shared,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 		const onSlide = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.tv.createSlide, {
+		await board.mutation(api.tv.createSlide, {
 			title: "S",
 			kind: "image",
 			fileId: onSlide,
 		});
 		await expect(
-			asBoard.mutation(api.events.updateEvent, {
+			board.mutation(api.events.updateEvent, {
 				eventId: second,
 				pictureId: onSlide,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 		// re-sending its own picture is a no-op, not a refusal
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId: first,
 			pictureId: shared,
 		});
@@ -1094,23 +1055,23 @@ describe("event picture", () => {
 	});
 	it("does not wedge when the old blob has already vanished", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const old = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: old,
 		});
 		await backend.run((context) => context.storage.delete(old));
 		const next = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: next,
 		});
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 		expect(
 			await backend.run((context) => context.db.get(eventId))
 		).toBeNull();
@@ -1120,17 +1081,17 @@ describe("event picture", () => {
 	});
 	it("removes the picture with null and on delete", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const file = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: file,
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: null,
 		});
@@ -1138,32 +1099,32 @@ describe("event picture", () => {
 			await backend.run((context) => context.storage.getUrl(file))
 		).toBeNull();
 		const second = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: second,
 		});
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 		expect(
 			await backend.run((context) => context.storage.getUrl(second))
 		).toBeNull();
 	});
 	it("discards an unattached upload but keeps an attached one", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const held = await storeBlob(backend, "image/png");
 		const loose = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: held,
 		});
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: held,
 		});
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: loose,
 		});
 		expect(
@@ -1175,12 +1136,12 @@ describe("event picture", () => {
 	});
 	it("discarding a blob that is already gone does not throw", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const loose = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: loose,
 		});
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: loose,
 		});
 		expect(
@@ -1189,14 +1150,14 @@ describe("event picture", () => {
 	});
 	it("a member can read the picture URL but cannot write or discard", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const asMember = await seedMember(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const picture = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: picture,
 		});
@@ -1220,14 +1181,14 @@ describe("event picture", () => {
 	});
 	it("discard leaves a blob a TV slide holds", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const file = await storeBlob(backend, "image/png");
-		await asBoard.mutation(api.tv.createSlide, {
+		await board.mutation(api.tv.createSlide, {
 			title: "S",
 			kind: "image",
 			fileId: file,
 		});
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: file,
 		});
 		expect(
@@ -1253,17 +1214,17 @@ describe("events on the TV", () => {
 	it("schedules one sync for a burst of edits to an event on the TV", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnTv: true,
 		});
 		const editedAt = Date.now();
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Pitch night",
 		});
@@ -1278,12 +1239,12 @@ describe("events on the TV", () => {
 	it("schedules no sync for an event that never was on the TV", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Pitch night",
 		});
@@ -1293,8 +1254,8 @@ describe("events on the TV", () => {
 	it("schedules the sync that takes the event off when the switch goes off", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -1303,7 +1264,7 @@ describe("events on the TV", () => {
 			context.db.patch(eventId, { showOnTv: true })
 		);
 		expect(await pendingSyncs(backend)).toEqual([]);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnTv: false,
 		});
@@ -1314,22 +1275,22 @@ describe("events on the TV", () => {
 	it("deleting an event on the TV cancels its pending and transition syncs and syncs it at once", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		// Ahead of now, so the sync below schedules its start, end and cutoff jobs.
 		const startsAt = Date.now() + 86_400_000;
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Demo night",
 			startsAtLocal: localFromEpoch(startsAt),
 			endsAtLocal: localFromEpoch(startsAt + 3_600_000),
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnTv: true,
 		});
 		await backend.mutation(internal.tvEvents.syncEventSlide, { eventId });
 		// The edit's delayed sync plus three transitions.
 		expect(await pendingSyncs(backend)).toHaveLength(4);
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 		const jobs = await pendingSyncs(backend);
 		expect(jobs.map((job): unknown => job.args)).toEqual([[{ eventId }]]);
 		expect(jobs[0].scheduledTime).toBeLessThanOrEqual(Date.now());
@@ -1343,13 +1304,13 @@ describe("event website flag", () => {
 
 	it("sets and clears showOnWebsite without touching name or times", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await backend.run((context) => context.db.get(eventId));
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnWebsite: true,
 		});
@@ -1358,7 +1319,7 @@ describe("event website flag", () => {
 		expect(on?.name).toBe(before?.name);
 		expect(on?.startsAt).toBe(before?.startsAt);
 		expect(on?.endsAt).toBe(before?.endsAt);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnWebsite: false,
 		});
@@ -1368,8 +1329,8 @@ describe("event website flag", () => {
 	it("does not schedule a TV sync for the flag alone, even for an event on the TV", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -1377,13 +1338,13 @@ describe("event website flag", () => {
 		await backend.run((context) =>
 			context.db.patch(eventId, { showOnTv: true })
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnWebsite: true,
 		});
 		expect(await pendingSyncs(backend)).toEqual([]);
 		// A real TV field change on the same event still schedules one.
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Pitch night",
 		});
@@ -1393,15 +1354,15 @@ describe("event website flag", () => {
 	it("still schedules a TV sync when the flag comes with a TV field", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		await backend.run((context) =>
 			context.db.patch(eventId, { showOnTv: true })
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			showOnWebsite: true,
 			description: "Doors at seven",
@@ -1411,18 +1372,18 @@ describe("event website flag", () => {
 	});
 	it("refuses a non-board member", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.updateEvent, {
 				eventId,
 				showOnWebsite: true,
 			})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		const row = await backend.run((context) => context.db.get(eventId));
 		expect(row?.showOnWebsite).toBeUndefined();
 	});
@@ -1431,20 +1392,20 @@ describe("event website flag", () => {
 describe("listWebsiteEvents", () => {
 	it("returns only ticked events, with public fields only", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const shown = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const shown = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "Shown",
 		});
-		const onTv = await asBoard.mutation(api.events.createEvent, {
+		const onTv = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "On TV only",
 		});
-		const unticked = await asBoard.mutation(api.events.createEvent, {
+		const unticked = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "Unticked",
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId: shown,
 			description: "Demos and drinks.",
 			link: "https://example.com/rsvp",
@@ -1468,13 +1429,13 @@ describe("listWebsiteEvents", () => {
 	});
 	it("lists the newest events first, so the cap drops the oldest", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		for (const name of ["First", "Second", "Third"]) {
-			const eventId = await asBoard.mutation(api.events.createEvent, {
+			const eventId = await board.mutation(api.events.createEvent, {
 				...eventInput,
 				name,
 			});
-			await asBoard.mutation(api.events.updateEvent, {
+			await board.mutation(api.events.updateEvent, {
 				eventId,
 				showOnWebsite: true,
 			});
@@ -1491,16 +1452,16 @@ describe("listWebsiteEvents", () => {
 describe("updateEvent description clear", () => {
 	it("a null description removes the description", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			description: "Bring a laptop",
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			description: null,
 		});
@@ -1514,8 +1475,8 @@ describe("updateEvent description clear", () => {
 describe("createEvent text rules", () => {
 	it("trims the name it stores", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(api.events.createEvent, {
 			...eventInput,
 			name: "  Padded Night  ",
 		});
@@ -1527,13 +1488,13 @@ describe("createEvent text rules", () => {
 
 	it("refuses a blank name and writes no event", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
-			asBoard.mutation(api.events.createEvent, {
+			board.mutation(api.events.createEvent, {
 				...eventInput,
 				name: "   ",
 			})
-		).rejects.toThrow(/EventNameRequired/);
+		).toBeRefusedAs("EventNameRequired");
 		const rows = await backend.run(async (context) =>
 			context.db.query("events").collect()
 		);
@@ -1545,8 +1506,8 @@ describe("createEvent text rules", () => {
 describe("activity log", () => {
 	it("createEvent logs one event.created row with the caller as actor", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -1554,7 +1515,7 @@ describe("activity log", () => {
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({
 			kind: "event.created",
-			actorId: boardId,
+			actorId: board.id,
 			actor: "person",
 			module: "events",
 			entity: `events:${eventId}`,
@@ -1567,13 +1528,13 @@ describe("activity log", () => {
 
 	it("updateEvent logs one field edit with its values for the name", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Renamed Demo Night",
 		});
@@ -1581,7 +1542,7 @@ describe("activity log", () => {
 		expect(fresh).toHaveLength(1);
 		expect(fresh[0]).toMatchObject({
 			kind: "event.updated",
-			actorId: boardId,
+			actorId: board.id,
 			entity: `events:${eventId}`,
 			label: "Renamed Demo Night",
 			details: {
@@ -1595,13 +1556,13 @@ describe("activity log", () => {
 
 	it("updateEvent logs a description change as a field name with no values", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			description: "Bring a laptop and a secret plan",
 		});
@@ -1616,13 +1577,13 @@ describe("activity log", () => {
 
 	it("updateEvent with nothing changed logs no row", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: eventInput.name,
 		});
@@ -1631,13 +1592,13 @@ describe("activity log", () => {
 
 	it("updateEvent with several changes logs one fields row naming each", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Renamed Demo Night",
 			description: "Notes",
@@ -1652,18 +1613,18 @@ describe("activity log", () => {
 
 	it("deleteEvent logs one event.deleted row", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 		const fresh = await rowsAfter(backend, before);
 		expect(fresh).toHaveLength(1);
 		expect(fresh[0]).toMatchObject({
 			kind: "event.deleted",
-			actorId: boardId,
+			actorId: board.id,
 			entity: `events:${eventId}`,
 			label: eventInput.name,
 			details: { type: "none" },
@@ -1671,8 +1632,8 @@ describe("activity log", () => {
 	});
 	it("a lone Starts edit logs one fieldEdit with the epoch before and after", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
@@ -1680,7 +1641,7 @@ describe("activity log", () => {
 			context.db.get(eventId)
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: "2026-10-01T19:00:00+02:00[Europe/Zurich]",
 		});
@@ -1699,13 +1660,13 @@ describe("activity log", () => {
 
 	it("a Starts and Ends edit logs one fields row naming the two epochs", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await asBoard.mutation(
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await board.mutation(
 			api.events.createEvent,
 			eventInput
 		);
 		const before = await activityRows(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			startsAtLocal: "2026-10-01T19:00:00+02:00[Europe/Zurich]",
 			endsAtLocal: "2026-10-01T23:00:00+02:00[Europe/Zurich]",

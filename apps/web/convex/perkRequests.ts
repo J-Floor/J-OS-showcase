@@ -175,7 +175,7 @@ async function openRequestFor(
  */
 export const requestPerk = can("view")
 	.the("Perks")
-	.mutation({
+	.asMutation({
 		args: { perkId: v.id("perks"), note: v.optional(v.string()) },
 		handler: async (
 			context,
@@ -229,7 +229,7 @@ export const requestPerk = can("view")
 /** The caller's open requests: what the sheet shows as "Requested on". */
 export const myOpenPerkRequests = can("view")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<MyOpenPerkRequest[]> => {
 			const open = await openRequestsOf(context, context.viewer._id);
@@ -257,7 +257,7 @@ type PerkRequestList = {
  */
 export const listPerkRequests = can("manage")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<PerkRequestList> => {
 			const requests = await context.db
@@ -276,7 +276,7 @@ export const listPerkRequests = can("manage")
  *  roster: far above real volume, and it bounds one response. */
 export const listRequestsForPerk = can("manage")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: { perkId: v.id("perks") },
 		handler: async (context, { perkId }): Promise<PerkRequestRow[]> => {
 			const requests = await context.db
@@ -297,7 +297,7 @@ export const listRequestsForPerk = can("manage")
  *  of failing validation. */
 export const getPerkRequest = can("manage")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: { requestId: v.string() },
 		handler: async (context, args): Promise<PerkRequestRow | null> => {
 			const requestId = context.db.normalizeId(
@@ -355,7 +355,7 @@ async function moveRequest(
  *  status it already has is a no-op. */
 export const setPerkRequestStatus = can("manage")
 	.the("Perks")
-	.mutation({
+	.asMutation({
 		args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
 		handler: async (context, { requestId, status }): Promise<null> => {
 			const request = await getOrRefuse(context.db, requestId, {

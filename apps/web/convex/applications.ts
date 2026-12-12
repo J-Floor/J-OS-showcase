@@ -273,7 +273,7 @@ function blockedApplicationEmail(
  */
 export const list = can("view")
 	.the("Applications")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			// Verified only, by index: an unverified sign-up lies outside the
@@ -304,7 +304,7 @@ export const list = can("view")
  */
 export const setScore = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { personId: v.id("people"), value: v.optional(v.number()) },
 		handler: async (context, { personId, value }) => {
 			const person = await context.db.get(personId);
@@ -412,7 +412,7 @@ async function applyDecision(
  */
 export const decide = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { personId: v.id("people"), decision: boardDecision },
 		handler: async (context, { personId, decision }) => {
 			unwrap(
@@ -437,7 +437,7 @@ export const decide = can("manage")
  *  into calls of at most TRIAGE_BATCH_MAX. */
 export const decideMany = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { personIds: v.array(v.id("people")), decision: boardDecision },
 		handler: async (context, { personIds, decision }) => {
 			await applyToAll(
@@ -459,7 +459,7 @@ export const decideMany = can("manage")
 /** Board undo for a mis-clicked deny: back into the queue, `deniedAt` cleared. */
 export const undeny = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {
 			unwrap(
@@ -571,7 +571,7 @@ export const insertApplication = internalMutation({
 // Public, unauthenticated submit for the `/sign-up` page. The reCAPTCHA check is
 // the gate; on success it hands off to the internal insert mutation. Actions can
 // fetch in the default runtime, so no "use node".
-export const submitApplication = publicEndpoint.action({
+export const submitApplication = publicEndpoint.asAction({
 	args: { ...applicationInput, token: v.string() },
 	handler: async (context, args): Promise<{ status: "pending" }> => {
 		// Distinct server-side error (not the generic bot message) so ops can
@@ -730,7 +730,7 @@ export const confirmApplicationByToken = internalMutation({
 	},
 });
 
-export const confirmApplication = publicEndpoint.action({
+export const confirmApplication = publicEndpoint.asAction({
 	args: { token: v.string() },
 	handler: (
 		context,

@@ -181,22 +181,22 @@ describe("perkRequests gates", () => {
 		const asStaff = backend.withIdentity({ email: CALLER });
 		await expect(
 			asStaff.mutation(api.perkRequests.requestPerk, { perkId })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asStaff.query(api.perkRequests.myOpenPerkRequests, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asStaff.query(api.perkRequests.listPerkRequests, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asStaff.query(api.perkRequests.listRequestsForPerk, { perkId })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			asStaff.mutation(api.perkRequests.setPerkRequestStatus, {
 				requestId,
 				status: "granted",
 			})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		expect(await requestRows(backend)).toEqual([
 			expect.objectContaining({ _id: requestId, status: "requested" }),
 		]);
@@ -214,18 +214,18 @@ describe("perkRequests gates", () => {
 			const asCaller = backend.withIdentity({ email: CALLER });
 			await expect(
 				asCaller.query(api.perkRequests.listPerkRequests, {})
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 			await expect(
 				asCaller.query(api.perkRequests.listRequestsForPerk, {
 					perkId,
 				})
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 			await expect(
 				asCaller.mutation(api.perkRequests.setPerkRequestStatus, {
 					requestId,
 					status: "declined",
 				})
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 			expect(await requestRows(backend)).toEqual([
 				expect.objectContaining({
 					_id: requestId,
@@ -276,22 +276,22 @@ describe("perkRequests gates", () => {
 		);
 		await expect(
 			backend.mutation(api.perkRequests.requestPerk, { perkId })
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		await expect(
 			backend.query(api.perkRequests.myOpenPerkRequests, {})
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		await expect(
 			backend.query(api.perkRequests.listPerkRequests, {})
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		await expect(
 			backend.query(api.perkRequests.listRequestsForPerk, { perkId })
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		await expect(
 			backend.mutation(api.perkRequests.setPerkRequestStatus, {
 				requestId,
 				status: "granted",
 			})
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 	});
 
 	it("refuses a guest whose window has closed", async () => {
@@ -304,7 +304,7 @@ describe("perkRequests gates", () => {
 			backend
 				.withIdentity({ email: CALLER })
 				.mutation(api.perkRequests.requestPerk, { perkId })
-		).rejects.toThrow(/AccessExpired/);
+		).toBeRefusedAs("AccessExpired");
 		expect(await requestRows(backend)).toHaveLength(0);
 	});
 });
@@ -456,7 +456,7 @@ describe("requestPerk", () => {
 		const perkId = await seedPerk(backend, { validUntil: "2026-10-28" });
 		await expect(
 			asRequester.mutation(api.perkRequests.requestPerk, { perkId })
-		).rejects.toThrow(/PerkExpired/);
+		).toBeRefusedAs("PerkExpired");
 		expect(await requestRows(backend)).toHaveLength(0);
 		expect(await dispatches(backend)).toHaveLength(0);
 	});
@@ -473,7 +473,7 @@ describe("requestPerk", () => {
 		await backend.run((context) => context.db.delete(perkId));
 		await expect(
 			asRequester.mutation(api.perkRequests.requestPerk, { perkId })
-		).rejects.toThrow(/PerkNotFound/);
+		).toBeRefusedAs("PerkNotFound");
 		expect(await requestRows(backend)).toHaveLength(0);
 		expect(await dispatches(backend)).toHaveLength(0);
 	});
@@ -530,7 +530,7 @@ describe("requestPerk", () => {
 				perkId,
 				note: "n".repeat(TEXT_MAX + 1),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 		expect(await requestRows(backend)).toHaveLength(0);
 		expect(await dispatches(backend)).toHaveLength(0);
 	});
@@ -868,7 +868,7 @@ describe("setPerkRequestStatus", () => {
 				requestId,
 				status: "granted",
 			})
-		).rejects.toThrow(/PerkRequestNotFound/);
+		).toBeRefusedAs("PerkRequestNotFound");
 	});
 });
 
@@ -1053,13 +1053,13 @@ describe("getPerkRequest", () => {
 			const asCaller = backend.withIdentity({ email: CALLER });
 			await expect(
 				asCaller.query(api.perkRequests.getPerkRequest, { requestId })
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 			// legacy:start old-log-endpoints
 			await expect(
 				asCaller.query(api.perkRequests.perkRequestHistory, {
 					requestId,
 				})
-			).rejects.toThrow(/Forbidden/);
+			).toBeRefusedAs("Forbidden");
 			// legacy:end old-log-endpoints
 		}
 	);
@@ -1068,11 +1068,11 @@ describe("getPerkRequest", () => {
 		const { backend, requestId } = await requested();
 		await expect(
 			backend.query(api.perkRequests.getPerkRequest, { requestId })
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		// legacy:start old-log-endpoints
 		await expect(
 			backend.query(api.perkRequests.perkRequestHistory, { requestId })
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		// legacy:end old-log-endpoints
 	});
 

@@ -4,6 +4,7 @@ import { ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, vi, describe } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import { drawSignedPdf } from "./agreements/pdf.ts";
@@ -122,7 +123,7 @@ describe("signAgreement", () => {
 			backend
 				.withIdentity({ email: "ada@example.com" })
 				.action(api.agreements.signAgreement, { signaturePng: PNG_1PX })
-		).rejects.toThrow(/AgreementAlreadySigned/);
+		).toBeRefusedAs("AgreementAlreadySigned");
 		const sigs = await backend.run((context) =>
 			context.db.query("signatures").collect()
 		);
@@ -223,58 +224,38 @@ describe("signingContext for people with no applications row", () => {
 	});
 });
 
-async function onboardingMember(
-	access: { accessFrom?: number; accessUntil?: number },
-	email: string
-) {
-	const backend = convexTest(schema, modules);
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Ada",
-			lastName: "Lovelace",
-			tier: "member",
-			stage: "onboarding",
-			stageSince: Date.now(),
-			...access,
-		})
-	);
-	return backend.withIdentity({ email });
-}
-
 describe("signingContext requires an entitled person", () => {
 	const ONE_DAY = 24 * 60 * 60 * 1000;
 
 	it("returns null once the access window has ended", async () => {
-		const backend = await onboardingMember(
-			{ accessUntil: Date.now() - ONE_DAY },
-			"ended@example.com"
-		);
+		const member = await someoneIn("member", {
+			stage: "onboarding",
+			accessUntil: Date.now() - ONE_DAY,
+		}).signsInTo(convexTest(schema, modules));
 		expect(
-			await backend.query(internal.agreementsInternal.signingContext, {})
+			await member.query(internal.agreementsInternal.signingContext, {})
 		).toBeNull();
 	});
 
 	it("returns null before the access window has started", async () => {
-		const backend = await onboardingMember(
-			{ accessFrom: Date.now() + ONE_DAY },
-			"future@example.com"
-		);
+		const member = await someoneIn("member", {
+			stage: "onboarding",
+			accessFrom: Date.now() + ONE_DAY,
+		}).signsInTo(convexTest(schema, modules));
 		expect(
-			await backend.query(internal.agreementsInternal.signingContext, {})
+			await member.query(internal.agreementsInternal.signingContext, {})
 		).toBeNull();
 	});
 
 	it("still returns the context inside the access window", async () => {
-		const backend = await onboardingMember(
-			{
-				accessFrom: Date.now() - ONE_DAY,
-				accessUntil: Date.now() + ONE_DAY,
-			},
-			"inside@example.com"
-		);
+		const member = await someoneIn("member", {
+			stage: "onboarding",
+			accessFrom: Date.now() - ONE_DAY,
+			accessUntil: Date.now() + ONE_DAY,
+			email: "inside@example.com",
+		}).signsInTo(convexTest(schema, modules));
 		expect(
-			await backend.query(internal.agreementsInternal.signingContext, {})
+			await member.query(internal.agreementsInternal.signingContext, {})
 		).toMatchObject({ email: "inside@example.com", variant: "member" });
 	});
 });
@@ -681,50 +662,31 @@ describe("board signatures", () => {
 	});
 });
 
-async function seedPerson(
-	backend: ReturnType<typeof convexTest>,
-	email: string,
-	tier: "member" | "board"
-) {
-	return backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Ada",
-			lastName: "Lovelace",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
-
 describe("verifyAgreement gate", () => {
 	it("refuses an entitled member", async () => {
 		const backend = convexTest(schema, modules);
-		const personId = await seedPerson(backend, "ada@example.com", "member");
+		const ada = await someoneIn("member").signsInTo(backend);
 		await expect(
-			backend
-				.withIdentity({ email: "ada@example.com" })
-				.action(api.agreements.verifyAgreement, { personId })
-		).rejects.toThrow(/Forbidden/);
+			ada.action(api.agreements.verifyAgreement, { personId: ada.id })
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("refuses an unauthenticated caller", async () => {
 		const backend = convexTest(schema, modules);
-		const personId = await seedPerson(backend, "ada@example.com", "member");
+		const ada = await someoneIn("member").signsInTo(backend);
 		await expect(
-			backend.action(api.agreements.verifyAgreement, { personId })
-		).rejects.toThrow(/NotAuthenticated/);
+			backend.action(api.agreements.verifyAgreement, { personId: ada.id })
+		).toBeRefusedAs("NotAuthenticated");
 	});
 
 	it("lets a board member run the check", async () => {
 		const backend = convexTest(schema, modules);
-		const personId = await seedPerson(backend, "ada@example.com", "member");
-		await seedPerson(backend, "board@example.com", "board");
+		const ada = await someoneIn("member").signsInTo(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		expect(
-			await backend
-				.withIdentity({ email: "board@example.com" })
-				.action(api.agreements.verifyAgreement, { personId })
+			await board.action(api.agreements.verifyAgreement, {
+				personId: ada.id,
+			})
 		).toEqual({ ok: false });
 	});
 });
@@ -732,12 +694,14 @@ describe("verifyAgreement gate", () => {
 describe("agreement activity log", () => {
 	it("recordSignature logs one agreement.signed row against the signature", async () => {
 		const backend = convexTest(schema, modules);
-		const id = await seedPerson(backend, "ada@example.com", "member");
+		const ada = await someoneIn("member", {
+			email: "ada@example.com",
+		}).signsInTo(backend);
 		const fileId = await backend.run((context) =>
 			context.storage.store(new Blob(["x"]))
 		);
 		await backend.mutation(internal.agreementsInternal.recordSignature, {
-			personId: id,
+			personId: ada.id,
 			email: "ada@example.com",
 			variant: "member",
 			signedName: "Ada Lovelace",
@@ -749,7 +713,7 @@ describe("agreement activity log", () => {
 		const signature = await backend.run((context) =>
 			context.db
 				.query("signatures")
-				.withIndex("by_person", (range) => range.eq("personId", id))
+				.withIndex("by_person", (range) => range.eq("personId", ada.id))
 				.unique()
 		);
 		const rows = await backend.run((context) =>
@@ -760,8 +724,8 @@ describe("agreement activity log", () => {
 			{
 				kind: "agreement.signed",
 				actor: "person",
-				actorId: id,
-				personId: id,
+				actorId: ada.id,
+				personId: ada.id,
 				entity: `signatures:${signature?._id}`,
 				related: undefined,
 				label: undefined,

@@ -110,7 +110,7 @@ export function createAuth(context: GenericCtx<DataModel>) {
 	});
 }
 
-export const getCurrentUser = publicEndpoint.query({
+export const getCurrentUser = publicEndpoint.asQuery({
 	args: {},
 	handler: async (context) => authComponent.getAuthUser(context),
 });

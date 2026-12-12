@@ -2,10 +2,10 @@ import { Tabs } from "@j-os/design-system";
 import { useNavigate } from "@solidjs/router";
 import { For } from "solid-js";
 
-import { Can, useAbility } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { RowActionButton } from "../../shared/actions/RowActions.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 
@@ -19,10 +19,10 @@ export function InventoryTabBar(props: {
 	actions: ReturnType<typeof createInventoryPageActions>;
 }) {
 	const viewLog = viewLogAction("inventory", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("inventory-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("inventory-view-log");
 	return (
 		<Tabs.Bar>
 			<Tabs.List>

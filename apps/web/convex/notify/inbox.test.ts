@@ -271,7 +271,7 @@ describe("read state", () => {
 			backend
 				.withIdentity({ email: "ada@jfloor.test" })
 				.mutation(api.notify.inbox.markRead, { id })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		const row = await backend.run((context) => context.db.get(id));
 		expect(row?.readAt).toBeUndefined();
 	});
@@ -286,7 +286,7 @@ describe("read state", () => {
 			backend
 				.withIdentity({ email: "ada@jfloor.test" })
 				.mutation(api.notify.inbox.markRead, { id })
-		).rejects.toThrow(/NotificationNotFound/);
+		).toBeRefusedAs("NotificationNotFound");
 	});
 
 	it("markAllRead clears more than one batch through its scheduled continuation, and only the caller's", async () => {
@@ -336,7 +336,7 @@ describe("access", () => {
 			() => asFormer.mutation(api.notify.inbox.markAllRead, {}),
 		];
 		for (const call of calls)
-			await expect(call()).rejects.toThrow(/Forbidden/);
+			await expect(call()).toBeRefusedAs("Forbidden");
 	});
 });
 

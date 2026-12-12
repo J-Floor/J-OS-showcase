@@ -58,7 +58,7 @@ describe("tasks.updateMany", () => {
 		await backend.run((context) => context.db.delete(ids[1]));
 		await expect(
 			asBoard.mutation(api.tasks.updateMany, { ids, status: "done" })
-		).rejects.toThrow(/TaskNotFound/);
+		).toBeRefusedAs("TaskNotFound");
 		expect(await statuses(backend)).toEqual(["backlog"]);
 	});
 
@@ -70,10 +70,10 @@ describe("tasks.updateMany", () => {
 				ids: [ids[0], ids[0]],
 				status: "done",
 			})
-		).rejects.toThrow(/BatchDuplicateIds/);
+		).toBeRefusedAs("BatchDuplicateIds");
 		await expect(
 			asBoard.mutation(api.tasks.updateMany, { ids, status: "done" })
-		).rejects.toThrow(/BatchTooLarge/);
+		).toBeRefusedAs("BatchTooLarge");
 		const after = await statuses(backend);
 		expect(after.every((status) => status === "backlog")).toBe(true);
 	});
@@ -93,7 +93,7 @@ describe("tasks.removeMany", () => {
 		const { ids, asBoard } = await seed(backend, 2);
 		await expect(
 			asBoard.mutation(api.tasks.removeMany, { ids: [ids[0], ids[0]] })
-		).rejects.toThrow(/BatchDuplicateIds/);
+		).toBeRefusedAs("BatchDuplicateIds");
 		expect(await statuses(backend)).toHaveLength(2);
 	});
 
@@ -102,7 +102,7 @@ describe("tasks.removeMany", () => {
 		const { ids, asBoard } = await seed(backend, TASK_BATCH_MAX + 1);
 		await expect(
 			asBoard.mutation(api.tasks.removeMany, { ids })
-		).rejects.toThrow(/BatchTooLarge/);
+		).toBeRefusedAs("BatchTooLarge");
 		expect(await statuses(backend)).toHaveLength(TASK_BATCH_MAX + 1);
 	});
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -13,25 +14,7 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-const BOARD_EMAIL = "board@example.com";
 const HOUR = 3_600_000;
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	const boardId = await backend.run((context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Board",
-			lastName: "Person",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return {
-		boardId,
-		asBoard: backend.withIdentity({ email: BOARD_EMAIL }),
-	};
-}
 
 function localFromEpoch(ms: number): string {
 	return parseAbsolute(new Date(ms).toISOString(), SITE_TIMEZONE).toString();
@@ -47,10 +30,10 @@ async function jobsNamed(backend: ReturnType<typeof convexTest>, name: string) {
 describe("event delete cascade", () => {
 	it("cancels the reminders, drops the picture and schedules the attendance purge", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const now = Date.now();
 		// Jobs scheduled by an earlier transaction, as createEvent leaves them.
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Demo Night",
 			startsAtLocal: localFromEpoch(now + 2 * HOUR),
 			endsAtLocal: localFromEpoch(now + 4 * HOUR),
@@ -74,14 +57,14 @@ describe("event delete cascade", () => {
 				reminderJobIds: { startingSoon, endingSoon },
 			});
 			await context.db.insert("eventAttendance", {
-				personId: boardId,
+				personId: board.id,
 				eventId,
 				confirmedAt: now,
 			});
 			return { pictureId, reminders: [startingSoon, endingSoon] };
 		});
 
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 
 		for (const reminder of reminders) {
 			const job = await backend.run((context) =>
@@ -103,7 +86,7 @@ describe("event delete cascade", () => {
 describe("perk delete cascade", () => {
 	it("schedules the request and notification purges", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const perkId = await backend.run((context) =>
 			context.db.insert("perks", {
 				partner: "Example Cloud",
@@ -114,7 +97,7 @@ describe("perk delete cascade", () => {
 			})
 		);
 
-		await asBoard.mutation(api.perks.deletePerk, { perkId });
+		await board.mutation(api.perks.deletePerk, { perkId });
 
 		const requests = await jobsNamed(backend, "perks:purgePerkRequests");
 		expect(requests).toHaveLength(1);
@@ -131,7 +114,7 @@ describe("perk delete cascade", () => {
 describe("perk request delete cascade", () => {
 	it("schedules the notification purge, which deletes the rows at the request's path", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const { perkId, requestId, otherRequestId } = await backend.run(
 			async (context) => {
 				const perkId = await context.db.insert("perks", {
@@ -144,7 +127,7 @@ describe("perk request delete cascade", () => {
 				async function insertRequest(requestedAt: number) {
 					return context.db.insert("perkRequests", {
 						perkId,
-						personId: boardId,
+						personId: board.id,
 						requestedAt,
 						status: "requested",
 						statusAt: requestedAt,
@@ -158,7 +141,7 @@ describe("perk request delete cascade", () => {
 		async function insertNotification(url: string) {
 			return backend.run((context) =>
 				context.db.insert("notifications", {
-					personId: boardId,
+					personId: board.id,
 					kind: "perkRequested",
 					title: "Perk requested",
 					body: "Example Cloud · Credits",

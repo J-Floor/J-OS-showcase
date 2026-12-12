@@ -6,7 +6,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
 import { entityKey } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
-import { requireRole } from "./lib/authGuard.ts";
+import { requireCaller } from "./lib/authGuard.ts";
 import { tvMessages } from "./lib/errors/tv.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { unwrap } from "./lib/result.ts";
@@ -111,7 +111,7 @@ export type ImportOutcome = { ok: true } | { ok: false; problems: string[] };
 export const inspectUpload = internalQuery({
 	args: { storageId: v.id("_storage") },
 	handler: async (context, args) => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
+		unwrap(await requireCaller(context).toBeAmong(BOARD_LEVEL));
 		const blob = await context.db.system.get("_storage", args.storageId);
 		if (blob === null) return null;
 		return {
@@ -137,7 +137,7 @@ export const dropUpload = internalMutation({
 export const holdsAnyBlob = internalQuery({
 	args: { fileIds: v.array(v.id("_storage")) },
 	handler: async (context, args): Promise<boolean> => {
-		unwrap(await requireRole(context, BOARD_LEVEL));
+		unwrap(await requireCaller(context).toBeAmong(BOARD_LEVEL));
 		for (const fileId of args.fileIds)
 			if (await isBlobHeld(context, fileId)) return true;
 		return false;
@@ -170,7 +170,9 @@ function sizeProblems(
 export const replacePack = internalMutation({
 	args: { xml: v.string(), assets: v.array(packFile) },
 	handler: async (context, args): Promise<ImportOutcome> => {
-		const actor = unwrap(await requireRole(context, BOARD_LEVEL));
+		const actor = unwrap(
+			await requireCaller(context).toBeAmong(BOARD_LEVEL)
+		);
 		const imported = parseConfigXml(args.xml);
 		invariant(imported.isOk(), "importPack passed unparsed XML");
 		const { config: current, isSaved } = await readConfig(context.db);

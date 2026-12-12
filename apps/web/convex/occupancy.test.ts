@@ -2,6 +2,8 @@ import { convexTest, type TestConvex } from "convex-test";
 import { getFunctionName, type FunctionArgs } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
 import { FakeOccupancyProvider } from "./lib/fakeOccupancyProvider.ts";
 import { setOccupancyProviderForTests } from "./lib/occupancy/provider.ts";
@@ -29,24 +31,6 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.restoreAllMocks();
 });
-
-async function person(
-	backend: Backend,
-	email: string,
-	tier: "member" | "board" | "staff"
-) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Test",
-			lastName: "",
-			tier,
-			stage: "active",
-			stageSince: T0,
-		})
-	);
-	return backend.withIdentity({ email });
-}
 
 function setNow(at: number) {
 	vi.useFakeTimers({ toFake: ["Date"] });
@@ -112,14 +96,14 @@ function apply(
 
 it("refuses a caller with no app role", async () => {
 	const backend = convexTest(schema, modules);
-	await expect(backend.query(api.occupancy.current, {})).rejects.toThrow(
-		/NotAuthenticated|Forbidden/
+	await expect(backend.query(api.occupancy.current, {})).toBeRefusedAs(
+		"NotAuthenticated"
 	);
 });
 
 it("answers a member", async () => {
 	const backend = convexTest(schema, modules);
-	const member = await person(backend, "mem@example.com", "member");
+	const member = await someoneIn("member").signsInTo(backend);
 	// No provider is active: occupancy is disabled, not unknown.
 	expect(await member.query(api.occupancy.current, {})).toEqual({
 		enabled: false,
@@ -128,9 +112,9 @@ it("answers a member", async () => {
 
 it("refuses staff: occupancy is for the community", async () => {
 	const backend = convexTest(schema, modules);
-	const staff = await person(backend, "staff@example.com", "staff");
-	await expect(staff.query(api.occupancy.current, {})).rejects.toThrow(
-		/Forbidden/
+	const staff = await someoneIn("staff").signsInTo(backend);
+	await expect(staff.query(api.occupancy.current, {})).toBeRefusedAs(
+		"Forbidden"
 	);
 });
 
@@ -401,7 +385,7 @@ describe("seen event ids", () => {
 
 it("answers current from the stored count", async () => {
 	const backend = convexTest(schema, modules);
-	const member = await person(backend, "mem@example.com", "member");
+	const member = await someoneIn("member").signsInTo(backend);
 	expect(await member.query(api.occupancy.current, {})).toEqual({
 		enabled: false,
 	});
@@ -421,7 +405,7 @@ it("answers current from the stored count", async () => {
 
 it("ignores a stored offline flag once the provider has no silence limit", async () => {
 	const backend = convexTest(schema, modules);
-	const member = await person(backend, "mem@example.com", "member");
+	const member = await someoneIn("member").signsInTo(backend);
 	setOccupancyProviderForTests(
 		new FakeOccupancyProvider({ count: 5, maxSilenceMs: 15 * MINUTE })
 	);
@@ -442,7 +426,7 @@ it("ignores a stored offline flag once the provider has no silence limit", async
 
 it("answers unknown while the counter is offline, and the count once it reports", async () => {
 	const backend = convexTest(schema, modules);
-	const member = await person(backend, "mem@example.com", "member");
+	const member = await someoneIn("member").signsInTo(backend);
 	const provider = new FakeOccupancyProvider({
 		count: 5,
 		maxSilenceMs: 15 * MINUTE,
@@ -548,15 +532,17 @@ it("keeps reportedAt on reset and caps its accrual", async () => {
 
 it("limits attendance to the board", async () => {
 	const backend = convexTest(schema, modules);
-	const member = await person(backend, "mem@example.com", "member");
-	await expect(member.query(api.occupancy.attendance, {})).rejects.toThrow(
-		/Forbidden/
+	const member = await someoneIn("member").signsInTo(backend);
+	await expect(member.query(api.occupancy.attendance, {})).toBeRefusedAs(
+		"Forbidden"
 	);
 });
 
 it("answers attendance from the day a year and a day back", async () => {
 	const backend = convexTest(schema, modules);
-	const board = await person(backend, "board@example.com", "board");
+	const board = await someoneIn("board", {
+		email: "board@example.com",
+	}).signsInTo(backend);
 	setOccupancyProviderForTests(new FakeOccupancyProvider({ count: 0 }));
 	setNow(T0);
 	await backend.run(async (context) => {
@@ -577,7 +563,9 @@ it("answers attendance from the day a year and a day back", async () => {
 
 it("answers attendance oldest first, within the last year", async () => {
 	const backend = convexTest(schema, modules);
-	const board = await person(backend, "board@example.com", "board");
+	const board = await someoneIn("board", {
+		email: "board@example.com",
+	}).signsInTo(backend);
 	expect(await board.query(api.occupancy.attendance, {})).toEqual({
 		enabled: false,
 	});
@@ -652,27 +640,18 @@ it("skips a failed read and logs it", async () => {
 async function boardBackend() {
 	vi.stubEnv("SITE_URL", "https://example.com");
 	const backend = convexTest(schema, modules);
-	await person(backend, "board@example.com", "board");
-	return backend;
-}
-
-function boardId(backend: Backend) {
-	return backend.run(async (context) => {
-		const board = await context.db
-			.query("people")
-			.withIndex("by_email", (index) =>
-				index.eq("email", "board@example.com")
-			)
-			.unique();
-		return board?._id;
-	});
+	// The alert names this address in its log line, so the email stays.
+	const board = await someoneIn("board", {
+		email: "board@example.com",
+	}).signsInTo(backend);
+	return { backend, board };
 }
 
 describe("offline alert", () => {
 	const SILENCE = 15 * MINUTE;
 
 	it("alerts the board once while a push counter stays silent, then once on return", async () => {
-		const backend = await boardBackend();
+		const { backend, board } = await boardBackend();
 		const log = vi.spyOn(console, "log").mockImplementation(() => {});
 		setOccupancyProviderForTests(
 			new FakeOccupancyProvider({ updates: [], maxSilenceMs: SILENCE })
@@ -687,7 +666,7 @@ describe("offline alert", () => {
 		expect(sentFirst).toHaveLength(1);
 		const [first] = sentFirst;
 		expect(first).toMatchObject({
-			personId: await boardId(backend),
+			personId: board.id,
 			kind: "occupancyAlert",
 			title: "Occupancy counter offline",
 			url: "/community?tab=insights",
@@ -707,7 +686,7 @@ describe("offline alert", () => {
 	});
 
 	it("names the last report once the counter has gone quiet", async () => {
-		const backend = await boardBackend();
+		const { backend } = await boardBackend();
 		await apply(backend, [{ type: "count", count: 2 }], T0);
 		const provider = new FakeOccupancyProvider({
 			count: 2,
@@ -722,7 +701,7 @@ describe("offline alert", () => {
 	});
 
 	it("names the date of a last report from an earlier day", async () => {
-		const backend = await boardBackend();
+		const { backend } = await boardBackend();
 		await apply(backend, [{ type: "count", count: 2 }], T0 - DAY);
 		const provider = new FakeOccupancyProvider({
 			count: 2,
@@ -739,7 +718,7 @@ describe("offline alert", () => {
 	});
 
 	it("never alerts for a counter without a silence limit", async () => {
-		const backend = await boardBackend();
+		const { backend } = await boardBackend();
 		setOccupancyProviderForTests(
 			new FakeOccupancyProvider({ updates: [] })
 		);

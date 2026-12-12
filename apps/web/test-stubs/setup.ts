@@ -6,6 +6,8 @@ import type { Id } from "../convex/_generated/dataModel";
 import { linkLogin } from "../convex/lib/authRecords.ts";
 import { normalizeEmail } from "../convex/lib/emailAddress.ts";
 
+import "./toBeRefusedAs.ts";
+
 // @solidjs/testing-library registers afterEach(cleanup) at import time, which
 // a cached module under isolate: false never does again. Register it here, per
 // file. Tests that write document.body directly leave nodes behind; clear them.

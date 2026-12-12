@@ -101,7 +101,7 @@ export type ProjectRow = Doc<"projects"> & { leaderName?: string };
 // (create/update/remove) alongside the board.
 export const list = can("view")
 	.the("Tasks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<ProjectRow[]> => {
 			const projects = await context.db.query("projects").collect();
@@ -118,7 +118,7 @@ export const list = can("view")
 
 export const create = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: {
 			...projectFields,
 			description: clearable(v.string()),
@@ -174,7 +174,7 @@ export const create = can("manage")
 
 export const update = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("projects"),
 			name: v.optional(v.string()),
@@ -229,7 +229,7 @@ export const update = can("manage")
 
 export const remove = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("projects") },
 		handler: async (context, { id }): Promise<null> => {
 			// A second click or tab finds it gone and does nothing: the first

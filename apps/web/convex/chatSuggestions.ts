@@ -71,7 +71,7 @@ async function closeSuggestion(
 
 export const list = can("view")
 	.the("Applications")
-	.query({
+	.asQuery({
 		args: { status: v.optional(suggestionStatus) },
 		handler: async (context, { status }) => {
 			const rows = status
@@ -87,7 +87,7 @@ export const list = can("view")
 
 export const listPendingEvents = can("view")
 	.the("Applications")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			return context.db
@@ -102,7 +102,7 @@ export const listPendingEvents = can("view")
 
 export const approveEvent = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("chatSuggestions"),
 			name: v.string(),
@@ -149,7 +149,7 @@ export const approveEvent = can("manage")
 
 export const approve = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("chatSuggestions"),
 			congrats: v.optional(
@@ -200,7 +200,7 @@ export const approve = can("manage")
 
 export const reject = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
 			const row = await pendingRow(context, id);
@@ -215,7 +215,7 @@ export const reject = can("manage")
 
 export const markDone = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
 			const row = await pendingRow(context, id);
@@ -235,7 +235,7 @@ export const markDone = can("manage")
 
 export const remove = can("manage")
 	.the("Applications")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
 			const row = await getOrRefuse(context.db, id, {

@@ -112,7 +112,7 @@ async function assetPaths(context: QueryCtx): Promise<Set<string>> {
 /** Board-only: the slides in show order, as the list shows them. */
 export const listConfigSlides = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const { config } = await readConfig(context.db);
@@ -129,7 +129,7 @@ export const listConfigSlides = can("manage")
 /** Board-only: one slide and a URL to its file (the sheet loads HTML from it); null for an id that is gone (a sheet may be open on a slide just deleted). */
 export const getConfigSlide = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: { id: v.string() },
 		handler: async (context, args) => {
 			const { config } = await readConfig(context.db);
@@ -147,7 +147,7 @@ export const getConfigSlide = can("manage")
 /** Board-only: config.xml as saved (an empty show before the first save), the built pack, and whether the legacy slides still await the migration. */
 export const getPackState = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const row = await context.db.query("tvConfig").first();
@@ -175,7 +175,7 @@ export const getPackState = can("manage")
 /** Board-only: what the TV shows now: enabled slides with file URLs, and the assets HTML slides may use. */
 export const previewPack = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const { config } = await readConfig(context.db);
@@ -222,7 +222,7 @@ export const previewPack = can("manage")
  */
 export const saveConfigXml = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { xml: v.string(), expectedVersion: v.number() },
 		handler: async (
 			context,
@@ -275,7 +275,7 @@ export const saveConfigXml = can("manage")
 /** Board-only: a new slide at the end, from an uploaded image or HTML file. */
 export const addConfigSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			title: v.string(),
 			kind: slideKind,
@@ -325,7 +325,7 @@ export const addConfigSlide = can("manage")
 /** Board-only: edit a manual slide; a new file replaces the old one (whose blob is deleted). An event's slide takes only a new `durationSec`. */
 export const updateConfigSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.string(),
 			title: v.optional(v.string()),
@@ -384,7 +384,7 @@ export const updateConfigSlide = can("manage")
 /** Board-only: swap a slide, an event's included, with its neighbour; a no-op at the ends. */
 export const moveConfigSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.string(),
 			direction: v.union(v.literal("up"), v.literal("down")),
@@ -415,7 +415,7 @@ export const moveConfigSlide = can("manage")
 /** Board-only: put every slide in the order of `ids` (the current ids, each once); event slides included. */
 export const reorderConfigSlides = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { ids: v.array(v.string()) },
 		handler: async (context, args): Promise<null> => {
 			const { isChanged } = await editShow(context, (current) =>
@@ -436,7 +436,7 @@ export const reorderConfigSlides = can("manage")
 /** Board-only: remove a manual slide; its file goes with the next save's prune. */
 export const removeConfigSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { id: v.string() },
 		handler: async (context, args): Promise<null> => {
 			const { slide } = await slideOrRefuse(context, args.id);

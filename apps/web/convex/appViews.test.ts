@@ -196,7 +196,7 @@ describe("recordView", () => {
 		const { backend } = await seed();
 		await expect(
 			backend.mutation(api.appViews.recordView, { key: "page:events" })
-		).rejects.toThrow("NotAuthenticated");
+		).toBeRefusedAs("NotAuthenticated");
 	});
 
 	it("writes nothing when the rate limiter refuses", async () => {
@@ -239,7 +239,7 @@ describe("today", () => {
 			backend
 				.withIdentity(MEMBER)
 				.query(api.appViews.today, { key: "page:events" })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 	it("answers zeros for a key nobody viewed", async () => {
 		const { backend } = await seed();
@@ -511,7 +511,7 @@ describe("rebuildSnapshots and summary", () => {
 			backend
 				.withIdentity(MEMBER)
 				.query(api.appViews.summary, { days: 7 })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -611,7 +611,7 @@ describe("build counts", () => {
 		]);
 		await expect(
 			backend.withIdentity(MEMBER).query(api.appViews.activeBuilds, {})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("activeBuilds reads the last seven days only", async () => {

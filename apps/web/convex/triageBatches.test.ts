@@ -1,6 +1,8 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { TRIAGE_BATCH_MAX } from "./lib/constants.ts";
@@ -26,14 +28,6 @@ async function insert(
 	);
 }
 
-async function board(backend: Backend) {
-	await insert(backend, "boss@example.com", {
-		tier: "board",
-		stage: "active",
-	});
-	return backend.withIdentity({ email: "boss@example.com" });
-}
-
 async function tiers(backend: Backend, ids: Id<"people">[]) {
 	const found: (Doc<"people">["tier"] | undefined)[] = [];
 	for (const id of ids) {
@@ -55,7 +49,7 @@ async function scheduled(backend: Backend) {
 describe("lifecycle.transitionMany", () => {
 	it("kicks out every selected member in one call", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "member",
@@ -66,7 +60,7 @@ describe("lifecycle.transitionMany", () => {
 				stage: "active",
 			}),
 		];
-		await asBoard.mutation(api.lifecycle.transitionMany, {
+		await board.mutation(api.lifecycle.transitionMany, {
 			personIds: ids,
 			event: { type: "KICK_OUT" },
 		});
@@ -90,7 +84,7 @@ describe("lifecycle.transitionMany", () => {
 
 	it("moves nobody when the event is illegal for one person", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "member",
@@ -103,18 +97,18 @@ describe("lifecycle.transitionMany", () => {
 		];
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.lifecycle.transitionMany, {
+			board.mutation(api.lifecycle.transitionMany, {
 				personIds: ids,
 				event: { type: "KICK_OUT" },
 			})
-		).rejects.toThrow(/IllegalTransition/);
+		).toBeRefusedAs("IllegalTransition");
 		expect(await tiers(backend, ids)).toEqual(["member", "prospect"]);
 		expect(await scheduled(backend)).toEqual(before);
 	});
 
 	it("refuses duplicates and more than the bound", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids: Id<"people">[] = [];
 		for (let index = 0; index <= TRIAGE_BATCH_MAX; index++)
 			ids.push(
@@ -125,24 +119,24 @@ describe("lifecycle.transitionMany", () => {
 			);
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.lifecycle.transitionMany, {
+			board.mutation(api.lifecycle.transitionMany, {
 				personIds: [ids[0], ids[0]],
 				event: { type: "KICK_OUT" },
 			})
-		).rejects.toThrow(/BatchDuplicateIds/);
+		).toBeRefusedAs("BatchDuplicateIds");
 		await expect(
-			asBoard.mutation(api.lifecycle.transitionMany, {
+			board.mutation(api.lifecycle.transitionMany, {
 				personIds: ids,
 				event: { type: "KICK_OUT" },
 			})
-		).rejects.toThrow(/BatchTooLarge/);
+		).toBeRefusedAs("BatchTooLarge");
 		expect(await tiers(backend, [ids[0]])).toEqual(["member"]);
 		expect(await scheduled(backend)).toEqual(before);
 	});
 
 	it("accepts exactly TRIAGE_BATCH_MAX people", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids: Id<"people">[] = [];
 		for (let index = 0; index < TRIAGE_BATCH_MAX; index++)
 			ids.push(
@@ -151,7 +145,7 @@ describe("lifecycle.transitionMany", () => {
 					stage: "active",
 				})
 			);
-		await asBoard.mutation(api.lifecycle.transitionMany, {
+		await board.mutation(api.lifecycle.transitionMany, {
 			personIds: ids,
 			event: { type: "KICK_OUT" },
 		});
@@ -160,7 +154,7 @@ describe("lifecycle.transitionMany", () => {
 
 	it("refuses the whole batch when one person id does not exist", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const goneId = await insert(backend, "gone@example.com", {
 			tier: "member",
 			stage: "active",
@@ -172,7 +166,7 @@ describe("lifecycle.transitionMany", () => {
 		});
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.lifecycle.transitionMany, {
+			board.mutation(api.lifecycle.transitionMany, {
 				personIds: [keptId, goneId],
 				event: { type: "KICK_OUT" },
 			})
@@ -185,7 +179,7 @@ describe("lifecycle.transitionMany", () => {
 describe("applications.decideMany", () => {
 	it("approves every selected applicant as a member", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "prospect",
@@ -198,7 +192,7 @@ describe("applications.decideMany", () => {
 				verifiedAt: Date.now(),
 			}),
 		];
-		await asBoard.mutation(api.applications.decideMany, {
+		await board.mutation(api.applications.decideMany, {
 			personIds: ids,
 			decision: { kind: "member" },
 		});
@@ -219,7 +213,7 @@ describe("applications.decideMany", () => {
 
 	it("approves no one when the host is not eligible", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const memberId = await insert(backend, "max@example.com", {
 			tier: "member",
 			stage: "active",
@@ -233,18 +227,18 @@ describe("applications.decideMany", () => {
 		];
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.applications.decideMany, {
+			board.mutation(api.applications.decideMany, {
 				personIds: ids,
 				decision: { kind: "guest", hostedById: memberId },
 			})
-		).rejects.toThrow(/HostNotEligible/);
+		).toBeRefusedAs("HostNotEligible");
 		expect(await tiers(backend, ids)).toEqual(["prospect"]);
 		expect(await scheduled(backend)).toEqual(before);
 	});
 
 	it("approves no one when one applicant cannot be approved", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "prospect",
@@ -258,18 +252,18 @@ describe("applications.decideMany", () => {
 		];
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.applications.decideMany, {
+			board.mutation(api.applications.decideMany, {
 				personIds: ids,
 				decision: { kind: "member" },
 			})
-		).rejects.toThrow(/IllegalTransition/);
+		).toBeRefusedAs("IllegalTransition");
 		expect(await tiers(backend, ids)).toEqual(["prospect", "prospect"]);
 		expect(await scheduled(backend)).toEqual(before);
 	});
 
 	it("refuses a guest end date in the past for the whole batch", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "prospect",
@@ -279,18 +273,18 @@ describe("applications.decideMany", () => {
 		];
 		const before = await scheduled(backend);
 		await expect(
-			asBoard.mutation(api.applications.decideMany, {
+			board.mutation(api.applications.decideMany, {
 				personIds: ids,
 				decision: { kind: "guest", until: Date.now() - 1_000 },
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 		expect(await tiers(backend, ids)).toEqual(["prospect"]);
 		expect(await scheduled(backend)).toEqual(before);
 	});
 
 	it("withholds door access from every guest it approves with blockDoor", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await board(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const ids = [
 			await insert(backend, "a@example.com", {
 				tier: "prospect",
@@ -303,7 +297,7 @@ describe("applications.decideMany", () => {
 				verifiedAt: Date.now(),
 			}),
 		];
-		await asBoard.mutation(api.applications.decideMany, {
+		await board.mutation(api.applications.decideMany, {
 			personIds: ids,
 			decision: { kind: "guest", blockDoor: true },
 		});

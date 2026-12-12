@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema.ts";
@@ -31,24 +33,6 @@ function seedDevice(
 			...fields,
 		})
 	);
-}
-
-async function seedPerson(
-	backend: Backend,
-	email: string,
-	tier: "member" | "board"
-) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Test",
-			lastName: "Person",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email });
 }
 
 function row(
@@ -98,67 +82,67 @@ describe("internal.tvInternal.deviceSchedule", () => {
 describe("api.tv.setDeviceSchedule", () => {
 	it("refuses a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedPerson(backend, "m@example.com", "member");
+		const asMember = await someoneIn("member").signsInTo(backend);
 		const id = await seedDevice(backend);
 		await expect(
 			asMember.mutation(api.tv.setDeviceSchedule, { id, days: DAYS })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const stored = await row(backend, id);
 		expect(stored?.schedule).toBeUndefined();
 	});
 
 	it("refuses an invalid day list", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedPerson(backend, "b@example.com", "board");
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedDevice(backend);
 		await expect(
-			asBoard.mutation(api.tv.setDeviceSchedule, {
+			board.mutation(api.tv.setDeviceSchedule, {
 				id,
 				days: [
 					{ day: "mon", closed: false, on: "18:00", off: "08:00" },
 				],
 			})
-		).rejects.toThrow("TvScheduleInvalid");
+		).toBeRefusedAs("TvScheduleInvalid");
 		const stored = await row(backend, id);
 		expect(stored?.scheduleVersion).toBeUndefined();
 	});
 
 	it("refuses a revoked device", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedPerson(backend, "b@example.com", "board");
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedDevice(backend, { revokedAt: 5 });
 		await expect(
-			asBoard.mutation(api.tv.setDeviceSchedule, { id, days: DAYS })
-		).rejects.toThrow("TvDeviceNotFound");
+			board.mutation(api.tv.setDeviceSchedule, { id, days: DAYS })
+		).toBeRefusedAs("TvDeviceNotFound");
 	});
 
 	it("stores a valid list and bumps the version on each save", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedPerson(backend, "b@example.com", "board");
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedDevice(backend);
 		// Out of order on purpose: the stored list is Monday first.
-		await asBoard.mutation(api.tv.setDeviceSchedule, {
+		await board.mutation(api.tv.setDeviceSchedule, {
 			id,
 			days: [DAYS[1], DAYS[0]],
 		});
 		const first = await row(backend, id);
 		expect(first?.schedule).toEqual(DAYS);
 		expect(first?.scheduleVersion).toBe(1);
-		await asBoard.mutation(api.tv.setDeviceSchedule, { id, days: DAYS });
+		await board.mutation(api.tv.setDeviceSchedule, { id, days: DAYS });
 		const second = await row(backend, id);
 		expect(second?.scheduleVersion).toBe(2);
-		const listed = await asBoard.query(api.tv.listDevices, {});
+		const listed = await board.query(api.tv.listDevices, {});
 		expect(listed[0].schedule).toEqual(DAYS);
 	});
 
 	it("clears the schedule with an empty list and still bumps the version", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedPerson(backend, "b@example.com", "board");
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedDevice(backend, {
 			schedule: DAYS,
 			scheduleVersion: 3,
 		});
-		await asBoard.mutation(api.tv.setDeviceSchedule, { id, days: [] });
+		await board.mutation(api.tv.setDeviceSchedule, { id, days: [] });
 		const after = await row(backend, id);
 		expect(after?.schedule).toBeUndefined();
 		expect(after?.scheduleVersion).toBe(4);

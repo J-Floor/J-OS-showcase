@@ -2,6 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import { LINK_SOURCE_TABLES, MAX_URLS_PER_SOURCE } from "./lib/linkSources.ts";
@@ -21,27 +22,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-async function seedBoard(backend: Backend) {
-	const boardId = await backend.run((context) =>
-		context.db.insert("people", {
-			email: "boss@example.com",
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return {
-		boardId,
-		asBoard: backend.withIdentity({ email: "boss@example.com" }),
-	};
-}
-
-async function makeEvent(
-	asBoard: Awaited<ReturnType<typeof seedBoard>>["asBoard"]
-) {
-	return asBoard.mutation(api.events.createEvent, {
+async function makeEvent(board: ReturnType<Backend["withIdentity"]>) {
+	return board.mutation(api.events.createEvent, {
 		name: "Demo",
 		startsAtLocal: "2030-09-20T10:00:00+02:00[Europe/Zurich]",
 		endsAtLocal: "2030-09-20T12:00:00+02:00[Europe/Zurich]",
@@ -112,7 +94,7 @@ async function seedVerdicts(backend: Backend) {
 			checkedAt: 1,
 		});
 	});
-	await seedBoard(backend);
+	return someoneIn("board").signsInTo(backend);
 }
 
 async function seedPeople(backend: Backend) {
@@ -149,9 +131,9 @@ async function seedPeople(backend: Backend) {
 describe("link triggers", () => {
 	it("an event's link and description create refs, pending verdicts and one check per url", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await makeEvent(asBoard);
-		await asBoard.mutation(api.events.updateEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await makeEvent(board);
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: LINK_A,
 			description: `see ${LINK_B}`,
@@ -177,14 +159,14 @@ describe("link triggers", () => {
 
 	it("dropping a url from the text deletes its ref and verdict and keeps the rest", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await makeEvent(asBoard);
-		await asBoard.mutation(api.events.updateEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await makeEvent(board);
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: LINK_A,
 			description: `see ${LINK_B}`,
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			description: "nothing here",
 		});
@@ -195,55 +177,55 @@ describe("link triggers", () => {
 
 	it("a url held by an event and a perk keeps its verdict until both are gone", async () => {
 		const backend = convexTest(schema, modules);
-		const { boardId, asBoard } = await seedBoard(backend);
-		const eventId = await makeEvent(asBoard);
-		await asBoard.mutation(api.events.updateEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await makeEvent(board);
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: LINK_A,
 		});
-		const perkId = await asBoard.mutation(api.perks.createPerk, {
+		const perkId = await board.mutation(api.perks.createPerk, {
 			partner: "Acme",
 			title: "Deal",
 			terms: "Terms apply.",
 			category: "other",
-			contactId: boardId,
+			contactId: board.id,
 			link: LINK_A,
 		});
 		const shared = await rows(backend);
 		expect(shared.refs).toHaveLength(2);
 		expect(shared.verdicts).toHaveLength(1);
-		await asBoard.mutation(api.events.updateEvent, { eventId, link: null });
+		await board.mutation(api.events.updateEvent, { eventId, link: null });
 		const left = await rows(backend);
 		expect(left.refs).toHaveLength(1);
 		expect(left.verdicts).toHaveLength(1);
-		await asBoard.mutation(api.perks.deletePerk, { perkId });
+		await board.mutation(api.perks.deletePerk, { perkId });
 		expect(await rows(backend)).toEqual({ refs: [], verdicts: [] });
 	});
 
 	it("deleting the event removes its refs and any verdict left without one", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await makeEvent(asBoard);
-		await asBoard.mutation(api.events.updateEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await makeEvent(board);
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: LINK_A,
 			description: `see ${LINK_B}`,
 		});
-		await asBoard.mutation(api.events.deleteEvent, { eventId });
+		await board.mutation(api.events.deleteEvent, { eventId });
 		expect(await rows(backend)).toEqual({ refs: [], verdicts: [] });
 	});
 
 	it("a patch that changes no url writes no ref and schedules no check", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
-		const eventId = await makeEvent(asBoard);
-		await asBoard.mutation(api.events.updateEvent, {
+		const board = await someoneIn("board").signsInTo(backend);
+		const eventId = await makeEvent(board);
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			link: LINK_A,
 		});
 		const before = await rows(backend);
 		const jobsBefore = await checkJobs(backend);
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			name: "Renamed",
 		});
@@ -284,13 +266,13 @@ describe("whole-field urls are tracked exactly as stored", () => {
 	const ODD = "https://example.com/a.";
 
 	async function seedOdd(backend: Backend) {
-		const { boardId, asBoard } = await seedBoard(backend);
-		await asBoard.mutation(api.perks.createPerk, {
+		const board = await someoneIn("board").signsInTo(backend);
+		await board.mutation(api.perks.createPerk, {
 			partner: "Acme",
 			title: "Deal",
 			terms: "Terms apply.",
 			category: "other",
-			contactId: boardId,
+			contactId: board.id,
 			link: ODD,
 		});
 		const personId = await backend.run((context) =>
@@ -313,18 +295,18 @@ describe("whole-field urls are tracked exactly as stored", () => {
 				},
 			})
 		);
-		return { asBoard, boardId, personId };
+		return { board, personId };
 	}
 
 	it("a perk link and a venture link ending in punctuation get a ref with that exact url, and a flagged check shows in flagged()", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId, personId } = await seedOdd(backend);
-		await asBoard.mutation(api.perks.createPerk, {
+		const { board, personId } = await seedOdd(backend);
+		await board.mutation(api.perks.createPerk, {
 			partner: "Acme",
 			title: "Deal 2",
 			terms: "Terms apply.",
 			category: "other",
-			contactId: boardId,
+			contactId: board.id,
 			link: "https://example.net/c,",
 		});
 		const venture = "https://example.org/d)";
@@ -346,7 +328,7 @@ describe("whole-field urls are tracked exactly as stored", () => {
 		});
 		await backend.action(internal.linkSafety.check, { url: ODD });
 		expect(
-			await asBoard.query(api.linkSafety.flagged, { urls: [ODD] })
+			await board.query(api.linkSafety.flagged, { urls: [ODD] })
 		).toEqual({ [ODD]: "MALWARE" });
 	});
 
@@ -497,7 +479,7 @@ describe("linkSafety.check", () => {
 
 	it("a url typed into an event is checked end to end by the scheduled job", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		vi.stubEnv("SAFE_BROWSING_API_KEY", "k");
 		stubFetch({
 			matches: [
@@ -505,8 +487,8 @@ describe("linkSafety.check", () => {
 			],
 		});
 		await runAndCollectLogs(backend, async () => {
-			const eventId = await makeEvent(asBoard);
-			await asBoard.mutation(api.events.updateEvent, {
+			const eventId = await makeEvent(board);
+			await board.mutation(api.events.updateEvent, {
 				eventId,
 				link: LINK_A,
 			});
@@ -550,18 +532,16 @@ describe("linkSafety.check when the verdict is gone", () => {
 describe("linkSafety.flagged", () => {
 	it("returns only the flagged urls", async () => {
 		const backend = convexTest(schema, modules);
-		await seedVerdicts(backend);
-		const out = await backend
-			.withIdentity({ email: "boss@example.com" })
-			.query(api.linkSafety.flagged, {
-				urls: [LINK_A, LINK_B, "https://example.net/unknown"],
-			});
+		const board = await seedVerdicts(backend);
+		const out = await board.query(api.linkSafety.flagged, {
+			urls: [LINK_A, LINK_B, "https://example.net/unknown"],
+		});
 		expect(out).toEqual({ [LINK_A]: "MALWARE" });
 	});
 
 	it("refuses a signed-out caller and more than 50 urls", async () => {
 		const backend = convexTest(schema, modules);
-		await seedVerdicts(backend);
+		const board = await seedVerdicts(backend);
 		await expect(
 			backend.query(api.linkSafety.flagged, { urls: [LINK_A] })
 		).rejects.toThrow();
@@ -570,10 +550,8 @@ describe("linkSafety.flagged", () => {
 			(_, index) => `https://example.com/${String(index)}`
 		);
 		await expect(
-			backend
-				.withIdentity({ email: "boss@example.com" })
-				.query(api.linkSafety.flagged, { urls })
-		).rejects.toThrow(/TooManyLinks/);
+			board.query(api.linkSafety.flagged, { urls })
+		).toBeRefusedAs("TooManyLinks");
 	});
 });
 

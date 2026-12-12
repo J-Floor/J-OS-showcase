@@ -1,6 +1,8 @@
-/* tsgolint-disable no-deprecated -- these tests exercise the legacy tvSlides mutations on purpose, until the cleanup PR removes them */
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
+
+/* tsgolint-disable no-deprecated -- these tests exercise the legacy tvSlides mutations on purpose, until the cleanup PR removes them */
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -16,29 +18,11 @@ function makeBackend() {
 
 type Backend = ReturnType<typeof makeBackend>;
 
-async function seedPerson(
-	backend: Backend,
-	email: string,
-	tier: "member" | "board"
-) {
-	const id = await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Test",
-			lastName: "Person",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { id, as: backend.withIdentity({ email }) };
-}
-
 async function setup() {
 	const backend = makeBackend();
-	const board = await seedPerson(backend, "board@example.com", "board");
-	const member = await seedPerson(backend, "member@example.com", "member");
-	return { backend, board, asBoard: board.as, asMember: member.as };
+	const board = await someoneIn("board").signsInTo(backend);
+	const member = await someoneIn("member").signsInTo(backend);
+	return { backend, board, asMember: member };
 }
 
 function store(backend: Backend, type: string, size = 10) {
@@ -58,7 +42,7 @@ function version(backend: Backend) {
 	});
 }
 
-type Board = Awaited<ReturnType<typeof setup>>["asBoard"];
+type Board = Awaited<ReturnType<typeof setup>>["board"];
 
 function html(
 	as: Board,
@@ -99,8 +83,8 @@ describe("tv slides: access", () => {
 		],
 	])("%s refuses a member and a logged-out caller", async (_name, call) => {
 		const { backend, asMember } = await setup();
-		await expect(call(asMember)).rejects.toThrow("Forbidden");
-		await expect(call(backend as unknown as Board)).rejects.toThrow(
+		await expect(call(asMember)).toBeRefusedAs("Forbidden");
+		await expect(call(backend as unknown as Board)).toBeRefusedAs(
 			"NotAuthenticated"
 		);
 	});
@@ -108,12 +92,12 @@ describe("tv slides: access", () => {
 
 describe("tv slides: createSlide", () => {
 	it("stores a trimmed title, appends after the last, defaults to 15s and bumps the version", async () => {
-		const { backend, asBoard } = await setup();
-		const first = await html(asBoard, "  First  ");
+		const { backend, board } = await setup();
+		const first = await html(board, "  First  ");
 		const before = await version(backend);
-		const second = await html(asBoard, "Second");
+		const second = await html(board, "Second");
 		expect(await version(backend)).toBe(before + 1);
-		const list = await asBoard.query(api.tv.listSlides, {});
+		const list = await board.query(api.tv.listSlides, {});
 		expect(list.map((slide) => slide._id)).toEqual([first, second]);
 		expect(list[0]).toMatchObject({
 			title: "First",
@@ -125,37 +109,37 @@ describe("tv slides: createSlide", () => {
 	});
 
 	it("refuses a blank title", async () => {
-		const { asBoard } = await setup();
-		await expect(html(asBoard, "   ")).rejects.toThrow("TvSlideInvalid");
+		const { board } = await setup();
+		await expect(html(board, "   ")).toBeRefusedAs("TvSlideInvalid");
 	});
 
 	it("refuses html over the limit", async () => {
-		const { asBoard } = await setup();
+		const { board } = await setup();
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "Big",
 				kind: "html",
 				htmlText: "x".repeat(TV_LIMITS.htmlMax + 1),
 			})
-		).rejects.toThrow("TvHtmlTooLarge");
+		).toBeRefusedAs("TvHtmlTooLarge");
 	});
 
 	it("measures html in UTF-8 bytes: multibyte text under the character cap is refused", async () => {
-		const { asBoard } = await setup();
+		const { board } = await setup();
 		const htmlText = "é".repeat(TV_LIMITS.htmlMax / 2 + 1);
 		expect(htmlText.length).toBeLessThan(TV_LIMITS.htmlMax);
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "Wide",
 				kind: "html",
 				htmlText,
 			})
-		).rejects.toThrow("TvHtmlTooLarge");
+		).toBeRefusedAs("TvHtmlTooLarge");
 	});
 
 	it("accepts html exactly at the byte cap", async () => {
-		const { asBoard } = await setup();
-		const id = await asBoard.mutation(api.tv.createSlide, {
+		const { board } = await setup();
+		const id = await board.mutation(api.tv.createSlide, {
 			title: "Full",
 			kind: "html",
 			htmlText: "x".repeat(TV_LIMITS.htmlMax),
@@ -164,13 +148,13 @@ describe("tv slides: createSlide", () => {
 	});
 
 	it("refuses html that pushes all slides over the total cap, on create and on update", async () => {
-		const { asBoard } = await setup();
+		const { board } = await setup();
 		const full = "x".repeat(TV_LIMITS.htmlMax);
 		const fits = Math.floor(TV_LIMITS.htmlTotalMax / TV_LIMITS.htmlMax);
 		const ids = [];
 		for (let index = 0; index < fits; index++)
 			ids.push(
-				await asBoard.mutation(api.tv.createSlide, {
+				await board.mutation(api.tv.createSlide, {
 					title: `Full ${String(index)}`,
 					kind: "html",
 					htmlText: full,
@@ -178,56 +162,56 @@ describe("tv slides: createSlide", () => {
 			);
 		const spare = TV_LIMITS.htmlTotalMax - fits * TV_LIMITS.htmlMax;
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "Over",
 				kind: "html",
 				htmlText: "x".repeat(spare + 1),
 			})
-		).rejects.toThrow("TvHtmlTooLarge");
-		await asBoard.mutation(api.tv.createSlide, {
+		).toBeRefusedAs("TvHtmlTooLarge");
+		await board.mutation(api.tv.createSlide, {
 			title: "Exactly",
 			kind: "html",
 			htmlText: "x".repeat(spare),
 		});
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, {
+			board.mutation(api.tv.updateSlide, {
 				id: ids[0],
 				htmlText: `${full}y`,
 			})
-		).rejects.toThrow("TvHtmlTooLarge");
-		await asBoard.mutation(api.tv.updateSlide, {
+		).toBeRefusedAs("TvHtmlTooLarge");
+		await board.mutation(api.tv.updateSlide, {
 			id: ids[0],
 			htmlText: "x",
 		});
 	});
 
 	it.each([4, 301])("refuses a duration of %i", async (durationSec) => {
-		const { asBoard } = await setup();
-		await expect(html(asBoard, "D", { durationSec })).rejects.toThrow(
+		const { board } = await setup();
+		await expect(html(board, "D", { durationSec })).toBeRefusedAs(
 			"TvSlideInvalid"
 		);
 	});
 
 	it("accepts the duration bounds", async () => {
-		const { asBoard } = await setup();
-		await html(asBoard, "Low", { durationSec: 5 });
-		await html(asBoard, "High", { durationSec: 300 });
-		const list = await asBoard.query(api.tv.listSlides, {});
+		const { board } = await setup();
+		await html(board, "Low", { durationSec: 5 });
+		await html(board, "High", { durationSec: 300 });
+		const list = await board.query(api.tv.listSlides, {});
 		expect(list.map((slide) => slide.durationSec)).toEqual([5, 300]);
 	});
 
 	it("refuses html without htmlText and image without fileId", async () => {
-		const { asBoard } = await setup();
+		const { board } = await setup();
 		await expect(
-			asBoard.mutation(api.tv.createSlide, { title: "A", kind: "html" })
-		).rejects.toThrow("TvSlideInvalid");
+			board.mutation(api.tv.createSlide, { title: "A", kind: "html" })
+		).toBeRefusedAs("TvSlideInvalid");
 		await expect(
-			asBoard.mutation(api.tv.createSlide, { title: "A", kind: "image" })
-		).rejects.toThrow("TvSlideInvalid");
+			board.mutation(api.tv.createSlide, { title: "A", kind: "image" })
+		).toBeRefusedAs("TvSlideInvalid");
 	});
 
 	it("accepts the 50th slide and refuses the 51st", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run(async (context) => {
 			for (let index = 0; index < TV_LIMITS.maxSlides - 1; index++)
 				await context.db.insert("tvSlides", {
@@ -240,8 +224,8 @@ describe("tv slides: createSlide", () => {
 					updatedAt: 0,
 				});
 		});
-		await html(asBoard, "Fiftieth");
-		await expect(html(asBoard, "One too many")).rejects.toThrow(
+		await html(board, "Fiftieth");
+		await expect(html(board, "One too many")).toBeRefusedAs(
 			"TvTooManySlides"
 		);
 	});
@@ -249,71 +233,71 @@ describe("tv slides: createSlide", () => {
 
 describe("tv slides: images", () => {
 	it("refuses an svg", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/svg+xml");
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "Img",
 				kind: "image",
 				fileId,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 	});
 
 	it("refuses an image over 8 MB", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(
 			backend,
 			"image/png",
 			TV_LIMITS.imageMaxBytes + 1
 		);
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "Img",
 				kind: "image",
 				fileId,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 	});
 
 	it("accepts a png", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		const id = await asBoard.mutation(api.tv.createSlide, {
+		const id = await board.mutation(api.tv.createSlide, {
 			title: "Img",
 			kind: "image",
 			fileId,
 		});
-		const slide = await asBoard.query(api.tv.getSlide, { id });
+		const slide = await board.query(api.tv.getSlide, { id });
 		expect(slide).toMatchObject({ kind: "image", hasFile: true });
 		expect(await blobUrl(backend, fileId)).not.toBeNull();
 	});
 
 	it("updateSlide replacing the image deletes the old blob", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const oldId = await store(backend, "image/png");
 		const newId = await store(backend, "image/jpeg");
-		const id = await asBoard.mutation(api.tv.createSlide, {
+		const id = await board.mutation(api.tv.createSlide, {
 			title: "Img",
 			kind: "image",
 			fileId: oldId,
 		});
-		await asBoard.mutation(api.tv.updateSlide, { id, fileId: newId });
+		await board.mutation(api.tv.updateSlide, { id, fileId: newId });
 		expect(await blobUrl(backend, oldId)).toBeNull();
 		expect(await blobUrl(backend, newId)).not.toBeNull();
 	});
 
 	it("deleteSlide deletes the blob", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		const id = await asBoard.mutation(api.tv.createSlide, {
+		const id = await board.mutation(api.tv.createSlide, {
 			title: "Img",
 			kind: "image",
 			fileId,
 		});
-		await asBoard.mutation(api.tv.deleteSlide, { id });
+		await board.mutation(api.tv.deleteSlide, { id });
 		expect(await blobUrl(backend, fileId)).toBeNull();
-		expect(await asBoard.query(api.tv.listSlides, {})).toEqual([]);
+		expect(await board.query(api.tv.listSlides, {})).toEqual([]);
 	});
 });
 
@@ -321,13 +305,13 @@ function imageArgs(fileId: Id<"_storage">, title = "Img") {
 	return { title, kind: "image" as const, fileId };
 }
 
-async function holdAsEventPicture(asBoard: Board, fileId: Id<"_storage">) {
-	const eventId = await asBoard.mutation(api.events.createEvent, {
+async function holdAsEventPicture(board: Board, fileId: Id<"_storage">) {
+	const eventId = await board.mutation(api.events.createEvent, {
 		name: "Demo night",
 		startsAtLocal: "2026-10-01T18:00:00+02:00[Europe/Zurich]",
 		endsAtLocal: "2026-10-01T22:00:00+02:00[Europe/Zurich]",
 	});
-	await asBoard.mutation(api.events.updateEvent, {
+	await board.mutation(api.events.updateEvent, {
 		eventId,
 		pictureId: fileId,
 	});
@@ -336,38 +320,38 @@ async function holdAsEventPicture(asBoard: Board, fileId: Id<"_storage">) {
 
 describe("tv slides: uploads", () => {
 	it("discardUpload deletes an unreferenced blob", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/svg+xml");
 		await expect(
-			asBoard.mutation(api.tv.createSlide, imageArgs(fileId))
-		).rejects.toThrow("TvImageInvalid");
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+			board.mutation(api.tv.createSlide, imageArgs(fileId))
+		).toBeRefusedAs("TvImageInvalid");
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(await blobUrl(backend, fileId)).toBeNull();
 	});
 
 	it("discardUpload tolerates a blob that is already gone", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
 		await backend.run(async (context) => {
 			await context.storage.delete(fileId);
 		});
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(await blobUrl(backend, fileId)).toBeNull();
 	});
 
 	it("discardUpload leaves a blob a slide references", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		await asBoard.mutation(api.tv.createSlide, imageArgs(fileId));
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+		await board.mutation(api.tv.createSlide, imageArgs(fileId));
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(await blobUrl(backend, fileId)).not.toBeNull();
 	});
 
 	it("discardUpload leaves a blob an event picture holds", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		await holdAsEventPicture(asBoard, fileId);
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+		await holdAsEventPicture(board, fileId);
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(await blobUrl(backend, fileId)).not.toBeNull();
 	});
 
@@ -376,119 +360,116 @@ describe("tv slides: uploads", () => {
 		const fileId = await store(backend, "image/png");
 		await expect(
 			asMember.mutation(api.tv.discardUpload, { fileId })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			(backend as unknown as Board).mutation(api.tv.discardUpload, {
 				fileId,
 			})
-		).rejects.toThrow("NotAuthenticated");
+		).toBeRefusedAs("NotAuthenticated");
 		expect(await blobUrl(backend, fileId)).not.toBeNull();
 	});
 
 	it("createSlide refuses a file another slide holds", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		await asBoard.mutation(api.tv.createSlide, imageArgs(fileId));
+		await board.mutation(api.tv.createSlide, imageArgs(fileId));
 		await expect(
-			asBoard.mutation(api.tv.createSlide, imageArgs(fileId, "Copy"))
-		).rejects.toThrow("TvImageInvalid");
-		expect(await asBoard.query(api.tv.listSlides, {})).toHaveLength(1);
+			board.mutation(api.tv.createSlide, imageArgs(fileId, "Copy"))
+		).toBeRefusedAs("TvImageInvalid");
+		expect(await board.query(api.tv.listSlides, {})).toHaveLength(1);
 	});
 
 	it("updateSlide refuses a file another slide holds, keeping its own", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileA = await store(backend, "image/png");
 		const fileB = await store(backend, "image/png");
-		await asBoard.mutation(api.tv.createSlide, imageArgs(fileA, "A"));
-		const slideB = await asBoard.mutation(
+		await board.mutation(api.tv.createSlide, imageArgs(fileA, "A"));
+		const slideB = await board.mutation(
 			api.tv.createSlide,
 			imageArgs(fileB, "B")
 		);
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, { id: slideB, fileId: fileA })
-		).rejects.toThrow("TvImageInvalid");
+			board.mutation(api.tv.updateSlide, { id: slideB, fileId: fileA })
+		).toBeRefusedAs("TvImageInvalid");
 		expect(await blobUrl(backend, fileB)).not.toBeNull();
-		await asBoard.mutation(api.tv.updateSlide, {
+		await board.mutation(api.tv.updateSlide, {
 			id: slideB,
 			fileId: fileB,
 		});
 	});
 
 	it("createSlide and updateSlide refuse a file an event holds", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const eventFile = await store(backend, "image/png");
-		const eventId = await holdAsEventPicture(asBoard, eventFile);
+		const eventId = await holdAsEventPicture(board, eventFile);
 		await expect(
-			asBoard.mutation(api.tv.createSlide, imageArgs(eventFile))
-		).rejects.toThrow("TvImageInvalid");
+			board.mutation(api.tv.createSlide, imageArgs(eventFile))
+		).toBeRefusedAs("TvImageInvalid");
 		const own = await store(backend, "image/png");
-		const slide = await asBoard.mutation(
-			api.tv.createSlide,
-			imageArgs(own)
-		);
+		const slide = await board.mutation(api.tv.createSlide, imageArgs(own));
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, {
+			board.mutation(api.tv.updateSlide, {
 				id: slide,
 				fileId: eventFile,
 			})
-		).rejects.toThrow("TvImageInvalid");
+		).toBeRefusedAs("TvImageInvalid");
 		expect(await blobUrl(backend, eventFile)).not.toBeNull();
 		expect(await blobUrl(backend, own)).not.toBeNull();
 		expect(
-			await asBoard.query(api.events.getEventPictureUrl, { eventId })
+			await board.query(api.events.getEventPictureUrl, { eventId })
 		).not.toBeNull();
 	});
 
 	it("updateSlide refuses htmlText on an image slide and fileId on an html slide", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		const image = await asBoard.mutation(
+		const image = await board.mutation(
 			api.tv.createSlide,
 			imageArgs(fileId)
 		);
-		const page = await html(asBoard, "Page");
+		const page = await html(board, "Page");
 		const other = await store(backend, "image/png");
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, {
+			board.mutation(api.tv.updateSlide, {
 				id: image,
 				htmlText: "<p>y</p>",
 			})
-		).rejects.toThrow("TvSlideInvalid");
+		).toBeRefusedAs("TvSlideInvalid");
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, { id: page, fileId: other })
-		).rejects.toThrow("TvSlideInvalid");
+			board.mutation(api.tv.updateSlide, { id: page, fileId: other })
+		).toBeRefusedAs("TvSlideInvalid");
 	});
 });
 
 describe("tv slides: order and preview", () => {
 	it("moveSlide swaps with the neighbour and is a no-op at the ends", async () => {
-		const { backend, asBoard } = await setup();
-		const slideA = await html(asBoard, "A");
-		const slideB = await html(asBoard, "B");
-		const slideC = await html(asBoard, "C");
+		const { backend, board } = await setup();
+		const slideA = await html(board, "A");
+		const slideB = await html(board, "B");
+		const slideC = await html(board, "C");
 		async function order() {
-			const list = await asBoard.query(api.tv.listSlides, {});
+			const list = await board.query(api.tv.listSlides, {});
 			return list.map((slide) => slide.title);
 		}
 
-		await asBoard.mutation(api.tv.moveSlide, {
+		await board.mutation(api.tv.moveSlide, {
 			id: slideB,
 			direction: "up",
 		});
 		expect(await order()).toEqual(["B", "A", "C"]);
-		await asBoard.mutation(api.tv.moveSlide, {
+		await board.mutation(api.tv.moveSlide, {
 			id: slideB,
 			direction: "up",
 		});
 		expect(await order()).toEqual(["B", "A", "C"]);
 		const beforeNoop = await version(backend);
-		await asBoard.mutation(api.tv.moveSlide, {
+		await board.mutation(api.tv.moveSlide, {
 			id: slideC,
 			direction: "down",
 		});
 		expect(await order()).toEqual(["B", "A", "C"]);
 		expect(await version(backend)).toBe(beforeNoop);
-		await asBoard.mutation(api.tv.moveSlide, {
+		await board.mutation(api.tv.moveSlide, {
 			id: slideA,
 			direction: "down",
 		});
@@ -496,20 +477,20 @@ describe("tv slides: order and preview", () => {
 	});
 
 	it("previewSlides omits disabled slides, keeps order and resolves image urls", async () => {
-		const { backend, asBoard } = await setup();
-		await html(asBoard, "A");
-		const off = await html(asBoard, "Off");
+		const { backend, board } = await setup();
+		await html(board, "A");
+		const off = await html(board, "Off");
 		const fileId = await store(backend, "image/png");
-		const img = await asBoard.mutation(api.tv.createSlide, {
+		const img = await board.mutation(api.tv.createSlide, {
 			title: "Img",
 			kind: "image",
 			fileId,
 		});
-		await asBoard.mutation(api.tv.updateSlide, { id: off, enabled: false });
-		await asBoard.mutation(api.tv.moveSlide, { id: img, direction: "up" });
-		await asBoard.mutation(api.tv.moveSlide, { id: img, direction: "up" });
-		await asBoard.mutation(api.tv.setTransition, { transition: "slide" });
-		const preview = await asBoard.query(api.tv.previewSlides, {});
+		await board.mutation(api.tv.updateSlide, { id: off, enabled: false });
+		await board.mutation(api.tv.moveSlide, { id: img, direction: "up" });
+		await board.mutation(api.tv.moveSlide, { id: img, direction: "up" });
+		await board.mutation(api.tv.setTransition, { transition: "slide" });
+		const preview = await board.query(api.tv.previewSlides, {});
 		expect(preview.transition).toBe("slide");
 		expect(preview.slides.map((slide) => slide.title)).toEqual([
 			"Img",
@@ -537,15 +518,15 @@ async function seedDevices(backend: Backend, count: number) {
 
 describe("tv slides: rev", () => {
 	it("bumps rev (updatedAt) only when the html or image changes, but always the config version", async () => {
-		const { backend, asBoard } = await setup();
-		const id = await html(asBoard, "Rev");
+		const { backend, board } = await setup();
+		const id = await html(board, "Rev");
 		async function rev() {
 			const row = await backend.run((context) => context.db.get(id));
 			return row?.updatedAt;
 		}
 		await backend.run((context) => context.db.patch(id, { updatedAt: 1 }));
 		const before = await version(backend);
-		await asBoard.mutation(api.tv.updateSlide, {
+		await board.mutation(api.tv.updateSlide, {
 			id,
 			title: "Renamed",
 			durationSec: 30,
@@ -553,12 +534,12 @@ describe("tv slides: rev", () => {
 		});
 		expect(await rev()).toBe(1);
 		expect(await version(backend)).toBe(before + 1);
-		await asBoard.mutation(api.tv.updateSlide, {
+		await board.mutation(api.tv.updateSlide, {
 			id,
 			htmlText: "<p>x</p>",
 		});
 		expect(await rev()).toBe(1);
-		await asBoard.mutation(api.tv.updateSlide, {
+		await board.mutation(api.tv.updateSlide, {
 			id,
 			htmlText: "<p>y</p>",
 		});
@@ -566,15 +547,15 @@ describe("tv slides: rev", () => {
 	});
 
 	it("bumps rev when the image is replaced", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const first = await store(backend, "image/png");
-		const id = await asBoard.mutation(api.tv.createSlide, {
+		const id = await board.mutation(api.tv.createSlide, {
 			title: "Img",
 			kind: "image",
 			fileId: first,
 		});
 		await backend.run((context) => context.db.patch(id, { updatedAt: 1 }));
-		await asBoard.mutation(api.tv.updateSlide, {
+		await board.mutation(api.tv.updateSlide, {
 			id,
 			fileId: await store(backend, "image/png"),
 		});
@@ -585,16 +566,16 @@ describe("tv slides: rev", () => {
 
 describe("tv devices", () => {
 	it("revokeDevice sets revokedAt and the device is still listed", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const [id] = await seedDevices(backend, 1);
-		await asBoard.mutation(api.tv.revokeDevice, { id });
-		const list = await asBoard.query(api.tv.listDevices, {});
+		await board.mutation(api.tv.revokeDevice, { id });
+		const list = await board.query(api.tv.listDevices, {});
 		expect(list).toHaveLength(1);
 		expect(list[0].revokedAt).toBeTypeOf("number");
 	});
 
 	it("a revoked device frees its slot for approvePairing", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const ids = await seedDevices(backend, TV_LIMITS.maxDevices);
 		const code = "pair-code";
 		await backend.run(async (context) => {
@@ -605,21 +586,21 @@ describe("tv devices", () => {
 			});
 		});
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, { code, label: "New" })
-		).rejects.toThrow("TvTooManyDevices");
-		await asBoard.mutation(api.tv.revokeDevice, { id: ids[0] });
-		await asBoard.mutation(api.tv.approvePairing, { code, label: "New" });
+			board.mutation(api.tv.approvePairing, { code, label: "New" })
+		).toBeRefusedAs("TvTooManyDevices");
+		await board.mutation(api.tv.revokeDevice, { id: ids[0] });
+		await board.mutation(api.tv.approvePairing, { code, label: "New" });
 	});
 
 	it("listDevices keeps an old live device when 25 newer ones are revoked", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const [live] = await seedDevices(backend, 1);
 		const revoked = await seedDevices(backend, 25);
 		await backend.run(async (context) => {
 			for (const id of revoked)
 				await context.db.patch(id, { revokedAt: 1 });
 		});
-		const list = await asBoard.query(api.tv.listDevices, {});
+		const list = await board.query(api.tv.listDevices, {});
 		expect(list.map((device) => device._id)).toContain(live);
 		expect(
 			list.filter((device) => device.revokedAt !== undefined)
@@ -651,17 +632,19 @@ describe("tv devices", () => {
 
 describe("tv config", () => {
 	it("setTransition rejects values outside the union and bumps the version", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await expect(
-			asBoard.mutation(api.tv.setTransition, {
+			board.mutation(api.tv.setTransition, {
 				transition: "spin" as unknown as "fade",
 			})
 		).rejects.toThrow();
 		expect(await version(backend)).toBe(0);
-		await asBoard.mutation(api.tv.setTransition, { transition: "none" });
-		expect(await asBoard.query(api.tv.getConfig, {})).toEqual({
+		await board.mutation(api.tv.setTransition, { transition: "none" });
+		expect(await board.query(api.tv.getConfig, {})).toEqual({
 			transition: "none",
 			version: 1,
 		});
 	});
 });
+
+/* tsgolint-enable no-deprecated -- the legacy tvSlides block ends here */

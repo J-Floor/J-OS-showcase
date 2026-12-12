@@ -1,11 +1,10 @@
 import type { CommandPaletteItem } from "@j-os/design-system";
-import type { Accessor } from "solid-js";
 
 import {
 	ACTIVITY_MODULES,
 	type ActivityModule,
 } from "../../../convex/lib/activity/kinds.ts";
-import type { AppAbility } from "../../lib/ability.tsx";
+import type { CanSentence } from "../../lib/ability.tsx";
 import type { ActionDescriptor, PageTarget } from "../actions/shortcuts.ts";
 import { ICONS } from "../icons.ts";
 
@@ -14,8 +13,8 @@ import { MODULE_LABEL } from "./moduleLabels.ts";
 
 /** The log's two entry points take the same gate and destination. */
 type ViewLogOptions = {
-	/** From `useAbility()`: read on each answer, so role changes apply. */
-	ability: Accessor<Pick<AppAbility, "can">>;
+	/** From `useCan()`: read on each answer, so role changes apply. */
+	can: CanSentence;
 	/** From `useNavigate()`. */
 	navigate: (path: string) => void;
 };
@@ -30,7 +29,7 @@ export function viewLogAction(
 		label: "View log",
 		icon: ICONS.log,
 		hotkey: "L",
-		can: () => options.ability().can("view", "Log"),
+		can: () => options.can.I("view").the("Log"),
 		run: () => {
 			options.navigate(logUrl({ module }));
 		},
@@ -42,7 +41,7 @@ export function viewLogAction(
 export function viewLogPaletteItems(
 	options: ViewLogOptions
 ): CommandPaletteItem[] {
-	if (!options.ability().can("view", "Log")) return [];
+	if (!options.can.I("view").the("Log")) return [];
 	return ACTIVITY_MODULES.map((module) => {
 		return {
 			value: `log:${module}`,

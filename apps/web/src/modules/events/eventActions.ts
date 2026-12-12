@@ -5,7 +5,7 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useCan } from "../../lib/ability.tsx";
 import { call } from "../../lib/call.ts";
 import {
-	bindPageKeys,
+	bindKeysOf,
 	createSheetActions,
 	newAction,
 } from "../../shared/actions/sheetActions.tsx";
@@ -46,7 +46,9 @@ export function createEventsPageActions(options: {
 		can: () => can.I("create").the("Events"),
 		open: options.openCreate,
 	});
-	bindPageKeys(PAGE_SCOPE, [newEvent], () => !options.isSheetOpen());
+	bindKeysOf([newEvent])
+		.toPage(PAGE_SCOPE)
+		.onlyWhile(() => !options.isSheetOpen());
 	return newEvent;
 }
 

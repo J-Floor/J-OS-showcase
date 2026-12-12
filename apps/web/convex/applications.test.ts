@@ -7,6 +7,7 @@ import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
 
 import { api, components, internal } from "./_generated/api";
@@ -93,25 +94,9 @@ function emailedConfirmToken(): () => string {
 	};
 }
 
-const BOARD_EMAIL = "boss@example.com";
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { boardId, asBoard: backend.withIdentity({ email: BOARD_EMAIL }) };
-}
-
 async function seedEvent(backend: ReturnType<typeof convexTest>) {
-	const { asBoard } = await seedBoard(backend);
-	return asBoard.mutation(api.events.createEvent, {
+	const board = await someoneIn("board").signsInTo(backend);
+	return board.mutation(api.events.createEvent, {
 		name: "Hack Night",
 		startsAtLocal: zonedLocalFromEpoch(Date.now(), SITE_TIMEZONE),
 		endsAtLocal: zonedLocalFromEpoch(
@@ -153,7 +138,7 @@ async function activityFor(
 describe("applications", () => {
 	it("lists applications", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) =>
 			context.db.insert("people", {
 				...seed,
@@ -161,14 +146,14 @@ describe("applications", () => {
 				verifiedAt: 1,
 			})
 		);
-		const all = await asBoard.query(api.applications.list, {});
+		const all = await board.query(api.applications.list, {});
 		expect(all).toHaveLength(1);
 		expect(all[0].firstName).toBe("Ada");
 	});
 
 	it("list excludes unverified applications", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			await context.db.insert("people", {
 				firstName: "V",
@@ -188,13 +173,13 @@ describe("applications", () => {
 				stageSince: Date.now(),
 			});
 		});
-		const rows = await asBoard.query(api.applications.list, {});
+		const rows = await board.query(api.applications.list, {});
 		expect(rows.map((row) => row.email)).toEqual(["v@example.com"]);
 	});
 
 	it("setScore stores the score and moves a verified prospect into the queue", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -207,7 +192,7 @@ describe("applications", () => {
 			})
 		);
 
-		await asBoard.mutation(api.applications.setScore, {
+		await board.mutation(api.applications.setScore, {
 			personId: id,
 			value: 7,
 		});
@@ -229,7 +214,7 @@ describe("applications", () => {
 	 */
 	it("documents that setScore still writes the score and its audit row even when SET_SCORE is not legal for the person's state", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -241,7 +226,7 @@ describe("applications", () => {
 			})
 		);
 
-		await asBoard.mutation(api.applications.setScore, {
+		await board.mutation(api.applications.setScore, {
 			personId: id,
 			value: 9,
 		});
@@ -262,7 +247,7 @@ describe("applications", () => {
 
 	it("setScore is a no-op when the value is unchanged (no write, no audit noise)", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -276,16 +261,16 @@ describe("applications", () => {
 		);
 
 		// Clearing an already-unscored person writes nothing — no `board`, no event.
-		await asBoard.mutation(api.applications.setScore, { personId: id });
+		await board.mutation(api.applications.setScore, { personId: id });
 		let person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.board).toBeUndefined();
 
 		// Re-setting the same score is a no-op too: exactly one field_edit total.
-		await asBoard.mutation(api.applications.setScore, {
+		await board.mutation(api.applications.setScore, {
 			personId: id,
 			value: 5,
 		});
-		await asBoard.mutation(api.applications.setScore, {
+		await board.mutation(api.applications.setScore, {
 			personId: id,
 			value: 5,
 		});
@@ -298,7 +283,7 @@ describe("applications", () => {
 
 	it("setScore with no value clears the score and leaves a queued prospect queued", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -312,7 +297,7 @@ describe("applications", () => {
 		);
 
 		// Score first: moves the prospect into the queue.
-		await asBoard.mutation(api.applications.setScore, {
+		await board.mutation(api.applications.setScore, {
 			personId: id,
 			value: 7,
 		});
@@ -321,7 +306,7 @@ describe("applications", () => {
 
 		// Clearing (no value) wipes the number but does NOT bounce them out of
 		// the queue — clearing fires no lifecycle event.
-		await asBoard.mutation(api.applications.setScore, { personId: id });
+		await board.mutation(api.applications.setScore, { personId: id });
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.board?.score).toBeUndefined();
@@ -338,7 +323,7 @@ describe("applications", () => {
 describe("applications.decide", () => {
 	it("approves a verified prospect as a guest with a window and a host", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -352,16 +337,16 @@ describe("applications.decide", () => {
 		);
 		const until = Date.now() + 30 * 86_400_000;
 
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
-			decision: { kind: "guest", until, hostedById: boardId },
+			decision: { kind: "guest", until, hostedById: board.id },
 		});
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.tier).toBe("guest");
 		expect(person?.stage).toBe("onboarding");
 		expect(person?.accessUntil).toBe(until);
-		expect(person?.hostedById).toBe(boardId);
+		expect(person?.hostedById).toBe(board.id);
 	});
 
 	it("approves a guest with no expiry at all", async () => {
@@ -370,7 +355,7 @@ describe("applications.decide", () => {
 		// a resident with no end date in sight. `sendApprovalEmail` already
 		// branches on a missing `accessUntil` to send the windowless variant.
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -383,9 +368,9 @@ describe("applications.decide", () => {
 			})
 		);
 
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
-			decision: { kind: "guest", hostedById: boardId },
+			decision: { kind: "guest", hostedById: board.id },
 		});
 
 		const person = await backend.run(async (context) => context.db.get(id));
@@ -393,14 +378,14 @@ describe("applications.decide", () => {
 		expect(person?.stage).toBe("onboarding");
 		expect(person?.accessUntil).toBeUndefined();
 		expect(person?.accessFrom).toBeTypeOf("number");
-		expect(person?.hostedById).toBe(boardId);
+		expect(person?.hostedById).toBe(board.id);
 	});
 
 	it("withholds the door in the same breath as the approval", async () => {
 		// One transaction: a guest is never briefly approved WITH a key before
 		// a second call takes it away.
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -414,12 +399,12 @@ describe("applications.decide", () => {
 		);
 		const until = Date.now() + 30 * 86_400_000;
 
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
 			decision: {
 				kind: "guest",
 				until,
-				hostedById: boardId,
+				hostedById: board.id,
 				blockDoor: true,
 			},
 		});
@@ -446,7 +431,7 @@ describe("applications.decide", () => {
 		// "Yes" is not an override — it must not write `force_on`, which would
 		// outlive the access window it is supposed to follow.
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -459,12 +444,12 @@ describe("applications.decide", () => {
 			})
 		);
 
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
 			decision: {
 				kind: "guest",
 				until: Date.now() + 30 * 86_400_000,
-				hostedById: boardId,
+				hostedById: board.id,
 				blockDoor: false,
 			},
 		});
@@ -475,7 +460,7 @@ describe("applications.decide", () => {
 
 	it("stamps deniedAt on a denial and lets the board undo it", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -488,7 +473,7 @@ describe("applications.decide", () => {
 			})
 		);
 
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
 			decision: { kind: "deny" },
 		});
@@ -499,7 +484,7 @@ describe("applications.decide", () => {
 			})
 		).toBeTypeOf("number");
 
-		await asBoard.mutation(api.applications.undeny, { personId: id });
+		await board.mutation(api.applications.undeny, { personId: id });
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.stage).toBe("queued");
 		expect(person?.deniedAt).toBeUndefined();
@@ -507,7 +492,7 @@ describe("applications.decide", () => {
 
 	it("refuses to approve a prospect who never confirmed their email, and writes nothing at all", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const stageSince = Date.now();
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
@@ -521,11 +506,11 @@ describe("applications.decide", () => {
 		);
 
 		await expect(
-			asBoard.mutation(api.applications.decide, {
+			board.mutation(api.applications.decide, {
 				personId: id,
 				decision: { kind: "member" },
 			})
-		).rejects.toThrow(/IllegalTransition/);
+		).toBeRefusedAs("IllegalTransition");
 
 		// An illegal event must leave the row, the audit log and the scheduler
 		// completely untouched — `reduce` throws before `applyEvent`'s first
@@ -548,7 +533,7 @@ describe("applications.decide", () => {
 	// stray edge added to `board.active` by mistake.
 	it("never touches a board person: decide() is illegal from board.active", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const boardPersonId = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "other-board@example.com",
@@ -561,11 +546,11 @@ describe("applications.decide", () => {
 		);
 
 		await expect(
-			asBoard.mutation(api.applications.decide, {
+			board.mutation(api.applications.decide, {
 				personId: boardPersonId,
 				decision: { kind: "member" },
 			})
-		).rejects.toThrow(/IllegalTransition/);
+		).toBeRefusedAs("IllegalTransition");
 
 		const person = await backend.run(async (context) =>
 			context.db.get(boardPersonId)
@@ -630,7 +615,7 @@ describe("insertApplication", () => {
 				firstName: "   ",
 				token: TOKEN,
 			})
-		).rejects.toThrow(/FirstNameRequired/);
+		).toBeRefusedAs("FirstNameRequired");
 		const rows = await backend.run((context) =>
 			context.db.query("people").collect()
 		);
@@ -903,7 +888,7 @@ describe("insertApplication validation", () => {
 				token: TOKEN,
 				links: [{ label: "site", url: "" }],
 			})
-		).rejects.toThrow(/LinkNotHttp/);
+		).toBeRefusedAs("LinkNotHttp");
 		expect(
 			await backend.run((context) => context.db.query("people").collect())
 		).toHaveLength(0);
@@ -921,7 +906,7 @@ describe("insertApplication validation", () => {
 				token: TOKEN,
 				links,
 			})
-		).rejects.toThrow(/TooManyLinks/);
+		).toBeRefusedAs("TooManyLinks");
 	});
 
 	it("rejects an over-long link url", async () => {
@@ -932,7 +917,7 @@ describe("insertApplication validation", () => {
 				token: TOKEN,
 				links: [{ label: "", url: `https://x.co/${"a".repeat(2001)}` }],
 			})
-		).rejects.toThrow(/LinkTooLong/);
+		).toBeRefusedAs("LinkTooLong");
 	});
 
 	it("rejects an over-long link label", async () => {
@@ -943,7 +928,7 @@ describe("insertApplication validation", () => {
 				token: TOKEN,
 				links: [{ label: "a".repeat(201), url: "https://example.com" }],
 			})
-		).rejects.toThrow(/LinkTooLong/);
+		).toBeRefusedAs("LinkTooLong");
 	});
 
 	it("stores the links normalized", async () => {
@@ -970,7 +955,7 @@ describe("insertApplication validation", () => {
 				token: TOKEN,
 				teamSize: 0,
 			})
-		).rejects.toThrow(/InvalidApplication/);
+		).toBeRefusedAs("InvalidApplication");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1046,7 +1031,7 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).rejects.toThrow(/RecaptchaUnavailable/);
+		).toBeRefusedAs("RecaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1073,7 +1058,7 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).rejects.toThrow(/RecaptchaUnavailable/);
+		).toBeRefusedAs("RecaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1095,7 +1080,7 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).rejects.toThrow(/RecaptchaUnavailable/);
+		).toBeRefusedAs("RecaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1147,7 +1132,7 @@ describe("submitApplication", () => {
 				...validToken,
 				teamSize: 0,
 			})
-		).rejects.toThrow(/InvalidApplication/);
+		).toBeRefusedAs("InvalidApplication");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1894,7 +1879,7 @@ describe("submitApplication", () => {
 		}
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).rejects.toThrow(/RecaptchaFailed/);
+		).toBeRefusedAs("RecaptchaFailed");
 		const { ok } = await backend.run((context) =>
 			rateLimiter.limit(context, "publicSubmit")
 		);
@@ -2445,10 +2430,10 @@ async function sessionCount(
 describe("people.update", () => {
 	it("logs a top-level field edit with its before and after value", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.update, { id, firstName: "Augusta" });
+		await board.mutation(api.people.update, { id, firstName: "Augusta" });
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.firstName).toBe("Augusta");
@@ -2460,10 +2445,10 @@ describe("people.update", () => {
 
 	it("logs a venture.* field edit under its dotted name", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.update, {
+		await board.mutation(api.people.update, {
 			id,
 			ventureName: "Analytical Engines Inc",
 		});
@@ -2481,10 +2466,10 @@ describe("people.update", () => {
 
 	it("addNote appends an attributed note to the thread, crediting the actor", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.addNote, {
+		await board.mutation(api.people.addNote, {
 			id,
 			text: "Even more promising",
 		});
@@ -2499,10 +2484,10 @@ describe("people.update", () => {
 
 	it("addNote ignores a blank note rather than storing it", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.addNote, { id, text: "   " });
+		await board.mutation(api.people.addNote, { id, text: "   " });
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.board?.noteLog ?? []).toHaveLength(0);
@@ -2510,10 +2495,10 @@ describe("people.update", () => {
 
 	it("does not record a spurious edit when the value is unchanged", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.update, { id, firstName: "Ada" });
+		await board.mutation(api.people.update, { id, firstName: "Ada" });
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.firstName).toBe("Ada");
@@ -2526,10 +2511,10 @@ describe("people.update", () => {
 		// `update` this would log a `field_edit` row on every save that leaves
 		// the board's vertical selection untouched.
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		await asBoard.mutation(api.people.update, {
+		await board.mutation(api.people.update, {
 			id,
 			vertical: ["ai", "healthtech"],
 		});
@@ -2541,7 +2526,7 @@ describe("people.update", () => {
 
 	it("rejects an email edit that collides with another person's email", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		await backend.run(async (context) =>
 			context.db.insert("people", {
@@ -2555,7 +2540,7 @@ describe("people.update", () => {
 		);
 
 		// A ConvexError, so the code survives production's redaction.
-		const refusal: unknown = await asBoard
+		const refusal: unknown = await board
 			.mutation(api.people.update, { id, email: "Grace@Example.com" })
 			.catch((err: unknown) => err);
 		expect(refusal).toBeInstanceOf(ConvexError);
@@ -2569,11 +2554,11 @@ describe("people.update", () => {
 
 	it("rejects an empty or malformed email, keeping the old one", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
 		for (const email of ["", "  ", "ada@example", "ada example.com"]) {
-			const refusal: unknown = await asBoard
+			const refusal: unknown = await board
 				.mutation(api.people.update, { id, email })
 				.catch((err: unknown) => err);
 			expect(refusal).toBeInstanceOf(ConvexError);
@@ -2588,14 +2573,14 @@ describe("people.update", () => {
 
 	it("re-saves a row whose stored email is legacy garbage when the email is unchanged", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const legacy = "undefined / pwnkit labs / dreamlabs";
 		await backend.run(async (context) =>
 			context.db.patch(id, { email: legacy })
 		);
 
-		await asBoard.mutation(api.people.update, {
+		await board.mutation(api.people.update, {
 			id,
 			email: legacy,
 			firstName: "Augusta",
@@ -2606,7 +2591,7 @@ describe("people.update", () => {
 		expect(person?.firstName).toBe("Augusta");
 
 		// A CHANGED malformed email is still refused.
-		const refusal: unknown = await asBoard
+		const refusal: unknown = await board
 			.mutation(api.people.update, { id, email: "still garbage" })
 			.catch((err: unknown) => err);
 		expect((refusal as ConvexError<{ code: string }>).data.code).toBe(
@@ -2616,14 +2601,14 @@ describe("people.update", () => {
 
 	it("re-saves a legacy capitalized garbage email without validating or rewriting it", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const legacy = "Undefined / Pwnkit Labs";
 		await backend.run(async (context) =>
 			context.db.patch(id, { email: legacy })
 		);
 
-		await asBoard.mutation(api.people.update, {
+		await board.mutation(api.people.update, {
 			id,
 			email: legacy,
 			firstName: "Augusta",
@@ -2636,12 +2621,12 @@ describe("people.update", () => {
 
 	it("an email edit applies at once, lowercased, logs it, and tells the old address", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
 		let result: unknown;
 		await runAndCollectLogs(backend, async () => {
-			result = await asBoard.mutation(api.people.update, {
+			result = await board.mutation(api.people.update, {
 				id,
 				email: "Ada.New@Example.com",
 			});
@@ -2655,7 +2640,7 @@ describe("people.update", () => {
 				field: "email",
 				before: "ada@example.com",
 				after: "ada.new@example.com",
-				actorId: boardId,
+				actorId: board.id,
 			},
 		]);
 		const jobs = await backend.run((context) =>
@@ -2683,7 +2668,7 @@ describe("people.update", () => {
 
 	it("an email edit renames the person's login", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const userId = await seedLogin(backend, "ada@example.com");
 		await backend.run((context) =>
@@ -2691,7 +2676,7 @@ describe("people.update", () => {
 		);
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "ada.new@example.com",
 			})
@@ -2702,7 +2687,7 @@ describe("people.update", () => {
 
 	it("an email edit removes a stray login on the new address", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const userId = await seedLogin(backend, "ada@example.com");
 		const strayId = await seedLogin(backend, "ada.new@example.com");
@@ -2711,7 +2696,7 @@ describe("people.update", () => {
 		);
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "ada.new@example.com",
 			})
@@ -2723,7 +2708,7 @@ describe("people.update", () => {
 
 	it("an email edit clears a login link whose login no longer exists", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const goneId = await seedLogin(backend, "ada@example.com");
 		await backend.run((context) =>
@@ -2734,7 +2719,7 @@ describe("people.update", () => {
 		});
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "ada.new@example.com",
 			})
@@ -2747,12 +2732,12 @@ describe("people.update", () => {
 
 	it("an unlinked person's email edit touches no login", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const otherId = await seedLogin(backend, "ada@example.com");
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "ada.new@example.com",
 			})
@@ -2763,7 +2748,7 @@ describe("people.update", () => {
 
 	it("an email edit signs the person out everywhere", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const userId = await seedLogin(backend, "ada@example.com");
 		await backend.run((context) =>
@@ -2773,7 +2758,7 @@ describe("people.update", () => {
 		expect(await sessionCount(backend, userId)).toBe(2);
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "ada.new@example.com",
 			})
@@ -2785,7 +2770,7 @@ describe("people.update", () => {
 
 	it("an edit that keeps the email keeps the sessions", async () => {
 		const backend = withAuthComponents(convexTest(schema, modules));
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 		const userId = await seedLogin(backend, "ada@example.com");
 		await backend.run((context) =>
@@ -2794,7 +2779,7 @@ describe("people.update", () => {
 		await seedSessions(backend, userId);
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, { id, firstName: "Augusta" })
+			board.mutation(api.people.update, { id, firstName: "Augusta" })
 		);
 
 		expect(await sessionCount(backend, userId)).toBe(2);
@@ -2820,7 +2805,7 @@ describe("people.update", () => {
 				id,
 				email: "ada.new@example.com",
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 
 		const jobs = await backend.run((context) =>
 			context.db.system.query("_scheduled_functions").collect()
@@ -2832,11 +2817,11 @@ describe("people.update", () => {
 
 	it("applies the other fields of an update that also changes the email", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.update, {
+			board.mutation(api.people.update, {
 				id,
 				email: "augusta@example.com",
 				firstName: "Augusta",
@@ -2850,10 +2835,10 @@ describe("people.update", () => {
 
 	it("returns null when the email is not changed", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedProspect(backend);
 
-		const result = await asBoard.mutation(api.people.update, {
+		const result = await board.mutation(api.people.update, {
 			id,
 			email: "ADA@example.com",
 			firstName: "Augusta",
@@ -2936,16 +2921,16 @@ describe("application activity log", () => {
 
 	it("decide logs one person.transition row naming the decision, with the board member as actor", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedVerifiedProspect(backend, "ada@example.com");
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
 			decision: { kind: "deny" },
 		});
 		const rows = await decisionRows(backend, id, "DENY");
 		expect(rows.map((row) => [row.actorId, row.details])).toEqual([
 			[
-				boardId,
+				board.id,
 				expect.objectContaining({ type: "transition", event: "DENY" }),
 			],
 		]);
@@ -2953,38 +2938,38 @@ describe("application activity log", () => {
 
 	it("decideMany logs one person.transition row per applicant", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const first = await seedVerifiedProspect(backend, "ada@example.com");
 		const second = await seedVerifiedProspect(backend, "grace@example.com");
-		await asBoard.mutation(api.applications.decideMany, {
+		await board.mutation(api.applications.decideMany, {
 			personIds: [first, second],
 			decision: { kind: "deny" },
 		});
 		for (const id of [first, second]) {
 			const rows = await decisionRows(backend, id, "DENY");
-			expect(rows.map((row) => row.actorId)).toEqual([boardId]);
+			expect(rows.map((row) => row.actorId)).toEqual([board.id]);
 		}
 	});
 
 	it("undeny logs one UNDENY transition, and a refused decision writes no row", async () => {
 		const backend = convexTest(schema, modules);
-		const { asBoard, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await seedVerifiedProspect(backend, "ada@example.com");
-		await asBoard.mutation(api.applications.decide, {
+		await board.mutation(api.applications.decide, {
 			personId: id,
 			decision: { kind: "deny" },
 		});
-		await asBoard.mutation(api.applications.undeny, { personId: id });
+		await board.mutation(api.applications.undeny, { personId: id });
 		const rows = await decisionRows(backend, id, "UNDENY");
-		expect(rows.map((row) => row.actorId)).toEqual([boardId]);
+		expect(rows.map((row) => row.actorId)).toEqual([board.id]);
 
 		// A refused decision (a board member is not a prospect) writes no row.
 		await expect(
-			asBoard.mutation(api.applications.decide, {
-				personId: boardId,
+			board.mutation(api.applications.decide, {
+				personId: board.id,
 				decision: { kind: "deny" },
 			})
 		).rejects.toThrow();
-		expect(await decisionRows(backend, boardId, "DENY")).toHaveLength(0);
+		expect(await decisionRows(backend, board.id, "DENY")).toHaveLength(0);
 	});
 });

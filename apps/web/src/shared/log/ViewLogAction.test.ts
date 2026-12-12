@@ -2,17 +2,21 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { activityModule } from "../../../convex/lib/activity/kinds.ts";
-import { defineAbilityFor, type Role } from "../../lib/ability.tsx";
+import {
+	defineAbilityFor,
+	sentenceFor,
+	type Role,
+} from "../../lib/ability.tsx";
 import { PAGE_TARGET } from "../actions/shortcuts.ts";
 
 import { viewLogAction, viewLogPaletteItems } from "./ViewLogAction.ts";
 
 function optionsFor(role: Role) {
 	const navigate = vi.fn();
-	function ability() {
-		return defineAbilityFor(role);
-	}
-	return { navigate, options: { ability, navigate } };
+	return {
+		navigate,
+		options: { can: sentenceFor(() => defineAbilityFor(role)), navigate },
+	};
 }
 
 describe("viewLogAction", () => {
@@ -39,7 +43,7 @@ describe("viewLogAction", () => {
 		let role: Role = "member";
 		const navigate = vi.fn();
 		const action = viewLogAction("tasks", {
-			ability: () => defineAbilityFor(role),
+			can: sentenceFor(() => defineAbilityFor(role)),
 			navigate,
 		});
 		expect(action.can(PAGE_TARGET)).toBe(false);

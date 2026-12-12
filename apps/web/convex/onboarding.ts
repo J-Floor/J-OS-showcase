@@ -22,7 +22,7 @@ import { applyEventIfLegal } from "./lifecycle.ts";
  * of the machine's stage — no application join, and no `needsOnboarding(state)`
  * helper that answered `false` for anyone who never had an application.
  */
-export const getState = gatedInHandler.query({
+export const getState = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);
@@ -86,7 +86,7 @@ export async function markStepComplete(
 	});
 }
 
-export const completeStep = gatedInHandler.mutation({
+export const completeStep = gatedInHandler.asMutation({
 	args: { stepId: v.string() },
 	handler: async (context, { stepId }) => {
 		const person = unwrap(await requireOnboardingPerson(context));
@@ -112,7 +112,7 @@ export const completeStep = gatedInHandler.mutation({
  * written without the edge firing is otherwise stuck on an empty wizard.
  * The machine's own guard decides; a refusal is logged so the drift shows.
  */
-export const resume = gatedInHandler.mutation({
+export const resume = gatedInHandler.asMutation({
 	args: {},
 	handler: async (context): Promise<{ activated: boolean }> => {
 		const person = unwrap(await requireOnboardingPerson(context));
@@ -134,7 +134,7 @@ export const resume = gatedInHandler.mutation({
  */
 export const setDoorsIntroSeen = can("view")
 	.the("App")
-	.mutation({
+	.asMutation({
 		args: {},
 		handler: async (context) => {
 			if (context.viewer.doorsIntroSeenAt === undefined)
@@ -150,7 +150,7 @@ export const setDoorsIntroSeen = can("view")
  */
 export const whatsappInvite = can("view")
 	.the("App")
-	.query({
+	.asQuery({
 		args: {},
 		handler: () => {
 			const url = process.env.WHATSAPP_INVITE_URL;
@@ -183,7 +183,7 @@ async function findHost(
  * guest with no door access, or when the host cannot be resolved to a board
  * member or admin.
  */
-export const getOnboardingHost = gatedInHandler.query({
+export const getOnboardingHost = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context) => {
 		const person = await personForCurrentUser(context);

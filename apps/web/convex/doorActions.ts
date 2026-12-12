@@ -304,7 +304,7 @@ async function actuateDoor(
  * Open a door from the Space page. See {@link actuateDoor} for the gates,
  * logging, attempt and error contract.
  */
-export const unlockDoor = gatedInHandler.action({
+export const unlockDoor = gatedInHandler.asAction({
 	args: doorActionArgs.fields,
 	handler: (context, args): Promise<DoorActionOutcome> =>
 		actuateDoor(context, args, "unlock", "unlockDoor"),
@@ -317,7 +317,7 @@ export const unlockDoor = gatedInHandler.action({
  * call. The UI never offers it; this is defence in depth. Otherwise exactly
  * {@link actuateDoor}'s gates, logging (`operation: "lock"`) and errors.
  */
-export const lockDoor = gatedInHandler.action({
+export const lockDoor = gatedInHandler.asAction({
 	args: doorActionArgs.fields,
 	handler: async (context, args): Promise<DoorActionOutcome> => {
 		if (!LOCK_CAPABILITIES[args.lock].canLock)
@@ -339,7 +339,7 @@ const POSITION_TTL_MS = 15_000;
  * only add polling load. An app action's attempt reads the door itself
  * (`pollActuation`), not through here.
  */
-export const doorPosition = gatedInHandler.action({
+export const doorPosition = gatedInHandler.asAction({
 	args: { lock: lockSlot, fresh: v.optional(v.boolean()) },
 	handler: async (context, args): Promise<DoorPosition> => {
 		if (!LOCK_CAPABILITIES[args.lock].canLock)

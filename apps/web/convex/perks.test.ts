@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { perkPath, perkRequestPath } from "./emails/urls.ts";
@@ -17,7 +19,6 @@ function createTester() {
 type Tester = ReturnType<typeof createTester>;
 type Tier = Doc<"people">["tier"];
 
-const BOARD_EMAIL = "board@example.com";
 const CONTACT_EMAIL = "anna@example.com";
 const CALLER_EMAIL = "caller@example.com";
 
@@ -49,18 +50,12 @@ async function seedPerson(
 /** A board caller, and Anna Berg: an entitled board member to be the contact. */
 async function setup() {
 	const backend = createTester();
-	const boardId = await seedPerson(backend, BOARD_EMAIL, "board");
+	const board = await someoneIn("board").signsInTo(backend);
 	const contactId = await seedPerson(backend, CONTACT_EMAIL, "board", {
 		firstName: "Anna",
 		lastName: "Berg",
 	});
-	const asBoard = backend.withIdentity({ email: BOARD_EMAIL });
-	return { backend, boardId, contactId, asBoard };
-}
-
-async function asTier(backend: Tester, tier: Tier) {
-	await seedPerson(backend, CALLER_EMAIL, tier);
-	return backend.withIdentity({ email: CALLER_EMAIL });
+	return { backend, boardId: board.id, contactId, board };
 }
 
 function perkInput(contactId: Id<"people">) {
@@ -77,7 +72,7 @@ function perkInput(contactId: Id<"people">) {
  *  see a field it did not touch survive. */
 async function setupWithPerk() {
 	const seeded = await setup();
-	const perkId = await seeded.asBoard.mutation(api.perks.createPerk, {
+	const perkId = await seeded.board.mutation(api.perks.createPerk, {
 		...perkInput(seeded.contactId),
 		link: "https://credits.example.com/apply",
 		validUntil: "2026-12-31",
@@ -170,9 +165,11 @@ describe("listPerks", () => {
 	it.each(["guest", "member", "core", "board", "admin"] as const)(
 		"lets a %s list the perks",
 		async (tier) => {
-			const { backend, contactId, asBoard } = await setup();
-			await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
-			const caller = await asTier(backend, tier);
+			const { backend, contactId, board } = await setup();
+			await board.mutation(api.perks.createPerk, perkInput(contactId));
+			const caller = await someoneIn(tier, {
+				email: CALLER_EMAIL,
+			}).signsInTo(backend);
 			const rows = await caller.query(api.perks.listPerks, {});
 			expect(rows.map((row) => row.title)).toEqual(["Hosting credits"]);
 		}
@@ -180,39 +177,39 @@ describe("listPerks", () => {
 
 	it("refuses staff", async () => {
 		const backend = createTester();
-		const asStaff = await asTier(backend, "staff");
-		await expect(asStaff.query(api.perks.listPerks, {})).rejects.toThrow(
+		const asStaff = await someoneIn("staff", {
+			email: CALLER_EMAIL,
+		}).signsInTo(backend);
+		await expect(asStaff.query(api.perks.listPerks, {})).toBeRefusedAs(
 			"Forbidden"
 		);
 	});
 
 	it("refuses a guest whose access has ended", async () => {
 		const backend = createTester();
-		await seedPerson(backend, CALLER_EMAIL, "guest", {
+		const guest = await someoneIn("guest", {
 			accessUntil: Date.now() - DAY_MS,
-		});
-		await expect(
-			backend
-				.withIdentity({ email: CALLER_EMAIL })
-				.query(api.perks.listPerks, {})
-		).rejects.toThrow("AccessExpired");
+		}).signsInTo(backend);
+		await expect(guest.query(api.perks.listPerks, {})).toBeRefusedAs(
+			"AccessExpired"
+		);
 	});
 
 	it("refuses a signed-out caller", async () => {
 		const backend = createTester();
-		await expect(backend.query(api.perks.listPerks, {})).rejects.toThrow(
+		await expect(backend.query(api.perks.listPerks, {})).toBeRefusedAs(
 			"NotAuthenticated"
 		);
 	});
 
 	it("joins the contact's display name and first name on every perk they hold", async () => {
-		const { contactId, asBoard } = await setup();
-		await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
-		await asBoard.mutation(api.perks.createPerk, {
+		const { contactId, board } = await setup();
+		await board.mutation(api.perks.createPerk, perkInput(contactId));
+		await board.mutation(api.perks.createPerk, {
 			...perkInput(contactId),
 			title: "Support plan",
 		});
-		const rows = await asBoard.query(api.perks.listPerks, {});
+		const rows = await board.query(api.perks.listPerks, {});
 		expect(
 			rows.map((row) => [row.contactName, row.contactFirstName])
 		).toEqual([
@@ -222,18 +219,18 @@ describe("listPerks", () => {
 	});
 
 	it("joins each perk's own contact", async () => {
-		const { backend, contactId, asBoard } = await setup();
+		const { backend, contactId, board } = await setup();
 		const otherId = await seedPerson(backend, "carl@example.com", "admin", {
 			firstName: "Carl",
 			lastName: "Dorn",
 		});
-		await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
-		await asBoard.mutation(api.perks.createPerk, {
+		await board.mutation(api.perks.createPerk, perkInput(contactId));
+		await board.mutation(api.perks.createPerk, {
 			...perkInput(otherId),
 			partner: "Example Legal",
 			title: "Advice",
 		});
-		const rows = await asBoard.query(api.perks.listPerks, {});
+		const rows = await board.query(api.perks.listPerks, {});
 		expect(
 			rows.map((row) => [
 				row.partner,
@@ -247,14 +244,14 @@ describe("listPerks", () => {
 	});
 
 	it("leaves both contact names out when the contact is gone or was never set", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
+		const { backend, contactId, board } = await setup();
+		await board.mutation(api.perks.createPerk, perkInput(contactId));
 		await insertPerk(backend, {
 			partner: "Example Legal",
 			title: "Advice",
 		});
 		await backend.run((context) => context.db.delete(contactId));
-		const rows = await asBoard.query(api.perks.listPerks, {});
+		const rows = await board.query(api.perks.listPerks, {});
 		// The first perk's contact row is gone; the second never had one.
 		expect(
 			rows.map((row) => [
@@ -269,7 +266,7 @@ describe("listPerks", () => {
 	});
 
 	it("sorts by partner, then by title", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		// Inserted in neither creation nor name order, so only a sort passes.
 		await insertPerk(backend, {
 			partner: "Beta Example",
@@ -283,7 +280,7 @@ describe("listPerks", () => {
 			partner: "Beta Example",
 			title: "Apple plan",
 		});
-		const rows = await asBoard.query(api.perks.listPerks, {});
+		const rows = await board.query(api.perks.listPerks, {});
 		expect(rows.map((row) => `${row.partner} / ${row.title}`)).toEqual([
 			"Alpha Example / Second plan",
 			"Beta Example / Apple plan",
@@ -297,15 +294,15 @@ describe("listPerks", () => {
 	])(
 		"leaves both contact names out while the contact %s",
 		async (_case, change: { tier?: Tier; accessUntil?: number }) => {
-			const { backend, contactId, asBoard } = await setup();
-			await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
+			const { backend, contactId, board } = await setup();
+			await board.mutation(api.perks.createPerk, perkInput(contactId));
 			// A window that closed a day ago, relative to now.
 			const patch =
 				change.accessUntil === undefined
 					? change
 					: { accessUntil: Date.now() + change.accessUntil };
 			await backend.run((context) => context.db.patch(contactId, patch));
-			const [row] = await asBoard.query(api.perks.listPerks, {});
+			const [row] = await board.query(api.perks.listPerks, {});
 			// The row still names them: only the join leaves them out.
 			expect(row.contactId).toBe(contactId);
 			expect("contactName" in row).toBe(false);
@@ -314,12 +311,12 @@ describe("listPerks", () => {
 	);
 
 	it("joins the names of a contact whose access window is still open", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		await asBoard.mutation(api.perks.createPerk, perkInput(contactId));
+		const { backend, contactId, board } = await setup();
+		await board.mutation(api.perks.createPerk, perkInput(contactId));
 		await backend.run((context) =>
 			context.db.patch(contactId, { accessUntil: Date.now() + DAY_MS })
 		);
-		const [row] = await asBoard.query(api.perks.listPerks, {});
+		const [row] = await board.query(api.perks.listPerks, {});
 		expect([row.contactName, row.contactFirstName]).toEqual([
 			"Anna Berg",
 			"Anna",
@@ -327,7 +324,7 @@ describe("listPerks", () => {
 	});
 
 	it("compares partner and title by one English collation, whatever the server's locale", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await insertPerk(backend, {
 			partner: "Beta Example",
 			title: "Zinc plan",
@@ -339,7 +336,7 @@ describe("listPerks", () => {
 		await insertPerk(backend, { partner: "Alpha Example", title: "Plan" });
 		const compare = vi.spyOn(String.prototype, "localeCompare");
 		try {
-			await asBoard.query(api.perks.listPerks, {});
+			await board.query(api.perks.listPerks, {});
 			// The sort's own calls: those made on a perk's partner or title.
 			const names = new Set([
 				"Alpha Example",
@@ -415,26 +412,29 @@ const REFUSED_INPUTS: [string, PerkOverride, RegExp][] = [
 describe("createPerk", () => {
 	it.each(NOT_BOARD)("refuses a %s and writes nothing", async (tier) => {
 		const { backend, contactId } = await setup();
-		const caller = await asTier(backend, tier);
+		const caller = await someoneIn(tier, { email: CALLER_EMAIL }).signsInTo(
+			backend
+		);
 		await expect(
 			caller.mutation(api.perks.createPerk, perkInput(contactId))
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		expect(await allPerks(backend)).toEqual([]);
 	});
 
 	it("lets an admin create a perk", async () => {
 		const { backend, contactId } = await setup();
-		const adminId = await seedPerson(backend, CALLER_EMAIL, "admin");
-		const perkId = await backend
-			.withIdentity({ email: CALLER_EMAIL })
-			.mutation(api.perks.createPerk, perkInput(contactId));
+		const admin = await someoneIn("admin").signsInTo(backend);
+		const perkId = await admin.mutation(
+			api.perks.createPerk,
+			perkInput(contactId)
+		);
 		const perk = await readPerk(backend, perkId);
-		expect(perk?.createdBy).toBe(adminId);
+		expect(perk?.createdBy).toBe(admin.id);
 	});
 
 	it("stores the fields trimmed, the link normalised, and who created it", async () => {
-		const { backend, boardId, contactId, asBoard } = await setup();
-		const perkId = await asBoard.mutation(api.perks.createPerk, {
+		const { backend, boardId, contactId, board } = await setup();
+		const perkId = await board.mutation(api.perks.createPerk, {
 			partner: "  Example Cloud  ",
 			title: " Hosting credits ",
 			terms: "\n Credits for the first year. \n",
@@ -458,8 +458,8 @@ describe("createPerk", () => {
 	});
 
 	it("stores no link for a blank one, and no end date when none is given", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		const perkId = await asBoard.mutation(api.perks.createPerk, {
+		const { backend, contactId, board } = await setup();
+		const perkId = await board.mutation(api.perks.createPerk, {
 			...perkInput(contactId),
 			link: "   ",
 		});
@@ -471,9 +471,9 @@ describe("createPerk", () => {
 	it.each(REFUSED_INPUTS)(
 		"refuses %s and writes nothing",
 		async (_label, override, message) => {
-			const { backend, contactId, asBoard } = await setup();
+			const { backend, contactId, board } = await setup();
 			await expect(
-				asBoard.mutation(api.perks.createPerk, {
+				board.mutation(api.perks.createPerk, {
 					...perkInput(contactId),
 					...override,
 				})
@@ -483,36 +483,36 @@ describe("createPerk", () => {
 	);
 
 	it("refuses a contact who is not board-level", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const memberId = await seedPerson(backend, CALLER_EMAIL, "member");
 		await expect(
-			asBoard.mutation(api.perks.createPerk, perkInput(memberId))
-		).rejects.toThrow(/PerkContactNotBoard/);
+			board.mutation(api.perks.createPerk, perkInput(memberId))
+		).toBeRefusedAs("PerkContactNotBoard");
 		expect(await allPerks(backend)).toEqual([]);
 	});
 
 	it("refuses a board contact whose access has ended", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const lapsedId = await seedPerson(backend, CALLER_EMAIL, "board", {
 			accessUntil: Date.now() - DAY_MS,
 		});
 		await expect(
-			asBoard.mutation(api.perks.createPerk, perkInput(lapsedId))
-		).rejects.toThrow(/PerkContactNotBoard/);
+			board.mutation(api.perks.createPerk, perkInput(lapsedId))
+		).toBeRefusedAs("PerkContactNotBoard");
 	});
 
 	it("refuses a contact who no longer exists", async () => {
-		const { backend, contactId, asBoard } = await setup();
+		const { backend, contactId, board } = await setup();
 		await backend.run((context) => context.db.delete(contactId));
 		await expect(
-			asBoard.mutation(api.perks.createPerk, perkInput(contactId))
-		).rejects.toThrow(/PerkContactNotBoard/);
+			board.mutation(api.perks.createPerk, perkInput(contactId))
+		).toBeRefusedAs("PerkContactNotBoard");
 	});
 
 	it("accepts an admin as the contact", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const adminId = await seedPerson(backend, CALLER_EMAIL, "admin");
-		const perkId = await asBoard.mutation(
+		const perkId = await board.mutation(
 			api.perks.createPerk,
 			perkInput(adminId)
 		);
@@ -537,8 +537,8 @@ describe("createPerk tells the community", () => {
 	});
 
 	it("sends perkAdded with the partner, title, perk and who added it", async () => {
-		const { backend, boardId, contactId, asBoard } = await setup();
-		const perkId = await asBoard.mutation(
+		const { backend, boardId, contactId, board } = await setup();
+		const perkId = await board.mutation(
 			api.perks.createPerk,
 			perkInput(contactId)
 		);
@@ -560,8 +560,8 @@ describe("createPerk tells the community", () => {
 	});
 
 	it("sends for a perk whose last day is today", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		await asBoard.mutation(api.perks.createPerk, {
+		const { backend, contactId, board } = await setup();
+		await board.mutation(api.perks.createPerk, {
 			...perkInput(contactId),
 			validUntil: "2026-10-29",
 		});
@@ -569,8 +569,8 @@ describe("createPerk tells the community", () => {
 	});
 
 	it("sends nothing for a perk that has already ended", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		await asBoard.mutation(api.perks.createPerk, {
+		const { backend, contactId, board } = await setup();
+		await board.mutation(api.perks.createPerk, {
 			...perkInput(contactId),
 			validUntil: "2026-10-28",
 		});
@@ -585,21 +585,23 @@ describe("updatePerk", () => {
 		async (tier) => {
 			const { backend, perkId } = await setupWithPerk();
 			const before = await readPerk(backend, perkId);
-			const caller = await asTier(backend, tier);
+			const caller = await someoneIn(tier, {
+				email: CALLER_EMAIL,
+			}).signsInTo(backend);
 			await expect(
 				caller.mutation(api.perks.updatePerk, {
 					perkId,
 					title: "Taken over",
 				})
-			).rejects.toThrow("Forbidden");
+			).toBeRefusedAs("Forbidden");
 			expect(await readPerk(backend, perkId)).toEqual(before);
 		}
 	);
 
 	it("changes only the field it is given", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const before = await readPerk(backend, perkId);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			title: "  Bigger credits ",
 		});
@@ -610,9 +612,9 @@ describe("updatePerk", () => {
 	});
 
 	it("changes the category, and nothing else", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const before = await readPerk(backend, perkId);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			category: "software",
 		});
@@ -623,34 +625,34 @@ describe("updatePerk", () => {
 	});
 
 	it("refuses an edit that would blank a required field, and keeps the row", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const before = await readPerk(backend, perkId);
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, { perkId, partner: "  " })
-		).rejects.toThrow(/PerkFieldRequired/);
+			board.mutation(api.perks.updatePerk, { perkId, partner: "  " })
+		).toBeRefusedAs("PerkFieldRequired");
 		expect(await readPerk(backend, perkId)).toEqual(before);
 	});
 
 	it("refuses an over-long title", async () => {
-		const { perkId, asBoard } = await setupWithPerk();
+		const { perkId, board } = await setupWithPerk();
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, {
+			board.mutation(api.perks.updatePerk, {
 				perkId,
 				title: "t".repeat(NAME_MAX + 1),
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 	});
 
 	it("clears the end date with null, so an expired perk is active again", async () => {
-		const { backend, contactId, asBoard } = await setup();
-		const perkId = await asBoard.mutation(api.perks.createPerk, {
+		const { backend, contactId, board } = await setup();
+		const perkId = await board.mutation(api.perks.createPerk, {
 			...perkInput(contactId),
 			validUntil: "2020-01-31",
 		});
 		const expired = await readPerk(backend, perkId);
 		expect(isPerkExpired(expired?.validUntil, Date.now())).toBe(true);
 
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			validUntil: null,
 		});
@@ -661,16 +663,16 @@ describe("updatePerk", () => {
 	});
 
 	it("clears the link with null and keeps the end date", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
-		await asBoard.mutation(api.perks.updatePerk, { perkId, link: null });
+		const { backend, perkId, board } = await setupWithPerk();
+		await board.mutation(api.perks.updatePerk, { perkId, link: null });
 		const perk = await readPerk(backend, perkId);
 		expect(perk?.link).toBeUndefined();
 		expect(perk?.validUntil).toBe("2026-12-31");
 	});
 
 	it("normalises a new link, and refuses a javascript: one", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
-		await asBoard.mutation(api.perks.updatePerk, {
+		const { backend, perkId, board } = await setupWithPerk();
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			link: "partners.example.com",
 		});
@@ -678,18 +680,18 @@ describe("updatePerk", () => {
 		expect(updated?.link).toBe("https://partners.example.com/");
 
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, {
+			board.mutation(api.perks.updatePerk, {
 				perkId,
 				link: "javascript:alert(1)",
 			})
-		).rejects.toThrow(/PerkLinkInvalid/);
+		).toBeRefusedAs("PerkLinkInvalid");
 		const kept = await readPerk(backend, perkId);
 		expect(kept?.link).toBe("https://partners.example.com/");
 	});
 
 	it("sets a new end date, and refuses an impossible one", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
-		await asBoard.mutation(api.perks.updatePerk, {
+		const { backend, perkId, board } = await setupWithPerk();
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			validUntil: "2027-06-30",
 		});
@@ -697,19 +699,19 @@ describe("updatePerk", () => {
 		expect(updated?.validUntil).toBe("2027-06-30");
 
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, {
+			board.mutation(api.perks.updatePerk, {
 				perkId,
 				validUntil: "2027-02-29",
 			})
-		).rejects.toThrow(/PerkDateInvalid/);
+		).toBeRefusedAs("PerkDateInvalid");
 		const kept = await readPerk(backend, perkId);
 		expect(kept?.validUntil).toBe("2027-06-30");
 	});
 
 	it("moves the perk to another board-level contact, and refuses a member", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const adminId = await seedPerson(backend, "admin@example.com", "admin");
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			contactId: adminId,
 		});
@@ -718,32 +720,32 @@ describe("updatePerk", () => {
 
 		const memberId = await seedPerson(backend, CALLER_EMAIL, "member");
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, {
+			board.mutation(api.perks.updatePerk, {
 				perkId,
 				contactId: memberId,
 			})
-		).rejects.toThrow(/PerkContactNotBoard/);
+		).toBeRefusedAs("PerkContactNotBoard");
 		const kept = await readPerk(backend, perkId);
 		expect(kept?.contactId).toBe(adminId);
 	});
 
 	it("gives a contact to a perk that has none", async () => {
-		const { backend, contactId, asBoard } = await setup();
+		const { backend, contactId, board } = await setup();
 		const perkId = await insertPerk(backend, {
 			partner: "Example Legal",
 			title: "Advice",
 		});
-		await asBoard.mutation(api.perks.updatePerk, { perkId, contactId });
+		await board.mutation(api.perks.updatePerk, { perkId, contactId });
 		const perk = await readPerk(backend, perkId);
 		expect(perk?.contactId).toBe(contactId);
 	});
 
 	it("still saves an edit after the current contact has lost board level", async () => {
-		const { backend, contactId, perkId, asBoard } = await setupWithPerk();
+		const { backend, contactId, perkId, board } = await setupWithPerk();
 		await backend.run((context) =>
 			context.db.patch(contactId, { tier: "member" })
 		);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			terms: "Credits for two years.",
 		});
@@ -753,11 +755,11 @@ describe("updatePerk", () => {
 	});
 
 	it("refuses a perk that no longer exists", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		await backend.run((context) => context.db.delete(perkId));
 		await expect(
-			asBoard.mutation(api.perks.updatePerk, { perkId, title: "Gone" })
-		).rejects.toThrow(/PerkNotFound/);
+			board.mutation(api.perks.updatePerk, { perkId, title: "Gone" })
+		).toBeRefusedAs("PerkNotFound");
 	});
 });
 
@@ -774,22 +776,24 @@ describe("deletePerk", () => {
 
 	it.each(NOT_BOARD)("refuses a %s and keeps the perk", async (tier) => {
 		const { backend, perkId } = await setupWithPerk();
-		const caller = await asTier(backend, tier);
+		const caller = await someoneIn(tier, { email: CALLER_EMAIL }).signsInTo(
+			backend
+		);
 		await expect(
 			caller.mutation(api.perks.deletePerk, { perkId })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		expect(await readPerk(backend, perkId)).not.toBeNull();
 		expect(await purgeJobs(backend)).toEqual([]);
 	});
 
 	it("deletes the perk at once and schedules the purge of its requests", async () => {
-		const { backend, boardId, perkId, asBoard } = await setupWithPerk();
+		const { backend, boardId, perkId, board } = await setupWithPerk();
 		await insertRequests(backend, { perkId, personId: boardId, count: 2 });
 
-		await asBoard.mutation(api.perks.deletePerk, { perkId });
+		await board.mutation(api.perks.deletePerk, { perkId });
 
 		expect(await readPerk(backend, perkId)).toBeNull();
-		expect(await asBoard.query(api.perks.listPerks, {})).toEqual([]);
+		expect(await board.query(api.perks.listPerks, {})).toEqual([]);
 		const jobs = await purgeJobs(backend);
 		expect(jobs).toHaveLength(1);
 		expect(jobs[0].name).toBe("perks:purgePerkRequests");
@@ -799,10 +803,10 @@ describe("deletePerk", () => {
 	});
 
 	it("does nothing for a perk that is already gone", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
-		await asBoard.mutation(api.perks.deletePerk, { perkId });
+		const { backend, perkId, board } = await setupWithPerk();
+		await board.mutation(api.perks.deletePerk, { perkId });
 		await expect(
-			asBoard.mutation(api.perks.deletePerk, { perkId })
+			board.mutation(api.perks.deletePerk, { perkId })
 		).resolves.toBeNull();
 		expect(await purgeJobs(backend)).toHaveLength(1);
 	});
@@ -919,9 +923,9 @@ describe("deleting a perk removes its notifications", () => {
 	});
 
 	it("schedules the purge of the perk's notifications", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 
-		await asBoard.mutation(api.perks.deletePerk, { perkId });
+		await board.mutation(api.perks.deletePerk, { perkId });
 
 		const jobs = await scheduledJobs(backend);
 		const purge = jobs.filter(
@@ -1126,8 +1130,8 @@ async function addedSince(backend: Tester, before: number) {
 
 describe("perk writes in the activity log", () => {
 	it("logs one perk.created row for a new perk, with the admin as actor", async () => {
-		const { backend, boardId, contactId, asBoard } = await setup();
-		const perkId = await asBoard.mutation(
+		const { backend, boardId, contactId, board } = await setup();
+		const perkId = await board.mutation(
 			api.perks.createPerk,
 			perkInput(contactId)
 		);
@@ -1145,9 +1149,9 @@ describe("perk writes in the activity log", () => {
 	});
 
 	it("logs a perk.updated row with the one field's values", async () => {
-		const { backend, boardId, perkId, asBoard } = await setupWithPerk();
+		const { backend, boardId, perkId, board } = await setupWithPerk();
 		const before = await activityCount(backend);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			title: "  Bigger credits ",
 		});
@@ -1170,9 +1174,9 @@ describe("perk writes in the activity log", () => {
 	});
 
 	it("logs a perk.updated row naming each changed field when several change", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const before = await activityCount(backend);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			title: "Bigger credits",
 			category: "software",
@@ -1185,9 +1189,9 @@ describe("perk writes in the activity log", () => {
 	});
 
 	it("logs nothing when an update changes no field", async () => {
-		const { backend, perkId, asBoard } = await setupWithPerk();
+		const { backend, perkId, board } = await setupWithPerk();
 		const before = await activityCount(backend);
-		await asBoard.mutation(api.perks.updatePerk, {
+		await board.mutation(api.perks.updatePerk, {
 			perkId,
 			title: "  Hosting credits ",
 		});
@@ -1197,10 +1201,10 @@ describe("perk writes in the activity log", () => {
 	it("logs one perk.deleted row, and none for a perk already gone", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		try {
-			const { backend, perkId, asBoard } = await setupWithPerk();
+			const { backend, perkId, board } = await setupWithPerk();
 			const before = await activityCount(backend);
-			await asBoard.mutation(api.perks.deletePerk, { perkId });
-			await asBoard.mutation(api.perks.deletePerk, { perkId });
+			await board.mutation(api.perks.deletePerk, { perkId });
+			await board.mutation(api.perks.deletePerk, { perkId });
 			const added = await addedSince(backend, before);
 			expect(added.map((row) => [row.kind, row.label])).toEqual([
 				["perk.deleted", "Hosting credits"],

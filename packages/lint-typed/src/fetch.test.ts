@@ -77,7 +77,7 @@ describe("resolveTarget", () => {
 
 		expect(target.isOk() && target.value).toEqual({
 			asset: "tsgolint-darwin-arm64",
-			sha: "9987cc7c142fc369e45903d9020e35625d91a4492ed0b2b7ad0c38dd37300e96",
+			sha: "013d15b120d5624279231ebd979ba95f0cfaea3190c3364c92313338a203e17f",
 		});
 	});
 

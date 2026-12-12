@@ -93,7 +93,7 @@ export const record = internalMutation({
  *  null when their history fits one page. */
 export const firstPageFloor = can("view")
 	.the("Notifications")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<{ since: number | null }> => {
 			const rows = await context.db
@@ -115,7 +115,7 @@ export const firstPageFloor = can("view")
  *  newest first. The sheet's live head. */
 export const listSince = can("view")
 	.the("Notifications")
-	.query({
+	.asQuery({
 		args: { since: v.union(v.number(), v.null()) },
 		handler: async (context, { since }): Promise<InboxRow[]> => {
 			const rows = await context.db
@@ -136,7 +136,7 @@ export const listSince = can("view")
 /** One page of the caller's rows with `createdAt < before`, newest first. */
 export const listBefore = can("view")
 	.the("Notifications")
-	.query({
+	.asQuery({
 		args: { before: v.number(), paginationOpts: paginationOptsValidator },
 		handler: async (
 			context,
@@ -162,7 +162,7 @@ export const listBefore = can("view")
  *  client shows `99+` above UNREAD_COUNT_CAP. */
 export const unreadCount = can("view")
 	.the("Notifications")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<number> => {
 			const rows = await context.db
@@ -180,7 +180,7 @@ export const unreadCount = can("view")
 /** Mark one of the caller's rows read. An already-read row keeps its `readAt`. */
 export const markRead = can("view")
 	.the("Notifications")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("notifications") },
 		handler: async (context, { id }): Promise<null> => {
 			const row = await getOrRefuse(context.db, id, {
@@ -223,7 +223,7 @@ async function markBatchRead(
 
 export const markAllRead = can("view")
 	.the("Notifications")
-	.mutation({
+	.asMutation({
 		args: {},
 		handler: async (context): Promise<null> => {
 			await markBatchRead(context, context.viewer._id);

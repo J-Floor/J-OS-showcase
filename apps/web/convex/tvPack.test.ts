@@ -3,6 +3,7 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { type SignedIn, someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -570,7 +571,7 @@ describe("config reads and edits", () => {
 		await seedLegacySlide(backend);
 		await expect(
 			backend.run((context) => editConfig(context, (config) => config))
-		).rejects.toThrow(/TvConfigNotMigrated/);
+		).toBeRefusedAs("TvConfigNotMigrated");
 		expect(await readConfigRow(backend)).toBeNull();
 	});
 
@@ -584,31 +585,10 @@ describe("config reads and edits", () => {
 					slides: [{ ...CONFIG.slides[0], id: "Not Valid!" }],
 				})
 			)
-		).rejects.toThrow(/TvConfigInvalid/);
+		).toBeRefusedAs("TvConfigInvalid");
 		expect(await rowField(backend, "version")).toBe(3);
 	});
 });
-
-async function boardAndMember(backend: Backend) {
-	for (const [email, tier] of [
-		["board@example.com", "board"],
-		["member@example.com", "member"],
-	] as const)
-		await backend.run((context) =>
-			context.db.insert("people", {
-				email,
-				firstName: "Test",
-				lastName: "Person",
-				tier,
-				stage: "active",
-				stageSince: Date.now(),
-			})
-		);
-	return {
-		asBoard: backend.withIdentity({ email: "board@example.com" }),
-		asMember: backend.withIdentity({ email: "member@example.com" }),
-	};
-}
 
 function uploadZip(backend: Backend, bytes: Uint8Array<ArrayBuffer>) {
 	return backend.run((context) =>
@@ -702,7 +682,7 @@ function storeBlob(
 }
 async function expectSurvives(
 	backend: Backend,
-	asBoard: Awaited<ReturnType<typeof boardAndMember>>["asBoard"],
+	asBoard: SignedIn,
 	id: Id<"_storage">
 ) {
 	const result = await asBoard.action(api.tvPack.importPack, {
@@ -718,7 +698,7 @@ async function expectSurvives(
 describe("importPack", () => {
 	it("replaces manual files and config, keeps event slides and their files, deletes the upload", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile, eventFile } = await seedWithEvent(backend);
 		const upload = await uploadZip(
 			backend,
@@ -743,7 +723,7 @@ describe("importPack", () => {
 
 	it("schedules exactly one pack build for the new version", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		await seedWithEvent(backend);
 		const upload = await uploadZip(
 			backend,
@@ -755,7 +735,7 @@ describe("importPack", () => {
 
 	it("keeps an old blob that an event picture still holds", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile, eventId } = await seedWithEvent(backend);
 		await backend.run((context) =>
 			context.db.patch(eventId, { pictureId: manualFile })
@@ -770,7 +750,7 @@ describe("importPack", () => {
 
 	it("keeps an old blob that a remaining pack file still holds", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile, eventId } = await seedWithEvent(backend);
 		await backend.run((context) =>
 			context.db.insert("tvAssets", {
@@ -791,7 +771,7 @@ describe("importPack", () => {
 
 	it("returns problems, stores nothing and deletes the upload for a bad pack", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML), "../x.png": PNG })
@@ -811,7 +791,7 @@ describe("importPack", () => {
 
 	it("leaves the previous config, files and blobs intact when the zip is refused", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile } = await seedWithEvent(backend);
 		const before = await readConfigRow(backend);
 		const blobsBefore = await countBlobs(backend);
@@ -839,7 +819,7 @@ describe("importPack", () => {
 
 	it("refuses a pack over the file limit and leaves the old pack", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		await seedWithEvent(backend);
 		const blobsBefore = await countBlobs(backend);
 		const files: Record<string, Uint8Array> = {
@@ -861,7 +841,7 @@ describe("importPack", () => {
 
 	it("refuses an upload larger than the pack limit", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			new Uint8Array(TV_PACK_LIMITS.packMaxBytes + 1)
@@ -878,7 +858,7 @@ describe("importPack", () => {
 
 	it("rejects an oversize upload without downloading it", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			new Uint8Array(TV_PACK_LIMITS.packMaxBytes + 1)
@@ -894,7 +874,7 @@ describe("importPack", () => {
 
 	it("replacePack refuses more files than a pack may hold", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile } = await seedWithEvent(backend);
 		const outcome = await asBoard.mutation(
 			internal.tvPackInternal.replacePack,
@@ -923,7 +903,7 @@ describe("importPack", () => {
 
 	it("drops a file at an event slide's path: the event's row and blob stay, nothing manual lands there", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { eventFile } = await seedWithEvent(backend);
 		const upload = await uploadZip(
 			backend,
@@ -949,7 +929,7 @@ describe("importPack", () => {
 
 	it("refuses a manual slide that points at an event's page, whose file the upload cannot carry", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		await seedWithEvent(backend);
 		const before = await readConfigRow(backend);
 		const upload = await uploadZip(
@@ -970,7 +950,7 @@ describe("importPack", () => {
 
 	it("replacePack still refuses a file at an event slide's path", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile } = await seedWithEvent(backend);
 		const outcome = await asBoard.mutation(
 			internal.tvPackInternal.replacePack,
@@ -990,7 +970,7 @@ describe("importPack", () => {
 
 	it("accepts a config that holds event slides by dropping them: the current event slide stays", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		await seedWithEvent(backend);
 		const xml =
 			'<tv version="1" transition="fade"><slide id="x" type="image" src="slides/x.png"/><slide id="event-zzz" type="image" src="slides/x.png" source="event" event="zzz"/></tv>';
@@ -1008,7 +988,7 @@ describe("importPack", () => {
 
 	it("refuses a member and a signed-out caller", async () => {
 		const backend = newBackend();
-		const { asMember } = await boardAndMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
@@ -1024,7 +1004,7 @@ describe("importPack", () => {
 
 	it("waits for the tvSlides migration", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		await backend.run((context) =>
 			context.db.insert("tvSlides", {
 				title: "Old",
@@ -1054,7 +1034,7 @@ describe("importPack", () => {
 	describe("refuses an upload it must not read or delete", () => {
 		it("a blob an event picture holds", async () => {
 			const backend = newBackend();
-			const { asBoard } = await boardAndMember(backend);
+			const asBoard = await someoneIn("board").signsInTo(backend);
 			const { eventId } = await seedWithEvent(backend);
 			const id = await storeBlob(backend, "application/zip");
 			await backend.run((context) =>
@@ -1065,7 +1045,7 @@ describe("importPack", () => {
 
 		it("a blob a legacy slide holds", async () => {
 			const backend = newBackend();
-			const { asBoard } = await boardAndMember(backend);
+			const asBoard = await someoneIn("board").signsInTo(backend);
 			const id = await storeBlob(backend, "application/zip");
 			await backend.run((context) =>
 				context.db.insert("tvSlides", {
@@ -1083,7 +1063,7 @@ describe("importPack", () => {
 
 		it("a blob a pack file holds", async () => {
 			const backend = newBackend();
-			const { asBoard } = await boardAndMember(backend);
+			const asBoard = await someoneIn("board").signsInTo(backend);
 			const id = await storeBlob(backend, "application/zip");
 			await backend.run((context) =>
 				context.db.insert("tvAssets", seedPackRow("slides/a.png", id))
@@ -1093,7 +1073,7 @@ describe("importPack", () => {
 
 		it("the live pack zip", async () => {
 			const backend = newBackend();
-			const { asBoard } = await boardAndMember(backend);
+			const asBoard = await someoneIn("board").signsInTo(backend);
 			const pack = await storePack(backend);
 			await backend.run((context) =>
 				context.db.insert("tvConfig", {
@@ -1108,7 +1088,7 @@ describe("importPack", () => {
 
 		it("a blob that is not a zip upload", async () => {
 			const backend = newBackend();
-			const { asBoard } = await boardAndMember(backend);
+			const asBoard = await someoneIn("board").signsInTo(backend);
 			const id = await storeBlob(backend, "application/pdf");
 			await expectSurvives(backend, asBoard, id);
 		});
@@ -1116,7 +1096,7 @@ describe("importPack", () => {
 
 	it("accepts the Windows zip content type", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run((context) =>
 			context.storage.store(
 				new Blob(
@@ -1137,7 +1117,7 @@ describe("importPack", () => {
 
 	it("refuses a pack whose HTML slides total over the limit", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const each = TV_LIMITS.htmlMax;
 		const count = Math.floor(TV_LIMITS.htmlTotalMax / each) + 1;
 		const names = Array.from(
@@ -1168,7 +1148,7 @@ describe("importPack", () => {
 
 	it("counts the event HTML that stays toward the HTML total", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { eventFile } = await seedWithEvent(backend);
 		await backend.run(async (context) => {
 			const row = await context.db
@@ -1202,7 +1182,7 @@ describe("importPack", () => {
 
 	it("refuses a pack whose files, with the event files that stay, are over the pack maximum", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { eventFile } = await seedWithEvent(backend);
 		const stored = await backend.run((context) =>
 			context.storage.store(new Blob([PNG]))
@@ -1249,7 +1229,7 @@ describe("importPack", () => {
 
 	it("refuses a pack that lists a path twice", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const stored = await backend.run((context) =>
 			context.storage.store(new Blob([PNG]))
 		);
@@ -1274,7 +1254,7 @@ describe("importPack", () => {
 
 	it("passes a refusal from the commit on unchanged, and cleans up", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
@@ -1283,7 +1263,7 @@ describe("importPack", () => {
 		try {
 			await expect(
 				asBoard.action(api.tvPack.importPack, { storageId: upload })
-			).rejects.toThrow(/TvEventSlideLocked/);
+			).toBeRefusedAs("TvEventSlideLocked");
 		} finally {
 			refuseNext.isArmedBy = false;
 			refuseNext.isArmed = false;
@@ -1294,7 +1274,7 @@ describe("importPack", () => {
 
 	it("discards stored files and the upload when the swap throws", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		// A config row whose xml does not parse makes replacePack throw.
 		await backend.run((context) =>
 			context.db.insert("tvConfig", {
@@ -1310,7 +1290,7 @@ describe("importPack", () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(
 			asBoard.action(api.tvPack.importPack, { storageId: upload })
-		).rejects.toThrow(/TvImportFailed/);
+		).toBeRefusedAs("TvImportFailed");
 		expect(logged).toHaveBeenCalledWith(
 			"tvPack: import failed: Error: stored tvConfig.xml does not parse"
 		);
@@ -1321,7 +1301,7 @@ describe("importPack", () => {
 
 	it("dropUpload deletes a loose upload and keeps one something holds", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile } = await seedWithEvent(backend);
 		const loose = await backend.run((context) =>
 			context.storage.store(new Blob([PNG]))
@@ -1338,7 +1318,7 @@ describe("importPack", () => {
 
 	it("holdsAnyBlob tells a committed swap from a lost one", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const { manualFile } = await seedWithEvent(backend);
 		const loose = await backend.run((context) =>
 			context.storage.store(new Blob([PNG]))
@@ -1359,7 +1339,9 @@ describe("importPack", () => {
 describe("activity log", () => {
 	it("logs one pack import under the slide pack, by the board member who imported it", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board", {
+			email: "board@example.com",
+		}).signsInTo(backend);
 		await seedWithEvent(backend);
 		const upload = await uploadZip(
 			backend,
@@ -1397,7 +1379,7 @@ describe("activity log", () => {
 
 	it("logs nothing when the import comes back with problems", async () => {
 		const backend = newBackend();
-		const { asBoard } = await boardAndMember(backend);
+		const asBoard = await someoneIn("board").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML) })
@@ -1414,14 +1396,14 @@ describe("activity log", () => {
 
 	it("logs nothing when a member tries the import and is refused", async () => {
 		const backend = newBackend();
-		const { asMember } = await boardAndMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		const upload = await uploadZip(
 			backend,
 			zipSync({ "config.xml": strToU8(PACK_XML), "slides/x.png": PNG })
 		);
 		await expect(
 			asMember.action(api.tvPack.importPack, { storageId: upload })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const logged = await backend.run((context) =>
 			context.db.query("activityLog").collect()
 		);

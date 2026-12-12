@@ -79,7 +79,7 @@ async function byEndpoint(context: MutationCtx, endpoint: string) {
  */
 export const subscribe = can("view")
 	.the("Notifications")
-	.mutation({
+	.asMutation({
 		args: {
 			endpoint: v.string(),
 			p256dh: v.string(),
@@ -109,7 +109,7 @@ export const subscribe = can("view")
 
 /** Forget this device (turning push off, or signing out). Only the caller's own
  *  row: an endpoint is a capability URL, but ownership still gates deletion. */
-export const unsubscribe = gatedInHandler.mutation({
+export const unsubscribe = gatedInHandler.asMutation({
 	args: { endpoint: v.string() },
 	handler: async (context, { endpoint }): Promise<void> => {
 		const person = await personForCurrentUser(context);

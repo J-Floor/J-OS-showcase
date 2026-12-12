@@ -23,7 +23,7 @@ import {
 	type QueryCtx,
 } from "../_generated/server";
 
-import { requireRole } from "./authGuard.ts";
+import { requireCaller } from "./authGuard.ts";
 import { registerCascadeTriggers } from "./cascadeTriggers.ts";
 import type { AuthError } from "./errors/auth.ts";
 import type { Tier } from "./lifecycleTypes.ts";
@@ -48,7 +48,7 @@ export { httpAction, internalAction, internalQuery };
 
 /**
  * The builders for a function the permission table gates:
- * `can("manage").the("Guests").mutation({...})`. The tiers come from
+ * `can("manage").the("Guests").asMutation({...})`. The tiers come from
  * `PERMISSIONS`, which also builds the app's ability.
  */
 export function can<ActionName extends Action>(action: ActionName) {
@@ -61,10 +61,15 @@ export function can<ActionName extends Action>(action: ActionName) {
 /**
  * The builders for a function whose check is more than a tier set: door
  * presence, the caller's own row or onboarding. Its handler must call
- * `requireRole`, `personForCurrentUser` or a helper or internal query that
- * does; `security.invariants.test.ts` fails a handler that reaches none.
+ * `requireCaller(...).toBeAmong`, `personForCurrentUser` or a helper or
+ * internal query that does; `security.invariants.test.ts` fails a handler that
+ * reaches none.
  */
-export const gatedInHandler = { query, mutation, action };
+export const gatedInHandler = {
+	asQuery: query,
+	asMutation: mutation,
+	asAction: action,
+};
 
 /**
  * The builders for a function public by design: sign-in, public forms,
@@ -72,14 +77,18 @@ export const gatedInHandler = { query, mutation, action };
  * reason in `PUBLIC_ON_PURPOSE` (`security.invariants.test.ts`), which also
  * fails a `publicEndpoint` function that is not listed there.
  */
-export const publicEndpoint = { query, mutation, action };
+export const publicEndpoint = {
+	asQuery: query,
+	asMutation: mutation,
+	asAction: action,
+};
 
 /** For an action's gate (an action has no database): the refusal
- *  `requireRole` gives the caller for these tiers, or null. */
+ *  `requireCaller(...).toBeAmong` gives the caller for these tiers, or null. */
 export const callerRefusal = internalQuery({
 	args: { tiers: v.array(v.string()) },
 	handler: async (context, { tiers }): Promise<AuthError | null> => {
-		const person = await requireRole(context, tiers as Tier[]);
+		const person = await requireCaller(context).toBeAmong(tiers as Tier[]);
 		return person.isErr() ? person.error : null;
 	},
 });
@@ -95,18 +104,20 @@ const CALLER_REFUSAL = makeFunctionReference<
  *  action has none. */
 function forTiers(tiers: readonly Tier[]) {
 	async function viewer(context: QueryCtx) {
-		return { viewer: unwrap(await requireRole(context, tiers)) };
+		return {
+			viewer: unwrap(await requireCaller(context).toBeAmong(tiers)),
+		};
 	}
 	return {
-		query: customQuery(query, customCtx(viewer)),
-		mutation: customMutation(
+		asQuery: customQuery(query, customCtx(viewer)),
+		asMutation: customMutation(
 			rawMutation,
 			customCtx(async (context: MutationCtx) => ({
 				...triggers.wrapDB(context),
 				...(await viewer(context)),
 			}))
 		),
-		action: customAction(
+		asAction: customAction(
 			action,
 			customCtx(async (context: ActionCtx) => {
 				const refusal = await context.runQuery(CALLER_REFUSAL, {

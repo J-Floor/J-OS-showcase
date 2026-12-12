@@ -2,8 +2,10 @@ import { convexTest, type TestConvex } from "convex-test";
 import { errAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type SignedIn, someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { CONFIRM_POLL_MS, CONFIRM_WINDOW_MS } from "./lib/doorActuation.ts";
 import { mintPresenceToken } from "./lib/doorPresence.ts";
 import { setDoorProviderForTests } from "./lib/doorProvider.ts";
@@ -104,14 +106,49 @@ async function firstLogRow(backend: TestConvex<typeof schema>) {
 	return rows[0];
 }
 
+async function seedOkRow(
+	backend: TestConvex<typeof schema>,
+	person: Id<"people">,
+	extra: { at: number; durationMs?: number }
+) {
+	await backend.run(async (context) => {
+		await context.db.insert("activityLog", {
+			at: extra.at,
+			kind: "door.unlock",
+			module: "door",
+			actor: "person",
+			actorId: person,
+			personId: person,
+			label: "J Floor City - Downstairs",
+			slot: "downstairs",
+			outcome: "ok",
+			details: {
+				type: "door",
+				trigger: "app",
+				lockNames: ["J Floor City - Downstairs"],
+				...(extra.durationMs !== undefined && {
+					durationMs: extra.durationMs,
+				}),
+			},
+		});
+	});
+}
+
+/** Signs the board member in and lets the clock catch up with the commit
+ *  that links them to their login, so an unlock lands at `Date.now()`. */
+async function signIn(board: SignedIn) {
+	await board.query(api.people.getCurrentRole, {});
+	vi.advanceTimersByTime(1);
+}
+
 describe("unlockDoor", () => {
-	const BOARD = "board@example.com";
 	const SECRET = "presence-secret";
 
 	beforeEach(() => {
 		// Every ok action schedules its attempt's polls; fake timers keep them
 		// from running after the test unless a test drives them.
 		vi.useFakeTimers();
+		vi.stubEnv("DOOR_PRESENCE_SECRET", SECRET);
 	});
 
 	afterEach(() => {
@@ -121,35 +158,17 @@ describe("unlockDoor", () => {
 		vi.restoreAllMocks();
 	});
 
-	async function setup(tier = "board", extra: Record<string, unknown> = {}) {
-		vi.stubEnv("DOOR_PRESENCE_SECRET", SECRET);
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			await context.db.insert("people", {
-				email: BOARD,
-				firstName: "Bo",
-				lastName: "Ard",
-				tier,
-				stage: "active",
-				stageSince: Date.now(),
-				...extra,
-			} as never);
-		});
-		return backend;
-	}
-
 	it("opens the door and logs it", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const requestedAt = Date.now();
 		const presence = await mintPresenceToken(SECRET, requestedAt);
-		const outcome = await backend
-			.withIdentity({ email: BOARD })
-			.action(api.doorActions.unlockDoor, {
-				lock: "downstairs",
-				presence,
-			});
+		const outcome = await board.action(api.doorActions.unlockDoor, {
+			lock: "downstairs",
+			presence,
+		});
 		expect(provider.calls.actuations).toEqual([["downstairs", "unlock"]]);
 		const rows = await logRows(backend);
 		expect(rows).toHaveLength(1);
@@ -169,20 +188,19 @@ describe("unlockDoor", () => {
 		expect(rows[0]).not.toHaveProperty("detail");
 	});
 
-	it.each(["member", "core", "guest"])(
+	it.each(["member", "core", "guest"] as const)(
 		"opens the door for an active %s — app unlock is for everyone the door is open for",
 		async (tier) => {
-			const backend = await setup(tier);
+			const backend = convexTest(schema, modules);
+			const caller = await someoneIn(tier).signsInTo(backend);
 			const provider = fake();
 			setDoorProviderForTests(provider);
 			const presence = await mintPresenceToken(SECRET, Date.now());
 			expect(
-				await backend
-					.withIdentity({ email: BOARD })
-					.action(api.doorActions.unlockDoor, {
-						lock: "downstairs",
-						presence,
-					})
+				await caller.action(api.doorActions.unlockDoor, {
+					lock: "downstairs",
+					presence,
+				})
 			).toEqual({ status: "ok", attemptId: ANY_ID });
 			expect(provider.calls.actuations).toEqual([
 				["downstairs", "unlock"],
@@ -191,100 +209,94 @@ describe("unlockDoor", () => {
 	);
 
 	it("refuses a member the board has shut out (force_off) without actuating", async () => {
-		const backend = await setup("member", {
+		const backend = convexTest(schema, modules);
+		const member = await someoneIn("member", {
 			door: { override: "force_off", reason: "under review" },
-		});
+		}).signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence,
-				})
-		).rejects.toThrow(/DoorNotAvailable/);
+			member.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence,
+			})
+		).toBeRefusedAs("DoorNotAvailable");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("refuses a guest whose access has expired without actuating", async () => {
-		const backend = await setup("guest", {
+		const backend = convexTest(schema, modules);
+		const guest = await someoneIn("guest", {
 			stage: "expired",
 			accessUntil: Date.now() - 1000,
-		});
+		}).signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "downstairs",
-					presence,
-				})
-		).rejects.toThrow(/DoorNotAvailable/);
+			guest.action(api.doorActions.unlockDoor, {
+				lock: "downstairs",
+				presence,
+			})
+		).toBeRefusedAs("DoorNotAvailable");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("refuses a forged presence token without actuating", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken("wrong-secret", Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence,
-				})
-		).rejects.toThrow(/NotOnBuildingNetwork/);
+			board.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence,
+			})
+		).toBeRefusedAs("NotOnBuildingNetwork");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("refuses an expired presence token", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now() - 60_000);
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence,
-				})
-		).rejects.toThrow(/NotOnBuildingNetwork/);
+			board.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence,
+			})
+		).toBeRefusedAs("NotOnBuildingNetwork");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("refuses when unlock is not configured", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		vi.stubEnv("DOOR_PRESENCE_SECRET", "");
 		setDoorProviderForTests(fake());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence: "x.y",
-				})
-		).rejects.toThrow(/DoorNotConfigured/);
+			board.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence: "x.y",
+			})
+		).toBeRefusedAs("DoorNotConfigured");
 	});
 
 	it("reports an offline lock and logs a failure", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake(false);
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			await board.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		).toEqual({ status: "offline" });
 		expect(provider.calls.actuations).toEqual([]);
 		expect(await firstLogRow(backend)).toMatchObject({
@@ -297,18 +309,17 @@ describe("unlockDoor", () => {
 	});
 
 	it("reports a busy lock as busy and logs it as busy, not failed", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.busyLocks.add(DN);
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "downstairs",
-					presence,
-				})
+			await board.action(api.doorActions.unlockDoor, {
+				lock: "downstairs",
+				presence,
+			})
 		).toEqual({ status: "busy" });
 		expect(provider.calls.actuations).toEqual([]);
 		expect(await firstLogRow(backend)).toMatchObject({
@@ -319,17 +330,17 @@ describe("unlockDoor", () => {
 	});
 
 	it("debounces a second tap on the SAME door within the debounce window", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		const as = backend.withIdentity({ email: BOARD });
-		await as.action(api.doorActions.unlockDoor, {
+		await board.action(api.doorActions.unlockDoor, {
 			lock: "downstairs",
 			presence,
 		});
 		expect(
-			await as.action(api.doorActions.unlockDoor, {
+			await board.action(api.doorActions.unlockDoor, {
 				lock: "downstairs",
 				presence,
 			})
@@ -338,102 +349,73 @@ describe("unlockDoor", () => {
 		expect(await logRows(backend)).toHaveLength(1);
 	});
 
-	async function seedOkRow(
-		backend: TestConvex<typeof schema>,
-		extra: { at: number; durationMs?: number }
-	) {
-		await backend.run(async (context) => {
-			const people = await context.db.query("people").collect();
-			const person = people.find(
-				(candidate) => candidate.email === BOARD
-			);
-			if (person === undefined) throw new Error("seed: no board person");
-			await context.db.insert("activityLog", {
-				at: extra.at,
-				kind: "door.unlock",
-				module: "door",
-				actor: "person",
-				actorId: person._id,
-				personId: person._id,
-				label: "J Floor City - Downstairs",
-				slot: "downstairs",
-				outcome: "ok",
-				details: {
-					type: "door",
-					trigger: "app",
-					lockNames: ["J Floor City - Downstairs"],
-					...(extra.durationMs !== undefined && {
-						durationMs: extra.durationMs,
-					}),
-				},
-			});
-		});
-	}
-
 	it("lets a repeat tap through once the last action's durationMs has passed", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		await seedOkRow(backend, { at: Date.now() - 4_000, durationMs: 3_000 });
+		await seedOkRow(backend, board.id, {
+			at: Date.now() - 4_000,
+			durationMs: 3_000,
+		});
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "downstairs",
-					presence,
-				})
+			await board.action(api.doorActions.unlockDoor, {
+				lock: "downstairs",
+				presence,
+			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		expect(provider.calls.actuations).toEqual([["downstairs", "unlock"]]);
 	});
 
 	it("still debounces a repeat tap inside the last action's durationMs", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		await seedOkRow(backend, { at: Date.now() - 2_000, durationMs: 3_000 });
+		await seedOkRow(backend, board.id, {
+			at: Date.now() - 2_000,
+			durationMs: 3_000,
+		});
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "downstairs",
-					presence,
-				})
+			await board.action(api.doorActions.unlockDoor, {
+				lock: "downstairs",
+				presence,
+			})
 		).toEqual({ status: "debounced" });
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("does not debounce after an ok row without a durationMs", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		await seedOkRow(backend, { at: Date.now() - 1 });
+		await seedOkRow(backend, board.id, { at: Date.now() - 1 });
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "downstairs",
-					presence,
-				})
+			await board.action(api.doorActions.unlockDoor, {
+				lock: "downstairs",
+				presence,
+			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 	});
 
 	it("does not debounce a different door within the same window", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		const as = backend.withIdentity({ email: BOARD });
 		expect(
-			await as.action(api.doorActions.unlockDoor, {
+			await board.action(api.doorActions.unlockDoor, {
 				lock: "downstairs",
 				presence,
 			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		expect(
-			await as.action(api.doorActions.unlockDoor, {
+			await board.action(api.doorActions.unlockDoor, {
 				lock: "upstairs",
 				presence,
 			})
@@ -446,18 +428,17 @@ describe("unlockDoor", () => {
 	});
 
 	it("logs a thrown provider failure and rethrows", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.failure = PROVIDER_FAILED;
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		const data = await thrownData(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.unlockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			board.action(api.doorActions.unlockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		);
 		expect(data).toContain('"code":"DoorProviderFailed"');
 		expect(data).not.toContain("503");
@@ -473,17 +454,16 @@ describe("unlockDoor", () => {
 	});
 
 	it("lockDoor locks the upstairs door and logs a lock row", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			await board.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		expect(provider.calls.actuations).toEqual([["upstairs", "lock"]]);
 		const rows = await logRows(backend);
@@ -499,15 +479,15 @@ describe("unlockDoor", () => {
 	});
 
 	it("a successful lock or unlock drops the door's cached position, so the next read goes to the provider", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		provider.setPosition("upstairs", "locked");
-		const as = backend.withIdentity({ email: BOARD });
-		await as.action(api.doorActions.doorPosition, { lock: "upstairs" });
+		await board.action(api.doorActions.doorPosition, { lock: "upstairs" });
 		expect(provider.calls.positions).toEqual(["upstairs"]);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		await as.action(api.doorActions.unlockDoor, {
+		await board.action(api.doorActions.unlockDoor, {
 			lock: "upstairs",
 			presence,
 		});
@@ -517,90 +497,87 @@ describe("unlockDoor", () => {
 		expect(rows).toEqual([]);
 		provider.setPosition("upstairs", "unlocked");
 		expect(
-			await as.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
 		).toBe("unlocked");
 		expect(provider.calls.positions).toEqual(["upstairs", "upstairs"]);
 	});
 
 	it("lockDoor refuses a door that cannot lock (downstairs) before touching the provider", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "downstairs",
-					presence,
-				})
-		).rejects.toThrow(/DoorLocksItself/);
+			board.action(api.doorActions.lockDoor, {
+				lock: "downstairs",
+				presence,
+			})
+		).toBeRefusedAs("DoorLocksItself");
 		expect(provider.calls.actuations).toEqual([]);
 		expect(await logRows(backend)).toHaveLength(0);
 	});
 
 	it("lockDoor refuses a forged presence token without actuating", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken("wrong-secret", Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
-		).rejects.toThrow(/NotOnBuildingNetwork/);
+			board.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
+		).toBeRefusedAs("NotOnBuildingNetwork");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("lockDoor locks upstairs for a member", async () => {
-		const backend = await setup("member");
+		const backend = convexTest(schema, modules);
+		const member = await someoneIn("member").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			await member.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		expect(provider.calls.actuations).toEqual([["upstairs", "lock"]]);
 	});
 
 	it("lockDoor refuses a member the board has shut out (force_off) without actuating", async () => {
-		const backend = await setup("member", {
+		const backend = convexTest(schema, modules);
+		const member = await someoneIn("member", {
 			door: { override: "force_off", reason: "under review" },
-		});
+		}).signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		await expect(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
-		).rejects.toThrow(/DoorNotAvailable/);
+			member.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
+		).toBeRefusedAs("DoorNotAvailable");
 		expect(provider.calls.actuations).toEqual([]);
 	});
 
 	it("lockDoor reports an offline lock and logs a failed lock row", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake(false);
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		expect(
-			await backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			await board.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		).toEqual({ status: "offline" });
 		expect(provider.calls.actuations).toEqual([]);
 		expect(await firstLogRow(backend)).toMatchObject({
@@ -612,17 +589,17 @@ describe("unlockDoor", () => {
 	});
 
 	it("debounces a repeat LOCK on the same door within the debounce window", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		const as = backend.withIdentity({ email: BOARD });
-		await as.action(api.doorActions.lockDoor, {
+		await board.action(api.doorActions.lockDoor, {
 			lock: "upstairs",
 			presence,
 		});
 		expect(
-			await as.action(api.doorActions.lockDoor, {
+			await board.action(api.doorActions.lockDoor, {
 				lock: "upstairs",
 				presence,
 			})
@@ -632,26 +609,26 @@ describe("unlockDoor", () => {
 	});
 
 	it("does not debounce a lock right after an unlock of the same door", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		const as = backend.withIdentity({ email: BOARD });
 		expect(
-			await as.action(api.doorActions.unlockDoor, {
+			await board.action(api.doorActions.unlockDoor, {
 				lock: "upstairs",
 				presence,
 			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		expect(
-			await as.action(api.doorActions.lockDoor, {
+			await board.action(api.doorActions.lockDoor, {
 				lock: "upstairs",
 				presence,
 			})
 		).toEqual({ status: "ok", attemptId: ANY_ID });
 		// And back again: the newest row is now the lock, so an unlock is new.
 		expect(
-			await as.action(api.doorActions.unlockDoor, {
+			await board.action(api.doorActions.unlockDoor, {
 				lock: "upstairs",
 				presence,
 			})
@@ -665,18 +642,17 @@ describe("unlockDoor", () => {
 	});
 
 	it("lockDoor logs a thrown provider failure as a lock row and rethrows", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.failure = PROVIDER_FAILED;
 		setDoorProviderForTests(provider);
 		const presence = await mintPresenceToken(SECRET, Date.now());
 		const data = await thrownData(
-			backend
-				.withIdentity({ email: BOARD })
-				.action(api.doorActions.lockDoor, {
-					lock: "upstairs",
-					presence,
-				})
+			board.action(api.doorActions.lockDoor, {
+				lock: "upstairs",
+				presence,
+			})
 		);
 		expect(data).toContain('"code":"DoorProviderFailed"');
 		expect(data).not.toContain("503");
@@ -688,27 +664,14 @@ describe("unlockDoor", () => {
 		expect(await firstLogRow(backend)).not.toHaveProperty("detail");
 	});
 
-	/** Signs the board member in and lets the clock catch up with the commit
-	 *  that links them to their login, so an unlock lands at `Date.now()`. */
-	async function signIn(backend: TestConvex<typeof schema>) {
-		await backend
-			.withIdentity({ email: BOARD })
-			.query(api.people.getCurrentRole, {});
-		vi.advanceTimersByTime(1);
-	}
-
-	async function unlock(
-		backend: TestConvex<typeof schema>,
-		lock: "downstairs" | "upstairs"
-	) {
+	async function unlock(board: SignedIn, lock: "downstairs" | "upstairs") {
 		const presence = await mintPresenceToken(SECRET, Date.now());
-		return backend
-			.withIdentity({ email: BOARD })
-			.action(api.doorActions.unlockDoor, { lock, presence });
+		return board.action(api.doorActions.unlockDoor, { lock, presence });
 	}
 
 	it("confirms an unlock when the door reacts, then stops reading the door", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.queuePositions("downstairs", [
 			"locked",
@@ -716,9 +679,9 @@ describe("unlockDoor", () => {
 			"unlocked",
 		]);
 		setDoorProviderForTests(provider);
-		await signIn(backend);
+		await signIn(board);
 		const requestedAt = Date.now();
-		const outcome = await unlock(backend, "downstairs");
+		const outcome = await unlock(board, "downstairs");
 		const [accepted] = await logRows(backend);
 		expect(outcome).toEqual({ status: "ok", attemptId: accepted._id });
 		expect(accepted).toMatchObject({ actuation: "accepted", requestedAt });
@@ -737,13 +700,14 @@ describe("unlockDoor", () => {
 	});
 
 	it("marks an unlock unconfirmed when the door never reacts within the window", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.setPosition("downstairs", "locked");
 		setDoorProviderForTests(provider);
-		await signIn(backend);
+		await signIn(board);
 		const requestedAt = Date.now();
-		await unlock(backend, "downstairs");
+		await unlock(board, "downstairs");
 		await runPolls(backend, CONFIRM_WINDOW_MS);
 		const [row] = await logRows(backend);
 		expect(row).toMatchObject({ actuation: "unconfirmed", requestedAt });
@@ -754,7 +718,8 @@ describe("unlockDoor", () => {
 	});
 
 	it("keeps polling through a failed and an offline read, and confirms a later reaction", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.queuePositions("downstairs", [
 			"locked",
@@ -769,9 +734,9 @@ describe("unlockDoor", () => {
 		};
 		setDoorProviderForTests(provider);
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-		await signIn(backend);
+		await signIn(board);
 		const requestedAt = Date.now();
-		await unlock(backend, "downstairs");
+		await unlock(board, "downstairs");
 		await runPolls(backend, 4 * CONFIRM_POLL_MS);
 		expect(warn).toHaveBeenCalledWith(
 			expect.stringContaining("read failed")
@@ -783,12 +748,13 @@ describe("unlockDoor", () => {
 	});
 
 	it("an unlock sent to a door that already reads unlocked is actuated at once and polls nothing", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.setPosition("upstairs", "unlocked");
 		setDoorProviderForTests(provider);
 		const requestedAt = Date.now();
-		await unlock(backend, "upstairs");
+		await unlock(board, "upstairs");
 		expect(await firstLogRow(backend)).toMatchObject({
 			actuation: "actuated",
 			requestedAt,
@@ -799,7 +765,8 @@ describe("unlockDoor", () => {
 	});
 
 	it("an unlock sent to a door that relocks by itself, still reading unlocked, waits for a reading of its own", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		provider.queuePositions("downstairs", [
 			"unlocked",
@@ -807,9 +774,9 @@ describe("unlockDoor", () => {
 			"unlocking",
 		]);
 		setDoorProviderForTests(provider);
-		await signIn(backend);
+		await signIn(board);
 		const requestedAt = Date.now();
-		await unlock(backend, "downstairs");
+		await unlock(board, "downstairs");
 		expect(await firstLogRow(backend)).toMatchObject({
 			actuation: "accepted",
 			requestedAt,
@@ -826,7 +793,8 @@ describe("unlockDoor", () => {
 	});
 
 	it("an accepted unlock whose attempt row cannot be written still reports ok, with no attempt to follow", async () => {
-		const backend = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const provider = fake();
 		const actuate = provider.actuate.bind(provider);
 		provider.actuate = (slot, action) =>
@@ -838,7 +806,7 @@ describe("unlockDoor", () => {
 			);
 		setDoorProviderForTests(provider);
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
-		expect(await unlock(backend, "downstairs")).toEqual({
+		expect(await unlock(board, "downstairs")).toEqual({
 			status: "ok",
 			attemptId: null,
 		});
@@ -874,14 +842,15 @@ describe("unlockDoor", () => {
 	it.each(REFUSALS)(
 		"a %s refusal's row carries no attempt and schedules nothing",
 		async (label, arrange) => {
-			const backend = await setup();
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
 			const provider = fake();
 			arrange(provider);
 			setDoorProviderForTests(provider);
-			const run = unlock(backend, "downstairs");
+			const run = unlock(board, "downstairs");
 			// oxlint-disable-next-line unicorn/prefer-ternary -- each branch awaits its own assertion; a ternary hides the await from valid-expect
 			if (label === "thrown") {
-				await expect(run).rejects.toThrow(/DoorProviderFailed/);
+				await expect(run).toBeRefusedAs("DoorProviderFailed");
 			} else {
 				await expect(run).resolves.toEqual({ status: label });
 			}
@@ -918,52 +887,43 @@ describe("doorPosition", () => {
 		vi.restoreAllMocks();
 	});
 
-	async function setup(fields: Record<string, unknown> = {}) {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			await context.db.insert("people", {
-				email: BOARD,
-				firstName: "Bo",
-				lastName: "Ard",
-				tier: "board",
-				stage: "active",
-				stageSince: Date.now(),
-				...fields,
-			} as never);
-		});
-		return backend.withIdentity({ email: BOARD });
-	}
-
 	it("refuses the downstairs door, whose position is not shown", async () => {
-		const as = await setup();
+		const board = await someoneIn("board").signsInTo(
+			convexTest(schema, modules)
+		);
 		const provider = fakeWithLockedUpstairs();
 		await expect(
-			as.action(api.doorActions.doorPosition, { lock: "downstairs" })
-		).rejects.toThrow(/DoorPositionNotShown/);
+			board.action(api.doorActions.doorPosition, { lock: "downstairs" })
+		).toBeRefusedAs("DoorPositionNotShown");
 		expect(provider.calls.positions).toEqual([]);
 	});
 
 	it("refuses a caller the door does not open for", async () => {
-		const as = await setup({
-			tier: "member",
+		const member = await someoneIn("member", {
 			door: { override: "force_off", reason: "under review" },
-		});
+		}).signsInTo(convexTest(schema, modules));
 		const provider = fakeWithLockedUpstairs();
 		await expect(
-			as.action(api.doorActions.doorPosition, { lock: "upstairs" })
-		).rejects.toThrow(/DoorPositionNotAvailable/);
+			member.action(api.doorActions.doorPosition, { lock: "upstairs" })
+		).toBeRefusedAs("DoorPositionNotAvailable");
 		expect(provider.calls.positions).toEqual([]);
 	});
 
 	it("reads the provider once, then serves the cache within the TTL", async () => {
-		const as = await setup();
+		const board = await someoneIn("board").signsInTo(
+			convexTest(schema, modules)
+		);
 		const provider = fakeWithLockedUpstairs();
 		expect(
-			await as.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
 		).toBe("locked");
 		provider.setPosition("upstairs", "unlocked");
 		expect(
-			await as.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
 		).toBe("locked");
 		expect(provider.calls.positions).toEqual(["upstairs"]);
 	});
@@ -971,13 +931,15 @@ describe("doorPosition", () => {
 	it("serves the cache for fresh within 5s of the last read", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-		const as = await setup();
+		const board = await someoneIn("board").signsInTo(
+			convexTest(schema, modules)
+		);
 		const provider = fakeWithLockedUpstairs();
-		await as.action(api.doorActions.doorPosition, { lock: "upstairs" });
+		await board.action(api.doorActions.doorPosition, { lock: "upstairs" });
 		vi.setSystemTime(new Date("2026-01-01T00:00:04Z"));
 		provider.setPosition("upstairs", "unlocked");
 		expect(
-			await as.action(api.doorActions.doorPosition, {
+			await board.action(api.doorActions.doorPosition, {
 				lock: "upstairs",
 				fresh: true,
 			})
@@ -988,13 +950,15 @@ describe("doorPosition", () => {
 	it("reads the provider again when fresh is set after 5s", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-		const as = await setup();
+		const board = await someoneIn("board").signsInTo(
+			convexTest(schema, modules)
+		);
 		const provider = fakeWithLockedUpstairs();
-		await as.action(api.doorActions.doorPosition, { lock: "upstairs" });
+		await board.action(api.doorActions.doorPosition, { lock: "upstairs" });
 		vi.setSystemTime(new Date("2026-01-01T00:00:06Z"));
 		provider.setPosition("upstairs", "unlocked");
 		expect(
-			await as.action(api.doorActions.doorPosition, {
+			await board.action(api.doorActions.doorPosition, {
 				lock: "upstairs",
 				fresh: true,
 			})
@@ -1005,13 +969,17 @@ describe("doorPosition", () => {
 	it("reads the provider again once the cache is older than the TTL", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-		const as = await setup();
+		const board = await someoneIn("board").signsInTo(
+			convexTest(schema, modules)
+		);
 		const provider = fakeWithLockedUpstairs();
-		await as.action(api.doorActions.doorPosition, { lock: "upstairs" });
+		await board.action(api.doorActions.doorPosition, { lock: "upstairs" });
 		vi.setSystemTime(new Date("2026-01-01T00:00:16Z"));
 		provider.setPosition("upstairs", "unlocked");
 		expect(
-			await as.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
 		).toBe("unlocked");
 		expect(provider.calls.positions).toEqual(["upstairs", "upstairs"]);
 	});
@@ -1102,7 +1070,7 @@ describe("door actions without a test provider while door writes are disabled", 
 					lock: "downstairs",
 					presence,
 				})
-		).rejects.toThrow(/DoorWritesDisabled/);
+		).toBeRefusedAs("DoorWritesDisabled");
 		expect(calls).toEqual([]);
 	});
 
@@ -1117,7 +1085,7 @@ describe("door actions without a test provider while door writes are disabled", 
 					lock: "upstairs",
 					presence,
 				})
-		).rejects.toThrow(/DoorWritesDisabled/);
+		).toBeRefusedAs("DoorWritesDisabled");
 		expect(calls).toEqual([]);
 	});
 });

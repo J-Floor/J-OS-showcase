@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityRows, rowsAfter } from "../test-stubs/activityRows.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import { issueToken } from "./lib/confirmToken.ts";
@@ -18,25 +19,9 @@ function createTester() {
 }
 type Tester = ReturnType<typeof createTester>;
 
-const BOARD_EMAIL = "boss@example.com";
-
-async function seedBoard(backend: Tester) {
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { boardId, asBoard: backend.withIdentity({ email: BOARD_EMAIL }) };
-}
-
 async function seedEvent(backend: Tester) {
-	const { asBoard } = await seedBoard(backend);
-	return asBoard.mutation(api.events.createEvent, {
+	const board = await someoneIn("board").signsInTo(backend);
+	return board.mutation(api.events.createEvent, {
 		name: "Hack Night",
 		startsAtLocal: zonedLocalFromEpoch(Date.now(), SITE_TIMEZONE),
 		endsAtLocal: zonedLocalFromEpoch(
@@ -49,8 +34,8 @@ async function seedEvent(backend: Tester) {
 // Boundary-pinned per the endsAt hard-stop spec: endsAt = now - 1000 is
 // unambiguously in the past.
 async function seedEndedEvent(backend: Tester) {
-	const { asBoard } = await seedBoard(backend);
-	return asBoard.mutation(api.events.createEvent, {
+	const board = await someoneIn("board").signsInTo(backend);
+	return board.mutation(api.events.createEvent, {
 		name: "Ended Hack Night",
 		startsAtLocal: zonedLocalFromEpoch(Date.now() - 200_000, SITE_TIMEZONE),
 		endsAtLocal: zonedLocalFromEpoch(Date.now() - 1000, SITE_TIMEZONE),
@@ -432,7 +417,7 @@ describe("checkInToEvent", () => {
 
 		await expect(
 			asExpired.mutation(api.eventCheckIn.checkInToEvent, { eventId })
-		).rejects.toThrow("AccessExpired");
+		).toBeRefusedAs("AccessExpired");
 		const rows = await backend.run((context) =>
 			context.db.query("eventAttendance").collect()
 		);
@@ -457,7 +442,7 @@ describe("checkInToEvent", () => {
 
 		await expect(
 			asStaff.mutation(api.eventCheckIn.checkInToEvent, { eventId })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const rows = await backend.run((context) =>
 			context.db.query("eventAttendance").collect()
 		);
@@ -470,7 +455,7 @@ describe("checkInToEvent", () => {
 
 		await expect(
 			backend.mutation(api.eventCheckIn.checkInToEvent, { eventId })
-		).rejects.toThrow("NotAuthenticated");
+		).toBeRefusedAs("NotAuthenticated");
 		const rows = await backend.run((context) =>
 			context.db.query("eventAttendance").collect()
 		);
@@ -495,7 +480,7 @@ describe("checkInToEvent", () => {
 
 		await expect(
 			asMember.mutation(api.eventCheckIn.checkInToEvent, { eventId })
-		).rejects.toThrow("EventEnded");
+		).toBeRefusedAs("EventEnded");
 		const rows = await backend.run((context) =>
 			context.db.query("eventAttendance").collect()
 		);
@@ -521,7 +506,7 @@ describe("checkInToEvent", () => {
 
 		await expect(
 			asMember.mutation(api.eventCheckIn.checkInToEvent, { eventId })
-		).rejects.toThrow("EventNotFound");
+		).toBeRefusedAs("EventNotFound");
 		const rows = await backend.run((context) =>
 			context.db.query("eventAttendance").collect()
 		);

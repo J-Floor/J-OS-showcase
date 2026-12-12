@@ -1,11 +1,10 @@
 import { createRoot } from "solid-js";
 import { expect, it, vi } from "vitest";
 
-function viewOnlyAbility() {
-	return { can: (action: string) => action === "view" };
-}
 vi.mock("../../lib/ability.tsx", () => ({
-	useAbility: () => viewOnlyAbility,
+	useCan: () => ({
+		I: (action: string) => ({ the: () => action === "view" }),
+	}),
 }));
 
 import { useRowPrefetch } from "./useRowPrefetch.ts";

@@ -18,12 +18,12 @@ import {
 import { codeOf, type Sources } from "./convexSources.ts";
 
 /** `export const name = builder(` (an optional type annotation allowed). A
- *  permission builder (`can("manage").the("Guests").mutation(`) carries its
- *  own gate; `publicEndpoint.query(` does not, so its handler must reach one
+ *  permission builder (`can("manage").the("Guests").asMutation(`) carries its
+ *  own gate; `publicEndpoint.asQuery(` does not, so its handler must reach one
  *  or the function is listed in PUBLIC_ON_PURPOSE. */
 const PUBLIC_BUILDER_CALL = [
-	String.raw`${PERMISSION_BUILDER}\([^)]*\)\s*\.the\([^)]*\)\s*\.(?:${CHAIN_METHODS.join("|")})`,
-	String.raw`(?:${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN_METHODS.join("|")})`,
+	String.raw`${PERMISSION_BUILDER}\([^)]*\)\s*\.the\([^)]*\)\s*\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
+	String.raw`(?:${KIND_BUILDERS.join("|")})\s*\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
 	RAW_BUILDERS.join("|"),
 ].join("|");
 

@@ -1,25 +1,13 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { someoneIn } from "../../test-stubs/someoneIn.ts";
 import { api, internal } from "../_generated/api";
 import schema from "../schema.ts";
 
 import { MAX_SUBSCRIPTIONS_PER_PERSON } from "./subscriptions.ts";
 
 const modules = import.meta.glob("/convex/**/*.*s");
-
-async function seed(backend: ReturnType<typeof convexTest>, email: string) {
-	return backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "A",
-			lastName: "B",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-}
 
 const SUB = {
 	endpoint: "https://fcm.googleapis.com/fcm/send/abc",
@@ -37,31 +25,25 @@ async function rows(backend: ReturnType<typeof convexTest>) {
 describe("push subscriptions", () => {
 	it("stores a subscription for the signed-in person", async () => {
 		const backend = convexTest(schema, modules);
-		const ada = await seed(backend, "ada@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
+		const ada = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
 		const all = await rows(backend);
 		expect(all).toHaveLength(1);
-		expect(all[0]).toMatchObject({ ...SUB, personId: ada });
+		expect(all[0]).toMatchObject({ ...SUB, personId: ada.id });
 	});
 
 	it("re-assigns an endpoint to whoever subscribes from that device next", async () => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
-		const bob = await seed(backend, "bob@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
-		await backend
-			.withIdentity({ email: "bob@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, {
-				...SUB,
-				auth: "a2",
-			});
+		const ada = await someoneIn("member").signsInTo(backend);
+		const bob = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
+		await bob.mutation(api.notify.subscriptions.subscribe, {
+			...SUB,
+			auth: "a2",
+		});
 		const all = await rows(backend);
 		expect(all).toHaveLength(1);
-		expect(all[0]).toMatchObject({ personId: bob, auth: "a2" });
+		expect(all[0]).toMatchObject({ personId: bob.id, auth: "a2" });
 	});
 
 	it("rejects people without an access tier", async () => {
@@ -99,37 +81,29 @@ describe("push subscriptions", () => {
 			backend
 				.withIdentity({ email: "s@example.org" })
 				.mutation(api.notify.subscriptions.subscribe, SUB)
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		expect(await rows(backend)).toHaveLength(0);
 	});
 
 	it("unsubscribe deletes only the caller's own row", async () => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
-		await seed(backend, "bob@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
-		await backend
-			.withIdentity({ email: "bob@example.org" })
-			.mutation(api.notify.subscriptions.unsubscribe, {
-				endpoint: SUB.endpoint,
-			});
+		const ada = await someoneIn("member").signsInTo(backend);
+		const bob = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
+		await bob.mutation(api.notify.subscriptions.unsubscribe, {
+			endpoint: SUB.endpoint,
+		});
 		expect(await rows(backend)).toHaveLength(1);
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.unsubscribe, {
-				endpoint: SUB.endpoint,
-			});
+		await ada.mutation(api.notify.subscriptions.unsubscribe, {
+			endpoint: SUB.endpoint,
+		});
 		expect(await rows(backend)).toHaveLength(0);
 	});
 
 	it("removeByEndpoint deletes regardless of owner", async () => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
+		const ada = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
 		await backend.mutation(internal.notify.subscriptions.removeByEndpoint, {
 			endpoint: SUB.endpoint,
 		});
@@ -156,15 +130,13 @@ describe("push subscriptions", () => {
 		["an overlong auth", { auth: "a".repeat(65) }],
 	])("rejects %s", async (_name, override) => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
+		const ada = await someoneIn("member").signsInTo(backend);
 		await expect(
-			backend
-				.withIdentity({ email: "ada@example.org" })
-				.mutation(api.notify.subscriptions.subscribe, {
-					...SUB,
-					...override,
-				})
-		).rejects.toThrow("InvalidPushEndpoint");
+			ada.mutation(api.notify.subscriptions.subscribe, {
+				...SUB,
+				...override,
+			})
+		).toBeRefusedAs("InvalidPushEndpoint");
 		expect(await rows(backend)).toHaveLength(0);
 	});
 
@@ -174,16 +146,17 @@ describe("push subscriptions", () => {
 		"https://wns2-par02p.notify.windows.com/w/?token=abc",
 	])("accepts the allowlisted endpoint %s", async (endpoint) => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, { ...SUB, endpoint });
+		const ada = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, {
+			...SUB,
+			endpoint,
+		});
 		expect(await rows(backend)).toHaveLength(1);
 	});
 
 	it("keeps only the newest subscriptions per person", async () => {
 		const backend = convexTest(schema, modules);
-		const ada = await seed(backend, "ada@example.org");
+		const ada = await someoneIn("member").signsInTo(backend);
 		await backend.run(async (context) => {
 			for (
 				let index = 0;
@@ -191,7 +164,7 @@ describe("push subscriptions", () => {
 				index += 1
 			) {
 				await context.db.insert("pushSubscriptions", {
-					personId: ada,
+					personId: ada.id,
 					endpoint: `https://fcm.googleapis.com/fcm/send/old${String(index)}`,
 					p256dh: "p",
 					auth: "a",
@@ -200,9 +173,7 @@ describe("push subscriptions", () => {
 				});
 			}
 		});
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
 		const all = await rows(backend);
 		expect(all).toHaveLength(MAX_SUBSCRIPTIONS_PER_PERSON);
 		const endpoints = all.map((row: { endpoint: string }) => row.endpoint);
@@ -215,11 +186,9 @@ describe("push subscriptions", () => {
 
 	it("re-assigning a device into a full person keeps the re-registered device", async () => {
 		const backend = convexTest(schema, modules);
-		await seed(backend, "ada@example.org");
-		const bob = await seed(backend, "bob@example.org");
-		await backend
-			.withIdentity({ email: "ada@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
+		const ada = await someoneIn("member").signsInTo(backend);
+		const bob = await someoneIn("member").signsInTo(backend);
+		await ada.mutation(api.notify.subscriptions.subscribe, SUB);
 		await backend.run(async (context) => {
 			const [moved] = await context.db
 				.query("pushSubscriptions")
@@ -231,7 +200,7 @@ describe("push subscriptions", () => {
 				index += 1
 			) {
 				await context.db.insert("pushSubscriptions", {
-					personId: bob,
+					personId: bob.id,
 					endpoint: `https://fcm.googleapis.com/fcm/send/bob${String(index)}`,
 					p256dh: "p",
 					auth: "a",
@@ -240,12 +209,10 @@ describe("push subscriptions", () => {
 				});
 			}
 		});
-		await backend
-			.withIdentity({ email: "bob@example.org" })
-			.mutation(api.notify.subscriptions.subscribe, SUB);
+		await bob.mutation(api.notify.subscriptions.subscribe, SUB);
 		const allRows = await rows(backend);
 		const mine = allRows.filter(
-			(row: { personId: unknown }) => row.personId === bob
+			(row: { personId: unknown }) => row.personId === bob.id
 		);
 		expect(mine).toHaveLength(MAX_SUBSCRIPTIONS_PER_PERSON);
 		expect(mine.map((row: { endpoint: string }) => row.endpoint)).toContain(

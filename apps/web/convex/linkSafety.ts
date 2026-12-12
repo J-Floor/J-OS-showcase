@@ -32,7 +32,7 @@ const MAX_FLAGGED_LOOKUP = 50;
  *  clean, unchecked or unknown is absent. */
 export const flagged = can("view")
 	.the("App")
-	.query({
+	.asQuery({
 		args: { urls: v.array(v.string()) },
 		handler: async (context, { urls }): Promise<Record<string, string>> => {
 			if (urls.length > MAX_FLAGGED_LOOKUP)

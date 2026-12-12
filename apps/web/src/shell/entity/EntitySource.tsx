@@ -1,9 +1,8 @@
 import type { CommandPaletteItem } from "@j-os/design-system";
 import { Show, createEffect, type JSX } from "solid-js";
 
-import { useAbility } from "../../lib/ability.tsx";
+import { useCan } from "../../lib/ability.tsx";
 import {
-	canView,
 	slugOf,
 	type EntityDescriptor,
 } from "../../shared/entity/entityDescriptor.ts";
@@ -76,9 +75,9 @@ export function EntitySource<Row extends EntityRow>(props: {
 	descriptor: EntityDescriptor<Row>;
 	emit: Emit;
 }): JSX.Element {
-	const ability = useAbility();
+	const can = useCan();
 	return (
-		<Show when={canView(ability(), props.descriptor)}>
+		<Show when={can.I.open(props.descriptor)}>
 			<EntitySourceRows descriptor={props.descriptor} emit={props.emit} />
 		</Show>
 	);

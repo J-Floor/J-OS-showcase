@@ -40,7 +40,7 @@ describe("unwrap", () => {
 				});
 				unwrap(err({ type: "Forbidden" }));
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const rows = await backend.run((context) =>
 			context.db.query("wifiConfig").collect()
 		);
@@ -75,7 +75,7 @@ describe("refuse", () => {
 				});
 				refuse({ type: "Forbidden" });
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const rows = await backend.run((context) =>
 			context.db.query("wifiConfig").collect()
 		);

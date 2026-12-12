@@ -49,7 +49,7 @@ describe("task assignees", () => {
 				title: "No",
 				assigneeIds: [memberId],
 			})
-		).rejects.toThrow(/AssigneeNotEligible/);
+		).toBeRefusedAs("AssigneeNotEligible");
 		const tasks = await backend.run((context) =>
 			context.db.query("tasks").collect()
 		);
@@ -75,7 +75,7 @@ describe("task assignees", () => {
 				title: "Lapsed",
 				assigneeIds: [lapsedId],
 			})
-		).rejects.toThrow(/AssigneeNotEligible/);
+		).toBeRefusedAs("AssigneeNotEligible");
 		const tasks = await backend.run((context) =>
 			context.db.query("tasks").collect()
 		);
@@ -89,7 +89,7 @@ describe("task assignees", () => {
 		const id = await asBoard.mutation(api.tasks.create, { title: "T" });
 		await expect(
 			asBoard.mutation(api.tasks.update, { id, assigneeIds: [staffId] })
-		).rejects.toThrow(/AssigneeNotEligible/);
+		).toBeRefusedAs("AssigneeNotEligible");
 		const task = await backend.run((context) => context.db.get(id));
 		expect(task?.assigneeIds).toEqual([]);
 	});
@@ -101,7 +101,7 @@ describe("task assignees", () => {
 		await backend.run((context) => context.db.delete(id));
 		await expect(
 			asBoard.mutation(api.tasks.update, { id, assigneeIds: [adminId] })
-		).rejects.toThrow(/TaskNotFound/);
+		).toBeRefusedAs("TaskNotFound");
 	});
 
 	it("still saves a task whose unchanged assignee is no longer eligible", async () => {
@@ -138,7 +138,7 @@ describe("project leaders", () => {
 				name: "No",
 				leaderId: memberId,
 			})
-		).rejects.toThrow(/LeaderNotEligible/);
+		).toBeRefusedAs("LeaderNotEligible");
 	});
 
 	it("keeps an unchanged leader, rejects a new ineligible one, allows clearing", async () => {
@@ -159,7 +159,7 @@ describe("project leaders", () => {
 		});
 		await expect(
 			asBoard.mutation(api.projects.update, { id, leaderId: formerId })
-		).rejects.toThrow(/LeaderNotEligible/);
+		).toBeRefusedAs("LeaderNotEligible");
 		await asBoard.mutation(api.projects.update, { id, leaderId: null });
 		const project = await backend.run((context) => context.db.get(id));
 		expect(project?.name).toBe("P2");

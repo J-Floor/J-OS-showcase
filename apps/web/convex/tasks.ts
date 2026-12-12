@@ -119,7 +119,7 @@ export type TaskRow = Doc<"tasks"> & { assigneeNames: string[] };
 
 export const list = can("view")
 	.the("Tasks")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<TaskRow[]> => {
 			// Core members can view and manage the Tasks board
@@ -151,7 +151,7 @@ const TASK_FIELD_ARGS = {
 
 export const create = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: { title: v.string(), ...TASK_FIELD_ARGS },
 		handler: async (context, args) => {
 			const title = unwrap(
@@ -203,7 +203,7 @@ export const create = can("manage")
 
 export const update = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("tasks"),
 			title: v.optional(v.string()),
@@ -242,7 +242,7 @@ export const update = can("manage")
 
 export const remove = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("tasks") },
 		handler: async (context, { id }) => {
 			// Read first: the title and project are gone once the row is deleted.
@@ -267,7 +267,7 @@ export const remove = can("manage")
  *  most TASK_BATCH_MAX. */
 export const updateMany = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: { ids: v.array(v.id("tasks")), status: taskStatus },
 		handler: async (context, { ids, status }) => {
 			unwrap(checkBatch(ids, TASK_BATCH_MAX));
@@ -290,7 +290,7 @@ export const updateMany = can("manage")
  *  second click on a single delete would find it gone. */
 export const removeMany = can("manage")
 	.the("Tasks")
-	.mutation({
+	.asMutation({
 		args: { ids: v.array(v.id("tasks")) },
 		handler: async (context, { ids }) => {
 			unwrap(checkBatch(ids, TASK_BATCH_MAX));

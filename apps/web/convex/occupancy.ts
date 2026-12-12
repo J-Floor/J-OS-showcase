@@ -343,7 +343,7 @@ export const poll = internalAction({
  *  unknown before the first report and while the counter is offline. */
 export const current = can("view")
 	.the("SpaceInfo")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<OccupancyAnswer> => {
 			if (!occupancyEnabled()) return { enabled: false };
@@ -364,7 +364,7 @@ export const current = can("view")
 /** The last year of daily attendance, for the board's Insights tab. */
 export const attendance = can("view")
 	.the("Members")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<AttendanceAnswer> => {
 			if (!occupancyEnabled()) return { enabled: false };

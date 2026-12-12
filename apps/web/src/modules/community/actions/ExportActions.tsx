@@ -2,7 +2,7 @@ import { SwapIconButton, useOverlayCovered } from "@j-os/design-system";
 import { type JSX, createSignal, onCleanup } from "solid-js";
 
 import { runAction } from "../../../shared/actions/runAction.ts";
-import { bindPageKeys } from "../../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../../shared/actions/sheetActions.tsx";
 import {
 	PAGE_TARGET,
 	type ActionDescriptor,
@@ -72,7 +72,7 @@ function useExportHotkeys(actions: {
 			},
 		},
 	];
-	bindPageKeys("community-export", keys, () => true);
+	bindKeysOf(keys).toPage("community-export");
 	return keys;
 }
 

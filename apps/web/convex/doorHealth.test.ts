@@ -1,6 +1,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
 import { setDoorProviderForTests } from "./lib/doorProvider.ts";
 import { FakeDoorProvider } from "./lib/fakeDoorProvider.ts";
@@ -25,14 +27,14 @@ describe("doorHealth gate", () => {
 			backend
 				.withIdentity({ email: "mem@example.com" })
 				.action(api.doorHealth.doorHealth, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("refuses an unauthenticated caller", async () => {
 		const backend = convexTest(schema, modules);
 		await expect(
 			backend.action(api.doorHealth.doorHealth, {})
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 	});
 
 	it("refuses a prospect (not an access tier)", async () => {
@@ -51,7 +53,7 @@ describe("doorHealth gate", () => {
 			backend
 				.withIdentity({ email: "pro@example.com" })
 				.action(api.doorHealth.doorHealth, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -65,20 +67,6 @@ function twoLocks(): FakeDoorProvider {
 	});
 }
 
-async function asBoardMember(backend: ReturnType<typeof convexTest>) {
-	await backend.run(async (context) => {
-		await context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		});
-	});
-	return backend.withIdentity({ email: "board@example.com" });
-}
-
 describe("doorHealth caching", () => {
 	afterEach(() => {
 		setDoorProviderForTests(undefined);
@@ -88,10 +76,10 @@ describe("doorHealth caching", () => {
 		const backend = convexTest(schema, modules);
 		const provider = twoLocks();
 		setDoorProviderForTests(provider);
-		const asBoard = await asBoardMember(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 
-		const first = await asBoard.action(api.doorHealth.doorHealth, {});
-		const second = await asBoard.action(api.doorHealth.doorHealth, {});
+		const first = await board.action(api.doorHealth.doorHealth, {});
+		const second = await board.action(api.doorHealth.doorHealth, {});
 
 		expect(second).toEqual(first);
 		expect(provider.calls.lockStatusReads).toBe(1);
@@ -103,11 +91,11 @@ describe("doorHealth caching", () => {
 			const backend = convexTest(schema, modules);
 			const provider = twoLocks();
 			setDoorProviderForTests(provider);
-			const asBoard = await asBoardMember(backend);
+			const board = await someoneIn("board").signsInTo(backend);
 
-			await asBoard.action(api.doorHealth.doorHealth, {});
+			await board.action(api.doorHealth.doorHealth, {});
 			vi.advanceTimersByTime(31_000);
-			await asBoard.action(api.doorHealth.doorHealth, {});
+			await board.action(api.doorHealth.doorHealth, {});
 
 			expect(provider.calls.lockStatusReads).toBe(2);
 		} finally {
@@ -120,9 +108,9 @@ describe("doorHealth caching", () => {
 		const provider = twoLocks();
 		provider.offline.add("lock-upstairs");
 		setDoorProviderForTests(provider);
-		const asBoard = await asBoardMember(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 
-		const health = await asBoard.action(api.doorHealth.doorHealth, {});
+		const health = await board.action(api.doorHealth.doorHealth, {});
 		expect(health.configured).toBe(2);
 		expect(health.unavailable).toEqual([
 			{ lockId: "lock-upstairs", name: "Upstairs", serverState: 1 },

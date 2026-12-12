@@ -222,7 +222,11 @@ describe("RULE GROUPS for the web app", () => {
 		).toEqual({
 			permissionBuilder: "can",
 			kindBuilders: ["gatedInHandler", "publicEndpoint"],
-			chainMethods: ["query", "mutation", "action"],
+			chainMethods: {
+				query: "asQuery",
+				mutation: "asMutation",
+				action: "asAction",
+			},
 		});
 	});
 });

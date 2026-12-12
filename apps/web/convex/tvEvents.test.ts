@@ -442,8 +442,8 @@ describe("commitEventSlide against a changed event", () => {
 			throw new Error("storage down");
 		};
 		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-		await expect(render(backend, eventId)).rejects.toThrow(
-			/TvEventSlideRenderFailed/
+		await expect(render(backend, eventId)).toBeRefusedAs(
+			"TvEventSlideRenderFailed"
 		);
 		expect(logged).toHaveBeenCalledWith(
 			`tvEvents: render of event ${eventId} failed: Error: storage down`

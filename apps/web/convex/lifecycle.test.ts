@@ -3,6 +3,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -19,25 +20,6 @@ async function applyOrThrow(...args: Parameters<typeof applyEvent>) {
 
 const modules = import.meta.glob("./**/*.*s");
 const DAY = 86_400_000;
-
-async function setup() {
-	const backend = convexTest(schema, modules);
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return {
-		backend,
-		asBoard: backend.withIdentity({ email: "board@example.com" }),
-		boardId,
-	};
-}
 
 async function insertProspect(
 	backend: TestConvex<typeof schema>,
@@ -92,13 +74,14 @@ async function scheduledJobs(backend: TestConvex<typeof schema>) {
 
 describe("transition", () => {
 	it("moves a verified prospect to guest onboarding, opens the window and records the host", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 		const until = Date.now() + 30 * DAY;
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
-			event: { type: "APPROVE_GUEST", until, hostedById: boardId },
+			event: { type: "APPROVE_GUEST", until, hostedById: board.id },
 		});
 
 		const person = await backend.run(async (context) => context.db.get(id));
@@ -110,7 +93,7 @@ describe("transition", () => {
 		expect(person?.accessUntilLocal).toBeTypeOf("string");
 		expect(utcFromLocal(person?.accessUntilLocal ?? "")).toBe(until);
 		// I7: the host must survive the approval.
-		expect(person?.hostedById).toBe(boardId);
+		expect(person?.hostedById).toBe(board.id);
 
 		// SCHEDULE_WINDOW_EXPIRY, RECONCILE_DOOR and EMAIL:approval all fired —
 		// asserting the JOBS, not just the activity row, is what would
@@ -143,12 +126,13 @@ describe("transition", () => {
 	});
 
 	it("approves an open-ended guest: window open, nothing scheduled to close it", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
-			event: { type: "APPROVE_GUEST", hostedById: boardId },
+			event: { type: "APPROVE_GUEST", hostedById: board.id },
 		});
 
 		const person = await backend.run(async (context) => context.db.get(id));
@@ -158,7 +142,7 @@ describe("transition", () => {
 		expect(person?.accessFrom).toBeTypeOf("number");
 		expect(person?.accessUntil).toBeUndefined();
 		expect(person?.accessUntilLocal).toBeUndefined();
-		expect(person?.hostedById).toBe(boardId);
+		expect(person?.hostedById).toBe(board.id);
 
 		const jobs = await scheduledJobs(backend);
 		// No expiry job: there is no instant to fire at. The door still
@@ -188,15 +172,16 @@ describe("transition", () => {
 	});
 
 	it("refuses an illegal transition and writes nothing", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "unverified");
 
 		await expect(
-			asBoard.mutation(api.lifecycle.transition, {
+			board.mutation(api.lifecycle.transition, {
 				personId: id,
 				event: { type: "APPROVE_MEMBER" },
 			})
-		).rejects.toThrow(/IllegalTransition/);
+		).toBeRefusedAs("IllegalTransition");
 
 		const person = await backend.run(async (context) => context.db.get(id));
 		expect(person?.stage).toBe("unverified");
@@ -204,10 +189,11 @@ describe("transition", () => {
 	});
 
 	it("leaves a fresh applicant without an onboarding record on approval", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "APPROVE_MEMBER" },
 		});
@@ -217,10 +203,11 @@ describe("transition", () => {
 	});
 
 	it("appends an audit row naming the actor", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "APPROVE_MEMBER" },
 		});
@@ -236,16 +223,17 @@ describe("transition", () => {
 					from: "prospect.verified",
 					to: "member.onboarding",
 				},
-				actorId: boardId,
+				actorId: board.id,
 			},
 		]);
 	});
 
 	it("writes an email audit row and schedules the approval email for every lifecycle email it sends", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "APPROVE_MEMBER" },
 		});
@@ -272,7 +260,8 @@ describe("transition", () => {
 	});
 
 	it("re-opens the document step and clears the window on promotion", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "ada@example.com",
@@ -308,7 +297,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "PROMOTE_TO_MEMBER" },
 		});
@@ -352,7 +341,8 @@ describe("transition", () => {
 		// Regression for the bug where SET_FORMER read the ALREADY-PATCHED row,
 		// found tier === "former", and stored formerOf: undefined — after which
 		// RE_ADMIT defaulted every kicked core member back to plain member.
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "cora@example.com",
@@ -366,7 +356,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "KICK_OUT" },
 		});
@@ -379,7 +369,7 @@ describe("transition", () => {
 		// SET_FORMER must clear the Model B local alongside the epoch.
 		expect(kicked?.accessUntilLocal).toBeUndefined();
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "RE_ADMIT" },
 		});
@@ -398,7 +388,8 @@ describe("transition", () => {
 	});
 
 	it("remembers a kicked staff person, so the row stays legal and re-admit restores staff", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "sam@example.com",
@@ -410,7 +401,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "KICK_OUT" },
 		});
@@ -421,7 +412,7 @@ describe("transition", () => {
 		if (!kicked) throw new Error("row vanished");
 		expect(violations(kicked, [], Date.now())).toEqual([]);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "RE_ADMIT" },
 		});
@@ -438,7 +429,8 @@ describe("transition", () => {
 		// agreement (board has no variant), so evaluating compliance against
 		// `board` returns "met" and drops them into member.active holding
 		// nothing — the failure the spec exists to kill.
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ex-board@example.com",
@@ -450,7 +442,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_ROLE", tier: "member" },
 		});
@@ -465,7 +457,8 @@ describe("transition", () => {
 		// board/admin keep a break-glass key: the demotion must queue
 		// revokeUnlessBreakGlass for them, or their break-glass key outlives
 		// their board seat.
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ex-board@example.com",
@@ -477,7 +470,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_ROLE", tier: "member" },
 		});
@@ -499,7 +492,8 @@ describe("transition", () => {
 	});
 
 	it("demotes a board member straight to active when the member agreement is on file", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "ex-board@example.com",
@@ -530,7 +524,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_ROLE", tier: "member" },
 		});
@@ -541,7 +535,8 @@ describe("transition", () => {
 	});
 
 	it("round-trips between board and admin through active", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "staff@example.com",
@@ -553,7 +548,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_ROLE", tier: "admin" },
 		});
@@ -564,7 +559,7 @@ describe("transition", () => {
 			stage: "active",
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_ROLE", tier: "board" },
 		});
@@ -583,10 +578,11 @@ describe("transition", () => {
 		// SET_SCORE is prospect.queued -> prospect.queued. `personStatus.since`
 		// ("in this state 23 days") is the spec's only stuck-person signal, so a
 		// board re-score must not reset it to zero.
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_SCORE" },
 		});
@@ -596,7 +592,7 @@ describe("transition", () => {
 		});
 		expect(first).toBeTypeOf("number");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "SET_SCORE" },
 		});
@@ -606,7 +602,8 @@ describe("transition", () => {
 	});
 
 	it("undenies a denied prospect and clears deniedAt", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -620,7 +617,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "UNDENY" },
 		});
@@ -631,10 +628,11 @@ describe("transition", () => {
 	});
 
 	it("verifies email, notifies the board, and schedules applicationReceived on VERIFY_EMAIL", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "unverified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "VERIFY_EMAIL" },
 		});
@@ -670,10 +668,11 @@ describe("transition", () => {
 	});
 
 	it("denies a verified prospect, stamps deniedAt, and schedules the rejection email", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "DENY" },
 		});
@@ -700,7 +699,8 @@ describe("transition", () => {
 	});
 
 	it("reapplies a denied prospect, resets the score and reconciles the door", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -715,7 +715,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "REAPPLY" },
 		});
@@ -748,12 +748,13 @@ describe("transition", () => {
 		// RECONCILE_DOOR effect, unlike the prospect.denied one above — and
 		// RESET_SCORE must not create `board: { score: undefined }` out of thin
 		// air on a prospect who was never scored (dashboard noise).
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "unverified");
 		const before = await backend.run(async (context) => context.db.get(id));
 		expect(before?.board).toBeUndefined();
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "REAPPLY" },
 		});
@@ -764,11 +765,12 @@ describe("transition", () => {
 	});
 
 	it("stamps accessFrom once and never re-stamps it on EXTEND_WINDOW", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 		const firstUntil = Date.now() + 30 * DAY;
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "APPROVE_GUEST", until: firstUntil },
 		});
@@ -779,7 +781,7 @@ describe("transition", () => {
 		const stampedFrom = afterApprove?.accessFrom;
 
 		const laterUntil = firstUntil + 10 * DAY;
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "EXTEND_WINDOW", until: laterUntil },
 		});
@@ -801,7 +803,8 @@ describe("transition", () => {
 	});
 
 	it("grants core to a compliant member and reconciles the door", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "mia@example.com",
@@ -832,7 +835,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "GRANT_CORE" },
 		});
@@ -859,7 +862,8 @@ describe("transition", () => {
 	});
 
 	it("revokes core, demoting a compliant core member to member.active", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "cal@example.com",
@@ -890,7 +894,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "REVOKE_CORE" },
 		});
@@ -901,7 +905,8 @@ describe("transition", () => {
 	});
 
 	it("marks a member as left, distinct from being kicked out", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "leaving@example.com",
@@ -913,7 +918,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "MARK_LEFT" },
 		});
@@ -925,7 +930,8 @@ describe("transition", () => {
 	});
 
 	it("promotes an active member to the board", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "riser@example.com",
@@ -937,7 +943,7 @@ describe("transition", () => {
 			})
 		);
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "PROMOTE_TO_BOARD" },
 		});
@@ -948,7 +954,8 @@ describe("transition", () => {
 	});
 
 	it("activates a guest whose onboarding just completed", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "newguest@example.com",
@@ -980,7 +987,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "ONBOARDING_PROGRESSED" },
 		});
@@ -992,7 +999,8 @@ describe("transition", () => {
 	it("activates a door-blocked guest who has done every step", async () => {
 		// The step list IS the activation guard, and it no longer depends on the
 		// door: a guest approved without door access onboards like anyone else.
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "blocked@example.com",
@@ -1024,7 +1032,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "ONBOARDING_PROGRESSED" },
 		});
@@ -1034,7 +1042,8 @@ describe("transition", () => {
 	});
 
 	it("activates a guest WITH door access who has done every step — there is no door-key step to wait on", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) => {
 			const personId = await context.db.insert("people", {
 				email: "haskey@example.com",
@@ -1065,7 +1074,7 @@ describe("transition", () => {
 			return personId;
 		});
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "ONBOARDING_PROGRESSED" },
 		});
@@ -1075,7 +1084,8 @@ describe("transition", () => {
 	});
 
 	it("rejects a non-board caller", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "m@example.com",
@@ -1094,13 +1104,14 @@ describe("transition", () => {
 					personId: id,
 					event: { type: "KICK_OUT" },
 				})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
 describe("windowExpired", () => {
 	it("expires a guest whose window has closed", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "guest@example.com",
@@ -1125,7 +1136,8 @@ describe("windowExpired", () => {
 	});
 
 	it("no-ops when the window was extended after the job was scheduled", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "guest@example.com",
@@ -1154,7 +1166,8 @@ describe("windowExpired", () => {
 
 describe("sweepExpiredWindows", () => {
 	it("logs each expired guest's window closing as one system transition", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const missedId = await backend.run(async (context) =>
 			context.db.insert("people", {
 				email: "missed@example.com",
@@ -1199,7 +1212,8 @@ describe("sweepExpiredWindows", () => {
 	});
 
 	it("catches guests whose scheduled expiry never fired", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const { missedId, currentId } = await backend.run(async (context) => {
 			const missedId = await context.db.insert("people", {
 				email: "missed@example.com",
@@ -1578,19 +1592,20 @@ describe("agreement re-opened on a tier move", () => {
 	);
 
 	it("approves a fresh applicant into onboarding as before", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertProspect(backend, "verified");
 		const until = Date.now() + 30 * DAY;
 
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
-			event: { type: "APPROVE_GUEST", until, hostedById: boardId },
+			event: { type: "APPROVE_GUEST", until, hostedById: board.id },
 		});
 
 		const row = await backend.run((context) => context.db.get(id));
 		expect(`${row?.tier}.${row?.stage}`).toBe("guest.onboarding");
 		expect(row?.accessUntil).toBe(until);
-		expect(row?.hostedById).toBe(boardId);
+		expect(row?.hostedById).toBe(board.id);
 		// Nothing is ticked, so there is no step to re-open and no record to write.
 		expect(row?.onboarding).toBeUndefined();
 		const jobs = await scheduledJobs(backend);

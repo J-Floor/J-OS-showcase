@@ -94,7 +94,7 @@ export const setBoardSignature = internalAction({
 // Runs in Node.js so pdf-lib loads reliably and Buffer is available for
 // large-array base64 encoding.
 // ---------------------------------------------------------------------------
-export const signAgreement = gatedInHandler.action({
+export const signAgreement = gatedInHandler.asAction({
 	args: { signaturePng: v.string() },
 	handler: async (context, { signaturePng }): Promise<null> => {
 		const contextData = await context.runQuery(
@@ -183,7 +183,7 @@ export const signAgreement = gatedInHandler.action({
 // ---------------------------------------------------------------------------
 export const verifyAgreement = can("view")
 	.the("Members")
-	.action({
+	.asAction({
 		args: { personId: v.id("people") },
 		handler: async (
 			context,
@@ -220,7 +220,7 @@ export const verifyAgreement = can("view")
 // before signing. Generated on the fly, never stored. Returns null when the
 // current user isn't a member/guest in onboarding.
 // ---------------------------------------------------------------------------
-export const previewAgreement = gatedInHandler.action({
+export const previewAgreement = gatedInHandler.asAction({
 	args: {},
 	handler: async (context): Promise<string | null> => {
 		const contextData = await context.runQuery(

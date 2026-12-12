@@ -5,26 +5,13 @@ import { describe, expect, it, test } from "vitest";
 import { activityRows, activityShapes } from "../test-stubs/activityRows.ts";
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
-
-async function seedBoard(backend: ReturnType<typeof convexTest>) {
-	const boardId = await backend.run((context) =>
-		context.db.insert("people", {
-			email: "b@example.org",
-			firstName: "B",
-			lastName: "O",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { board: backend.withIdentity({ email: "b@example.org" }), boardId };
-}
 
 async function seedAssignee(
 	backend: ReturnType<typeof convexTest>
@@ -43,7 +30,7 @@ async function seedAssignee(
 
 test("create defaults to backlog + empty assignees, then list returns it", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const id = await board.mutation(api.tasks.create, { title: "Ship it" });
 	const tasks = await board.query(api.tasks.list, {});
 	expect(tasks).toHaveLength(1);
@@ -57,7 +44,7 @@ test("create defaults to backlog + empty assignees, then list returns it", async
 
 test("create with a null project stores no projectId", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const id = await board.mutation(api.tasks.create, {
 		title: "Loose task",
 		projectId: null,
@@ -69,7 +56,7 @@ test("create with a null project stores no projectId", async () => {
 
 test("update patches status", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const id = await board.mutation(api.tasks.create, { title: "Move me" });
 	await board.mutation(api.tasks.update, { id, status: "in_progress" });
 	const tasks = await board.query(api.tasks.list, {});
@@ -89,7 +76,7 @@ test("non-board is forbidden", async () => {
 		});
 	});
 	const member = backend.withIdentity({ email: "m@example.org" });
-	await expect(member.query(api.tasks.list, {})).rejects.toThrow(/Forbidden/);
+	await expect(member.query(api.tasks.list, {})).toBeRefusedAs("Forbidden");
 });
 
 async function taskAssignedRows(
@@ -103,7 +90,7 @@ async function taskAssignedRows(
 
 test("create notifies a newly-assigned person", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const assigneeId = await seedAssignee(backend);
 	await runAndCollectLogs(backend, () =>
 		board.mutation(api.tasks.create, {
@@ -118,7 +105,7 @@ test("create notifies a newly-assigned person", async () => {
 
 test("update notifies only the newly-added assignee", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const assigneeId = await seedAssignee(backend);
 	const id = await board.mutation(api.tasks.create, { title: "Grow it" });
 	await runAndCollectLogs(backend, () =>
@@ -131,11 +118,11 @@ test("update notifies only the newly-added assignee", async () => {
 
 test("does not notify the actor for a self-assignment", async () => {
 	const backend = convexTest(schema, modules);
-	const { board, boardId } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	await runAndCollectLogs(backend, () =>
 		board.mutation(api.tasks.create, {
 			title: "Mine",
-			assigneeIds: [boardId],
+			assigneeIds: [board.id],
 		})
 	);
 	expect(await taskAssignedRows(backend)).toEqual([]);
@@ -143,7 +130,7 @@ test("does not notify the actor for a self-assignment", async () => {
 
 test("the assignment notification deep-links to the task, not the board", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	const assigneeId = await seedAssignee(backend);
 	const id = await board.mutation(api.tasks.create, {
 		title: "Wire it",
@@ -173,48 +160,48 @@ test("the assignment notification deep-links to the task, not the board", async 
 
 test("create and update reject an over-long title or description", async () => {
 	const backend = convexTest(schema, modules);
-	const { board } = await seedBoard(backend);
+	const board = await someoneIn("board").signsInTo(backend);
 	await expect(
 		board.mutation(api.tasks.create, { title: "t".repeat(201) })
-	).rejects.toThrow(/FieldTooLong/);
+	).toBeRefusedAs("FieldTooLong");
 	await expect(
 		board.mutation(api.tasks.create, {
 			title: "ok",
 			description: "d".repeat(5001),
 		})
-	).rejects.toThrow(/FieldTooLong/);
+	).toBeRefusedAs("FieldTooLong");
 	const id = await board.mutation(api.tasks.create, { title: "Fine" });
 	await expect(
 		board.mutation(api.tasks.update, { id, title: "t".repeat(201) })
-	).rejects.toThrow(/FieldTooLong/);
+	).toBeRefusedAs("FieldTooLong");
 	await expect(
 		board.mutation(api.tasks.update, { id, description: "d".repeat(5001) })
-	).rejects.toThrow(/FieldTooLong/);
+	).toBeRefusedAs("FieldTooLong");
 });
 
 describe("task text rules", () => {
 	test("update refuses a blank title", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Keep" });
 		await expect(
 			board.mutation(api.tasks.update, { id, title: "   " })
-		).rejects.toThrow("Add a title.");
+		).toBeRefusedAs("TaskTitleRequired");
 		const row = await backend.run(async (context) => context.db.get(id));
 		expect(row?.title).toBe("Keep");
 	});
 
 	test("create refuses a blank title", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await expect(
 			board.mutation(api.tasks.create, { title: " " })
-		).rejects.toThrow("Add a title.");
+		).toBeRefusedAs("TaskTitleRequired");
 	});
 
 	test("update with a blank description removes it", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, {
 			title: "Describe",
 			description: "details",
@@ -226,7 +213,7 @@ describe("task text rules", () => {
 
 	test("update stores a padded title trimmed", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Old" });
 		await board.mutation(api.tasks.update, { id, title: "  T  " });
 		const row = await backend.run(async (context) => context.db.get(id));
@@ -243,7 +230,7 @@ async function seedProject(backend: TestConvex<typeof schema>) {
 describe("task activity log", () => {
 	it("create with a project logs task.created with the project as related", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const projectId = await seedProject(backend);
 		const id = await board.mutation(api.tasks.create, {
 			title: "Ship it",
@@ -253,7 +240,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.created",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${id}`,
 				related: `projects:${projectId}`,
@@ -265,14 +252,14 @@ describe("task activity log", () => {
 
 	it("create without a project logs no related key", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Loose" });
 		const rows = await activityRows(backend);
 		expect(rows.map((row) => activityRowShape(row))).toEqual([
 			{
 				kind: "task.created",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${id}`,
 				related: undefined,
@@ -284,7 +271,7 @@ describe("task activity log", () => {
 
 	it("one changed field logs task.updated with its values", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
 		await board.mutation(api.tasks.update, { id, status: "done" });
 		const rows = await activityRows(backend);
@@ -292,7 +279,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.updated",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${id}`,
 				related: undefined,
@@ -309,7 +296,7 @@ describe("task activity log", () => {
 
 	it("several changed fields log their names, and the label is the new title", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
 		await board.mutation(api.tasks.update, {
 			id,
@@ -330,7 +317,7 @@ describe("task activity log", () => {
 
 	it("an assignee change logs the field with no person ids", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const assigneeId = await backend.run((context) =>
 			context.db.insert("people", {
 				email: "a@example.org",
@@ -355,7 +342,7 @@ describe("task activity log", () => {
 
 	it("an update that changes nothing writes no row", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
 		await board.mutation(api.tasks.update, { id, status: "backlog" });
 		expect(await activityRows(backend)).toHaveLength(1);
@@ -363,7 +350,7 @@ describe("task activity log", () => {
 
 	it("remove logs task.removed with the title and project read before the delete", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const projectId = await seedProject(backend);
 		const id = await board.mutation(api.tasks.create, {
 			title: "Ship it",
@@ -375,7 +362,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.removed",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${id}`,
 				related: `projects:${projectId}`,
@@ -386,7 +373,7 @@ describe("task activity log", () => {
 	});
 	it("updateMany logs one task.updated row per task that changed", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const first = await board.mutation(api.tasks.create, { title: "One" });
 		const second = await board.mutation(api.tasks.create, { title: "Two" });
 		const finished = await board.mutation(api.tasks.create, {
@@ -403,7 +390,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.updated",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${first}`,
 				related: undefined,
@@ -418,7 +405,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.updated",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${second}`,
 				related: undefined,
@@ -435,7 +422,7 @@ describe("task activity log", () => {
 
 	it("removeMany logs one task.removed row per deleted task", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const projectId = await seedProject(backend);
 		const first = await board.mutation(api.tasks.create, {
 			title: "One",
@@ -449,7 +436,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.removed",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${first}`,
 				related: `projects:${projectId}`,
@@ -459,7 +446,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.removed",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${second}`,
 				related: undefined,
@@ -470,7 +457,7 @@ describe("task activity log", () => {
 	});
 	it("moving a task to another project logs the new project as related", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const from = await seedProject(backend);
 		const to = await backend.run((context) =>
 			context.db.insert("projects", { name: "Next" })
@@ -490,7 +477,7 @@ describe("task activity log", () => {
 
 	it("clearing a task's project logs the old project as related", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const from = await seedProject(backend);
 		const id = await board.mutation(api.tasks.create, {
 			title: "Ship it",
@@ -506,7 +493,7 @@ describe("task activity log", () => {
 
 	it("a second remove of a gone task writes no row", async () => {
 		const backend = convexTest(schema, modules);
-		const { board } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await board.mutation(api.tasks.create, { title: "Ship it" });
 		await board.mutation(api.tasks.remove, { id });
 		await board.mutation(api.tasks.remove, { id });
@@ -518,7 +505,7 @@ describe("task activity log", () => {
 
 	it("removeMany skips an id already gone and logs only the rest", async () => {
 		const backend = convexTest(schema, modules);
-		const { board, boardId } = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const gone = await board.mutation(api.tasks.create, { title: "Gone" });
 		const live = await board.mutation(api.tasks.create, { title: "Live" });
 		await board.mutation(api.tasks.remove, { id: gone });
@@ -528,7 +515,7 @@ describe("task activity log", () => {
 			{
 				kind: "task.removed",
 				actor: "person",
-				actorId: boardId,
+				actorId: board.id,
 				personId: undefined,
 				entity: `tasks:${live}`,
 				related: undefined,

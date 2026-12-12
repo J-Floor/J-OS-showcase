@@ -14,7 +14,11 @@ import {
 	KIND_BUILDERS,
 	PERMISSION_BUILDER,
 } from "./lib/functionBuilders.ts";
-import { PERMISSION_ENTRIES, PERMISSIONS } from "./lib/permissions.ts";
+import {
+	isAllowed,
+	PERMISSION_ENTRIES,
+	PERMISSIONS,
+} from "./lib/permissions.ts";
 
 type Gate = string[] | "handler" | "public";
 
@@ -68,7 +72,7 @@ const ADDED: Record<string, Gate> = {
 
 /** The builder after `export const name =`: a permission chain (action,
  *  subject) or a publicEndpoint / gatedInHandler chain. */
-const CHAIN = CHAIN_METHODS.join("|");
+const CHAIN = Object.values(CHAIN_METHODS).join("|");
 const PERMISSION_CHAIN = String.raw`${PERMISSION_BUILDER}\(\s*"(\w+)"\s*\)\s*\.the\(\s*"(\w+)"\s*\)\s*\.(?:${CHAIN})`;
 const KIND_CHAIN = String.raw`(${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN})`;
 
@@ -185,14 +189,14 @@ describe("public function gates", () => {
 			[
 				"sample.ts",
 				[
-					`export const a = can("view").the("Tasks").query({`,
-					`export const b = publicEndpoint.action({`,
-					`export const e = can("view").the("Nope").query({`,
+					`export const a = can("view").the("Tasks").asQuery({`,
+					`export const b = publicEndpoint.asAction({`,
+					`export const e = can("view").the("Nope").asQuery({`,
 					`export const f = internalQuery({`,
-					`export const g = gatedInHandler.mutation({`,
+					`export const g = gatedInHandler.asMutation({`,
 					`export const h = can("manage")`,
 					`	.the("Space")`,
-					`	.action({`,
+					`	.asAction({`,
 				].join("\n"),
 			],
 		]);
@@ -203,5 +207,25 @@ describe("public function gates", () => {
 			"sample.ts:g": "handler",
 			"sample.ts:h": ["admin", "board"],
 		});
+	});
+});
+
+function askAboutAnUnknownSubject() {
+	// @ts-expect-error -- "NotASubject" is not in SubjectOf<"manage">
+	return isAllowed({ tier: "board" }).to("manage").the("NotASubject");
+}
+
+describe("isAllowed", () => {
+	it("reads the permission table for a person's tier", () => {
+		expect(isAllowed({ tier: "board" }).to("manage").the("Perks")).toBe(
+			true
+		);
+		expect(isAllowed({ tier: "member" }).to("manage").the("Perks")).toBe(
+			false
+		);
+	});
+
+	it("rejects a subject outside the action at compile time", () => {
+		expect(askAboutAnUnknownSubject).toBeTypeOf("function");
 	});
 });

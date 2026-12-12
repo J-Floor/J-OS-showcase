@@ -1,4 +1,4 @@
-import { bindPageKeys, newAction } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf, newAction } from "../../shared/actions/sheetActions.tsx";
 import type {
 	ActionDescriptor,
 	PageTarget,
@@ -17,7 +17,7 @@ export function createTasksPageActions(options: {
 	isIdle: () => boolean;
 }): ActionDescriptor<PageTarget> {
 	const newTask = newAction({ noun: "task", open: options.openNew });
-	bindPageKeys(TASKS_SCOPE, [newTask], options.isIdle);
+	bindKeysOf([newTask]).toPage(TASKS_SCOPE).onlyWhile(options.isIdle);
 	return newTask;
 }
 
@@ -42,6 +42,8 @@ export function createProjectsPageActions(options: {
 		hotkey: "P",
 		open: options.openNew,
 	});
-	bindPageKeys(PROJECTS_SCOPE, [today, newProject], options.isIdle);
+	bindKeysOf([today, newProject])
+		.toPage(PROJECTS_SCOPE)
+		.onlyWhile(options.isIdle);
 	return { today, newProject };
 }

@@ -339,7 +339,7 @@ const lifecycleEvent = v.union(
 
 export const transition = can("manage")
 	.the("Community")
-	.mutation({
+	.asMutation({
 		args: { personId: v.id("people"), event: lifecycleEvent },
 		handler: async (context, { personId, event }) => {
 			unwrap(await checkBoardEvent(context, event, Date.now()));
@@ -359,7 +359,7 @@ export const transition = can("manage")
  *  into calls of at most TRIAGE_BATCH_MAX. */
 export const transitionMany = can("manage")
 	.the("Community")
-	.mutation({
+	.asMutation({
 		args: { personIds: v.array(v.id("people")), event: lifecycleEvent },
 		handler: async (context, { personIds, event }) => {
 			await applyToAll(context, personIds, event, async (personId) => {

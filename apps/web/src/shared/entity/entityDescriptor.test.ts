@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 
-import { defineAbilityFor } from "../../lib/ability.tsx";
+import { someoneIn } from "../../lib/ability.tsx";
 
 import type { EntityDescriptor } from "./entityDescriptor.ts";
 import {
-	canView,
 	descriptorForLink,
 	entityPath,
 	entityUrl,
@@ -109,9 +108,9 @@ test("slugOf uses the descriptor's slug fn when provided", () => {
 	expect(slugOf(itemDescriptor, row)).toBe("A00001");
 });
 
-test("canView follows the viewer's ability on the descriptor's subject", () => {
-	expect(canView(defineAbilityFor("board"), itemDescriptor)).toBe(true);
-	expect(canView(defineAbilityFor("none"), itemDescriptor)).toBe(false);
+test("can.I.open follows the viewer's ability on the descriptor's subject", () => {
+	expect(someoneIn("board").can.open(itemDescriptor)).toBe(true);
+	expect(someoneIn("none").can.open(itemDescriptor)).toBe(false);
 });
 
 const taskDescriptor: EntityDescriptor<EventRow> = {

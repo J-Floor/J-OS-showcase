@@ -40,7 +40,7 @@ async function pairingForCode(
 /** Board-only: the state of the pairing a QR code points at. */
 export const pairingStatus = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: { code: v.string() },
 		handler: async (
 			context,
@@ -56,7 +56,7 @@ export const pairingStatus = can("manage")
 /** Board-only: approve the pairing a TV started, naming the TV. */
 export const approvePairing = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { code: v.string(), label: v.string() },
 		handler: async (context, args): Promise<void> => {
 			unwrap(checkLength(args.label, NAME_MAX));
@@ -172,7 +172,7 @@ function summary(slide: Doc<"tvSlides">) {
  */
 export const listSlides = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const slides = await slidesInOrder(context.db);
@@ -187,7 +187,7 @@ export const listSlides = can("manage")
  */
 export const getSlide = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: { id: v.id("tvSlides") },
 		handler: async (context, args) => {
 			const slide = await slideOrRefuse(context, args.id);
@@ -198,7 +198,7 @@ export const getSlide = can("manage")
 /** Board-only: a one-shot URL to upload a slide image to. */
 export const generateUploadUrl = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {},
 		handler: (context): Promise<string> => boardUploadUrl(context),
 	});
@@ -209,7 +209,7 @@ export const generateUploadUrl = can("manage")
  */
 export const discardUpload = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { fileId: v.id("_storage") },
 		handler: (context, { fileId }): Promise<void> =>
 			discardUnheldUpload(context, fileId),
@@ -222,7 +222,7 @@ export const discardUpload = can("manage")
  */
 export const createSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			title: v.string(),
 			kind: slideKind,
@@ -321,7 +321,7 @@ async function applyContent(
  */
 export const updateSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("tvSlides"),
 			title: v.optional(v.string()),
@@ -365,7 +365,7 @@ export const updateSlide = can("manage")
  */
 export const deleteSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("tvSlides") },
 		handler: async (context, args): Promise<void> => {
 			await refuseOnceConfigSaved(context);
@@ -390,7 +390,7 @@ export const deleteSlide = can("manage")
  */
 export const moveSlide = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("tvSlides"),
 			direction: v.union(v.literal("up"), v.literal("down")),
@@ -434,7 +434,7 @@ export const moveSlide = can("manage")
 /** Board-only: the slideshow settings. */
 export const getConfig = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const { transition, version } = await readTvConfig(context.db);
@@ -445,7 +445,7 @@ export const getConfig = can("manage")
 /** Board-only: choose how slides change. */
 export const setTransition = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { transition: transitionValue },
 		handler: async (context, args): Promise<void> => {
 			const config = await ensureConfig(context);
@@ -479,7 +479,7 @@ export const setTransition = can("manage")
  */
 export const listDevices = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const live = await liveDevices(context.db);
@@ -542,7 +542,7 @@ function deviceLabel(device: Doc<"tvDevices">): string {
 /** Board-only: cut a TV off. Its token stops working; the row stays listed. */
 export const revokeDevice = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("tvDevices") },
 		handler: async (context, args): Promise<void> => {
 			const device = await boardDevice(context, args.id);
@@ -562,7 +562,7 @@ export const revokeDevice = can("manage")
 // fallow-ignore-next-line code-duplication -- same builder and device read as revokeDevice; the two handlers act differently
 export const deleteDevice = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("tvDevices") },
 		handler: async (context, args): Promise<void> => {
 			const device = await boardDevice(context, args.id);
@@ -582,7 +582,7 @@ export const deleteDevice = can("manage")
 /** Board-only: set a TV's weekly power schedule; an empty list clears it (always on). */
 export const setDeviceSchedule = can("manage")
 	.the("Space")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("tvDevices"), days: v.array(scheduleDayValidator) },
 		handler: async (context, args): Promise<void> => {
 			const device = await context.db.get(args.id);
@@ -614,7 +614,7 @@ export const setDeviceSchedule = can("manage")
  */
 export const previewSlides = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context) => {
 			const { transition } = await readTvConfig(context.db);

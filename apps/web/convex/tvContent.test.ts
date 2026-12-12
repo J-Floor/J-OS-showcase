@@ -3,8 +3,8 @@ import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityShapes } from "../test-stubs/activityRows.ts";
-import { boardId } from "../test-stubs/boardId.ts";
 import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -24,29 +24,11 @@ function makeBackend() {
 type Backend = ReturnType<typeof makeBackend>;
 type Client = Pick<Backend, "query" | "mutation">;
 
-async function seedPerson(
-	backend: Backend,
-	email: string,
-	tier: "member" | "board"
-) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Test",
-			lastName: "Person",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email });
-}
-
 async function setup() {
 	const backend = makeBackend();
-	const asBoard = await seedPerson(backend, "board@example.com", "board");
-	const asMember = await seedPerson(backend, "member@example.com", "member");
-	return { backend, asBoard, asMember };
+	const board = await someoneIn("board").signsInTo(backend);
+	const asMember = await someoneIn("member").signsInTo(backend);
+	return { backend, board, asMember };
 }
 
 function store(backend: Backend, type: string, body = "x") {
@@ -152,9 +134,9 @@ function assetPaths(backend: Backend) {
 
 describe("addConfigSlide", () => {
 	it("adds an image slide as slides/<id>.<ext> and schedules a build", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		const id = await asBoard.mutation(api.tvContent.addConfigSlide, {
+		const id = await board.mutation(api.tvContent.addConfigSlide, {
 			title: "Poster",
 			kind: "image",
 			fileId,
@@ -169,9 +151,9 @@ describe("addConfigSlide", () => {
 	});
 
 	it("adds an HTML slide from an uploaded text/html blob", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "text/html", "<p>Hi</p>");
-		await asBoard.mutation(api.tvContent.addConfigSlide, {
+		await board.mutation(api.tvContent.addConfigSlide, {
 			title: "Hi",
 			kind: "html",
 			fileId,
@@ -181,17 +163,17 @@ describe("addConfigSlide", () => {
 	});
 
 	it("refuses a wrong type, a member, and a blob something else holds", async () => {
-		const { backend, asBoard, asMember } = await setup();
+		const { backend, board, asMember } = await setup();
 		const text = await store(backend, "text/plain");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "image",
 				fileId: text,
 			})
 		).rejects.toThrow();
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "html",
 				fileId: text,
@@ -205,13 +187,13 @@ describe("addConfigSlide", () => {
 				fileId: png,
 			})
 		).rejects.toThrow();
-		await asBoard.mutation(api.tvContent.addConfigSlide, {
+		await board.mutation(api.tvContent.addConfigSlide, {
 			title: "x",
 			kind: "image",
 			fileId: png,
 		});
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "y",
 				kind: "image",
 				fileId: png,
@@ -220,7 +202,7 @@ describe("addConfigSlide", () => {
 	});
 
 	it("is refused while tvSlides wait for the migration", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run((context) =>
 			context.db.insert("tvSlides", {
 				title: "Old",
@@ -234,23 +216,23 @@ describe("addConfigSlide", () => {
 		);
 		const fileId = await store(backend, "image/png");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "image",
 				fileId,
 			})
-		).rejects.toThrow(/being updated/);
+		).toBeRefusedAs("TvConfigNotMigrated");
 	});
 });
 
 describe("row edits", () => {
 	it("updates fields, moves and removes a manual slide (its file goes too)", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			...EVENT_CONFIG,
 			slides: [SLIDE_A, { ...SLIDE_A, id: "b", src: "slides/b.png" }],
 		});
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			durationSec: 30,
 			enabled: false,
@@ -259,22 +241,22 @@ describe("row edits", () => {
 		expect(await savedXml(backend)).toContain(
 			'<slide id="a" type="image" src="slides/a.png" duration="30" enabled="false" title="New"/>'
 		);
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "b",
 			direction: "up",
 		});
-		const rows = await asBoard.query(api.tvContent.listConfigSlides, {});
+		const rows = await board.query(api.tvContent.listConfigSlides, {});
 		expect(rows.map((row) => row._id)).toEqual(["b", "a"]);
-		await asBoard.mutation(api.tvContent.removeConfigSlide, { id: "a" });
+		await board.mutation(api.tvContent.removeConfigSlide, { id: "a" });
 		expect(await assetPaths(backend)).toEqual(["slides/b.png"]);
 	});
 
 	it("replaces a slide's file, removing the old blob", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		const old = await firstAssetFileId(backend);
 		const jpeg = await store(backend, "image/jpeg");
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			fileId: jpeg,
 		});
@@ -286,20 +268,20 @@ describe("row edits", () => {
 	});
 
 	it("never edits an event slide by hand", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
 		await expect(
-			asBoard.mutation(api.tvContent.updateConfigSlide, {
+			board.mutation(api.tvContent.updateConfigSlide, {
 				id: "event-abc",
 				enabled: false,
 			})
-		).rejects.toThrow(/comes from an event/);
+		).toBeRefusedAs("TvEventSlideLocked");
 		await expect(
-			asBoard.mutation(api.tvContent.removeConfigSlide, {
+			board.mutation(api.tvContent.removeConfigSlide, {
 				id: "event-abc",
 			})
-		).rejects.toThrow(/comes from an event/);
-		const rows = await asBoard.query(api.tvContent.listConfigSlides, {});
+		).toBeRefusedAs("TvEventSlideLocked");
+		const rows = await board.query(api.tvContent.listConfigSlides, {});
 		expect(rows[1]).toMatchObject({
 			_id: "event-abc",
 			fromEvent: true,
@@ -310,13 +292,13 @@ describe("row edits", () => {
 
 describe("saveConfigXml", () => {
 	it("saves valid XML canonically and returns the new version", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 7);
 		const xml = serializeConfig({
 			...EVENT_CONFIG,
 			transition: "slide",
 		}).replaceAll("  <", "\t<");
-		const result = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const result = await board.mutation(api.tvContent.saveConfigXml, {
 			xml,
 			expectedVersion: 7,
 		});
@@ -327,14 +309,14 @@ describe("saveConfigXml", () => {
 	});
 
 	it("returns problems with lines instead of saving", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 7);
-		const syntax = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const syntax = await board.mutation(api.tvContent.saveConfigXml, {
 			xml: '<tv version="1">\n<slide',
 			expectedVersion: 7,
 		});
 		expect(syntax.ok).toBe(false);
-		const missing = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const missing = await board.mutation(api.tvContent.saveConfigXml, {
 			xml: serializeConfig({
 				...EVENT_CONFIG,
 				slides: [
@@ -356,7 +338,7 @@ describe("saveConfigXml", () => {
 				'Slide "z": slides/z.png is not in the pack. Upload it first.',
 			],
 		});
-		const dropped = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const dropped = await board.mutation(api.tvContent.saveConfigXml, {
 			xml: serializeConfig({ ...EVENT_CONFIG, slides: [SLIDE_A] }),
 			expectedVersion: 7,
 		});
@@ -365,21 +347,21 @@ describe("saveConfigXml", () => {
 	});
 
 	it("refuses a stale version", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 7);
 		await expect(
-			asBoard.mutation(api.tvContent.saveConfigXml, {
+			board.mutation(api.tvContent.saveConfigXml, {
 				xml: serializeConfig(EVENT_CONFIG),
 				expectedVersion: 6,
 			})
-		).rejects.toThrow(/changed meanwhile/);
+		).toBeRefusedAs("TvConfigStale");
 	});
 });
 
 describe("reads", () => {
 	it("getPackState gives the XML (an empty show before the first save)", async () => {
-		const { asBoard } = await setup();
-		const state = await asBoard.query(api.tvContent.getPackState, {});
+		const { board } = await setup();
+		const state = await board.query(api.tvContent.getPackState, {});
 		expect(state).toEqual({
 			xml: serializeConfig({ transition: "fade", slides: [] }),
 			version: 0,
@@ -391,7 +373,7 @@ describe("reads", () => {
 	});
 
 	it("getPackState says when legacy slides still wait for the migration", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run((context) =>
 			context.db.insert("tvSlides", {
 				title: "Old",
@@ -403,15 +385,15 @@ describe("reads", () => {
 				updatedAt: 1,
 			})
 		);
-		const state = await asBoard.query(api.tvContent.getPackState, {});
+		const state = await board.query(api.tvContent.getPackState, {});
 		expect(state.isAwaitingMigration).toBe(true);
 		await seedConfig(backend, EVENT_CONFIG);
-		const after = await asBoard.query(api.tvContent.getPackState, {});
+		const after = await board.query(api.tvContent.getPackState, {});
 		expect(after.isAwaitingMigration).toBe(false);
 	});
 
 	it("previewPack lists enabled slides and assets with URLs", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
 		await backend.run(async (context) => {
 			const fileId = await context.storage.store(
@@ -424,7 +406,7 @@ describe("reads", () => {
 				contentType: "image/png",
 			});
 		});
-		const preview = await asBoard.query(api.tvContent.previewPack, {});
+		const preview = await board.query(api.tvContent.previewPack, {});
 		expect(preview.slides.map((slide) => slide.id)).toEqual([
 			"a",
 			"event-abc",
@@ -447,17 +429,17 @@ describe("reads", () => {
 
 describe("blob holders", () => {
 	it("discardUpload keeps a blob a pack file holds", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		const fileId = await firstAssetFileId(backend);
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(
 			await backend.run((context) => context.storage.getUrl(fileId))
 		).not.toBeNull();
 	});
 
 	it("both discard mutations keep the live pack zip", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const packFileId = await store(backend, "application/zip");
 		await backend.run((context) =>
 			context.db.insert("tvConfig", {
@@ -467,15 +449,15 @@ describe("blob holders", () => {
 				packVersion: 2,
 			})
 		);
-		await asBoard.mutation(api.tv.discardUpload, { fileId: packFileId });
-		await asBoard.mutation(api.events.discardEventPictureUpload, {
+		await board.mutation(api.tv.discardUpload, { fileId: packFileId });
+		await board.mutation(api.events.discardEventPictureUpload, {
 			fileId: packFileId,
 		});
 		expect(await blobExists(backend, packFileId)).toBe(true);
 	});
 
 	it("finds a legacy slide's blob by index, however many legacy rows there are", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
 		await backend.run(async (context) => {
 			// Past the 51 rows a table read would look at.
@@ -490,23 +472,23 @@ describe("blob holders", () => {
 					updatedAt: 1,
 				});
 		});
-		await asBoard.mutation(api.tv.discardUpload, { fileId });
+		await board.mutation(api.tv.discardUpload, { fileId });
 		expect(await blobExists(backend, fileId)).toBe(true);
 	});
 });
 
 describe("setTransition", () => {
 	it("writes into config.xml once one is saved", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
-		await asBoard.mutation(api.tv.setTransition, { transition: "none" });
+		await board.mutation(api.tv.setTransition, { transition: "none" });
 		expect(await savedXml(backend)).toContain('transition="none"');
 	});
 });
 
 describe("legacy slide mutations", () => {
 	it("refuse once a config.xml is saved, so no edit skips the pack build", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 3);
 		const slideId = await backend.run((context) =>
 			context.db.insert("tvSlides", {
@@ -520,24 +502,24 @@ describe("legacy slide mutations", () => {
 			})
 		);
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "N",
 				kind: "html",
 				htmlText: "<p>n</p>",
 			})
-		).rejects.toThrow(/edited through the TV config/);
+		).toBeRefusedAs("TvLegacyEditsClosed");
 		await expect(
-			asBoard.mutation(api.tv.updateSlide, {
+			board.mutation(api.tv.updateSlide, {
 				id: slideId,
 				enabled: false,
 			})
-		).rejects.toThrow(/edited through the TV config/);
+		).toBeRefusedAs("TvLegacyEditsClosed");
 		await expect(
-			asBoard.mutation(api.tv.moveSlide, { id: slideId, direction: "up" })
-		).rejects.toThrow(/edited through the TV config/);
+			board.mutation(api.tv.moveSlide, { id: slideId, direction: "up" })
+		).toBeRefusedAs("TvLegacyEditsClosed");
 		await expect(
-			asBoard.mutation(api.tv.deleteSlide, { id: slideId })
-		).rejects.toThrow(/edited through the TV config/);
+			board.mutation(api.tv.deleteSlide, { id: slideId })
+		).toBeRefusedAs("TvLegacyEditsClosed");
 		const row = await backend.run((context) =>
 			context.db.query("tvConfig").first()
 		);
@@ -552,14 +534,14 @@ describe("legacy slide mutations", () => {
 
 describe("blob holders in the pack store", () => {
 	it("a removed slide's blob an event picture also holds is not deleted by the prune", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const fileId = await store(backend, "image/png");
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Demo night",
 			startsAtLocal: "2026-10-01T18:00:00+02:00[Europe/Zurich]",
 			endsAtLocal: "2026-10-01T22:00:00+02:00[Europe/Zurich]",
 		});
-		await asBoard.mutation(api.events.updateEvent, {
+		await board.mutation(api.events.updateEvent, {
 			eventId,
 			pictureId: fileId,
 		});
@@ -576,7 +558,7 @@ describe("blob holders in the pack store", () => {
 				xml: serializeConfig({ transition: "fade", slides: [SLIDE_A] }),
 			});
 		});
-		await asBoard.mutation(api.tvContent.removeConfigSlide, { id: "a" });
+		await board.mutation(api.tvContent.removeConfigSlide, { id: "a" });
 		expect(await assetPaths(backend)).toEqual([]);
 		expect(
 			await backend.run((context) => context.storage.getUrl(fileId))
@@ -631,9 +613,9 @@ describe("board-only", () => {
 
 describe("getConfigSlide", () => {
 	it("gives the slide and a URL to its file", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
-		const slide = await asBoard.query(api.tvContent.getConfigSlide, {
+		const slide = await board.query(api.tvContent.getConfigSlide, {
 			id: "a",
 		});
 		expect(slide).toMatchObject({
@@ -645,7 +627,7 @@ describe("getConfigSlide", () => {
 	});
 
 	it("has no URL and says so when the slide's file is missing", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run((context) =>
 			context.db.insert("tvConfig", {
 				transition: "fade",
@@ -653,7 +635,7 @@ describe("getConfigSlide", () => {
 				xml: serializeConfig({ transition: "fade", slides: [SLIDE_A] }),
 			})
 		);
-		const slide = await asBoard.query(api.tvContent.getConfigSlide, {
+		const slide = await board.query(api.tvContent.getConfigSlide, {
 			id: "a",
 		});
 		expect(slide?.url).toBeNull();
@@ -661,16 +643,16 @@ describe("getConfigSlide", () => {
 	});
 
 	it("gives null for an unknown slide, so a sheet open on a deleted slide does not crash", async () => {
-		const { asBoard } = await setup();
+		const { board } = await setup();
 		expect(
-			await asBoard.query(api.tvContent.getConfigSlide, { id: "nope" })
+			await board.query(api.tvContent.getConfigSlide, { id: "nope" })
 		).toBeNull();
 	});
 });
 
 describe("previewPack details", () => {
 	it("leaves out disabled slides and slides whose file is missing, and gives URLs", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		const config: TvConfig = {
 			transition: "none",
 			slides: [
@@ -690,7 +672,7 @@ describe("previewPack details", () => {
 			const gone = rows.find((row) => row.path === "slides/gone.png");
 			if (gone) await context.db.delete(gone._id);
 		});
-		const preview = await asBoard.query(api.tvContent.previewPack, {});
+		const preview = await board.query(api.tvContent.previewPack, {});
 		expect(preview.transition).toBe("none");
 		expect(preview.slides).toHaveLength(1);
 		expect(preview.slides[0]).toMatchObject({
@@ -704,11 +686,11 @@ describe("previewPack details", () => {
 
 describe("file replacement", () => {
 	it("removes the old blob when the new file has the same extension", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		const old = await firstAssetFileId(backend);
 		const next = await store(backend, "image/png", "y");
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			fileId: next,
 		});
@@ -719,10 +701,10 @@ describe("file replacement", () => {
 	});
 
 	it("keeps the old blob when an event picture also holds it", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		const old = await firstAssetFileId(backend);
-		const eventId = await asBoard.mutation(api.events.createEvent, {
+		const eventId = await board.mutation(api.events.createEvent, {
 			name: "Demo night",
 			startsAtLocal: "2026-10-01T18:00:00+02:00[Europe/Zurich]",
 			endsAtLocal: "2026-10-01T22:00:00+02:00[Europe/Zurich]",
@@ -731,7 +713,7 @@ describe("file replacement", () => {
 			context.db.patch(eventId, { pictureId: old })
 		);
 		const next = await store(backend, "image/png", "y");
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			fileId: next,
 		});
@@ -740,7 +722,7 @@ describe("file replacement", () => {
 	});
 
 	it("replaces an HTML slide's file", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [
@@ -756,7 +738,7 @@ describe("file replacement", () => {
 		});
 		const old = await firstAssetFileId(backend);
 		const next = await store(backend, "text/html", "<p>new</p>");
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "h",
 			fileId: next,
 		});
@@ -765,7 +747,7 @@ describe("file replacement", () => {
 		expect(await blobExists(backend, old)).toBe(false);
 		const wrongKind = await store(backend, "image/png");
 		await expect(
-			asBoard.mutation(api.tvContent.updateConfigSlide, {
+			board.mutation(api.tvContent.updateConfigSlide, {
 				id: "h",
 				fileId: wrongKind,
 			})
@@ -773,29 +755,29 @@ describe("file replacement", () => {
 	});
 
 	it("refuses a new file on an event slide and leaves the pack alone", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
 		const before = await savedXml(backend);
 		const html = await store(backend, "text/html", "<p>x</p>");
 		await expect(
-			asBoard.mutation(api.tvContent.updateConfigSlide, {
+			board.mutation(api.tvContent.updateConfigSlide, {
 				id: "event-abc",
 				fileId: html,
 			})
-		).rejects.toThrow(/comes from an event/);
+		).toBeRefusedAs("TvEventSlideLocked");
 		expect(await savedXml(backend)).toBe(before);
 		expect(await buildJobs(backend)).toBe(0);
 	});
 
 	it("refuses a path another slide's file already uses", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [{ ...SLIDE_A, id: "x", src: "slides/slide-1.png" }],
 		});
 		const png = await store(backend, "image/png", "y");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "New",
 				kind: "image",
 				fileId: png,
@@ -808,7 +790,7 @@ describe("file replacement", () => {
 
 describe("pack limits on add", () => {
 	it("refuses HTML past the total across all HTML slides", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [
@@ -827,14 +809,14 @@ describe("pack limits on add", () => {
 		});
 		const html = await store(backend, "text/html", "x".repeat(200_000));
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "More",
 				kind: "html",
 				fileId: html,
 			})
-		).rejects.toThrow(/across all slides/);
+		).toBeRefusedAs("TvHtmlTooLarge");
 		const small = await store(backend, "text/html", "<p>ok</p>");
-		await asBoard.mutation(api.tvContent.addConfigSlide, {
+		await board.mutation(api.tvContent.addConfigSlide, {
 			title: "Small",
 			kind: "html",
 			fileId: small,
@@ -842,7 +824,7 @@ describe("pack limits on add", () => {
 	});
 
 	it("refuses a file once the pack is full", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run(async (context) => {
 			await context.db.insert("tvConfig", {
 				transition: "fade",
@@ -862,12 +844,12 @@ describe("pack limits on add", () => {
 		});
 		const png = await store(backend, "image/png", "y");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "image",
 				fileId: png,
 			})
-		).rejects.toThrow(/at most 200 files/);
+		).toBeRefusedAs("TvTooManyFiles");
 	});
 });
 
@@ -883,19 +865,19 @@ async function setAssetSize(backend: Backend, path: string, size: number) {
 
 describe("pack size", () => {
 	it("refuses a new file that would take the pack over its maximum, and takes one that fits", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		await setAssetSize(backend, "slides/a.png", 41_900_000);
 		const png = await store(backend, "image/png", "y");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "image",
 				fileId: png,
 			})
-		).rejects.toThrow(/pack would be larger than 40 MB/);
+		).toBeRefusedAs("TvPackTooLarge");
 		await setAssetSize(backend, "slides/a.png", 40_000_000);
-		await asBoard.mutation(api.tvContent.addConfigSlide, {
+		await board.mutation(api.tvContent.addConfigSlide, {
 			title: "x",
 			kind: "image",
 			fileId: png,
@@ -903,22 +885,22 @@ describe("pack size", () => {
 	});
 
 	it("keeps room for config.xml", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		// Under the maximum, but within 64 KiB of it: config.xml needs that room.
 		await setAssetSize(backend, "slides/a.png", 41_943_040 - 1000);
 		const png = await store(backend, "image/png", "y");
 		await expect(
-			asBoard.mutation(api.tvContent.addConfigSlide, {
+			board.mutation(api.tvContent.addConfigSlide, {
 				title: "x",
 				kind: "image",
 				fileId: png,
 			})
-		).rejects.toThrow(/pack would be larger/);
+		).toBeRefusedAs("TvPackTooLarge");
 	});
 
 	it("takes the replaced file's size out when a file is replaced, and refuses a larger one", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, TWO_SLIDES);
 		await setAssetSize(backend, "slides/a.png", 41_000_000);
 		// 1.1 MB in place of a 41 MB file fits; counted on top of it, it would not.
@@ -927,34 +909,34 @@ describe("pack size", () => {
 			"image/png",
 			"y".repeat(1_100_000)
 		);
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			fileId: smaller,
 		});
 		await setAssetSize(backend, "slides/b.png", 41_000_000);
 		const bigger = await store(backend, "image/png", "z".repeat(1_200_000));
 		await expect(
-			asBoard.mutation(api.tvContent.updateConfigSlide, {
+			board.mutation(api.tvContent.updateConfigSlide, {
 				id: "a",
 				fileId: bigger,
 			})
-		).rejects.toThrow(/pack would be larger than 40 MB/);
+		).toBeRefusedAs("TvPackTooLarge");
 	});
 });
 
 describe("a pack file whose blob vanished", () => {
 	it("is flagged in the slide list, the slide and the pack state", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { ...EVENT_CONFIG, slides: [SLIDE_A] });
 		const fileId = await firstAssetFileId(backend);
 		await backend.run((context) => context.storage.delete(fileId));
-		const rows = await asBoard.query(api.tvContent.listConfigSlides, {});
+		const rows = await board.query(api.tvContent.listConfigSlides, {});
 		expect(rows[0]).toMatchObject({ _id: "a", isMissing: true });
-		const slide = await asBoard.query(api.tvContent.getConfigSlide, {
+		const slide = await board.query(api.tvContent.getConfigSlide, {
 			id: "a",
 		});
 		expect(slide).toMatchObject({ isMissing: true, url: null });
-		const state = await asBoard.query(api.tvContent.getPackState, {});
+		const state = await board.query(api.tvContent.getPackState, {});
 		expect(state.missingAssets).toEqual(["slides/a.png"]);
 	});
 });
@@ -971,9 +953,9 @@ function slideIds(backend: Backend) {
 
 describe("event slide delay and order", () => {
 	it("lets the board set an event slide's delay", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "event-abc",
 			durationSec: 45,
 		});
@@ -983,23 +965,23 @@ describe("event slide delay and order", () => {
 	});
 
 	it("still refuses to retitle an event slide, even with a delay", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
 		const before = await savedXml(backend);
 		await expect(
-			asBoard.mutation(api.tvContent.updateConfigSlide, {
+			board.mutation(api.tvContent.updateConfigSlide, {
 				id: "event-abc",
 				title: "x",
 				durationSec: 45,
 			})
-		).rejects.toThrow(/comes from an event/);
+		).toBeRefusedAs("TvEventSlideLocked");
 		expect(await savedXml(backend)).toBe(before);
 	});
 
 	it("reorders every slide and bumps the version", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 3);
-		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+		await board.mutation(api.tvContent.reorderConfigSlides, {
 			ids: ["event-abc", "a"],
 		});
 		expect(await slideIds(backend)).toEqual(["event-abc", "a"]);
@@ -1007,9 +989,9 @@ describe("event slide delay and order", () => {
 	});
 
 	it("is a no-op when the order is unchanged: no version bump", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 3);
-		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+		await board.mutation(api.tvContent.reorderConfigSlides, {
 			ids: ["a", "event-abc"],
 		});
 		expect(await configVersion(backend)).toBe(3);
@@ -1017,7 +999,7 @@ describe("event slide delay and order", () => {
 	});
 
 	it("refuses a wrong id set and leaves the config alone", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 3);
 		for (const ids of [
 			["a"],
@@ -1026,8 +1008,8 @@ describe("event slide delay and order", () => {
 			["a", "event-abc", "x"],
 		])
 			await expect(
-				asBoard.mutation(api.tvContent.reorderConfigSlides, { ids })
-			).rejects.toThrow(/changed meanwhile/);
+				board.mutation(api.tvContent.reorderConfigSlides, { ids })
+			).toBeRefusedAs("TvConfigStale");
 		expect(await slideIds(backend)).toEqual(["a", "event-abc"]);
 		expect(await configVersion(backend)).toBe(3);
 	});
@@ -1038,10 +1020,10 @@ describe("event slide delay and order", () => {
 		const args = { ids: ["event-abc", "a"] };
 		await expect(
 			asMember.mutation(api.tvContent.reorderConfigSlides, args)
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			backend.mutation(api.tvContent.reorderConfigSlides, args)
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		expect(await slideIds(backend)).toEqual(["a", "event-abc"]);
 		expect(await configVersion(backend)).toBe(3);
 	});
@@ -1049,13 +1031,13 @@ describe("event slide delay and order", () => {
 
 describe("move", () => {
 	it("is a true no-op at the ends: no version bump, no build", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, TWO_SLIDES, 5);
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "a",
 			direction: "up",
 		});
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "b",
 			direction: "down",
 		});
@@ -1064,9 +1046,9 @@ describe("move", () => {
 	});
 
 	it("moves an event slide like any other", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 3);
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "event-abc",
 			direction: "up",
 		});
@@ -1077,7 +1059,7 @@ describe("move", () => {
 
 describe("saveConfigXml refusals", () => {
 	it("refuses before the tvSlides migration has run", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run((context) =>
 			context.db.insert("tvSlides", {
 				title: "Old",
@@ -1090,24 +1072,24 @@ describe("saveConfigXml refusals", () => {
 			})
 		);
 		await expect(
-			asBoard.mutation(api.tvContent.saveConfigXml, {
+			board.mutation(api.tvContent.saveConfigXml, {
 				xml: serializeConfig({ transition: "fade", slides: [] }),
 				expectedVersion: 0,
 			})
-		).rejects.toThrow(/being updated/);
+		).toBeRefusedAs("TvConfigNotMigrated");
 		await expect(
-			asBoard.mutation(api.tvContent.saveConfigXml, {
+			board.mutation(api.tvContent.saveConfigXml, {
 				xml: "<tv",
 				expectedVersion: 0,
 			})
-		).rejects.toThrow(/being updated/);
+		).toBeRefusedAs("TvConfigNotMigrated");
 		expect(await savedXml(backend)).toBeFalsy();
 	});
 
 	it("returns problems for a hand-added or hand-edited event entry", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG, 7);
-		const added = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const added = await board.mutation(api.tvContent.saveConfigXml, {
 			xml: serializeConfig({
 				...EVENT_CONFIG,
 				slides: [
@@ -1129,7 +1111,7 @@ describe("saveConfigXml refusals", () => {
 			ok: false,
 			problems: [expect.stringContaining("only events can add those")],
 		});
-		const edited = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const edited = await board.mutation(api.tvContent.saveConfigXml, {
 			xml: serializeConfig({
 				...EVENT_CONFIG,
 				slides: [
@@ -1150,29 +1132,29 @@ describe("saveConfigXml refusals", () => {
 
 describe("one pack build per write", () => {
 	it("setTransition schedules exactly one", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, EVENT_CONFIG);
-		await asBoard.mutation(api.tv.setTransition, { transition: "none" });
+		await board.mutation(api.tv.setTransition, { transition: "none" });
 		expect(await buildJobs(backend)).toBe(1);
 	});
 
 	it("update, move, remove and save schedule exactly one each", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, TWO_SLIDES, 1);
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			enabled: false,
 		});
 		expect(await buildJobs(backend)).toBe(1);
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "b",
 			direction: "up",
 		});
 		expect(await buildJobs(backend)).toBe(2);
-		await asBoard.mutation(api.tvContent.removeConfigSlide, { id: "a" });
+		await board.mutation(api.tvContent.removeConfigSlide, { id: "a" });
 		expect(await buildJobs(backend)).toBe(3);
 		const version = await configVersion(backend);
-		await asBoard.mutation(api.tvContent.saveConfigXml, {
+		await board.mutation(api.tvContent.saveConfigXml, {
 			xml: serializeConfig({ transition: "slide", slides: [] }),
 			expectedVersion: version ?? 0,
 		});
@@ -1183,7 +1165,7 @@ describe("one pack build per write", () => {
 
 describe("legacy blob holders", () => {
 	it("createSlide refuses an image a pack file holds", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await backend.run(async (context) => {
 			const fileId = await context.storage.store(
 				new Blob(["x"], { type: "image/png" })
@@ -1197,7 +1179,7 @@ describe("legacy blob holders", () => {
 		});
 		const held = await firstAssetFileId(backend);
 		await expect(
-			asBoard.mutation(api.tv.createSlide, {
+			board.mutation(api.tv.createSlide, {
 				title: "N",
 				kind: "image",
 				fileId: held,
@@ -1225,16 +1207,16 @@ async function configEntity(backend: TestConvex<typeof schema>) {
 
 describe("activity log", () => {
 	it("logs a slide edit with its changed field names, and nothing for an edit that changes nothing", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
 		});
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			title: "Lobby",
 		});
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "a",
 			title: "Lobby",
 		});
@@ -1242,7 +1224,7 @@ describe("activity log", () => {
 			{
 				kind: "tv.config_slide_updated",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1253,16 +1235,16 @@ describe("activity log", () => {
 	});
 
 	it("logs a move with its positions, and nothing when the slide is already at the end", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
 		});
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "a",
 			direction: "down",
 		});
-		await asBoard.mutation(api.tvContent.moveConfigSlide, {
+		await board.mutation(api.tvContent.moveConfigSlide, {
 			id: "a",
 			direction: "down",
 		});
@@ -1270,7 +1252,7 @@ describe("activity log", () => {
 			{
 				kind: "tv.config_slide_moved",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1281,17 +1263,17 @@ describe("activity log", () => {
 	});
 
 	it("logs a removal under the removed slide's title", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
 		});
-		await asBoard.mutation(api.tvContent.removeConfigSlide, { id: "b" });
+		await board.mutation(api.tvContent.removeConfigSlide, { id: "b" });
 		expect(await activityShapes(backend)).toEqual([
 			{
 				kind: "tv.config_slide_removed",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1302,22 +1284,22 @@ describe("activity log", () => {
 	});
 
 	it("logs a reorder once, and nothing when the order is unchanged", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
 		});
-		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+		await board.mutation(api.tvContent.reorderConfigSlides, {
 			ids: ["b", "a"],
 		});
-		await asBoard.mutation(api.tvContent.reorderConfigSlides, {
+		await board.mutation(api.tvContent.reorderConfigSlides, {
 			ids: ["b", "a"],
 		});
 		expect(await activityShapes(backend)).toEqual([
 			{
 				kind: "tv.config_slides_reordered",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1328,10 +1310,10 @@ describe("activity log", () => {
 	});
 
 	it("logs an added slide under its title", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, { transition: "fade", slides: [SLIDE_A] });
 		const fileId = await store(backend, "image/png");
-		await asBoard.mutation(api.tvContent.addConfigSlide, {
+		await board.mutation(api.tvContent.addConfigSlide, {
 			title: "Poster",
 			kind: "image",
 			fileId,
@@ -1340,7 +1322,7 @@ describe("activity log", () => {
 			{
 				kind: "tv.config_slide_added",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1351,13 +1333,13 @@ describe("activity log", () => {
 	});
 
 	it("logs a same-named file replacement as a changed file, under the slide title", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
 		});
 		const fileId = await store(backend, "image/png");
-		await asBoard.mutation(api.tvContent.updateConfigSlide, {
+		await board.mutation(api.tvContent.updateConfigSlide, {
 			id: "b",
 			fileId,
 		});
@@ -1365,7 +1347,7 @@ describe("activity log", () => {
 			{
 				kind: "tv.config_slide_updated",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,
@@ -1376,7 +1358,7 @@ describe("activity log", () => {
 	});
 
 	it("logs nothing for a save refused with problems", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
@@ -1385,7 +1367,7 @@ describe("activity log", () => {
 			transition: "fade",
 			slides: [{ ...SLIDE_A, src: "slides/missing.png" }, SLIDE_B],
 		});
-		const result = await asBoard.mutation(api.tvContent.saveConfigXml, {
+		const result = await board.mutation(api.tvContent.saveConfigXml, {
 			xml,
 			expectedVersion: 1,
 		});
@@ -1394,7 +1376,7 @@ describe("activity log", () => {
 	});
 
 	it("logs a saved config.xml as the slide list", async () => {
-		const { backend, asBoard } = await setup();
+		const { backend, board } = await setup();
 		await seedConfig(backend, {
 			transition: "fade",
 			slides: [SLIDE_A, SLIDE_B],
@@ -1403,7 +1385,7 @@ describe("activity log", () => {
 			transition: "fade",
 			slides: [{ ...SLIDE_A, title: "Lobby" }, SLIDE_B],
 		});
-		await asBoard.mutation(api.tvContent.saveConfigXml, {
+		await board.mutation(api.tvContent.saveConfigXml, {
 			xml,
 			expectedVersion: 1,
 		});
@@ -1411,7 +1393,7 @@ describe("activity log", () => {
 			{
 				kind: "tv.config_saved",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: await configEntity(backend),
 				related: undefined,

@@ -2,6 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { runAndCollectLogs } from "../../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../../test-stubs/someoneIn.ts";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { SWEEP_BATCH } from "../lifecycle.ts";
@@ -9,25 +10,6 @@ import schema from "../schema.ts";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const DAY = 86_400_000;
-
-async function setup() {
-	const backend = convexTest(schema, modules);
-	const boardId = await backend.run((context) =>
-		context.db.insert("people", {
-			email: "board@example.com",
-			firstName: "Bo",
-			lastName: "Ard",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return {
-		backend,
-		asBoard: backend.withIdentity({ email: "board@example.com" }),
-		boardId,
-	};
-}
 
 async function insertGuest(
 	backend: TestConvex<typeof schema>,
@@ -84,7 +66,8 @@ async function jobsNamed(backend: TestConvex<typeof schema>, name: string) {
 
 describe("guest expiring soon", () => {
 	it("is scheduled three days before the window closes when a guest is approved", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run((context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -98,9 +81,9 @@ describe("guest expiring soon", () => {
 		);
 		const until = Date.now() + 30 * DAY;
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.lifecycle.transition, {
+			board.mutation(api.lifecycle.transition, {
 				personId: id,
-				event: { type: "APPROVE_GUEST", until, hostedById: boardId },
+				event: { type: "APPROVE_GUEST", until, hostedById: board.id },
 			})
 		);
 		const scheduled = await jobsNamed(
@@ -113,7 +96,8 @@ describe("guest expiring soon", () => {
 	});
 
 	it("is not scheduled when the window closes within three days", async () => {
-		const { backend, asBoard, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await backend.run((context) =>
 			context.db.insert("people", {
 				email: "ada@example.com",
@@ -126,12 +110,12 @@ describe("guest expiring soon", () => {
 			})
 		);
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.lifecycle.transition, {
+			board.mutation(api.lifecycle.transition, {
 				personId: id,
 				event: {
 					type: "APPROVE_GUEST",
 					until: Date.now() + 2 * DAY,
-					hostedById: boardId,
+					hostedById: board.id,
 				},
 			})
 		);
@@ -141,9 +125,10 @@ describe("guest expiring soon", () => {
 	});
 
 	it("notifies when the window is unchanged", async () => {
-		const { backend, boardId } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const until = Date.now() + 3 * DAY;
-		const id = await insertGuest(backend, until, "active", boardId);
+		const id = await insertGuest(backend, until, "active", board.id);
 		await runAndCollectLogs(backend, () =>
 			backend.mutation(internal.notify.guests.expiringSoon, {
 				personId: id,
@@ -163,7 +148,8 @@ describe("guest expiring soon", () => {
 	});
 
 	it("no-ops when the window was changed since it was scheduled", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const until = Date.now() + 3 * DAY;
 		const id = await insertGuest(backend, until + 10 * DAY);
 		await runAndCollectLogs(backend, () =>
@@ -178,7 +164,8 @@ describe("guest expiring soon", () => {
 
 describe("guest expiring soon dedupe", () => {
 	it("two jobs with identical args send once", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const until = Date.now() + 3 * DAY;
 		const id = await insertGuest(backend, until);
 		const args = { personId: id, accessUntil: until };
@@ -192,7 +179,8 @@ describe("guest expiring soon dedupe", () => {
 	});
 
 	it("A to B to A sends at most once for A", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const until = Date.now() + 3 * DAY;
 		const id = await insertGuest(backend, until);
 		function run(accessUntil: number) {
@@ -218,11 +206,12 @@ describe("guest expiring soon dedupe", () => {
 	});
 
 	it("a same-date re-save schedules nothing new", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const until = Date.now() + 30 * DAY;
 		const id = await insertGuest(backend, until);
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.setGuestAccess, {
+			board.mutation(api.people.setGuestAccess, {
 				id,
 				expiresAt: until,
 			})
@@ -238,14 +227,15 @@ async function resave(
 	to: number,
 	stage: "active" | "expired" = "active"
 ) {
-	const { backend, asBoard } = await setup();
+	const backend = convexTest(schema, modules);
+	const board = await someoneIn("board").signsInTo(backend);
 	const id = await insertGuest(backend, from, stage);
 	// Read the notifications before draining: draining fast-forwards the
 	// clock, which fires the scheduled expiry and adds notifications the
 	// mutation itself did not send.
 	let sent: Awaited<ReturnType<typeof dispatched>> = [];
 	await runAndCollectLogs(backend, async () => {
-		await asBoard.mutation(api.lifecycle.transition, {
+		await board.mutation(api.lifecycle.transition, {
 			personId: id,
 			event: { type: "EXTEND_WINDOW", until: to },
 		});
@@ -281,14 +271,15 @@ describe("guest window change classification", () => {
 	});
 
 	it("a past date on an expired guest is refused and not announced", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() - 5 * DAY, "expired");
 		await expect(
-			asBoard.mutation(api.lifecycle.transition, {
+			board.mutation(api.lifecycle.transition, {
 				personId: id,
 				event: { type: "EXTEND_WINDOW", until: Date.now() - 2 * DAY },
 			})
-		).rejects.toThrow(/ExpiryInPast/);
+		).toBeRefusedAs("ExpiryInPast");
 		const sent = await dispatched(backend);
 		expect(
 			sent.some((delivery) => delivery.kind === "guestAccessChanged")
@@ -298,7 +289,8 @@ describe("guest window change classification", () => {
 
 describe("guest expired", () => {
 	it("notifies when the scheduled expiry actually expires the guest", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() - 1000);
 		await runAndCollectLogs(backend, () =>
 			backend.mutation(internal.lifecycle.windowExpired, { personId: id })
@@ -310,7 +302,8 @@ describe("guest expired", () => {
 	});
 
 	it("stays quiet when the window was extended before the job fired", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() + 10 * DAY);
 		await runAndCollectLogs(backend, () =>
 			backend.mutation(internal.lifecycle.windowExpired, { personId: id })
@@ -319,7 +312,8 @@ describe("guest expired", () => {
 	});
 
 	it("the nightly sweep notifies for every guest it expires", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() - 1000, "onboarding");
 		await runAndCollectLogs(backend, () =>
 			backend.mutation(internal.lifecycle.sweepExpiredWindows, {})
@@ -331,7 +325,8 @@ describe("guest expired", () => {
 	});
 
 	it("the sweep pages through a cohort bigger than one batch and notifies each guest once", async () => {
-		const { backend } = await setup();
+		const backend = convexTest(schema, modules);
+		await someoneIn("board").signsInTo(backend);
 		const cohort = SWEEP_BATCH + 1;
 		const ids = await backend.run(async (context) => {
 			const out: Id<"people">[] = [];
@@ -399,10 +394,11 @@ describe("guest expired", () => {
 
 describe("guest access changed", () => {
 	it("extending the window notifies with the new end date", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() + 5 * DAY);
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.setGuestAccess, {
+			board.mutation(api.people.setGuestAccess, {
 				id,
 				expiresAt: Date.now() + 40 * DAY,
 			})
@@ -419,10 +415,11 @@ describe("guest access changed", () => {
 	});
 
 	it("upgrading the guest to member notifies the upgrade", async () => {
-		const { backend, asBoard } = await setup();
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
 		const id = await insertGuest(backend, Date.now() + 5 * DAY);
 		await runAndCollectLogs(backend, () =>
-			asBoard.mutation(api.people.upgradeGuestToMember, { id })
+			board.mutation(api.people.upgradeGuestToMember, { id })
 		);
 		expect(await dispatched(backend)).toContainEqual({
 			kind: "guestAccessChanged",

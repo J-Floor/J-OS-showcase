@@ -55,7 +55,7 @@ describe("websiteAnalytics", () => {
 			backend
 				.withIdentity(MEMBER)
 				.query(api.websiteAnalytics.snapshot, { days: 30 })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		expect(provider.calls).toHaveLength(0);
 	});
 
@@ -65,10 +65,10 @@ describe("websiteAnalytics", () => {
 			backend
 				.withIdentity(MEMBER)
 				.action(api.websiteAnalytics.refresh, { days: 30 })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			backend.action(api.websiteAnalytics.refresh, { days: 30 })
-		).rejects.toThrow(/NotAuthenticated/);
+		).toBeRefusedAs("NotAuthenticated");
 		expect(provider.calls).toHaveLength(0);
 	});
 

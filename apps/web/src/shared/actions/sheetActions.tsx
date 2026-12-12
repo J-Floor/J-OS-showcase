@@ -1,5 +1,5 @@
 import type { Hotkey } from "@tanstack/solid-hotkeys";
-import type { JSX } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 
 import { useConfirm, type ConfirmOptions } from "../confirm.tsx";
 import { ICONS } from "../icons.ts";
@@ -87,19 +87,28 @@ export function newAction(options: {
 	};
 }
 
-/** Binds a page's (or a tab's) own actions as keys in `scope`, live while
- *  `isLive`. */
-export function bindPageKeys(
-	scope: string,
-	actions: ActionDescriptor<PageTarget>[],
-	isLive: () => boolean
-): void {
-	createActionKeys<PageTarget>({
-		scope,
-		actions: () => actions,
-		target: () => PAGE_TARGET,
-		active: isLive,
-	});
+/** Binds a page's (or a tab's) own actions as keys:
+ *  `bindKeysOf([newTask]).toPage("tasks")`, live always, or narrowed with
+ *  `.onlyWhile(isLive)`. */
+export function bindKeysOf(actions: ActionDescriptor<PageTarget>[]) {
+	return {
+		toPage(scope: string) {
+			const [liveness, setLiveness] = createSignal<() => boolean>(
+				() => true
+			);
+			createActionKeys<PageTarget>({
+				scope,
+				actions: () => actions,
+				target: () => PAGE_TARGET,
+				active: () => liveness()(),
+			});
+			return {
+				onlyWhile(isLive: () => boolean): void {
+					setLiveness(() => isLive);
+				},
+			};
+		},
+	};
 }
 
 /**

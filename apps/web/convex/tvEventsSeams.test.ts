@@ -2,6 +2,8 @@ import { convexTest } from "convex-test";
 import { strToU8 } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { someoneIn } from "../test-stubs/someoneIn.ts";
+
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
@@ -46,27 +48,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 });
-
-async function seedBoard(backend: Backend) {
-	for (const [email, tier] of [
-		["board@example.com", "board"],
-		["member@example.com", "member"],
-	] as const)
-		await backend.run((context) =>
-			context.db.insert("people", {
-				email,
-				firstName: "Test",
-				lastName: "Person",
-				tier,
-				stage: "active",
-				stageSince: Date.now(),
-			})
-		);
-	return {
-		asBoard: backend.withIdentity({ email: "board@example.com" }),
-		asMember: backend.withIdentity({ email: "member@example.com" }),
-	};
-}
 
 async function seedConfig(backend: Backend): Promise<void> {
 	await backend.run(async (context) => {
@@ -214,11 +195,12 @@ function uploadZip(backend: Backend, bytes: Uint8Array<ArrayBuffer>) {
 /** A board, the manual pack and one event rendered for real. */
 async function rendered() {
 	const backend = makeBackend();
-	const people = await seedBoard(backend);
+	const asBoard = await someoneIn("board").signsInTo(backend);
+	const asMember = await someoneIn("member").signsInTo(backend);
 	await seedConfig(backend);
 	const eventId = await seedEvent(backend);
 	await render(backend, eventId);
-	return { backend, eventId, ...people };
+	return { backend, eventId, asBoard, asMember };
 }
 
 describe("a rendered event slide in the board's pack paths", () => {
@@ -511,7 +493,8 @@ describe("listEvents", () => {
 
 async function fullEvent() {
 	const backend = makeBackend();
-	const people = await seedBoard(backend);
+	const asBoard = await someoneIn("board").signsInTo(backend);
+	const asMember = await someoneIn("member").signsInTo(backend);
 	await seedConfig(backend);
 	await fillHtmlTotal(backend);
 	const eventId = await seedEvent(backend);
@@ -521,7 +504,7 @@ async function fullEvent() {
 	} finally {
 		warn.mockRestore();
 	}
-	return { backend, eventId, ...people };
+	return { backend, eventId, asBoard, asMember };
 }
 describe("retrying events that were left off for want of room", () => {
 	const RETRY = "tvEvents:retryFullEvents";

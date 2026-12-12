@@ -423,13 +423,13 @@ describe("legacy log endpoints", () => {
 		const member = backend.withIdentity({ email: MEMBER });
 		await expect(
 			member.query(api.personEvents.listForPerson, { personId: adaId })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			member.query(api.perkRequests.perkRequestHistory, { requestId })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			member.query(api.doorLog.firstPageFloor, {})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("attempt returns the caller's own activity attempt and null for someone else's", async () => {
@@ -646,13 +646,13 @@ describe("legacy log endpoints: floor, paging and scoping", () => {
 		const member = backend.withIdentity({ email: MEMBER });
 		await expect(
 			member.query(api.doorLog.listSince, { since: null })
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			member.query(api.doorLog.listBefore, {
 				before: 1,
 				paginationOpts: { numItems: 1, cursor: null },
 			})
-		).rejects.toThrow(/Forbidden/);
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("lists only the person's own rows, and an empty list for a person with none", async () => {

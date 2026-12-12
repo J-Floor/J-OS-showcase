@@ -105,6 +105,13 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
 each call, so it writes `people.authUserId`. Pass `subject` to sign in as a
 given login instead (it is used as given, with no linking).
 
+A test seeds a signed-in person with `someoneIn(tier, fields?).signsInTo(backend)`
+(`test-stubs/someoneIn.ts`). It returns the signed-in caller with `.id`. Pass
+`fields` only when the test reads them.
+
+A refusal is asserted with `await expect(call).toBeRefusedAs("Code")`, which
+checks the refusal code.
+
 ## Compat code for old app builds
 
 A PWA tab keeps the build it loaded until it updates. Code that exists only so

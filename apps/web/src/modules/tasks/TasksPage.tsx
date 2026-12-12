@@ -1,9 +1,9 @@
 import { Tabs, PermissionDenied } from "@j-os/design-system";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 
-import { Can, useAbility } from "../../lib/ability.tsx";
+import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
-import { bindPageKeys } from "../../shared/actions/sheetActions.tsx";
+import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
 import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { tabKeyOf } from "../../shared/tabKey.ts";
@@ -19,10 +19,10 @@ type TasksTabKey = (typeof TAB_KEYS)[number];
 export function TasksPage() {
 	const [params, setParams] = useSearchParams();
 	const viewLog = viewLogAction("tasks", {
-		ability: useAbility(),
+		can: useCan(),
 		navigate: useNavigate(),
 	});
-	bindPageKeys("tasks-view-log", [viewLog], () => true);
+	bindKeysOf([viewLog]).toPage("tasks-view-log");
 
 	/** The tab on screen — `Tabs.Root` falls back for an unrecognised value
 	 *  without rewriting the URL, so `?tab=bogus` shows Tasks while the param

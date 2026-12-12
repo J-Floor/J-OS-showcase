@@ -70,7 +70,7 @@ function checkedName(
  * board, and that has burned prod once already. Visitor confirm sets fields
  * directly (see `confirmVisitorByToken`) and dispatches nothing.
  */
-export const registerVisitor = publicEndpoint.action({
+export const registerVisitor = publicEndpoint.asAction({
 	args: {
 		eventId: v.id("events"),
 		firstName: v.string(),
@@ -307,7 +307,7 @@ export const confirmVisitorByToken = internalMutation({
 	},
 });
 
-export const confirmVisitor = publicEndpoint.action({
+export const confirmVisitor = publicEndpoint.asAction({
 	args: { token: v.string() },
 	handler: async (
 		context,

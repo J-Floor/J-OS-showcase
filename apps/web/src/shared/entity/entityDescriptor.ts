@@ -1,11 +1,6 @@
 import type { Accessor } from "solid-js";
 
-import type {
-	Action,
-	AppAbility,
-	Permission,
-	Subject,
-} from "../../lib/ability.tsx";
+import type { Action, Permission, Subject } from "../../lib/ability.tsx";
 import type { EntityRow, SheetOpenProps } from "../types.ts";
 
 import type { LazyPeek } from "./lazyPeek.tsx";
@@ -83,14 +78,6 @@ export function entityPathOf<Row extends EntityRow>(
 	params.set(desc.param, slug);
 
 	return `${desc.route}?${params.toString()}`;
-}
-
-/** Whether this viewer may see this kind. */
-export function canView<Row extends EntityRow>(
-	ability: AppAbility,
-	desc: EntityDescriptor<Row>
-): boolean {
-	return ability.can(desc.ability.action, desc.ability.subject);
 }
 
 /** The descriptor and slug a page link names, or undefined for a link to a

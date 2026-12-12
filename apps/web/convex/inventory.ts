@@ -137,7 +137,7 @@ async function enrichItem(
 
 export const listCategories = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<Doc<"itemCategories">[]> => {
 			const rows = await context.db.query("itemCategories").collect();
@@ -147,7 +147,7 @@ export const listCategories = can("view")
 
 export const createCategory = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			name: v.string(),
 			description: v.optional(v.string()),
@@ -173,7 +173,7 @@ export const createCategory = can("manage")
 
 export const updateCategory = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("itemCategories"),
 			name: v.optional(v.string()),
@@ -212,7 +212,7 @@ export const updateCategory = can("manage")
 
 export const removeCategory = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("itemCategories") },
 		handler: async (context, { id }): Promise<null> => {
 			const before = await requireRow(context, "itemCategories", id);
@@ -235,7 +235,7 @@ export const removeCategory = can("manage")
 
 export const listItemTypes = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<ItemTypeRow[]> => {
 			const rows = await context.db.query("itemTypes").collect();
@@ -251,7 +251,7 @@ export const listItemTypes = can("view")
 
 export const listItemTypesByCategory = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: { categoryId: v.id("itemCategories") },
 		handler: async (
 			context,
@@ -271,7 +271,7 @@ export const listItemTypesByCategory = can("view")
 
 export const createItemType = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			name: v.string(),
 			categoryId: v.id("itemCategories"),
@@ -321,7 +321,7 @@ async function checkTypeName(
 
 export const updateItemType = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("itemTypes"),
 			name: v.optional(v.string()),
@@ -364,7 +364,7 @@ export const updateItemType = can("manage")
 
 export const removeItemType = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("itemTypes") },
 		handler: async (context, { id }): Promise<null> => {
 			const before = await requireRow(context, "itemTypes", id);
@@ -387,7 +387,7 @@ export const removeItemType = can("manage")
 
 export const listItems = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<ItemRow[]> => {
 			const rows = await context.db.query("items").collect();
@@ -403,7 +403,7 @@ export const listItems = can("view")
 
 export const listItemsByType = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: { typeId: v.id("itemTypes") },
 		handler: async (
 			context,
@@ -424,7 +424,7 @@ export const listItemsByType = can("view")
 
 export const getItemByAssetTag = can("view")
 	.the("Inventory")
-	.query({
+	.asQuery({
 		args: { assetTag: v.string() },
 		handler: async (context, args): Promise<ItemRow | null> => {
 			const assetTag = unwrap(parseAssetTag(args.assetTag));
@@ -440,7 +440,7 @@ export const getItemByAssetTag = can("view")
 
 export const createItem = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			typeId: v.id("itemTypes"),
 			assetTag: v.string(),
@@ -469,7 +469,7 @@ export const createItem = can("manage")
 
 export const updateItem = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: {
 			id: v.id("items"),
 			typeId: v.optional(v.id("itemTypes")),
@@ -514,7 +514,7 @@ export const updateItem = can("manage")
 
 export const removeItem = can("manage")
 	.the("Inventory")
-	.mutation({
+	.asMutation({
 		args: { id: v.id("items") },
 		handler: async (context, { id }): Promise<null> => {
 			const before = await requireRow(context, "items", id);

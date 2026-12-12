@@ -143,7 +143,7 @@ export const buildPack = internalAction({
  */
 export const importPack = can("manage")
 	.the("Space")
-	.action({
+	.asAction({
 		args: { storageId: v.id("_storage") },
 		handler: async (context, args): Promise<ImportOutcome> => {
 			// Before any download or delete: the caller picks the id, so it may

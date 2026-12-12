@@ -25,7 +25,7 @@ type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
  */
 export const checkInToEvent = can("view")
 	.the("Events")
-	.mutation({
+	.asMutation({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<{ ok: boolean }> => {
 			const event = await getOrRefuse(context.db, eventId, {
@@ -102,7 +102,7 @@ export const confirmEventInviteByToken = internalMutation({
 	},
 });
 
-export const confirmEventInvite = publicEndpoint.action({
+export const confirmEventInvite = publicEndpoint.asAction({
 	args: { token: v.string() },
 	handler: async (
 		context,

@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
 
 import { api, internal } from "./_generated/api";
@@ -35,23 +36,11 @@ type Tester = ReturnType<typeof createTester>;
 
 const BOARD_EMAIL = "boss@example.com";
 
-async function seedBoard(backend: Tester) {
-	const boardId = await backend.run(async (context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return { boardId, asBoard: backend.withIdentity({ email: BOARD_EMAIL }) };
-}
-
 async function seedEvent(backend: Tester) {
-	const { asBoard } = await seedBoard(backend);
-	return asBoard.mutation(api.events.createEvent, {
+	const board = await someoneIn("board", { email: BOARD_EMAIL }).signsInTo(
+		backend
+	);
+	return board.mutation(api.events.createEvent, {
 		name: "Hack Night",
 		startsAtLocal: zonedLocalFromEpoch(Date.now(), SITE_TIMEZONE),
 		endsAtLocal: zonedLocalFromEpoch(
@@ -64,8 +53,10 @@ async function seedEvent(backend: Tester) {
 // Boundary-pinned per the endsAt hard-stop spec: endsAt = now - 1000 is
 // unambiguously in the past.
 async function seedEndedEvent(backend: Tester) {
-	const { asBoard } = await seedBoard(backend);
-	return asBoard.mutation(api.events.createEvent, {
+	const board = await someoneIn("board", { email: BOARD_EMAIL }).signsInTo(
+		backend
+	);
+	return board.mutation(api.events.createEvent, {
 		name: "Ended Hack Night",
 		startsAtLocal: zonedLocalFromEpoch(Date.now() - 200_000, SITE_TIMEZONE),
 		endsAtLocal: zonedLocalFromEpoch(Date.now() - 1000, SITE_TIMEZONE),
@@ -144,7 +135,7 @@ describe("registerVisitor", () => {
 				...VISITOR_INPUT,
 				eventId,
 			})
-		).rejects.toThrow("RecaptchaUnavailable");
+		).toBeRefusedAs("RecaptchaUnavailable");
 		const all = await backend.run((context) =>
 			context.db.query("people").collect()
 		);
@@ -166,7 +157,7 @@ describe("registerVisitor", () => {
 				...VISITOR_INPUT,
 				eventId,
 			})
-		).rejects.toThrow("RecaptchaFailed");
+		).toBeRefusedAs("RecaptchaFailed");
 		const { ok } = await backend.run((context) =>
 			rateLimiter.limit(context, "publicSubmit")
 		);
@@ -207,7 +198,7 @@ describe("registerVisitor", () => {
 				firstName: "   ",
 				eventId,
 			})
-		).rejects.toThrow("FirstNameRequired");
+		).toBeRefusedAs("FirstNameRequired");
 		const visitors = await backend.run((context) =>
 			context.db
 				.query("people")
@@ -323,7 +314,7 @@ describe("registerVisitor", () => {
 				email: "not-an-email",
 				eventId,
 			})
-		).rejects.toThrow("InvalidEmail");
+		).toBeRefusedAs("InvalidEmail");
 		const all = await backend.run((context) =>
 			context.db.query("people").collect()
 		);
@@ -342,7 +333,7 @@ describe("registerVisitor", () => {
 				firstName: "a".repeat(201),
 				eventId,
 			})
-		).rejects.toThrow("FirstNameRequired");
+		).toBeRefusedAs("FirstNameRequired");
 		const result = await backend.action(api.visitors.registerVisitor, {
 			...VISITOR_INPUT,
 			firstName: "a".repeat(200),
@@ -619,8 +610,10 @@ describe("registerVisitor: event has ended", () => {
 		// Seed the board identity once — seedEvent/seedEndedEvent each seed
 		// their own board row, and two rows sharing BOARD_EMAIL breaks the
 		// by_email .unique() lookups elsewhere in the app.
-		const { asBoard } = await seedBoard(backend);
-		const endedEventId = await asBoard.mutation(api.events.createEvent, {
+		const board = await someoneIn("board", {
+			email: BOARD_EMAIL,
+		}).signsInTo(backend);
+		const endedEventId = await board.mutation(api.events.createEvent, {
 			name: "Ended Hack Night",
 			startsAtLocal: zonedLocalFromEpoch(
 				Date.now() - 200_000,
@@ -628,7 +621,7 @@ describe("registerVisitor: event has ended", () => {
 			),
 			endsAtLocal: zonedLocalFromEpoch(Date.now() - 1000, SITE_TIMEZONE),
 		});
-		const openEventId = await asBoard.mutation(api.events.createEvent, {
+		const openEventId = await board.mutation(api.events.createEvent, {
 			name: "Hack Night",
 			startsAtLocal: zonedLocalFromEpoch(Date.now(), SITE_TIMEZONE),
 			endsAtLocal: zonedLocalFromEpoch(

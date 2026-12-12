@@ -31,6 +31,8 @@ import {
 	reachIndex,
 } from "../test-stubs/sourceScan.ts";
 
+import { CHAIN_METHODS } from "./lib/functionBuilders.ts";
+
 // ---------------------------------------------------------------------------
 // Rule data
 // ---------------------------------------------------------------------------
@@ -102,10 +104,26 @@ const NOT_LOGGED: Record<string, string> = {
 /** The predicate: a writer's text that matches this reaches the activity log. */
 const LOG_CALL = /\blogActivity\(/;
 
+/** A chain method (`.asMutation(`) maps back to its Convex kind. */
+const KIND_OF_CHAIN_METHOD = new Map<string, string>(
+	Object.entries(CHAIN_METHODS).map(([kind, method]) => [method, kind])
+);
+
 /** The builder that makes a public function: its first chain method (or the
  *  raw `httpAction`). An HTTP route's text starts at the `(` after
  *  `httpAction`, so routes are classed from `publicFunctions`' `route` field. */
-const BUILDER_KIND = /(?:^|\.)\s*(query|mutation|action|httpAction)\s*\(/;
+const BUILDER_KIND = new RegExp(
+	String.raw`(?:^|\.)\s*(query|mutation|action|httpAction|${Object.values(CHAIN_METHODS).join("|")})\s*\(`
+);
+
+/** The Convex kind a writer's builder text names: "query", "mutation",
+ *  "action" or "httpAction". Undefined when the text names no builder. */
+function builderKind(text: string): string | undefined {
+	const match = BUILDER_KIND.exec(text);
+	if (match === null) return undefined;
+	const [, name] = match;
+	return KIND_OF_CHAIN_METHOD.get(name) ?? name;
+}
 
 /** A route path that is a lookup (`CHAT_PATHS[route]`): the route is built by a
  *  wrapper, so the wrapper's call sites are the writers. */
@@ -165,7 +183,7 @@ function publicWriters(sources: Sources): Writer[] {
 			for (const call of calls) out.set(call.key, call);
 			continue;
 		}
-		const kind = BUILDER_KIND.exec(text)?.[1];
+		const kind = builderKind(text);
 		if (kind === "mutation" || kind === "action" || kind === "httpAction")
 			out.set(publicFunction.key, {
 				file,
@@ -324,6 +342,16 @@ describe("activity log invariants self-checks", () => {
 			],
 		]);
 		expect(unloggedWriters(sample)).toEqual(["sample.ts:hook"]);
+	});
+
+	it("reads a chain-form writer (can(...).the(...).asMutation) as a writer", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				`export const chained = can("manage").the("X").asMutation({ args: {}, handler: async (ctx) => ctx.db.patch("x", {}) });`,
+			],
+		]);
+		expect(unloggedWriters(sample)).toEqual(["sample.ts:chained"]);
 	});
 
 	it("checks each call site of a route wrapper, not the wrapper's dynamic route", () => {

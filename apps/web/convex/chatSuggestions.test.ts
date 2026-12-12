@@ -2,6 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, it } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
@@ -9,8 +10,6 @@ import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-const BOARD_EMAIL = "boss@example.com";
-const MEMBER_EMAIL = "m@example.com";
 const NOW = Date.now();
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -74,26 +73,8 @@ async function seed(
 	)[]
 ) {
 	const backend = convexTest(schema, modules);
-	const boardId = await backend.run((context) =>
-		context.db.insert("people", {
-			email: BOARD_EMAIL,
-			firstName: "Boss",
-			lastName: "",
-			tier: "board",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email: MEMBER_EMAIL,
-			firstName: "M",
-			lastName: "",
-			tier: "member",
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
+	const asBoard = await someoneIn("board").signsInTo(backend);
+	const asMember = await someoneIn("member").signsInTo(backend);
 	await backend.mutation(internal.chatIngest.upsertSuggestions, {
 		suggestions,
 		now: NOW,
@@ -108,10 +89,10 @@ async function seed(
 	}
 	return {
 		backend,
-		boardId,
+		boardId: asBoard.id,
 		byKind,
-		asBoard: backend.withIdentity({ email: BOARD_EMAIL }),
-		asMember: backend.withIdentity({ email: MEMBER_EMAIL }),
+		asBoard,
+		asMember,
 	};
 }
 
@@ -130,7 +111,7 @@ describe("list", () => {
 		]);
 		await expect(
 			asMember.query(api.chatSuggestions.list, {})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 		const rows = await asBoard.query(api.chatSuggestions.list, {
 			status: "pending",
 		});
@@ -221,7 +202,7 @@ describe("approveEvent", () => {
 				name: "x",
 				...times,
 			})
-		).rejects.toThrow(/SuggestionWrongKind/);
+		).toBeRefusedAs("SuggestionWrongKind");
 	});
 
 	it("refuses an empty start or end and leaves the suggestion pending", async () => {
@@ -235,7 +216,7 @@ describe("approveEvent", () => {
 					...times,
 					...missing,
 				})
-			).rejects.toThrow(/SuggestionTimesMissing/);
+			).toBeRefusedAs("SuggestionTimesMissing");
 		const row = await backend.run((context) => context.db.get(id));
 		expect(row?.status).toBe("pending");
 	});
@@ -250,7 +231,7 @@ describe("approveEvent", () => {
 				name: "x",
 				...times,
 			})
-		).rejects.toThrow(/SuggestionAlreadyDecided/);
+		).toBeRefusedAs("SuggestionAlreadyDecided");
 	});
 });
 
@@ -311,13 +292,13 @@ describe("approve", () => {
 				id,
 				congrats: { founderName: "A", quote: long },
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 		await expect(
 			asBoard.mutation(api.chatSuggestions.approve, {
 				id,
 				congrats: { founderName: "A", quote: "q", ask: long },
 			})
-		).rejects.toThrow(/FieldTooLong/);
+		).toBeRefusedAs("FieldTooLong");
 	});
 
 	it("drops an empty ask", async () => {
@@ -411,7 +392,7 @@ describe("reject and markDone", () => {
 				asBoard.mutation(api.chatSuggestions.markDone, {
 					id: idOf(key),
 				})
-			).rejects.toThrow(/SuggestionWrongKind/);
+			).toBeRefusedAs("SuggestionWrongKind");
 		for (const key of ["event:change", "event:cancel"]) {
 			await asBoard.mutation(api.chatSuggestions.markDone, {
 				id: idOf(key),
@@ -435,7 +416,7 @@ describe("remove", () => {
 		});
 		await expect(
 			asBoard.mutation(api.chatSuggestions.remove, { id })
-		).rejects.toThrow(/SuggestionWrongKind/);
+		).toBeRefusedAs("SuggestionWrongKind");
 	});
 
 	it("deletes an approved congrats or opinion and refuses a pending one", async () => {
@@ -444,7 +425,7 @@ describe("remove", () => {
 		const opinionId = byKind("opinion");
 		await expect(
 			asBoard.mutation(api.chatSuggestions.remove, { id: congratsId })
-		).rejects.toThrow(/SuggestionWrongKind/);
+		).toBeRefusedAs("SuggestionWrongKind");
 		await asBoard.mutation(api.chatSuggestions.approve, {
 			id: congratsId,
 			congrats: { founderName: "Ada Example", quote: "q" },
@@ -773,7 +754,7 @@ describe("suggestion decisions in the activity log", () => {
 		const before = await loggedCount(backend);
 		await expect(
 			asBoard.mutation(api.chatSuggestions.reject, { id })
-		).rejects.toThrow("SuggestionAlreadyDecided");
+		).toBeRefusedAs("SuggestionAlreadyDecided");
 		expect(await loggedRows(backend)).toHaveLength(before);
 	});
 });

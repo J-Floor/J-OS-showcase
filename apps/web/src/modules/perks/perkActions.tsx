@@ -9,7 +9,7 @@ import { useCan } from "../../lib/ability.tsx";
 import { call } from "../../lib/call.ts";
 import { ActionKeys } from "../../shared/actions/createActionKeys.ts";
 import {
-	bindPageKeys,
+	bindKeysOf,
 	createAction,
 	deleteAction,
 	newAction,
@@ -151,6 +151,6 @@ export function createPerksPageActions(options: {
 	isLive: () => boolean;
 }): ActionDescriptor<PageTarget> {
 	const newPerk = newAction({ noun: "perk", open: options.openCreate });
-	bindPageKeys("perks", [newPerk], options.isLive);
+	bindKeysOf([newPerk]).toPage("perks").onlyWhile(options.isLive);
 	return newPerk;
 }

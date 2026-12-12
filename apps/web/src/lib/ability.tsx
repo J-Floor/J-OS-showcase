@@ -57,8 +57,8 @@ export function AbilityProvider(props: {
 
 /**
  * The current ability accessor. Use `useCan()` for checks with a literal
- * action; keep this accessor for checks whose action comes from data (for
- * example `canView`, `visibleNotes`).
+ * action; keep this accessor where a function needs the ability object itself
+ * (for example `visibleNotes`).
  */
 export function useAbility(): Accessor<AppAbility> {
 	const context = useContext(AbilityContext);
@@ -66,12 +66,15 @@ export function useAbility(): Accessor<AppAbility> {
 	return context;
 }
 
-/** A permission check that reads as a question: `can.I("manage").the("Space")`. */
-type CanSentence = {
-	I(action: Action): {
+/** A permission check that reads as a question: `can.I("manage").the("Space")`,
+ *  or `can.I.open(desc)` for an entity kind that names its own permission. */
+export type CanSentence = {
+	I: ((action: Action) => {
 		a(subject: Subject): boolean;
 		an(subject: Subject): boolean;
 		the(subject: Subject): boolean;
+	}) & {
+		open(desc: { ability: Permission }): boolean;
 	};
 };
 
@@ -79,24 +82,34 @@ type CanSentence = {
  * Builds the `can.I(action).the(subject)` sentence over an ability accessor.
  * The accessor is read on each answer, so a call inside a memo, effect or JSX
  * stays reactive to role changes. `a` / `an` / `the` are equivalent, as on
- * `<Can>`.
+ * `<Can>`. `I.open` exists for a descriptor that carries its own permission.
  */
 export function sentenceFor(
 	ability: Accessor<Pick<AppAbility, "can">>
 ): CanSentence {
+	function ask(action: Action) {
+		function canDo(subject: Subject): boolean {
+			return ability().can(action, subject);
+		}
+		return { a: canDo, an: canDo, the: canDo };
+	}
 	return {
-		I: (action) => {
-			function canDo(subject: Subject): boolean {
-				return ability().can(action, subject);
-			}
-			return { a: canDo, an: canDo, the: canDo };
-		},
+		I: Object.assign(ask, {
+			open: (desc: { ability: Permission }) =>
+				ability().can(desc.ability.action, desc.ability.subject),
+		}),
 	};
 }
 
 /** The current viewer's `can.I(action).the(subject)`. */
 export function useCan(): CanSentence {
 	return sentenceFor(useAbility());
+}
+
+/** Someone in this role, for tests: `someoneIn("board").can("view").the("Log")`,
+ *  `someoneIn("board").can.open(desc)`. */
+export function someoneIn(role: Role): { can: CanSentence["I"] } {
+	return { can: sentenceFor(() => defineAbilityFor(role)).I };
 }
 
 /**

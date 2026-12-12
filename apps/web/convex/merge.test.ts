@@ -364,7 +364,7 @@ describe("merge", () => {
 				dropId: drop,
 				patch: { tier: "guest" },
 			})
-		).rejects.toThrow(/MergeInvalid/);
+		).toBeRefusedAs("MergeInvalid");
 		expect(
 			await backend.run((context) => context.db.get(drop))
 		).not.toBeNull();
@@ -416,7 +416,7 @@ describe("merge", () => {
 				dropId: keep,
 				patch: {},
 			})
-		).rejects.toThrow(/MergeSelf/);
+		).toBeRefusedAs("MergeSelf");
 	});
 
 	it("refuses an email a third person already uses, but lets the kept row take the dropped row's", async () => {
@@ -437,7 +437,7 @@ describe("merge", () => {
 				dropId: drop,
 				patch: { email: "third@example.com" },
 			})
-		).rejects.toThrow(/EmailInUse/);
+		).toBeRefusedAs("EmailInUse");
 		expect(
 			await backend.run((context) => context.db.get(drop))
 		).not.toBeNull();
@@ -917,7 +917,7 @@ describe("merge.run", () => {
 				dropId: drop,
 				patch: { tier: "guest" },
 			})
-		).rejects.toThrow(/MergeInvalid/);
+		).toBeRefusedAs("MergeInvalid");
 
 		expect(fake.calls.revokes).toEqual([]);
 		expect(
@@ -937,7 +937,7 @@ describe("merge.run", () => {
 					dropId: drop,
 					patch: { tier: "guest" },
 				})
-			).rejects.toThrow(/MergeInvalid/);
+			).toBeRefusedAs("MergeInvalid");
 			expect(
 				warn.mock.calls.some(
 					([line]) =>

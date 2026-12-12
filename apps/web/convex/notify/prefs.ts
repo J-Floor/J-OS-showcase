@@ -25,7 +25,7 @@ export type CategoryPrefRow = {
 /** The caller's switches, one row per category their tier can receive. */
 export const mine = can("view")
 	.the("Notifications")
-	.query({
+	.asQuery({
 		args: {},
 		handler: (context): CategoryPrefRow[] => {
 			return categoriesForTier(context.viewer.tier).map((category) => {
@@ -45,7 +45,7 @@ export const mine = can("view")
 
 export const set = can("view")
 	.the("Notifications")
-	.mutation({
+	.asMutation({
 		args: {
 			category: categoryValidator,
 			push: v.boolean(),

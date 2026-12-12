@@ -406,7 +406,7 @@ async function kindRows(
  *  returned it. Board-only, as before. */
 export const listForPerson = can("view")
 	.the("Members")
-	.query({
+	.asQuery({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }): Promise<HistoryEntry[]> => {
 			calledLegacy("personEvents.listForPerson");
@@ -426,7 +426,7 @@ export const listForPerson = can("view")
  *  `perkRequests.perkRequestHistory` returned it. */
 export const perkRequestHistory = can("manage")
 	.the("Perks")
-	.query({
+	.asQuery({
 		args: { requestId: v.id("perkRequests") },
 		handler: async (context, { requestId }): Promise<HistoryEntry[]> => {
 			calledLegacy("perkRequests.perkRequestHistory");
@@ -443,7 +443,7 @@ export const perkRequestHistory = can("manage")
 /** The `at` of the DOOR_LOG_PAGE_SIZE-th newest door row, or null when the log fits one page. */
 export const firstPageFloor = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: {},
 		handler: async (context): Promise<{ since: number | null }> => {
 			calledLegacy("doorLog.firstPageFloor");
@@ -463,7 +463,7 @@ export const firstPageFloor = can("manage")
 /** Every door row with `at >= since` (all rows when null), newest first. */
 export const listSince = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: { since: v.union(v.number(), v.null()) },
 		handler: async (context, { since }): Promise<LogRow[]> => {
 			calledLegacy("doorLog.listSince");
@@ -481,7 +481,7 @@ export const listSince = can("manage")
  *  is dropped after the read. */
 export const listBefore = can("manage")
 	.the("Space")
-	.query({
+	.asQuery({
 		args: { before: v.number(), paginationOpts: paginationOptsValidator },
 		handler: async (
 			context,
@@ -533,7 +533,7 @@ async function legacyAttempt(
  * access lapses mid-attempt still sees how their own attempt ended. The board's
  * log queries stay board-only.
  */
-export const attempt = gatedInHandler.query({
+export const attempt = gatedInHandler.asQuery({
 	args: { id: v.union(v.id("doorLog"), v.id("activityLog")) },
 	handler: async (context, { id }): Promise<DoorAttemptView | null> => {
 		calledLegacy("doorLog.attempt");

@@ -2,7 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityShapes } from "../test-stubs/activityRows.ts";
-import { boardId } from "../test-stubs/boardId.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import { TV_CORS_HEADERS, TV_LIMITS } from "./lib/tv/constants.ts";
@@ -18,31 +18,6 @@ import schema from "./schema.ts";
 const modules = import.meta.glob("./**/*.*s");
 
 type Backend = TestConvex<typeof schema>;
-
-async function seedPerson(
-	backend: Backend,
-	email: string,
-	tier: "member" | "board"
-) {
-	await backend.run((context) =>
-		context.db.insert("people", {
-			email,
-			firstName: "Test",
-			lastName: "Person",
-			tier,
-			stage: "active",
-			stageSince: Date.now(),
-		})
-	);
-	return backend.withIdentity({ email });
-}
-
-function seedMember(backend: Backend) {
-	return seedPerson(backend, "member@example.com", "member");
-}
-function seedBoard(backend: Backend) {
-	return seedPerson(backend, "board@example.com", "board");
-}
 
 async function start(backend: Backend, name: string, now = Date.now()) {
 	const codeHash = await hashTvSecret(`code-${name}`);
@@ -66,39 +41,37 @@ afterEach(() => {
 describe("tv pairing (backend)", () => {
 	it("approvePairing refuses a member", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await start(backend, "1");
 		await expect(
 			asMember.mutation(api.tv.approvePairing, {
 				code: "code-1",
 				label: "Lounge TV",
 			})
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("pairingStatus refuses a member", async () => {
 		const backend = convexTest(schema, modules);
-		const asMember = await seedMember(backend);
+		const asMember = await someoneIn("member").signsInTo(backend);
 		await start(backend, "1");
 		await expect(
 			asMember.query(api.tv.pairingStatus, { code: "code-1" })
-		).rejects.toThrow("Forbidden");
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("full flow: start, approve, claim hands over exactly one token", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const { code, pollSecretHash } = await start(backend, "1");
-		expect(await asBoard.query(api.tv.pairingStatus, { code })).toBe(
+		expect(await board.query(api.tv.pairingStatus, { code })).toBe(
 			"pending"
 		);
-		await asBoard.mutation(api.tv.approvePairing, {
+		await board.mutation(api.tv.approvePairing, {
 			code,
 			label: "Lounge TV",
 		});
-		expect(await asBoard.query(api.tv.pairingStatus, { code })).toBe(
-			"used"
-		);
+		expect(await board.query(api.tv.pairingStatus, { code })).toBe("used");
 
 		const first = await backend.mutation(internal.tvInternal.claimPairing, {
 			pollSecretHash,
@@ -151,7 +124,7 @@ describe("tv pairing (backend)", () => {
 
 	it("expired pairing: approve refuses TvPairingExpired; claim returns expired", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const begun = Date.now();
 		const { code, pollSecretHash } = await start(backend, "1", begun);
 		const expiresAt = begun + TV_LIMITS.pairingTtlMs;
@@ -159,12 +132,12 @@ describe("tv pairing (backend)", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(expiresAt + 1);
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, {
+			board.mutation(api.tv.approvePairing, {
 				code,
 				label: "Lounge TV",
 			})
-		).rejects.toThrow("TvPairingExpired");
-		expect(await asBoard.query(api.tv.pairingStatus, { code })).toBe(
+		).toBeRefusedAs("TvPairingExpired");
+		expect(await board.query(api.tv.pairingStatus, { code })).toBe(
 			"expired"
 		);
 		const outcome = await backend.mutation(
@@ -181,24 +154,24 @@ describe("tv pairing (backend)", () => {
 
 	it("approve twice refuses TvPairingUsed", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const { code } = await start(backend, "1");
-		await asBoard.mutation(api.tv.approvePairing, { code, label: "A" });
+		await board.mutation(api.tv.approvePairing, { code, label: "A" });
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, { code, label: "B" })
-		).rejects.toThrow("TvPairingUsed");
+			board.mutation(api.tv.approvePairing, { code, label: "B" })
+		).toBeRefusedAs("TvPairingUsed");
 	});
 
 	it("approve refuses an unknown code and a blank label", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const { code } = await start(backend, "1");
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, { code: "zzz", label: "A" })
-		).rejects.toThrow("TvPairingInvalid");
+			board.mutation(api.tv.approvePairing, { code: "zzz", label: "A" })
+		).toBeRefusedAs("TvPairingInvalid");
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, { code, label: "   " })
-		).rejects.toThrow("TvPairingInvalid");
+			board.mutation(api.tv.approvePairing, { code, label: "   " })
+		).toBeRefusedAs("TvPairingInvalid");
 	});
 
 	it("startPairing returns false at MAX_LIVE_PAIRINGS and succeeds once expired rows are swept", async () => {
@@ -227,7 +200,7 @@ describe("tv pairing (backend)", () => {
 
 	it("approve refuses TvTooManyDevices at 10 unrevoked devices (revoked ones do not count)", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			for (let index = 0; index < TV_LIMITS.maxDevices; index += 1)
 				await context.db.insert("tvDevices", {
@@ -238,22 +211,20 @@ describe("tv pairing (backend)", () => {
 		});
 		const { code } = await start(backend, "1");
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, { code, label: "Extra" })
-		).rejects.toThrow("TvTooManyDevices");
+			board.mutation(api.tv.approvePairing, { code, label: "Extra" })
+		).toBeRefusedAs("TvTooManyDevices");
 
 		// Revoking one frees a slot, even with a revoked row ahead in the table.
 		await backend.run(async (context) => {
 			const first = await context.db.query("tvDevices").first();
 			await context.db.patch(first!._id, { revokedAt: 2 });
 		});
-		await asBoard.mutation(api.tv.approvePairing, { code, label: "Extra" });
-		expect(await asBoard.query(api.tv.pairingStatus, { code })).toBe(
-			"used"
-		);
+		await board.mutation(api.tv.approvePairing, { code, label: "Extra" });
+		expect(await board.query(api.tv.pairingStatus, { code })).toBe("used");
 	});
 	it("approved-but-unclaimed pairings count toward the device cap", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			for (let index = 0; index < TV_LIMITS.maxDevices - 1; index += 1)
 				await context.db.insert("tvDevices", {
@@ -264,21 +235,21 @@ describe("tv pairing (backend)", () => {
 		});
 		const first = await start(backend, "a");
 		const second = await start(backend, "b");
-		await asBoard.mutation(api.tv.approvePairing, {
+		await board.mutation(api.tv.approvePairing, {
 			code: first.code,
 			label: "A",
 		});
 		await expect(
-			asBoard.mutation(api.tv.approvePairing, {
+			board.mutation(api.tv.approvePairing, {
 				code: second.code,
 				label: "B",
 			})
-		).rejects.toThrow("TvTooManyDevices");
+		).toBeRefusedAs("TvTooManyDevices");
 	});
 
 	it("claimPairing at the device cap creates no extra device and returns unknown", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		await backend.run(async (context) => {
 			for (let index = 0; index < TV_LIMITS.maxDevices - 1; index += 1)
 				await context.db.insert("tvDevices", {
@@ -288,7 +259,7 @@ describe("tv pairing (backend)", () => {
 				});
 		});
 		const pairing = await start(backend, "a");
-		await asBoard.mutation(api.tv.approvePairing, {
+		await board.mutation(api.tv.approvePairing, {
 			code: pairing.code,
 			label: "A",
 		});
@@ -469,9 +440,9 @@ describe("preflightResponse", () => {
 describe("claim logs the device", () => {
 	it("logs one device row under the approver, related to the pairing", async () => {
 		const backend = convexTest(schema, modules);
-		const asBoard = await seedBoard(backend);
+		const board = await someoneIn("board").signsInTo(backend);
 		const { code, pollSecretHash } = await start(backend, "1");
-		await asBoard.mutation(api.tv.approvePairing, {
+		await board.mutation(api.tv.approvePairing, {
 			code,
 			label: "Lounge TV",
 		});
@@ -496,7 +467,7 @@ describe("claim logs the device", () => {
 			{
 				kind: "tv.device_paired",
 				actor: "person",
-				actorId: await boardId(backend),
+				actorId: board.id,
 				personId: undefined,
 				entity: `tvDevices:${String(deviceId)}`,
 				related: `tvPairings:${String(pairingId)}`,

@@ -32,19 +32,22 @@ import {
  * lock, not the app. A suspended member can still sign in; they just cannot
  * open the door.
  */
-export async function requireRole(
-	context: QueryCtx,
-	tiers: readonly Tier[]
-): Promise<Result<Doc<"people">, AuthError>> {
-	const identity = await context.auth.getUserIdentity();
-	if (!identity) return err({ type: "NotAuthenticated" });
-	const person = await personForLogin(context, identity.subject);
-	if (!person || !tiers.includes(person.tier)) {
-		return err({ type: "Forbidden" });
-	}
-	return entitled(person, Date.now())
-		? ok(person)
-		: err({ type: "AccessExpired" });
+export function requireCaller(context: QueryCtx) {
+	return {
+		async toBeAmong(
+			tiers: readonly Tier[]
+		): Promise<Result<Doc<"people">, AuthError>> {
+			const identity = await context.auth.getUserIdentity();
+			if (!identity) return err({ type: "NotAuthenticated" });
+			const person = await personForLogin(context, identity.subject);
+			if (!person || !tiers.includes(person.tier)) {
+				return err({ type: "Forbidden" });
+			}
+			return entitled(person, Date.now())
+				? ok(person)
+				: err({ type: "AccessExpired" });
+		},
+	};
 }
 
 /** The start of a core-or-board edit, inside a `can("manage").the(...)`

@@ -1,4 +1,4 @@
-import { useAbility } from "../../lib/ability.tsx";
+import { useCan } from "../../lib/ability.tsx";
 import type { EntityRow } from "../types.ts";
 
 import type { EntityDescriptor } from "./entityDescriptor.ts";
@@ -11,11 +11,11 @@ import type { EntityDescriptor } from "./entityDescriptor.ts";
 export function useRowPrefetch<Row extends EntityRow>(
 	descriptor: Pick<EntityDescriptor<Row>, "prefetch"> | undefined
 ): (row: Row | undefined) => void {
-	const ability = useAbility();
+	const can = useCan();
 	return (row) => {
 		if (row)
 			descriptor?.prefetch?.(row, (action, subject) =>
-				ability().can(action, subject)
+				can.I(action).the(subject)
 			);
 	};
 }
