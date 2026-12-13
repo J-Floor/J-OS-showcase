@@ -8,6 +8,7 @@ import {
 	EXIT_OUT_OF_DATE,
 } from "./exitCodes.ts";
 import { CLI_NAME, cliCommand, moduleHelp, SIGN_IN_COMMAND } from "./names.ts";
+import { ENDPOINTS_INVALID_CODE } from "./prodEndpoints.ts";
 
 /**
  * Where a failure happened. `module` and `command` are the words the call named; `argv` is
@@ -21,6 +22,11 @@ export type FailureTarget = {
 };
 
 const PULL_NEXT = "git pull";
+// A manifest the CLI cannot read, or an endpoints file from the checkout: only a pull can fix either.
+const PULL_CODES: ReadonlySet<string> = new Set([
+	MANIFEST_INVALID_CODE,
+	ENDPOINTS_INVALID_CODE,
+]);
 const ROOT_HELP = `${CLI_NAME} --help`;
 const APPROVAL_SUFFIX = " (approval required)";
 const CLI_NOT_EXPOSED_CODE = "CliNotExposed";
@@ -61,7 +67,7 @@ function retryLine(target: FailureTarget | undefined): string {
 export function failureNext(error: CliError, target?: FailureTarget): string[] {
 	if (error.next !== undefined) return error.next;
 	// A manifest the CLI cannot read, or a CLI that J-OS does not expose: no help screen can help.
-	if (error.code === MANIFEST_INVALID_CODE) return [PULL_NEXT];
+	if (PULL_CODES.has(error.code)) return [PULL_NEXT];
 	if (error.code === CLI_NOT_EXPOSED_CODE) return [SIGN_IN_COMMAND];
 	switch (error.exitCode) {
 		case EXIT_NOT_SIGNED_IN:
@@ -75,6 +81,10 @@ export function failureNext(error: CliError, target?: FailureTarget): string[] {
 			return [retryLine(target)];
 		default:
 			// A manifest the CLI could not load has no help screen to offer: its retry is the way out.
-			return [target?.manifest === true ? retryLine(target) : helpLine(target)];
+			return [
+				target?.manifest === true
+					? retryLine(target)
+					: helpLine(target),
+			];
 	}
 }

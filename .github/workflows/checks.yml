@@ -171,8 +171,40 @@ jobs:
           server-port: 0
 
       - name: Typecheck
+        id: typecheck
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+
+      # --affected skips @j-os/web#typecheck when the PR does not touch the
+      # web app, and the Typecheck step still reports success. Read the run summary:
+      # the task passed when it ran and exited 0, or hit the cache. A task that
+      # is absent was skipped, not passed.
+      - name: Check the web typecheck passed
+        id: web
+        if: github.event_name == 'pull_request'
+        run: |
+          latest="$(ls -t .turbo/runs/*.json 2>/dev/null | head -n 1)"
+          if [ -n "$latest" ] && jq -e '[.tasks[] | select(.taskId == "@j-os/web#typecheck") | select(.cache.status == "HIT" or (.execution.exitCode // -1) == 0)] | length > 0' "$latest" > /dev/null; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Deploy skips its own Typecheck when main gets this exact tree. The PR
+      # merge ref's tree is that tree when the base has not moved. Recorded only
+      # when the web typecheck passed in this run: a skipped one proves nothing.
+      - name: Record the typechecked tree
+        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
+        run: git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/typechecked-tree"
+
+      - name: Upload the typechecked tree
+        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typechecked-tree
+          path: ${{ runner.temp }}/typechecked-tree
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Turbo task times
         if: always() && steps.scope.outputs.docs-only != 'true'

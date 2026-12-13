@@ -1,15 +1,6 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
-import {
-	deployment,
-	endpoints,
-	readEnvironmentValue,
-} from "./config.ts";
-import { scriptedFetch } from "./testSupport.ts";
+import { deployment, endpoints, readEnvironmentValue } from "./config.ts";
 
 describe("deployment", () => {
 	it.each([
@@ -38,60 +29,68 @@ describe("deployment", () => {
 	});
 });
 
-describe("endpoints", () => {
-	const UNUSED_PUBLISHED = {
-		origin: "https://app.example.com",
-		fetch: (() => {
-			throw new Error("prod endpoints not expected here");
-		}) as unknown as typeof fetch,
-		cachePath: "/nonexistent/prod-endpoints.json",
+function unusedProduction(): string | null {
+	throw new Error("prod endpoints not expected here");
+}
+
+function developmentDeps(readEnvironmentFile: () => string | null) {
+	return {
+		readEnvironmentFile,
+		readProductionEndpointsFile: unusedProduction,
 	};
+}
 
-	function developmentDeps(readEnvironmentFile: () => string | null) {
-		return { readEnvironmentFile, published: UNUSED_PUBLISHED };
-	}
-
-	it("reads the prod URLs from the published endpoints", async () => {
-		const published = {
-			...UNUSED_PUBLISHED,
-			fetch: scriptedFetch([
-				{
-					status: 200,
-					body: {
-						convexUrl: "https://example.convex.cloud",
-						siteUrl: "https://example.convex.site",
-					},
-				},
-			]).fetch,
-			cachePath: join(mkdtempSync(join(tmpdir(), "jfloor-cfg-")), "prod.json"),
-		};
-		const production = await endpoints("prod", { ...developmentDeps(() => null), published });
+describe("endpoints", () => {
+	it("reads the prod URLs from the checkout's endpoints file", () => {
+		const production = endpoints("prod", {
+			readEnvironmentFile: () => null,
+			readProductionEndpointsFile: () =>
+				JSON.stringify({
+					convexUrl: "https://example.convex.cloud",
+					siteUrl: "https://example.convex.site",
+				}),
+		});
 		expect(production._unsafeUnwrap()).toEqual({
 			convexUrl: "https://example.convex.cloud",
 			siteUrl: "https://example.convex.site",
 		});
 	});
 
-	it("reads VITE_CONVEX_URL from apps/web/.env.local for dev and derives the site URL", async () => {
+	it("exits 1 and says to git pull when the prod endpoints file is missing", () => {
+		const result = endpoints("prod", {
+			readEnvironmentFile: () => null,
+			readProductionEndpointsFile: () => null,
+		});
+		expect(result._unsafeUnwrapErr().exitCode).toBe(1);
+		expect(result._unsafeUnwrapErr().message).toContain("git pull");
+	});
+
+	it("reads VITE_CONVEX_URL from apps/web/.env.local for dev and derives the site URL", () => {
 		const text =
 			'CONVEX_DEPLOYMENT=dev:example\nVITE_CONVEX_URL="https://example.convex.cloud"\n';
-		const development = await endpoints("dev", developmentDeps(() => text));
+		const development = endpoints(
+			"dev",
+			developmentDeps(() => text)
+		);
 		expect(development._unsafeUnwrap()).toEqual({
 			convexUrl: "https://example.convex.cloud",
 			siteUrl: "https://example.convex.site",
 		});
 	});
 
-	it("exits 1 and points at bunx convex dev when .env.local is missing", async () => {
-		const result = await endpoints("dev", developmentDeps(() => null));
+	it("exits 1 and points at bunx convex dev when .env.local is missing", () => {
+		const result = endpoints(
+			"dev",
+			developmentDeps(() => null)
+		);
 		expect(result._unsafeUnwrapErr().exitCode).toBe(1);
 		expect(result._unsafeUnwrapErr().message).toContain(
 			"bunx convex dev once in apps/web"
 		);
 	});
 
-	it("exits 1 when VITE_CONVEX_URL is absent", async () => {
-		const result = await endpoints(
+	it("exits 1 when VITE_CONVEX_URL is absent", () => {
+		const result = endpoints(
 			"dev",
 			developmentDeps(() => "CONVEX_DEPLOYMENT=dev:x\n")
 		);

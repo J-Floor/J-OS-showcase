@@ -24,7 +24,7 @@ export type SessionDeps = {
 	fetch: typeof fetch;
 	now: () => number;
 	token: TokenStoreDeps;
-	endpoints: (target: Deployment) => Promise<Result<Endpoints, CliError>>;
+	endpoints: (target: Deployment) => Result<Endpoints, CliError>;
 };
 
 function defaultSessionDeps(): SessionDeps {
@@ -143,7 +143,7 @@ export async function convexClient(
 	target: Deployment,
 	deps: SessionDeps = defaultSessionDeps()
 ): Promise<Result<ConvexHttpClient, CliError>> {
-	const found = await deps.endpoints(target);
+	const found = deps.endpoints(target);
 	if (found.isErr()) return err(found.error);
 	const sessionToken = await load(target, deps.token);
 	if (sessionToken === null) {

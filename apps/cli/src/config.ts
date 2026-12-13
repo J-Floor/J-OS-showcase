@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { err, ok, Result } from "neverthrow";
 
 import { CliError } from "./cliError.ts";
@@ -7,10 +5,10 @@ import { EXIT_FAILED } from "./exitCodes.ts";
 import {
 	CONVEX_CLOUD_SUFFIX,
 	CONVEX_SITE_SUFFIX,
-	defaultPublishedDeps,
-	loadPublishedEndpoints,
-	type PublishedEndpointDeps,
-} from "./publishedEndpoints.ts";
+	loadProductionEndpoints,
+	readProductionEndpointsFile,
+} from "./prodEndpoints.ts";
+import { readTextFile } from "./textFile.ts";
 
 export type Deployment = "dev" | "prod";
 
@@ -44,9 +42,7 @@ export function deployment(
 }
 
 function readDevelopmentEnvironmentFile(): string | null {
-	return Result.fromThrowable(() =>
-		readFileSync(DEV_ENV_FILE, "utf8")
-	)().unwrapOr(null);
+	return readTextFile(DEV_ENV_FILE);
 }
 
 export function readEnvironmentValue(
@@ -63,22 +59,23 @@ export function readEnvironmentValue(
 
 type EndpointDeps = {
 	readEnvironmentFile: () => string | null;
-	published: PublishedEndpointDeps;
+	readProductionEndpointsFile: () => string | null;
 };
 
 function defaultEndpointDeps(): EndpointDeps {
 	return {
 		readEnvironmentFile: readDevelopmentEnvironmentFile,
-		published: defaultPublishedDeps(),
+		readProductionEndpointsFile,
 	};
 }
 
-/** Prod comes from the app origin; dev from apps/web/.env.local in this checkout. */
-export async function endpoints(
+/** Prod and dev both come from files in this J-OS checkout: prod from the skill's endpoints file, dev from apps/web/.env.local. */
+export function endpoints(
 	target: Deployment,
 	deps: EndpointDeps = defaultEndpointDeps()
-): Promise<Result<Endpoints, CliError>> {
-	if (target === "prod") return loadPublishedEndpoints(deps.published);
+): Result<Endpoints, CliError> {
+	if (target === "prod")
+		return loadProductionEndpoints(deps.readProductionEndpointsFile);
 	const text = deps.readEnvironmentFile();
 	if (text === null)
 		return err(new CliError(MISSING_DEV_ENV_MESSAGE, EXIT_FAILED));

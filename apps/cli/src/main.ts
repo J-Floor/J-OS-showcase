@@ -7,14 +7,14 @@ import { Result } from "neverthrow";
 import { CliError, describe } from "./cliError.ts";
 import { runLogin } from "./commands/login.ts";
 import { deployment, endpoints } from "./config.ts";
-import { failureNext } from "./failure.ts";
 import { EXIT_FAILED, EXIT_OK } from "./exitCodes.ts";
+import { failureNext } from "./failure.ts";
+import { DEFAULT_LIMIT } from "./flags.ts";
 import { nextLine } from "./help.ts";
+import { renderFailure, type Outcome, type OutputMode } from "./output.ts";
+import { runCli } from "./router.ts";
 import { convexClient } from "./session.ts";
 import { defaultTokenDeps } from "./tokenStore.ts";
-import { runCli } from "./router.ts";
-import { renderFailure, type Outcome, type OutputMode } from "./output.ts";
-import { DEFAULT_LIMIT } from "./flags.ts";
 
 const USAGE = "Usage: jfloor login [--deployment dev|prod]";
 const LOGIN_COMMAND = "login";
@@ -39,7 +39,10 @@ export async function loginMain(argv: string[]): Promise<number> {
 	const parsed = Result.fromThrowable(() =>
 		parseArgs({
 			args: argv,
-			options: { deployment: { type: "string" }, help: { type: "boolean", short: "h" } },
+			options: {
+				deployment: { type: "string" },
+				help: { type: "boolean", short: "h" },
+			},
 			allowPositionals: true,
 			strict: true,
 		})
@@ -55,7 +58,10 @@ export async function loginMain(argv: string[]): Promise<number> {
 		for (const line of LOGIN_HELP) writeOut(line);
 		return EXIT_OK;
 	}
-	if (args.positionals.length !== 1 || args.positionals[0] !== LOGIN_COMMAND) {
+	if (
+		args.positionals.length !== 1 ||
+		args.positionals[0] !== LOGIN_COMMAND
+	) {
 		writeErr("jfloor login takes no words after login.");
 		writeErr(USAGE);
 		writeErr(LOGIN_NEXT);
@@ -63,7 +69,7 @@ export async function loginMain(argv: string[]): Promise<number> {
 	}
 	const target = deployment(args.values.deployment);
 	if (target.isErr()) return reportAndExit(target.error);
-	const found = await endpoints(target.value);
+	const found = endpoints(target.value);
 	if (found.isErr()) return reportAndExit(found.error);
 	return runLogin({
 		target: target.value,
@@ -122,16 +128,19 @@ export async function main(argv: string[]): Promise<number> {
 		connect: (target) => convexClient(target),
 		live: writeOut,
 		readStdin: readAllStdin,
-	}).catch(
-		(cause: unknown): Outcome =>
-			renderFailure(
-				cause instanceof CliError
-					? cause
-					: new CliError(`Unexpected failure: ${describe(cause)}`, EXIT_FAILED, {
+	}).catch((cause: unknown): Outcome =>
+		renderFailure(
+			cause instanceof CliError
+				? cause
+				: new CliError(
+						`Unexpected failure: ${describe(cause)}`,
+						EXIT_FAILED,
+						{
 							code: "UnexpectedFailure",
-						}),
-				PLAIN_MODE
-			)
+						}
+					),
+			PLAIN_MODE
+		)
 	);
 	return emit(outcome);
 }

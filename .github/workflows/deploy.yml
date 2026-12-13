@@ -14,6 +14,8 @@ permissions:
   contents: read
   # The affected check reads the last successful run of this workflow.
   actions: read
+  # The typecheck-skip step reads the commit's PR.
+  pull-requests: read
 
 jobs:
   deploy:
@@ -50,10 +52,47 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # The build runs vite only; this step is the type gate. Turbo restores
-      # it from the Checks run of the same commit when that run cached it.
-      - name: Typecheck
+      # Sets skip=true only when the PR's Types job (checks.yml) checked this
+      # exact tree. Every failed lookup means "not checked". Never fails the job.
+      - name: Find a PR typecheck of this tree
+        id: typechecked
         if: steps.scope.outputs.affected == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          checked() {
+            local sha tree pr_head run_id dir
+            sha="$(git rev-parse HEAD)" || { echo "could not read HEAD"; return 1; }
+            tree="$(git rev-parse 'HEAD^{tree}')" || { echo "could not read the tree"; return 1; }
+            pr_head="$(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[0].head.sha // empty')" \
+              || { echo "PR lookup failed"; return 1; }
+            [ -n "$pr_head" ] || { echo "no PR for this commit"; return 1; }
+            run_id="$(gh run list --repo "$REPO" --workflow checks.yml --commit "$pr_head" \
+              --event pull_request --status success -L 1 --json databaseId \
+              --jq '.[0].databaseId // empty')" \
+              || { echo "Checks run lookup failed"; return 1; }
+            [ -n "$run_id" ] || { echo "no green Checks run on the PR head"; return 1; }
+            dir="$RUNNER_TEMP/typechecked"
+            gh run download "$run_id" --repo "$REPO" -n typechecked-tree -D "$dir" >/dev/null 2>&1 \
+              || { echo "no typechecked-tree artifact on that run"; return 1; }
+            [ "$(cat "$dir/typechecked-tree" 2>/dev/null)" = "$tree" ] \
+              || { echo "tree differs"; return 1; }
+          }
+          if reason="$(checked)"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Typecheck skipped: the PR's Types job checked this exact tree." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Typecheck runs: ${reason:-unknown}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      # Skipped when the PR's Types job checked this exact tree. Otherwise
+      # turbo runs it; its cache is scoped to the PR merge ref, so a push to
+      # main misses it.
+      - name: Typecheck
+        if: steps.scope.outputs.affected == 'true' && steps.typechecked.outputs.skip != 'true'
         run: bunx --bun turbo run typecheck --filter=@j-os/web
 
       # The build id names this deploy: the commit's time to the minute (UTC)
@@ -83,6 +122,24 @@ jobs:
           bunx --bun convex deploy -y \
             --cmd-url-env-var-name VITE_CONVEX_URL \
             --cmd 'bunx --bun turbo build --filter=@j-os/web'
+
+      # The jfloor CLI reads the prod URLs from a file in the checkout, because
+      # the app domain challenges non-browser clients. Flag a file that no
+      # longer names this deployment; never block the deploy on it. Runs on
+      # every deploy: the file can drift while the web app is unchanged.
+      - name: Check jfloor prod endpoints
+        env:
+          VITE_CONVEX_SITE_URL: ${{ secrets.VITE_CONVEX_SITE_URL }}
+        run: |
+          file=.claude/skills/cli/prod-endpoints.json
+          # The secret may carry a trailing newline or one trailing slash.
+          site="$(printf '%s' "$VITE_CONVEX_SITE_URL" | tr -d '\n')"
+          site="${site%/}"
+          expected_cloud="${site%.convex.site}.convex.cloud"
+          if [ "$(jq -r .siteUrl "$file")" != "$site" ] ||
+             [ "$(jq -r .convexUrl "$file")" != "$expected_cloud" ]; then
+            echo "::error file=$file::$file does not name the prod deployment this job deployed. Update it, or jfloor on prod talks to the wrong backend."
+          fi
 
       # The inline import map needs its hash in the CSP header, which Caddy reads
       # from this file. Never ship a build without it.

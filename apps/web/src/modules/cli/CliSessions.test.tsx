@@ -91,7 +91,9 @@ test("the empty state tells the person how to sign a CLI in", () => {
 	rows.value = [];
 	renderSessions();
 	expect(
-		screen.getByText("No CLI signed in. Run jfloor login in a terminal.")
+		screen.getByText(
+			"No CLI signed in. jfloor comes with the J-OS repo: in your clone, ask your coding agent to set up jfloor, or run bun install, then bun link in apps/cli. Then run jfloor login."
+		)
 	).toBeInTheDocument();
 });
 

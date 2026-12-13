@@ -11,7 +11,7 @@ export function configDirectory(home: string): string {
 	return join(home, ...CONFIG_DIR);
 }
 
-/** The folder for cached files: the command list and the published endpoints. */
+/** The folder for cached files: the command list and the stored approvals. */
 export function cacheDirectory(home: string): string {
 	return join(home, ...CACHE_DIR);
 }

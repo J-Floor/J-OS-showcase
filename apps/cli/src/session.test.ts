@@ -34,7 +34,7 @@ function sessionDeps(
 		fetch: fetcher,
 		now: () => NOW_MS,
 		token: { keychain, configDir: "/nonexistent-jfloor-test" },
-		endpoints: () => Promise.resolve(ok({ convexUrl: CONVEX, siteUrl: SITE })),
+		endpoints: () => ok({ convexUrl: CONVEX, siteUrl: SITE }),
 	};
 }
 
@@ -125,7 +125,7 @@ describe("convexClient", () => {
 	it("passes endpoint failures through", async () => {
 		const deps: SessionDeps = {
 			...sessionDeps(scriptedFetch([]).fetch, "session-x"),
-			endpoints: () => Promise.resolve(err(new CliError("No env file", 1))),
+			endpoints: () => err(new CliError("No env file", 1)),
 		};
 		const result = await convexClient("dev", deps);
 		expect(result._unsafeUnwrapErr().message).toBe("No env file");

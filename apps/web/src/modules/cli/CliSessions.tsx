@@ -23,7 +23,8 @@ import styles from "./CliSessions.module.scss";
 
 type CliSession = FunctionReturnType<typeof api.cli.sessions.mine>[number];
 
-const EMPTY_COPY = "No CLI signed in. Run jfloor login in a terminal.";
+const EMPTY_COPY =
+	"No CLI signed in. jfloor comes with the J-OS repo: in your clone, ask your coding agent to set up jfloor, or run bun install, then bun link in apps/cli. Then run jfloor login.";
 const REVOKE_FAILED = "Could not end this session. Try again.";
 
 /** What a row shows, formatted: the session's own fields, read for display. */
