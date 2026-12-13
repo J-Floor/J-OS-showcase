@@ -830,6 +830,13 @@ function stubRdap(answer: Record<string, unknown>) {
 	return rdap;
 }
 
+/** Asks `/cli/login/whereami` as a caller at `ip`. */
+function whereamiFrom(backend: Backend, ip: string) {
+	return backend.fetch("/cli/login/whereami", {
+		headers: { "cf-connecting-ip": ip },
+	});
+}
+
 describe("RDAP country for the machine and the viewer", () => {
 	it("keeps RDAP's country on the row when the edge sent none", async () => {
 		const backend = harness();
@@ -908,20 +915,15 @@ describe("RDAP country for the machine and the viewer", () => {
 			)
 		);
 		vi.stubGlobal("fetch", rdap);
-		function whereami(ip: string) {
-			return backend.fetch("/cli/login/whereami", {
-				headers: { "cf-connecting-ip": ip },
-			});
-		}
 		for (let index = 1; index <= 60; index += 1) {
-			await whereami(`2001:db8:1:2::${index.toString(16)}`);
+			await whereamiFrom(backend, `2001:db8:1:2::${index.toString(16)}`);
 		}
 		expect(rdap).toHaveBeenCalledTimes(60);
-		const limited = await whereami("2001:db8:1:2:ffff::9");
+		const limited = await whereamiFrom(backend, "2001:db8:1:2:ffff::9");
 		expect(limited.status).toBe(200);
 		expect(await limited.json()).toEqual({ country: null });
 		expect(rdap).toHaveBeenCalledTimes(60);
-		const otherPrefix = await whereami("2001:db8:1:3::1");
+		const otherPrefix = await whereamiFrom(backend, "2001:db8:1:3::1");
 		expect(await otherPrefix.json()).toEqual({ country: "DE" });
 		expect(rdap).toHaveBeenCalledTimes(61);
 	});
@@ -936,16 +938,11 @@ describe("RDAP country for the machine and the viewer", () => {
 			)
 		);
 		vi.stubGlobal("fetch", rdap);
-		function whereami(ip: string) {
-			return backend.fetch("/cli/login/whereami", {
-				headers: { "cf-connecting-ip": ip },
-			});
-		}
 		for (let index = 0; index < 60; index += 1)
-			await whereami("192.0.2.10");
-		const limited = await whereami("192.0.2.10");
+			await whereamiFrom(backend, "192.0.2.10");
+		const limited = await whereamiFrom(backend, "192.0.2.10");
 		expect(await limited.json()).toEqual({ country: null });
-		const other = await whereami("192.0.2.11");
+		const other = await whereamiFrom(backend, "192.0.2.11");
 		expect(await other.json()).toEqual({ country: "DE" });
 	});
 });

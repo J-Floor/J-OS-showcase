@@ -1,11 +1,20 @@
-import { internalAction } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { internalAction, type ActionCtx } from "../_generated/server";
+import {
+	UNRESPONSIVE_MIN_PEOPLE,
+	UNRESPONSIVE_STREAK,
+	unresponsiveSlots,
+} from "../lib/doorActuation.ts";
 import type { LockStatus } from "../lib/doorProvider.ts";
 import {
 	doorProvider,
 	doorProviderConfigured,
 } from "../lib/doorProviderEnv.ts";
 import { unwrap } from "../lib/result.ts";
-import { DOOR_ONLINE_ALERT_KEY } from "../opsAlerts.ts";
+import {
+	DOOR_ONLINE_ALERT_KEY,
+	DOOR_UNRESPONSIVE_ALERT_KEY,
+} from "../opsAlerts.ts";
 
 import { alertOnChange } from "./alertOnChange.ts";
 
@@ -30,13 +39,57 @@ const BACK_ONLINE = {
 	tag: DOOR_ONLINE_ALERT_KEY,
 };
 
+function unresponsiveAlert(names: string[]) {
+	return {
+		headline: `${names.join(", ")} not responding.`,
+		detail: `The door provider accepts the app's commands, but the lock has not moved for its last ${UNRESPONSIVE_STREAK} attempts, from ${UNRESPONSIVE_MIN_PEOPLE} or more people. The provider may still report it online.`,
+		consequence:
+			"Check the lock's power and its Wi-Fi bridge, and try it from the lock's own app over Bluetooth.",
+		tag: DOOR_UNRESPONSIVE_ALERT_KEY,
+	};
+}
+
+const RESPONDS_AGAIN = {
+	headline: "Every door responds again.",
+	detail: "The app's commands move the locks again.",
+	consequence: "Nothing to do.",
+	tag: DOOR_UNRESPONSIVE_ALERT_KEY,
+};
+
+/** Alerts on locks whose last attempts never moved them
+ *  (`unresponsiveSlots`), named as their newest attempt names them. */
+async function checkUnresponsive(context: ActionCtx) {
+	const attempts = await context.runQuery(
+		internal.doorLog.recentAttempts,
+		{}
+	);
+	const slots = unresponsiveSlots(attempts);
+	const names = slots.map(
+		(slot) =>
+			attempts.find((attempt) => attempt.slot === slot)?.lockName ?? slot
+	);
+	unwrap(
+		await alertOnChange(context, {
+			key: DOOR_UNRESPONSIVE_ALERT_KEY,
+			fingerprint: slots.join(","),
+			kind: "doorAlert",
+			payloadFor: (decision) =>
+				decision === "resolved"
+					? RESPONDS_AGAIN
+					: unresponsiveAlert(names),
+		})
+	);
+}
+
 /**
- * One door-provider list call every 10 minutes. `opsAlerts.claim` with the sorted
- * offline lock ids as fingerprint decides: `changed` → name the locks that
- * are offline now; `renag` → the same reminder after a week unfixed;
- * `resolved` → all clear; `silent` → nothing. An alert that reached nobody
- * releases the claim, so the next poll retries it. A first run with every
- * lock online records silence, so a fresh deployment does not announce health.
+ * Two checks on each 10-minute tick. The unresponsive check runs first, so a
+ * failed provider read does not hide it. Then one door-provider list call:
+ * `opsAlerts.claim` with the sorted offline lock ids as fingerprint decides:
+ * `changed` → name the locks that are offline now; `renag` → the same reminder
+ * after a week unfixed; `resolved` → all clear; `silent` → nothing. An alert
+ * that reached nobody releases the claim, so the next poll retries it. A first
+ * run with every lock online records silence, so a fresh deployment does not
+ * announce health.
  */
 export const poll = internalAction({
 	args: {},
@@ -46,6 +99,7 @@ export const poll = internalAction({
 			console.log("[door-poll] door provider is not configured; skipped");
 			return null;
 		}
+		await checkUnresponsive(context);
 		const provider = unwrap(doorProvider({ requireWrites: false }));
 		const locks = unwrap(await provider.readLockStatus());
 		const offline = locks

@@ -8,6 +8,9 @@ export const RENAG_MS = 604_800_000;
 /** Lock reachability seen by the 10-minute poll. */
 export const DOOR_ONLINE_ALERT_KEY = "door-online";
 
+/** Locks that accept the app's commands but do not move (10-minute poll). */
+export const DOOR_UNRESPONSIVE_ALERT_KEY = "door-unresponsive";
+
 /** Occupancy counter silence seen by the 5-minute poll. */
 export const OCCUPANCY_ONLINE_ALERT_KEY = "occupancy-online";
 

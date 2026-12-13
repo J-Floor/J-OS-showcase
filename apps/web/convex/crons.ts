@@ -164,9 +164,11 @@ crons.daily(
 	{}
 );
 
-// Lock reachability, every 10 minutes: one door-provider list call. The board hears
-// only when the set of offline locks changes (opsAlerts dedupes), not every
-// tick. No-ops on deployments without a configured door provider.
+// Door locks, every 10 minutes: two checks. First, locks whose last attempts
+// never moved them (from the attempt log, no provider call). Then lock
+// reachability: one door-provider list call. The board hears only when a set
+// changes (opsAlerts dedupes), not every tick. No-ops on deployments without a
+// configured door provider.
 crons.interval(
 	"poll door lock status",
 	{ minutes: 10 },

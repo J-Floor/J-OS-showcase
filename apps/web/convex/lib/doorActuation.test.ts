@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { Id } from "../_generated/dataModel";
+
 import {
 	CONFIRM_POLL_MS,
 	CONFIRM_WINDOW_MS,
@@ -7,9 +9,13 @@ import {
 	hasReacted,
 	storedAttempt,
 	transition,
+	unresponsiveSlots,
 	type ActuationEvent,
 	type ActuationState,
+	type AttemptOutcome,
+	type StoredActuation,
 } from "./doorActuation.ts";
+import type { LockSlot } from "./doorLocks.ts";
 import type { DoorPosition } from "./doorProvider.ts";
 
 const T0 = Date.UTC(2026, 9, 8, 12, 0);
@@ -354,5 +360,107 @@ describe("storedAttempt and attemptState", () => {
 				"locked"
 			)
 		).toThrow(/actuatedAt/);
+	});
+});
+
+function attempt(
+	slot: LockSlot,
+	actuation: StoredActuation,
+	personId: Id<"people">
+): AttemptOutcome {
+	return { slot, actuation, personId };
+}
+
+describe("unresponsiveSlots", () => {
+	const ADA = "ada" as Id<"people">;
+	const BOB = "bob" as Id<"people">;
+	function down(actuation: StoredActuation, who = ADA): AttemptOutcome {
+		return attempt("downstairs", actuation, who);
+	}
+	function up(actuation: StoredActuation, who = ADA): AttemptOutcome {
+		return attempt("upstairs", actuation, who);
+	}
+
+	it.each<[string, AttemptOutcome[], LockSlot[]]>([
+		["no attempts", [], []],
+		[
+			"fewer than 3 finished",
+			[down("unconfirmed"), down("unconfirmed", BOB)],
+			[],
+		],
+		[
+			"3 unconfirmed from 2 people",
+			[
+				down("unconfirmed"),
+				down("unconfirmed", BOB),
+				down("unconfirmed"),
+			],
+			["downstairs"],
+		],
+		[
+			"3 unconfirmed from 1 person",
+			[down("unconfirmed"), down("unconfirmed"), down("unconfirmed")],
+			[],
+		],
+		[
+			"2 unconfirmed then an actuated",
+			[down("unconfirmed"), down("unconfirmed", BOB), down("actuated")],
+			[],
+		],
+		[
+			"actuated newest",
+			[
+				down("actuated"),
+				down("unconfirmed", BOB),
+				down("unconfirmed"),
+				down("unconfirmed", BOB),
+			],
+			[],
+		],
+		[
+			"accepted rows are skipped",
+			[
+				down("accepted", BOB),
+				down("unconfirmed"),
+				down("unconfirmed", BOB),
+				down("unconfirmed"),
+			],
+			["downstairs"],
+		],
+		[
+			"an older 4th attempt from a second person does not count",
+			[
+				down("unconfirmed"),
+				down("unconfirmed"),
+				down("unconfirmed"),
+				down("unconfirmed", BOB),
+			],
+			[],
+		],
+		[
+			"both slots at once",
+			[
+				down("unconfirmed"),
+				up("unconfirmed", BOB),
+				down("unconfirmed", BOB),
+				up("unconfirmed"),
+				down("unconfirmed"),
+				up("unconfirmed"),
+			],
+			["downstairs", "upstairs"],
+		],
+		[
+			"slots interleaved, one healthy",
+			[
+				up("actuated"),
+				down("unconfirmed"),
+				up("unconfirmed", BOB),
+				down("unconfirmed", BOB),
+				down("unconfirmed"),
+			],
+			["downstairs"],
+		],
+	])("%s", (_name, attempts, expected) => {
+		expect(unresponsiveSlots(attempts)).toEqual(expected);
 	});
 });

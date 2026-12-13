@@ -530,3 +530,132 @@ describe("door attempts", () => {
 		expect(await backend.query(api.log.attempt, { id })).toBeNull();
 	});
 });
+
+describe("doorLog.recentAttempts", () => {
+	const T0 = Date.UTC(2026, 9, 8, 12, 0);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(T0);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("returns finished and accepted app attempts newest first, across unlock and lock, without refusals", async () => {
+		const backend = convexTest(schema, modules);
+		const ada = await backend.run(async (context) =>
+			context.db.insert("people", {
+				email: "ada@example.com",
+				firstName: "Ada",
+				lastName: "Lovelace",
+				tier: "member",
+				stage: "active",
+				stageSince: T0,
+			})
+		);
+		const bob = await backend.run(async (context) =>
+			context.db.insert("people", {
+				email: "bob@example.com",
+				firstName: "Bob",
+				lastName: "Builder",
+				tier: "member",
+				stage: "active",
+				stageSince: T0,
+			})
+		);
+
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "downstairs",
+			personId: ada,
+			lockName: "Downstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "unconfirmed",
+			requestedAt: T0,
+		});
+		vi.setSystemTime(T0 + 1000);
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "lock",
+			slot: "upstairs",
+			personId: bob,
+			lockName: "Upstairs",
+			durationMs: 3000,
+			positionBefore: "unlocked",
+			actuation: "actuated",
+			requestedAt: T0 + 1000,
+			actuatedAt: T0 + 1000,
+		});
+		vi.setSystemTime(T0 + 2000);
+		await backend.mutation(internal.doorLog.record, {
+			rows: [
+				{
+					operation: "unlock",
+					trigger: "app",
+					personId: ada,
+					lockNames: ["Downstairs"],
+					outcome: "busy",
+					slot: "downstairs",
+				},
+			],
+		});
+		vi.setSystemTime(T0 + 3000);
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "downstairs",
+			personId: bob,
+			lockName: "Downstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "unconfirmed",
+			requestedAt: T0 + 3000,
+		});
+
+		// A refusal that carries an actuation: only its outcome keeps it out.
+		await backend.run((context) =>
+			context.db.insert("activityLog", {
+				at: T0 + 4000,
+				kind: "door.unlock",
+				module: "door",
+				actor: "person",
+				actorId: bob,
+				personId: bob,
+				label: "Downstairs",
+				slot: "downstairs",
+				outcome: "busy",
+				details: {
+					type: "door",
+					trigger: "app",
+					lockNames: ["Downstairs"],
+					durationMs: 3000,
+					actuation: "unconfirmed",
+					requestedAt: T0 + 4000,
+				},
+			})
+		);
+
+		const result = await backend.query(internal.doorLog.recentAttempts, {});
+		expect(result).toEqual([
+			{
+				slot: "downstairs",
+				actuation: "unconfirmed",
+				personId: bob,
+				lockName: "Downstairs",
+			},
+			{
+				slot: "upstairs",
+				actuation: "actuated",
+				personId: bob,
+				lockName: "Upstairs",
+			},
+			{
+				slot: "downstairs",
+				actuation: "unconfirmed",
+				personId: ada,
+				lockName: "Downstairs",
+			},
+		]);
+	});
+});

@@ -6,8 +6,10 @@
 import { invariant } from "@j-os/result";
 import type { Infer } from "convex/values";
 
+import type { Id } from "../_generated/dataModel";
 import type { doorActuation } from "../schema.ts";
 
+import type { LockSlot } from "./doorLocks.ts";
 import type { DoorAction, DoorPosition } from "./doorProvider.ts";
 
 export const CONFIRM_POLL_MS = 500;
@@ -213,4 +215,45 @@ export function attemptState(
 				actuatedAt: stored.actuatedAt,
 			};
 	}
+}
+
+export const UNRESPONSIVE_STREAK = 3;
+export const UNRESPONSIVE_MIN_PEOPLE = 2;
+
+/** One app attempt the unresponsive rule reads. */
+export type AttemptOutcome = {
+	slot: LockSlot;
+	actuation: StoredActuation;
+	personId: Id<"people">;
+};
+
+/**
+ * The slots whose door has stopped responding: their newest
+ * `UNRESPONSIVE_STREAK` finished attempts all ended `unconfirmed`, and came
+ * from at least `UNRESPONSIVE_MIN_PEOPLE` people, so one person tapping from
+ * a bad spot does not page the board. An attempt still `accepted` has not
+ * finished and is skipped. `attempts` is newest first; the result is sorted.
+ */
+export function unresponsiveSlots(
+	attempts: readonly AttemptOutcome[]
+): LockSlot[] {
+	const streaks = new Map<LockSlot, AttemptOutcome[]>();
+	for (const attempt of attempts) {
+		if (attempt.actuation === "accepted") continue;
+		const streak = streaks.get(attempt.slot) ?? [];
+		if (streak.length < UNRESPONSIVE_STREAK) streak.push(attempt);
+		streaks.set(attempt.slot, streak);
+	}
+	return [...streaks]
+		.filter(
+			([, streak]) =>
+				streak.length === UNRESPONSIVE_STREAK &&
+				streak.every(
+					(attempt) => attempt.actuation === "unconfirmed"
+				) &&
+				new Set(streak.map((attempt) => attempt.personId)).size >=
+					UNRESPONSIVE_MIN_PEOPLE
+		)
+		.map(([slot]) => slot)
+		.sort();
 }

@@ -2,13 +2,14 @@ import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { DOOR_KIND, keptDoorDetail } from "./lib/activity/doorDetail.ts";
 import type { ActivityEntry } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
 import {
 	CONFIRM_POLL_MS,
 	CONFIRM_WINDOW_MS,
+	type AttemptOutcome,
 	attemptState,
 	storedAttempt,
 	transition,
@@ -16,7 +17,7 @@ import {
 	type ActuationState,
 } from "./lib/doorActuation.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
-import { internalMutation } from "./lib/functions.ts";
+import { internalMutation, internalQuery } from "./lib/functions.ts";
 import {
 	doorAction,
 	doorActuation,
@@ -288,6 +289,61 @@ export const actuationTimeout = internalMutation({
 	handler: async (context, args): Promise<null> => {
 		await advanceAttempt(context, args, { type: "TIMEOUT" });
 		return null;
+	},
+});
+
+const RECENT_ATTEMPT_ROWS = 100;
+
+type NamedAttempt = AttemptOutcome & { lockName: string };
+
+/** The app attempt an activity row holds, or null for a refusal, a
+ *  non-app row or a row without its person. */
+function attemptOutcome(row: Doc<"activityLog">): NamedAttempt | null {
+	const details = doorAttemptDetails(row);
+	if (
+		details === null ||
+		row.outcome !== "ok" ||
+		row.slot === undefined ||
+		row.personId === undefined ||
+		details.trigger !== "app"
+	)
+		return null;
+	return {
+		slot: row.slot,
+		actuation: details.actuation,
+		personId: row.personId,
+		lockName: row.label ?? details.lockNames.at(0) ?? row.slot,
+	};
+}
+
+async function recentOfKind(
+	context: QueryCtx,
+	kind: (typeof DOOR_KIND)["unlock" | "lock"]
+) {
+	return context.db
+		.query("activityLog")
+		.withIndex("by_kind_and_at", (range) => range.eq("kind", kind))
+		.order("desc")
+		.take(RECENT_ATTEMPT_ROWS);
+}
+
+/**
+ * The newest app door attempts, unlocks and locks merged newest first, for
+ * the unresponsive-door check in `notify/doorPoll.ts`. The merged rows are cut
+ * to the newest `RECENT_ATTEMPT_ROWS` before the attempt filter, so one kind's
+ * long tail cannot pair recent rows with old ones. Refusals never reached the
+ * door and are left out.
+ */
+export const recentAttempts = internalQuery({
+	args: {},
+	handler: async (context): Promise<NamedAttempt[]> => {
+		const rows = [
+			...(await recentOfKind(context, DOOR_KIND.unlock)),
+			...(await recentOfKind(context, DOOR_KIND.lock)),
+		]
+			.sort((left, right) => right.at - left.at)
+			.slice(0, RECENT_ATTEMPT_ROWS);
+		return rows.flatMap((row) => attemptOutcome(row) ?? []);
 	},
 });
 
