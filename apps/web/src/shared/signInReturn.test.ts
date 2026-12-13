@@ -36,3 +36,11 @@ test("backslash, javascript: and look-alike paths are not returnable", () => {
 	expect(returnPath("?next=/tv/pairx")).toBe("/");
 	expect(signInHref("/tv/pairx")).toBe("/signin");
 });
+
+test("the CLI login and approval pages survive the round trip through /signin", () => {
+	for (const target of ["/cli/login?code=abc", "/cli/approve?id=abc"]) {
+		const href = signInHref(target);
+		expect(href.startsWith("/signin")).toBe(true);
+		expect(returnPath(href.slice("/signin".length))).toBe(target);
+	}
+});

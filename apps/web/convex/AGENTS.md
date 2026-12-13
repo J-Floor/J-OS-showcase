@@ -105,6 +105,11 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
 each call, so it writes `people.authUserId`. Pass `subject` to sign in as a
 given login instead (it is used as given, with no linking).
 
+## The jfloor CLI
+
+- A new public function decides whether the CLI may call it (`.viaCli()`) and, for a write, its `approval` categories (`delete`, `notify`, `access`; `[]` means none). The spec type is in `lib/cliSpec.ts`.
+- After changing a `.viaCli()` annotation, run `bun run cli:manifest` and commit `cli/manifest.generated.ts`.
+
 A test seeds a signed-in person with `someoneIn(tier, fields?).signsInTo(backend)`
 (`test-stubs/someoneIn.ts`). It returns the signed-in caller with `.id`. Pass
 `fields` only when the test reads them.

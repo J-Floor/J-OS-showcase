@@ -1,4 +1,4 @@
-/* oxlint-disable eslint/max-lines -- one cohesive inventory module: categories, item types and items share the label and update helpers */
+/* oxlint-disable eslint/max-lines -- categories, item types and items share the asset-tag and name-uniqueness checks and the removal guards; one file keeps those rules next to each write */
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
@@ -137,6 +137,12 @@ async function enrichItem(
 
 export const listCategories = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.list-categories",
+		describe: "List every inventory category, sorted by name.",
+		whenToUse:
+			"Use when the board asks what equipment categories exist, or needs a category before creating an item type.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<Doc<"itemCategories">[]> => {
@@ -147,6 +153,14 @@ export const listCategories = can("view")
 
 export const createCategory = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.create-category",
+		describe: "Create an inventory category with a unique name.",
+		whenToUse:
+			"Use when the board, by a call, email or form, adds a new kind of equipment that no existing category covers.",
+		approval: [],
+		next: ["inventory.create-item-type"],
+	})
 	.asMutation({
 		args: {
 			name: v.string(),
@@ -173,6 +187,13 @@ export const createCategory = can("manage")
 
 export const updateCategory = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.update-category",
+		describe: "Rename an inventory category or change its description.",
+		whenToUse:
+			"Use when a category's name or description needs correcting so the list reads clearly.",
+		approval: [],
+	})
 	.asMutation({
 		args: {
 			id: v.id("itemCategories"),
@@ -212,6 +233,13 @@ export const updateCategory = can("manage")
 
 export const removeCategory = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.remove-category",
+		describe: "Delete an inventory category that has no item types.",
+		whenToUse:
+			"Use when the board retires an equipment category for good. J floor refuses while any item type is still filed under it.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("itemCategories") },
 		handler: async (context, { id }): Promise<null> => {
@@ -235,6 +263,13 @@ export const removeCategory = can("manage")
 
 export const listItemTypes = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.list-item-types",
+		describe:
+			"List every item type with its category name, sorted by name.",
+		whenToUse:
+			"Use when the board asks what kinds of equipment are recorded across all categories. For the types under one category, use inventory list-item-types-by-category.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<ItemTypeRow[]> => {
@@ -251,6 +286,12 @@ export const listItemTypes = can("view")
 
 export const listItemTypesByCategory = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.list-item-types-by-category",
+		describe: "List the item types under one category, sorted by name.",
+		whenToUse:
+			"Use when the board asks what kinds of equipment sit in one category. For every type across all categories, use inventory list-item-types.",
+	})
 	.asQuery({
 		args: { categoryId: v.id("itemCategories") },
 		handler: async (
@@ -271,6 +312,15 @@ export const listItemTypesByCategory = can("view")
 
 export const createItemType = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.create-item-type",
+		describe:
+			"Create an item type under a category, with a name unique within that category.",
+		whenToUse:
+			"Use when a new kind of equipment, such as a model of laptop, is bought and its items should share one type name.",
+		approval: [],
+		next: ["inventory.create-item"],
+	})
 	.asMutation({
 		args: {
 			name: v.string(),
@@ -321,6 +371,14 @@ async function checkTypeName(
 
 export const updateItemType = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.update-item-type",
+		describe:
+			"Rename an item type, move it to another category or change its description.",
+		whenToUse:
+			"Use when an item type's name, category or description needs correcting. To retire an empty type, use inventory remove-item-type.",
+		approval: [],
+	})
 	.asMutation({
 		args: {
 			id: v.id("itemTypes"),
@@ -364,6 +422,13 @@ export const updateItemType = can("manage")
 
 export const removeItemType = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.remove-item-type",
+		describe: "Delete an item type that no item uses.",
+		whenToUse:
+			"Use when the board retires a kind of equipment and no items still belong to it. J floor refuses while items of that type remain.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("itemTypes") },
 		handler: async (context, { id }): Promise<null> => {
@@ -387,6 +452,13 @@ export const removeItemType = can("manage")
 
 export const listItems = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.list-items",
+		describe:
+			"List every inventory item with its type and category, sorted by asset tag.",
+		whenToUse:
+			"Use when the board asks for the whole equipment list, for a stock check or an audit.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<ItemRow[]> => {
@@ -403,6 +475,12 @@ export const listItems = can("view")
 
 export const listItemsByType = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.list-items-by-type",
+		describe: "List the items of one item type, sorted by asset tag.",
+		whenToUse:
+			"Use when the board asks how many items of one kind the J floor holds, or which asset tags belong to it.",
+	})
 	.asQuery({
 		args: { typeId: v.id("itemTypes") },
 		handler: async (
@@ -424,6 +502,13 @@ export const listItemsByType = can("view")
 
 export const getItemByAssetTag = can("view")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.get-item-by-asset-tag",
+		describe:
+			"Find the inventory item with a given asset tag, with its type and category.",
+		whenToUse:
+			"Use when someone reads an asset tag off a piece of equipment, from a photo, a message or a call, and the board needs to know what it is.",
+	})
 	.asQuery({
 		args: { assetTag: v.string() },
 		handler: async (context, args): Promise<ItemRow | null> => {
@@ -440,6 +525,15 @@ export const getItemByAssetTag = can("view")
 
 export const createItem = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.create-item",
+		describe:
+			"Register one inventory item under an item type, by its asset tag.",
+		whenToUse:
+			"Use when a piece of equipment is bought or handed over and needs an asset tag so it can be found later. J floor refuses an asset tag already in use.",
+		approval: [],
+		next: ["inventory.get-item-by-asset-tag"],
+	})
 	.asMutation({
 		args: {
 			typeId: v.id("itemTypes"),
@@ -469,6 +563,13 @@ export const createItem = can("manage")
 
 export const updateItem = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.update-item",
+		describe: "Change an inventory item's type, asset tag or description.",
+		whenToUse:
+			"Use when an item moves to another item type, its asset tag is re-labelled, or its description needs correcting.",
+		approval: [],
+	})
 	.asMutation({
 		args: {
 			id: v.id("items"),
@@ -514,6 +615,13 @@ export const updateItem = can("manage")
 
 export const removeItem = can("manage")
 	.the("Inventory")
+	.viaCli({
+		command: "inventory.remove-item",
+		describe: "Delete one inventory item.",
+		whenToUse:
+			"Use when a piece of equipment is lost, scrapped or given away and its asset tag should leave the inventory.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("items") },
 		handler: async (context, { id }): Promise<null> => {

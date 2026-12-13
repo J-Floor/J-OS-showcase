@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- one builder per activity kind, in one object: the record type checks every kind is covered at compile time */
 import type { TimelineEntry } from "@j-os/design-system";
 
 import type { ActivityDetails } from "../../../convex/lib/activity/details.ts";
@@ -387,6 +388,13 @@ export const ENTRY_BODY_BY_KIND: Record<
 	"chatSuggestion.rejected": chatDecision("Rejected a chat suggestion"),
 	"chatSuggestion.done": chatDecision("Marked a chat suggestion done"),
 	"chatSuggestion.deleted": chatDecision("Deleted a chat suggestion"),
+	// cli
+	"cli.login_approved": labelled(ICONS.settings, "Approved a CLI sign-in"),
+	"cli.login_denied": labelled(ICONS.settings, "Denied a CLI sign-in"),
+	"cli.signed_in": labelled(ICONS.settings, "Signed in a CLI"),
+	"cli.session_revoked": labelled(ICONS.settings, "Ended a CLI session"),
+	"cli.command_approved": labelled(ICONS.settings, "Approved CLI commands"),
+	"cli.command_denied": labelled(ICONS.settings, "Denied CLI commands"),
 	// system
 	"system.retention": counted(ICONS.cleanup, "Cleaned up old entries"),
 	"system.suggestions_received": counted(
@@ -418,12 +426,26 @@ const ACTOR_NAME = {
 	unknown: (entry: LogEntry) => entry.actorName,
 } satisfies Record<LogEntry["actor"], (entry: LogEntry) => string | undefined>;
 
-/** The actor's name, or nothing for an actor kind this build does not know. */
+/** The actor's name, or nothing for an actor kind this build does not know.
+ *  A row written through the CLI says so after the name, with the machine's
+ *  hostname when the row holds one. */
 function actorOf(entry: LogEntry): string | undefined {
-	return Object.hasOwn(ACTOR_NAME, entry.actor)
+	const name = Object.hasOwn(ACTOR_NAME, entry.actor)
 		? ACTOR_NAME[entry.actor](entry)
 		: undefined;
+	if (entry.via === undefined) return name;
+	const via = VIA_LABEL[entry.via](entry.cliHostname);
+	return name === undefined ? via : `${name} ${via}`;
 }
+
+/** The words a row says about the way it was written, by the way. */
+const VIA_LABEL = {
+	cli: (hostname: string | undefined) =>
+		hostname === undefined ? "via CLI" : `via CLI (${hostname})`,
+} satisfies Record<
+	NonNullable<LogEntry["via"]>,
+	(hostname: string | undefined) => string
+>;
 
 /** A detail with the subject's deletion noted after it. */
 function deletedDetail(detail: string | undefined): string {

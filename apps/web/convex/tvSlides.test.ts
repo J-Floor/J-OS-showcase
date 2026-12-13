@@ -6,8 +6,8 @@ import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { hashPairingSecret } from "./lib/pairing/secrets.ts";
 import { TV_LIMITS } from "./lib/tv/constants.ts";
-import { hashTvSecret } from "./lib/tv/tokens.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -580,7 +580,7 @@ describe("tv devices", () => {
 		const code = "pair-code";
 		await backend.run(async (context) => {
 			await context.db.insert("tvPairings", {
-				codeHash: await hashTvSecret(code),
+				codeHash: await hashPairingSecret(code),
 				pollSecretHash: "ps2",
 				expiresAt: Date.now() + 60_000,
 			});

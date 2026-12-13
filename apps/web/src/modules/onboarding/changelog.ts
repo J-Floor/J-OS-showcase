@@ -48,10 +48,22 @@ const PERK_MANAGERS = { action: "manage", subject: "Perks" } as const;
 
 /** Who creates and edits events: the board. */
 const EVENT_MANAGERS = { action: "manage", subject: "Events" } as const;
+/** Who uses the jfloor CLI to act on the board from a terminal: the board. */
+const CLI_MANAGERS = { action: "manage", subject: "Cli" } as const;
 /** Who sees the Log module: the board. */
 const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
+	{
+		version: "1.22",
+		title: "Board work from the terminal",
+		items: [
+			{
+				text: "Board members can let their coding agent manage J floor from the terminal with the jfloor CLI.",
+				audience: CLI_MANAGERS,
+			},
+		],
+	},
 	{
 		version: "1.21",
 		title: "App versions",

@@ -273,6 +273,14 @@ function blockedApplicationEmail(
  */
 export const list = can("view")
 	.the("Applications")
+	.viaCli({
+		command: "applications.list",
+		describe:
+			"List prospects in the triage queue: verified sign-ups not yet decided.",
+		whenToUse:
+			"Use when the board asks who is waiting for a decision, or before deciding or scoring an applicant, so the right applicant is picked from the queue.",
+		next: ["applications.decide", "applications.set-score"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -304,6 +312,14 @@ export const list = can("view")
  */
 export const setScore = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "applications.set-score",
+		describe:
+			"Set or clear the board's shared score for a prospect in the queue.",
+		whenToUse:
+			"Use when a board member rates an applicant after reading an application that came in by email, a form or a call. Setting a score does not decide the application; use applications decide for that.",
+		approval: [],
+	})
 	.asMutation({
 		args: { personId: v.id("people"), value: v.optional(v.number()) },
 		handler: async (context, { personId, value }) => {
@@ -412,6 +428,16 @@ async function applyDecision(
  */
 export const decide = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "applications.decide",
+		describe:
+			"Record the board's decision on a prospect: deny, approve as a member, or approve as a guest.",
+		whenToUse:
+			"Use when the board decides an application that came in by email, a form or a call, so J floor records the outcome and tells the applicant. Once the applicant is already a member, use people transition. A door block is set in the app, not from the CLI.",
+		approval: ["access", "notify"],
+		forbiddenArgs: ["decision.blockDoor"],
+		next: ["applications.list"],
+	})
 	.asMutation({
 		args: { personId: v.id("people"), decision: boardDecision },
 		handler: async (context, { personId, decision }) => {
@@ -437,6 +463,16 @@ export const decide = can("manage")
  *  into calls of at most TRIAGE_BATCH_MAX. */
 export const decideMany = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "applications.decide-many",
+		describe:
+			"Record one board decision for several prospects at once, all or none.",
+		whenToUse:
+			"Use when the board decides a batch of applications together, such as after reviewing a list in a meeting or by email. Every applicant is checked first; if one fails, none change. A door block is set in the app, not from the CLI.",
+		approval: ["access", "notify"],
+		forbiddenArgs: ["decision.blockDoor"],
+		next: ["applications.list"],
+	})
 	.asMutation({
 		args: { personIds: v.array(v.id("people")), decision: boardDecision },
 		handler: async (context, { personIds, decision }) => {
@@ -459,6 +495,14 @@ export const decideMany = can("manage")
 /** Board undo for a mis-clicked deny: back into the queue, `deniedAt` cleared. */
 export const undeny = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "applications.undeny",
+		describe:
+			"Move a denied prospect back into the queue, clearing the denial.",
+		whenToUse:
+			"Use when the board denied an applicant by mistake and an email, a call or a message asks for them to be reconsidered. Only undoes the denial; it does not approve the applicant.",
+		approval: [],
+	})
 	.asMutation({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {

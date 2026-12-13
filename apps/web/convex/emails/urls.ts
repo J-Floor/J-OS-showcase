@@ -6,7 +6,7 @@ import type { Purpose } from "../lib/confirmToken.ts";
  * origin). Emails need absolute URLs; the logo PNG is served by the SPA's
  * static host at /email/logo.png.
  */
-function siteUrl(): string {
+export function siteUrl(): string {
 	return process.env.SITE_URL ?? "";
 }
 
@@ -113,6 +113,21 @@ export function doorDiagnosticsUrl(): string {
 /** The Space page on its default Access tab, where a guest sees their countdown. */
 export function spaceUrl(): string {
 	return `${siteUrl()}/space`;
+}
+
+/** The Security section of the settings sheet, where a member reviews CLI sessions. */
+export function cliSecurityUrl(): string {
+	return `${siteUrl()}/?settings=security`;
+}
+
+/** The CLI login page for one pending login code. */
+export function cliLoginUrl(code: string): string {
+	return `${siteUrl()}/cli/login?code=${code}`;
+}
+
+/** The page where a board member approves a held CLI call. */
+export function cliApproveUrl(id: string): string {
+	return `${siteUrl()}/cli/approve?id=${id}`;
 }
 
 const CONFIRM_PATHS: Record<Purpose, string> = {

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { hashPairingSecret } from "../pairing/secrets.ts";
+
 import { TV_CORS_HEADERS } from "./constants.ts";
 import {
 	type DeviceDeps,
@@ -9,7 +11,6 @@ import {
 	slideResponse,
 	TV_SLIDE_CSP,
 } from "./http.ts";
-import { hashTvSecret } from "./tokens.ts";
 
 const MANIFEST = {
 	version: 3,
@@ -85,7 +86,7 @@ describe("manifestResponse", () => {
 		const deps = makeDeps();
 		await manifestResponse(request("/tv/manifest", "Bearer abc"), deps);
 		expect(deps.authenticate).toHaveBeenCalledWith(
-			await hashTvSecret("abc")
+			await hashPairingSecret("abc")
 		);
 	});
 
@@ -365,7 +366,7 @@ describe("scheduleResponse", () => {
 		expect(response.headers.get("X-Tv-Schedule-Version")).toBe("7");
 		expect(response.headers.get("Cache-Control")).toBe("private, no-store");
 		expect(await response.text()).toBe(xml);
-		expect(schedule).toHaveBeenCalledWith(await hashTvSecret("abc"));
+		expect(schedule).toHaveBeenCalledWith(await hashPairingSecret("abc"));
 	});
 
 	it("is 429 when the device is over its limit", async () => {

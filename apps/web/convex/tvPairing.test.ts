@@ -5,14 +5,15 @@ import { activityShapes } from "../test-stubs/activityRows.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
-import { TV_CORS_HEADERS, TV_LIMITS } from "./lib/tv/constants.ts";
 import {
-	type PairDeps,
+	type PairingPollDeps,
+	type PairingStartDeps,
 	pollPairingResponse,
-	preflightResponse,
 	startPairingResponse,
-} from "./lib/tv/http.ts";
-import { hashTvSecret } from "./lib/tv/tokens.ts";
+} from "./lib/pairing/http.ts";
+import { hashPairingSecret } from "./lib/pairing/secrets.ts";
+import { TV_CORS_HEADERS, TV_LIMITS } from "./lib/tv/constants.ts";
+import { preflightResponse, tvClaim, tvHeaders } from "./lib/tv/http.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -20,7 +21,7 @@ const modules = import.meta.glob("./**/*.*s");
 type Backend = TestConvex<typeof schema>;
 
 async function start(backend: Backend, name: string, now = Date.now()) {
-	const codeHash = await hashTvSecret(`code-${name}`);
+	const codeHash = await hashPairingSecret(`code-${name}`);
 	const pollSecretHash = `poll-${name}`;
 	const isStored = await backend.mutation(internal.tvInternal.startPairing, {
 		codeHash,
@@ -286,12 +287,16 @@ describe("tv pairing (backend)", () => {
 
 const SECRET = "a".repeat(64);
 
-function fakeDeps(overrides: Partial<PairDeps> = {}): PairDeps {
+type FakeDeps = PairingStartDeps<unknown> & PairingPollDeps;
+
+function fakeDeps(overrides: Partial<FakeDeps> = {}): FakeDeps {
 	return {
 		limit: () => Promise.resolve(true),
 		start: () => Promise.resolve(true),
-		claim: () => Promise.resolve("pending"),
+		claim: () => Promise.resolve({ status: "pending" as const }),
 		now: () => 1_000,
+		ttlMs: TV_LIMITS.pairingTtlMs,
+		headers: tvHeaders(),
 		...overrides,
 	};
 }
@@ -314,6 +319,7 @@ describe("startPairingResponse", () => {
 		const isStartMock = vi.fn(() => Promise.resolve(true));
 		const response = await startPairingResponse(
 			post("/tv/pair/start", {}),
+			{},
 			fakeDeps({ start: isStartMock })
 		);
 		expect(response.status).toBe(200);
@@ -325,9 +331,11 @@ describe("startPairingResponse", () => {
 		const [hashes] = isStartMock.mock.calls[0] as unknown as [
 			{ codeHash: string; pollSecretHash: string },
 		];
-		expect(hashes.codeHash).toBe(await hashTvSecret(body.code as string));
+		expect(hashes.codeHash).toBe(
+			await hashPairingSecret(body.code as string)
+		);
 		expect(hashes.pollSecretHash).toBe(
-			await hashTvSecret(body.pollSecret as string)
+			await hashPairingSecret(body.pollSecret as string)
 		);
 	});
 
@@ -336,17 +344,19 @@ describe("startPairingResponse", () => {
 		const isStartMock = vi.fn(() => Promise.resolve(true));
 		const response = await startPairingResponse(
 			post("/tv/pair/start", {}),
+			{},
 			fakeDeps({ limit: isLimitMock, start: isStartMock })
 		);
 		expect(response.status).toBe(429);
 		expectCors(response);
-		expect(isLimitMock).toHaveBeenCalledWith("tvPairStart", "203.0.113.7");
+		expect(isLimitMock).toHaveBeenCalledWith("203.0.113.7");
 		expect(isStartMock).not.toHaveBeenCalled();
 	});
 
 	it("answers 503 when the live cap is reached", async () => {
 		const response = await startPairingResponse(
 			post("/tv/pair/start", {}),
+			{},
 			fakeDeps({ start: () => Promise.resolve(false) })
 		);
 		expect(response.status).toBe(503);
@@ -366,7 +376,9 @@ describe("pollPairingResponse", () => {
 	])(
 		"answers 400 for %s without touching the database",
 		async (_name, body, isRaw) => {
-			const claim = vi.fn(() => Promise.resolve("pending" as const));
+			const claim = vi.fn(() =>
+				Promise.resolve({ status: "pending" as const })
+			);
 			const response = await pollPairingResponse(
 				post("/tv/pair/poll", body, isRaw),
 				fakeDeps({ claim })
@@ -384,7 +396,7 @@ describe("pollPairingResponse", () => {
 			fakeDeps({ limit: isLimitMock })
 		);
 		expect(response.status).toBe(429);
-		expect(isLimitMock).toHaveBeenCalledWith("tvPairPoll", "203.0.113.7");
+		expect(isLimitMock).toHaveBeenCalledWith("203.0.113.7");
 	});
 
 	it.each([
@@ -394,21 +406,21 @@ describe("pollPairingResponse", () => {
 	] as const)("maps %s to %i", async (outcome, status, body) => {
 		const response = await pollPairingResponse(
 			post("/tv/pair/poll", { pollSecret: SECRET }),
-			fakeDeps({ claim: () => Promise.resolve(outcome) })
+			fakeDeps({ claim: () => Promise.resolve({ status: outcome }) })
 		);
 		expect(response.status).toBe(status);
 		expectCors(response);
 		expect(await response.json()).toEqual(body);
 	});
 
-	it("returns the raw token once on claim, storing only its hash, and never logs the poll secret", async () => {
+	it("returns the device token from the claim, and never logs the poll secret", async () => {
 		const spies = (["log", "info", "warn", "error", "debug"] as const).map(
 			(method) => vi.spyOn(console, method).mockImplementation(() => {})
 		);
-		const claim = vi.fn(() => Promise.resolve("claimed" as const));
+		const runClaim = vi.fn(() => Promise.resolve("claimed" as const));
 		const response = await pollPairingResponse(
 			post("/tv/pair/poll", { pollSecret: SECRET }),
-			fakeDeps({ claim })
+			fakeDeps({ claim: tvClaim(runClaim) })
 		);
 		const body = (await response.json()) as {
 			status: string;
@@ -417,11 +429,11 @@ describe("pollPairingResponse", () => {
 		expect(response.status).toBe(200);
 		expect(body.status).toBe("paired");
 		expect(body.token).toMatch(/^[0-9a-f]{64}$/);
-		const [args] = claim.mock.calls[0] as unknown as [
+		const [args] = runClaim.mock.calls[0] as unknown as [
 			{ pollSecretHash: string; tokenHash: string },
 		];
-		expect(args.tokenHash).toBe(await hashTvSecret(body.token));
-		expect(args.pollSecretHash).toBe(await hashTvSecret(SECRET));
+		expect(args.pollSecretHash).toBe(await hashPairingSecret(SECRET));
+		expect(args.tokenHash).toBe(await hashPairingSecret(body.token));
 		for (const spy of spies) {
 			expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
 			spy.mockRestore();

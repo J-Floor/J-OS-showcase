@@ -364,6 +364,13 @@ export const current = can("view")
 /** The last year of daily attendance, for the board's Insights tab. */
 export const attendance = can("view")
 	.the("Members")
+	.viaCli({
+		command: "analytics.attendance",
+		describe:
+			"Daily attendance over the last year: each day's peak, person-minutes and entries.",
+		whenToUse:
+			"Use when the board asks how busy the space has been on a day, or how attendance changed over the last year. It shows daily totals, not the count right now.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<AttendanceAnswer> => {

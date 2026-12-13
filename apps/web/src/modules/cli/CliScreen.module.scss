@@ -1,0 +1,16 @@
+@use "cliPage" as cli;
+@use "../../shared/publicForm/publicPage" as page;
+
+.screen {
+	@include page.screen(center);
+}
+
+.card {
+	@include page.card(32rem);
+
+	text-align: start;
+}
+
+.title {
+	@include cli.title;
+}

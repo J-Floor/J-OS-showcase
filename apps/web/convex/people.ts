@@ -110,7 +110,7 @@ async function exportDocuments(
 	const agreementPdfs: { signatureId: string; url: string | null }[] = [];
 	for (const { table, doc } of documents) {
 		if (doc._id === person._id) continue;
-		if (!ownedBy(doc, person._id)) {
+		if (!ownedBy(table, doc, person._id)) {
 			for (const field of pathsNaming(doc, person._id))
 				references.push({ table, id: doc._id, field });
 			continue;
@@ -185,24 +185,36 @@ export const exportPerson = internalQuery({
 	},
 });
 
-export const getCurrentRole = gatedInHandler.asQuery({
-	args: {},
-	handler: async (context) => {
-		const person = await personForCurrentUser(context);
-		// Prospects, former people and visitors are not access tiers, and an
-		// expired or not-yet-started window reads as no access — matching
-		// requireCaller(...).toBeAmong. (Visitors are registration-only: no
-		// sign-in, no web app.)
-		return person &&
-			isAccessTier(person.tier) &&
-			entitled(person, Date.now())
-			? person.tier
-			: "none";
-	},
-});
+export const getCurrentRole = gatedInHandler
+	.viaCli({
+		command: "people.current-role",
+		describe: "Return the caller's current role (tier) in J floor.",
+		whenToUse:
+			"Use before a command when the caller needs to know their own role (tier) in J floor and what it lets them do. It reports only the caller; for another person's tier, use people list-members.",
+	})
+	.asQuery({
+		args: {},
+		handler: async (context) => {
+			const person = await personForCurrentUser(context);
+			// Prospects, former people and visitors are not access tiers, and an
+			// expired or not-yet-started window reads as no access — matching
+			// requireCaller(...).toBeAmong. (Visitors are registration-only: no sign-in, no web app.)
+			return person &&
+				isAccessTier(person.tier) &&
+				entitled(person, Date.now())
+				? person.tier
+				: "none";
+		},
+	});
 
 export const getCurrentPerson = can("view")
 	.the("App")
+	.viaCli({
+		command: "people.me",
+		describe: "Return the signed-in caller's own person record.",
+		whenToUse:
+			"Use when the caller asks who they are in J floor, or needs their own id, tier or stage before running another command.",
+	})
 	.asQuery({
 		args: {},
 		handler: (context) => selfView(context.viewer),
@@ -443,6 +455,15 @@ async function resolveEmailChange(
  */
 export const update = can("manage")
 	.the("Members")
+	.viaCli({
+		command: "people.update",
+		describe:
+			"Edit a person's profile, venture and notes fields, logging each change; an email change also moves their sign-in.",
+		whenToUse:
+			"Use when a person's details change, by email, a form or a call: name, phone, venture or email address. An email change moves their sign-in and signs them out, so it needs board approval; other edits do not. Stage and access changes use people transition.",
+		approval: ["access", "notify"],
+		approvalWhenArgs: ["email"],
+	})
 	.asMutation({
 		args: {
 			id: v.id("people"),
@@ -564,6 +585,14 @@ export const sendEmailChangedNotice = internalAction({
  */
 export const updateOwnProfile = can("view")
 	.the("App")
+	.viaCli({
+		command: "people.update-own-profile",
+		describe:
+			"Edit the caller's own profile fields; identity, tier and stage are not editable here.",
+		whenToUse:
+			"Use when the signed-in person asks to change their own profile, such as their phone, bio or links, by message or on a call. It edits only the caller's own row; to change someone else, use people update.",
+		approval: [],
+	})
 	.asMutation({
 		args: {
 			phone: clearable(v.string()),
@@ -623,6 +652,13 @@ export const updateOwnProfile = can("view")
  */
 export const addNote = can("manage")
 	.the("Members")
+	.viaCli({
+		command: "people.add-note",
+		describe: "Append an attributed board note to a person's notes thread.",
+		whenToUse:
+			"Use when a board member has something to record about a person from a call, a meeting or a message, so it stays in their notes with who wrote it and when.",
+		approval: [],
+	})
 	.asMutation({
 		args: { id: v.id("people"), text: v.string() },
 		handler: async (context, { id, text }) => {
@@ -667,6 +703,14 @@ export const addNote = can("manage")
  */
 export const setGuestAccess = can("manage")
 	.the("Guests")
+	.viaCli({
+		command: "guests.set-access",
+		describe:
+			"Set the end date of a guest's access window, later or earlier.",
+		whenToUse:
+			"Use when the board gives a guest access until a date, decided in an email, a form or a call. The guest is told of the new window. To make a guest a member, use guests upgrade-to-member.",
+		approval: ["access", "notify"],
+	})
 	.asMutation({
 		args: { id: v.id("people"), expiresAt: v.number() },
 		handler: async (context, { id, expiresAt }) => {
@@ -691,6 +735,13 @@ export const setGuestAccess = can("manage")
 // canonical.
 export const setHost = can("manage")
 	.the("Guests")
+	.viaCli({
+		command: "guests.set-host",
+		describe: "Set or clear the board member or admin who hosts a guest.",
+		whenToUse:
+			"Use when a board member or admin vouches for a guest, in a call, an email or a form, so the host is recorded on the guest. Clear the host to remove it.",
+		approval: ["access"],
+	})
 	.asMutation({
 		args: {
 			id: v.id("people"),
@@ -814,7 +865,7 @@ export async function peopleByTiers(
 
 /** Former people who held one of the given tiers. `undefined` reads former
  *  rows with no `formerOf`. */
-async function formerPeople(
+export async function formerPeople(
 	context: QueryCtx,
 	formerOf: readonly Doc<"people">["formerOf"][]
 ): Promise<Doc<"people">[]> {
@@ -886,6 +937,14 @@ export async function withStatus(
  */
 export const listMembers = can("view")
 	.the("Members")
+	.viaCli({
+		command: "people.list-members",
+		describe:
+			"List members at each access tier, plus former members and people removed from access.",
+		whenToUse:
+			"Use when the board asks who is a member, who has left, or who was removed, for example after a question by email or on a call. For guests, use guests list.",
+		next: ["log.history"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -903,6 +962,13 @@ export const listMembers = can("view")
 // isBoardLevel). Any signed-in person, staff included, may read it.
 export const listBoardContacts = can("view")
 	.the("Community")
+	.viaCli({
+		command: "people.list-board-contacts",
+		describe:
+			"List active board members with their names and phone numbers.",
+		whenToUse:
+			"Use when a member asks who to contact on the board, by email, a message or a call. Lists board members only; admins are not included.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -926,6 +992,12 @@ export const listBoardContacts = can("view")
 /** The Guests tab: guests at any stage, plus former guests. */
 export const listGuests = can("view")
 	.the("Guests")
+	.viaCli({
+		command: "guests.list",
+		describe: "List guests at any stage, including former guests.",
+		whenToUse:
+			"Use when the board asks who the current or past guests are, or before setting a guest's access or host. For members, use people list-members.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -950,6 +1022,13 @@ async function activeBoardLevel(context: QueryCtx): Promise<Doc<"people">[]> {
  *  these, unfiltered. */
 export const listHosts = can("view")
 	.the("Guests")
+	.viaCli({
+		command: "guests.list-hosts",
+		describe:
+			"List the people who may host a guest: board members and admins with access now.",
+		whenToUse:
+			"Use when a guest needs a host assigned, or the board asks who can vouch for a guest. Returns the same list as the host picker in J floor.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -963,6 +1042,13 @@ export const listHosts = can("view")
 // see the Tasks board) but the list itself stays board-level only.
 export const listBoardLevel = can("view")
 	.the("Tasks")
+	.viaCli({
+		command: "people.list-board-level",
+		describe:
+			"List active board and admin members who can be given a task or lead a project.",
+		whenToUse:
+			"Use when a task or project needs an owner or leader chosen from people with board-level access. Lists board and admin members only, not core members or guests.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -978,6 +1064,13 @@ export const listBoardLevel = can("view")
  */
 export const kickOut = can("manage")
 	.the("Members")
+	.viaCli({
+		command: "people.kick-out",
+		describe: "Revoke a person's access and keep their record.",
+		whenToUse:
+			"Use when the board removes a member for cause after a decision made in an email, a call or a meeting. Their record stays, marked as kicked. For a member who leaves of their own accord, use people transition with MARK_LEFT; to re-admit someone, use people transition with RE_ADMIT. Never use people update to remove access.",
+		approval: ["access"],
+	})
 	.asMutation({
 		args: { id: v.id("people") },
 		handler: async (context, { id }) => {
@@ -1000,6 +1093,13 @@ export const kickOut = can("manage")
  */
 export const upgradeGuestToMember = can("manage")
 	.the("Guests")
+	.viaCli({
+		command: "guests.upgrade-to-member",
+		describe: "Promote a guest to a member.",
+		whenToUse:
+			"Use when the board approves a guest as a member, by email, a call or a board decision. The member is sent the member-upgrade email and the guest access window is cleared. For a member's stage changes, use people transition.",
+		approval: ["access", "notify"],
+	})
 	.asMutation({
 		args: { id: v.id("people") },
 		handler: async (context, { id }) => {
@@ -1022,6 +1122,14 @@ export const upgradeGuestToMember = can("manage")
  */
 export const completeBoardStep = can("manage")
 	.the("Members")
+	.viaCli({
+		command: "people.complete-board-step",
+		describe:
+			"Tick an onboarding step only a board member can do, recording who did it.",
+		whenToUse:
+			"Use when a board member confirms a board-only onboarding task is done, reported in a message or on a call. Today the only board step is `whatsapp`: the new member was added to the community WhatsApp group. The step is ticked and records who ticked it.",
+		approval: ["access"],
+	})
 	.asMutation({
 		args: { personId: v.id("people"), stepId: v.string() },
 		handler: async (context, { personId, stepId }) => {
@@ -1225,6 +1333,13 @@ export const logWifiOpen = can("view")
 // `sourceUrl`. Returns null when the person has no signature on file.
 export const getAgreementUrl = can("view")
 	.the("Members")
+	.viaCli({
+		command: "people.agreement-url",
+		describe:
+			"Return the URL of a person's latest signed agreement, or null if none is on file.",
+		whenToUse:
+			"Use when the board needs a copy of a member's signed agreement, for example after a question by email or on a call. To check the stored copy against its recorded hash, use agreements verify.",
+	})
 	.asQuery({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {
@@ -1249,6 +1364,12 @@ export const getAgreementUrl = can("view")
 // reference.
 export const attendedEvents = can("view")
 	.the("Members")
+	.viaCli({
+		command: "people.attended-events",
+		describe: "List the events a person attended.",
+		whenToUse:
+			"Use when the board asks which events a person has come to, by email, on a call or in a meeting. For what else happened to them, use log history.",
+	})
 	.asQuery({
 		args: { personId: v.id("people") },
 		handler: async (context, { personId }) => {

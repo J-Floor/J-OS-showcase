@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { convexSources, scrub } from "../test-stubs/convexSources.ts";
 
 import {
+	CLI_STEP,
 	CHAIN_METHODS,
 	KIND_BUILDERS,
 	PERMISSION_BUILDER,
@@ -48,6 +49,23 @@ const ADDED: Record<string, Gate> = {
 	"tasks.ts:removeMany": ["admin", "board", "core"],
 	"lifecycle.ts:transitionMany": ["admin", "board"],
 	"applications.ts:decideMany": ["admin", "board"],
+	"cli/login.ts:decide": ["admin", "board"],
+	"cli/login.ts:forPage": ["admin", "board"],
+	"cli/approvals.ts:decide": ["admin", "board"],
+	"cli/approvals.ts:forPage": ["admin", "board"],
+	"cli/approvals.ts:request": ["admin", "board"],
+	"cli/approvals.ts:status": ["admin", "board"],
+	"cli/manifest.ts:manifest": [
+		"admin",
+		"board",
+		"core",
+		"guest",
+		"member",
+		"staff",
+	],
+	"cli/resolve.ts:resolve": "handler",
+	"cli/sessions.ts:mine": ["admin", "board"],
+	"cli/sessions.ts:revoke": ["admin", "board"],
 	"door.ts:doorContacts": "handler",
 	"log.ts:attempt": "handler",
 	"log.ts:entityLabel": ["admin", "board"],
@@ -73,8 +91,8 @@ const ADDED: Record<string, Gate> = {
 /** The builder after `export const name =`: a permission chain (action,
  *  subject) or a publicEndpoint / gatedInHandler chain. */
 const CHAIN = Object.values(CHAIN_METHODS).join("|");
-const PERMISSION_CHAIN = String.raw`${PERMISSION_BUILDER}\(\s*"(\w+)"\s*\)\s*\.the\(\s*"(\w+)"\s*\)\s*\.(?:${CHAIN})`;
-const KIND_CHAIN = String.raw`(${KIND_BUILDERS.join("|")})\s*\.(?:${CHAIN})`;
+const PERMISSION_CHAIN = String.raw`${PERMISSION_BUILDER}\(\s*"(\w+)"\s*\)\s*\.the\(\s*"(\w+)"\s*\)\s*${CLI_STEP}\.(?:${CHAIN})`;
+const KIND_CHAIN = String.raw`(${KIND_BUILDERS.join("|")})\s*${CLI_STEP}\.(?:${CHAIN})`;
 
 const EXPORT = new RegExp(
 	String.raw`^export const (\w+)\s*(?::[^=\n]+)?=\s*(?:${PERMISSION_CHAIN}|${KIND_CHAIN})\(`,

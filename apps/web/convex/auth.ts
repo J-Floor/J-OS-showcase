@@ -7,6 +7,7 @@ import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { invariant } from "@j-os/result";
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
+import { omit } from "convex-helpers";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
@@ -15,6 +16,12 @@ import { magicLink as magicLinkEmail } from "./emails/generated/magicLink.ts";
 import { noAccount } from "./emails/generated/noAccount.ts";
 import { emailUrls } from "./emails/urls.ts";
 import { authUserById, linkLogin } from "./lib/authRecords.ts";
+import { cliSessionGuard } from "./lib/cliSessionGuard.ts";
+import {
+	CLI_CLIENT,
+	CLI_USER_AGENT_PREFIX,
+	WEB_CLIENT,
+} from "./lib/cliSpec.ts";
 import { sendEmail } from "./lib/email.ts";
 import { publicEndpoint } from "./lib/functions.ts";
 import { magicLinkDecision } from "./lib/rateLimit.ts";
@@ -54,6 +61,27 @@ export function trustedSiteOrigins(): string[] {
 	return site ? [new URL(site).origin] : [];
 }
 
+/**
+ * The JWT payload Convex receives: the user's fields, and `client` always, so
+ * the CLI mark is read from the session's user agent with no database read.
+ * The convex plugin adds `sessionId` for every session (`session.id`), so a
+ * write made under a CLI session can name it (`cliSessionOf`).
+ */
+export function convexJwtPayload({
+	user,
+	session,
+}: {
+	user: { id: string; image?: unknown };
+	session: { userAgent?: string | null | undefined };
+}) {
+	return {
+		...omit(user, ["id", "image"]),
+		client: session.userAgent?.startsWith(CLI_USER_AGENT_PREFIX)
+			? CLI_CLIENT
+			: WEB_CLIENT,
+	};
+}
+
 export function createAuth(context: GenericCtx<DataModel>) {
 	const baseURL = process.env.CONVEX_SITE_URL;
 	return betterAuth({
@@ -63,7 +91,10 @@ export function createAuth(context: GenericCtx<DataModel>) {
 		session: { expiresIn: THIRTY_DAYS },
 		plugins: [
 			crossDomain({ siteUrl }),
-			convex({ authConfig }),
+			convex({
+				authConfig,
+				jwt: { definePayload: convexJwtPayload },
+			}),
 			magicLink({
 				storeToken: "hashed",
 				sendMagicLink: async ({ email, url }) => {
@@ -106,6 +137,7 @@ export function createAuth(context: GenericCtx<DataModel>) {
 					});
 				},
 			}),
+			cliSessionGuard(),
 		],
 	});
 }

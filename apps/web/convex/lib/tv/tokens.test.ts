@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { bearerToken, hashTvSecret, newTvSecret } from "./tokens.ts";
+import { hashPairingSecret, newPairingSecret } from "../pairing/secrets.ts";
 
-describe("newTvSecret", () => {
+import { bearerToken } from "./tokens.ts";
+
+describe("newPairingSecret", () => {
 	it("is 64 hex chars and unique", () => {
-		const first = newTvSecret();
+		const first = newPairingSecret();
 		expect(first).toMatch(/^[0-9a-f]{64}$/);
-		expect(newTvSecret()).not.toBe(first);
+		expect(newPairingSecret()).not.toBe(first);
 	});
 });
 
-describe("hashTvSecret", () => {
+describe("hashPairingSecret", () => {
 	it("is deterministic SHA-256 hex and differs from the input", async () => {
-		const hash = await hashTvSecret("abc");
+		const hash = await hashPairingSecret("abc");
 		expect(hash).toBe(
 			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 		);

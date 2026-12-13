@@ -93,6 +93,14 @@ export const record = internalMutation({
  *  null when their history fits one page. */
 export const firstPageFloor = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.first-page-floor",
+		describe:
+			"The creation time of the caller's oldest notification on the first page, or null when their history fits one page.",
+		whenToUse:
+			"Use when paging the caller's notifications from the newest end and the first page's cut-off is needed before notifications list-since or notifications list-before.",
+		next: ["notifications.list-since", "notifications.list-before"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<{ since: number | null }> => {
@@ -115,6 +123,14 @@ export const firstPageFloor = can("view")
  *  newest first. The sheet's live head. */
 export const listSince = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.list-since",
+		describe:
+			"The caller's notifications created since a given time, or all of them when none is given, newest first.",
+		whenToUse:
+			"Use when the board member asks what changed in J floor since they last looked, such as after a long time away or before a call.",
+		next: ["notifications.mark-read", "notifications.mark-all-read"],
+	})
 	.asQuery({
 		args: { since: v.union(v.number(), v.null()) },
 		handler: async (context, { since }): Promise<InboxRow[]> => {
@@ -136,6 +152,13 @@ export const listSince = can("view")
 /** One page of the caller's rows with `createdAt < before`, newest first. */
 export const listBefore = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.list-before",
+		describe:
+			"One page of the caller's notifications older than a given time, newest first.",
+		whenToUse:
+			"Use when the caller wants notifications older than the first page shows, scrolling back through their alert history.",
+	})
 	.asQuery({
 		args: { before: v.number(), paginationOpts: paginationOptsValidator },
 		handler: async (
@@ -162,6 +185,14 @@ export const listBefore = can("view")
  *  client shows `99+` above UNREAD_COUNT_CAP. */
 export const unreadCount = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.unread-count",
+		describe:
+			"How many of the caller's notifications are unread, counted up to 99.",
+		whenToUse:
+			"Use when the board member asks whether anything is waiting for them in J floor, or how many alerts are unread.",
+		next: ["notifications.list-since"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<number> => {
@@ -180,6 +211,14 @@ export const unreadCount = can("view")
 /** Mark one of the caller's rows read. An already-read row keeps its `readAt`. */
 export const markRead = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.mark-read",
+		describe: "Mark one of the caller's notifications as read.",
+		whenToUse:
+			"Use when the caller has acted on one specific alert, such as a perk request outcome they have already seen, and it should stop counting as unread.",
+		approval: [],
+		next: ["notifications.unread-count"],
+	})
 	.asMutation({
 		args: { id: v.id("notifications") },
 		handler: async (context, { id }): Promise<null> => {
@@ -223,6 +262,14 @@ async function markBatchRead(
 
 export const markAllRead = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.mark-all-read",
+		describe: "Mark all of the caller's unread notifications as read.",
+		whenToUse:
+			"Use when the board member says they have dealt with their alerts, by email, WhatsApp or a call, and wants the unread count cleared.",
+		approval: [],
+		next: ["notifications.unread-count"],
+	})
 	.asMutation({
 		args: {},
 		handler: async (context): Promise<null> => {

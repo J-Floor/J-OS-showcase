@@ -4,9 +4,18 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth.ts";
+import { cliLoginUrl, siteUrl } from "./emails/urls.ts";
 import { CHAT_PATHS } from "./lib/chat/constants.ts";
 import { handleChatPost } from "./lib/chat/http.ts";
 import { parseBatch, parseHeartbeat } from "./lib/chat/suggestion.ts";
+import {
+	CLI_LOGIN_HEADERS,
+	CLI_LOGIN_LIMITS,
+	CLI_LOGIN_PATHS,
+	countryOf,
+	hostnameOf,
+	whereamiResponse,
+} from "./lib/cliLoginPaths.ts";
 import { PRESENCE_PATH, presenceHttpResponse } from "./lib/doorPresence.ts";
 import { LEGACY_STATS_PATH, statsAccess } from "./lib/legacyStats.ts";
 import {
@@ -15,19 +24,26 @@ import {
 	readWebhook,
 } from "./lib/occupancy/webhook.ts";
 import { occupancyProvider } from "./lib/occupancyProviderEnv.ts";
+import {
+	callerIp,
+	HTTP_STATUS,
+	jsonResponse,
+	type PairingPollDeps,
+	type PairingStartDeps,
+	pollPairingResponse,
+	startPairingResponse,
+} from "./lib/pairing/http.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
-import { TV_PATHS } from "./lib/tv/constants.ts";
+import { TV_LIMITS, TV_PATHS } from "./lib/tv/constants.ts";
 import {
 	type DeviceDeps,
 	manifestResponse,
 	packResponse,
-	scheduleResponse,
-	type PairDeps,
-	pollPairingResponse,
 	preflightResponse,
+	scheduleResponse,
 	slideResponse,
-	startPairingResponse,
-	type StartDeps,
+	tvClaim,
+	tvHeaders,
 } from "./lib/tv/http.ts";
 import {
 	WEBSITE_EVENTS_PATH,
@@ -155,37 +171,36 @@ chatRoute("heartbeat", parseHeartbeat, (context, heartbeat) =>
 	})
 );
 
-/** The TV rate limiters, bound to one request's Convex context. */
-function limiter(context: HttpContext) {
-	return (
-		name: "tvPairStart" | "tvPairPoll" | "tvDevice",
-		key: string
-	): Promise<boolean> =>
-		rateLimiter.limit(context, name, { key }).then(({ ok }) => ok);
-}
-
-/** The start route needs no claim, so it gets these dependencies only. */
-function startDeps(context: HttpContext): StartDeps {
+/** The pairing start handler's dependencies, bound to one request's Convex context. */
+function pairStartDeps(context: HttpContext): PairingStartDeps<unknown> {
 	return {
-		limit: limiter(context),
-		start: (hashes, now) =>
+		limit: (key) =>
+			rateLimiter
+				.limit(context, "tvPairStart", { key })
+				.then(({ ok }) => ok),
+		start: (hashes, _extra, now) =>
 			context.runMutation(internal.tvInternal.startPairing, {
 				...hashes,
 				now,
 			}),
 		now: Date.now,
+		ttlMs: TV_LIMITS.pairingTtlMs,
+		headers: tvHeaders(),
 	};
 }
 
-/** The pairing poll's dependencies, bound to one request's Convex context. */
-function pairDeps(context: HttpContext): PairDeps {
+/** The pairing poll handler's dependencies. The device token is made in `tvClaim`, and only its hash is stored. */
+function pairPollDeps(context: HttpContext): PairingPollDeps {
 	return {
-		...startDeps(context),
-		claim: (args, now) =>
-			context.runMutation(internal.tvInternal.claimPairing, {
-				...args,
-				now,
-			}),
+		limit: (key) =>
+			rateLimiter
+				.limit(context, "tvPairPoll", { key })
+				.then(({ ok }) => ok),
+		claim: tvClaim((args) =>
+			context.runMutation(internal.tvInternal.claimPairing, args)
+		),
+		now: Date.now,
+		headers: tvHeaders(),
 	};
 }
 
@@ -199,7 +214,7 @@ http.route({
 	path: TV_PATHS.pairStart,
 	method: "POST",
 	handler: httpAction((context, request) =>
-		startPairingResponse(request, startDeps(context))
+		startPairingResponse(request, {}, pairStartDeps(context))
 	),
 });
 http.route({
@@ -211,7 +226,7 @@ http.route({
 	path: TV_PATHS.pairPoll,
 	method: "POST",
 	handler: httpAction((context, request) =>
-		pollPairingResponse(request, pairDeps(context))
+		pollPairingResponse(request, pairPollDeps(context))
 	),
 });
 http.route({
@@ -228,7 +243,8 @@ function deviceDeps(context: HttpContext): DeviceDeps {
 				tokenHash,
 				now: Date.now(),
 			}),
-		limit: limiter(context),
+		limit: (name, key) =>
+			rateLimiter.limit(context, name, { key }).then(({ ok }) => ok),
 		manifest: () => context.runQuery(internal.tvInternal.manifest, {}),
 		pack: () => context.runQuery(internal.tvInternal.packFile, {}),
 		schedule: (tokenHash) =>
@@ -291,6 +307,115 @@ http.route({
 	path: TV_PATHS.schedule,
 	method: "OPTIONS",
 	handler: httpAction(() => Promise.resolve(preflightResponse())),
+});
+
+/** The CLI start handler's dependencies: the row's hostname, IP and edge location travel as `extra`; the login URL is added to the answer. */
+function cliStartDeps(context: HttpContext): PairingStartDeps<CliStartExtra> {
+	return {
+		limit: (key) =>
+			rateLimiter
+				.limit(context, "cliLoginStart", { key })
+				.then(({ ok }) => ok),
+		start: (hashes, extra, now) =>
+			context.runMutation(internal.cli.loginInternal.startLogin, {
+				...hashes,
+				...extra,
+				now,
+			}),
+		now: Date.now,
+		ttlMs: CLI_LOGIN_LIMITS.ttlMs,
+		headers: CLI_LOGIN_HEADERS,
+		extraBody: (code) => ({ url: cliLoginUrl(code) }),
+	};
+}
+
+type CliStartExtra = {
+	hostname: string;
+	ip: string;
+	country?: string;
+};
+
+/**
+ * CLI login start. Unauthenticated on purpose: the CLI has no identity yet.
+ * Returns two random secrets and a login URL; grants nothing until a signed-in
+ * board member approves the code on the web.
+ */
+http.route({
+	path: CLI_LOGIN_PATHS.start,
+	method: "POST",
+	handler: httpAction(async (context, request) => {
+		const hostname = hostnameOf(await request.json().catch(() => null));
+		if (hostname === null)
+			return jsonResponse(
+				{ error: "bad-request" },
+				HTTP_STATUS.BAD_REQUEST,
+				CLI_LOGIN_HEADERS
+			);
+		const site = siteUrl();
+		if (site === "")
+			return jsonResponse(
+				{ error: "unavailable" },
+				HTTP_STATUS.SERVICE_UNAVAILABLE,
+				CLI_LOGIN_HEADERS
+			);
+		const country = countryOf(request);
+		return startPairingResponse(
+			request,
+			{
+				hostname,
+				ip: callerIp(request),
+				...(country !== null && { country }),
+			},
+			cliStartDeps(context)
+		);
+	}),
+});
+
+/**
+ * CLI login poll. Authorised by the 256-bit poll secret; hands the session
+ * token over once, after approval. A denial answers 403.
+ */
+http.route({
+	path: CLI_LOGIN_PATHS.poll,
+	method: "POST",
+	handler: httpAction((context, request) =>
+		pollPairingResponse(request, {
+			limit: (key) =>
+				rateLimiter
+					.limit(context, "cliLoginPoll", { key })
+					.then(({ ok }) => ok),
+			claim: async (pollSecretHash, now) => {
+				const outcome = await context.runAction(
+					internal.cli.loginInternal.claimSession,
+					{ pollSecretHash, now }
+				);
+				if (outcome.status !== "paired")
+					return { status: outcome.status };
+				return {
+					status: "paired",
+					body: {
+						sessionToken: outcome.sessionToken,
+						person: outcome.person,
+						expiresAt: outcome.expiresAt,
+					},
+				};
+			},
+			now: Date.now,
+			headers: CLI_LOGIN_HEADERS,
+		})
+	),
+});
+
+/**
+ * Where the caller is, by country: the caller's own country from Cloudflare's
+ * header, to the site's origin only.
+ */
+http.route({
+	path: CLI_LOGIN_PATHS.whereami,
+	method: "GET",
+	handler: httpAction((_context, request) =>
+		Promise.resolve(whereamiResponse(request, siteUrl()))
+	),
 });
 
 /**

@@ -3,6 +3,7 @@ import type { FunctionArgs } from "convex/server";
 import { components } from "../_generated/api";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
+import { CLI_USER_AGENT_PREFIX } from "./cliSpec.ts";
 import { normalizeEmail, peopleByEmail } from "./emailAddress.ts";
 import { rateLimiter } from "./rateLimit.ts";
 
@@ -156,16 +157,25 @@ async function deleteAll(
 	}
 }
 
+type SessionWhere = NonNullable<
+	Extract<DeleteInput, { model: "session" }>["where"]
+>;
+
+/** Delete the sessions that match `where`. Returns how many went. */
+export function deleteSessionsWhere(
+	context: MutationCtx,
+	where: SessionWhere
+): Promise<number> {
+	return deleteAll(context, { model: "session", where });
+}
+
 /** End every session of login `userId`: it signs in again on each device.
  *  Returns how many sessions went. */
 export async function signOutEverywhere(
 	context: MutationCtx,
 	userId: string
 ): Promise<number> {
-	return deleteAll(context, {
-		model: "session",
-		where: [{ field: "userId", value: userId }],
-	});
+	return deleteSessionsWhere(context, [{ field: "userId", value: userId }]);
 }
 
 /** Delete login `userId` with its sessions and accounts. Returns how many auth
@@ -184,6 +194,82 @@ export async function eraseLogin(
 		where: [{ field: "_id", value: userId }],
 	});
 	return deleted;
+}
+
+/** A session row, with its times in epoch milliseconds. */
+export type AuthSession = {
+	_id: string;
+	userId: string;
+	userAgent: string | null;
+	updatedAt: number;
+	expiresAt: number;
+};
+
+function millis(value: unknown): number {
+	return new Date(value as string | number | Date).getTime();
+}
+
+function toAuthSession(row: AuthRow): AuthSession {
+	return {
+		_id: String(row._id),
+		userId: String(row.userId),
+		userAgent: typeof row.userAgent === "string" ? row.userAgent : null,
+		updatedAt: millis(row.updatedAt),
+		expiresAt: millis(row.expiresAt),
+	};
+}
+
+/** The session with id `sessionId`, or null. The id is the one a CLI login
+ *  stores in `cliLogins.sessionId`, and the one its JWT carries. */
+export async function authSessionById(
+	context: QueryCtx | MutationCtx,
+	sessionId: string
+): Promise<AuthSession | null> {
+	const row = (await context.runQuery(components.betterAuth.adapter.findOne, {
+		model: "session",
+		where: [{ field: "_id", value: sessionId }],
+	})) as AuthRow | null;
+	return row === null ? null : toAuthSession(row);
+}
+
+/** The CLI sessions of login `userId`: those whose user agent carries the CLI
+ *  mark. Web sessions of the same login are left out. The mark is matched in
+ *  the adapter query, and every page is read, so no session is missed. */
+export async function cliSessionsOf(
+	context: QueryCtx | MutationCtx,
+	userId: string
+): Promise<AuthSession[]> {
+	const sessions: AuthSession[] = [];
+	let cursor: string | null = null;
+	for (;;) {
+		const result = (await context.runQuery(
+			components.betterAuth.adapter.findMany,
+			{
+				model: "session",
+				where: [
+					{ field: "userId", value: userId },
+					{
+						field: "userAgent",
+						operator: "starts_with",
+						value: CLI_USER_AGENT_PREFIX,
+					},
+				],
+				paginationOpts: { cursor, numItems: AUTH_PAGE },
+			}
+		)) as { page: AuthRow[]; isDone: boolean; continueCursor: string };
+		sessions.push(...result.page.map((row) => toAuthSession(row)));
+		if (result.isDone) return sessions;
+		cursor = result.continueCursor;
+	}
+}
+
+/** The hostname a CLI session was minted for, or null when the session is not
+ *  a CLI one. */
+export function cliHostnameOf(session: AuthSession): string | null {
+	const userAgent = session.userAgent;
+	if (userAgent === null || !userAgent.startsWith(CLI_USER_AGENT_PREFIX))
+		return null;
+	return userAgent.slice(CLI_USER_AGENT_PREFIX.length);
 }
 
 /**

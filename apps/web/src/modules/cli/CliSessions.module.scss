@@ -1,0 +1,47 @@
+@use "@j-os/design-system/typography" as typo;
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	align-items: center;
+	justify-content: space-between;
+	padding-block-end: var(--jf-spacing-near);
+	border-block-end: var(--jf-border-width-decorative) solid
+		var(--jf-border-subtle);
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.host {
+	margin: 0;
+
+	@include typo.jf-typo-body-bold;
+}
+
+.meta {
+	margin: 0;
+	color: var(--jf-fg-muted);
+
+	@include typo.jf-typo-body-small;
+}
+
+.empty {
+	margin: 0;
+	color: var(--jf-fg-muted);
+
+	@include typo.jf-typo-body-regular;
+}

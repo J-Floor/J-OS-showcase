@@ -4,14 +4,17 @@ import { internal } from "../_generated/api";
 import type { DataModel } from "../_generated/dataModel";
 
 import { cancelEventReminders } from "./eventJobs.ts";
+import { isBoardLevel } from "./roles.ts";
 import { deleteBlob } from "./tv/boardUpload.ts";
 import { syncDeletedEventTv } from "./tv/eventSync.ts";
 
-/** What follows a delete, whichever path made it: the delete mutation, an
- *  erasure or a merge. Each trigger only reads the deleted doc and schedules
- *  bounded purge jobs, so it stays cheap inside the deleting transaction.
- *  The jobs it cancels were scheduled by earlier transactions; a job this
- *  transaction scheduled is invisible here. */
+/** What follows a write, whichever path made it. A delete (the delete
+ *  mutation, an erasure or a merge) runs the delete triggers, and a people
+ *  update runs the people trigger that ends CLI sessions on a demotion. Each
+ *  trigger only reads the changed doc and schedules bounded jobs, so it stays
+ *  cheap inside the writing transaction. The jobs a delete cancels were
+ *  scheduled by earlier transactions; a job this transaction scheduled is
+ *  invisible here. */
 export function registerCascadeTriggers(triggers: Triggers<DataModel>): void {
 	triggers.register("events", async (context, change) => {
 		if (change.operation !== "delete") return;
@@ -26,6 +29,22 @@ export function registerCascadeTriggers(triggers: Triggers<DataModel>): void {
 			0,
 			internal.events.purgeEventAttendance,
 			{ eventId: change.id }
+		);
+	});
+	// A person who loses board level ends their CLI sessions. Web sessions stay.
+	triggers.register("people", async (context, change) => {
+		if (
+			change.operation !== "update" ||
+			!isBoardLevel(change.oldDoc.tier) ||
+			isBoardLevel(change.newDoc.tier)
+		)
+			return;
+		await context.scheduler.runAfter(
+			0,
+			internal.cli.sessions.revokeAllFor,
+			{
+				personId: change.id,
+			}
 		);
 	});
 	triggers.register("perks", async (context, change) => {

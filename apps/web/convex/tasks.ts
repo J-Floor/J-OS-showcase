@@ -119,6 +119,12 @@ export type TaskRow = Doc<"tasks"> & { assigneeNames: string[] };
 
 export const list = can("view")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.list",
+		describe: "List every board task with the names of its assignees.",
+		whenToUse:
+			"Use when the board asks what tasks are open, who owns what, or what a project still has to do.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<TaskRow[]> => {
@@ -151,6 +157,15 @@ const TASK_FIELD_ARGS = {
 
 export const create = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.create",
+		describe:
+			"Create a board task with its status, assignees, project and due date.",
+		whenToUse:
+			"Use when work comes up in a meeting, an email, a WhatsApp thread or a call and someone must own it. J floor tells each new assignee other than the caller. For a group of tasks under one goal, use projects create.",
+		approval: ["notify"],
+		next: ["tasks.list"],
+	})
 	.asMutation({
 		args: { title: v.string(), ...TASK_FIELD_ARGS },
 		handler: async (context, args) => {
@@ -203,6 +218,14 @@ export const create = can("manage")
 
 export const update = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.update",
+		describe:
+			"Change a task's title, description, status, assignees, project or due date.",
+		whenToUse:
+			"Use when a task's owner, status, due date or wording changes. J floor tells each newly added assignee other than the caller.",
+		approval: ["notify"],
+	})
 	.asMutation({
 		args: {
 			id: v.id("tasks"),
@@ -242,6 +265,13 @@ export const update = can("manage")
 
 export const remove = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.remove",
+		describe: "Delete one board task.",
+		whenToUse:
+			"Use when a task is no longer needed and should leave the board. To change a task's status instead, use tasks update.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("tasks") },
 		handler: async (context, { id }) => {
@@ -267,6 +297,13 @@ export const remove = can("manage")
  *  most TASK_BATCH_MAX. */
 export const updateMany = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.update-many",
+		describe: "Move several board tasks to one status, all or none.",
+		whenToUse:
+			"Use when the board moves a batch of tasks together, such as closing out a set of finished work. For one task, use tasks update.",
+		approval: [],
+	})
 	.asMutation({
 		args: { ids: v.array(v.id("tasks")), status: taskStatus },
 		handler: async (context, { ids, status }) => {
@@ -290,6 +327,14 @@ export const updateMany = can("manage")
  *  second click on a single delete would find it gone. */
 export const removeMany = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "tasks.remove-many",
+		describe:
+			"Delete several board tasks in one call, up to the batch limit.",
+		whenToUse:
+			"Use when the board clears a batch of tasks at once. For one task, use tasks remove.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { ids: v.array(v.id("tasks")) },
 		handler: async (context, { ids }) => {

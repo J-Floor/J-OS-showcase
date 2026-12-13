@@ -1,0 +1,57 @@
+@use "@j-os/design-system/typography" as typo;
+@use "cliPage" as cli;
+
+.title {
+	@include cli.title;
+}
+
+// The machine's card: what the CLI sent, set apart from the questions below it.
+.machine {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-close);
+	padding: var(--jf-spacing-near);
+	border: var(--jf-border-width-decorative) solid var(--jf-border-subtle);
+	border-radius: var(--jf-radius-container);
+}
+
+.label {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	color: var(--jf-fg-muted);
+}
+
+.hostname {
+	@include typo.jf-typo-h4;
+
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.note {
+	@include cli.note;
+
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+	align-items: center;
+	overflow-wrap: anywhere;
+}
+
+// The "approving from" row is a real child of its Status, so the status colours
+// reach it: warning when the countries differ, neutral otherwise.
+.viewer {
+	@include typo.jf-typo-body-small;
+
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+	align-items: center;
+	margin: 0;
+	padding: var(--jf-spacing-close);
+	border-radius: var(--jf-radius-button);
+	background: var(--jf-status-bg);
+	color: var(--jf-status-fg);
+	overflow-wrap: anywhere;
+}

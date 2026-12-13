@@ -1,0 +1,5 @@
+@use "cliPage" as cli;
+
+.actions {
+	@include cli.actions;
+}

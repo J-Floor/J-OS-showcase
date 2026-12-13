@@ -1,7 +1,15 @@
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+	vi,
+} from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
@@ -14,6 +22,7 @@ import { api, components, internal } from "./_generated/api";
 import { validateApplicationInput } from "./applications.ts";
 import type { ActivityKind } from "./lib/activity/kinds.ts";
 import { hashConfirmToken, issueToken } from "./lib/confirmToken.ts";
+import { cliMessages } from "./lib/errors/cli.ts";
 import {
 	EMAIL_LIMIT_COUNT,
 	PUBLIC_SUBMIT_PER_HOUR,
@@ -2867,6 +2876,137 @@ async function seedVerifiedProspect(
 		})
 	);
 }
+
+async function seedApplicant(backend: TestConvex<typeof schema>) {
+	return seedVerifiedProspect(backend, "ada@example.com");
+}
+
+const BOARD_EMAIL = "boss@example.com";
+
+/** A board member, the person the CLI calls below run as. */
+async function seedBoard(backend: ReturnType<typeof convexTest>) {
+	await someoneIn("board", { email: BOARD_EMAIL }).signsInTo(backend);
+}
+
+function asCli(backend: TestConvex<typeof schema>) {
+	return backend.withIdentity({
+		email: BOARD_EMAIL,
+		client: "cli",
+		sessionId: "s1",
+	});
+}
+
+describe("applications.decide and decideMany from the CLI", () => {
+	const SITE = "https://app.example.com";
+
+	beforeEach(() => {
+		vi.stubEnv("SITE_URL", SITE);
+	});
+
+	it("refuses an approval request for decide when blockDoor is true", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		await seedBoard(backend);
+		const id = await seedApplicant(backend);
+		await expect(
+			asCli(backend).mutation(api.cli.approvals.request, {
+				items: [
+					{
+						command: "applications.decide",
+						args: {
+							personId: String(id),
+							decision: { kind: "guest", blockDoor: true },
+						},
+					},
+				],
+			})
+		).rejects.toThrow(cliMessages.CliNotExposed);
+	});
+
+	it("refuses an approval request for decideMany when blockDoor is true", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		await seedBoard(backend);
+		const id = await seedApplicant(backend);
+		await expect(
+			asCli(backend).mutation(api.cli.approvals.request, {
+				items: [
+					{
+						command: "applications.decide-many",
+						args: {
+							personIds: [String(id)],
+							decision: { kind: "guest", blockDoor: true },
+						},
+					},
+				],
+			})
+		).rejects.toThrow(cliMessages.CliNotExposed);
+	});
+
+	it("accepts an approval request for decide when blockDoor is false", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		await seedBoard(backend);
+		const id = await seedApplicant(backend);
+		const result = await asCli(backend).mutation(
+			api.cli.approvals.request,
+			{
+				items: [
+					{
+						command: "applications.decide",
+						args: {
+							personId: String(id),
+							decision: { kind: "guest", blockDoor: false },
+						},
+					},
+				],
+			}
+		);
+		expect(result.id).toBeDefined();
+	});
+
+	it("refuses a decide call from the CLI when blockDoor is true", async () => {
+		const backend = convexTest(schema, modules);
+		await seedBoard(backend);
+		const id = await seedApplicant(backend);
+		await expect(
+			asCli(backend).mutation(api.applications.decide, {
+				personId: id,
+				decision: { kind: "guest", blockDoor: true },
+			})
+		).rejects.toThrow(cliMessages.CliNotExposed);
+	});
+
+	it("refuses a decideMany call from the CLI when blockDoor is true", async () => {
+		const backend = convexTest(schema, modules);
+		await seedBoard(backend);
+		const id = await seedApplicant(backend);
+		await expect(
+			asCli(backend).mutation(api.applications.decideMany, {
+				personIds: [id],
+				decision: { kind: "guest", blockDoor: true },
+			})
+		).rejects.toThrow(cliMessages.CliNotExposed);
+	});
+
+	it.each([
+		{
+			name: "blockDoor false",
+			decision: { kind: "guest", blockDoor: false },
+		},
+		{ name: "blockDoor absent", decision: { kind: "guest" } },
+	] as const)(
+		"still needs an approval for decide from the CLI with $name",
+		async ({ decision }) => {
+			const backend = convexTest(schema, modules);
+			await seedBoard(backend);
+			const id = await seedApplicant(backend);
+			await expect(
+				asCli(backend).mutation(api.applications.decide, {
+					personId: id,
+					decision,
+				})
+			).rejects.toThrow(cliMessages.CliApprovalRequired);
+		}
+	);
+});
 
 describe("application activity log", () => {
 	it("insertApplication logs one application.submitted row with the applicant as actor", async () => {

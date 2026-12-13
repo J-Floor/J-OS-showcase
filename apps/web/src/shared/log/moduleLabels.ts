@@ -12,5 +12,6 @@ export const MODULE_LABEL: Record<ActivityModule, string> = {
 	tv: "TV",
 	space: "Space",
 	chat: "Chat",
+	cli: "CLI",
 	system: "System",
 };

@@ -56,6 +56,7 @@ export const ICONS = {
 	share: "share",
 	wifi: "wifi",
 	notifications: "notifications",
+	settings: "settings",
 	print: "print",
 	download: "download",
 	qr: "qr_code_2",

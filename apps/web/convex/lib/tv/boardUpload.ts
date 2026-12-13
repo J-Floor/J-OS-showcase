@@ -12,7 +12,7 @@ export async function deleteBlob(
 		await context.storage.delete(fileId);
 }
 
-/** Deletes a blob unless a slide, a pack file, the live pack, a legacy slide or an event holds it. */
+/** Deletes a blob unless `isBlobHeld` finds a row that references it. */
 export async function deleteIfUnheld(
 	context: MutationCtx,
 	fileId: Id<"_storage">

@@ -41,6 +41,7 @@ vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
 
 import { AbilityProvider } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
+import { isSettingsOpen, setSettingsOpen } from "../settings/settingsState.ts";
 
 import {
 	isNotificationsOpen,
@@ -55,6 +56,7 @@ import {
 afterEach(() => {
 	cleanup();
 	setNotificationsOpen(false);
+	setSettingsOpen(false);
 	unread.value = 0;
 	vi.clearAllMocks();
 });
@@ -62,6 +64,7 @@ afterEach(() => {
 function actions() {
 	return {
 		openNotifications: vi.fn(),
+		openSettings: vi.fn(),
 		cycleTheme: vi.fn(),
 		signOut: vi.fn(() => Promise.resolve()),
 	};
@@ -75,6 +78,8 @@ test("each menu item runs its own action", () => {
 	const mockActions = actions();
 	runTopbarAction("notifications", mockActions);
 	expect(mockActions.openNotifications).toHaveBeenCalledOnce();
+	runTopbarAction("settings", mockActions);
+	expect(mockActions.openSettings).toHaveBeenCalledOnce();
 	runTopbarAction("theme", mockActions);
 	expect(mockActions.cycleTheme).toHaveBeenCalledOnce();
 	runTopbarAction("signout", mockActions);
@@ -326,4 +331,42 @@ test("the theme item shows the current preference's icon and names the next one,
 			expect(screen.queryByRole("menu")).toBeNull();
 		});
 	}
+});
+
+test("board sees Settings in the menu, and choosing it opens the sheet", async () => {
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="board">
+				<TopbarMenu />
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	const trigger = screen.getByRole("button", { name: "More" });
+	fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+	fireEvent.click(trigger);
+	const item = await screen.findByRole("menuitem", { name: /Settings/ });
+	fireEvent.pointerMove(item);
+	fireEvent.pointerDown(item, { button: 0, pointerType: "mouse" });
+	fireEvent.pointerUp(item, { button: 0, pointerType: "mouse" });
+	fireEvent.click(item);
+	await waitFor(() => {
+		expect(isSettingsOpen()).toBe(true);
+	});
+});
+
+test("a member sees no Settings item in the menu", async () => {
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu />
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	const trigger = screen.getByRole("button", { name: "More" });
+	fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+	fireEvent.click(trigger);
+	await screen.findByRole("menuitem", { name: /Sign out/ });
+	expect(
+		screen.queryByRole("menuitem", { name: /Settings/ })
+	).not.toBeInTheDocument();
 });

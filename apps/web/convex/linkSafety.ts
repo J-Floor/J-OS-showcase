@@ -32,6 +32,13 @@ const MAX_FLAGGED_LOOKUP = 50;
  *  clean, unchecked or unknown is absent. */
 export const flagged = can("view")
 	.the("App")
+	.viaCli({
+		command: "links.flagged",
+		describe:
+			"Return which of the given URLs the link-safety check has flagged, with the threat type.",
+		whenToUse:
+			"Use when a member reports a suspicious link in an email, WhatsApp or a form, or the board asks which shared links are flagged. Clean or unchecked links are not returned.",
+	})
 	.asQuery({
 		args: { urls: v.array(v.string()) },
 		handler: async (context, { urls }): Promise<Record<string, string>> => {

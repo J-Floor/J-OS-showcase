@@ -10,20 +10,22 @@ import { posix } from "node:path";
 
 import {
 	CHAIN_METHODS,
+	CLI_STEP,
 	KIND_BUILDERS,
 	PERMISSION_BUILDER,
 	RAW_BUILDERS,
 } from "../convex/lib/functionBuilders.ts";
 
-import { codeOf, type Sources } from "./convexSources.ts";
+import { codeOf, scrub, type Sources } from "./convexSources.ts";
 
 /** `export const name = builder(` (an optional type annotation allowed). A
  *  permission builder (`can("manage").the("Guests").asMutation(`) carries its
  *  own gate; `publicEndpoint.asQuery(` does not, so its handler must reach one
- *  or the function is listed in PUBLIC_ON_PURPOSE. */
+ *  or the function is listed in PUBLIC_ON_PURPOSE. A `.viaCli(…)` step may sit
+ *  between the subject and the method. */
 const PUBLIC_BUILDER_CALL = [
-	String.raw`${PERMISSION_BUILDER}\([^)]*\)\s*\.the\([^)]*\)\s*\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
-	String.raw`(?:${KIND_BUILDERS.join("|")})\s*\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
+	String.raw`${PERMISSION_BUILDER}\([^)]*\)\s*\.the\([^)]*\)\s*${CLI_STEP}\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
+	String.raw`(?:${KIND_BUILDERS.join("|")})\s*${CLI_STEP}\.(?:${Object.values(CHAIN_METHODS).join("|")})`,
 	RAW_BUILDERS.join("|"),
 ].join("|");
 
@@ -274,6 +276,8 @@ type PublicFunction = {
 	file: string;
 	key: string;
 	text: string;
+	/** The same call with its string literals (`"Space"`, `["delete"]`) kept. */
+	literal: string;
 	route?: string | undefined;
 	method?: string | undefined;
 	wrapper?: string | undefined;
@@ -286,6 +290,7 @@ export function publicFunctions(sources: Sources): PublicFunction[] {
 	const out: PublicFunction[] = [];
 	for (const [file, source] of sources) {
 		const code = codeOf(source);
+		const kept = scrub(source, true);
 		const exported = new Set<number>();
 		for (const match of code.matchAll(PUBLIC_EXPORT)) {
 			const open = match.index + match[0].length - 1;
@@ -294,6 +299,10 @@ export function publicFunctions(sources: Sources): PublicFunction[] {
 				file,
 				key: `${file}:${match[1]}`,
 				text: `${match[2]}${callText(file, code, open)}`,
+				literal: kept.slice(
+					open - match[2].length,
+					matchingClose(code, open) + 1
+				),
 			});
 		}
 		const blocks = functionBlocks(code, false);
@@ -326,6 +335,7 @@ export function publicFunctions(sources: Sources): PublicFunction[] {
 				file,
 				key: `${file}:route ${route}`,
 				text: callText(file, code, open),
+				literal: kept.slice(open, matchingClose(code, open) + 1),
 				route,
 				method: methods.at(-1)?.[1],
 				wrapper: enclosingFunctions(blocks, match.index)[0],

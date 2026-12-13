@@ -1,4 +1,4 @@
-/* oxlint-disable eslint/max-lines -- one cohesive events module: create, edit, delete and the shared update patch read the same fields */
+/* oxlint-disable eslint/max-lines -- every event mutation shares the reminder and TV-sync side effects, so the create, update and delete paths stay in one place to be read together */
 import { invariant } from "@j-os/result";
 import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
@@ -50,6 +50,15 @@ const ATTENDEE_ROSTER_CAP = 500;
 
 export const createEvent = can("create")
 	.the("Events")
+	.viaCli({
+		command: "events.create",
+		describe:
+			"Create a community event with its name and start and end times.",
+		whenToUse:
+			"Use when an event is announced by email, WhatsApp or a call and the board wants it on the calendar. J floor schedules reminders to every community member once a board member approves. For an event suggested in chat, use suggestions approve-event.",
+		approval: ["notify"],
+		next: ["events.list"],
+	})
 	.asMutation({
 		args: {
 			name: v.string(),
@@ -97,6 +106,13 @@ function listing(event: Doc<"events">, canSeeTv: boolean): Doc<"events"> {
 
 export const listEvents = can("view")
 	.the("Events")
+	.viaCli({
+		command: "events.list",
+		describe: "List community events, newest first.",
+		whenToUse:
+			"Use when someone asks what events are on, or before changing or checking in to an event, to find its id.",
+		next: ["events.update", "events.list-attendees"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<Doc<"events">[]> => {
@@ -116,6 +132,14 @@ export const listEvents = can("view")
 
 export const deleteEvent = can("manage")
 	.the("Events")
+	.viaCli({
+		command: "events.delete",
+		describe: "Delete an event, its attendance records and its picture.",
+		whenToUse:
+			"Use when an event is cancelled for good and the board wants it removed. J floor removes its attendance and picture once a board member approves the delete.",
+		approval: ["delete"],
+		next: ["events.list"],
+	})
 	.asMutation({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<void> => {
@@ -303,6 +327,15 @@ function isWebsiteOnlyChange(
 
 export const updateEvent = can("manage")
 	.the("Events")
+	.viaCli({
+		command: "events.update",
+		describe:
+			"Change an event's name, times, description, link, picture, TV and website settings.",
+		whenToUse:
+			"Use when an announced event changes time, details, picture or visibility. A time change reschedules its reminders and a replaced picture is deleted, once a board member approves. To remove an event, use events delete.",
+		approval: ["notify", "delete"],
+		next: ["events.list"],
+	})
 	.asMutation({
 		args: {
 			eventId: v.id("events"),
@@ -441,6 +474,13 @@ export const listWebsiteEvents = internalQuery({
  */
 export const listEventAttendees = can("manage")
 	.the("Events")
+	.viaCli({
+		command: "events.list-attendees",
+		describe:
+			"List an event's confirmed attendees, newest first, with their names.",
+		whenToUse:
+			"Use when the board asks who came to or is booked for a specific event. Pass the event id from events list.",
+	})
 	.asQuery({
 		args: { eventId: v.id("events") },
 		handler: async (
@@ -518,6 +558,14 @@ export const getEventPublic = publicEndpoint.asQuery({
 
 export const generateEventPictureUploadUrl = can("manage")
 	.the("Events")
+	.viaCli({
+		command: "events.picture-upload-url",
+		describe: "Create a one-time address for uploading an event picture.",
+		whenToUse:
+			"Use before attaching a picture to an event. Upload the file to this address, then set the picture with events update.",
+		approval: [],
+		next: ["events.update"],
+	})
 	.asMutation({
 		args: {},
 		handler: (context): Promise<string> => boardUploadUrl(context),
@@ -526,6 +574,14 @@ export const generateEventPictureUploadUrl = can("manage")
 /** Drops an upload the form abandoned, unless an event or a TV slide holds it. */
 export const discardEventPictureUpload = can("manage")
 	.the("Events")
+	.viaCli({
+		command: "events.discard-picture-upload",
+		describe:
+			"Discard an event picture upload that was abandoned before it was attached.",
+		whenToUse:
+			"Use when a picture upload was started but the event form was closed without saving, so the stray file is removed. It does nothing to a picture an event or TV slide already uses.",
+		approval: [],
+	})
 	.asMutation({
 		args: { fileId: v.id("_storage") },
 		handler: (context, { fileId }): Promise<void> =>
@@ -534,6 +590,12 @@ export const discardEventPictureUpload = can("manage")
 
 export const getEventPictureUrl = can("view")
 	.the("Events")
+	.viaCli({
+		command: "events.picture-url",
+		describe: "Get the address of an event's picture.",
+		whenToUse:
+			"Use when someone asks for the picture of a specific event, for example to share it. Pass the event id from events list.",
+	})
 	.asQuery({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<string | null> => {

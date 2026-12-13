@@ -23,6 +23,8 @@ describe("peopleReferenceTables", () => {
 			[
 				"activityLog",
 				"chatSuggestions",
+				"cliApprovals",
+				"cliLogins",
 				"confirmTokens",
 				"eventAttendance",
 				"doorLog",
@@ -54,6 +56,7 @@ describe("peopleReferencePlans", () => {
 			[
 				"activityLog",
 				"chatSuggestions",
+				"cliApprovals",
 				"confirmTokens",
 				"eventAttendance",
 				"doorLog",
@@ -74,6 +77,10 @@ describe("peopleReferencePlans", () => {
 			],
 		};
 		expect(plans.doorLog).toEqual(logPlan);
+		expect(plans.cliApprovals).toEqual({
+			mode: "index",
+			lookups: [{ index: "by_requester", field: "requesterPersonId" }],
+		});
 		expect(plans.notifications).toEqual({
 			mode: "index",
 			lookups: [

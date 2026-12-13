@@ -25,6 +25,14 @@ export type CategoryPrefRow = {
 /** The caller's switches, one row per category their tier can receive. */
 export const mine = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.prefs",
+		describe:
+			"The caller's notification switches: one row per alert category they can receive, with push and email on or off.",
+		whenToUse:
+			"Use when the board member asks which alerts they get and whether each comes by push or email.",
+		next: ["notifications.set-pref"],
+	})
 	.asQuery({
 		args: {},
 		handler: (context): CategoryPrefRow[] => {
@@ -45,6 +53,15 @@ export const mine = can("view")
 
 export const set = can("view")
 	.the("Notifications")
+	.viaCli({
+		command: "notifications.set-pref",
+		describe:
+			"Turn one alert category's push or email delivery on or off for the caller.",
+		whenToUse:
+			"Use when the board member asks to start or stop getting one kind of alert by push or email. It changes only the caller's own alerts.",
+		approval: [],
+		next: ["notifications.prefs"],
+	})
 	.asMutation({
 		args: {
 			category: categoryValidator,

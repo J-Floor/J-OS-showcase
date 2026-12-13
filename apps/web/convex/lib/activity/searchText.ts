@@ -95,6 +95,13 @@ export const KIND_WORDS: Record<ActivityKind, string> = {
 	"system.suggestions_received": "chat suggestions received",
 	"system.suggestions_purged": "chat suggestions purged old",
 	"system.prospects_purged": "applicants purged old",
+	// cli
+	"cli.login_approved": "approved cli login sign-in",
+	"cli.login_denied": "denied cli login sign-in",
+	"cli.signed_in": "signed in cli",
+	"cli.session_revoked": "revoked cli session signed out",
+	"cli.command_approved": "approved cli command",
+	"cli.command_denied": "denied cli command",
 };
 
 /** The words of one label map for a key the row holds. A key the map does not

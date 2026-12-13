@@ -10,11 +10,12 @@ import {
 	solidTestInline,
 } from "@j-os/config-vite";
 import devtools from "solid-devtools/vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 import { buildIdOf, DEV_BUILD } from "./convex/lib/builds.ts";
 import { APP_NAME } from "./src/lib/constants.ts";
+import { cliEndpointsPlugin } from "./vite/cliEndpoints.ts";
 import { importMapPlugin } from "./vite/importMap.ts";
 import { manifestWithoutThemeColorPlugin } from "./vite/manifestThemeColor.ts";
 
@@ -49,6 +50,7 @@ export default defineConfig(({ mode }) => ({
 		...(mode === "test" ? [] : [devtools({ autoname: true })]),
 		solidPlugin(mode),
 		importMapPlugin(),
+		cliEndpointsPlugin(loadEnv(mode, import.meta.dirname, "VITE_")),
 		// PWA: only in real builds/dev, never under Vitest (edge-runtime has no
 		// service-worker/DOM globals the plugin's virtual modules assume).
 		...(mode === "test"

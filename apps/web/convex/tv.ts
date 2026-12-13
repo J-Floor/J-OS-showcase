@@ -8,6 +8,7 @@ import { entityKey } from "./lib/activity/entry.ts";
 import { fieldChanges, fieldNames } from "./lib/activity/fieldEdits.ts";
 import { logActivity } from "./lib/activity/log.ts";
 import { can } from "./lib/functions.ts";
+import { hashPairingSecret } from "./lib/pairing/secrets.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import { boardUploadUrl, discardUnheldUpload } from "./lib/tv/boardUpload.ts";
@@ -23,14 +24,13 @@ import {
 } from "./lib/tv/queries.ts";
 import { scheduleDayValidator, validateSchedule } from "./lib/tv/schedule.ts";
 import { checkDuration, cleanTitle } from "./lib/tv/slideChecks.ts";
-import { hashTvSecret } from "./lib/tv/tokens.ts";
 import { NAME_MAX, checkLength } from "./lib/validate.ts";
 
 async function pairingForCode(
 	context: QueryCtx,
 	code: string
 ): Promise<Doc<"tvPairings"> | null> {
-	const codeHash = await hashTvSecret(code);
+	const codeHash = await hashPairingSecret(code);
 	return context.db
 		.query("tvPairings")
 		.withIndex("by_codeHash", (range) => range.eq("codeHash", codeHash))

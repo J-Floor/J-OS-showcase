@@ -20,6 +20,7 @@ import {
 	type WebAnalyticsSummary,
 } from "../../../../convex/lib/webAnalytics.ts";
 import { call } from "../../../lib/call.ts";
+import { countryName } from "../../../shared/countryName.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { ChartCard } from "../../../shared/insights/ChartCard.tsx";
@@ -30,7 +31,6 @@ import { BreakdownCard } from "../BreakdownCard.tsx";
 import { RefreshBar } from "./RefreshBar.tsx";
 import styles from "./WebsiteTab.module.scss";
 import {
-	countryName,
 	failureNotice,
 	isStale,
 	sampleNotice,

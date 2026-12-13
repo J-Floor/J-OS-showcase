@@ -1,0 +1,12 @@
+{
+	"extends": "@j-os/config-typescript/base.json",
+	"compilerOptions": {
+		"lib": ["ESNext"],
+		"types": ["vitest/globals", "node"],
+		"noUncheckedIndexedAccess": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true
+	},
+	"include": ["src", "*.config.*"]
+}

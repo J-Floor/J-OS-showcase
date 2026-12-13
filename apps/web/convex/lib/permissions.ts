@@ -45,6 +45,7 @@ export const PERMISSIONS = {
 		Tasks: CORE_AND_BOARD,
 		Inventory: BOARD_LEVEL,
 		Perks: BOARD_LEVEL,
+		Cli: BOARD_LEVEL,
 	},
 	create: {
 		Events: BOARD_LEVEL,

@@ -39,6 +39,8 @@
 			"**/*.test.*",
 			"**/_generated/**",
 			"**/emails/generated/**",
+			"**/*.generated.ts",
+			"**/fixtures/**",
 			"**/dist/**",
 			"**/node_modules/**",
 		],

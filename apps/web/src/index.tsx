@@ -24,6 +24,10 @@ import { App, ModuleRoutes } from "./app.tsx";
 import { APP_ROOT_ID } from "./lib/constants.ts";
 import { startPwaUpdateChecks, startReloadOnUpdate } from "./lib/pwaUpdates.ts";
 import { SignIn } from "./modules/auth/SignIn.tsx";
+import {
+	CliApprovePageRoute,
+	CliLoginPageRoute,
+} from "./modules/cli/entity.ts";
 import { OnboardingRoute } from "./modules/onboarding/OnboardingRoute.tsx";
 import { PrivacyPolicy } from "./modules/privacy/PrivacyPolicy.tsx";
 import { ConfirmApplication } from "./modules/signup/ConfirmApplication.tsx";
@@ -148,6 +152,20 @@ render(
 					path="/tv/pair"
 					component={() => <TvPairRoute noAccess={<NoAccess />} />}
 					info={{ title: "Pair TV" }}
+				/>
+				<Route
+					path="/cli/login"
+					component={() => (
+						<CliLoginPageRoute noAccess={<NoAccess />} />
+					)}
+					info={{ title: "Sign in a CLI" }}
+				/>
+				<Route
+					path="/cli/approve"
+					component={() => (
+						<CliApprovePageRoute noAccess={<NoAccess />} />
+					)}
+					info={{ title: "Approve command" }}
 				/>
 				{/* Unknown URL under the app shell: send the user to their last
 				    visited page (or the default module), same as `/`. */}

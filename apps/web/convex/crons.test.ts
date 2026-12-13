@@ -128,7 +128,7 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(20);
+		expect(Object.keys(crons.crons)).toHaveLength(22);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {
@@ -150,6 +150,32 @@ describe("crons", () => {
 		});
 		expect(wifi.name).toBe(
 			getFunctionName(internal.accessLogRetention.purgeWifiEvents)
+		);
+	});
+
+	it("purges expired CLI approval requests at 02:35 UTC", () => {
+		const job = crons.crons["purge expired CLI approval requests"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "daily",
+			hourUTC: 2,
+			minuteUTC: 35,
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.cli.approvals.purgeExpired)
+		);
+	});
+
+	it("purges CLI login rows whose session has ended at 02:25 UTC", () => {
+		const job = crons.crons["purge CLI login rows whose session has ended"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "daily",
+			hourUTC: 2,
+			minuteUTC: 25,
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.cli.loginInternal.purgeEndedSessions)
 		);
 	});
 

@@ -339,6 +339,14 @@ const lifecycleEvent = v.union(
 
 export const transition = can("manage")
 	.the("Community")
+	.viaCli({
+		command: "people.transition",
+		describe:
+			"Apply one lifecycle event, such as a stage or access change, to a person.",
+		whenToUse:
+			"Use when a person's stage or access changes after a decision made in an email, a call or a meeting, so J floor applies the change and the person is told. For one person's details, use people update; for several people at once, use people transition-many.",
+		approval: ["access", "notify"],
+	})
 	.asMutation({
 		args: { personId: v.id("people"), event: lifecycleEvent },
 		handler: async (context, { personId, event }) => {
@@ -359,6 +367,14 @@ export const transition = can("manage")
  *  into calls of at most TRIAGE_BATCH_MAX. */
 export const transitionMany = can("manage")
 	.the("Community")
+	.viaCli({
+		command: "people.transition-many",
+		describe:
+			"Apply one lifecycle event to several people at once, all or none.",
+		whenToUse:
+			"Use when the board makes the same stage or access change for a batch of people after a meeting or a decision by email. Every person is checked first; if one fails, none change. For a single person, use people transition.",
+		approval: ["access", "notify"],
+	})
 	.asMutation({
 		args: { personIds: v.array(v.id("people")), event: lifecycleEvent },
 		handler: async (context, { personIds, event }) => {

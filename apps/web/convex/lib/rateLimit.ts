@@ -60,6 +60,16 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		rate: TV_PAIR_POLLS_PER_HOUR,
 		period: HOUR,
 	},
+	cliLoginStart: {
+		kind: "fixed window",
+		rate: TV_PAIR_STARTS_PER_HOUR,
+		period: HOUR,
+	},
+	cliLoginPoll: {
+		kind: "fixed window",
+		rate: TV_PAIR_POLLS_PER_HOUR,
+		period: HOUR,
+	},
 	tvDevice: {
 		kind: "fixed window",
 		rate: TV_DEVICE_REQUESTS_PER_HOUR,

@@ -40,3 +40,5 @@ export const UNREAD_COUNT_CAP = 99;
 export const TASK_BATCH_MAX = 100;
 
 export const TRIAGE_BATCH_MAX = 50;
+
+export const APPROVAL_BATCH_MAX = 50;

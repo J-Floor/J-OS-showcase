@@ -1189,6 +1189,92 @@ describe("purgeEmail and perks", () => {
 		});
 		expect(kept.request?.statusById).toBeUndefined();
 	});
+
+	it("deletes the requester's CLI approvals and keeps the other person's", async () => {
+		const backend = setup();
+		const at = Date.now();
+		const stayId = await backend.run(async (context) => {
+			const goneId = await context.db.insert("people", {
+				email: "gone@example.com",
+				firstName: "Gone",
+				lastName: "Person",
+				tier: "member",
+				stage: "active",
+				stageSince: at,
+			});
+			const stayId = await context.db.insert("people", {
+				email: "stay@example.com",
+				firstName: "Stay",
+				lastName: "Board",
+				tier: "board",
+				stage: "active",
+				stageSince: at,
+			});
+			for (const requesterPersonId of [goneId, stayId])
+				await context.db.insert("cliApprovals", {
+					requesterPersonId,
+					sessionId: "session-1",
+					items: [],
+					state: "pending",
+					createdAt: at,
+					expiresAt: at + 60_000,
+				});
+			return stayId;
+		});
+
+		const result = await backend.mutation(internal.purge.purgeEmail, {
+			email: "gone@example.com",
+		});
+
+		// The person and their one approval.
+		expect(result.deleted).toBe(2);
+		const approvals = await backend.run((context) =>
+			context.db.query("cliApprovals").collect()
+		);
+		expect(approvals.map((row) => row.requesterPersonId)).toEqual([stayId]);
+	});
+
+	it("deletes the CLI logins the person approved and keeps the ones another board member approved", async () => {
+		const backend = setup();
+		const at = Date.now();
+		const stayId = await backend.run(async (context) => {
+			const goneId = await context.db.insert("people", {
+				email: "gone@example.com",
+				firstName: "Gone",
+				lastName: "Person",
+				tier: "board",
+				stage: "active",
+				stageSince: at,
+			});
+			const stayId = await context.db.insert("people", {
+				email: "stay@example.com",
+				firstName: "Stay",
+				lastName: "Board",
+				tier: "board",
+				stage: "active",
+				stageSince: at,
+			});
+			for (const approvedBy of [goneId, stayId])
+				await context.db.insert("cliLogins", {
+					codeHash: `code-${approvedBy}`,
+					pollSecretHash: `poll-${approvedBy}`,
+					hostname: "laptop",
+					createdAt: at,
+					expiresAt: at + 60_000,
+					approvedBy,
+				});
+			return stayId;
+		});
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: "gone@example.com",
+		});
+
+		const logins = await backend.run((context) =>
+			context.db.query("cliLogins").collect()
+		);
+		expect(logins.map((row) => row.approvedBy)).toEqual([stayId]);
+	});
 });
 
 describe("purge and the activity log", () => {
@@ -1240,6 +1326,63 @@ describe("purge and the activity log", () => {
 		expect(madeBy?.personId).toBe(stayId);
 		expect(madeBy?.actorId).toBeUndefined();
 		expect(madeBy?.actor).toBe("unknown");
+	});
+
+	it("erasure deletes a CLI row about the person and anonymises a CLI row they made, dropping its hostname and session id", async () => {
+		const backend = setup();
+		const { stayId } = await seedEverywhere(backend);
+		const at = Date.now();
+		const ids = await backend.run(async (context) => {
+			const gone = await context.db
+				.query("people")
+				.withIndex("by_email", (range) => range.eq("email", GONE.email))
+				.unique();
+			const goneId = gone?._id;
+			if (goneId === undefined) throw new Error("GONE not seeded");
+			const cli = {
+				at,
+				module: "cli" as const,
+				actor: "person" as const,
+				via: "cli" as const,
+				sessionId: "session-gone",
+				cliHostname: "laptop.example.com",
+				details: { type: "none" as const },
+			};
+			return {
+				approvedAboutGone: await context.db.insert("activityLog", {
+					...cli,
+					kind: "cli.login_approved",
+					actorId: goneId,
+					personId: goneId,
+					label: "laptop.example.com",
+				}),
+				madeByGone: await context.db.insert("activityLog", {
+					...cli,
+					kind: "cli.command_approved",
+					actorId: goneId,
+					personId: stayId,
+					label: "tasks.remove",
+				}),
+			};
+		});
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		const [about, madeBy] = await backend.run(async (context) =>
+			Promise.all([
+				context.db.get(ids.approvedAboutGone),
+				context.db.get(ids.madeByGone),
+			])
+		);
+		expect(about).toBeNull();
+		expect(madeBy?.actor).toBe("unknown");
+		expect(madeBy?.actorId).toBeUndefined();
+		expect(madeBy?.personId).toBe(stayId);
+		expect(madeBy?.cliHostname).toBeUndefined();
+		expect(madeBy?.sessionId).toBeUndefined();
+		expect(madeBy?.via).toBe("cli");
 	});
 
 	it("erasure finds the address a field edit changed away from, and the door activity rows under it", async () => {

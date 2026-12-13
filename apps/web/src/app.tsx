@@ -37,6 +37,10 @@ import {
 	TopbarMenu,
 } from "./shell/notifications/TopbarMenu.tsx";
 import { GlobalSearch } from "./shell/search/GlobalSearch.tsx";
+import {
+	SettingsButton,
+	SettingsHost,
+} from "./shell/settings/SettingsSheet.tsx";
 import { ShellWarmup } from "./shell/ShellWarmup.tsx";
 import { Sidebar } from "./shell/Sidebar/Sidebar.tsx";
 
@@ -80,6 +84,7 @@ function ShellBody(props: ParentProps) {
 												<NotificationsBell />
 											</Can>
 											<ThemeSwitch />
+											<SettingsButton />
 											<SignOutButton />
 										</div>
 										<div class={styles.foldedMenu}>
@@ -116,6 +121,12 @@ function ShellBody(props: ParentProps) {
 							<Can I="view" the="Notifications">
 								<AppErrorBoundary>
 									<NotificationsHost />
+								</AppErrorBoundary>
+							</Can>
+							{/* Board only: the sheet lists the CLI sessions, which need the Cli permission. */}
+							<Can I="manage" the="Cli">
+								<AppErrorBoundary>
+									<SettingsHost />
 								</AppErrorBoundary>
 							</Can>
 						</main>

@@ -1,7 +1,7 @@
-import { useCurrentMatches, useSearchParams } from "@solidjs/router";
-import { createEffect, type JSX, onMount } from "solid-js";
+import { type JSX, onMount } from "solid-js";
 
 import { resyncPush } from "../../shared/push.ts";
+import { useOpenFromParameter } from "../../shared/routing/useOpenFromParameter.ts";
 
 import { NotificationsSheet } from "./NotificationsSheet.tsx";
 import {
@@ -22,19 +22,8 @@ const PARAM = "notifications";
  * endpoints, and this never prompts.
  */
 export function NotificationsHost(): JSX.Element {
-	const [params, setParams] = useSearchParams();
-	const matches = useCurrentMatches();
-	createEffect(() => {
-		if (params[PARAM] !== "open") return;
+	useOpenFromParameter(PARAM, "open", () => {
 		openNotifications({ tab: "categories" });
-		// A redirect route (`/` and unknown URLs, see LandingRedirect) has no
-		// title. Stripping the param while it is still redirecting replaces its
-		// navigation, so the user is stranded on the redirect. Wait until a real
-		// page is matched; the redirect carries the query there. A bare
-		// `pathname === "/"` check misses the `*` route, which redirects too.
-		// A titleless non-redirect route keeps the param in the URL (harmless).
-		if (!matches().some((match) => match.route.info?.title)) return;
-		setParams({ [PARAM]: undefined }, { replace: true });
 	});
 	onMount(() => {
 		void resyncPush().then((result) => {

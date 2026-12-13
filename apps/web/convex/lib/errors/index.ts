@@ -1,6 +1,7 @@
 import { type AgreementsError, agreementsMessages } from "./agreements.ts";
 import { type AuthError, authMessages } from "./auth.ts";
 import { type ChatError, chatMessages } from "./chat.ts";
+import { type CliError, cliMessages } from "./cli.ts";
 import { type DoorError, doorMessages } from "./door.ts";
 import { type EventsError, eventsMessages } from "./events.ts";
 import { type InputError, inputMessages } from "./input.ts";
@@ -14,6 +15,7 @@ import { type TvError, tvMessages } from "./tv.ts";
 import { type WifiError, wifiMessages } from "./wifi.ts";
 
 export type AppError =
+	| CliError
 	| AgreementsError
 	| AuthError
 	| ChatError
@@ -30,6 +32,7 @@ export type AppError =
 	| WifiError;
 
 const MESSAGES: Record<AppError["type"], string> = {
+	...cliMessages,
 	...agreementsMessages,
 	...authMessages,
 	...chatMessages,

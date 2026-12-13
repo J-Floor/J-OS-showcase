@@ -110,6 +110,12 @@ type DetailsByKind = {
 	"chatSuggestion.rejected": DetailsOf<"chat">;
 	"chatSuggestion.done": DetailsOf<"chat">;
 	"chatSuggestion.deleted": DetailsOf<"chat">;
+	"cli.login_approved": DetailsOf<"none">;
+	"cli.login_denied": DetailsOf<"none">;
+	"cli.signed_in": DetailsOf<"none">;
+	"cli.session_revoked": DetailsOf<"none">;
+	"cli.command_approved": DetailsOf<"none">;
+	"cli.command_denied": DetailsOf<"none">;
 	"system.retention": DetailsOf<"count">;
 	"system.suggestions_received": DetailsOf<"count">;
 	"system.suggestions_purged": DetailsOf<"count">;

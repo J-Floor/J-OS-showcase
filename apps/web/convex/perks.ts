@@ -198,7 +198,7 @@ function byPartnerThenTitle(first: PerkRow, second: PerkRow): number {
  * request, plus any expired one they have an open request on, so a request
  * in progress never drops out of sight.
  */
-async function requestablePerks(
+export async function requestablePerks(
 	context: QueryCtx,
 	viewerId: Id<"people">,
 	perks: Doc<"perks">[],
@@ -214,6 +214,14 @@ async function requestablePerks(
 
 export const listPerks = can("view")
 	.the("Perks")
+	.viaCli({
+		command: "perks.list",
+		describe:
+			"The perks the caller can see, with their contacts' names, sorted by partner then title.",
+		whenToUse:
+			"Use when someone asks which perks there are, or wants a partner's terms before requesting or changing a perk.",
+		next: ["perks.request", "perks.update"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<PerkRow[]> => {
@@ -238,6 +246,14 @@ export const listPerks = can("view")
 
 export const createPerk = can("create")
 	.the("Perks")
+	.viaCli({
+		command: "perks.create",
+		describe: "Add a perk that members can request, with its contact.",
+		whenToUse:
+			"Use when a partner offers a new perk by email, WhatsApp or a call and the board wants members to see it. Every community member is told, unless the perk's end date has already passed.",
+		approval: ["notify"],
+		next: ["perks.list"],
+	})
 	.asMutation({
 		args: {
 			partner: v.string(),
@@ -290,6 +306,15 @@ export const createPerk = can("create")
 
 export const updatePerk = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.update",
+		describe:
+			"Change one or more fields of a perk; fields not given keep their stored value.",
+		whenToUse:
+			"Use when a partner's terms, link, end date or contact change and the perk needs correcting. A newly chosen contact must still be able to act as one.",
+		approval: [],
+		next: ["perks.list"],
+	})
 	.asMutation({
 		args: {
 			perkId: v.id("perks"),
@@ -339,6 +364,13 @@ export const updatePerk = can("manage")
 
 export const deletePerk = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.delete",
+		describe: "Delete a perk.",
+		whenToUse:
+			"Use when the board retires a perk for good. J floor removes the perk from the list once a board member approves the delete.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { perkId: v.id("perks") },
 		handler: async (context, { perkId }): Promise<null> => {

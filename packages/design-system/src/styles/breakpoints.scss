@@ -44,8 +44,8 @@
 }
 
 /* The search field gives way to its icon. Sized so the heading, the search
-   icon and the bell/theme/sign-out icons fit; re-measure if the topbar's
-   actions or module names change. */
+   icon and the bell/theme/gear/sign-out icons fit; re-measure if the topbar's
+   actions or module names change. The thresholds apply to every role. */
 @mixin topbar-search-collapsed {
 	@container topbar (width <= 35rem) {
 		@content;
@@ -53,10 +53,10 @@
 }
 
 /* The actions fold into one menu. Sized so the heading, the search icon and
-   the bell/theme/sign-out icons fit; re-measure if the topbar's actions or
-   module names change. */
+   the bell/theme/gear/sign-out icons fit; re-measure if the topbar's actions or
+   module names change. The thresholds apply to every role. */
 @mixin topbar-actions-folded {
-	@container topbar (width <= 21rem) {
+	@container topbar (width <= 24rem) {
 		@content;
 	}
 }

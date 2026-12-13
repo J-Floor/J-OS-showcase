@@ -1,15 +1,27 @@
 import { err, ok, type Result } from "neverthrow";
 
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, TableNames } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 import { normalizeEmail, peopleByEmail } from "./emailAddress.ts";
 import type { PeopleError } from "./errors/people.ts";
 import { type Naming, type ReadBudget, takeCharged } from "./peopleRefs.ts";
 
-/** True when `doc` is the person's own record (`personId` is theirs). */
-export function ownedBy(doc: object, personId: string): boolean {
-	return (doc as { personId?: string }).personId === personId;
+/** The field that names a table's owner, when it is not `personId`. A CLI
+ *  approval is its requester's, so erasure deletes it like any owned row. */
+const OWNER_FIELD: Partial<Record<TableNames, string>> = {
+	cliApprovals: "requesterPersonId",
+	cliLogins: "approvedBy",
+};
+
+/** True when `doc` is the person's own record (their id is in its owner field). */
+export function ownedBy(
+	table: TableNames,
+	doc: object,
+	personId: string
+): boolean {
+	const field = OWNER_FIELD[table] ?? "personId";
+	return (doc as Record<string, unknown>)[field] === personId;
 }
 
 /**
@@ -24,7 +36,12 @@ export function unknownActor<Value extends object>(
 ): Value {
 	const { actorId } = fields as Partial<Doc<"activityLog">>;
 	if (table !== "activityLog" || actorId !== personId) return value;
-	return { ...value, actor: "unknown" };
+	const kept = { ...value, actor: "unknown" as const } as Value &
+		Partial<Doc<"activityLog">>;
+	// The CLI session id and hostname name the person's machine, so they go too.
+	delete kept.cliHostname;
+	delete kept.sessionId;
+	return kept;
 }
 
 /**
@@ -38,7 +55,7 @@ export function addressesOf(
 ): string[] {
 	const found: unknown[] = [person.email];
 	for (const { table, doc } of documents) {
-		if (!ownedBy(doc, person._id)) continue;
+		if (!ownedBy(table, doc, person._id)) continue;
 		if (table === "personEvents") {
 			const personEvent = doc as unknown as Doc<"personEvents">;
 			if (

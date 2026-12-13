@@ -101,6 +101,12 @@ export type ProjectRow = Doc<"projects"> & { leaderName?: string };
 // (create/update/remove) alongside the board.
 export const list = can("view")
 	.the("Tasks")
+	.viaCli({
+		command: "projects.list",
+		describe: "List every project with its leader's name.",
+		whenToUse:
+			"Use when the board asks what projects are running or who leads each one, or before creating a task that should join a project.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<ProjectRow[]> => {
@@ -118,6 +124,15 @@ export const list = can("view")
 
 export const create = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "projects.create",
+		describe:
+			"Create a project with an optional leader, dates and description.",
+		whenToUse:
+			"Use when a piece of board work spans several tasks and needs one project to group them. For a single task, use tasks create. J floor tells the leader when someone else names them.",
+		approval: ["notify"],
+		next: ["tasks.create", "projects.list"],
+	})
 	.asMutation({
 		args: {
 			...projectFields,
@@ -174,6 +189,13 @@ export const create = can("manage")
 
 export const update = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "projects.update",
+		describe: "Change a project's name, description, leader or dates.",
+		whenToUse:
+			"Use when a project's lead changes, its dates move, or its name or description needs correcting. J floor tells a new leader when someone else assigns them.",
+		approval: ["notify"],
+	})
 	.asMutation({
 		args: {
 			id: v.id("projects"),
@@ -229,6 +251,14 @@ export const update = can("manage")
 
 export const remove = can("manage")
 	.the("Tasks")
+	.viaCli({
+		command: "projects.remove",
+		describe:
+			"Delete a project. Its tasks stay on the board, detached from it.",
+		whenToUse:
+			"Use when the board retires a project for good. The tasks are kept, not deleted; to delete tasks too, use tasks remove-many.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("projects") },
 		handler: async (context, { id }): Promise<null> => {

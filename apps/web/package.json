@@ -29,7 +29,8 @@
 		"lifecycle:diagram": "bun scripts/lifecycleDiagram.ts",
 		"tv:fonts": "bun scripts/gen-event-fonts.ts",
 		"tv:event-slide": "bun scripts/render-event-slide.ts",
-		"env:set": "bun scripts/env-set.ts"
+		"env:set": "bun scripts/env-set.ts",
+		"cli:manifest": "bun scripts/cliManifest.ts"
 	},
 	"dependencies": {
 		"@ark-ui/solid": "catalog:",
@@ -49,6 +50,7 @@
 		"@tanstack/solid-hotkeys": "catalog:",
 		"@thisbeyond/solid-dnd": "^0.7.5",
 		"better-auth": "1.7.28",
+		"better-call": "1.4.6",
 		"convex": "catalog:",
 		"convex-helpers": "0.1.137",
 		"convex-solidjs": "catalog:",

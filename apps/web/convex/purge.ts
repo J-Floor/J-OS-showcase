@@ -227,7 +227,7 @@ async function eraseDocument(
 ): Promise<ErasureOutcome> {
 	if (doc._id === person._id) return "kept";
 	const fields = withoutSystemFields(doc);
-	if (ownedBy(fields, person._id)) {
+	if (ownedBy(table, fields, person._id)) {
 		if (table === "signatures") {
 			const { fileId } = doc as unknown as Doc<"signatures">;
 			if (fileId) await context.storage.delete(fileId);

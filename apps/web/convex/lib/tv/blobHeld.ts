@@ -19,8 +19,9 @@ export async function assetHoldsBlob(
 }
 
 /**
- * True when a slide, a pack file, the live pack zip or an event holds the blob. Deleting a held blob would
- * break that holder, so a discard leaves it be.
+ * True when a slide, a pack file, the live pack zip, an event picture, or a
+ * signed agreement's PDF holds the blob. Deleting a held blob would break that
+ * holder, so a discard leaves it be.
  */
 export async function isBlobHeld(
 	context: QueryCtx,
@@ -38,6 +39,23 @@ export async function isBlobHeld(
 		"fileId"
 	);
 	if (legacy !== null) return true;
+	// A signed agreement's PDF: deleting it would break the sealed record.
+	const signature = await getOneFrom(
+		context.db,
+		"signatures",
+		"by_fileId",
+		fileId,
+		"fileId"
+	);
+	if (signature !== null) return true;
+	const boardSignature = await getOneFrom(
+		context.db,
+		"boardSignatures",
+		"by_fileId",
+		fileId,
+		"fileId"
+	);
+	if (boardSignature !== null) return true;
 	const event = await getOneFrom(
 		context.db,
 		"events",

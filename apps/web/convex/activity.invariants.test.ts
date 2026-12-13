@@ -99,6 +99,15 @@ const NOT_LOGGED: Record<string, string> = {
 	"crons.ts:cron send the daily notification digest": "notification digest",
 	"crons.ts:cron reconcile event slides on the TV":
 		"TV event-slide reconcile",
+	"cli/approvals.ts:request":
+		"a CLI asks for approval: nothing shared changes yet; the board's decision is logged (cli.command_approved, cli.command_denied)",
+	"http.ts:route POST CLI_LOGIN_PATHS.start":
+		"unauthenticated: the caller has no identity yet and nothing changes; the login is logged when a board member decides it (cli.login_approved, cli.login_denied)",
+	"http.ts:route GET CLI_LOGIN_PATHS.whereami": "read",
+	"crons.ts:cron purge expired CLI approval requests":
+		"housekeeping: deletes requests a week past expiry",
+	"crons.ts:cron purge CLI login rows whose session has ended":
+		"housekeeping: deletes spent login rows whose session has ended",
 };
 
 /** The predicate: a writer's text that matches this reaches the activity log. */

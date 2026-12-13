@@ -11,7 +11,9 @@ const crons = cronJobs();
 // apart (01:15, 01:30, 01:45, then the lifecycle check at 02:00, the purges
 // through 02:45 with the system-log purge at 02:35, the view-count purge and salts together at 02:50, the
 // snapshot rebuild at 02:55, and the TV event reconcile in its own 03:00
-// slot) and carry no dependency on each other; see each note. The hourly
+// slot; the CLI approval purge at 02:35, between the 02:30 and 02:40 jobs, and
+// the CLI login row purge at 02:25)
+// and carry no dependency on each other; see each note. The hourly
 // occupancy job runs at minute 0 too, so it shares that minute with the 02:00
 // and 03:00 jobs. (01:00 UTC was the nightly door-key sweep, retired when the
 // app became the way to open the doors.)
@@ -86,6 +88,24 @@ crons.daily(
 	"purge old email quota counters",
 	{ hourUTC: 2, minuteUTC: 45 },
 	internal.emailQuota.purgeOld,
+	{}
+);
+
+// CLI approval requests, a week after they expired (cli/approvals.ts). Each
+// request lives 10 minutes, so the table only grows by the day's requests.
+crons.daily(
+	"purge expired CLI approval requests",
+	{ hourUTC: 2, minuteUTC: 35 },
+	internal.cli.approvals.purgeExpired,
+	{}
+);
+
+// Spent CLI login rows whose session has ended (cli/loginInternal.ts). Each row
+// keeps a CLI's location only while its session exists.
+crons.daily(
+	"purge CLI login rows whose session has ended",
+	{ hourUTC: 2, minuteUTC: 25 },
+	internal.cli.loginInternal.purgeEndedSessions,
 	{}
 );
 

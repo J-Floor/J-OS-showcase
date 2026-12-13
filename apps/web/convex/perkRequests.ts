@@ -175,6 +175,14 @@ async function openRequestFor(
  */
 export const requestPerk = can("view")
 	.the("Perks")
+	.viaCli({
+		command: "perks.request",
+		describe:
+			"Record a perk request for the caller, or return the caller's open request for that perk, and tell the perk's contact.",
+		whenToUse:
+			"Use when the caller themselves asks for a perk. It records the request under the signed-in person, not under a member who asked the board by email, WhatsApp or a call.",
+		approval: ["notify"],
+	})
 	.asMutation({
 		args: { perkId: v.id("perks"), note: v.optional(v.string()) },
 		handler: async (
@@ -229,6 +237,12 @@ export const requestPerk = can("view")
 /** The caller's open requests: what the sheet shows as "Requested on". */
 export const myOpenPerkRequests = can("view")
 	.the("Perks")
+	.viaCli({
+		command: "perks.my-open-requests",
+		describe: "The caller's own open perk requests.",
+		whenToUse:
+			"Use when the board member asks which perks they are waiting on, or whether their own request is still open.",
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<MyOpenPerkRequest[]> => {
@@ -257,6 +271,14 @@ type PerkRequestList = {
  */
 export const listPerkRequests = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.list-requests",
+		describe:
+			"Every perk request the board tracks, newest first, up to the list cap, with names joined in.",
+		whenToUse:
+			"Use when the board asks which perk requests are open, who asked for what, or wants to review requests across all perks.",
+		next: ["perks.decide"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<PerkRequestList> => {
@@ -276,6 +298,14 @@ export const listPerkRequests = can("manage")
  *  roster: far above real volume, and it bounds one response. */
 export const listRequestsForPerk = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.list-requests-for-perk",
+		describe:
+			"The requests made for one perk, newest first, up to the cap.",
+		whenToUse:
+			"Use when the board asks who has asked for one particular perk, such as a partner's discount.",
+		next: ["perks.decide"],
+	})
 	.asQuery({
 		args: { perkId: v.id("perks") },
 		handler: async (context, { perkId }): Promise<PerkRequestRow[]> => {
@@ -297,6 +327,14 @@ export const listRequestsForPerk = can("manage")
  *  of failing validation. */
 export const getPerkRequest = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.get-request",
+		describe:
+			"One perk request with its perk and names joined in, or null when the request, its perk or its requester is gone.",
+		whenToUse:
+			"Use when the board needs the current state of one perk request, such as before recording a decision on it.",
+		next: ["perks.decide"],
+	})
 	.asQuery({
 		args: { requestId: v.string() },
 		handler: async (context, args): Promise<PerkRequestRow | null> => {
@@ -355,6 +393,14 @@ async function moveRequest(
  *  status it already has is a no-op. */
 export const setPerkRequestStatus = can("manage")
 	.the("Perks")
+	.viaCli({
+		command: "perks.decide",
+		describe: "Record a board decision on a perk request.",
+		whenToUse:
+			"Use when a member's perk request has been answered anywhere (email, WhatsApp, a call), so J floor shows the outcome and the member is told.",
+		approval: ["notify"],
+		next: ["perks.list-requests"],
+	})
 	.asMutation({
 		args: { requestId: v.id("perkRequests"), status: perkRequestStatus },
 		handler: async (context, { requestId, status }): Promise<null> => {

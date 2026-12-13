@@ -150,6 +150,13 @@ export const setDoorsIntroSeen = can("view")
  */
 export const whatsappInvite = can("view")
 	.the("App")
+	.viaCli({
+		command: "onboarding.whatsapp-invite",
+		describe:
+			"Return the community WhatsApp group invite link, or null when none is configured.",
+		whenToUse:
+			"Use when a new member needs the invite to the community WhatsApp group, to send by email, a message or on a call. Returns null when J floor has no invite set up.",
+	})
 	.asQuery({
 		args: {},
 		handler: () => {

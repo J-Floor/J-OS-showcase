@@ -183,6 +183,14 @@ export const signAgreement = gatedInHandler.asAction({
 // ---------------------------------------------------------------------------
 export const verifyAgreement = can("view")
 	.the("Members")
+	.viaCli({
+		command: "agreements.verify",
+		describe:
+			"Check that a stored signed agreement still matches the hash recorded when it was signed.",
+		whenToUse:
+			"Use when a signed agreement is questioned by an email, a call or a board member, and the board must know whether the stored PDF is still the one signed. It checks storage against the record only, not the PDF seal, so it confirms the copy is unaltered.",
+		approval: [],
+	})
 	.asAction({
 		args: { personId: v.id("people") },
 		handler: async (

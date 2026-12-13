@@ -83,6 +83,14 @@ async function upsertSnapshot(
 
 export const snapshot = can("view")
 	.the("Analytics")
+	.viaCli({
+		command: "analytics.website-snapshot",
+		describe:
+			"Public website traffic figures for a chosen period, from the last refresh.",
+		whenToUse:
+			"Use when the board asks how the public website is doing over a period. For the app's own page views, use analytics views-summary.",
+		next: ["analytics.website-refresh"],
+	})
 	.asQuery({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }): Promise<SnapshotView> => {
@@ -134,6 +142,14 @@ export const recordFailure = internalMutation({
 
 export const refresh = can("view")
 	.the("Analytics")
+	.viaCli({
+		command: "analytics.website-refresh",
+		describe: "Refresh the cached public website traffic figures.",
+		whenToUse:
+			"Use when the website traffic figures look stale and the board needs current numbers before deciding. Read them afterwards with analytics website-snapshot.",
+		approval: [],
+		next: ["analytics.website-snapshot"],
+	})
 	.asAction({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }): Promise<RefreshOutcome> => {

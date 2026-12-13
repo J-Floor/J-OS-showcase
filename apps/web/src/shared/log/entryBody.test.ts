@@ -37,6 +37,39 @@ function grantEntry(outcome: string | undefined) {
 	);
 }
 
+describe("entryBody for a CLI-written row", () => {
+	it("says via CLI and the hostname after the actor's name", () => {
+		const entry = entryBody(
+			row({
+				kind: "perk.created",
+				module: "perks",
+				via: "cli",
+				sessionId: "s1",
+				cliHostname: "laptop",
+			})
+		);
+		expect(entry.actor).toBe("Ada Lovelace via CLI (laptop)");
+	});
+
+	it("says via CLI alone when the hostname is unknown", () => {
+		const entry = entryBody(
+			row({
+				kind: "perk.created",
+				module: "perks",
+				via: "cli",
+				sessionId: "s1",
+			})
+		);
+		expect(entry.actor).toBe("Ada Lovelace via CLI");
+	});
+
+	it("leaves the actor as the name for a web row", () => {
+		expect(
+			entryBody(row({ kind: "perk.created", module: "perks" })).actor
+		).toBe("Ada Lovelace");
+	});
+});
+
 describe("entryBody per module group", () => {
 	it("words a field edit as muted, with its before and after", () => {
 		const entry = entryBody(

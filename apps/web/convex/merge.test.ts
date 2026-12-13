@@ -176,6 +176,22 @@ async function seed(backend: Value) {
 			statusAt: 1,
 			statusById: drop,
 		});
+		await context.db.insert("cliLogins", {
+			codeHash: "cli-code-hash",
+			pollSecretHash: "cli-poll-hash",
+			hostname: "laptop",
+			createdAt: 1,
+			expiresAt: Date.now() + 60_000,
+			approvedBy: drop,
+		});
+		await context.db.insert("cliApprovals", {
+			requesterPersonId: drop,
+			sessionId: "s1",
+			items: [],
+			state: "expired",
+			createdAt: 1,
+			expiresAt: 2,
+		});
 		return { keep, drop, guest };
 	});
 }

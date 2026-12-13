@@ -25,6 +25,14 @@ type InviteConfirmStatus = Exclude<ConfirmStatus, "already">;
  */
 export const checkInToEvent = can("view")
 	.the("Events")
+	.viaCli({
+		command: "events.check-in",
+		describe:
+			"Check the caller in to a live event as their own attendance.",
+		whenToUse:
+			"Use when the caller (the signed-in board member) is at a live event now and wants their own attendance recorded. It cannot check anyone else in: a member who says by message that they are at an event checks in from their own app. To see who came, use events list-attendees.",
+		approval: [],
+	})
 	.asMutation({
 		args: { eventId: v.id("events") },
 		handler: async (context, { eventId }): Promise<{ ok: boolean }> => {

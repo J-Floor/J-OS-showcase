@@ -7,7 +7,7 @@ import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { hashTvSecret } from "./lib/tv/tokens.ts";
+import { hashPairingSecret } from "./lib/pairing/secrets.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -84,7 +84,7 @@ describe("activity log", () => {
 		const board = await someoneIn("board").signsInTo(backend);
 		const pairingId = await backend.run(async (context) =>
 			context.db.insert("tvPairings", {
-				codeHash: await hashTvSecret("PAIR-1"),
+				codeHash: await hashPairingSecret("PAIR-1"),
 				pollSecretHash: "unused",
 				expiresAt: Date.now() + 60_000,
 			})

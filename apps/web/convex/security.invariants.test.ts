@@ -28,7 +28,11 @@ import {
 	doesReach,
 } from "../test-stubs/sourceScan.ts";
 
+import { manifest } from "./cli/manifest.generated.ts";
+import type { ApprovalCategory } from "./lib/cliSpec.ts";
 import {
+	CLI_METHOD,
+	CLI_STEP,
 	CHAIN_METHODS,
 	KIND_BUILDERS,
 	PERMISSION_BUILDER,
@@ -76,6 +80,12 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"authorised by a hashed device token (one identical 401 for missing, unknown or revoked); read-only, returns the built pack zip, rate limited with the other device routes",
 	"http.ts:route TV_PATHS.schedule":
 		"authorised by a hashed device token (one identical 401 for missing, unknown or revoked); read-only, returns that device's own power schedule, rate limited with the other device routes",
+	"http.ts:route CLI_LOGIN_PATHS.start":
+		"CLI login start: the caller is a CLI with no identity yet; returns two random secrets, IP rate-limited, capped live rows, grants nothing until a signed-in board member approves",
+	"http.ts:route CLI_LOGIN_PATHS.poll":
+		"authorised by the 256-bit poll secret; delivers the session token once after board approval",
+	"http.ts:route CLI_LOGIN_PATHS.whereami":
+		"returns only the caller's own country from Cloudflare's header; no data, no state",
 	"http.ts:route WEBSITE_EVENTS_PATH":
 		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
 	"http.ts:route LEGACY_STATS_PATH":
@@ -103,7 +113,7 @@ const PUBLIC_BUILDER = new RegExp(
  *  the matched `export const name = ...(` text. */
 const CHAIN_BUILDERS = new Set([PERMISSION_BUILDER, ...KIND_BUILDERS]);
 const CHAIN_BUILDER_CALL = new RegExp(
-	String.raw`(?<![\w$.])(?:${PERMISSION_BUILDER}|(?:${KIND_BUILDERS.join("|")})\s*\.(?:${Object.values(CHAIN_METHODS).join("|")}))\(`,
+	String.raw`(?<![\w$.])(?:${PERMISSION_BUILDER}|(?:${KIND_BUILDERS.join("|")})\s*${CLI_STEP}\.(?:${Object.values(CHAIN_METHODS).join("|")}))\(`,
 	"g"
 );
 
@@ -140,8 +150,41 @@ const DOOR_FACTORY_IMPORTER = "lib/doorProviderEnv.ts";
  * textual: naming a gated `internal.x.y` or a gated helper anywhere in the
  * handler (even inside `scheduler.runAfter`) counts as reaching the gate.
  */
+/** The one identity read that gates nothing: the activity log stamps the CLI
+ *  session onto the row it writes (`lib/activity/log.ts`). Its text is read
+ *  as a plain call here, so every public writer does not count as gated
+ *  through it. Any other identity read still counts as a gate. */
+const LOG_STAMP_FILE = "lib/activity/log.ts";
+const LOG_STAMP_READ = "context.auth.getUserIdentity()";
+
+/** How many times the log module reads the stamp's identity call. */
+function logStampReads(sources: Sources): number {
+	const source = sources.get(LOG_STAMP_FILE) ?? "";
+	return source.split(LOG_STAMP_READ).length - 1;
+}
+
+/** The real log module must hold exactly one stamp read, or the skip would
+ *  hide a second, real gate. A sample with no log module passes through. */
+function withoutLogStamp(sources: Sources): Sources {
+	const reads = logStampReads(sources);
+	if (reads === 0) return sources;
+	if (reads !== 1)
+		throw new Error(
+			`${LOG_STAMP_FILE} must read ${LOG_STAMP_READ} exactly once, found ${reads}; the stamp skip only covers that one read`
+		);
+	const stripped = new Map(sources);
+	stripped.set(
+		LOG_STAMP_FILE,
+		(sources.get(LOG_STAMP_FILE) ?? "").replace(
+			LOG_STAMP_READ,
+			"context.auth.stampCli()"
+		)
+	);
+	return stripped;
+}
+
 function ungatedPublicFunctions(sources: Sources): string[] {
-	const index = reachIndex(sources, GATE_CALL);
+	const index = reachIndex(withoutLogStamp(sources), GATE_CALL);
 	return publicFunctions(sources)
 		.filter(
 			(publicFunction) =>
@@ -502,6 +545,158 @@ function doorWriteViolations(sources: Sources): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// Rule 5: the CLI never reaches the space, the devices or self-service
+// ---------------------------------------------------------------------------
+
+/** Gate subjects the CLI never reaches: the space page, and its Wi-Fi and
+ *  house rules. Every TV function is `Space`, so the TV pairing, devices,
+ *  slides, config and packs are covered too. */
+const CLI_EXCLUDED_SUBJECTS = ["Space", "SpaceInfo"];
+
+/** Whole files the CLI never reaches: the door, the TV and the Wi-Fi. */
+const CLI_EXCLUDED_FILE = /^(?:door|tv)\w*\.ts$|^wifi\.ts$/;
+
+/** Single functions the CLI never reaches, whatever their subject: the
+ *  caller's own telemetry, Wi-Fi log, onboarding, agreement and push
+ *  subscription, and the occupancy counter. Key is `file:export`. */
+const CLI_EXCLUDED_EXPORTS = [
+	"people.ts:logWifiOpen",
+	"people.ts:setLastPath",
+	"people.ts:getLastPath",
+	"appViews.ts:recordView",
+	"notify/subscriptions.ts:subscribe",
+	"notify/subscriptions.ts:unsubscribe",
+	"onboarding.ts:completeStep",
+	"onboarding.ts:getOnboardingHost",
+	"onboarding.ts:getState",
+	"onboarding.ts:resume",
+	"onboarding.ts:setDoorsIntroSeen",
+	"agreements.ts:previewAgreement",
+	"agreements.ts:signAgreement",
+	"occupancy.ts:current",
+];
+
+/** The head of a public builder chain: the subject of a permission chain (or
+ *  none for gatedInHandler / publicEndpoint), and whether a `.viaCli(` step
+ *  follows it. */
+const CHAIN_HEAD = new RegExp(
+	String.raw`^(?:${PERMISSION_BUILDER}\(\s*"\w+"\s*\)\s*\.the\(\s*"(\w+)"\s*\)|(?:${KIND_BUILDERS.join("|")}))(\s*\.${CLI_METHOD}\()?`
+);
+
+function cliExposureViolations(sources: Sources): string[] {
+	const out: string[] = [];
+	for (const { file, key, literal } of publicFunctions(sources)) {
+		const head = CHAIN_HEAD.exec(literal);
+		if (!head?.[2]) continue;
+		const subject = head[1];
+		if (CLI_EXCLUDED_SUBJECTS.includes(subject))
+			out.push(
+				`${key}: gate subject ${subject} is never exposed to the CLI`
+			);
+		if (CLI_EXCLUDED_FILE.test(file))
+			out.push(`${key}: the ${file} family is never exposed to the CLI`);
+		if (CLI_EXCLUDED_EXPORTS.includes(key))
+			out.push(`${key}: never exposed to the CLI`);
+	}
+	return out;
+}
+
+/** Calls in a handler that send mail, notify people, or delete a row. Static
+ *  and textual: it sees only these names written directly in the handler. The
+ *  lifecycle helpers (`applyEvent`, `applyToAll`) are not here: they run for
+ *  every stage move, so a name match cannot tell an access change (approval)
+ *  from a stage move with none (`applications.setScore`). Access changes are
+ *  checked by the classification, not by this rule. */
+const APPROVAL_EFFECT = new RegExp(
+	String.raw`\b(?:sendEmail|notify)\(|\b(?:ctx|context)\.db\.delete\(`
+);
+
+/** An exposed function whose handler directly sends, notifies or deletes must
+ *  declare a non-empty `approval`. Limits: a call hidden inside another helper
+ *  is not seen, and a web-only function is not checked (it is not reachable
+ *  from the CLI, so it needs no approval). */
+function approvalViolations(sources: Sources): string[] {
+	const out: string[] = [];
+	for (const { key, literal } of publicFunctions(sources)) {
+		const head = CHAIN_HEAD.exec(literal);
+		if (!head?.[2]) continue;
+		const handlerAt = literal.search(/\bhandler:/);
+		if (handlerAt === -1) continue;
+		const effect = APPROVAL_EFFECT.exec(literal.slice(handlerAt));
+		if (effect === null) continue;
+		const approval = /\bapproval:\s*\[([^\]]*)\]/
+			.exec(literal.slice(0, handlerAt))?.[1]
+			.trim();
+		if (approval === undefined || approval === "")
+			out.push(
+				`${key} calls ${effect[0].replace(/\($/, "")} and declares no approval`
+			);
+	}
+	return out;
+}
+
+/** The least approval each shipped command must declare, from the `command`
+ *  and `category` columns of the plan's Appendix A (`docs/superpowers/plans/
+ *  2026-12-12-jfloor-cli.md`). Ids are the shipped ones: the table's
+ *  "perks set-request-status" is "perks.decide". A command may declare more
+ *  than its minimum, never less. The tv commands of Appendix A are not
+ *  shipped (Space is excluded), so they have no row here. */
+const MINIMUM_APPROVAL: Record<string, readonly ApprovalCategory[]> = {
+	"applications.decide": ["access", "notify"],
+	"applications.decide-many": ["access", "notify"],
+	"events.create": ["notify"],
+	"events.delete": ["delete"],
+	"events.update": ["notify", "delete"],
+	"guests.set-access": ["access", "notify"],
+	"guests.set-host": ["access"],
+	"guests.upgrade-to-member": ["access", "notify"],
+	"inventory.remove-category": ["delete"],
+	"inventory.remove-item": ["delete"],
+	"inventory.remove-item-type": ["delete"],
+	"people.complete-board-step": ["access"],
+	"people.kick-out": ["access"],
+	"people.transition": ["access", "notify"],
+	"people.transition-many": ["access", "notify"],
+	"people.update": ["access", "notify"],
+	"perks.create": ["notify"],
+	"perks.decide": ["notify"],
+	"perks.delete": ["delete"],
+	"perks.request": ["notify"],
+	"projects.create": ["notify"],
+	"projects.remove": ["delete"],
+	"projects.update": ["notify"],
+	"suggestions.approve-event": ["notify"],
+	"suggestions.remove": ["delete"],
+	"tasks.create": ["notify"],
+	"tasks.remove": ["delete"],
+	"tasks.remove-many": ["delete"],
+	"tasks.update": ["notify"],
+};
+
+/** Each command in `minimum` must be listed, and must declare every category
+ *  its minimum names. A command missing from `commands` is a violation too. */
+function approvalShortfalls(
+	commands: readonly { command: string; approval?: readonly string[] }[],
+	minimum: Record<string, readonly string[]>
+): string[] {
+	const out: string[] = [];
+	for (const [command, required] of Object.entries(minimum)) {
+		const found = commands.find((entry) => entry.command === command);
+		if (found === undefined) {
+			out.push(`${command}: not in the manifest`);
+			continue;
+		}
+		const declared = found.approval ?? [];
+		const missing = required.filter(
+			(category) => !declared.includes(category)
+		);
+		if (missing.length > 0)
+			out.push(`${command} lacks approval ${missing.join(", ")}`);
+	}
+	return out;
+}
+
+// ---------------------------------------------------------------------------
 // The real tree
 // ---------------------------------------------------------------------------
 
@@ -517,6 +712,10 @@ describe("security invariants (convex/)", () => {
 	});
 
 	it("every public function checks auth or is public on purpose", () => {
+		expect(
+			logStampReads(sources),
+			`${LOG_STAMP_FILE} must read ${LOG_STAMP_READ} exactly once: that is the one identity read the gate rule skips`
+		).toBe(1);
 		const ungated = ungatedPublicFunctions(sources);
 		const missing = ungated.filter((key) => !(key in PUBLIC_ON_PURPOSE));
 		expect(
@@ -599,6 +798,37 @@ describe("security invariants (convex/)", () => {
 	it("door writes go through the write switch", () => {
 		const violations = doorWriteViolations(sources);
 		expect(violations, violations.join("\n")).toEqual([]);
+	});
+
+	it("the CLI never reaches the space, the devices or self-service", () => {
+		const violations = cliExposureViolations(sources);
+		expect(violations, violations.join("\n")).toEqual([]);
+		const keys = publicFunctions(sources).map((entry) => entry.key);
+		const missing = CLI_EXCLUDED_EXPORTS.filter(
+			(key) => !keys.includes(key)
+		);
+		expect(
+			missing,
+			missing
+				.map(
+					(key) =>
+						`${key}: not a public function; remove it from CLI_EXCLUDED_EXPORTS`
+				)
+				.join("\n")
+		).toEqual([]);
+	});
+
+	it("an exposed function that deletes, sends or changes access declares approval", () => {
+		const violations = approvalViolations(sources);
+		expect(violations, violations.join("\n")).toEqual([]);
+	});
+
+	it("every command in the minimum table declares at least its approval categories", () => {
+		const shortfalls = approvalShortfalls(
+			manifest.commands,
+			MINIMUM_APPROVAL
+		);
+		expect(shortfalls, shortfalls.join("\n")).toEqual([]);
 	});
 });
 
@@ -816,6 +1046,55 @@ describe("security invariants self-checks", () => {
 		expect(tokenMintViolations(sample)).toEqual(["people.ts:2"]);
 	});
 
+	it("parses an .viaCli() step on can and gatedInHandler as part of the chain", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				[
+					`import { can, gatedInHandler } from "./lib/functions.ts";`,
+					`export const gated = can("manage").the("Events").viaCli({ command: "events.decide", describe: "Decide (one).", whenToUse: "when asked" }).asMutation({ args: {}, handler: async () => {} });`,
+					`export const checked = gatedInHandler.viaCli({ command: "x.y", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+				].join("\n"),
+			],
+		]);
+		expect(publicFunctions(sample).map((entry) => entry.key)).toEqual([
+			"sample.ts:gated",
+			"sample.ts:checked",
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual([]);
+		expect(hiddenPublicBuilders(sample)).toEqual([]);
+	});
+
+	it("keeps a publicEndpoint chain with an .viaCli() step out of the gated set", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				`export const leak = publicEndpoint.viaCli({ command: "x.y", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async () => null });`,
+			],
+		]);
+		expect(publicFunctions(sample).map((entry) => entry.key)).toEqual([
+			"sample.ts:leak",
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual(["sample.ts:leak"]);
+	});
+
+	it("parses an .viaCli() annotation whose strings hold parens", () => {
+		const sample = new Map([
+			[
+				"sample.ts",
+				[
+					`export const cancel = can("manage").the("Events").viaCli({ command: "events.cancel", describe: "Cancel (or delete) an event", whenToUse: "when a board member cancels (or deletes) an event" }).asMutation({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+					`export const smile = gatedInHandler.viaCli({ command: "x.smile", describe: "Close ( early :)", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+				].join("\n"),
+			],
+		]);
+		expect(publicFunctions(sample).map((entry) => entry.key)).toEqual([
+			"sample.ts:cancel",
+			"sample.ts:smile",
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual([]);
+	});
+
 	it("flags a chain builder imported under another name", () => {
 		const sample = new Map([
 			[
@@ -875,6 +1154,101 @@ describe("security invariants self-checks", () => {
 		).toEqual([
 			`${ROLE_BUILDER_MODULE}: CALLER_REFUSAL does not name an internalQuery export of this module`,
 		]);
+	});
+
+	it("flags a CLI exposure of the space, an excluded file or function", () => {
+		const cli = `.viaCli({ command: "x.y", describe: "d", whenToUse: "w" })`;
+		const sample = new Map([
+			[
+				"sample.ts",
+				[
+					`export const spaceRead = can("view").the("Space")${cli}.asQuery({ args: {}, handler: async () => null });`,
+					`export const infoRead = can("view").the("SpaceInfo")${cli}.asQuery({ args: {}, handler: async () => null });`,
+					`export const members = can("view").the("Members")${cli}.asQuery({ args: {}, handler: async () => null });`,
+					`export const hidden = can("view").the("Space").asQuery({ args: {}, handler: async () => null });`,
+				].join("\n"),
+			],
+			[
+				"people.ts",
+				`export const setLastPath = can("view").the("Members")${cli}.asMutation({ args: {}, handler: async () => null });`,
+			],
+			[
+				"doorLog.ts",
+				`export const list = gatedInHandler${cli}.asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+			],
+			[
+				"wifi.ts",
+				`export const read = can("view").the("Members")${cli}.asQuery({ args: {}, handler: async () => null });`,
+			],
+		]);
+		expect(cliExposureViolations(sample)).toEqual([
+			"sample.ts:spaceRead: gate subject Space is never exposed to the CLI",
+			"sample.ts:infoRead: gate subject SpaceInfo is never exposed to the CLI",
+			"people.ts:setLastPath: never exposed to the CLI",
+			"doorLog.ts:list: the doorLog.ts family is never exposed to the CLI",
+			"wifi.ts:read: the wifi.ts family is never exposed to the CLI",
+		]);
+	});
+
+	it("flags an exposed delete, send or access change with no approval", () => {
+		const cli = `.viaCli({ command: "x.y", describe: "d", whenToUse: "w"`;
+		const sample = new Map([
+			[
+				"a.ts",
+				`export const drop = can("manage").the("Events")${cli}, approval: ["delete"] }).asMutation({ args: {}, handler: async (ctx) => { await ctx.db.delete(id); } });`,
+			],
+			[
+				"b.ts",
+				`export const drop = can("manage").the("Events")${cli} }).asMutation({ args: {}, handler: async (ctx) => { await ctx.db.delete(id); } });`,
+			],
+			[
+				"c.ts",
+				`export const mail = can("manage").the("Members")${cli}, approval: [] }).asMutation({ args: {}, handler: async (ctx) => { await sendEmail(ctx, {}); } });`,
+			],
+			[
+				"g.ts",
+				`export const ping = can("manage").the("Members")${cli} }).asMutation({ args: {}, handler: async (ctx) => { await notify(ctx, {}); } });`,
+			],
+			[
+				"e.ts",
+				`export const quiet = can("manage").the("Members").asMutation({ args: {}, handler: async (ctx) => { await ctx.db.delete(id); } });`,
+			],
+			[
+				"f.ts",
+				`export const read = can("view").the("Members")${cli} }).asQuery({ args: {}, handler: async (ctx) => ctx.db.get(id) });`,
+			],
+		]);
+		expect(approvalViolations(sample)).toEqual([
+			"b.ts:drop calls ctx.db.delete and declares no approval",
+			"c.ts:mail calls sendEmail and declares no approval",
+			"g.ts:ping calls notify and declares no approval",
+		]);
+	});
+
+	it("flags a minimum-table command that drops a category, and one missing from the manifest", () => {
+		const kickOut = manifest.commands.find(
+			(entry) => entry.command === "people.kick-out"
+		);
+		expect(kickOut).toBeDefined();
+		const downgraded = manifest.commands.map((entry) =>
+			entry.command === "people.kick-out"
+				? { ...entry, approval: [] }
+				: entry
+		);
+		expect(approvalShortfalls(downgraded, MINIMUM_APPROVAL)).toEqual([
+			"people.kick-out lacks approval access",
+		]);
+		expect(
+			approvalShortfalls(
+				manifest.commands.filter(
+					(entry) => entry.command !== "perks.decide"
+				),
+				MINIMUM_APPROVAL
+			)
+		).toEqual(["perks.decide: not in the manifest"]);
+		expect(approvalShortfalls(manifest.commands, MINIMUM_APPROVAL)).toEqual(
+			[]
+		);
 	});
 
 	describe("door writes", () => {
@@ -984,5 +1358,44 @@ describe("security invariants self-checks", () => {
 				`lib/occupancy/x.ts: imports make from ${DOOR_ADAPTER}; use doorProvider() from ${DOOR_FACTORY_IMPORTER}`,
 			]);
 		});
+	});
+});
+
+describe("security invariants: the log stamp is not a gate", () => {
+	it("reads the log stamp's identity call as a plain call, and only that one", () => {
+		const sample: Sources = new Map([
+			[LOG_STAMP_FILE, `const id = await ${LOG_STAMP_READ};`],
+			["sample.ts", `const id = await ctx.auth.getUserIdentity();`],
+		]);
+		const stripped = withoutLogStamp(sample);
+		expect(stripped.get(LOG_STAMP_FILE)).not.toContain(LOG_STAMP_READ);
+		expect(stripped.get("sample.ts")).toBe(sample.get("sample.ts"));
+	});
+
+	it("refuses a log module that reads the stamp twice", () => {
+		const sample: Sources = new Map([
+			[
+				LOG_STAMP_FILE,
+				`const a = await ${LOG_STAMP_READ};\nconst b = await ${LOG_STAMP_READ};`,
+			],
+		]);
+		expect(() => withoutLogStamp(sample)).toThrow(/exactly once, found 2/);
+	});
+
+	it("reports a public mutation whose only identity read comes through logActivity as ungated", () => {
+		const sample: Sources = new Map([
+			[
+				LOG_STAMP_FILE,
+				`export async function logActivity(context) { return context.auth.getUserIdentity(); }`,
+			],
+			[
+				"sample.ts",
+				[
+					`import { logActivity } from "./lib/activity/log.ts";`,
+					`export const write = mutation({ args: {}, handler: async (ctx) => logActivity(ctx, {}) });`,
+				].join("\n"),
+			],
+		]);
+		expect(ungatedPublicFunctions(sample)).toEqual(["sample.ts:write"]);
 	});
 });

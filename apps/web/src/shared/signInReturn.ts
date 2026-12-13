@@ -1,7 +1,7 @@
 /** Pages a signed-out visitor is sent back to after signing in. A short list on
  *  purpose: the destination comes from the URL, so it is never trusted past it. */
 const PLACEHOLDER_ORIGIN = "https://app.invalid";
-const RETURNABLE_PATHS = new Set(["/tv/pair"]);
+const RETURNABLE_PATHS = new Set(["/tv/pair", "/cli/login", "/cli/approve"]);
 
 /** Where `/signin` should send a signed-out visitor who asked for `target`
  *  (a path plus query): back to `target` after sign-in when it is returnable. */

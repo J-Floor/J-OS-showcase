@@ -554,6 +554,12 @@ export default defineSchema({
 		email: v.optional(v.string()),
 		slot: v.optional(lockSlot),
 		outcome: v.optional(doorLogOutcome),
+		// Set only when the write ran under a CLI identity: the CLI session's id
+		// (not its token) and the hostname the session was minted for, read at
+		// write time because the session row is deleted when the session ends.
+		via: v.optional(v.literal("cli")),
+		sessionId: v.optional(v.string()),
+		cliHostname: v.optional(v.string()),
 		details: activityDetails,
 		// Written by `logActivity` (`lib/activity/searchText.ts`); never read
 		// by a client. Optional until `backfillSearchText` has run on every row.
@@ -636,7 +642,9 @@ export default defineSchema({
 		// a Google Drive we don't control, so exactly one of these is set.
 		fileId: v.optional(v.id("_storage")),
 		sourceUrl: v.optional(v.string()),
-	}).index("by_person", ["personId"]),
+	})
+		.index("by_person", ["personId"])
+		.index("by_fileId", ["fileId"]),
 	projects: defineTable({
 		...projectFields,
 		// Optional so erasing the creator (`purge.purgeEmail`) keeps the row.
@@ -967,7 +975,9 @@ export default defineSchema({
 	boardSignatures: defineTable({
 		slug: v.string(),
 		fileId: v.id("_storage"),
-	}).index("by_slug", ["slug"]),
+	})
+		.index("by_slug", ["slug"])
+		.index("by_fileId", ["fileId"]),
 
 	/**
 	 * Board-editable space Wi-Fi credentials. A singleton: at most one row,
@@ -1058,6 +1068,35 @@ export default defineSchema({
 		.index("by_pollSecretHash", ["pollSecretHash"])
 		.index("by_expiresAt", ["expiresAt"]),
 
+	/** CLI sign-in requests: the CLI asks, a signed-in board member approves on the web, and the approved poll mints the session. */
+	cliLogins: defineTable({
+		/** SHA-256 hex of the code in the login link. */
+		codeHash: v.string(),
+		/** SHA-256 hex of the secret only the CLI holds. */
+		pollSecretHash: v.string(),
+		/** The machine's name, `[A-Za-z0-9._-]`, at most 64 characters. */
+		hostname: v.string(),
+		/** The caller's IP, from `cf-connecting-ip`. Cleared when the poll spends the row. */
+		ip: v.optional(v.string()),
+		/** ISO code from `cf-ipcountry`, when present. */
+		country: v.optional(v.string()),
+		/** The RDAP network name, filled by a scheduled action; absent when the lookup failed. */
+		network: v.optional(v.string()),
+		createdAt: v.number(),
+		expiresAt: v.number(),
+		/** The board member who approved it. */
+		approvedBy: v.optional(v.id("people")),
+		denied: v.optional(v.boolean()),
+		/** The board member who denied it. */
+		deniedBy: v.optional(v.id("people")),
+		/** Set when the poll mints the session; the row is then spent. */
+		sessionId: v.optional(v.string()),
+	})
+		.index("by_codeHash", ["codeHash"])
+		.index("by_pollSecretHash", ["pollSecretHash"])
+		.index("by_expiresAt", ["expiresAt"])
+		.index("by_sessionId", ["sessionId"]),
+
 	/**
 	 * Deals J floor negotiated with partners. `validUntil` is an inclusive
 	 * Zurich date (`lib/perks#isPerkExpired`); absent, the perk never expires.
@@ -1112,4 +1151,35 @@ export default defineSchema({
 	})
 		.index("by_window", ["window"])
 		.index("by_startsAt", ["startsAt"]),
+
+	/**
+	 * A CLI command waiting for a board member's approval (`cli/approvals.ts`).
+	 * `items` are the calls the approval covers, each with its canonical args
+	 * JSON, so a call matches only the exact args that were approved. Rows
+	 * expire 10 minutes after the request; a daily job deletes them a week on.
+	 */
+	cliApprovals: defineTable({
+		requesterPersonId: v.id("people"),
+		sessionId: v.string(),
+		items: v.array(
+			v.object({
+				command: v.string(),
+				argsJson: v.string(),
+				label: v.string(),
+				status: v.union(v.literal("open"), v.literal("used")),
+			})
+		),
+		state: v.union(
+			v.literal("pending"),
+			v.literal("approved"),
+			v.literal("denied"),
+			v.literal("expired"),
+			v.literal("done")
+		),
+		createdAt: v.number(),
+		expiresAt: v.number(),
+	})
+		.index("by_requester", ["requesterPersonId", "createdAt"])
+		.index("by_sessionId", ["sessionId"])
+		.index("by_expiresAt", ["expiresAt"]),
 });

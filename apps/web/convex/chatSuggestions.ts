@@ -71,6 +71,14 @@ async function closeSuggestion(
 
 export const list = can("view")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.list",
+		describe:
+			"List suggestions taken from chat, optionally filtered by status.",
+		whenToUse:
+			"Use when the board asks what chat has suggested (a congratulations message, an opinion or an event) or what still waits for a decision.",
+		next: ["suggestions.approve", "suggestions.list-pending-events"],
+	})
 	.asQuery({
 		args: { status: v.optional(suggestionStatus) },
 		handler: async (context, { status }) => {
@@ -87,6 +95,14 @@ export const list = can("view")
 
 export const listPendingEvents = can("view")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.list-pending-events",
+		describe:
+			"List the event suggestions from chat that nobody has decided yet.",
+		whenToUse:
+			"Use when the board asks which events chat has proposed that are still undecided. For all suggestion kinds, use suggestions list.",
+		next: ["suggestions.approve-event"],
+	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
@@ -102,6 +118,15 @@ export const listPendingEvents = can("view")
 
 export const approveEvent = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.approve-event",
+		describe:
+			"Approve a pending event suggestion and create the event from it.",
+		whenToUse:
+			"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves.",
+		approval: ["notify"],
+		next: ["events.list"],
+	})
 	.asMutation({
 		args: {
 			id: v.id("chatSuggestions"),
@@ -149,6 +174,14 @@ export const approveEvent = can("manage")
 
 export const approve = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.approve",
+		describe:
+			"Approve a pending congratulations or opinion suggestion, with the wording the board chose.",
+		whenToUse:
+			"Use when the board okays a congratulations message or an opinion taken from chat. For an event, use suggestions approve-event.",
+		approval: [],
+	})
 	.asMutation({
 		args: {
 			id: v.id("chatSuggestions"),
@@ -200,6 +233,13 @@ export const approve = can("manage")
 
 export const reject = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.reject",
+		describe: "Reject a pending suggestion from chat.",
+		whenToUse:
+			"Use when the board decides a chat suggestion should not go ahead. The suggestion stays on record as rejected.",
+		approval: [],
+	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
@@ -215,6 +255,13 @@ export const reject = can("manage")
 
 export const markDone = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.mark-done",
+		describe: "Mark a pending suggestion about an existing event as done.",
+		whenToUse:
+			"Use when the board closes a chat suggestion about an existing event, so it leaves the open list. For a new event, use suggestions approve-event.",
+		approval: [],
+	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {
@@ -235,6 +282,14 @@ export const markDone = can("manage")
 
 export const remove = can("manage")
 	.the("Applications")
+	.viaCli({
+		command: "suggestions.remove",
+		describe:
+			"Delete an approved congratulations or opinion suggestion from the record.",
+		whenToUse:
+			"Use when the board wants an approved chat suggestion removed for good. J floor deletes it once a board member approves the delete.",
+		approval: ["delete"],
+	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },
 		handler: async (context, { id }): Promise<null> => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	countryName,
 	failureNotice,
 	isStale,
 	sampleNotice,
@@ -64,15 +63,6 @@ describe("topLabel", () => {
 			"Switzerland"
 		);
 		expect(topLabel([])).toBe("—");
-	});
-});
-
-describe("countryName", () => {
-	it("names an ISO region code", () => {
-		expect(countryName("CH")).toBe("Switzerland");
-	});
-	it("returns anything that is not a region unchanged", () => {
-		expect(countryName("Unknown")).toBe("Unknown");
 	});
 });
 

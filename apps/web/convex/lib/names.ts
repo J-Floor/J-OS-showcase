@@ -1,6 +1,6 @@
 import { asyncMap } from "convex-helpers";
 
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 import { readOnce, type Readers } from "./readOnce.ts";
@@ -17,6 +17,17 @@ export function displayName(person: {
 	lastName: string;
 }): string {
 	return `${person.firstName} ${person.lastName}`.trim();
+}
+
+/**
+ * The label the app shows for a document: a person's name, else its title,
+ * else its name. `fallback` when it has none of these.
+ */
+export function labelOf(doc: Doc<TableNames>, fallback: string): string {
+	if ("firstName" in doc && "lastName" in doc) return displayName(doc);
+	if ("title" in doc && typeof doc.title === "string") return doc.title;
+	if ("name" in doc && typeof doc.name === "string") return doc.name;
+	return fallback;
 }
 
 /**

@@ -1,7 +1,10 @@
 import { convexTest } from "convex-test";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { withAuthComponents } from "../../../test-stubs/authComponents.ts";
+import { components } from "../../_generated/api";
 import schema from "../../schema.ts";
+import { CLI_USER_AGENT_PREFIX } from "../cliSpec.ts";
 
 import {
 	type DetailsKeyCheck,
@@ -141,6 +144,81 @@ describe("subjectOf", () => {
 	it("returns null for a key with no table", () => {
 		expect(subjectOf(":x")).toBeNull();
 		expect(subjectOf("perks")).toBeNull();
+	});
+});
+
+describe("logActivity under a CLI identity", () => {
+	const T0 = Date.UTC(2026, 11, 12, 9, 0, 0);
+
+	/** A live auth session for `userId`, minted for a CLI on `hostname`. */
+	async function cliSession(
+		backend: ReturnType<typeof convexTest>,
+		userId: string,
+		hostname: string
+	): Promise<string> {
+		const session = (await backend.mutation(
+			components.betterAuth.adapter.create,
+			{
+				input: {
+					model: "session",
+					data: {
+						userId,
+						token: `token-${userId}`,
+						expiresAt: T0 + 86_400_000,
+						createdAt: T0,
+						updatedAt: T0,
+						userAgent: CLI_USER_AGENT_PREFIX + hostname,
+					},
+				},
+			}
+		)) as { _id: string };
+		return session._id;
+	}
+
+	it("stores via, the session id and its hostname on a CLI write", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		const sessionId = await cliSession(backend, "user-1", "laptop");
+		const row = await backend
+			.withIdentity({ subject: "user-1", client: "cli", sessionId })
+			.run(async (context) => {
+				const id = await logActivity(context, {
+					kind: "perk.created",
+					actorId: await context.db.insert("people", {
+						email: "ada@example.com",
+						firstName: "Ada",
+						lastName: "Example",
+						tier: "board",
+						stage: "active",
+						stageSince: 0,
+					}),
+					label: "Cloud credits",
+					details: { type: "none" },
+				});
+				return context.db.get(id);
+			});
+		expect(row).toMatchObject({
+			via: "cli",
+			sessionId,
+			cliHostname: "laptop",
+		});
+	});
+
+	it("leaves via, sessionId and cliHostname off a web write", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		const row = await backend
+			.withIdentity({ subject: "user-1", client: "web" })
+			.run(async (context) => {
+				const id = await logActivity(context, {
+					kind: "system.retention",
+					system: true,
+					label: "Door log",
+					details: { type: "count", count: 1 },
+				});
+				return context.db.get(id);
+			});
+		expect(row).not.toHaveProperty("via");
+		expect(row).not.toHaveProperty("sessionId");
+		expect(row).not.toHaveProperty("cliHostname");
 	});
 });
 

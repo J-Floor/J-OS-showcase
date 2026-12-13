@@ -13,18 +13,21 @@ import { type JSX, Show } from "solid-js";
 import { Can, useCan } from "../../lib/ability.tsx";
 import { useConfirmedSignOut } from "../../modules/auth/SignOutButton.tsx";
 import { ICONS } from "../../shared/icons.ts";
+import { openSettings } from "../settings/settingsState.ts";
 
 import { openNotifications } from "./notificationsState.ts";
 import { useUnreadBadge } from "./unread.ts";
 
 type TopbarActions = {
 	openNotifications: () => void;
+	openSettings: () => void;
 	cycleTheme: () => void;
 	signOut: () => Promise<void>;
 };
 
 export function runTopbarAction(value: string, actions: TopbarActions): void {
 	if (value === "notifications") actions.openNotifications();
+	else if (value === "settings") actions.openSettings();
 	else if (value === "theme") actions.cycleTheme();
 	else if (value === "signout") void actions.signOut();
 }
@@ -47,8 +50,8 @@ export function NotificationsBell(): JSX.Element {
 }
 
 /**
- * The folded topbar's one menu: Notifications (not for staff), Theme, Sign out
- * (which asks first, like the icon). A roomy bar shows the same actions as
+ * The folded topbar's one menu: Notifications (not for staff), Settings (board
+ * only), Theme, Sign out (which asks first, like the icon). A roomy bar shows the same actions as
  * separate controls; app.module.scss swaps the two by the bar's own width
  * (a container query), not the viewport's. The trigger and the Notifications
  * item carry the unread count the bell shows.
@@ -69,6 +72,7 @@ export function TopbarMenu(): JSX.Element {
 			onSelect={(details) => {
 				runTopbarAction(details.value, {
 					openNotifications,
+					openSettings,
 					cycleTheme: cycle,
 					signOut,
 				});
@@ -95,6 +99,11 @@ export function TopbarMenu(): JSX.Element {
 						<Show when={unread.badge()}>
 							{(text) => <Badge status="info">{text()}</Badge>}
 						</Show>
+					</Menu.Item>
+				</Can>
+				<Can I="manage" the="Cli">
+					<Menu.Item value="settings">
+						<Icon>{ICONS.settings}</Icon>Settings
 					</Menu.Item>
 				</Can>
 				<Menu.Item value="theme">

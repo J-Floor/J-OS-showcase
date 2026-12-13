@@ -77,6 +77,13 @@ export const activityKind = v.union(
 	v.literal("chatSuggestion.rejected"),
 	v.literal("chatSuggestion.done"),
 	v.literal("chatSuggestion.deleted"),
+	// cli
+	v.literal("cli.login_approved"),
+	v.literal("cli.login_denied"),
+	v.literal("cli.signed_in"),
+	v.literal("cli.session_revoked"),
+	v.literal("cli.command_approved"),
+	v.literal("cli.command_denied"),
 	// system
 	v.literal("system.retention"),
 	v.literal("system.suggestions_received"),
@@ -95,6 +102,7 @@ export const activityModule = v.union(
 	v.literal("tv"),
 	v.literal("space"),
 	v.literal("chat"),
+	v.literal("cli"),
 	v.literal("system")
 );
 export type ActivityModule = Infer<typeof activityModule>;
@@ -124,6 +132,7 @@ const AREA_MODULE: Record<Area, ActivityModule> = {
 	tv: "tv",
 	wifi: "space",
 	chatSuggestion: "chat",
+	cli: "cli",
 	system: "system",
 };
 

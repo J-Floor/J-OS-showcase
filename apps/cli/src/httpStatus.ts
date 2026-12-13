@@ -1,0 +1,9 @@
+export const HTTP_OK = 200;
+export const HTTP_GONE = 410;
+export const HTTP_FORBIDDEN = 403;
+export const HTTP_NOT_FOUND = 404;
+export const HTTP_UNAUTHORIZED = 401;
+export const HTTP_TOO_MANY_REQUESTS = 429;
+export const HTTP_SERVICE_UNAVAILABLE = 503;
+export const HTTP_SERVER_ERROR_MIN = 500;
+export const HTTP_SERVER_ERROR_MAX = 599;

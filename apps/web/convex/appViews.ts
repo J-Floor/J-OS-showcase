@@ -277,6 +277,12 @@ export const recordView = can("view")
 
 export const today = can("view")
 	.the("Analytics")
+	.viaCli({
+		command: "analytics.views-today",
+		describe: "Today's page-view counts for one app page, by role.",
+		whenToUse:
+			"Use when the board asks how many people viewed one app page today. For a period, use analytics views-summary.",
+	})
 	.asQuery({
 		args: { key: v.string() },
 		handler: async (context, { key }): Promise<RoleCounts> => {
@@ -471,6 +477,13 @@ async function labelled(
  *  of the day that drops out of `daily` in that gap; that is accepted. */
 export const summary = can("view")
 	.the("Analytics")
+	.viaCli({
+		command: "analytics.views-summary",
+		describe:
+			"Page-view counts and rankings for a chosen period, including today.",
+		whenToUse:
+			"Use when the board asks how many page views the app had over a period, or which pages drew the most. For one day, use analytics views-today; for the public website, use analytics website-snapshot.",
+	})
 	.asQuery({
 		args: { days: webAnalyticsRangeValidator },
 		handler: async (context, { days }) => {

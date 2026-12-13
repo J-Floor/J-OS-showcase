@@ -145,6 +145,13 @@ export const listBefore = can("view")
  *  Relevance order from the search index, one page at a time. */
 export const search = can("view")
 	.the("Log")
+	.viaCli({
+		command: "log.search",
+		describe:
+			"Search the log's row labels, newest matches by relevance, optionally narrowed by module, actor or person.",
+		whenToUse:
+			"Use when you do not know the id of the person, perk, event, item or task the board asks about, and only its name is known: who changed something, when, or what happened to it. Search does not match actor names: find the actor's person id first.",
+	})
 	.asQuery({
 		args: {
 			text: v.string(),
@@ -233,6 +240,13 @@ async function personRows(
 /** The history of one person (as subject, as actor, or both) or one entity, newest first. */
 export const forSubject = can("view")
 	.the("Log")
+	.viaCli({
+		command: "log.history",
+		describe:
+			"List the history of one person (as the subject or as the actor) or one entity, newest first, up to 200 rows.",
+		whenToUse:
+			"Use when you know the person, perk, event, item or task the board asks about (its id or key), and want its history. Pass a person id to see what happened to them (side about) or what they did (side by), or an entity key such as perks:<id>.",
+	})
 	.asQuery({
 		args: { subject: subjectArgument },
 		handler: async (context, { subject }): Promise<LogEntry[]> => {
