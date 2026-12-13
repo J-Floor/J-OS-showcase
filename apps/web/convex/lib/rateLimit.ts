@@ -28,6 +28,8 @@ const TV_PAIR_POLLS_PER_HOUR = 4000;
 const TV_DEVICE_REQUESTS_PER_HOUR = 600;
 const VIEW_RECORDS_PER_HOUR = 600;
 const CHAT_POSTS_PER_HOUR = 60;
+// The page asks once per mount, and only when the edge sent no country.
+const CLI_WHEREAMI_PER_HOUR = 60;
 
 export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	sendEmail: {
@@ -68,6 +70,11 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	cliLoginPoll: {
 		kind: "fixed window",
 		rate: TV_PAIR_POLLS_PER_HOUR,
+		period: HOUR,
+	},
+	cliLoginWhereami: {
+		kind: "fixed window",
+		rate: CLI_WHEREAMI_PER_HOUR,
 		period: HOUR,
 	},
 	tvDevice: {

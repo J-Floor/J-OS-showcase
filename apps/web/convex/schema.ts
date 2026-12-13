@@ -1078,7 +1078,7 @@ export default defineSchema({
 		hostname: v.string(),
 		/** The caller's IP, from `cf-connecting-ip`. Cleared when the poll spends the row. */
 		ip: v.optional(v.string()),
-		/** ISO code from `cf-ipcountry`, when present. */
+		/** ISO country code: from Cloudflare's `cf-ipcountry` when the edge sent one, else from RDAP for the IP. Absent when neither knows it. */
 		country: v.optional(v.string()),
 		/** The RDAP network name, filled by a scheduled action; absent when the lookup failed. */
 		network: v.optional(v.string()),

@@ -85,7 +85,7 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 	"http.ts:route CLI_LOGIN_PATHS.poll":
 		"authorised by the 256-bit poll secret; delivers the session token once after board approval",
 	"http.ts:route CLI_LOGIN_PATHS.whereami":
-		"returns only the caller's own country from Cloudflare's header; no data, no state",
+		"returns only the caller's own country: Cloudflare's header, else RDAP for the caller's IP, limited per IPv6 /64 or IPv4 address; no data, no state",
 	"http.ts:route WEBSITE_EVENTS_PATH":
 		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
 	"http.ts:route LEGACY_STATS_PATH":

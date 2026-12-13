@@ -179,3 +179,27 @@ describe("help snapshots", () => {
 		`);
 	});
 });
+
+describe("choice flags", () => {
+	it("lists the allowed words in the flag's placeholder", () => {
+		const entry = {
+			...(list ?? fail()),
+			args: {
+				type: "object",
+				value: {
+					module: {
+						fieldType: {
+							type: "union",
+							value: [
+								{ type: "literal", value: "people" },
+								{ type: "literal", value: "perks" },
+							],
+						},
+						optional: true,
+					},
+				},
+			},
+		};
+		expect(commandScreen(entry)._unsafeUnwrap()).toContain("  --module <people|perks>  optional");
+	});
+});

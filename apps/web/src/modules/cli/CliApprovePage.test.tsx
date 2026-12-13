@@ -10,16 +10,24 @@ import type { Decision } from "./decision.ts";
 
 type ServerState = "pending" | "approved" | "done" | "denied" | "expired";
 
-const { page, decide, queryError } = vi.hoisted(() => {
+const { page, reads, decide, queryError } = vi.hoisted(() => {
 	const page: { value: unknown } = { value: undefined };
+	const reads = { count: 0 };
 	const decide = vi.fn();
 	const queryError: { value: unknown } = { value: undefined };
-	return { page, decide, queryError };
+	return { page, reads, decide, queryError };
 });
+
+const { celebrate } = vi.hoisted(() => ({ celebrate: vi.fn() }));
+
+vi.mock("../../lib/celebrate.ts", () => ({ celebrate }));
 
 vi.mock("convex-solidjs", () => ({
 	useQuery: () => ({
-		data: () => page.value,
+		data: () => {
+			reads.count += 1;
+			return page.value;
+		},
 		error: () => queryError.value,
 		isLoading: () => false,
 	}),
@@ -76,6 +84,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	celebrate.mockReset();
 	cleanup();
 	vi.useRealTimers();
 	page.value = undefined;
@@ -229,9 +238,10 @@ describe("pending", () => {
 		queryError.value = new Error("boom");
 		renderPage("board");
 		expect(
-			screen.getByText(
-				"Couldn’t load this request. Reload the page to try again."
-			)
+			screen.getByText("Couldn’t load this request.")
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Reload the page to try again.")
 		).toBeInTheDocument();
 	});
 
@@ -386,5 +396,71 @@ describe("screenOf", () => {
 		expect(
 			screenOf(page as never, decision as Decision<ServerState>, now)
 		).toBe(expected);
+	});
+});
+
+describe("confetti", () => {
+	test("fires once when the server answers approved", async () => {
+		page.value = approvalPage();
+		decide.mockResolvedValue({ state: "approved" });
+		renderPage("board");
+		fireEvent.click(screen.getByRole("button", { name: "Approve all 2" }));
+		await settle();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+	});
+
+	test("does not fire on a denial", async () => {
+		page.value = approvalPage();
+		decide.mockResolvedValue({ state: "denied" });
+		renderPage("board");
+		fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+		await settle();
+		expect(
+			screen.getByText("Denied. Nothing changed.")
+		).toBeInTheDocument();
+		expect(celebrate).not.toHaveBeenCalled();
+	});
+
+	test("does not fire while the send is still pending", async () => {
+		page.value = approvalPage();
+		decide.mockReturnValue(new Promise(() => {}));
+		renderPage("board");
+		fireEvent.click(screen.getByRole("button", { name: "Approve all 2" }));
+		await settle();
+		expect(decide).toHaveBeenCalledTimes(1);
+		expect(celebrate).not.toHaveBeenCalled();
+	});
+
+	test("does not fire again when the page refetches after approval", async () => {
+		page.value = approvalPage();
+		decide.mockResolvedValue({ state: "approved" });
+		renderPage("board");
+		fireEvent.click(screen.getByRole("button", { name: "Approve all 2" }));
+		await settle();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+		const readsBefore = reads.count;
+		page.value = approvalPage({
+			state: "approved",
+			title: "Approved on another tab",
+		});
+		vi.advanceTimersByTime(1_000);
+		await settle();
+		expect(reads.count).toBeGreaterThan(readsBefore);
+		expect(
+			screen.getByText("Approved. Your CLI is running it.")
+		).toBeInTheDocument();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+	});
+
+	test("does not fire when the send is rejected", async () => {
+		page.value = approvalPage();
+		decide.mockRejectedValue(new Error("network down"));
+		renderPage("board");
+		fireEvent.click(screen.getByRole("button", { name: "Approve all 2" }));
+		await settle();
+		expect(
+			screen.getByText("Couldn’t send your decision. Try again.")
+		).toBeInTheDocument();
+		expect(celebrate).not.toHaveBeenCalled();
 	});
 });

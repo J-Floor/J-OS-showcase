@@ -11,17 +11,25 @@ import {
 	type LoginDecision,
 } from "./CliLoginPage.tsx";
 
-const { page, decide, queryError, viewerFetch } = vi.hoisted(() => {
+const { page, reads, decide, queryError, viewerFetch } = vi.hoisted(() => {
 	const page: { value: unknown } = { value: undefined };
+	const reads = { count: 0 };
 	const decide = vi.fn();
 	const queryError: { value: unknown } = { value: undefined };
 	const viewerFetch = vi.fn();
-	return { page, decide, queryError, viewerFetch };
+	return { page, reads, decide, queryError, viewerFetch };
 });
+
+const { celebrate } = vi.hoisted(() => ({ celebrate: vi.fn() }));
+
+vi.mock("../../lib/celebrate.ts", () => ({ celebrate }));
 
 vi.mock("convex-solidjs", () => ({
 	useQuery: () => ({
-		data: () => page.value,
+		data: () => {
+			reads.count += 1;
+			return page.value;
+		},
 		error: () => queryError.value,
 		isLoading: () => false,
 	}),
@@ -85,6 +93,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	celebrate.mockReset();
 	cleanup();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
@@ -135,10 +144,15 @@ describe("pending", () => {
 			"Approve only if you just ran jfloor login on laptop.example.com."
 		);
 		expect(
-			screen.getByText(/^Can: what you can do as board/)
-		).toHaveTextContent(
-			"Cannot: door, Wi-Fi. Deletes, member emails and access changes still ask you."
-		);
+			screen.getByText("What you can do as board.")
+		).toBeInTheDocument();
+		expect(screen.getByText("Use the door.")).toBeInTheDocument();
+		expect(screen.getByText("Use Wi-Fi.")).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Still asks you: deletes, member emails and access changes."
+			)
+		).toBeInTheDocument();
 	});
 
 	test("leaves out the IP and the network when the backend does not return them", async () => {
@@ -154,23 +168,17 @@ describe("pending", () => {
 		page.value = loginPage();
 		renderPage("board");
 		await settle();
-		expect(
-			screen.getByText("Started at 11:00 · 0 s ago")
-		).toBeInTheDocument();
+		expect(screen.getByText("11:00 · 0 s ago")).toBeInTheDocument();
 	});
 
 	test("the age ticks every second", async () => {
 		page.value = loginPage({ createdAt: NOW - 3_000 });
 		renderPage("board");
 		await settle();
-		expect(
-			screen.getByText("Started at 10:59 · 3 s ago")
-		).toBeInTheDocument();
+		expect(screen.getByText("10:59 · 3 s ago")).toBeInTheDocument();
 		vi.advanceTimersByTime(4_000);
 		await settle();
-		expect(
-			screen.getByText("Started at 10:59 · 7 s ago")
-		).toBeInTheDocument();
+		expect(screen.getByText("10:59 · 7 s ago")).toBeInTheDocument();
 	});
 
 	test("the page turns expired on its own at the expiry, without a server answer", async () => {
@@ -200,60 +208,70 @@ describe("the country badge", () => {
 		).toBeInTheDocument();
 	});
 
-	test("is hidden when they are in the same country", async () => {
+	test("shows no line when they are in the same country", async () => {
 		viewerIs("FR");
 		page.value = loginPage({ country: "FR" });
 		renderPage("board");
 		await settle();
 		expect(screen.queryByText("Different country")).toBeNull();
-		expect(
-			screen.getByText(/You are approving from France/)
-		).toBeInTheDocument();
+		expect(screen.queryByText(/You are approving from/)).toBeNull();
 	});
 
-	test("is hidden when the viewer's country is unknown", async () => {
+	test("shows no line when the viewer's country is unknown", async () => {
 		viewerIs(null);
 		page.value = loginPage({ country: "FR" });
 		renderPage("board");
 		await settle();
 		expect(screen.queryByText("Different country")).toBeNull();
-		expect(
-			screen.getByText(/You are approving from an unknown country/)
-		).toBeInTheDocument();
+		expect(screen.queryByText(/You are approving from/)).toBeNull();
 	});
 
-	test("is hidden when the login's country is unknown", async () => {
+	test("asks for care when the lookup found the network but no country", async () => {
 		viewerIs("DE");
-		page.value = loginPage({ country: null });
+		page.value = loginPage({ country: null, network: "EXAMPLE-NET" });
 		renderPage("board");
 		await settle();
 		expect(screen.queryByText("Different country")).toBeNull();
+		expect(
+			screen.getByText(
+				"We could not tell where this machine is. Approve only if you started it."
+			)
+		).toBeInTheDocument();
 	});
 
-	test("is hidden and the page still works when the whereami request fails", async () => {
+	test("shows no line while the machine's lookup has not answered", async () => {
+		viewerIs("DE");
+		page.value = loginPage({ country: null, network: null });
+		renderPage("board");
+		await settle();
+		expect(screen.queryByText("Different country")).toBeNull();
+		expect(
+			screen.queryByText(/We could not tell where this machine is/)
+		).toBeNull();
+	});
+
+	test("shows no line and the page still works when the whereami request fails", async () => {
 		viewerFetch.mockRejectedValue(new Error("offline"));
 		page.value = loginPage({ country: "FR" });
 		renderPage("board");
 		await settle();
 		expect(screen.queryByText("Different country")).toBeNull();
-		expect(
-			screen.getByText(/You are approving from an unknown country/)
-		).toBeInTheDocument();
+		expect(screen.queryByText(/You are approving from/)).toBeNull();
 		expect(
 			screen.getByRole("button", { name: "Approve" })
 		).toBeInTheDocument();
 	});
 
-	test("shows checking until the viewer's country settles", async () => {
+	test("shows no line while the viewer's country is still loading", async () => {
 		viewerFetch.mockReturnValue(new Promise(() => {}));
 		page.value = loginPage({ country: "FR" });
 		renderPage("board");
 		await settle();
-		expect(screen.getByText("checking…")).toBeInTheDocument();
-		expect(screen.queryByText("Different country")).toBeNull();
+		expect(screen.queryByText(/You are approving from/)).toBeNull();
+		expect(screen.queryByText("checking…")).toBeNull();
 	});
 
-	test("the viewer's row is warning when the countries differ and neutral otherwise", async () => {
+	test("the difference line is a warning status", async () => {
 		viewerIs("DE");
 		page.value = loginPage({ country: "FR" });
 		renderPage("board");
@@ -263,16 +281,6 @@ describe("the country badge", () => {
 				.getByText(/You are approving from Germany/)
 				.closest("[data-status]")
 		).toHaveAttribute("data-status", "warning");
-		cleanup();
-		viewerIs("FR");
-		page.value = loginPage({ country: "FR" });
-		renderPage("board");
-		await settle();
-		expect(
-			screen
-				.getByText(/You are approving from France/)
-				.closest("[data-status]")
-		).toHaveAttribute("data-status", "neutral");
 	});
 
 	test("the whereami request has a five-second timeout signal", async () => {
@@ -281,6 +289,54 @@ describe("the country badge", () => {
 		await settle();
 		const init = viewerFetch.mock.calls[0]?.[1] as { signal: AbortSignal };
 		expect(init.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	test("a country the page gains without a press moves the line with it", async () => {
+		viewerIs("DE");
+		page.value = loginPage({ country: "FR" });
+		renderPage("board");
+		await settle();
+		expect(screen.getByText("Different country")).toBeInTheDocument();
+		page.value = loginPage({ country: "DE" });
+		vi.advanceTimersByTime(1_000);
+		await settle();
+		expect(screen.queryByText("Different country")).toBeNull();
+	});
+
+	test("the viewer's answer that lands after Deny adds no line", async () => {
+		const answer: { resolve?: (value: unknown) => void } = {};
+		viewerFetch.mockReturnValue(
+			new Promise((resolve) => {
+				answer.resolve = resolve;
+			})
+		);
+		page.value = loginPage({ country: "FR" });
+		decide.mockReturnValue(new Promise(() => {}));
+		renderPage("board");
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+		await settle();
+		answer.resolve?.({
+			ok: true,
+			json: () => Promise.resolve({ country: "DE" }),
+		});
+		await settle();
+		expect(screen.queryByText("Different country")).toBeNull();
+	});
+
+	test("a country the page gains after Approve adds no line", async () => {
+		viewerIs("DE");
+		page.value = loginPage({ country: null });
+		decide.mockReturnValue(new Promise(() => {}));
+		renderPage("board");
+		await settle();
+		expect(screen.queryByText("Different country")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+		await settle();
+		page.value = loginPage({ country: "FR" });
+		vi.advanceTimersByTime(1_000);
+		await settle();
+		expect(screen.queryByText("Different country")).toBeNull();
 	});
 
 	test("asks the backend once, on mount", async () => {
@@ -328,9 +384,10 @@ describe("end screens from the page", () => {
 		renderPage("board");
 		await settle();
 		expect(
-			screen.getByText(
-				"Couldn’t load this request. Reload the page to try again."
-			)
+			screen.getByText("Couldn’t load this request.")
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Reload the page to try again.")
 		).toBeInTheDocument();
 	});
 });
@@ -472,5 +529,74 @@ describe("the screen for each state", () => {
 		],
 	])("%s", (_name, current, decision, now, expected) => {
 		expect(loginScreenOf(current, decision, now)).toBe(expected);
+	});
+});
+
+describe("confetti", () => {
+	test("fires once when the server answers approved", async () => {
+		page.value = loginPage();
+		decide.mockResolvedValue({ state: "approved" });
+		renderPage("board");
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+		await settle();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+	});
+
+	test("does not fire on a denial, or on a press alone", async () => {
+		page.value = loginPage();
+		decide.mockResolvedValue({ state: "denied" });
+		renderPage("board");
+		await settle();
+		expect(celebrate).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+		await settle();
+		expect(celebrate).not.toHaveBeenCalled();
+	});
+
+	test("does not fire while the send is still pending", async () => {
+		page.value = loginPage();
+		decide.mockReturnValue(new Promise(() => {}));
+		renderPage("board");
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+		await settle();
+		expect(decide).toHaveBeenCalledTimes(1);
+		expect(celebrate).not.toHaveBeenCalled();
+	});
+
+	test("does not fire again when the page refetches after approval", async () => {
+		page.value = loginPage();
+		decide.mockResolvedValue({ state: "approved" });
+		renderPage("board");
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+		await settle();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+		const readsBefore = reads.count;
+		page.value = loginPage({
+			state: "approved",
+			hostname: "other.example.com",
+		});
+		vi.advanceTimersByTime(1_000);
+		await settle();
+		expect(reads.count).toBeGreaterThan(readsBefore);
+		expect(
+			screen.getByText("Signed in. Go back to your terminal.")
+		).toBeInTheDocument();
+		expect(celebrate).toHaveBeenCalledTimes(1);
+	});
+
+	test("does not fire when the send is rejected", async () => {
+		page.value = loginPage();
+		decide.mockRejectedValue(new Error("network down"));
+		renderPage("board");
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+		await settle();
+		expect(
+			screen.getByText("Couldn’t send your decision. Try again.")
+		).toBeInTheDocument();
+		expect(celebrate).not.toHaveBeenCalled();
 	});
 });

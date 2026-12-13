@@ -5,9 +5,11 @@
 	@include page.screen(center);
 }
 
+// Sections of a card sit on one rhythm: away between them, near inside them.
 .card {
 	@include page.card(32rem);
 
+	gap: var(--jf-spacing-away);
 	text-align: start;
 }
 

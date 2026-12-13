@@ -12,12 +12,13 @@ import {
 
 import { api } from "../../../convex/_generated/api";
 import { useQuery } from "../../shared/data/useQuery.ts";
-import { InlineError } from "../../shared/InlineError.tsx";
 import { LoadingScreen } from "../../shared/LoadingScreen.tsx";
 import { MS_PER_SECOND } from "../../shared/time.ts";
 
+import { celebrateOnApproval } from "./approvalCelebration.ts";
 import styles from "./CliApprovePage.module.scss";
-import { LOAD_FAILED } from "./cliCopy.ts";
+import { LOAD_FAILED_NEXT, LOAD_FAILED_TITLE } from "./cliCopy.ts";
+import { CLI_ICONS, CliEndState } from "./CliEndState.tsx";
 import { CliRoute } from "./CliRoute.tsx";
 import { CliScreen } from "./CliScreen.tsx";
 import { clockTime, useNow } from "./clock.ts";
@@ -221,6 +222,7 @@ function Approval(props: { id: string }) {
 		});
 		return outcome?.state ?? null;
 	});
+	celebrateOnApproval(decision);
 
 	function screen(): PageScreen {
 		if (page.error() && decision().kind !== "answered") return "error";
@@ -243,27 +245,44 @@ function Approval(props: { id: string }) {
 					)}
 				</Match>
 				<Match when={screen() === "error"}>
-					<h1 class={styles.title}>Something went wrong.</h1>
-					<InlineError message={LOAD_FAILED} />
+					<CliEndState
+						status="error"
+						icon={CLI_ICONS.loadFailed}
+						title={LOAD_FAILED_TITLE}
+						next={LOAD_FAILED_NEXT}
+					/>
 				</Match>
 				<Match when={screen() === "approved"}>
-					<h1 class={styles.title}>
-						Approved. Your CLI is running it.
-					</h1>
-					<p class={styles.meta}>Go back to your terminal.</p>
+					<CliEndState
+						status="success"
+						icon={CLI_ICONS.approved}
+						title="Approved. Your CLI is running it."
+						next="Go back to your terminal."
+					/>
 				</Match>
 				<Match when={screen() === "denied"}>
-					<h1 class={styles.title}>Denied. Nothing changed.</h1>
+					<CliEndState
+						status="error"
+						icon={CLI_ICONS.denied}
+						title="Denied. Nothing changed."
+						next="Tell your agent what to do instead, or run the command again for a new link."
+					/>
 				</Match>
 				<Match when={screen() === "expired"}>
-					<h1 class={styles.title}>This request expired.</h1>
-					<p class={styles.meta}>
-						Nothing changed. Ask your agent to run the command again
-						for a new link.
-					</p>
+					<CliEndState
+						status="warning"
+						icon={CLI_ICONS.expired}
+						title="This request expired."
+						next="Nothing changed. Ask your agent to run the command again for a new link."
+					/>
 				</Match>
 				<Match when={screen() === "notFound"}>
-					<h1 class={styles.title}>Page not found.</h1>
+					<CliEndState
+						status="neutral"
+						icon={CLI_ICONS.notFound}
+						title="Page not found."
+						next="Check the link your CLI printed."
+					/>
 				</Match>
 			</Switch>
 		</CliScreen>

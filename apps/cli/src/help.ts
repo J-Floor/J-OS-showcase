@@ -18,6 +18,7 @@ const PLACEHOLDER_BY_KIND: Record<ArgumentSpec["kind"], string> = {
 	number: "<number>",
 	boolean: "",
 	json: "'<json>'",
+	choice: "<word>",
 };
 const NAME_OR_ID_PLACEHOLDER = "<id or name>";
 const GLOBAL_FLAG_LINES: readonly string[] = [
@@ -109,6 +110,7 @@ export function moduleScreen(manifest: CliManifest, module: CliModule): string[]
 /** An id arg of a name table also takes a name, so its placeholder says so. */
 function placeholderOf(spec: ArgumentSpec): string {
 	if (spec.kind === "id" && spec.resolvable === true) return NAME_OR_ID_PLACEHOLDER;
+	if (spec.kind === "choice") return `<${(spec.choices ?? []).join("|")}>`;
 	return PLACEHOLDER_BY_KIND[spec.kind];
 }
 

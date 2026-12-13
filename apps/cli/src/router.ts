@@ -18,6 +18,7 @@ import {
 	parseGlobal,
 	type ParsedCall,
 	UNLIMITED,
+	withPagination,
 } from "./flags.ts";
 import {
 	type ApprovalDeps,
@@ -236,11 +237,12 @@ async function runCommand(entry: CliCommand, route: Route): Promise<Outcome> {
 	const parseSpecs = isHeldCapable ? specs.value.map((spec) => ({ ...spec, optional: true })) : specs.value;
 	const parsed = parseCall(argv, parseSpecs);
 	if (parsed.isErr()) return renderFailure(parsed.error, mode, target);
-	const shape = shapeError(entry, parsed.value, specs.value, { isHeldCapable, isReadingStdin });
+	const call = withPagination(parsed.value, entry.args);
+	const shape = shapeError(entry, call, specs.value, { isHeldCapable, isReadingStdin });
 	if (shape !== undefined) return renderFailure(shape, mode, target);
 	if (client.isErr()) return renderFailure(client.error, mode, target);
 	const context: CallContext = { argv, entry, client: client.value, mode, options, manifest };
-	const built = await callsFor(context, parsed.value, specs.value, isReadingStdin);
+	const built = await callsFor(context, call, specs.value, isReadingStdin);
 	if (built.isErr()) return renderFailure(built.error, mode, target);
 	return dispatch(context, built.value, hasOwnLimit);
 }

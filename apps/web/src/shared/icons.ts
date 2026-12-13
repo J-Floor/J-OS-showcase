@@ -48,6 +48,7 @@ export const ICONS = {
 	name: "text_fields_alt",
 	role: "badge",
 	kickOut: "block",
+	blocked: "block",
 	signOut: "logout",
 	departed: "person_remove",
 	email: "mail",

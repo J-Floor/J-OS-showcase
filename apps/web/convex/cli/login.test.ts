@@ -817,3 +817,135 @@ describe("loginStateOf", () => {
 		).toBe(expected);
 	});
 });
+
+/** Stubs RDAP's answer for `IP`; other URLs reach the real fetch. */
+function stubRdap(answer: Record<string, unknown>) {
+	const realFetch = globalThis.fetch;
+	const rdap = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+		if (urlOf(input) === `https://rdap.org/ip/${IP}`)
+			return new Response(JSON.stringify(answer));
+		return realFetch(input, init);
+	});
+	vi.stubGlobal("fetch", rdap);
+	return rdap;
+}
+
+describe("RDAP country for the machine and the viewer", () => {
+	it("keeps RDAP's country on the row when the edge sent none", async () => {
+		const backend = harness();
+		await startLogin(backend, HOSTNAME, { "cf-ipcountry": "" });
+		const [row] = await rows(backend);
+		expect(row.country).toBeUndefined();
+		stubRdap({ name: "EXAMPLE-NET", country: "DE" });
+		await backend.action(internal.cli.loginInternal.lookupNetwork, {
+			id: row._id,
+		});
+		const [after] = await rows(backend);
+		expect(after.country).toBe("DE");
+		expect(after.network).toBe("EXAMPLE-NET");
+	});
+
+	it("does not replace the edge's country with RDAP's", async () => {
+		const backend = harness();
+		await startAndRead(backend);
+		const [row] = await rows(backend);
+		stubRdap({ name: "EXAMPLE-NET", country: "DE" });
+		await backend.action(internal.cli.loginInternal.lookupNetwork, {
+			id: row._id,
+		});
+		const [after] = await rows(backend);
+		expect(after.country).toBe("FR");
+	});
+
+	it("drops a malformed RDAP country", async () => {
+		const backend = harness();
+		await startLogin(backend, HOSTNAME, { "cf-ipcountry": "" });
+		const [row] = await rows(backend);
+		stubRdap({ name: "EXAMPLE-NET", country: "France" });
+		await backend.action(internal.cli.loginInternal.lookupNetwork, {
+			id: row._id,
+		});
+		const [after] = await rows(backend);
+		expect(after.country).toBeUndefined();
+		expect(after.network).toBe("EXAMPLE-NET");
+	});
+
+	it("whereami falls back to RDAP's country for the caller's IP", async () => {
+		const backend = harness();
+		stubRdap({ name: "EXAMPLE-NET", country: "DE" });
+		const response = await backend.fetch("/cli/login/whereami", {
+			headers: { "cf-connecting-ip": IP },
+		});
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ country: "DE" });
+	});
+
+	it("whereami prefers the edge's header over RDAP", async () => {
+		const backend = harness();
+		const rdap = stubRdap({ name: "EXAMPLE-NET", country: "DE" });
+		const response = await backend.fetch("/cli/login/whereami", {
+			headers: { "cf-connecting-ip": IP, "cf-ipcountry": "CH" },
+		});
+		expect(await response.json()).toEqual({ country: "CH" });
+		expect(rdap).not.toHaveBeenCalled();
+	});
+
+	it("whereami asks RDAP for nothing when the caller has no usable IP", async () => {
+		const backend = harness();
+		const rdap = stubRdap({ name: "EXAMPLE-NET", country: "DE" });
+		const response = await backend.fetch("/cli/login/whereami");
+		expect(await response.json()).toEqual({ country: null });
+		expect(rdap).not.toHaveBeenCalled();
+	});
+
+	it("whereami limits RDAP lookups per IPv6 /64: a limited caller gets null, another /64 still gets its country", async () => {
+		const backend = harness();
+		const rdap = vi.fn(() =>
+			Promise.resolve(
+				new Response(
+					JSON.stringify({ name: "EXAMPLE-NET", country: "DE" })
+				)
+			)
+		);
+		vi.stubGlobal("fetch", rdap);
+		function whereami(ip: string) {
+			return backend.fetch("/cli/login/whereami", {
+				headers: { "cf-connecting-ip": ip },
+			});
+		}
+		for (let index = 1; index <= 60; index += 1) {
+			await whereami(`2001:db8:1:2::${index.toString(16)}`);
+		}
+		expect(rdap).toHaveBeenCalledTimes(60);
+		const limited = await whereami("2001:db8:1:2:ffff::9");
+		expect(limited.status).toBe(200);
+		expect(await limited.json()).toEqual({ country: null });
+		expect(rdap).toHaveBeenCalledTimes(60);
+		const otherPrefix = await whereami("2001:db8:1:3::1");
+		expect(await otherPrefix.json()).toEqual({ country: "DE" });
+		expect(rdap).toHaveBeenCalledTimes(61);
+	});
+
+	it("whereami limits an IPv4 address on its own", async () => {
+		const backend = harness();
+		const rdap = vi.fn(() =>
+			Promise.resolve(
+				new Response(
+					JSON.stringify({ name: "EXAMPLE-NET", country: "DE" })
+				)
+			)
+		);
+		vi.stubGlobal("fetch", rdap);
+		function whereami(ip: string) {
+			return backend.fetch("/cli/login/whereami", {
+				headers: { "cf-connecting-ip": ip },
+			});
+		}
+		for (let index = 0; index < 60; index += 1)
+			await whereami("192.0.2.10");
+		const limited = await whereami("192.0.2.10");
+		expect(await limited.json()).toEqual({ country: null });
+		const other = await whereami("192.0.2.11");
+		expect(await other.json()).toEqual({ country: "DE" });
+	});
+});

@@ -59,7 +59,7 @@ function parseV4(ip: string): bigint | undefined {
 
 /** The groups of an IPv6 address with any `::` expanded to zero groups, or
  *  undefined when the shape cannot be an IPv6 address. */
-function expandV6Groups(ip: string): string[] | undefined {
+export function expandV6Groups(ip: string): string[] | undefined {
 	const halves = ip.split("::");
 	if (halves.length > 2) return undefined;
 	const head = halves[0] === "" ? [] : halves[0].split(":");

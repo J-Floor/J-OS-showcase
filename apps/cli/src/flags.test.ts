@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { argumentSpecs, limitOf, parseCall, parseGlobal, RESERVED_FLAGS } from "./flags.ts";
+import { argumentSpecs, DEFAULT_LIMIT, limitOf, parseCall, parseGlobal, RESERVED_FLAGS, withPagination } from "./flags.ts";
 import { fixtureManifest } from "./fixtures/manifest.fixture.ts";
 
 const decide = fixtureManifest.commands.find((entry) => entry.command === "perks.decide");
@@ -151,5 +151,88 @@ describe("limitOf", () => {
 		expect(limitOf({ help: false, all: false, json: false, full: false, stdin: false })).toBe(20);
 		expect(limitOf({ help: false, all: false, json: false, full: false, stdin: false, limit: Number.NaN })).toBe(20);
 		expect(limitOf({ help: false, all: false, json: false, full: false, stdin: false, limit: 3 })).toBe(3);
+	});
+});
+
+describe("choice args", () => {
+	const module = {
+		fieldType: {
+			type: "union",
+			value: [
+				{ type: "literal", value: "people" },
+				{ type: "literal", value: "perks" },
+			],
+		},
+		optional: true,
+	};
+	const specs = argumentSpecs({ type: "object", value: { module } })._unsafeUnwrap();
+
+	it("reads a union of string literals as a choice with its words", () => {
+		expect(specs).toEqual([
+			{ name: "module", flag: "module", kind: "choice", optional: true, choices: ["people", "perks"] },
+		]);
+	});
+
+	it("takes the bare word", () => {
+		expect(parseCall(["--module", "perks"], specs)._unsafeUnwrap().args).toEqual({ module: "perks" });
+	});
+
+	it.each([["a word outside the list"], ["a JSON string"]])("refuses %s and names the allowed words", (value) => {
+		const error = parseCall(["--module", value], specs)._unsafeUnwrapErr();
+		expect(error.message).toBe("--module takes one of: people, perks.");
+	});
+
+	it("keeps a mixed union as JSON", () => {
+		const mixed = {
+			fieldType: { type: "union", value: [{ type: "literal", value: "a" }, { type: "number" }] },
+			optional: false,
+		};
+		expect(argumentSpecs({ type: "object", value: { mixed } })._unsafeUnwrap()).toEqual([
+			{ name: "mixed", flag: "mixed", kind: "json", optional: false },
+		]);
+	});
+});
+
+describe("pagination", () => {
+	const paginated = {
+		type: "object",
+		value: {
+			text: { fieldType: { type: "string" }, optional: false },
+			paginationOpts: {
+				fieldType: {
+					type: "object",
+					value: { numItems: { fieldType: { type: "number" }, optional: false } },
+				},
+				optional: false,
+			},
+		},
+	};
+
+	it("offers no flag for the pagination argument", () => {
+		expect(argumentSpecs(paginated)._unsafeUnwrap().map((spec) => spec.flag)).toEqual(["text"]);
+	});
+
+	it("sends numItems from the default and a null cursor when no --limit is given", () => {
+		const specs = argumentSpecs(paginated)._unsafeUnwrap();
+		const call = parseCall(["--text", "ada"], specs)._unsafeUnwrap();
+		expect(withPagination(call, paginated).args).toEqual({
+			text: "ada",
+			paginationOpts: { numItems: DEFAULT_LIMIT, cursor: null },
+		});
+	});
+
+	it("uses --limit as the page size", () => {
+		const specs = argumentSpecs(paginated)._unsafeUnwrap();
+		const call = parseGlobal(["x", "y", "--limit", "7"])._unsafeUnwrap();
+		const parsed = parseCall(["--text", "ada"], specs)._unsafeUnwrap();
+		expect(withPagination({ ...parsed, global: call.global }, paginated).args.paginationOpts).toEqual({
+			numItems: 7,
+			cursor: null,
+		});
+	});
+
+	it("leaves a command without pagination alone", () => {
+		const call = parseCall([], [])._unsafeUnwrap();
+		expect(withPagination(call, list?.args)).toBe(call);
 	});
 });

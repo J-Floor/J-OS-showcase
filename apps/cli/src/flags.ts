@@ -13,7 +13,7 @@ import {
 import { EXIT_FAILED } from "./exitCodes.ts";
 import { isRecord } from "./guards.ts";
 
-export type ArgumentKind = "string" | "id" | "number" | "boolean" | "json";
+export type ArgumentKind = "string" | "id" | "number" | "boolean" | "json" | "choice";
 
 export type ArgumentSpec = {
 	/** The Convex argument name, e.g. `personId`. */
@@ -26,6 +26,8 @@ export type ArgumentSpec = {
 	table?: string;
 	/** Set on an id arg the server can resolve from a name (the manifest marks it). */
 	resolvable?: boolean;
+	/** The allowed words of a choice arg: a union of string literals in the validator. */
+	choices?: readonly string[];
 };
 
 type GlobalFlags = {
@@ -78,8 +80,11 @@ const GLOBAL_OPTIONS = {
 	deployment: { type: "string" },
 } as const satisfies NonNullable<ParseArgsConfig["options"]>;
 
+/** The Convex name of the pagination argument. A command that takes it is paged by the CLI. */
+const PAGINATION_ARG = "paginationOpts";
+
 type ValidatorField = {
-	fieldType?: { type?: unknown; tableName?: unknown };
+	fieldType?: { type?: unknown; tableName?: unknown; value?: unknown };
 	optional?: unknown;
 	resolvable?: unknown;
 };
@@ -94,9 +99,21 @@ function tableOf(field: ValidatorField): string | undefined {
 	return typeof table === "string" ? table : undefined;
 }
 
+/** The words of a union of string literals, e.g. `"people" | "perks"`. Undefined for any other union. */
+function choicesOf(field: ValidatorField): string[] | undefined {
+	const members = field.fieldType?.value;
+	if (field.fieldType?.type !== "union" || !Array.isArray(members)) return undefined;
+	const words = members.map((member: unknown) =>
+		isRecord(member) && member.type === "literal" && typeof member.value === "string" ? member.value : undefined
+	);
+	const literals = words.filter((word): word is string => word !== undefined);
+	return literals.length > 0 && literals.length === words.length ? literals : undefined;
+}
+
 function kindOf(field: ValidatorField): ArgumentKind {
 	const type = field.fieldType?.type;
 	if (type === "id") return "id";
+	if (choicesOf(field) !== undefined) return "choice";
 	if (type === "string") return "string";
 	if (type === "number" || type === "float64" || type === "int64")
 		return "number";
@@ -113,28 +130,38 @@ export function argumentSpecs(args: unknown): Result<ArgumentSpec[], CliError> {
 	if (!isRecord(args) || !isRecord(args.value)) return ok([]);
 	const specs: ArgumentSpec[] = [];
 	for (const [name, field] of Object.entries(args.value)) {
-		const validator: ValidatorField = isRecord(field) ? field : {};
-		const flag = toFlag(name);
-		if (RESERVED_FLAGS.includes(flag) && flag !== LIMIT_FLAG)
-			return err(
-				new CliError(
-					`Command argument "${name}" uses the reserved flag --${flag}. Rename the argument.`,
-					EXIT_FAILED,
-					{ code: MANIFEST_INVALID_CODE }
-				)
-			);
-		const kind = kindOf(validator);
-		const table = kind === "id" ? tableOf(validator) : undefined;
-		specs.push({
-			name,
-			flag,
-			kind,
-			optional: validator.optional === true,
-			...(table === undefined ? {} : { table }),
-			...(validator.resolvable === true && { resolvable: true }),
-		});
+		// The CLI fills the pagination argument itself (see withPagination), so no flag is offered.
+		if (name === PAGINATION_ARG && isPaginationField(field)) continue;
+		const spec = specOf(name, isRecord(field) ? field : {});
+		if (spec.isErr()) return err(spec.error);
+		specs.push(spec.value);
 	}
 	return ok(specs);
+}
+
+/** The flag spec of one argument. A name the CLI reserves is a manifest error. */
+function specOf(name: string, validator: ValidatorField): Result<ArgumentSpec, CliError> {
+	const flag = toFlag(name);
+	if (RESERVED_FLAGS.includes(flag) && flag !== LIMIT_FLAG)
+		return err(
+			new CliError(
+				`Command argument "${name}" uses the reserved flag --${flag}. Rename the argument.`,
+				EXIT_FAILED,
+				{ code: MANIFEST_INVALID_CODE }
+			)
+		);
+	const kind = kindOf(validator);
+	const table = kind === "id" ? tableOf(validator) : undefined;
+	const choices = kind === "choice" ? choicesOf(validator) : undefined;
+	return ok({
+		name,
+		flag,
+		kind,
+		optional: validator.optional === true,
+		...(table === undefined ? {} : { table }),
+		...(choices === undefined ? {} : { choices }),
+		...(validator.resolvable === true && { resolvable: true }),
+	});
 }
 
 const COMMAND_WORDS = 2;
@@ -286,7 +313,32 @@ function globalFlags(
 	};
 }
 
+/** Whether an args validator field is an object: the pagination options are one. */
+function isPaginationField(field: unknown): boolean {
+	return isRecord(field) && isRecord(field.fieldType) && field.fieldType.type === "object";
+}
+
+/** Whether a command is paginated: its args take the pagination options. The manifest decides, not the result. */
+export function takesPagination(args: unknown): boolean {
+	return isRecord(args) && isRecord(args.value) && isPaginationField(args.value[PAGINATION_ARG]);
+}
+
+/** A command's page request: the CLI sends `numItems` from --limit (or the default) and no cursor. */
+export function withPagination(call: ParsedCall, args: unknown): ParsedCall {
+	if (!takesPagination(args)) return call;
+	return {
+		...call,
+		args: { ...call.args, [PAGINATION_ARG]: { numItems: limitOf(call.global), cursor: null } },
+	};
+}
+
 function convert(spec: ArgumentSpec, raw: unknown): Result<unknown, CliError> {
+	if (spec.kind === "choice") {
+		const choices = spec.choices ?? [];
+		return choices.includes(String(raw))
+			? ok(raw)
+			: err(usageError(`--${spec.flag} takes one of: ${choices.join(", ")}.`));
+	}
 	if (spec.kind === "number") {
 		const value = Number(raw);
 		if (typeof raw === "string" && raw !== "" && Number.isFinite(value))

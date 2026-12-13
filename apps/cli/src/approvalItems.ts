@@ -50,10 +50,15 @@ const KIND_WORDS: Record<ArgumentKind, string> = {
 	number: "a number",
 	boolean: "true or false",
 	json: "JSON",
+	choice: "one of the listed words",
 };
 
-function fitsKind(kind: ArgumentKind, value: unknown): boolean {
-	switch (kind) {
+function kindWordsOf(spec: ArgumentSpec): string {
+	return spec.kind === "choice" ? `one of ${(spec.choices ?? []).join(", ")}` : KIND_WORDS[spec.kind];
+}
+
+function fitsKind(spec: ArgumentSpec, value: unknown): boolean {
+	switch (spec.kind) {
 		case "string":
 		case "id":
 			return typeof value === "string";
@@ -61,6 +66,8 @@ function fitsKind(kind: ArgumentKind, value: unknown): boolean {
 			return typeof value === "number" && Number.isFinite(value);
 		case "boolean":
 			return typeof value === "boolean";
+		case "choice":
+			return typeof value === "string" && (spec.choices ?? []).includes(value);
 		case "json":
 			return true;
 	}
@@ -79,9 +86,9 @@ export function stdinKindError(
 				return usageError(
 					`${where}: "${name}" is not an argument of this command.`
 				);
-			if (!fitsKind(spec.kind, value))
+			if (!fitsKind(spec, value))
 				return usageError(
-					`${where}: "${name}" must be ${KIND_WORDS[spec.kind]}.`
+					`${where}: "${name}" must be ${kindWordsOf(spec)}.`
 				);
 		}
 	}

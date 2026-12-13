@@ -21,6 +21,11 @@ export const CLI_LOGIN_HEADERS = { "Cache-Control": "no-store" } as const;
 
 const HOSTNAME = /^[A-Za-z0-9._-]{1,64}$/;
 const COUNTRY = /^[A-Z]{2}$/;
+// Codes that are not a country: user-assigned (AA, QM-QZ, XA-XZ), reserved (ZZ),
+// the regional blocs RIPE uses (EU) and the Asia-Pacific block (AP). Cloudflare
+// sends XX when it does not know the country. XK passes: registries use it for
+// Kosovo.
+const NOT_A_COUNTRY = /^(?:AA|AP|EU|Q[M-Z]|X[A-JL-Z]|ZZ)$/;
 const IP_TEXT = /^[0-9A-Fa-f.:]{2,45}$/;
 
 /** The hostname a start body names, or null when it is missing or malformed. */
@@ -33,16 +38,25 @@ export function isLookupIp(ip: string): boolean {
 	return IP_TEXT.test(ip);
 }
 
+/** Whether text is an ISO 3166 alpha-2 country code: two capitals that name a
+ *  country, not a user-assigned, reserved or regional code. */
+export function isCountryCode(text: string): boolean {
+	return COUNTRY.test(text) && !NOT_A_COUNTRY.test(text);
+}
+
 /** The ISO country code the edge reports, or null. */
 export function countryOf(request: Request): string | null {
 	const country = request.headers.get("cf-ipcountry");
-	return country !== null && COUNTRY.test(country) ? country : null;
+	return country !== null && isCountryCode(country) ? country : null;
 }
 
-/** The whereami answer: the caller's own country, to the site's origin only. */
-export function whereamiResponse(request: Request, site: string): Response {
+/** The whereami answer: the viewer's country (null when unknown), to the site's origin only. */
+export function whereamiResponse(
+	country: string | null,
+	site: string
+): Response {
 	const origin = site === "" ? null : new URL(site).origin;
-	return jsonResponse({ country: countryOf(request) }, HTTP_STATUS.OK, {
+	return jsonResponse({ country }, HTTP_STATUS.OK, {
 		...CLI_LOGIN_HEADERS,
 		...(origin === null ? {} : { "Access-Control-Allow-Origin": origin }),
 	});

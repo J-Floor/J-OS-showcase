@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth.ts";
+import { rdapLookup } from "./cli/loginInternal.ts";
 import { cliLoginUrl, siteUrl } from "./emails/urls.ts";
 import { CHAT_PATHS } from "./lib/chat/constants.ts";
 import { handleChatPost } from "./lib/chat/http.ts";
@@ -14,9 +15,15 @@ import {
 	CLI_LOGIN_PATHS,
 	countryOf,
 	hostnameOf,
+	isLookupIp,
 	whereamiResponse,
 } from "./lib/cliLoginPaths.ts";
-import { PRESENCE_PATH, presenceHttpResponse } from "./lib/doorPresence.ts";
+import { HEX_RADIX } from "./lib/constants.ts";
+import {
+	expandV6Groups,
+	PRESENCE_PATH,
+	presenceHttpResponse,
+} from "./lib/doorPresence.ts";
 import { LEGACY_STATS_PATH, statsAccess } from "./lib/legacyStats.ts";
 import {
 	HTTP_OK,
@@ -406,16 +413,47 @@ http.route({
 	),
 });
 
+/** The IPv6 bits a rate limit keys on: a host can rotate through its whole /64, so the prefix is the caller. */
+const IPV6_PREFIX_GROUPS = 4;
+
+/** The rate-limit key for a caller's IP: the IPv4 address, or the IPv6 /64 prefix. */
+function callerKeyOf(ip: string): string {
+	const groups = ip.includes(":") ? expandV6Groups(ip) : undefined;
+	if (groups === undefined) return ip;
+	const prefix = groups
+		.slice(0, IPV6_PREFIX_GROUPS)
+		.map((group) => Number.parseInt(group, HEX_RADIX).toString(HEX_RADIX));
+	return `${prefix.join(":")}::/64`;
+}
+
+/** The viewer's country from RDAP for their IP. Limited per caller, so one host cannot run the lookups; a limited caller gets null. */
+async function rdapCountryOf(
+	context: HttpContext,
+	ip: string
+): Promise<string | null> {
+	if (!isLookupIp(ip)) return null;
+	const { ok } = await rateLimiter.limit(context, "cliLoginWhereami", {
+		key: callerKeyOf(ip),
+	});
+	if (!ok) return null;
+	const facts = await rdapLookup(ip);
+	return facts.country;
+}
+
 /**
- * Where the caller is, by country: the caller's own country from Cloudflare's
- * header, to the site's origin only.
+ * Where the viewer is, by country: Cloudflare's header when it is present,
+ * otherwise RDAP's country for the caller's IP (the same source as the start
+ * row). To the site's origin only.
  */
 http.route({
 	path: CLI_LOGIN_PATHS.whereami,
 	method: "GET",
-	handler: httpAction((_context, request) =>
-		Promise.resolve(whereamiResponse(request, siteUrl()))
-	),
+	handler: httpAction(async (context, request) => {
+		const country =
+			countryOf(request) ??
+			(await rdapCountryOf(context, callerIp(request)));
+		return whereamiResponse(country, siteUrl());
+	}),
 });
 
 /**

@@ -14,7 +14,11 @@ import {
 	manageNotificationsUrl,
 } from "../emails/urls.ts";
 import { logActivity } from "../lib/activity/log.ts";
-import { CLI_LOGIN_LIMITS, isLookupIp } from "../lib/cliLoginPaths.ts";
+import {
+	CLI_LOGIN_LIMITS,
+	isCountryCode,
+	isLookupIp,
+} from "../lib/cliLoginPaths.ts";
 import { loginStateOf } from "../lib/cliLoginState.ts";
 import { CLI_USER_AGENT_PREFIX } from "../lib/cliSpec.ts";
 import { sendEmail } from "../lib/email.ts";
@@ -339,23 +343,56 @@ export const sendLoginEmail = internalAction({
 	},
 });
 
-/** The network name RDAP gives for an IP, or null when it gives none. */
-async function rdapNetworkName(
-	ip: string,
-	signal: AbortSignal
-): Promise<string | null> {
-	const response = await fetch(RDAP_BASE + ip, { signal });
-	if (!response.ok) return null;
-	const body: unknown = await response.json();
-	const name =
-		typeof body === "object" && body !== null && "name" in body
-			? body.name
-			: undefined;
-	if (typeof name !== "string" || name.trim() === "") return null;
-	return name.trim().slice(0, NETWORK_NAME_MAX);
+/** What RDAP says about an IP: its network name and its ISO country, each or null. */
+type NetworkFacts = { network: string | null; country: string | null };
+
+const NO_FACTS: NetworkFacts = { network: null, country: null };
+
+/** The facts in an RDAP IP answer. Anything missing or malformed is null. */
+function factsOf(body: unknown): NetworkFacts {
+	if (typeof body !== "object" || body === null) return NO_FACTS;
+	const name = "name" in body ? body.name : undefined;
+	const country = "country" in body ? body.country : undefined;
+	return {
+		network:
+			typeof name === "string" && name.trim() !== ""
+				? name.trim().slice(0, NETWORK_NAME_MAX)
+				: null,
+		country:
+			typeof country === "string" && isCountryCode(country)
+				? country
+				: null,
+	};
 }
 
-/** The IP's network name from RDAP. Best effort: any failure leaves `network` unset. */
+async function fetchFacts(
+	ip: string,
+	signal: AbortSignal
+): Promise<NetworkFacts> {
+	const response = await fetch(RDAP_BASE + ip, { signal });
+	if (!response.ok) return NO_FACTS;
+	return factsOf(await response.json());
+}
+
+/**
+ * The network name and country RDAP gives for an IP. Shared by the machine's
+ * lookup and the viewer's whereami. Best effort: a timeout, a failed request or
+ * a bad answer gives nulls, never an error.
+ */
+export async function rdapLookup(ip: string): Promise<NetworkFacts> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => {
+		controller.abort();
+	}, CLI_LOGIN_LIMITS.rdapTimeoutMs);
+	const facts = await ResultAsync.fromPromise(
+		fetchFacts(ip, controller.signal),
+		() => null
+	);
+	clearTimeout(timer);
+	return facts.isErr() ? NO_FACTS : facts.value;
+}
+
+/** The IP's network name and country from RDAP, kept on the row. Best effort: a failed lookup leaves both unset. */
 export const lookupNetwork = internalAction({
 	args: { id: v.id("cliLogins") },
 	handler: async (context, args): Promise<void> => {
@@ -363,22 +400,14 @@ export const lookupNetwork = internalAction({
 			id: args.id,
 		});
 		if (ip === null || !isLookupIp(ip)) return;
-		const controller = new AbortController();
-		const timer = setTimeout(() => {
-			controller.abort();
-		}, CLI_LOGIN_LIMITS.rdapTimeoutMs);
-		const network = await ResultAsync.fromPromise(
-			rdapNetworkName(ip, controller.signal),
-			() => null
-		);
-		clearTimeout(timer);
-		// Best effort: a failed lookup leaves the network unset.
-		if (network.isErr() || network.value === null) return;
-		// Best effort: a failed save leaves the network unset.
+		const facts = await rdapLookup(ip);
+		if (facts.network === null && facts.country === null) return;
+		// Best effort: a failed save leaves the facts unset.
 		await ResultAsync.fromPromise(
 			context.runMutation(internal.cli.loginInternal.setNetwork, {
 				id: args.id,
-				network: network.value,
+				...(facts.network !== null && { network: facts.network }),
+				...(facts.country !== null && { country: facts.country }),
 			}),
 			() => null
 		).unwrapOr(undefined);
@@ -393,9 +422,20 @@ export const ipOf = internalQuery({
 	},
 });
 
+/** Keeps RDAP's facts on the row. The edge's country (`cf-ipcountry`) wins when the row already has one. */
 export const setNetwork = internalMutation({
-	args: { id: v.id("cliLogins"), network: v.string() },
+	args: {
+		id: v.id("cliLogins"),
+		network: v.optional(v.string()),
+		country: v.optional(v.string()),
+	},
 	handler: async (context, args): Promise<void> => {
-		await context.db.patch(args.id, { network: args.network });
+		const row = await context.db.get(args.id);
+		if (row === null) return;
+		await context.db.patch(row._id, {
+			...(args.network !== undefined && { network: args.network }),
+			...(args.country !== undefined &&
+				row.country === undefined && { country: args.country }),
+		});
 	},
 });
