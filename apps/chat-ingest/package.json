@@ -5,7 +5,6 @@
 	"scripts": {
 		"listen": "bun src/listener/main.ts",
 		"extract": "bun src/extract/main.ts",
-		"migrate-auth": "bun src/listener/migrateAuth.ts",
 		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
 		"test": "vitest run",
 		"lint": "bun run lint:logic",

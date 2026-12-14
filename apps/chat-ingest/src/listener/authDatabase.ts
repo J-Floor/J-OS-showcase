@@ -11,7 +11,7 @@ type Transaction<Args extends unknown[]> = ((...args: Args) => void) & {
  * node:sqlite: Bun cannot load better-sqlite3 (oven-sh/bun#4290), and the
  * message store already uses node:sqlite.
  */
-export type AuthDatabase = {
+type AuthDatabase = {
 	pragma: (statement: string) => void;
 	exec: (sql: string) => void;
 	prepare: (sql: string) => StatementSync;
