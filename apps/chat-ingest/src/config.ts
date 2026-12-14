@@ -8,7 +8,7 @@ export type Config = {
 	convexSiteUrl: string;
 	ingestSecret: string;
 	dbPath: string;
-	authDir: string;
+	authDbPath: string;
 	senderSalt: string;
 	ollamaUrl: string;
 	decisionModel: string;
@@ -60,9 +60,9 @@ export function loadConfig(
 		dbPath:
 			optional(environment, "CHAT_DB_PATH") ??
 			"/var/lib/chat-ingest/messages.db",
-		authDir:
-			optional(environment, "CHAT_AUTH_DIR") ??
-			"/var/lib/chat-ingest/auth",
+		authDbPath:
+			optional(environment, "CHAT_AUTH_DB_PATH") ??
+			"/var/lib/chat-ingest/auth.db",
 		ollamaUrl:
 			optional(environment, "CHAT_OLLAMA_URL") ??
 			"http://127.0.0.1:11434",

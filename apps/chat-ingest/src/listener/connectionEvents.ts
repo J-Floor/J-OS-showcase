@@ -18,9 +18,32 @@ type ConnectionUpdate = {
 
 type ConnectionOutcome = "none" | "reconnect" | "logged-out";
 
+type LinkOutcome = "connect" | "needs-link";
+
+/** An unlinked bot prints its link code, a secret: only into a terminal, never into the service journal. */
+export function linkOutcome(
+	creds: { me?: unknown },
+	isTerminal: boolean
+): LinkOutcome {
+	return creds.me === undefined && !isTerminal ? "needs-link" : "connect";
+}
+
 function statusCodeOf(error: unknown): number | undefined {
 	return (error as { output?: { statusCode?: number } } | undefined)?.output
 		?.statusCode;
+}
+
+function recordDrop(store: ListenerStore, now: number): void {
+	store.setMeta(META_KEYS.connected, "0");
+	// Kept through failed reconnects, so the extractor sees how long the drop lasts.
+	if (store.getMeta(META_KEYS.disconnectedSince) === null)
+		store.setMeta(META_KEYS.disconnectedSince, String(now));
+}
+
+/** The heartbeat carries these to the board, which then gets the "Chat bot disconnected" alert. */
+export function recordLoggedOut(store: ListenerStore, now: number): void {
+	recordDrop(store, now);
+	store.setMeta(META_KEYS.loggedOut, "1");
 }
 
 /** Records what the socket reported in the meta table and says what the listener does next. */
@@ -35,17 +58,14 @@ export function applyConnectionUpdate(
 		store.deleteMeta(META_KEYS.disconnectedSince);
 	}
 	if (update.connection !== "close") return "none";
-	store.setMeta(META_KEYS.connected, "0");
-	// Kept through failed reconnects, so the extractor sees how long the drop lasts.
-	if (store.getMeta(META_KEYS.disconnectedSince) === null)
-		store.setMeta(META_KEYS.disconnectedSince, String(now));
 	if (
 		statusCodeOf(update.lastDisconnect?.error) ===
 		DisconnectReason.loggedOut
 	) {
-		store.setMeta(META_KEYS.loggedOut, "1");
+		recordLoggedOut(store, now);
 		return "logged-out";
 	}
+	recordDrop(store, now);
 	return "reconnect";
 }
 

@@ -5,6 +5,7 @@
 	"scripts": {
 		"listen": "bun src/listener/main.ts",
 		"extract": "bun src/extract/main.ts",
+		"migrate-auth": "bun src/listener/migrateAuth.ts",
 		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
 		"test": "vitest run",
 		"lint": "bun run lint:logic",
@@ -13,7 +14,7 @@
 	},
 	"dependencies": {
 		"@j-os/result": "workspace:*",
-		"@whiskeysockets/baileys": "7.0.0-rc14",
+		"@whiskeysockets/baileys": "7.1.1",
 		"neverthrow": "catalog:"
 	},
 	"devDependencies": {

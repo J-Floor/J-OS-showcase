@@ -20,7 +20,7 @@
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-typescript": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
-		"@types/bun": "1.4.2",
+		"@types/bun": "1.4.5",
 		"oxlint": "catalog:",
 		"typescript": "catalog:"
 	}

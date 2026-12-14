@@ -24,7 +24,7 @@
 	},
 	"devDependencies": {
 		"@j-os/config-typescript": "workspace:*",
-		"@types/bun": "1.4.2",
+		"@types/bun": "1.4.5",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

@@ -8,7 +8,7 @@ const full = {
 	CHAT_INGEST_SECRET: "secret-value",
 	CHAT_SENDER_SALT: "salt-value",
 	CHAT_DB_PATH: "/srv/chat/db",
-	CHAT_AUTH_DIR: "/srv/chat/auth",
+	CHAT_AUTH_DB_PATH: "/srv/chat/auth.db",
 	CHAT_OLLAMA_URL: "http://127.0.0.1:1",
 	CHAT_DECISION_MODEL: "decision",
 	CHAT_EXTRACT_MODEL: "extract",
@@ -23,7 +23,7 @@ describe("loadConfig", () => {
 			convexSiteUrl: "https://example.com",
 			ingestSecret: "secret-value",
 			dbPath: "/srv/chat/db",
-			authDir: "/srv/chat/auth",
+			authDbPath: "/srv/chat/auth.db",
 			senderSalt: "salt-value",
 			ollamaUrl: "http://127.0.0.1:1",
 			decisionModel: "decision",
@@ -48,7 +48,7 @@ describe("loadConfig", () => {
 		})._unsafeUnwrap();
 		expect(config).toMatchObject({
 			dbPath: "/var/lib/chat-ingest/messages.db",
-			authDir: "/var/lib/chat-ingest/auth",
+			authDbPath: "/var/lib/chat-ingest/auth.db",
 			ollamaUrl: "http://127.0.0.1:11434",
 			decisionModel: "d1-2b-text",
 			chatModel: "lfm3:1.7b-q4_K_M",

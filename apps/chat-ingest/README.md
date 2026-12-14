@@ -13,8 +13,10 @@ nothing else.
 ## Two services
 
 - **Listener** (`bun run listen`): stays connected and stores incoming group
-  messages in a local SQLite database on the bot's server. On first start it
-  prints a link code.
+  messages in a local SQLite database on the bot's server. Its WhatsApp session
+  lives in a second SQLite file (`CHAT_AUTH_DB_PATH`). Started in a terminal
+  while not linked, it prints a link code; as a service it exits with status 3
+  instead.
 - **Nightly extractor** (`bun run extract`): runs from a systemd timer. It
   classifies the new messages with small local models, resolves dates with a
   Python sidecar, and posts the suggestions to the backend.
@@ -23,7 +25,7 @@ The units, the model setup and an example environment file are in `deploy/`.
 
 ## Secrets and retention
 
-- The link code printed in the journal is a secret until it has been scanned.
+- The link code printed in the terminal is a secret until it has been scanned.
   Anyone who scans it controls the bot's session. Do not paste it anywhere
   except into a QR generator on your own machine.
 - The raw chat stays on the bot's server only and is deleted after 30 days.

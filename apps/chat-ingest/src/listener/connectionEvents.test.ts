@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { META_KEYS, MessageStore } from "../store.ts";
 
-import { applyConnectionUpdate, routeUpsert } from "./connectionEvents.ts";
+import {
+	applyConnectionUpdate,
+	linkOutcome,
+	recordLoggedOut,
+	routeUpsert,
+} from "./connectionEvents.ts";
 
 const GROUP = "123@g.us";
 const base = { isDiscovery: false, groupId: GROUP, senderSalt: "salt" };
@@ -19,9 +24,10 @@ function routing(
 		...overrides,
 	};
 }
-let store: MessageStore;
+let store: MessageStore | undefined;
 afterEach(() => {
-	store.close();
+	store?.close();
+	store = undefined;
 });
 
 function text(id: string, jid: string) {
@@ -101,5 +107,44 @@ describe("routeUpsert", () => {
 		expect(reportGroup).toHaveBeenCalledTimes(1);
 		expect(reportGroup).toHaveBeenCalledWith(GROUP);
 		expect(store.unprocessed(10)).toEqual([]);
+	});
+});
+
+describe("linkOutcome", () => {
+	it.each([
+		{
+			me: { id: "person@s.whatsapp.net" },
+			isTerminal: false,
+			outcome: "connect",
+		},
+		{
+			me: { id: "person@s.whatsapp.net" },
+			isTerminal: true,
+			outcome: "connect",
+		},
+		{ me: undefined, isTerminal: true, outcome: "connect" },
+		{ me: undefined, isTerminal: false, outcome: "needs-link" },
+	])(
+		"me $me, terminal $isTerminal: $outcome",
+		({ me, isTerminal, outcome }) => {
+			expect(linkOutcome({ me }, isTerminal)).toBe(outcome);
+		}
+	);
+});
+
+describe("recordLoggedOut", () => {
+	it("reports the bot logged out and disconnected since now", () => {
+		store = new MessageStore(":memory:");
+		store.setMeta(META_KEYS.connected, "1");
+		recordLoggedOut(store, 300);
+		expect(store.getMeta(META_KEYS.connected)).toBe("0");
+		expect(store.getMeta(META_KEYS.loggedOut)).toBe("1");
+		expect(store.getMeta(META_KEYS.disconnectedSince)).toBe("300");
+	});
+	it("keeps an earlier drop time", () => {
+		store = new MessageStore(":memory:");
+		store.setMeta(META_KEYS.disconnectedSince, "100");
+		recordLoggedOut(store, 300);
+		expect(store.getMeta(META_KEYS.disconnectedSince)).toBe("100");
 	});
 });

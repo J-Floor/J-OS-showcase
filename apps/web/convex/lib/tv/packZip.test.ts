@@ -270,12 +270,24 @@ describe("readPackZip", () => {
 			{ name: "config.xml", data: strToU8(CONFIG) },
 			{
 				name: "assets/x.png",
+				data: new Uint8Array(TV_LIMITS.imageMaxBytes + 1),
+				originalSize: 0,
+			},
+		]);
+		expect(problems(bytes)).toEqual(["assets/x.png is too large."]);
+	});
+
+	it("refuses an entry whose declared size runs past the end of the zip", () => {
+		const bytes = rawZip([
+			{ name: "config.xml", data: strToU8(CONFIG) },
+			{
+				name: "assets/x.png",
 				data: PNG,
 				size: TV_LIMITS.imageMaxBytes + 1,
 				originalSize: 0,
 			},
 		]);
-		expect(problems(bytes)).toEqual(["assets/x.png is too large."]);
+		expect(problems(bytes)).toEqual(NOT_A_ZIP);
 	});
 
 	it("refuses many entries that share one stored body and claim a big size each", () => {
@@ -463,18 +475,16 @@ describe("readPackZip on a damaged directory", () => {
 		const bytes = withEndRecord((view, at) => {
 			view.setUint16(at + 8, 5000, true);
 		});
-		expect(problems(bytes).length).toBeGreaterThan(0);
+		expect(problems(bytes)).toEqual(NOT_A_ZIP);
 	});
 
-	it("stops at the file-cap message when the end record claims 65,535 entries", () => {
+	it("refuses an end record that claims 65,535 entries it does not hold", () => {
 		const record = new Uint8Array(22);
 		const view = new DataView(record.buffer);
 		view.setUint32(0, 0x06054b50, true);
 		view.setUint16(8, 65_535, true);
 		view.setUint16(10, 65_535, true);
-		expect(problems(record)).toEqual([
-			`A pack can hold at most ${String(TV_PACK_LIMITS.maxFiles)} files.`,
-		]);
+		expect(problems(record)).toEqual(NOT_A_ZIP);
 	});
 
 	it("cuts a long entry name in its error message", () => {
