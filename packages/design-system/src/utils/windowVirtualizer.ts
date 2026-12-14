@@ -20,7 +20,7 @@ const WINDOW_OVERSCAN = 12;
 
 export type ScrollParent = {
 	/** The `ref` of the list's own scroll box, where the walk up starts. */
-	ref: (element: HTMLDivElement) => void;
+	ref: (element: HTMLElement) => void;
 	/** The element that scrolls the items, once mounted; `null` when none. */
 	scrollElement: Accessor<HTMLElement | null>;
 	/** Whether the scroll parent has been looked for (the list is mounted). */
@@ -56,8 +56,8 @@ function findScrollParent(start: HTMLElement | undefined): HTMLElement | null {
 }
 
 export function createScrollParent(): ScrollParent {
-	let scrollReference: HTMLDivElement | undefined;
-	function captureScrollReference(element: HTMLDivElement): void {
+	let scrollReference: HTMLElement | undefined;
+	function captureScrollReference(element: HTMLElement): void {
 		scrollReference = element;
 	}
 

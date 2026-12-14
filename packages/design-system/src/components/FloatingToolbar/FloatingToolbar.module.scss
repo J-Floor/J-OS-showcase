@@ -1,3 +1,5 @@
+@use "../../styles/utils" as u;
+
 .toolbar {
 	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- one row of controls */
 	display: flex;
@@ -15,10 +17,11 @@
 		overflow: auto hidden;
 		overscroll-behavior: contain auto;
 		scrollbar-gutter: auto;
-		scrollbar-width: none;
 		background: var(--jf-surface-bg-raised);
 		border: var(--jf-border-width-decorative) solid var(--jf-border-subtle);
 		border-radius: var(--jf-radius-full);
 		box-shadow: var(--jf-shadow-surface-elevation);
+
+		@include u.hidden-scrollbar;
 	}
 }

@@ -1,0 +1,14 @@
+/* The list's gap moves into each row, and the last visible row's bottom
+   padding stands in for the list's own bottom padding. The class plus
+   attribute selector (0,2,0) beats List's `.list` (0,1,0) whatever the
+   stylesheet order. */
+.windowed[data-part="list"] {
+	gap: 0;
+	padding-block: calc(var(--jf-spacing-close) + var(--options-pad-top))
+		var(--options-pad-bottom);
+}
+
+.row {
+	inline-size: 100%;
+	padding-block-end: var(--jf-spacing-close);
+}

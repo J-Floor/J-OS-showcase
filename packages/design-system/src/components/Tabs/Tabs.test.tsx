@@ -480,6 +480,58 @@ test("Actions without a value show on every tab", async () => {
 	expect(screen.getByText("Always")).toBeInTheDocument();
 });
 
+test("page-wide actions come before the active tab's own", () => {
+	render(() => (
+		<Tabs.Root defaultValue="a">
+			<Tabs.Bar>
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Bar>
+			<Tabs.Actions value="a">
+				<button type="button">New</button>
+			</Tabs.Actions>
+			<Tabs.Actions>
+				<button type="button">View log</button>
+			</Tabs.Actions>
+			<Tabs.Content value="a">a</Tabs.Content>
+		</Tabs.Root>
+	));
+	const names = screen
+		.getAllByRole("button")
+		.map((button) => button.textContent);
+	expect(names.indexOf("View log")).toBeLessThan(names.indexOf("New"));
+});
+
+test("each group keeps declaration order", () => {
+	render(() => (
+		<Tabs.Root defaultValue="a">
+			<Tabs.Bar>
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Bar>
+			<Tabs.Actions>
+				<button type="button">P1</button>
+			</Tabs.Actions>
+			<Tabs.Actions value="a">
+				<button type="button">T1</button>
+			</Tabs.Actions>
+			<Tabs.Actions>
+				<button type="button">P2</button>
+			</Tabs.Actions>
+			<Tabs.Actions value="a">
+				<button type="button">T2</button>
+			</Tabs.Actions>
+			<Tabs.Content value="a">a</Tabs.Content>
+		</Tabs.Root>
+	));
+	const names = screen
+		.getAllByRole("button")
+		.map((button) => button.textContent);
+	expect(names).toEqual(["P1", "P2", "T1", "T2"]);
+});
+
 test("Bar scrolls the active trigger into view, and again when it changes", async () => {
 	const scrolled: string[] = [];
 	Element.prototype.scrollIntoView = function record(this: Element) {

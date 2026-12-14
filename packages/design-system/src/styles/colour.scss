@@ -100,6 +100,10 @@
 	--jf-error-fg: light-dark(var(--core-red-700), var(--core-red-100));
 	--jf-info-bg: light-dark(var(--core-blue-50), var(--core-blue-700));
 	--jf-info-fg: light-dark(var(--core-blue-700), var(--core-blue-50));
+	--jf-scrollbar-thumb: light-dark(
+		var(--core-grey-300),
+		var(--core-grey-600)
+	);
 
 	// Chart. Four categorical slots, handed out in this order and never cycled:
 	// a fifth series folds into "Other" or becomes a second chart. The dark

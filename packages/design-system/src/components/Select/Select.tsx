@@ -3,10 +3,12 @@ import {
 	type SelectRootProps as ArkSelectRootProps,
 	useSelectContext,
 } from "@ark-ui/solid/select";
+import { invariant } from "@j-os/result";
 import clsx from "clsx";
 import {
 	type Accessor,
 	children,
+	createComputed,
 	createContext,
 	createMemo,
 	For,
@@ -14,6 +16,7 @@ import {
 	onMount,
 	Show,
 	splitProps,
+	untrack,
 } from "solid-js";
 import { Portal } from "solid-js/web";
 
@@ -44,6 +47,12 @@ import {
 	type SelectionFieldProps,
 	wrapBareText,
 } from "../../utils/optionCollection.ts";
+import {
+	OptionsList,
+	type VirtualOptionsWindow,
+	virtualRowAria,
+	windowedOptions,
+} from "../../utils/optionsList.tsx";
 import { splitArkProps } from "../../utils/splitArkProps.ts";
 import {
 	SelectedItemsRow,
@@ -84,6 +93,8 @@ export type SelectRootProps = PropsWithDisabling<
 			 * `Select.SelectedOptions`.
 			 */
 			children?: JSX.Element;
+			/** Window the list: only the rows in view render. For long lists (a roster). */
+			virtualize?: boolean | undefined;
 		} & Omit<
 			ArkSelectRootProps<OptionRecord>,
 			"collection" | "asChild" | "class" | "children"
@@ -169,30 +180,55 @@ function Control(
 	);
 }
 
-/** The floating list. Every option and group renders in it, in order. */
-function Popup(props: { parts: (OptionPart | GroupPart)[] }): JSX.Element {
+/** The floating list. Every option and group renders in it, in order; a
+ *  windowed list renders only the options in view. */
+function Popup(props: {
+	parts: (OptionPart | GroupPart)[];
+	/** Set when the Root windows the list. */
+	virtual: VirtualOptionsWindow | undefined;
+}): JSX.Element {
 	return (
 		<Portal>
 			<ArkSelect.Positioner class={styles.positioner}>
 				<ArkSelect.Content class={styles.content}>
 					<ArkSelect.List
-						asChild={(listProps) => (
-							// The listbox owns the semantics: the rows are Ark's
-							// options, so the list inside only lays them out.
-							<List.Root
-								{...listProps()}
-								role={listProps().role ?? "presentation"}
-							>
-								<For each={props.parts}>
-									{(part) => part.render()}
-								</For>
-							</List.Root>
+						asChild={(
+							listProps: () => JSX.HTMLAttributes<HTMLDivElement>
+						) => (
+							<OptionsList
+								listProps={listProps()}
+								parts={props.parts}
+								virtual={props.virtual}
+							/>
 						)}
 					/>
 				</ArkSelect.Content>
 			</ArkSelect.Positioner>
 		</Portal>
 	);
+}
+
+/**
+ * The windowed list a Root sets up, when it windows. Read once, at setup:
+ * whether the list windows is fixed for its lifetime. Groups cannot be
+ * windowed, so a windowed Root refuses them, including one that mounts later
+ * (a `Show`, an async `For`): the check re-runs as the parts change.
+ */
+function windowedSelectOptions(
+	virtualize: boolean | undefined,
+	parts: Accessor<{ kind: string }[]>,
+	collection: Accessor<{ items: readonly { value: string }[] }>
+): VirtualOptionsWindow | undefined {
+	const virtual = windowedOptions(virtualize, collection);
+	if (virtual) {
+		createComputed(() => {
+			invariant(
+				!parts().some((part) => part.kind === "group"),
+				"Select.Root: virtualize cannot window option groups."
+			);
+		});
+	}
+	return virtual;
 }
 
 /**
@@ -231,6 +267,7 @@ function openOnMount(
  * </Select.Root>
  * ```
  */
+// oxlint-disable-next-line eslint/max-lines-per-function -- the Root hands every Ark prop over in one place; each piece it names is a helper above
 function Root(props: SelectRootProps): JSX.Element {
 	let controlElement: HTMLDivElement | undefined;
 	let triggerElement: HTMLButtonElement | undefined;
@@ -241,6 +278,7 @@ function Root(props: SelectRootProps): JSX.Element {
 		"children",
 		"onPointerDownOutside",
 		"defaultOpen",
+		"virtualize",
 	]);
 	// MakeField props (label/helper/error + semantics + the full disabling set,
 	// incl. disabledReason → the dim + reason tooltip) route to MakeField; the
@@ -262,6 +300,12 @@ function Root(props: SelectRootProps): JSX.Element {
 		ROOT_PARTS
 	);
 	const collection = createMemo(() => createOptionCollection(records()));
+	// tsgolint-disable-next-line solid-reactivity -- windowedOptions reads the collection accessor inside its own createMemo, so it is tracked
+	const virtual = windowedSelectOptions(
+		untrack(() => own.virtualize),
+		parts,
+		collection
+	);
 	const chips = createMemo(() =>
 		chipsRenderer(parts(), props.multiple, () => <SelectedOptionsRow />)
 	);
@@ -289,6 +333,9 @@ function Root(props: SelectRootProps): JSX.Element {
 					// transition, which unmounting would cut off.
 					lazyMount
 					{...arkRest}
+					scrollToIndexFn={
+						virtual?.scrollToIndexFn ?? arkRest.scrollToIndexFn
+					}
 					disabled={makeFieldProps.disabled}
 					required={makeFieldProps.required}
 					collection={collection()}
@@ -317,7 +364,7 @@ function Root(props: SelectRootProps): JSX.Element {
 						getTriggerElement={() => triggerElement}
 					/>
 					<ArkSelect.HiddenSelect />
-					<Popup parts={listParts(parts())} />
+					<Popup parts={listParts(parts())} virtual={virtual} />
 				</ArkSelect.Root>
 			</MakeField>
 		</SelectRootContext.Provider>
@@ -343,20 +390,23 @@ function Option(props: SelectOptionProps): JSX.Element {
 		"class",
 	]);
 
-	return createOptionPart(own, (content, record) => (
-		<ArkSelect.Item
-			{...itemProps}
-			item={record()}
-			class={clsx(styles.item, own.class)}
-		>
-			<List.Item>
-				{wrapBareText(content(), (text) => (
-					<OptionText>{text}</OptionText>
-				))}
-				<SelectedIndicator />
-			</List.Item>
-		</ArkSelect.Item>
-	));
+	return createOptionPart(own, (content, record) => {
+		return (
+			<ArkSelect.Item
+				{...itemProps}
+				item={record()}
+				class={clsx(styles.item, own.class)}
+				{...virtualRowAria()}
+			>
+				<List.Item>
+					{wrapBareText(content(), (text) => (
+						<OptionText>{text}</OptionText>
+					))}
+					<SelectedIndicator />
+				</List.Item>
+			</ArkSelect.Item>
+		);
+	});
 }
 
 /** The check on the selected row. The option renders it; no author writes it. */

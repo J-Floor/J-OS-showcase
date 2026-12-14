@@ -207,6 +207,7 @@ function ActorPicker(props: {
 			<Combobox.Root
 				label="Actor"
 				labelHidden
+				virtualize
 				placeholder="Anyone"
 				allowClearing
 				value={actor()}
@@ -271,6 +272,7 @@ function SearchDraft(props: {
 	return (
 		<SearchInput
 			label="Search the log"
+			labelHidden
 			placeholder="Search the log"
 			value={draft()}
 			onValueChange={setDraft}
@@ -292,7 +294,7 @@ function PageFilter(props: {
 		<>
 			<div class={styles.chips}>
 				<Segment.Root
-					label="Page"
+					aria-label="Page"
 					orientation="horizontal"
 					value={props.url().page ?? ALL_PAGES}
 					onValueChange={(details) => {

@@ -253,6 +253,16 @@ test("board: New event sits in the page's floating toolbar", () => {
 	).toHaveAttribute("data-part", "floating-toolbar");
 });
 
+test("board: View log comes before the New event button in the bar", () => {
+	renderAs("board");
+	const viewLog = screen.getByRole("button", { name: "View log" });
+	const newEvent = screen.getByRole("button", { name: /New event/ });
+	expect(
+		viewLog.compareDocumentPosition(newEvent) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+});
+
 test("a member gets no floating toolbar (an empty one would still float)", () => {
 	renderAs("member");
 	expect(document.querySelector('[data-part="floating-toolbar"]')).toBeNull();

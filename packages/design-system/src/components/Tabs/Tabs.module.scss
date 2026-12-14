@@ -1,4 +1,5 @@
 @use "../../styles/breakpoints" as bp;
+@use "../../styles/utils" as u;
 
 /* Triggers on one side, the active tab's actions on the other. */
 .bar {
@@ -20,7 +21,8 @@
 		overflow: auto hidden;
 		overscroll-behavior: contain auto;
 		scrollbar-gutter: auto;
-		scrollbar-width: none;
+
+		@include u.hidden-scrollbar;
 	}
 }
 

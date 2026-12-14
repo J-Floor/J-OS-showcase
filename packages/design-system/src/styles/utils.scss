@@ -35,6 +35,17 @@
 	border: 0;
 }
 
+/* A scroll box that scrolls but shows no bar. The webkit rule is for Safari
+   before 18.2, which ignores scrollbar-width. Include it last in a block: it
+   nests a rule. */
+@mixin hidden-scrollbar {
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
 @mixin absolutely-center {
 	position: absolute;
 	inset-block-start: 50%;

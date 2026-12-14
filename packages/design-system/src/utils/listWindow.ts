@@ -5,45 +5,47 @@ import {
 	createScrollParent,
 	createWindowVirtualizer,
 	inRange,
-} from "../../utils/windowVirtualizer.ts";
+} from "./windowVirtualizer.ts";
 
-/** One rail line's height before it is measured. Same value as a Table row:
- *  a line is a short row with the same spacing. */
-const ESTIMATED_LINE_HEIGHT = 49;
-
-export type TimelineWindow<Item extends { index: number }> = {
-	/** Ref for the scroll box that holds the timeline (the nearest
+export type ListWindow<Item extends { index: number }> = {
+	/** Ref for the scroll box that holds the list (the nearest
 	 *  `overflow-y: auto|scroll` ancestor is the one that scrolls). */
-	scrollRef: (element: HTMLDivElement) => void;
+	scrollRef: (element: HTMLElement) => void;
 	/** Ref for the list element, which the scroll margin is measured from. */
-	listRef: (element: HTMLUListElement) => void;
-	/** Ref for each rendered line: measures it once it is laid out. */
+	listRef: (element: HTMLElement) => void;
+	/** Ref for each rendered item: measures it once it is laid out. */
 	measure: (element: HTMLElement) => void;
-	/** The lines to render: the window while windowing, else every line. */
+	/** The items to render: the window while windowing, else every item. */
 	visible: Accessor<Item[]>;
 	/** Height of the spacer above the window. */
 	padTop: Accessor<number>;
 	/** Height of the spacer below the window. */
 	padBottom: Accessor<number>;
+	/** Brings item `index` into view: the virtualiser while windowed. Else the
+	 *  rendered row with that `data-index` is scrolled into view, so an
+	 *  unwindowed row needs `data-index`. */
+	scrollToIndex: (index: number) => void;
 	/** The virtualiser under the window; tests read its item keys. */
 	virtualizer: Virtualizer<HTMLElement, Element>;
 };
 
 /**
- * Row windowing for the timeline, on the Table's windowing core. It windows
- * only when the scroll box has been measured with a height; otherwise every
- * line renders. A frozen window that points past a shrunk list is trimmed, and
- * when nothing is left in range every line renders.
+ * A list window for any windowed list (the Timeline, dropdowns), on the
+ * Table's windowing core. It windows only when the scroll box has been
+ * measured with a height; otherwise every item renders. A frozen window that
+ * points past a shrunk list is trimmed, and when nothing is left in range
+ * every item renders.
  *
- * Called once per Timeline, at setup: whether the timeline windows is fixed
- * for its lifetime.
+ * Called once per list, at setup: whether the list windows is fixed for its
+ * lifetime.
  */
-export function createTimelineWindow<Item extends { index: number }>(
+export function createListWindow<Item extends { index: number }>(
 	items: Accessor<Item[]>,
-	keyOf: (item: Item) => string
-): TimelineWindow<Item> {
+	keyOf: (item: Item) => string,
+	estimatedSize: number
+): ListWindow<Item> {
 	const scroll = createScrollParent();
-	let list: HTMLUListElement | undefined;
+	let list: HTMLElement | undefined;
 
 	// A new key function per change of `items`: the virtualiser re-keys its
 	// measurement cache when the function changes, which a same-count swap of
@@ -61,7 +63,7 @@ export function createTimelineWindow<Item extends { index: number }>(
 		count: () => items().length,
 		scroll,
 		anchor: () => list,
-		estimatedSize: ESTIMATED_LINE_HEIGHT,
+		estimatedSize,
 		itemKey,
 	});
 
@@ -98,6 +100,19 @@ export function createTimelineWindow<Item extends { index: number }>(
 		});
 	}
 
+	function scrollToIndex(index: number): void {
+		if (core.windowed()) {
+			core.virtualizer.scrollToIndex(index, {
+				align: "center",
+				behavior: "auto",
+			});
+			return;
+		}
+		list?.querySelector<HTMLElement>(
+			`[data-index="${String(index)}"]`
+		)?.scrollIntoView({ block: "nearest" });
+	}
+
 	return {
 		scrollRef: scroll.ref,
 		listRef: (element) => {
@@ -107,6 +122,7 @@ export function createTimelineWindow<Item extends { index: number }>(
 		visible,
 		padTop,
 		padBottom,
+		scrollToIndex,
 		virtualizer: core.virtualizer,
 	};
 }

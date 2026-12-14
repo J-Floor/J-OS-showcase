@@ -26,6 +26,30 @@
 	}
 }
 
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--jf-scrollbar-thumb) transparent;
+}
+
+/* Safari before 18.2 ignores scrollbar-width. */
+@supports not (scrollbar-width: thin) {
+	::-webkit-scrollbar {
+		inline-size: 11px;
+		block-size: 11px;
+	}
+
+	::-webkit-scrollbar-track,
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+
+	::-webkit-scrollbar-thumb {
+		border: 2px solid transparent;
+		border-radius: var(--jf-radius-full);
+		background: var(--jf-scrollbar-thumb) padding-box;
+	}
+}
+
 body {
 	@include typo.jf-typo-body-regular;
 

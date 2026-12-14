@@ -15,6 +15,7 @@ import {
 	onCleanup,
 	onMount,
 	splitProps,
+	untrack,
 	useContext,
 	type Accessor,
 	type ComponentProps,
@@ -34,11 +35,14 @@ import styles from "./Tabs.module.scss";
 type ActionsEntry = {
 	anchor: Node;
 	toolbar: Accessor<JSX.Element>;
+	/** No `value`: shows on every tab, so it sorts before the tab's own. */
+	isPageWide: boolean;
 };
 
 /** Where `Actions` parts register, so the `Bar` can show them. */
 type ActionsRegistry = {
-	/** In declaration (document) order. */
+	/** Page-wide first, then the active tab's own; each group in declaration
+	 *  (document) order. */
 	entries: Accessor<readonly ActionsEntry[]>;
 	/** Registers until the caller's owner is disposed. */
 	register: (entry: ActionsEntry) => void;
@@ -50,7 +54,11 @@ type ActionsRegistry = {
 
 const ActionsContext = createContext<ActionsRegistry>();
 
-function byDocumentOrder(first: ActionsEntry, second: ActionsEntry): number {
+/** Page-wide actions first, then the active tab's own, so a tab's primary
+ *  action ends the row. Within each group, document order. */
+function byBarOrder(first: ActionsEntry, second: ActionsEntry): number {
+	if (first.isPageWide !== second.isPageWide)
+		return first.isPageWide ? -1 : 1;
 	return first.anchor.compareDocumentPosition(second.anchor) &
 		Node.DOCUMENT_POSITION_FOLLOWING
 		? -1
@@ -64,7 +72,7 @@ function createActionsRegistry(): ActionsRegistry {
 	return {
 		entries,
 		register: (entry) => {
-			setEntries((current) => [...current, entry].sort(byDocumentOrder));
+			setEntries((current) => [...current, entry].sort(byBarOrder));
 			onCleanup(() => {
 				setEntries((current) =>
 					current.filter((item) => item !== entry)
@@ -293,11 +301,13 @@ export type TabsActionsProps = {
  * A tab's bar controls, declared anywhere under `Tabs.Root`: typically
  * inside that tab's `Content`, so the handlers close over the tab's own
  * state. They render inside the root's `Bar`, never where they are declared
- * (without a `Bar` they show nowhere, and development warns). The `Bar`
- * shows them at its end while `value` is the active tab (reading the tabs
- * machine, the same source of truth as the triggers), several in declaration
- * order. The controls are built here, so they see the contexts of the place
- * they are declared.
+ * (without a `Bar` they show nowhere, and development warns). Without a
+ * `value` they are page-wide and show on every tab; with one they show while
+ * it is the active tab (reading the tabs machine, the same source of truth as
+ * the triggers). The `Bar` orders them: page-wide first, then the active
+ * tab's own, each group in declaration order, so a tab's primary action ends
+ * the row. The controls are built here, so they see the contexts of the
+ * place they are declared.
  */
 function Actions(props: TabsActionsProps): JSX.Element {
 	const registry = useRequiredContext(
@@ -318,8 +328,10 @@ function Actions(props: TabsActionsProps): JSX.Element {
 	);
 	// An empty text node: invisible, and it marks the declaration's position.
 	const anchor = document.createTextNode("");
+	// Read once: whether `value` is set does not change for a declared part.
+	const isPageWide = untrack(() => props.value === undefined);
 	onMount(() => {
-		registry.register({ anchor, toolbar });
+		registry.register({ anchor, toolbar, isPageWide });
 		registry.checkBar();
 	});
 	return anchor;
@@ -328,11 +340,13 @@ function Actions(props: TabsActionsProps): JSX.Element {
 export type TabsBarProps = Omit<ComponentProps<"div">, "ref">;
 
 /**
- * The tab row: a `List`, then the active tab's `Actions` (declared here or
- * anywhere else under the root). On a wide screen the actions sit at the
- * row's end. On a phone the list scrolls sideways within the page and the
- * active tab's actions are a `FloatingToolbar`: below a `FloatingStack`, a
- * pill in the stack (see its contract).
+ * The tab row: a `List`, then its `Actions` (declared here or anywhere else
+ * under the root): page-wide ones first, then the active tab's own, so a
+ * tab's primary action ends the row, each group in declaration order. On a
+ * wide screen the actions sit at the row's end. On a phone the list scrolls
+ * sideways within the page and the active tab's actions are a
+ * `FloatingToolbar`: below a `FloatingStack`, a pill in the stack (see its
+ * contract).
  */
 function Bar(props: TabsBarProps) {
 	const tabs = useTabsContext();

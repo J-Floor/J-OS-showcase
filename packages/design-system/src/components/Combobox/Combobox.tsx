@@ -15,7 +15,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	For,
 	type JSX,
 	on,
 	type ParentProps,
@@ -52,6 +51,12 @@ import {
 	type SelectionFieldProps,
 	wrapBareText,
 } from "../../utils/optionCollection.ts";
+import {
+	OptionsList,
+	type VirtualOptionsWindow,
+	virtualRowAria,
+	windowedOptions,
+} from "../../utils/optionsList.tsx";
 import {
 	getPartStyles,
 	type WithPartClasses,
@@ -103,6 +108,8 @@ export type ComboboxRootProps = Omit<
 		filter?:
 			| ((inputValue: string, option: OptionRecord) => boolean)
 			| undefined;
+		/** Window the list: only the rows in view render. For long lists (a roster). */
+		virtualize?: boolean | undefined;
 		/**
 		 * The options: `Combobox.Option` parts (a `<For>` over data is fine),
 		 * plus an optional `Combobox.SelectedOptions` and `Combobox.Empty`.
@@ -114,6 +121,7 @@ const OWN_KEYS = [
 	"allowClearing",
 	"placeholder",
 	"filter",
+	"virtualize",
 	"children",
 	"onInputValueChange",
 	"onPointerDownOutside",
@@ -326,12 +334,31 @@ function createOptionFilter(
 	};
 }
 
+/** Where the list sits: under the control, as wide as it. */
+function listPositioning(
+	control: () => HTMLDivElement | undefined,
+	overrides: ComboboxRootProps["positioning"]
+): ComboboxRootProps["positioning"] {
+	return {
+		sameWidth: true,
+		placement: "bottom-start",
+		// Anchor to the control explicitly: zag already anchors a
+		// combobox to its control, but naming it here means there is
+		// no render where the anchor silently falls back to
+		// something else.
+		getAnchorElement: () => control() ?? null,
+		...overrides,
+	};
+}
+
 /** The floating list: the options the filter left, or the empty state. */
 function Popup(
 	props: WithPartClasses<"positioner" | "content"> & {
 		parts: OptionPart[];
 		/** A declared `Combobox.Empty`, replacing the default text. */
 		empty: HoistedPart | undefined;
+		/** Set when the Root windows the list. */
+		virtual: VirtualOptionsWindow | undefined;
 	}
 ): JSX.Element {
 	const combobox = useComboboxContext();
@@ -347,18 +374,14 @@ function Popup(
 					    leaving a stray band above the empty state. */}
 					<Show when={combobox().collection.items.length > 0}>
 						<ArkCombobox.List
-							asChild={(listProps) => (
-								// The listbox owns the semantics: the rows are
-								// Ark's options, so the list inside only lays
-								// them out.
-								<List.Root
-									{...listProps()}
-									role={listProps().role ?? "presentation"}
-								>
-									<For each={props.parts}>
-										{(part) => part.render()}
-									</For>
-								</List.Root>
+							asChild={(
+								listProps: () => JSX.HTMLAttributes<HTMLDivElement>
+							) => (
+								<OptionsList
+									listProps={listProps()}
+									parts={props.parts}
+									virtual={props.virtual}
+								/>
 							)}
 						/>
 					</Show>
@@ -395,6 +418,7 @@ function Popup(
  * </Combobox.Root>
  * ```
  */
+// oxlint-disable-next-line eslint/max-lines-per-function -- the Root hands every Ark prop over in one place; each piece it names is a helper above
 function Root(props: ComboboxRootProps): JSX.Element {
 	let controlElement: HTMLDivElement | undefined;
 	let inputElement: HTMLInputElement | undefined;
@@ -424,6 +448,10 @@ function Root(props: ComboboxRootProps): JSX.Element {
 		ROOT_PARTS
 	);
 	const collection = filter.createCollection(records);
+	const virtual = windowedOptions(
+		untrack(() => own.virtualize),
+		collection
+	);
 	const chips = createMemo(() =>
 		chipsRenderer(parts(), props.multiple, () => <SelectedOptionsRow />)
 	);
@@ -444,6 +472,9 @@ function Root(props: ComboboxRootProps): JSX.Element {
 					// transition, which unmounting would cut off.
 					lazyMount
 					{...arkRest}
+					scrollToIndexFn={
+						virtual?.scrollToIndexFn ?? arkRest.scrollToIndexFn
+					}
 					disabled={makeFieldProps.disabled}
 					required={makeFieldProps.required}
 					collection={collection()}
@@ -453,16 +484,10 @@ function Root(props: ComboboxRootProps): JSX.Element {
 					// Typing highlights the first match, so Enter takes it without
 					// arrowing down to it first.
 					inputBehavior={arkRest.inputBehavior ?? "autohighlight"}
-					positioning={{
-						sameWidth: true,
-						placement: "bottom-start",
-						// Anchor to the control explicitly: zag already anchors a
-						// combobox to its control, but naming it here means there is
-						// no render where the anchor silently falls back to
-						// something else.
-						getAnchorElement: () => controlElement ?? null,
-						...arkRest.positioning,
-					}}
+					positioning={listPositioning(
+						() => controlElement,
+						arkRest.positioning
+					)}
 					onPointerDownOutside={keepOpenOnPressIn(
 						() => controlElement,
 						own.onPointerDownOutside
@@ -486,6 +511,7 @@ function Root(props: ComboboxRootProps): JSX.Element {
 					<Popup
 						parts={listParts(parts())}
 						empty={findPart(parts(), "empty")}
+						virtual={virtual}
 						classOverride={makeFieldProps.classOverride}
 					/>
 				</ArkCombobox.Root>
@@ -538,6 +564,7 @@ function Option(props: ComboboxOptionProps): JSX.Element {
 					{...itemProps}
 					item={record()}
 					class={clsx(styles.item, own.class)}
+					{...virtualRowAria()}
 				>
 					<List.Item>
 						{wrapBareText(content(), (text) => (

@@ -14,6 +14,7 @@ import {
 	nameByAttributes,
 	toggleListWithMotion,
 } from "../../utils/listMotion.ts";
+import { createListWindow, type ListWindow } from "../../utils/listWindow.ts";
 import { createSlotPart } from "../../utils/presence.tsx";
 import { Accordion } from "../Accordion/Accordion.tsx";
 import { Button } from "../Button/Button.tsx";
@@ -39,9 +40,10 @@ import {
 	endsRun,
 	type TimelineEntry,
 } from "./TimelineRow.tsx";
-import { createTimelineWindow, type TimelineWindow } from "./timelineWindow.ts";
 
 export type { TimelineEntry } from "./TimelineRow.tsx";
+
+const ESTIMATED_LINE_HEIGHT = 49;
 
 /** A row's name for a list motion: its entry id. */
 const timelineNameOf = nameByAttributes(ENTRY_ID_ATTR);
@@ -229,7 +231,7 @@ function EmptyMessage(props: {
  *  when `windowing` is set, else every line. */
 function RailLines(props: {
 	lines: Accessor<TimelineItem<TimelineEntry>[]>;
-	windowing: TimelineWindow<TimelineItem<TimelineEntry>> | undefined;
+	windowing: ListWindow<TimelineItem<TimelineEntry>> | undefined;
 	isUnderDay: Accessor<boolean>;
 	onOpen: ((href: string) => void) | undefined;
 	collapsible: boolean;
@@ -417,7 +419,7 @@ export function Timeline(props: TimelineProps): JSX.Element {
 	);
 
 	const windowing = untrack(() => props.virtualize)
-		? createTimelineWindow(lines, lineKey)
+		? createListWindow(lines, lineKey, ESTIMATED_LINE_HEIGHT)
 		: undefined;
 
 	const end = createEndOfList({

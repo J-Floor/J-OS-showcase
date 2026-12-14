@@ -71,12 +71,12 @@ export function EventsPage() {
 	return (
 		<div class={styles.console}>
 			<div class={styles.bar}>
+				<EventsViewLog />
 				<Can I="create" the="Events">
 					<FloatingToolbar>
 						<ActionButton action={newEvent} target={PAGE_TARGET} />
 					</FloatingToolbar>
 				</Can>
-				<EventsViewLog />
 			</div>
 			<Can I="manage" the="Events">
 				<SuggestedEvents />
