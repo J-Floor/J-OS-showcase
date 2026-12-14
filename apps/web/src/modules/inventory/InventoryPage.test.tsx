@@ -579,3 +579,11 @@ test("View log: the board has it in the tab bar; a member gets none and no empty
 	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
 	expect(everyToolbarHoldsAControl()).toBe(true);
 });
+
+test("View log opens the inventory log", async () => {
+	const { history } = renderPage("board");
+	fireEvent.click(screen.getByRole("button", { name: "View log" }));
+	await waitFor(() => {
+		expect(history?.get()).toBe("/log?page=inventory");
+	});
+});

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { exitApp, IDLE_MS, initMenu, MENU_CLASS, type Menu } from "./menu.ts";
+import type { DisplayMode } from "./storage.ts";
 
 let menu: Menu;
 const onExit = vi.fn();
 const onModeChange = vi.fn();
 const onSideKey = vi.fn();
-let mode: "slideshow" | "demo" = "slideshow";
+let mode: DisplayMode = "slideshow";
 
 function press(keyCode: number): KeyboardEvent {
 	const event = new KeyboardEvent("keydown", { cancelable: true });
@@ -49,21 +50,26 @@ it("starts hidden and opens on any key with Resume focused", () => {
 
 it("moves focus with down and up and stops at the ends", () => {
 	press(48);
-	for (const label of ["Slideshow", "Demo", "Exit", "Exit"]) {
+	for (const label of [
+		"Slideshow",
+		"Demo",
+		"Christmas",
+		"Party",
+		"Exit",
+		"Exit",
+	]) {
 		press(40);
 		expect(focused()).toBe(label);
 	}
 	press(38);
-	expect(focused()).toBe("Demo");
-	press(38);
-	press(38);
-	press(38);
+	expect(focused()).toBe("Party");
+	for (let index = 0; index < 6; index += 1) press(38);
 	expect(focused()).toBe("Resume");
 });
 
 it("Enter on Exit calls onExit and closes", () => {
 	press(48);
-	for (let index = 0; index < 3; index += 1) press(40);
+	for (let index = 0; index < 5; index += 1) press(40);
 	press(13);
 	expect(onExit).toHaveBeenCalledTimes(1);
 	expect(overlay().hidden).toBe(true);
@@ -84,6 +90,32 @@ it("Enter on Demo selects it and closes the menu", () => {
 	expect(onModeChange).toHaveBeenCalledExactlyOnceWith("demo");
 	expect(onExit).not.toHaveBeenCalled();
 	expect(overlay().hidden).toBe(true);
+});
+
+it("Enter on Christmas and Party selects them and closes the menu", () => {
+	press(48);
+	for (let index = 0; index < 3; index += 1) press(40);
+	press(13);
+	expect(onModeChange).toHaveBeenLastCalledWith("christmas");
+	expect(overlay().hidden).toBe(true);
+	press(48);
+	for (let index = 0; index < 4; index += 1) press(40);
+	press(13);
+	expect(onModeChange).toHaveBeenLastCalledWith("party");
+	expect(overlay().hidden).toBe(true);
+	expect(onExit).not.toHaveBeenCalled();
+});
+
+it("marks Christmas and Party when they are the current mode", () => {
+	mode = "party";
+	press(48);
+	expect(overlay().querySelector(".is-active")?.textContent).toBe("Party");
+	press(10009);
+	mode = "christmas";
+	press(48);
+	expect(overlay().querySelector(".is-active")?.textContent).toBe(
+		"Christmas"
+	);
 });
 
 it("Enter on Slideshow selects it", () => {

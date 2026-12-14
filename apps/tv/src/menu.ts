@@ -3,6 +3,7 @@
 import { ignore } from "@j-os/result";
 import { Result } from "neverthrow";
 
+import { createElement } from "./dom.ts";
 import type { DisplayMode } from "./storage.ts";
 
 const KEY_ENTER = 13;
@@ -50,7 +51,7 @@ export type Menu = {
 };
 
 function makeButton(label: string): HTMLButtonElement {
-	const button = document.createElement("button");
+	const button = createElement("button");
 	button.type = "button";
 	button.textContent = label;
 	return button;
@@ -80,6 +81,7 @@ type MenuOptions = {
 	onSideKey?: (direction: -1 | 1) => boolean;
 };
 
+// oxlint-disable-next-line max-lines-per-function -- one closure over the overlay, its buttons and the idle timer; splitting it would only pass them around
 export function initMenu(options: MenuOptions = {}): Menu {
 	const onExit = options.onExit ?? exitApp;
 	const getMode = options.getMode ?? ((): DisplayMode => "slideshow");
@@ -89,11 +91,22 @@ export function initMenu(options: MenuOptions = {}): Menu {
 	const resume = makeButton("Resume");
 	const slideshow = makeButton("Slideshow");
 	const demoButton = makeButton("Demo");
+	const christmasButton = makeButton("Christmas");
+	const partyButton = makeButton("Party");
 	const exit = makeButton("Exit");
-	const buttons = [resume, slideshow, demoButton, exit];
+	const buttons = [
+		resume,
+		slideshow,
+		demoButton,
+		christmasButton,
+		partyButton,
+		exit,
+	];
 	const modeButtons = [
 		[slideshow, "slideshow"],
 		[demoButton, "demo"],
+		[christmasButton, "christmas"],
+		[partyButton, "party"],
 	] as const;
 	overlay.append(...buttons);
 	// Outside #app: the app clears #app whenever it switches between pairing and play.

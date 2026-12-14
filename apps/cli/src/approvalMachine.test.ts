@@ -15,7 +15,7 @@ const ERROR = new CliError("boom", 1);
 const RETRYABLE = new CliError("Cannot reach J-OS", 5, { code: "NetworkUnreachable", retryable: true });
 const ITEM: HeldItem = { command: "perks.decide", args: { requestId: "p1", approve: true } };
 const OUTCOME: ItemOutcome = { label: "Perk p1", ok: true, message: "done" };
-const ARGV = ["perks", "decide", "--request-id", "p1", "--approve"];
+const ARGV = ["perks", "decide", "--request", "p1", "--approve"];
 const OPEN = [{ label: "Perk p1", status: "open" as const }];
 
 const STATES: Record<ApprovalState["kind"], ApprovalState> = {

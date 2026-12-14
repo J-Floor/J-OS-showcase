@@ -578,7 +578,7 @@ describe("listBoardLevel", () => {
 		expect(
 			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
 			Object.keys(boardLevel[0]).sort((a, b) => a.localeCompare(b))
-		).toEqual(["_id", "firstName", "lastName", "tier"]);
+		).toEqual(["_id", "firstName", "lastName", "name", "tier"]);
 	});
 
 	it("is forbidden for non-board callers", async () => {
@@ -808,6 +808,7 @@ describe("listBoardContacts", () => {
 			.query(api.people.listBoardContacts, {});
 		expect(contacts).toEqual([
 			{
+				name: "Ada Lovelace",
 				firstName: "Ada",
 				lastName: "Lovelace",
 				phone: "+1 555 0101",
@@ -850,6 +851,7 @@ describe("listBoardContacts", () => {
 			.query(api.people.listBoardContacts, {});
 		expect(contacts).toEqual([
 			{
+				name: "Ada Lovelace",
 				firstName: "Ada",
 				lastName: "Lovelace",
 				phone: "+1 555 0101",

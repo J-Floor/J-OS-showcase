@@ -4,7 +4,7 @@ import { authSessionById, cliHostnameOf } from "../authRecords.ts";
 import { cliSessionOf } from "../cliSpec.ts";
 
 import type { ActivityEntry } from "./entry.ts";
-import { MODULE_OF } from "./kinds.ts";
+import { MODULE_OF, PAGE_OF } from "./kinds.ts";
 import { searchTextFor } from "./searchText.ts";
 
 function actorOf(
@@ -53,6 +53,7 @@ export async function logActivity(
 		...fields,
 		at: at ?? Date.now(),
 		module: MODULE_OF[entry.kind],
+		page: PAGE_OF[MODULE_OF[entry.kind]],
 		actor: actorOf(system, fields.actorId),
 		...(await cliFieldsOf(context)),
 	};

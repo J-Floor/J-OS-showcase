@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@solidjs/testing-library";
 import { createSignal, type JSX } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +41,7 @@ function perkRow(id: string, title: string, at = 1_800_000_000_000) {
 		_id: id,
 		at,
 		kind: "perk.created",
+		title: "Created a perk",
 		module: "perks",
 		actor: "system",
 		label: title,
@@ -150,6 +157,14 @@ describe("LogView sources", () => {
 		expect(useLogSearch).toHaveBeenCalled();
 		expect(useFlooredLog).not.toHaveBeenCalled();
 		expect(screen.getByText("Best matches")).toBeInTheDocument();
+	});
+
+	it("searches the page the filter names", () => {
+		renderLog(() => (
+			<LogView source={{ filter: { page: "space" }, q: "coffee" }} />
+		));
+		const args = vi.mocked(useLogSearch).mock.calls.at(0)?.[0];
+		expect(args?.()).toEqual({ text: "coffee", page: "space" });
 	});
 
 	it("shows the empty title once a filtered log has loaded with no rows", () => {
@@ -294,7 +309,8 @@ describe("LogView search order", () => {
 describe("LogView names the person a row is about", () => {
 	const personRow = {
 		...perkRow("rowP", "Dinner"),
-		kind: "person.note_added",
+		kind: "application.scored",
+		title: "Application scored",
 		personName: "Grace Hopper",
 		label: undefined,
 	};
@@ -309,7 +325,7 @@ describe("LogView names the person a row is about", () => {
 			/>
 		));
 		expect(
-			screen.getByText("Grace Hopper: Added a note")
+			screen.getByText("Grace Hopper: Application scored")
 		).toBeInTheDocument();
 	});
 
@@ -322,15 +338,18 @@ describe("LogView names the person a row is about", () => {
 				source={{ subject: { person: "p1" as never, side: "about" } }}
 			/>
 		));
-		expect(screen.getByText("Added a note")).toBeInTheDocument();
-		expect(screen.queryByText("Grace Hopper: Added a note")).toBeNull();
+		expect(screen.getByText("Application scored")).toBeInTheDocument();
+		expect(
+			screen.queryByText("Grace Hopper: Application scored")
+		).toBeNull();
 	});
 });
 
 describe("LogView never links a row to the subject on screen", () => {
 	const aboutAda = {
 		...perkRow("rowSelf", "Verified"),
-		kind: "person.note_added",
+		kind: "application.scored",
+		title: "Application scored",
 		personId: "p1",
 		personName: "Ada Lovelace",
 		label: undefined,
@@ -379,7 +398,8 @@ describe("LogView opens a linked row through the router", () => {
 			data: () => [
 				{
 					...perkRow("rowP", "Dinner"),
-					kind: "person.note_added",
+					kind: "application.scored",
+					title: "Application scored",
 					personId: "p2",
 					personName: "Grace Hopper",
 					label: undefined,
@@ -403,7 +423,8 @@ describe("LogView hands a linked row to the app's link opener", () => {
 			data: () => [
 				{
 					...perkRow("rowP", "Dinner"),
-					kind: "person.note_added",
+					kind: "application.scored",
+					title: "Application scored",
 					personId: "p2",
 					personName: "Grace Hopper",
 					label: undefined,
@@ -430,7 +451,8 @@ describe("LogView shows both sides of a person", () => {
 	// subject of the second. The third is a row by Ada about Grace.
 	const byAdaAboutGrace = {
 		...perkRow("by-ada", "Dinner"),
-		kind: "person.note_added",
+		kind: "application.scored",
+		title: "Application scored",
 		actorId: ADA,
 		personId: GRACE,
 		personName: "Grace Hopper",
@@ -439,7 +461,8 @@ describe("LogView shows both sides of a person", () => {
 	};
 	const aboutAda = {
 		...perkRow("about-ada", "Dinner"),
-		kind: "person.note_added",
+		kind: "application.scored",
+		title: "Application scored",
 		actorId: GRACE,
 		personId: ADA,
 		personName: "Ada Lovelace",
@@ -468,16 +491,19 @@ describe("LogView shows both sides of a person", () => {
 			/>
 		));
 		expect(
-			screen.getByText("Grace Hopper: Added a note")
+			screen.getByText("Grace Hopper: Application scored")
 		).toBeInTheDocument();
-		expect(screen.getByText("Added a note")).toBeInTheDocument();
-		expect(screen.queryByText("Ada Lovelace: Added a note")).toBeNull();
+		expect(screen.getByText("Application scored")).toBeInTheDocument();
+		expect(
+			screen.queryByText("Ada Lovelace: Application scored")
+		).toBeNull();
 	});
 
 	it("keeps a migrated row's address leading its title when it names no person", () => {
 		const migrated = {
 			...perkRow("migrated", "Dinner"),
-			kind: "person.note_added",
+			kind: "application.scored",
+			title: "Application scored",
 			actorId: undefined,
 			personId: undefined,
 			email: "old-address@example.com",
@@ -492,7 +518,242 @@ describe("LogView shows both sides of a person", () => {
 			/>
 		));
 		expect(
-			screen.getByText("old-address@example.com: Added a note")
+			screen.getByText("old-address@example.com: Application scored")
 		).toBeInTheDocument();
+	});
+});
+
+const DAY = 1_800_000_000_000;
+const DAY_MS = 86_400_000;
+
+/** Opens or closes a day header the way a reader does: focus, then click. */
+function press(element: HTMLElement): void {
+	element.focus();
+	fireEvent.click(element);
+}
+
+/** Each day header of the timeline, by its aria-expanded state. */
+function dayHeaders(container: HTMLElement): HTMLElement[] {
+	return Array.from(container.querySelectorAll("[aria-expanded]"));
+}
+
+describe("LogView collapsible days", () => {
+	it("the whole log's day headers open and close their rows", async () => {
+		vi.mocked(useFlooredLog).mockReturnValue(
+			floored([
+				perkRow("newer", "Newer row", DAY),
+				perkRow("older", "Older row", DAY - 3 * DAY_MS),
+			]) as never
+		);
+		const { container } = renderLog(() => (
+			<LogView source={{ filter: {} }} />
+		));
+		const [first] = dayHeaders(container);
+		expect(first).toHaveAttribute("aria-expanded", "true");
+		press(first);
+		await waitFor(() => {
+			expect(first).toHaveAttribute("aria-expanded", "false");
+		});
+		expect(screen.queryByText("Newer row")).toBeNull();
+		expect(screen.getByText("Older row")).toBeInTheDocument();
+	});
+
+	it("a collapsed day stays collapsed when the log refetches", async () => {
+		const [list, setList] = createSignal([
+			perkRow("newer", "Newer row", DAY),
+			perkRow("older", "Older row", DAY - 3 * DAY_MS),
+		]);
+		vi.mocked(useFlooredLog).mockReturnValue({
+			...floored([]),
+			rows: list,
+		});
+		const { container } = renderLog(() => (
+			<LogView source={{ filter: {} }} />
+		));
+		const [first] = dayHeaders(container);
+		press(first);
+		await waitFor(() => {
+			expect(first).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setList([
+			perkRow("fresh", "Fresh row", DAY + 60_000),
+			perkRow("newer", "Newer row", DAY),
+			perkRow("older", "Older row", DAY - 3 * DAY_MS),
+		]);
+		expect(dayHeaders(container)[0]).toHaveAttribute(
+			"aria-expanded",
+			"false"
+		);
+		expect(screen.queryByText("Newer row")).toBeNull();
+	});
+
+	it("a subject's day headers collapse too", async () => {
+		vi.mocked(useQuery).mockReturnValue({
+			data: () => [
+				perkRow("newer", "Newer row", DAY),
+				perkRow("older", "Older row", DAY - 3 * DAY_MS),
+			],
+		} as never);
+		const { container } = renderLog(() => (
+			<LogView source={{ subject: { entity: "perks:a" } }} />
+		));
+		const [first] = dayHeaders(container);
+		expect(first).toHaveAttribute("aria-expanded", "true");
+		press(first);
+		await waitFor(() => {
+			expect(first).toHaveAttribute("aria-expanded", "false");
+		});
+	});
+
+	it("search results have no day headers", () => {
+		const { container } = renderLog(() => (
+			<LogView source={{ filter: {}, q: "coffee" }} />
+		));
+		expect(dayHeaders(container)).toHaveLength(0);
+	});
+});
+
+/** The floored log with rows the test can change, as a refloor does:
+ *  the rows go undefined, then come back. */
+function liveFloored(initial: unknown[] | undefined, canLoadMore = true) {
+	const [rows, setRows] = createSignal<unknown[] | undefined>(initial);
+	return {
+		setRows,
+		log: {
+			rows,
+			failed: () => false,
+			canLoadMore: () => canLoadMore,
+			loadingMore: () => false,
+			loadMoreFailed: () => false,
+			loadMore: vi.fn(() => Promise.resolve()),
+		},
+	};
+}
+
+/** The day headers, newest first: each is a button with its count. */
+function dayToggles(): HTMLElement[] {
+	return screen.getAllByRole("button", { name: /\(\d+\+?\)/ });
+}
+
+function closeFirstDay(): void {
+	const header = dayToggles().at(0);
+	if (!header) throw new Error("no day header");
+	header.focus();
+	fireEvent.click(header);
+}
+
+describe("LogView floor log: closed days", () => {
+	const NEWER = 1_800_000_000_000;
+	const OLDER = NEWER - 3 * 86_400_000;
+
+	const twoDays = [
+		{ ...perkRow("newer", "Newer row", NEWER) },
+		{ ...perkRow("older", "Older row", OLDER) },
+	];
+
+	it("keeps a closed day closed when the floored rows refloor", async () => {
+		const { log, setRows } = liveFloored(twoDays);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		renderLog(() => <LogView source={{ filter: { module: "perks" } }} />);
+		closeFirstDay();
+		await waitFor(() => {
+			expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setRows(undefined);
+		setRows(twoDays);
+
+		expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		expect(screen.queryByText("Newer row")).not.toBeInTheDocument();
+	});
+
+	it("starts every day open under a different filter", async () => {
+		const { log } = liveFloored(twoDays);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		const [source, setSource] = createSignal<LogSource>({
+			filter: { module: "perks" },
+		});
+		renderLog(() => <LogView source={source()} />);
+		closeFirstDay();
+		await waitFor(() => {
+			expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setSource({ filter: { module: "events" } });
+
+		expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByText("Newer row")).toBeInTheDocument();
+	});
+
+	it("starts every day open again when the filter goes A to B and back to A", async () => {
+		const { log } = liveFloored(twoDays);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		const [source, setSource] = createSignal<LogSource>({
+			filter: { module: "perks" },
+		});
+		renderLog(() => <LogView source={source()} />);
+		closeFirstDay();
+		await waitFor(() => {
+			expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setSource({ filter: { module: "events" } });
+		setSource({ filter: { module: "perks" } });
+
+		expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByText("Newer row")).toBeInTheDocument();
+	});
+
+	it("starts every day open again on A after a day is closed under B", async () => {
+		const { log } = liveFloored(twoDays);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		const [source, setSource] = createSignal<LogSource>({
+			filter: { module: "perks" },
+		});
+		renderLog(() => <LogView source={source()} />);
+		setSource({ filter: { module: "events" } });
+		closeFirstDay();
+		await waitFor(() => {
+			expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setSource({ filter: { module: "perks" } });
+
+		expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByText("Newer row")).toBeInTheDocument();
+	});
+
+	it("keeps closed days when the same filter's keys come in another order", async () => {
+		const { log } = liveFloored(twoDays);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		const [source, setSource] = createSignal<LogSource>({
+			filter: { module: "perks", actor: "person" },
+		});
+		renderLog(() => <LogView source={source()} />);
+		closeFirstDay();
+		await waitFor(() => {
+			expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setSource({ filter: { actor: "person", module: "perks" } });
+
+		expect(dayToggles()[0]).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("reads the oldest day's count as (N+) while more can load", () => {
+		const { log } = liveFloored(twoDays, true);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		renderLog(() => <LogView source={{ filter: { module: "perks" } }} />);
+		expect(dayToggles()[0]).toHaveTextContent("(1)");
+		expect(dayToggles()[1]).toHaveTextContent("(1+)");
+	});
+
+	it("reads every day's count plainly once the whole log is loaded", () => {
+		const { log } = liveFloored(twoDays, false);
+		vi.mocked(useFlooredLog).mockReturnValue(log as never);
+		renderLog(() => <LogView source={{ filter: { module: "perks" } }} />);
+		expect(dayToggles()[1]).toHaveTextContent("(1)");
+		expect(dayToggles()[1]?.textContent).not.toContain("+");
 	});
 });

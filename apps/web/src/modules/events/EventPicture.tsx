@@ -4,16 +4,24 @@ import type { Result } from "neverthrow";
 import { createSignal, Show, type Accessor, type JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { TV_IMAGE_ACCEPT } from "../../../convex/lib/tv/constants.ts";
 import { call, type ClientError } from "../../lib/call.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
+import {
+	type CardMode,
+	fixedField,
+	isShown,
+	ModeValue,
+	modeOf,
+} from "../../shared/entity/cardMode.tsx";
 import { InlineError } from "../../shared/InlineError.tsx";
 import { postFile, UPLOAD_FAILED } from "../../shared/postFile.ts";
 import { tvImageProblem } from "../../shared/tvImageProblem.ts";
 
 import type { EventPatch } from "./EventDetails.tsx";
 import styles from "./EventPicture.module.scss";
+import type { EventField, EventValues } from "./EventRows.tsx";
 import { eventFields } from "./fields.ts";
 
 /** The save call: `onAttempt` hears the Result of every attempt, the first
@@ -99,16 +107,64 @@ function useEventPictureUrl(eventId: Accessor<Id<"events">>) {
 	);
 }
 
-/** The event's picture: shown to everyone who sees the sheet, uploaded,
- *  replaced or removed while editing. `onPatch` saves `{ pictureId }`. */
+/** The event's picture row, on the sheet and on a card. Edit mode shows the picture and, while
+ *  the sheet is editing, its controls (`onPatch` saves `{ pictureId }`). Read and cli modes show
+ *  whether the event has one: a held call names its picture only by storage id. */
 export function EventPicture(props: {
-	event: Accessor<Doc<"events">>;
-	isEditing: Accessor<boolean>;
-	onPatch: PatchPicture;
+	event: Accessor<EventValues>;
+	mode?: CardMode<EventField> | undefined;
+	isEditing?: Accessor<boolean> | undefined;
+	onPatch?: PatchPicture | undefined;
 }): JSX.Element {
-	const url = useEventPictureUrl(() => props.event()._id);
+	return (
+		<Show when={isShown(modeOf(props.mode), "pictureId")}>
+			<Show
+				when={modeOf(props.mode).kind === "edit" && props.event()._id}
+				fallback={
+					<PropertyRow
+						label={eventFields.picture.label}
+						icon={eventFields.picture.icon}
+					>
+						<ModeValue
+							mode={modeOf(props.mode)}
+							name="pictureId"
+							field={fixedField(props.event().pictureId ?? null)}
+						>
+							{(field) => (
+								<span>
+									{field.value() === null
+										? "No picture"
+										: "Picture"}
+								</span>
+							)}
+						</ModeValue>
+					</PropertyRow>
+				}
+			>
+				{(eventId) => (
+					<PictureControl
+						event={props.event}
+						eventId={eventId()}
+						isEditing={props.isEditing ?? (() => false)}
+						onPatch={props.onPatch}
+					/>
+				)}
+			</Show>
+		</Show>
+	);
+}
+
+/** The picture of a saved event: its image, and on the sheet the controls that choose, replace or
+ *  remove it while the sheet is editing. */
+function PictureControl(props: {
+	event: Accessor<EventValues>;
+	eventId: Id<"events">;
+	isEditing: Accessor<boolean>;
+	onPatch: PatchPicture | undefined;
+}): JSX.Element {
+	const url = useEventPictureUrl(() => props.eventId);
 	const picture = createPictureUpload((patch, onAttempt) => {
-		props.onPatch(patch, onAttempt);
+		props.onPatch?.(patch, onAttempt);
 	});
 	let input: HTMLInputElement | undefined;
 

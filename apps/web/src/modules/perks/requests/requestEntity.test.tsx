@@ -100,18 +100,21 @@ function rowsAt(url: string) {
 }
 
 test("names a request by its requester, with the perk beside it", () => {
-	expect(requestEntity.label(row("r1"))).toBe("Ada Example");
-	expect(requestEntity.detail?.(row("r1"))).toBe("Cloud credits");
-	expect(requestEntity.keywords?.(row("r1"))).toEqual([
-		"Cloud credits",
-		"Alpha Labs",
-	]);
+	expect(requestEntity.label(row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"))).toBe(
+		"Ada Example"
+	);
+	expect(
+		requestEntity.detail?.(row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"))
+	).toBe("Cloud credits");
+	expect(
+		requestEntity.keywords?.(row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"))
+	).toEqual(["Cloud credits", "Alpha Labs"]);
 });
 
 test("links to the request on the board's Requests tab", () => {
-	expect(entityPath(requestEntity, row("r1"))).toBe(
-		"/perks?tab=requests&request=r1"
-	);
+	expect(
+		entityPath(requestEntity, row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"))
+	).toBe("/perks?tab=requests&request=rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr");
 });
 
 test("is the board's alone", () => {
@@ -122,22 +125,29 @@ test("is the board's alone", () => {
 });
 
 test("holds the one request the peek names, read by its id", async () => {
-	answers.set("r1", row("r1"));
-	const { rows } = rowsAt("/perks?open=request:r1");
+	answers.set(
+		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+		row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")
+	);
+	const { rows } = rowsAt(
+		"/perks?open=request:rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+	);
 	await waitFor(() => {
-		expect(rows()).toEqual([row("r1")]);
+		expect(rows()).toEqual([row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")]);
 	});
 	expect(reads.at(-1)).toEqual({
 		name: "perkRequests:getPerkRequest",
-		requestId: "r1",
+		requestId: "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
 		enabled: true,
 	});
 });
 
 test("is loading while the request loads, and empty once it is gone", async () => {
-	const { rows, history } = rowsAt("/perks?open=request:r1");
+	const { rows, history } = rowsAt(
+		"/perks?open=request:rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+	);
 	expect(rows()).toBeUndefined();
-	answers.set("r2", null);
+	answers.set("ssssssssssssssssssssssssssssssss", null);
 	history.set({ value: "/perks?open=request:r2" });
 	await waitFor(() => {
 		expect(rows()).toEqual([]);
@@ -145,19 +155,24 @@ test("is loading while the request loads, and empty once it is gone", async () =
 });
 
 test("keeps the request once the peek closes, so the sheet closes with it", async () => {
-	answers.set("r1", row("r1"));
-	const { rows, history } = rowsAt("/perks?open=request:r1");
+	answers.set(
+		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+		row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")
+	);
+	const { rows, history } = rowsAt(
+		"/perks?open=request:rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+	);
 	await waitFor(() => {
-		expect(rows()).toEqual([row("r1")]);
+		expect(rows()).toEqual([row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")]);
 	});
 	history.set({ value: "/perks" });
 	await waitFor(() => {
 		expect(history.get()).toBe("/perks");
 	});
-	expect(rows()).toEqual([row("r1")]);
+	expect(rows()).toEqual([row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")]);
 	// Another kind's peek keeps it too.
 	history.set({ value: "/perks?open=perk:perk1" });
-	expect(rows()).toEqual([row("r1")]);
+	expect(rows()).toEqual([row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")]);
 });
 
 test("reads nothing and holds no rows while no request was asked for", () => {
@@ -167,13 +182,21 @@ test("reads nothing and holds no rows while no request was asked for", () => {
 });
 
 test("warms the request for the sheet", () => {
-	requestEntity.prefetch?.(row("r1"), () => true);
+	requestEntity.prefetch?.(
+		row("rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"),
+		() => true
+	);
 	expect(
 		prefetch.mock.calls.map(([query, args]) => [
 			getFunctionName(query),
 			args,
 		])
-	).toEqual([["perkRequests:getPerkRequest", { requestId: "r1" }]]);
+	).toEqual([
+		[
+			"perkRequests:getPerkRequest",
+			{ requestId: "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" },
+		],
+	]);
 });
 
 test("a malformed id is a dead link, not a request forever loading", async () => {
@@ -186,9 +209,12 @@ test("a malformed id is a dead link, not a request forever loading", async () =>
 });
 
 test("a failed read is not mistaken for a dead link", () => {
-	failures.set("r1", new Error("Network unreachable."));
-	// Thrown to the nearest error boundary, as any other failed read.
-	expect(() => rowsAt("/perks?open=request:r1")).toThrow(
-		"Network unreachable."
+	failures.set(
+		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+		new Error("Network unreachable.")
 	);
+	// Thrown to the nearest error boundary, as any other failed read.
+	expect(() =>
+		rowsAt("/perks?open=request:rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr")
+	).toThrow("Network unreachable.");
 });

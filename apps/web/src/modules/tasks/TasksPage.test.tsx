@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from "@solidjs/testing-library";
+import { cleanup, fireEvent, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 afterEach(cleanup);
 
@@ -48,4 +48,12 @@ test("View log: the board has it in the tab bar; core sees the page without it, 
 	expect(screen.getByText("Tasks")).toBeInTheDocument();
 	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
 	expect(everyToolbarHoldsAControl()).toBe(true);
+});
+
+test("View log opens the tasks log", async () => {
+	const { history } = renderPage("board");
+	fireEvent.click(screen.getByRole("button", { name: "View log" }));
+	await waitFor(() => {
+		expect(history?.get()).toBe("/log?page=tasks");
+	});
 });

@@ -48,9 +48,9 @@ export type Saving = Extract<LoginState, { kind: "saving" }>;
 const DENIED_MESSAGE =
 	"Login was denied in the browser. Nothing was signed in.";
 const EXPIRED_MESSAGE =
-	"This login expired before it was approved. Run jfloor login again.";
+	"This login expired before it was approved.";
 const UNKNOWN_MESSAGE =
-	"J-OS does not know this login. Run jfloor login again.";
+	"J-OS does not know this login.";
 
 export const INITIAL_LOGIN_STATE: LoginState = { kind: "starting" };
 

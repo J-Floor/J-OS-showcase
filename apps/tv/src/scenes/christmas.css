@@ -1,0 +1,416 @@
+/* stylelint-disable logical-css/require-logical-properties, logical-css/require-logical-units, declaration-block-no-redundant-longhand-properties -- Chrome 76 (Tizen 6.0) has no inset or vi/vb */
+
+:root {
+	--tv-xmas-red: rgb(193 39 45);
+	--tv-xmas-gold: rgb(244 185 66);
+	--tv-xmas-green: rgb(46 139 79);
+	--tv-xmas-warm: rgb(255 227 163);
+	--tv-flame-radius: 50% / 70% 70% 30% 30%;
+	--tv-flame-opacity-high: 0.92;
+	--tv-flame-opacity-low: 0.85;
+	--tv-swag-radius: 0 0 50% 50% / 0 0 100% 100%;
+	--tv-bulb-glow: 0 0 2vh 0.8vh;
+	--tv-aurora-opacity-low: 0.55;
+	--tv-aurora-opacity-high: 0.95;
+	--tv-log-radius: 1.7vh;
+}
+
+.tv-fire-wall,
+.tv-snow-sky,
+.tv-lights-bg,
+.tv-bonfire-sky,
+.tv-auroras {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+/* Fireplace and bonfire share the flames; the root sets their box. */
+.tv-fireplace {
+	--tv-flames-width: 52vh;
+	--tv-flames-height: 30vh;
+	--tv-flames-bottom: 12vh;
+}
+
+.tv-bonfire {
+	--tv-flames-width: 34vh;
+	--tv-flames-height: 24vh;
+	--tv-flames-bottom: 8vh;
+}
+
+.tv-fire-wall {
+	background:
+		radial-gradient(
+			ellipse at 50% 100%,
+			rgb(255 130 40 / 55%),
+			transparent 70%
+		),
+		linear-gradient(#150a06, #2a120a);
+	animation: tv-glow-pulse 6s ease-in-out infinite alternate;
+}
+
+.tv-fire-mantle {
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	block-size: 7vh;
+	background: linear-gradient(#3a2112, #1f1008);
+	border-block-end: 0.5vh solid var(--tv-xmas-gold);
+
+	&::after {
+		content: "";
+		position: absolute;
+		right: 0;
+		bottom: -3vh;
+		left: 0;
+		block-size: 2.5vh;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--tv-xmas-green) 0 5vh,
+			var(--tv-xmas-red) 5vh 7vh,
+			var(--tv-xmas-green) 7vh 12vh,
+			var(--tv-xmas-gold) 12vh 13vh
+		);
+	}
+}
+
+.tv-fire-hearth {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	block-size: 13vh;
+	background: linear-gradient(#2b150a, #0e0603);
+	border-block-start: 0.6vh solid #4a2a14;
+}
+
+.tv-flames {
+	position: absolute;
+	left: 50%;
+	bottom: var(--tv-flames-bottom);
+	inline-size: var(--tv-flames-width);
+	block-size: var(--tv-flames-height);
+	margin-inline-start: calc(var(--tv-flames-width) / -2);
+}
+
+.tv-flame {
+	position: absolute;
+	bottom: 0;
+	left: var(--x);
+	inline-size: var(--fw);
+	block-size: var(--fh);
+	margin-inline-start: calc(var(--fw) / -2);
+	border-radius: var(--tv-flame-radius);
+	background: radial-gradient(
+		ellipse at 50% 80%,
+		#fff6c8 0%,
+		#ffc23a 28%,
+		#ee5a1c 58%,
+		rgb(160 30 10 / 0%) 100%
+	);
+	transform-origin: 50% 100%;
+	animation: tv-flicker var(--dur) ease-in-out var(--delay) infinite;
+	will-change: transform;
+
+	&:nth-child(1) {
+		--x: 14%;
+		--fw: 26%;
+		--fh: 55%;
+		--dur: 1.5s;
+		--delay: -0.2s;
+	}
+
+	&:nth-child(2) {
+		--x: 28%;
+		--fw: 30%;
+		--fh: 72%;
+		--dur: 1.2s;
+		--delay: -0.7s;
+	}
+
+	&:nth-child(3) {
+		--x: 40%;
+		--fw: 32%;
+		--fh: 88%;
+		--dur: 1.7s;
+		--delay: -0.4s;
+	}
+
+	&:nth-child(4) {
+		--x: 50%;
+		--fw: 36%;
+		--fh: 100%;
+		--dur: 1.3s;
+		--delay: -0.9s;
+	}
+
+	&:nth-child(5) {
+		--x: 60%;
+		--fw: 32%;
+		--fh: 84%;
+		--dur: 1.6s;
+		--delay: -0.1s;
+	}
+
+	&:nth-child(6) {
+		--x: 72%;
+		--fw: 30%;
+		--fh: 68%;
+		--dur: 1.1s;
+		--delay: -0.6s;
+	}
+
+	&:nth-child(7) {
+		--x: 86%;
+		--fw: 26%;
+		--fh: 52%;
+		--dur: 1.4s;
+		--delay: -1s;
+	}
+}
+
+@keyframes tv-flicker {
+	0%,
+	100% {
+		transform: scale(1, 1) skewX(0deg);
+		opacity: var(--tv-flame-opacity-high);
+	}
+
+	25% {
+		transform: scale(0.92, 1.08) skewX(3deg);
+		opacity: 1;
+	}
+
+	50% {
+		transform: scale(1.06, 0.94) skewX(-2deg);
+		opacity: var(--tv-flame-opacity-low);
+	}
+
+	75% {
+		transform: scale(0.96, 1.05) skewX(-3deg);
+		opacity: 1;
+	}
+}
+
+/* Snowy night */
+.tv-snow-sky {
+	background: linear-gradient(#050b1f 0%, #0b1a3a 55%, #12284f 100%);
+}
+
+.tv-snow-moon {
+	position: absolute;
+	top: 8vh;
+	right: 12vw;
+	inline-size: 16vh;
+	block-size: 16vh;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		#fffbea 0 30%,
+		rgb(255 244 214 / 35%) 36%,
+		transparent 70%
+	);
+	animation: tv-glow-pulse 9s ease-in-out infinite alternate;
+}
+
+.tv-snow-ground {
+	position: absolute;
+	bottom: -12vh;
+	left: -10%;
+	inline-size: 120%;
+	block-size: 24vh;
+	border-radius: 50% 50% 0 0;
+	background: linear-gradient(#e8f1ff, #9fb7de);
+}
+
+/* Fairy lights */
+.tv-lights-bg {
+	background: radial-gradient(
+		ellipse at 50% 50%,
+		#12301f 0%,
+		#07140d 70%,
+		#030a06 100%
+	);
+}
+
+/* flex-wrap looks like a no-op (the swags never wrap); it is kept because the defensive-css lint wants it on a flex row. */
+.tv-lights-string {
+	position: absolute;
+	right: 0;
+	left: 0;
+	display: flex;
+	flex-wrap: wrap;
+	block-size: 10vh;
+}
+
+/* The stage is 2vh oversize and drifts up to 2vh (scenes.css), so strings anchored near an edge keep 4vh more margin to stay fully on screen. */
+.tv-lights-top {
+	top: 4vh;
+}
+
+.tv-lights-bottom {
+	bottom: 8vh;
+}
+
+.tv-swag {
+	position: relative;
+	flex: 1;
+	border-block-end: 0.3vh solid #1c3a28;
+	border-radius: var(--tv-swag-radius);
+
+	--twinkle: 2.4s;
+
+	&:nth-child(2) {
+		--twinkle: 2.7s;
+	}
+
+	&:nth-child(3) {
+		--twinkle: 3s;
+	}
+
+	&:nth-child(4) {
+		--twinkle: 3.3s;
+	}
+}
+
+.tv-bulb {
+	position: absolute;
+	inline-size: 2vh;
+	block-size: 2vh;
+	margin-inline-start: -1vh;
+	margin-block-start: -1vh;
+	border-radius: 50%;
+	background: var(--bulb);
+	box-shadow: var(--tv-bulb-glow) var(--bulb);
+	animation: tv-twinkle var(--twinkle) ease-in-out var(--bulb-delay) infinite;
+
+	&:nth-child(1) {
+		left: 10%;
+		top: 6vh;
+
+		--bulb: var(--tv-xmas-red);
+		--bulb-delay: 0s;
+	}
+
+	&:nth-child(2) {
+		left: 35%;
+		top: 9.5vh;
+
+		--bulb: var(--tv-xmas-gold);
+		--bulb-delay: -0.3s;
+	}
+
+	&:nth-child(3) {
+		left: 65%;
+		top: 9.5vh;
+
+		--bulb: var(--tv-xmas-green);
+		--bulb-delay: -0.6s;
+	}
+
+	&:nth-child(4) {
+		left: 90%;
+		top: 6vh;
+
+		--bulb: var(--tv-xmas-warm);
+		--bulb-delay: -0.9s;
+	}
+}
+
+/* Bonfire */
+.tv-bonfire-sky {
+	background: linear-gradient(#02040c 0%, #070d22 60%, #16132b 100%);
+}
+
+.tv-aurora {
+	position: absolute;
+	top: 4vh;
+	left: -20%;
+	inline-size: 140%;
+	block-size: 36vh;
+	border-radius: 50%;
+	background: radial-gradient(
+		ellipse at 50% 50%,
+		rgb(70 255 170 / 40%),
+		rgb(70 200 255 / 18%) 45%,
+		transparent 70%
+	);
+	animation: tv-aurora 22s ease-in-out infinite alternate;
+	will-change: transform;
+
+	&:nth-child(2) {
+		top: 12vh;
+		background: radial-gradient(
+			ellipse at 50% 50%,
+			rgb(180 90 255 / 30%),
+			transparent 65%
+		);
+		animation-duration: 30s;
+		animation-direction: alternate-reverse;
+	}
+
+	&:nth-child(3) {
+		top: 0;
+		block-size: 28vh;
+		animation-duration: 38s;
+		animation-delay: -12s;
+	}
+}
+
+@keyframes tv-aurora {
+	from {
+		transform: translateX(-8%);
+		opacity: var(--tv-aurora-opacity-low);
+	}
+
+	to {
+		transform: translateX(8%);
+		opacity: var(--tv-aurora-opacity-high);
+	}
+}
+
+.tv-bonfire-glow {
+	position: absolute;
+	left: 50%;
+	bottom: 0;
+	inline-size: 90vh;
+	block-size: 40vh;
+	margin-inline-start: -45vh;
+	background: radial-gradient(
+		ellipse at 50% 100%,
+		rgb(255 140 50 / 45%),
+		transparent 70%
+	);
+	animation: tv-glow-pulse 4s ease-in-out infinite alternate;
+}
+
+.tv-logs {
+	position: absolute;
+	left: 50%;
+	bottom: 6vh;
+	inline-size: 30vh;
+	block-size: 5vh;
+	margin-inline-start: -15vh;
+}
+
+.tv-log {
+	position: absolute;
+	bottom: 0;
+	inline-size: 26vh;
+	block-size: 3.4vh;
+	border-radius: var(--tv-log-radius);
+	background: linear-gradient(#5a3418, #2a1608);
+
+	&:nth-child(1) {
+		left: 0;
+		transform: rotate(-9deg);
+	}
+
+	&:nth-child(2) {
+		right: 0;
+		transform: rotate(9deg);
+	}
+}

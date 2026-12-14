@@ -5,7 +5,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 afterEach(cleanup);
@@ -15,6 +15,8 @@ import {
 	type TimelineEntry,
 	type TimelineProps,
 } from "./Timeline.tsx";
+import { dayKey } from "./timelineItems.ts";
+import { formatDate } from "./TimelineRow.tsx";
 
 const entries: TimelineEntry[] = [
 	{ id: "1", at: 1_700_000_000_000, kind: "Transitions", title: "Applied" },
@@ -650,6 +652,222 @@ describe("fix wave: ids, day headers, tone", () => {
 		expect(fine).not.toHaveAttribute("data-tone");
 	});
 
+	test("a sentence row bolds its actor and subject, with the verb between", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "s",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Ada changed the bio of Tom",
+						actor: "Ada",
+						verb: "changed the bio of",
+						subject: "Tom",
+					},
+				]}
+			/>
+		));
+		const row = screen.getByRole("listitem");
+		const bold = row.querySelectorAll("b");
+		expect(bold).toHaveLength(2);
+		expect(bold[0]).toHaveTextContent("Ada");
+		expect(bold[1]).toHaveTextContent("Tom");
+		expect(row).toHaveTextContent("Ada changed the bio of Tom");
+	});
+
+	test("a linked sentence row is named by the visible sentence", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "s",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Ada changed the bio of Tom",
+						actor: "Ada",
+						verb: "changed the bio of",
+						subject: "Tom",
+						href: "/people/tom",
+					},
+				]}
+			/>
+		));
+		const link = screen.getByRole("link", {
+			name: "Ada changed the bio of Tom",
+		});
+		expect(link).not.toHaveAttribute("aria-label");
+	});
+
+	test("a linked sentence row takes the title's top margin (the link's class carries it)", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "s",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Ada changed the bio of Tom",
+						actor: "Ada",
+						verb: "changed the bio of",
+						subject: "Tom",
+						href: "/people/tom",
+					},
+				]}
+			/>
+		));
+		const link = screen.getByRole("link");
+		expect(link.className).toMatch(/titleLink/);
+		expect(link.parentElement?.className).toMatch(/body/);
+	});
+
+	test("a row with an actor and a verb but no subject reads as a sentence with one bold part", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "s1",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Signed in a CLI",
+						actor: "Ada Lovelace",
+						verb: "signed in a CLI",
+					},
+				]}
+			/>
+		));
+		const row = screen.getByRole("listitem");
+		const bold = row.querySelectorAll("b");
+		expect(bold).toHaveLength(1);
+		expect(bold[0]).toHaveTextContent("Ada Lovelace");
+		expect(row).toHaveTextContent("Ada Lovelace signed in a CLI");
+		expect(row.textContent.endsWith(" ")).toBe(false);
+	});
+
+	test("a verb without an actor shows its title, not a half sentence", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "h",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Bio changed",
+						verb: "changed the bio of",
+						subject: "Tom",
+					},
+				]}
+			/>
+		));
+		const row = screen.getByRole("listitem");
+		expect(row.querySelector("b")).toBeNull();
+		expect(row).toHaveTextContent("Bio changed");
+	});
+
+	test("the meta separators read as ' · ' for copy and screen readers", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "m",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Ada changed the bio of Tom",
+						actor: "Ada",
+						verb: "changed the bio of",
+						subject: "Tom",
+						feature: "Door",
+					},
+				]}
+			/>
+		));
+		const feature = screen.getByText("Door");
+		expect(feature.parentElement?.textContent).toMatch(/^Door · /);
+	});
+
+	test("a change renders its before, the arrow, and its after", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "c",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Bio changed",
+						change: { before: "Empty", after: "Product designer" },
+					},
+				]}
+			/>
+		));
+		expect(screen.getByText("Empty")).toBeInTheDocument();
+		expect(screen.getByText("→")).toBeInTheDocument();
+		expect(screen.getByText("Product designer")).toBeInTheDocument();
+	});
+
+	test("a feature sits before the time in the meta line; the actor moves into the sentence", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "f",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Ada changed the bio of Tom",
+						actor: "Ada",
+						verb: "changed the bio of",
+						subject: "Tom",
+						feature: "Community",
+					},
+				]}
+			/>
+		));
+		const feature = screen.getByText("Community");
+		const meta = feature.parentElement;
+		expect(meta).toHaveTextContent(/^Community/);
+		expect(meta).not.toHaveTextContent("Ada");
+	});
+
+	test("a row without a verb keeps the actor in the meta line", () => {
+		render(() => (
+			<Timeline
+				entries={[
+					{
+						id: "p",
+						at: 1_800_000_000_000,
+						kind: "K",
+						title: "Applied",
+						actor: "Marc",
+					},
+				]}
+			/>
+		));
+		const row = screen.getByRole("listitem");
+		expect(row.querySelector("b")).toBeNull();
+		expect(row).toHaveTextContent("Applied");
+		expect(row).toHaveTextContent("Marc");
+	});
+
+	test("the last row of a day and of the list has its line hidden; others do not", () => {
+		const noon = new Date(2027, 0, 15, 12).getTime();
+		const twoDaysEarlier = noon - 2 * 86_400_000;
+		render(() => (
+			<Timeline
+				groupByDay
+				entries={[
+					{ id: "a", at: noon, kind: "K", title: "A" },
+					{ id: "b", at: noon - 60_000, kind: "K", title: "B" },
+					{ id: "c", at: twoDaysEarlier, kind: "K", title: "C" },
+				]}
+			/>
+		));
+		const [newest, middle, oldest] = screen.getAllByRole("listitem");
+		// The newest row is followed by the middle one on the same day: its line runs on.
+		expect(newest).not.toHaveAttribute("data-last");
+		// The middle row ends its day (a day header follows), and the oldest ends the list.
+		expect(middle).toHaveAttribute("data-last");
+		expect(oldest).toHaveAttribute("data-last");
+	});
+
 	test("kind counts and toggles count one entry per id", () => {
 		const list: TimelineEntry[] = [
 			{ id: "x", at: 1_800_000_000_000, kind: "Emails", title: "Sent" },
@@ -707,4 +925,217 @@ test("without onOpen a linked row is a plain link", () => {
 	const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
 	screen.getByRole("link", { name: "Linked" }).dispatchEvent(plain);
 	expect(plain.defaultPrevented).toBe(false);
+});
+
+/** Escapes a string so it matches literally inside a RegExp. */
+function escapeRegExp(text: string): string {
+	return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The button of the day header at `at`, named by its label and count. */
+/** The day's header button; `count` is the `(N)` after its label. */
+function dayButton(at: number, count?: string): HTMLElement {
+	return screen.getByRole("button", {
+		name: new RegExp(
+			`${escapeRegExp(formatDate(at))}.*${escapeRegExp(count ?? "(2)")}`
+		),
+	});
+}
+
+/** zag's accordion acts on a click only once its trigger has focus. */
+function press(element: HTMLElement): void {
+	element.focus();
+	fireEvent.click(element);
+}
+
+describe("collapsible days", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	const daysEntries: TimelineEntry[] = [
+		{ id: "n1", at: day(2), kind: "K", title: "Newest one" },
+		{ id: "n2", at: day(2) - 60_000, kind: "K", title: "Newest two" },
+		{ id: "o1", at: day(1), kind: "K", title: "Older one" },
+	];
+
+	test("a collapsible day header has no aria-controls pointing at a missing element", () => {
+		render(() => (
+			<Timeline entries={daysEntries} groupByDay collapsibleDays />
+		));
+		expect(dayButton(day(2))).not.toHaveAttribute("aria-controls");
+	});
+
+	test("a day header shows aria-expanded, the indicator, the label and the (N) count", () => {
+		render(() => (
+			<Timeline entries={daysEntries} groupByDay collapsibleDays />
+		));
+		const header = dayButton(day(2));
+		expect(header).toHaveAttribute("aria-expanded", "true");
+		expect(header).toHaveTextContent("collapse_all");
+		expect(header).toHaveTextContent("(2)");
+		expect(dayButton(day(1), "(1)")).toHaveTextContent("(1)");
+		expect(
+			screen.getAllByRole("heading", { level: 3 })[0]
+		).toContainElement(header);
+	});
+
+	test("clicking a day header hides and shows that day's rows", async () => {
+		render(() => (
+			<Timeline entries={daysEntries} groupByDay collapsibleDays />
+		));
+		const header = dayButton(day(2));
+		press(header);
+		await waitFor(() => {
+			expect(header).toHaveAttribute("aria-expanded", "false");
+		});
+		expect(header).toHaveTextContent("expand_all");
+		expect(screen.queryByText("Newest one")).toBeNull();
+		expect(screen.queryByText("Newest two")).toBeNull();
+		expect(screen.getByText("Older one")).toBeInTheDocument();
+
+		press(header);
+		await waitFor(() => {
+			expect(header).toHaveAttribute("aria-expanded", "true");
+		});
+		expect(screen.getByText("Newest one")).toBeInTheDocument();
+		expect(screen.getByText("Newest two")).toBeInTheDocument();
+	});
+
+	test("a collapsed day stays collapsed when more entries are appended", async () => {
+		const [list, setList] = createSignal(daysEntries);
+		render(() => <Timeline entries={list()} groupByDay collapsibleDays />);
+		const header = dayButton(day(2));
+		press(header);
+		await waitFor(() => {
+			expect(header).toHaveAttribute("aria-expanded", "false");
+		});
+
+		setList([
+			...daysEntries,
+			{
+				id: "n3",
+				at: day(2) - 120_000,
+				kind: "K",
+				title: "Newest three",
+			},
+		]);
+		expect(dayButton(day(2), "(3)")).toHaveAttribute(
+			"aria-expanded",
+			"false"
+		);
+		expect(screen.queryByText("Newest three")).toBeNull();
+	});
+
+	test("a collapsed day the parent holds stays collapsed when the list remounts", () => {
+		const [closed, setClosed] = createSignal<ReadonlySet<string>>(
+			new Set([dayKey(day(2))])
+		);
+		const [mounted, setMounted] = createSignal(true);
+		render(() => (
+			<>
+				<Show when={mounted()}>
+					<Timeline
+						entries={daysEntries}
+						groupByDay
+						collapsibleDays
+						collapsedDays={closed()}
+						onCollapsedDaysChange={setClosed}
+					/>
+				</Show>
+			</>
+		));
+		setMounted(false);
+		setMounted(true);
+		expect(dayButton(day(2))).toHaveAttribute("aria-expanded", "false");
+		expect(screen.queryByText("Newest one")).toBeNull();
+	});
+
+	test("a controlled day header reports the new closed set to the parent", async () => {
+		const seen: ReadonlySet<string>[] = [];
+		render(() => (
+			<Timeline
+				entries={daysEntries}
+				groupByDay
+				collapsibleDays
+				onCollapsedDaysChange={(days) => {
+					seen.push(days);
+				}}
+			/>
+		));
+		press(dayButton(day(2)));
+		await waitFor(() => {
+			expect(dayButton(day(2))).toHaveAttribute("aria-expanded", "false");
+		});
+		expect([...(seen.at(-1) ?? [])]).toEqual([dayKey(day(2))]);
+	});
+
+	test("the oldest day's count reads (N+) while more entries can load", () => {
+		render(() => (
+			<Timeline
+				entries={daysEntries}
+				groupByDay
+				collapsibleDays
+				hasMore
+			/>
+		));
+		expect(dayButton(day(1), "(1+)")).toHaveTextContent("(1+)");
+		expect(dayButton(day(2))).toHaveTextContent("(2)");
+		expect(dayButton(day(2)).textContent).not.toContain("(2+)");
+	});
+
+	test("without collapsibleDays the day header stays a plain heading with no button", () => {
+		render(() => <Timeline entries={daysEntries} groupByDay />);
+		expect(screen.getAllByRole("heading")).toHaveLength(2);
+		expect(screen.queryByRole("button", { name: /\(\d+\)/ })).toBeNull();
+	});
+
+	test("with virtualize, collapsing a day shrinks the window's spacers", async () => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+			400
+		);
+		vi.spyOn(
+			HTMLElement.prototype,
+			"getBoundingClientRect"
+		).mockReturnValue({ top: 0, height: 49 } as DOMRect);
+		const long = manyEntries(200);
+		render(() => (
+			<div
+				ref={(element) => {
+					element.style.setProperty("overflow-y", "auto");
+				}}
+			>
+				<Timeline
+					entries={long}
+					groupByDay
+					collapsibleDays
+					virtualize
+				/>
+			</div>
+		));
+		const list = screen.getAllByRole("listitem")[0]?.parentElement;
+		const padBefore = Number.parseFloat(
+			list?.style.getPropertyValue("--timeline-pad-bottom") ?? "NaN"
+		);
+		const header = screen.getAllByRole("button", { name: /\(\d+\)/ }).at(0);
+		if (!header) throw new Error("no day header");
+		press(header);
+		await waitFor(() => {
+			expect(header).toHaveAttribute("aria-expanded", "false");
+		});
+		const padAfter = Number.parseFloat(
+			list?.style.getPropertyValue("--timeline-pad-bottom") ?? "NaN"
+		);
+		expect(padBefore).toBeGreaterThan(0);
+		expect(padAfter).toBeLessThan(padBefore);
+	});
 });

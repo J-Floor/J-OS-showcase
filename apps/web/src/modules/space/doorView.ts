@@ -25,7 +25,7 @@ type Busy = Extract<
 /** What a slot's buttons call back, and what they show. */
 type ViewContext = {
 	slot: LockSlot;
-	/** Who to contact for an offline lock's keypad code; null when unset. */
+	/** Who to contact for an offline lock's key box code; null when unset. */
 	contacts: () => string | null;
 	onPress: (action: DoorAction) => void;
 	onDismiss: () => void;

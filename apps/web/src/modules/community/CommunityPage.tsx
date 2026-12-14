@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, on, Show } from "solid-js";
 
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { ActivityModule } from "../../../convex/lib/activity/kinds.ts";
 import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
@@ -108,11 +109,23 @@ function useRosterTabs() {
 	};
 }
 
-function CommunityTabBar() {
-	const viewLog = viewLogAction("people", {
-		can: useCan(),
-		navigate: useNavigate(),
-	});
+/** The log each tab opens. Insights has none, so it opens the community log
+ *  as a whole. */
+const COMMUNITY_LOG_MODULE: Partial<Record<CommunityTabKey, ActivityModule>> = {
+	applications: "people",
+	members: "people",
+	guests: "people",
+	chat: "chat",
+	profile: "people",
+};
+
+function CommunityTabBar(props: { activeTab: () => CommunityTabKey }) {
+	const viewLog = viewLogAction(
+		"community",
+		{ can: useCan(), navigate: useNavigate() },
+		// tsgolint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
+		() => COMMUNITY_LOG_MODULE[props.activeTab()]
+	);
 	bindKeysOf([viewLog]).toPage("community-view-log");
 	return (
 		<Tabs.Bar>
@@ -297,7 +310,7 @@ function CommunityConsole() {
 				keys: COMMUNITY_TAB_KEYS,
 			}}
 		>
-			<CommunityTabBar />
+			<CommunityTabBar activeTab={activeTab} />
 			<CommunityPanels
 				selection={selection}
 				chatSelection={chatSelection}

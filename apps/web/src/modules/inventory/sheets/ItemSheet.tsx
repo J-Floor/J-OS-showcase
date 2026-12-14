@@ -1,4 +1,4 @@
-import { Accordion, PropertyRow, Sheet } from "@j-os/design-system";
+import { Accordion, Sheet } from "@j-os/design-system";
 import {
 	createEffect,
 	createSignal,
@@ -12,8 +12,6 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { parseAssetTag } from "../../../../convex/lib/assetTag.ts";
 import { ActionButton } from "../../../shared/actions/ActionButton.tsx";
 import { CREATE_TARGET } from "../../../shared/actions/shortcuts.ts";
-import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
-import { OptionSelect } from "../../../shared/components/OptionSelect.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
 import { createLocalForm } from "../../../shared/createLocalForm.ts";
 import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
@@ -27,11 +25,7 @@ import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { Item, ItemPatch } from "../data/inventoryData.ts";
-import {
-	useItemActions,
-	useItems,
-	useItemTypes,
-} from "../data/inventoryData.ts";
+import { useItemActions, useItems } from "../data/inventoryData.ts";
 import { itemEntity } from "../entity.ts";
 import { itemFields } from "../fields.ts";
 import { createCopyFromKeys } from "../inventoryActions.ts";
@@ -40,6 +34,7 @@ import { AssetTagInput } from "./AssetTagInput.tsx";
 import { detailsFromItem } from "./copyFromItem.ts";
 import { CopyFromItemDialog } from "./CopyFromItemDialog.tsx";
 import { createInventoryCommands } from "./inventoryCommands.ts";
+import { ItemRows } from "./ItemFieldRows.tsx";
 import {
 	createInventorySheetActions,
 	InventorySheetHeader,
@@ -191,40 +186,6 @@ function CopyFromItem(props: {
 	);
 }
 
-/** The item type picker, labelled "name · category". It cannot be cleared: an
- *  item always has a type. */
-function ItemTypeSelect<Key = unknown>(props: {
-	typeId: SyncedField<Id<"itemTypes"> | null, Key>;
-	resetKey?: Key | undefined;
-	/** The type's label, shown in place of the picker while locked. */
-	lockedLabel?: string | undefined;
-	locked: boolean;
-}) {
-	const types = useItemTypes();
-	return (
-		<PropertyRow field={itemFields.typeName}>
-			<Show
-				when={!props.locked}
-				fallback={<span>{props.lockedLabel}</span>}
-			>
-				<OptionSelect<Id<"itemTypes">, Key>
-					label={itemFields.typeName.label}
-					labelHidden
-					placeholder="Choose a type"
-					options={(types.data() ?? []).map((itemType) => ({
-						value: itemType._id,
-						label: `${itemType.name} · ${itemType.categoryName}`,
-					}))}
-					value={props.typeId.value()}
-					resetKey={props.resetKey}
-					required
-					onCommit={(value, key) => props.typeId.commit(value, key)}
-				/>
-			</Show>
-		</PropertyRow>
-	);
-}
-
 /** The item's QR code and link, collapsible. */
 function ItemQrSection(props: {
 	item: Accessor<Item>;
@@ -277,55 +238,43 @@ function ItemSavedFields(props: {
 	};
 	return (
 		<>
-			<PropertyRow
-				icon={itemFields.assetTag.icon}
-				label={itemFields.assetTag.label}
-			>
-				<span>{props.item()?.assetTag}</span>
-			</PropertyRow>
-			<ItemTypeSelect
+			<ItemRows
+				assetTag={props.item()?.assetTag ?? ""}
 				typeId={typeId}
+				description={description}
 				resetKey={props.id()}
-				locked={props.locked()}
 				lockedLabel={
 					props.item() &&
 					`${props.item()?.typeName} · ${props.item()?.categoryName}`
 				}
-			/>
-			<DescriptionField
-				field={itemFields.description}
-				value={description.value()}
-				onCommit={(value, key) => description.commit(value, key)}
-				resetKey={props.id()}
-				readOnly={props.locked()}
+				locked={props.locked()}
 			/>
 			<InlineError message={error() ?? props.formError()} />
 		</>
 	);
 }
 
-/** The create form's own fields: asset tag, type and description, then the
- *  last action's failure. Nothing here is written until Create. */
+/** The create form's own fields: the asset tag, type and description, then the last action's failure.
+ *  Nothing here is written until Create. */
 function ItemNewFields(props: {
 	form: ItemForm;
 	onTagElement: (element: HTMLInputElement) => void;
 }): JSX.Element {
 	return (
 		<>
-			<AssetTagInput
-				value={props.form.assetTag.value}
-				onInput={props.form.assetTag.set}
-				hasError={props.form.formError() !== null}
-				onElement={props.onTagElement}
-			/>
-			<ItemTypeSelect typeId={props.form.typeId.field} locked={false} />
-			<DescriptionField
-				field={itemFields.description}
-				value={props.form.description.value()}
-				onCommit={(value, key) =>
-					props.form.description.field.commit(value, key)
+			<ItemRows
+				tagInput={
+					<AssetTagInput
+						value={props.form.assetTag.value}
+						onInput={props.form.assetTag.set}
+						hasError={props.form.formError() !== null}
+						onElement={props.onTagElement}
+					/>
 				}
-				onInput={props.form.description.set}
+				typeId={props.form.typeId.field}
+				description={props.form.description.field}
+				onDescriptionInput={props.form.description.set}
+				locked={false}
 			/>
 			<InlineError message={props.form.formError()} />
 		</>

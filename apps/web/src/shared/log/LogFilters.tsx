@@ -5,6 +5,7 @@ import {
 	IconButton,
 	SearchInput,
 	Segment,
+	ToggleChip,
 } from "@j-os/design-system";
 import {
 	type Accessor,
@@ -20,21 +21,25 @@ import {
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { ACTIVITY_MODULES } from "../../../convex/lib/activity/kinds.ts";
+import {
+	ACTIVITY_PAGES,
+	type ActivityModule,
+	modulesOf,
+} from "../../../convex/lib/activity/kinds.ts";
 import { displayName } from "../../../convex/lib/names.ts";
 import { useQuery } from "../data/useQuery.ts";
 
 import styles from "./LogFilters.module.scss";
 import type { LogUrlFilter } from "./logLinks.ts";
 import {
-	ALL_MODULES,
+	ALL_PAGES,
 	dayOf,
 	fromOfDay,
 	lastDayOf,
 	type LogPatch,
 	toOfDay,
 } from "./logModel.ts";
-import { MODULE_LABEL } from "./moduleLabels.ts";
+import { MODULE_LABEL, PAGE_LABEL } from "./moduleLabels.ts";
 
 /** How long a typed search waits before it reaches the URL. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -57,7 +62,7 @@ type LogFiltersProps = {
 	/** Everyone an actor can be: the members and guests rosters. */
 	people: Accessor<LogPerson[] | undefined>;
 	onChange: (patch: LogPatch, options?: LogChangeOptions) => void;
-	/** Leaves out the module chips: a view pinned to one module. */
+	/** Leaves out the page segment and the module chips: a view pinned to one module. */
 	hideModules?: boolean;
 };
 
@@ -102,7 +107,7 @@ export function LogFilters(props: LogFiltersProps): JSX.Element {
 				/>
 			</div>
 			<Show when={props.hideModules !== true}>
-				<ModuleChips url={props.url} onChange={props.onChange} />
+				<PageFilter url={props.url} onChange={props.onChange} />
 			</Show>
 			<Show when={props.url().entity} keyed>
 				{(entity) => (
@@ -273,33 +278,58 @@ function SearchDraft(props: {
 	);
 }
 
-/** One module at a time, or every module. Scrolls sideways on a phone. */
-function ModuleChips(props: {
+/** The page segment, then the chips of the page's modules when it has more
+ *  than one: one module at a time. The segment scrolls sideways on a phone. */
+function PageFilter(props: {
 	url: Accessor<LogUrlFilter>;
 	onChange: (patch: LogPatch) => void;
 }): JSX.Element {
+	function modules(): ActivityModule[] {
+		const page = props.url().page;
+		return page === undefined ? [] : modulesOf(page);
+	}
 	return (
-		<div class={styles.chips}>
-			<Segment.Root
-				label="Module"
-				orientation="horizontal"
-				value={props.url().module ?? ALL_MODULES}
-				onValueChange={(details) => {
-					const module = ACTIVITY_MODULES.find(
-						(value) => value === details.value
-					);
-					props.onChange({ module });
-				}}
-			>
-				<Segment.Item value={ALL_MODULES}>All</Segment.Item>
-				<For each={ACTIVITY_MODULES}>
-					{(module) => (
-						<Segment.Item value={module}>
-							{MODULE_LABEL[module]}
-						</Segment.Item>
-					)}
-				</For>
-			</Segment.Root>
-		</div>
+		<>
+			<div class={styles.chips}>
+				<Segment.Root
+					label="Page"
+					orientation="horizontal"
+					value={props.url().page ?? ALL_PAGES}
+					onValueChange={(details) => {
+						const page = ACTIVITY_PAGES.find(
+							(value) => value === details.value
+						);
+						props.onChange({ page });
+					}}
+				>
+					<Segment.Item value={ALL_PAGES}>All</Segment.Item>
+					<For each={ACTIVITY_PAGES}>
+						{(page) => (
+							<Segment.Item value={page}>
+								{PAGE_LABEL[page]}
+							</Segment.Item>
+						)}
+					</For>
+				</Segment.Root>
+			</div>
+			<Show when={modules().length > 1}>
+				<div class={styles.moduleChips}>
+					<For each={modules()}>
+						{(module) => (
+							<ToggleChip
+								isPressed={props.url().module === module}
+								onPressedChange={(pressed) => {
+									props.onChange({
+										module: pressed ? module : undefined,
+									});
+								}}
+							>
+								{MODULE_LABEL[module]}
+							</ToggleChip>
+						)}
+					</For>
+				</div>
+			</Show>
+		</>
 	);
 }

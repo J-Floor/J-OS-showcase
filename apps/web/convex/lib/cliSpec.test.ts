@@ -8,11 +8,19 @@ import {
 	cliArgsDecision,
 	cliGateDecision,
 	declaresPath,
+	effectLabelOf,
+	notifiedProblem,
+	effectSentenceOf,
 	needsApproval,
 } from "./cliSpec.ts";
 
 const SPEC: CliSpec = {
 	command: "perks.decide",
+
+	entity: "thing",
+	done: "done",
+	action: "act",
+	target: "none",
 	describe: "Decide a perk request.",
 	whenToUse:
 		"Use when a board member asks to approve or decline a perk request.",
@@ -338,5 +346,89 @@ describe("canonicalArgsJson", () => {
 		expect(canonicalArgsJson({ z: 2n, a: 1n })).toBe(
 			'{"a":{"$integer":"AQAAAAAAAAA="},"z":{"$integer":"AgAAAAAAAAA="}}'
 		);
+	});
+});
+
+describe("approval wording", () => {
+	const spec: CliSpec = {
+		command: "tasks.create",
+		entity: "task",
+		done: "created",
+		action: "create",
+		target: "none",
+		describe: "Create a task",
+		whenToUse: "Use to create a task.",
+		approval: ["notify", "access"],
+	};
+
+	it("reads one sentence per category for a single approval", () => {
+		expect(effectSentenceOf(spec)).toBe(
+			"Approving it notifies members. Approving it changes who can get in."
+		);
+	});
+
+	it("reads a short label per category for a batch section, joined", () => {
+		expect(effectLabelOf(spec)).toBe("Notifies members · Changes access");
+	});
+
+	it("reads nothing for a call that needs no approval", () => {
+		expect(effectSentenceOf({ ...spec, approval: [] })).toBe("");
+		expect(effectLabelOf({ ...spec, approval: [] })).toBe("");
+	});
+});
+
+describe("declared notified people", () => {
+	const spec: CliSpec = {
+		command: "tasks.create",
+		entity: "task",
+		done: "created",
+		action: "create",
+		target: "result",
+		describe: "Create a task",
+		whenToUse: "Use to create a task.",
+		approval: ["notify"],
+		notified: "the assignee",
+	};
+
+	it("reads the notified people in place of the generic notify sentence", () => {
+		expect(effectSentenceOf(spec)).toBe(
+			"Approving it notifies the assignee."
+		);
+	});
+
+	it("reads the notified people as the batch label", () => {
+		expect(effectLabelOf(spec)).toBe("Notifies the assignee");
+	});
+
+	it("keeps the other categories' wording beside it", () => {
+		const both = { ...spec, approval: ["access", "notify"] as const };
+		expect(effectSentenceOf(both)).toBe(
+			"Approving it changes who can get in. Approving it notifies the assignee."
+		);
+		expect(effectLabelOf(both)).toBe(
+			"Changes access · Notifies the assignee"
+		);
+	});
+
+	it("passes when the call holds a notify approval and names someone", () => {
+		expect(notifiedProblem(spec)).toBeUndefined();
+	});
+
+	it("refuses notified people on a call with no notify approval", () => {
+		expect(notifiedProblem({ ...spec, approval: ["delete"] })).toMatch(
+			/holds no notify approval/
+		);
+	});
+
+	it("refuses an empty notified value", () => {
+		expect(notifiedProblem({ ...spec, notified: "  " })).toMatch(
+			/must name who is told/
+		);
+	});
+
+	it("passes a call that declares no notified people", () => {
+		const plain: CliSpec = { ...spec };
+		delete plain.notified;
+		expect(notifiedProblem(plain)).toBeUndefined();
 	});
 });

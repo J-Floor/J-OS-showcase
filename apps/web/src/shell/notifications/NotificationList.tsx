@@ -1,4 +1,11 @@
-import { Button, EmptyState, List, Query, Skeleton } from "@j-os/design-system";
+import {
+	Button,
+	dayLabel,
+	EmptyState,
+	List,
+	Query,
+	Skeleton,
+} from "@j-os/design-system";
 import {
 	createEffect,
 	createMemo,
@@ -13,7 +20,7 @@ import {
 
 import { useOpenLink, useWarmLinks } from "../../shared/entity/openLink.tsx";
 import { ICONS } from "../../shared/icons.ts";
-import { dayLabel, formatAgo } from "../../shared/time.ts";
+import { formatAgo } from "../../shared/time.ts";
 
 import styles from "./NotificationList.module.scss";
 import type { Inbox, InboxRow } from "./useInbox.ts";

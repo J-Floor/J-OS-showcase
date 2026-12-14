@@ -6,9 +6,18 @@ import {
 } from "@j-os/design-system";
 import { Show, type Accessor, type JSX } from "solid-js";
 
+import {
+	PERK_REQUEST_STATUS_LABELS,
+	type PerkRequestStatus,
+} from "../../../../convex/lib/perks.ts";
 import { SITE_TIMEZONE } from "../../../../convex/lib/time.ts";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { PersonListItem } from "../../../shared/components/PersonListItem.tsx";
+import {
+	type CardMode,
+	fixedField,
+	ModeValue,
+} from "../../../shared/entity/cardMode.tsx";
 import { warmPeek } from "../../../shared/entity/lazyPeek.tsx";
 import { useOpenPeek } from "../../../shared/entity/openEntity.ts";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
@@ -31,6 +40,7 @@ export const requestFields = defineFields({
 	contact: perkFields.contact,
 	requestedAt: { label: "Requested on", icon: ICONS.date },
 	note: { label: "Note", icon: ICONS.description },
+	status: { label: "Status", icon: ICONS.status },
 });
 
 /** The perk as the Requests tab names it, opening its own peek: the perk's
@@ -87,14 +97,9 @@ export function RequestDetailsSection(props: {
 					morphOf={props.request().personId}
 				/>
 			</PropertyRow>
-			{/* Not keyed as the perk: the line under the sheet's title is,
-			    and one end has one value per key. */}
-			<PropertyRow
-				label={requestFields.perk.label}
-				icon={requestFields.perk.icon}
-			>
-				<PerkLink request={props.request} />
-			</PropertyRow>
+			<PerkRequestPerkRow
+				content={<PerkLink request={props.request} />}
+			/>
 			<PropertyRow field={requestFields.venture}>
 				<span>{props.request().ventureName ?? "No venture"}</span>
 			</PropertyRow>
@@ -107,14 +112,62 @@ export function RequestDetailsSection(props: {
 				</span>
 			</PropertyRow>
 			<Show when={props.request().note}>
-				{(note) => (
-					<PropertyRow field={requestFields.note}>
-						<p class={styles.note}>
-							<LinkifiedText text={note()} />
-						</p>
-					</PropertyRow>
-				)}
+				{(note) => <PerkRequestNoteRow note={note()} />}
 			</Show>
 		</SheetSection>
 	);
+}
+
+/** The perk row of a request, shared by the sheet and the card. The sheet's content is its perk link;
+ *  the card's is the perk's name. Not keyed as the perk: the line under the sheet's title is, and one
+ *  end has one value per key. */
+export function PerkRequestPerkRow(props: {
+	content: JSX.Element;
+}): JSX.Element {
+	return (
+		<PropertyRow
+			label={requestFields.perk.label}
+			icon={requestFields.perk.icon}
+		>
+			{props.content}
+		</PropertyRow>
+	);
+}
+
+/** The note row of a request, shared by the sheet and the card. */
+export function PerkRequestNoteRow(props: { note: string }): JSX.Element {
+	return (
+		<PropertyRow field={requestFields.note}>
+			<p class={styles.note}>
+				<LinkifiedText text={props.note} />
+			</p>
+		</PropertyRow>
+	);
+}
+
+/** The status row of a held perk call, read-only: the status it sets, old → new when the call holds
+ *  a before value. Shared by the card; the sheet does not show it. */
+export function PerkRequestStatusRow(props: {
+	mode: CardMode<PerkRequestCardField>;
+	status: PerkRequestStatus;
+}): JSX.Element {
+	return (
+		<PropertyRow field={requestFields.status}>
+			<ModeValue
+				mode={props.mode}
+				name="status"
+				field={fixedField(props.status)}
+			>
+				{(field) => <span>{statusTextOf(field.value())}</span>}
+			</ModeValue>
+		</PropertyRow>
+	);
+}
+
+/** The request fields a held perk call shows: the perk it asks for, its note, and the status it sets. */
+export type PerkRequestCardField = "perkId" | "note" | "status";
+
+/** A status as its label. */
+function statusTextOf(status: PerkRequestStatus | undefined): string {
+	return status === undefined ? "" : PERK_REQUEST_STATUS_LABELS[status];
 }

@@ -230,3 +230,16 @@ test("View log: the board has it in the tab bar; a member gets none and no empty
 	expect(screen.queryByRole("button", { name: "View log" })).toBeNull();
 	expect(everyToolbarHoldsAControl()).toBe(true);
 });
+
+test.each([
+	["access", "/log?page=space"],
+	["rules", "/log?page=space"],
+	["diagnostics", "/log?page=space&module=door"],
+	["tv", "/log?page=space&module=tv"],
+])("View log on the %s tab opens the log it names", async (tab, expected) => {
+	const { history } = renderSpace("board", `/?tab=${tab}`);
+	fireEvent.click(screen.getByRole("button", { name: "View log" }));
+	await waitFor(() => {
+		expect(history?.get()).toBe(expected);
+	});
+});

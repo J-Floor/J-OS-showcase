@@ -4,6 +4,7 @@ import { useMutation } from "convex-solidjs";
 import { type Accessor, createSignal, Show } from "solid-js";
 
 import { api } from "../../../../convex/_generated/api";
+import { headline } from "../../../../convex/lib/statusLabel.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import { Can, useCan } from "../../../lib/ability.tsx";
 import { call } from "../../../lib/call.ts";
@@ -12,7 +13,6 @@ import type { ActionDescriptor } from "../../../shared/actions/shortcuts.ts";
 import { createActionError } from "../../../shared/createActionError.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
-import { headline } from "../../../shared/log/lifecycleCopy.ts";
 import {
 	personLogUrl,
 	PersonTimeline,

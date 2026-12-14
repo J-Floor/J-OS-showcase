@@ -79,6 +79,25 @@ describe("useLogSearch", () => {
 		expect(search().loadMoreFailed()).toBe(false);
 	});
 
+	it("sends the page the args name to api.log.search", async () => {
+		client.query.mockResolvedValueOnce({
+			page: [],
+			continueCursor: "c1",
+			isDone: true,
+		});
+		render(() => {
+			useLogSearch(() => ({ text: "coffee", page: "space" }));
+			return null;
+		});
+		await waitFor(() => {
+			expect(client.query).toHaveBeenCalled();
+		});
+		expect(client.query.mock.calls[0]?.[1]).toMatchObject({
+			text: "coffee",
+			page: "space",
+		});
+	});
+
 	it("reports a failed first page as failed, with no matches", async () => {
 		client.query.mockRejectedValueOnce(new Error("offline"));
 		const { search } = mount();

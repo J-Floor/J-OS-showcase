@@ -1,0 +1,58 @@
+// The labels a founder's venture answers read as: the public sign-up form and the CLI's argument
+// labels both read them from here. Values are the schema's enums (`schema.ts` builds the validators).
+export const PRODUCT_STAGE_LABELS = {
+	building: "Building — not commercial yet",
+	prototype: "Prototype",
+	mvp: "MVP / early product",
+	traction: "Live, with traction",
+	other: "Other",
+} as const;
+
+export const FUNDING_STAGE_LABELS = {
+	bootstrapped: "Bootstrapped (not raised)",
+	angel: "Raised angel",
+	pre_seed: "Raised pre-seed",
+	seed: "Raised seed",
+	series_a: "Raised Series A+",
+	other: "Other",
+} as const;
+
+export const VERTICAL_LABELS = {
+	aerospace: "Aerospace",
+	agtech: "Agtech",
+	ai: "AI / ML",
+	biotech: "Biotech / Life sciences",
+	climate: "Climate",
+	construction: "Construction / Built environment",
+	consumer: "Consumer / Social",
+	creative: "Creative / Media",
+	data: "Data / Analytics",
+	defense: "Defense / Public sector",
+	devtools: "Developer tools",
+	ecommerce: "E-commerce / Retail",
+	edtech: "Edtech",
+	energy: "Energy",
+	fintech: "Fintech",
+	foodtech: "Foodtech",
+	gaming: "Gaming",
+	hardware: "Hardware / IoT",
+	healthtech: "Healthtech",
+	hrtech: "HR / Future of work",
+	infra: "Infrastructure",
+	insurtech: "Insurtech",
+	legaltech: "Legaltech",
+	logistics: "Logistics / Supply chain",
+	manufacturing: "Manufacturing / Industrial",
+	martech: "Marketing / Sales",
+	materials: "Materials / Chemicals",
+	mobility: "Mobility / Transport",
+	productivity: "Productivity / Ops",
+	proptech: "Proptech / Real estate",
+	robotics: "Robotics",
+	security: "Security",
+	semiconductors: "Semiconductors",
+	traveltech: "Travel / Hospitality",
+	web3: "Web3 / Crypto",
+	wellness: "Wellness / Fitness",
+	other: "Other",
+} as const;

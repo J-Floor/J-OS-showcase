@@ -1,0 +1,8 @@
+@use "../../styles/typography" as typo;
+
+/* Word spacing tightened so a multi-word command reads as one unit in mono. */
+.inlineCode {
+	word-spacing: -0.3em;
+
+	@include typo.jf-typo-body-mono;
+}

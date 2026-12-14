@@ -1,6 +1,7 @@
 import { Accordion as ArkAccordion } from "@ark-ui/solid/accordion";
 import clsx from "clsx";
 import { type JSX, Show, splitProps } from "solid-js";
+import { Dynamic } from "solid-js/web";
 
 import { ICONS } from "../../icons.ts";
 import {
@@ -83,6 +84,11 @@ const actionPart = createSlotPart(
 	}
 );
 
+/** zag's merge skips `undefined` and keeps its own `aria-controls`; `null`
+ *  wins, and Solid then removes the attribute. Typed as `undefined` because the
+ *  prop is optional. */
+const NO_CONTROLS = null as unknown as undefined;
+
 export type AccordionItemTitleProps = Omit<
 	ArkAccordion.ItemTriggerProps,
 	"children"
@@ -96,12 +102,46 @@ export type AccordionItemTitleProps = Omit<
 	 * the binding itself lives with whoever owns the section's open state.
 	 */
 	shortcut?: ShortcutHint | undefined;
+	/** The item has no ItemContent. The trigger then drops `aria-controls`,
+	 *  which zag sets to a content id that does not exist. */
+	headerOnly?: boolean | undefined;
+	/**
+	 * Wraps the trigger in a heading of this level (WAI-ARIA accordion
+	 * pattern): only the trigger, so an ItemAction stays outside it. A screen
+	 * reader then lists the section in the page's outline.
+	 */
+	// oxlint-disable-next-line eslint/no-magic-numbers -- the HTML heading levels 2 to 6 are the values of this type
+	heading?: 2 | 3 | 4 | 5 | 6 | undefined;
 } & WithPartClasses<"itemTrigger" | "itemIndicator" | "itemTitle">;
+
+/** The title's wrapper in the header row: the heading the title asks for, or a
+ *  `div`. It holds only the trigger, so a heading's name is the trigger's; the
+ *  ItemAction stays beside it in the row. */
+function TitleWrap(props: {
+	heading: AccordionItemTitleProps["heading"];
+	children: JSX.Element;
+}): JSX.Element {
+	return (
+		<Dynamic
+			component={
+				props.heading === undefined ? "div" : `h${props.heading}`
+			}
+			class={clsx(
+				styles.titleWrap,
+				props.heading !== undefined && styles.heading
+			)}
+		>
+			{props.children}
+		</Dynamic>
+	);
+}
 
 function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 	const [local, triggerRest] = splitProps(props, [
 		"children",
 		"shortcut",
+		"headerOnly",
+		"heading",
 		"class",
 		"classOverride",
 	]);
@@ -115,6 +155,9 @@ function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 					>
 						<ArkAccordion.ItemTrigger
 							{...triggerRest}
+							{...(local.headerOnly
+								? { "aria-controls": NO_CONTROLS }
+								: {})}
 							class={getPartStyles(styles, local, "itemTrigger")}
 						>
 							<ArkAccordion.ItemIndicator
@@ -156,7 +199,7 @@ function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 	return (
 		<actionPart.Scope>
 			<div class={styles.itemHeader}>
-				{trigger()}
+				<TitleWrap heading={local.heading}>{trigger()}</TitleWrap>
 				<actionPart.Slot fallback={null}>
 					{(action) => (
 						<span class={styles.itemAction}>{action}</span>

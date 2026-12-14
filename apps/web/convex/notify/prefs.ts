@@ -27,6 +27,11 @@ export const mine = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.prefs",
+		entity: "notification preference",
+		done: "shown",
+		action: "show",
+		target: "none",
+		row: { label: "label", facts: ["push", "email"] },
 		describe:
 			"The caller's notification switches: one row per alert category they can receive, with push and email on or off.",
 		whenToUse:
@@ -55,6 +60,10 @@ export const set = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.set-pref",
+		entity: "notification preference",
+		done: "updated",
+		action: "update",
+		target: "none",
 		describe:
 			"Turn one alert category's push or email delivery on or off for the caller.",
 		whenToUse:

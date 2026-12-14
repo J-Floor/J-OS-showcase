@@ -1,6 +1,12 @@
 import { cleanup } from "@solidjs/testing-library";
 
 import { setDeferredImmediate } from "./src/components/Deferred/Deferred.tsx";
+import { resetTodayClockForTests } from "./src/components/Timeline/timelineDay.ts";
+
+// The timeline day headers share one clock per module. A shared worker keeps
+// modules between files, so every test starts and ends without one.
+beforeEach(resetTodayClockForTests);
+afterEach(resetTodayClockForTests);
 
 // @solidjs/testing-library registers its own afterEach(cleanup) at import time.
 // With isolate: false the module is cached, so only the first file gets that hook.

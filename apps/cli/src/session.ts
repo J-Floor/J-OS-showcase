@@ -9,7 +9,6 @@ import {
 } from "./config.ts";
 import { EXIT_FAILED, EXIT_NOT_SIGNED_IN } from "./exitCodes.ts";
 import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED } from "./httpStatus.ts";
-import { SIGN_IN_COMMAND } from "./names.ts";
 import { SIGN_IN_ENDED_MESSAGE } from "./serverError.ts";
 import { defaultTokenDeps, load, type TokenStoreDeps } from "./tokenStore.ts";
 
@@ -61,19 +60,28 @@ export function refreshDelayMs(expSeconds: number, nowMs: number): number {
 	return Math.min(MAX_TIMER_MS, Math.max(MIN_REFRESH_MS, untilRefresh));
 }
 
-async function fetchConvexToken(
-	siteUrl: string,
+/** A GET with the session token as its bearer. A transport failure is a network error; the status is the caller's to read. */
+export async function bearerGet(
+	url: string,
 	sessionToken: string,
 	fetcher: typeof fetch
-): Promise<Result<string, CliError>> {
-	const sent = await ResultAsync.fromPromise(
-		fetcher(`${siteUrl}/api/auth/convex/token`, {
+): Promise<Result<Response, CliError>> {
+	return ResultAsync.fromPromise(
+		fetcher(url, {
 			headers: { Authorization: `Bearer ${sessionToken}` },
 			// The bearer must never follow a redirect to another host.
 			redirect: "error",
 		}),
 		(cause) => networkError(cause)
 	);
+}
+
+async function fetchConvexToken(
+	siteUrl: string,
+	sessionToken: string,
+	fetcher: typeof fetch
+): Promise<Result<string, CliError>> {
+	const sent = await bearerGet(`${siteUrl}/api/auth/convex/token`, sessionToken, fetcher);
 	if (sent.isErr()) return err(sent.error);
 	const response = sent.value;
 	if (
@@ -139,6 +147,11 @@ function scheduleRefresh(
 	timer.unref();
 }
 
+/** A client with no session. It calls the public functions only: the command list that help is built from. */
+export function anonymousClient(target: Deployment): Result<ConvexHttpClient, CliError> {
+	return resolveEndpoints(target).map(({ convexUrl }) => new ConvexHttpClient(convexUrl));
+}
+
 export async function convexClient(
 	target: Deployment,
 	deps: SessionDeps = defaultSessionDeps()
@@ -149,7 +162,7 @@ export async function convexClient(
 	if (sessionToken === null) {
 		return err(
 			new CliError(
-				`Not signed in. Run ${SIGN_IN_COMMAND}.`,
+				"Not signed in.",
 				EXIT_NOT_SIGNED_IN
 			)
 		);

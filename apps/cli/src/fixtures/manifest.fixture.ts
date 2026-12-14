@@ -5,7 +5,7 @@ import type { CliManifest } from "../manifest.ts";
 
 export const fixtureManifest: CliManifest = {
 	version: "b55d58d139aa",
-	minCliVersion: "0.1.0",
+	minCliVersion: "0.2.0",
 	modules: [
 		{
 			id: "agreements",
@@ -116,6 +116,9 @@ export const fixtureManifest: CliManifest = {
 	commands: [
 		{
 			command: "perks.decide",
+			entity: "perk request",
+			done: "decided",
+			target: "requestId",
 			describe: "Decide a member's perk request.",
 			whenToUse: "Use when the board approves or rejects a perk request.",
 			approval: ["access"],
@@ -134,6 +137,8 @@ export const fixtureManifest: CliManifest = {
 		},
 		{
 			command: "perks.list",
+			entity: "perk request",
+			row: { label: "name", facts: ["status"] },
 			describe: "List open perk requests.",
 			whenToUse: "Use when the board reviews open perk requests.",
 			next: ["perks.decide"],
@@ -149,6 +154,7 @@ export const fixtureManifest: CliManifest = {
 		},
 		{
 			command: "people.list",
+			entity: "person",
 			describe: "List members.",
 			whenToUse: "Use when the board asks who is a member.",
 			module: "people",
@@ -157,11 +163,57 @@ export const fixtureManifest: CliManifest = {
 			args: { type: "object", value: {} },
 		},
 	],
-	listCommands: {
-		people: ["people.list-members", "guests.list"],
-		events: ["events.list"],
-		perks: ["perks.list"],
-		tasks: ["tasks.list"],
-		projects: ["projects.list"],
+	tables: {
+		people: {
+			noun: "person",
+			plural: "people",
+			examples: ["Ada Example", "Grace Example"],
+			list: "people.list-members",
+			none: "No one",
+		},
+		events: {
+			noun: "event",
+			plural: "events",
+			examples: ["Example demo night", "Board games night"],
+			list: "events.list",
+			none: "No event",
+		},
+		perks: {
+			noun: "perk",
+			plural: "perks",
+			examples: ["Example perk", "Example discount"],
+			list: "perks.list",
+			none: "No perk",
+		},
+		tasks: {
+			noun: "task",
+			plural: "tasks",
+			examples: ["Check the fire extinguishers", "Sort the storage room"],
+			list: "tasks.list",
+			none: "No task",
+		},
+		projects: {
+			noun: "project",
+			plural: "projects",
+			examples: ["Example project", "Example workshop"],
+			list: "projects.list",
+			none: "No project",
+		},
+	},
+	approvalTags: {
+		delete: "Permanently deletes data.",
+		notify: "Emails or pushes to members.",
+		access: "Changes who can get in.",
+	},
+	// A subset of the server's field map (the full one is in the generated manifest), with one field per kind.
+	siteTimeZone: "Europe/Zurich",
+	fields: {
+		_creationTime: { kind: "time" },
+		dueDate: { kind: "date" },
+		startsAtLocal: { kind: "zoned" },
+		status: { kind: "enum", labels: { backlog: "Backlog", in_progress: "In progress", done: "Done" } },
+		actorId: { kind: "person" },
+		eventId: { kind: "id" },
+		digestCursor: { kind: "hidden" },
 	},
 };

@@ -39,6 +39,17 @@ const FIELD_ROOT_KEYS = [
 export type FieldRootKey = (typeof FIELD_ROOT_KEYS)[number];
 
 /**
+ * Whether a field is required to the reader, for MakeField and Input: its marker, its native required and
+ * its own required all follow it. A read-only field takes no input, so "required" means nothing there.
+ */
+export function requiredWhenEditable(
+	field: { required?: boolean | undefined },
+	control: { readOnly?: boolean | undefined }
+): boolean {
+	return field.required === true && control.readOnly !== true;
+}
+
+/**
  * Split the props {@link MakeField} consumes (label/helper/error, invalid,
  * required, the disabling set, class) from the rest, which the caller forwards
  * to its control. Solid-flavoured (`splitProps`, not destructuring). Returns

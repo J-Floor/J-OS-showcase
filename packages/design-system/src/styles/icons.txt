@@ -30,6 +30,7 @@ cloud
 code
 code_blocks
 collapse_all
+commit
 construction
 contacts
 content_copy
@@ -154,6 +155,7 @@ refresh
 reminder
 remove
 replay
+restore
 rocket_launch
 save
 scale
@@ -202,6 +204,7 @@ tv
 undo
 unfold_more
 update
+upgrade
 verified
 visibility
 warning

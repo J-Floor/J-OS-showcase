@@ -2,6 +2,7 @@ import { SearchInput, Tabs } from "@j-os/design-system";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 
+import type { ActivityModule } from "../../../convex/lib/activity/kinds.ts";
 import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
@@ -9,6 +10,7 @@ import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
 import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { HouseRules } from "../../shared/rules/HouseRules.tsx";
 import { RULES_SEARCH_LABEL } from "../../shared/rules/rulesContent.ts";
+import { tabKeyOf } from "../../shared/tabKey.ts";
 
 import { CountdownCard } from "./CountdownCard.tsx";
 import { DiagnosticsTab } from "./DiagnosticsTab.tsx";
@@ -27,6 +29,16 @@ const BOARD_ONLY_TABS = [
 
 type TabEntry = (typeof INFO_TABS | typeof BOARD_ONLY_TABS)[number];
 
+/** Every tab key the page can show: Access, then the tabs the viewer has. */
+type SpaceTab = "access" | TabEntry["value"];
+
+/** The log module a tab opens, where a tab maps to one. Access and Rules have
+ *  none, so their "View log" opens the space page's log as a whole. */
+const SPACE_LOG_MODULE: Partial<Record<SpaceTab, ActivityModule>> = {
+	diagnostics: "door",
+	tv: "tv",
+};
+
 /** Which tabs this person sees: Access always, Rules for anyone who can view
  *  the space info, Diagnostics for the board. */
 function createSpaceTabs() {
@@ -41,7 +53,7 @@ function createSpaceTabs() {
 	function boardOnlyTabs(): readonly TabEntry[] {
 		return can.I("manage").the("Space") ? BOARD_ONLY_TABS : [];
 	}
-	function tabKeys(): readonly string[] {
+	function tabKeys(): readonly SpaceTab[] {
 		return [
 			"access",
 			...infoTabs().map((tab) => tab.value),
@@ -61,9 +73,12 @@ function createSpaceTabs() {
 	/** Whether the Access tab is the one showing: its cards' keys follow it
 	 *  (Ark keeps hidden panels mounted). An unknown tab falls back to it. */
 	function isAccessTab(): boolean {
-		return (
-			!tabKeys().includes(String(params.tab)) || params.tab === "access"
-		);
+		return activeTab() === "access";
+	}
+	/** The tab on screen: `Tabs.Root` falls back to Access for a tab this
+	 *  viewer does not have, without rewriting the URL. */
+	function activeTab(): SpaceTab {
+		return tabKeyOf(tabKeys(), params.tab, "access");
 	}
 	return {
 		params,
@@ -72,6 +87,7 @@ function createSpaceTabs() {
 		boardOnlyTabs,
 		urlParameter,
 		isAccessTab,
+		activeTab,
 	};
 }
 
@@ -90,16 +106,20 @@ function BoardTabContent(props: { value: string }) {
 }
 
 /** The tab bar's actions: the house-rules search on the info tabs, and the
- *  board's "View log" (`L`), which the space module's log opens from any tab. */
+ *  board's "View log" (`L`). The log follows the tab on screen: the space
+ *  page's log, or the door's or TV's module where the tab maps to one. */
 function SpaceTabActions(props: {
 	infoTabs: ReturnType<typeof createSpaceTabs>["infoTabs"];
+	activeTab: () => SpaceTab;
 	rulesQuery: string;
 	onRulesQueryChange: (query: string) => void;
 }): JSX.Element {
-	const viewLog = viewLogAction("space", {
-		can: useCan(),
-		navigate: useNavigate(),
-	});
+	const viewLog = viewLogAction(
+		"space",
+		{ can: useCan(), navigate: useNavigate() },
+		// tsgolint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
+		() => SPACE_LOG_MODULE[props.activeTab()]
+	);
 	bindKeysOf([viewLog]).toPage("space-view-log");
 	return (
 		<>
@@ -150,6 +170,7 @@ export function SpacePage() {
 		boardOnlyTabs,
 		urlParameter,
 		isAccessTab,
+		activeTab,
 	} = createSpaceTabs();
 
 	return (
@@ -174,6 +195,7 @@ export function SpacePage() {
 				</Tabs.List>
 				<SpaceTabActions
 					infoTabs={infoTabs}
+					activeTab={activeTab}
 					rulesQuery={rulesQuery()}
 					onRulesQueryChange={setRulesQuery}
 				/>

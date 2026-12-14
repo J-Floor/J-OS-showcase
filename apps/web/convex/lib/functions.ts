@@ -41,6 +41,10 @@ import {
 	isCliIdentity,
 	hasForbiddenArgs,
 	needsApproval,
+	NONE_TARGET,
+	RESULT_TARGET,
+	notifiedProblem,
+	rowProblem,
 } from "./cliSpec.ts";
 import { personForLogin } from "./currentPerson.ts";
 import type { AuthError } from "./errors/auth.ts";
@@ -221,6 +225,50 @@ function isArgsMap(args: unknown): boolean {
 	return (args as { isConvexValidator?: unknown }).isConvexValidator !== true;
 }
 
+/** Build-time check: the words a result line reads with are set: the entity noun, the past-tense
+ *  verb, the imperative action an approval reads with, and the record the call touches (an arg name, `result` or `none`). */
+function checkWords(spec: CliSpec) {
+	invariant(
+		spec.entity.trim() !== "",
+		`${spec.command}: entity must name the noun a result is about`
+	);
+	invariant(
+		spec.done.trim() !== "",
+		`${spec.command}: done must name the past-tense verb a result reads with`
+	);
+	invariant(
+		spec.action.trim() !== "",
+		`${spec.command}: action must name the imperative verb an approval's heading reads with`
+	);
+	invariant(
+		spec.target.trim() !== "",
+		`${spec.command}: target must name the arg that holds the touched record, "result" or "none"`
+	);
+}
+
+/** Build-time check: a target that names an arg must name one the function's validator declares,
+ *  so a result line never names a record through an arg that is not there. */
+function checkTarget(spec: CliSpec, declared: Record<string, unknown>) {
+	const isNamed =
+		spec.target !== RESULT_TARGET && spec.target !== NONE_TARGET;
+	invariant(
+		!isNamed || Object.hasOwn(declared, spec.target),
+		`${spec.command}: target "${spec.target}" must name an arg the function's validator declares, or be "result" or "none"`
+	);
+}
+
+/** Build-time check: a row names only fields a row can show. */
+function checkRow(spec: CliSpec) {
+	const problem = rowProblem(spec);
+	invariant(problem === undefined, problem ?? "");
+}
+
+/** Build-time check: a declared `notified` has a notify approval to replace its wording. */
+function checkNotified(spec: CliSpec) {
+	const problem = notifiedProblem(spec);
+	invariant(problem === undefined, problem ?? "");
+}
+
 /** Build-time checks on a definition's args: the spec's arg rules need an
  *  args map, and every arg they name is one the map declares. */
 function checkArgumentRules(definition: Definition, spec: CliSpec) {
@@ -234,6 +282,7 @@ function checkArgumentRules(definition: Definition, spec: CliSpec) {
 	);
 	checkApprovalWhenArgs(spec, Object.keys(definition.args ?? {}));
 	checkForbiddenArgs(spec, definition.args ?? {});
+	checkTarget(spec, definition.args ?? {});
 }
 
 /** The CLI checks on a handler's real args: the forbidden args, then the
@@ -250,11 +299,16 @@ function withCliArgsGate<Registered extends Definition>(
 ): Registered {
 	if (spec === undefined) return definition;
 	checkArgumentRules(definition, spec);
+	checkWords(spec);
+	checkRow(spec);
+	checkNotified(spec);
 	const requiresApproval = needsApproval(spec);
 	if (!requiresApproval && !hasForbiddenArgs(spec)) return definition;
+	// A held call is a mutation: its approval is spent in the same transaction as the write. An
+	// action's spend would not roll back when the action fails after it, so an action cannot be held.
 	invariant(
-		!(requiresApproval && kind === "query"),
-		`${spec.command}: an approval applies to a mutation or an action, not a query`
+		!(requiresApproval && kind !== "mutation"),
+		`${spec.command}: only a mutation can be held, and this is a ${kind}`
 	);
 	const handler = definition.handler as (
 		context: unknown,
@@ -348,8 +402,10 @@ export const gatedInHandler = {
  * reason in `PUBLIC_ON_PURPOSE` (`security.invariants.test.ts`), which also
  * fails a `publicEndpoint` function that is not listed there.
  */
-// tsgolint-disable-next-line gated-endpoints -- publicEndpoint is the public-by-design builder itself; the functions it builds are listed in PUBLIC_ON_PURPOSE
-export const publicEndpoint = cliGatedBuilders();
+export const publicEndpoint = {
+	...cliGatedBuilders(),
+	viaCli: (spec: CliSpec) => cliGatedBuilders(spec),
+};
 
 /** For an action's gate (an action has no database): the refusal
  *  `requireCaller(...).toBeAmong` gives the caller for these tiers, or null. */

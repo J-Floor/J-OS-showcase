@@ -285,3 +285,45 @@ test("a refused save for the row a draft began on reaches the save tracker, and 
 	);
 	expect(rows.server()).toEqual({ a: "a text", b: "b text" });
 });
+
+test("labelHidden keeps the label as the text area's name and hides it visually", () => {
+	render(() => (
+		<DescriptionField value="Some text" onCommit={vi.fn()} labelHidden />
+	));
+	const area = screen.getByRole("textbox", { name: "Description" });
+	expect(area).toBeInTheDocument();
+	expect(screen.getByText("Description")).toHaveAttribute("data-hidden");
+});
+
+test("read-only with no text shows the empty dash, muted, not a bare label", () => {
+	render(() => <DescriptionField value={null} onCommit={vi.fn()} readOnly />);
+	expect(
+		screen.getByRole("group", { name: "Description" })
+	).toHaveTextContent("—");
+	expect(screen.getByText("—")).toHaveAttribute("data-empty");
+});
+
+test("labelHidden on the read-only view keeps the group named and hides the label", () => {
+	render(() => (
+		<DescriptionField
+			value="Some text"
+			onCommit={vi.fn()}
+			readOnly
+			labelHidden
+		/>
+	));
+	expect(
+		screen.getByRole("group", { name: "Description" })
+	).toBeInTheDocument();
+	expect(screen.getByText("Description")).toHaveAttribute("data-hidden");
+});
+
+test("without labelHidden the label shows as before", () => {
+	const { unmount } = render(() => (
+		<DescriptionField value="Some text" onCommit={vi.fn()} readOnly />
+	));
+	expect(screen.getByText("Description")).not.toHaveAttribute("data-hidden");
+	unmount();
+	render(() => <DescriptionField value="Some text" onCommit={vi.fn()} />);
+	expect(screen.getByText("Description")).not.toHaveAttribute("data-hidden");
+});

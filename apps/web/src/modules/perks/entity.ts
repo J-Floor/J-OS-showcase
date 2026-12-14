@@ -10,8 +10,10 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { PerkRequestRow } from "../../../convex/perkRequests.ts";
 import type { PerkRow } from "../../../convex/perks.ts";
+import { isRecordId } from "../../lib/recordId.ts";
 import { prefetchSpec } from "../../shared/data/queryKeeper.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
+import { cliCardsFrom } from "../../shared/entity/cardEntry.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
 import { lazyPeek } from "../../shared/entity/lazyPeek.tsx";
 import { PEEK_PARAM, parsePeek } from "../../shared/entity/peekParam.ts";
@@ -79,8 +81,13 @@ function useRequestRows(): Accessor<PerkRequestRow[] | undefined> {
 	const [requestId, setRequestId] = createSignal<Id<"perkRequests">>();
 	createComputed(() => {
 		const wanted = parsePeek(params[PEEK_PARAM]);
+		// A slug that is not an id is a dead link: it is never sent to the server.
 		if (wanted?.kind === REQUEST_KEY)
-			setRequestId(wanted.slug as Id<"perkRequests">);
+			setRequestId(
+				isRecordId(wanted.slug)
+					? (wanted.slug as Id<"perkRequests">)
+					: undefined
+			);
 	});
 	const request = useQuery(
 		perkRequestQuery.query,
@@ -125,3 +132,15 @@ export const requestEntity: EntityDescriptor<PerkRequestRow> = {
 		prefetchRequestSheet(row._id);
 	},
 };
+
+/** The CLI approval cards for this module's held commands (perks and perk requests), loaded on demand. */
+export const loadPerksCliCards = cliCardsFrom(
+	() =>
+		import("./cli/perkCliCards.tsx").then(
+			(module) => module.PERK_CLI_CARDS
+		),
+	() =>
+		import("./requests/cli/perkRequestCliCards.tsx").then(
+			(module) => module.PERK_REQUEST_CLI_CARDS
+		)
+);

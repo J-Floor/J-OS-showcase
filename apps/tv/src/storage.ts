@@ -5,8 +5,14 @@ const TOKEN_KEY = "jfloor-tv-token";
 const SCHEDULE_KEY = "jfloor-tv-schedule";
 const MODE_KEY = "jfloor-tv-mode";
 
-/** What the TV shows while paired: the synced slides, or the demo (logo, then website and LinkedIn QR codes). */
-export type DisplayMode = "slideshow" | "demo";
+/** The two sets of ambient layouts; each remembers its own layout. */
+export const SCENE_SETS = ["christmas", "party"] as const;
+export type SceneSet = (typeof SCENE_SETS)[number];
+
+const MODES = ["slideshow", "demo", ...SCENE_SETS] as const;
+/** What the TV shows while paired: the synced slides, the demo (logo, then QR codes), or an ambient scene set. */
+export type DisplayMode = (typeof MODES)[number];
+const SCENE_KEY_PREFIX = "jfloor-tv-scene-";
 
 const getItem = Result.fromThrowable(
 	(key: string) => localStorage.getItem(key),
@@ -52,11 +58,23 @@ export const storage = {
 	setSchedule: (xml: string) => {
 		write(SCHEDULE_KEY, xml);
 	},
-	getMode: (): DisplayMode =>
-		read(MODE_KEY) === "demo" ? "demo" : "slideshow",
+	getMode: (): DisplayMode => {
+		const raw = read(MODE_KEY);
+		return MODES.find((mode) => mode === raw) ?? "slideshow";
+	},
 	setMode: (mode: DisplayMode) => {
 		// Unavailable storage: the TV returns to the slideshow after a restart.
 		write(MODE_KEY, mode);
+	},
+	/** The remembered layout of a set; `count` is how many layouts it has. Anything else reads as the first. */
+	getSceneIndex: (set: SceneSet, count: number): number => {
+		const raw = read(SCENE_KEY_PREFIX + set) ?? "";
+		const index = /^\d+$/.test(raw) ? Number(raw) : -1;
+		return index >= 0 && index < count ? index : 0;
+	},
+	setSceneIndex: (set: SceneSet, index: number) => {
+		// Unavailable storage: the set opens on its first layout after a restart.
+		write(SCENE_KEY_PREFIX + set, String(index));
 	},
 	clearSchedule: () => {
 		remove(SCHEDULE_KEY);

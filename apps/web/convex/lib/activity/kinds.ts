@@ -107,6 +107,48 @@ export const activityModule = v.union(
 );
 export type ActivityModule = Infer<typeof activityModule>;
 
+export const activityPage = v.union(
+	v.literal("community"),
+	v.literal("space"),
+	v.literal("events"),
+	v.literal("perks"),
+	v.literal("inventory"),
+	v.literal("tasks"),
+	v.literal("system")
+);
+export type ActivityPage = Infer<typeof activityPage>;
+
+/** The app page each module's rows belong to: the log's segment. Typed by
+ *  every module, so a module without a page fails to compile. */
+export const PAGE_OF: Record<ActivityModule, ActivityPage> = {
+	people: "community",
+	chat: "community",
+	door: "space",
+	space: "space",
+	tv: "space",
+	events: "events",
+	perks: "perks",
+	inventory: "inventory",
+	tasks: "tasks",
+	cli: "system",
+	system: "system",
+};
+
+/** Whether a module and a page can be paired: a module belongs to one page,
+ *  so a pair that disagrees names no rows. An absent side always agrees. */
+export function pageAgrees(
+	module: ActivityModule | undefined,
+	page: ActivityPage | undefined
+): boolean {
+	return (
+		module === undefined || page === undefined || PAGE_OF[module] === page
+	);
+}
+
+export const ACTIVITY_PAGES: readonly ActivityPage[] = Object.freeze(
+	activityPage.members.map((member) => member.value)
+);
+
 /** The area of a kind: the part before its dot. */
 type AreaOf<Kind extends string> = Kind extends `${infer Area}.${string}`
 	? Area
@@ -147,6 +189,14 @@ const KINDS: ActivityKind[] = activityKind.members.map(
 export const ACTIVITY_MODULES: readonly ActivityModule[] = Object.freeze(
 	activityModule.members.map((member) => member.value)
 );
+
+/** A page's modules, in `PAGE_OF`'s key order (the owner's canvas order, e.g.
+ *  Space: Door, Wi-Fi, TV): the chips under its segment. */
+export function modulesOf(page: ActivityPage): ActivityModule[] {
+	return (Object.keys(PAGE_OF) as ActivityModule[]).filter(
+		(module) => PAGE_OF[module] === page
+	);
+}
 
 export const MODULE_OF = Object.fromEntries(
 	KINDS.map((kind) => [kind, AREA_MODULE[areaOf(kind)]])

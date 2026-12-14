@@ -3,19 +3,19 @@ import { describe, expect, it } from "vitest";
 import { EXIT_FAILED } from "./exitCodes.ts";
 import { failureNext } from "./failure.ts";
 import {
-	loadProductionEndpoints,
-	parseProductionEndpoints,
-} from "./prodEndpoints.ts";
+	loadHostedEndpoints,
+	parseHostedEndpoints,
+} from "./hostedEndpoints.ts";
 
 const PROD = {
 	convexUrl: "https://example.convex.cloud",
 	siteUrl: "https://example.convex.site",
 };
-const CHECKOUT_MESSAGE = "git pull";
+const CHECKOUT_MESSAGE = "missing or unreadable";
 
-describe("parseProductionEndpoints", () => {
+describe("parseHostedEndpoints", () => {
 	it("accepts the two Convex URLs", () => {
-		expect(parseProductionEndpoints(PROD)._unsafeUnwrap()).toEqual(PROD);
+		expect(parseHostedEndpoints(PROD)._unsafeUnwrap()).toEqual(PROD);
 	});
 
 	it.each([
@@ -31,25 +31,25 @@ describe("parseProductionEndpoints", () => {
 		{ name: "not an object", value: "html" },
 	])("refuses $name", ({ value }) => {
 		expect(
-			parseProductionEndpoints(value)._unsafeUnwrapErr().exitCode
+			parseHostedEndpoints(value)._unsafeUnwrapErr().exitCode
 		).toBe(EXIT_FAILED);
 	});
 });
 
-describe("loadProductionEndpoints", () => {
+describe("loadHostedEndpoints", () => {
 	it("reads both URLs from the endpoints file", () => {
-		const loaded = loadProductionEndpoints(() => JSON.stringify(PROD));
+		const loaded = loadHostedEndpoints(() => JSON.stringify(PROD));
 		expect(loaded._unsafeUnwrap()).toEqual(PROD);
 	});
 
-	it("exits 1 and says to run jfloor from a checkout when the file is missing", () => {
-		const failure = loadProductionEndpoints(() => null)._unsafeUnwrapErr();
+	it("exits 1 and says the endpoints are missing when the file is missing", () => {
+		const failure = loadHostedEndpoints(() => null)._unsafeUnwrapErr();
 		expect(failure.exitCode).toBe(EXIT_FAILED);
 		expect(failure.message).toContain(CHECKOUT_MESSAGE);
 	});
 
 	it("exits 1 with the same message when the file is not JSON", () => {
-		const failure = loadProductionEndpoints(
+		const failure = loadHostedEndpoints(
 			() => "{not json"
 		)._unsafeUnwrapErr();
 		expect(failure.exitCode).toBe(EXIT_FAILED);
@@ -62,14 +62,14 @@ describe("loadProductionEndpoints", () => {
 			convexUrl: "https://evil.example.com",
 		});
 		expect(
-			loadProductionEndpoints(() => text)._unsafeUnwrapErr().exitCode
+			loadHostedEndpoints(() => text)._unsafeUnwrapErr().exitCode
 		).toBe(EXIT_FAILED);
 	});
 });
 
 describe("the next line for an unreadable endpoints file", () => {
 	it("points at git pull, the only fix", () => {
-		const failure = loadProductionEndpoints(() => null)._unsafeUnwrapErr();
+		const failure = loadHostedEndpoints(() => null)._unsafeUnwrapErr();
 		expect(failureNext(failure)).toEqual(["git pull"]);
 	});
 });

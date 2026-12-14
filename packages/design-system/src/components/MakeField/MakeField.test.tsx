@@ -133,3 +133,25 @@ test("a real label does not warn", () => {
 	expect(warn).not.toHaveBeenCalled();
 	warn.mockRestore();
 });
+
+test("a read-only required field shows no required text and is not required", () => {
+	render(() => (
+		<MakeField label="Title" required readOnly>
+			<Field.Input />
+		</MakeField>
+	));
+	expect(screen.queryByText("Required")).not.toBeInTheDocument();
+	expect(screen.getByRole("textbox", { name: "Title" })).not.toBeRequired();
+	expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute(
+		"readonly"
+	);
+});
+
+test("a required field that is editable keeps its required semantics", () => {
+	render(() => (
+		<MakeField label="Title" required>
+			<Field.Input />
+		</MakeField>
+	));
+	expect(screen.getByRole("textbox", { name: "Title" })).toBeRequired();
+});

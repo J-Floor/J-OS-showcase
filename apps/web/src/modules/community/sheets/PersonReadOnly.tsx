@@ -1,5 +1,5 @@
 import { morphPart, PropertyRow, Query, Skeleton } from "@j-os/design-system";
-import { For, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import type { PersonRow } from "../../../../convex/people.ts";
@@ -7,6 +7,11 @@ import { useQuery } from "../../../shared/data/useQuery.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
 import { formatDate } from "../../../shared/time.ts";
+import type {
+	FundingStage,
+	ProductStage,
+	Vertical,
+} from "../../../shared/venture/options.ts";
 import { personFields } from "../fields.ts";
 import { attendedEventsQuery } from "../queries.ts";
 import { VentureLink } from "../VentureLink.tsx";
@@ -18,9 +23,48 @@ import {
 } from "./labels.ts";
 import styles from "./PersonDetail.module.scss";
 
-/** A person's host for display: the name the backend resolved (`hostName`). */
-function HostName(props: { person: PersonRow }) {
-	return <span>{props.person.hostName ?? "—"}</span>;
+/** A host's name as the sheet shows it: "—" when there is none. */
+export function HostNameText(props: {
+	name: string | null | undefined;
+}): JSX.Element {
+	return <span>{props.name ?? "—"}</span>;
+}
+
+/** A long answer as the sheet shows it: its links live and its line breaks kept. */
+export function AnswerText(props: {
+	text: string | null | undefined;
+}): JSX.Element {
+	return (
+		<LinkifiedText
+			text={props.text ?? undefined}
+			class={styles.multiline}
+		/>
+	);
+}
+
+/** The person's verticals by their labels, or "—" when they have none. */
+export function VerticalsText(props: {
+	vertical: readonly Vertical[] | undefined;
+}): JSX.Element {
+	return (
+		<span {...morphPart(personFields.vertical)}>
+			{verticalsLabel(props.vertical) || "—"}
+		</span>
+	);
+}
+
+/** A product stage by its label, or "—" when it is not set. */
+export function ProductStageText(props: {
+	stage: ProductStage | null | undefined;
+}): JSX.Element {
+	return <span>{productStageLabel(props.stage ?? undefined) || "—"}</span>;
+}
+
+/** A funding stage by its label, or "—" when it is not set. */
+export function FundingStageText(props: {
+	stage: FundingStage | null | undefined;
+}): JSX.Element {
+	return <span>{fundingStageLabel(props.stage ?? undefined) || "—"}</span>;
 }
 
 /** The original read-only field list, shown when not editing. */
@@ -48,13 +92,11 @@ export function ReadOnlyDetail(props: { person: PersonRow }) {
 			</PropertyRow>
 			<Show when={person().hostedById ?? person().hostedBy}>
 				<PropertyRow field={personFields.hostedById}>
-					<HostName person={person()} />
+					<HostNameText name={person().hostName} />
 				</PropertyRow>
 			</Show>
 			<PropertyRow icon={ICONS.vertical} label="Verticals">
-				<span {...morphPart(personFields.vertical)}>
-					{verticalsLabel(person().vertical) || "—"}
-				</span>
+				<VerticalsText vertical={person().vertical} />
 			</PropertyRow>
 			<AttendedEvents personId={person()._id} />
 			<VentureDetail person={person()} />
@@ -162,26 +204,17 @@ function VentureStory(props: { person: Doc<"people"> }) {
 		<>
 			<Show when={venture()?.description}>
 				<PropertyRow field={personFields.description}>
-					<LinkifiedText
-						text={venture()?.description}
-						class={styles.multiline}
-					/>
+					<AnswerText text={venture()?.description} />
 				</PropertyRow>
 			</Show>
 			<Show when={venture()?.pastBuilt}>
 				<PropertyRow field={personFields.pastBuilt}>
-					<LinkifiedText
-						text={venture()?.pastBuilt}
-						class={styles.multiline}
-					/>
+					<AnswerText text={venture()?.pastBuilt} />
 				</PropertyRow>
 			</Show>
 			<Show when={venture()?.whyJoin}>
 				<PropertyRow field={personFields.whyJoin}>
-					<LinkifiedText
-						text={venture()?.whyJoin}
-						class={styles.multiline}
-					/>
+					<AnswerText text={venture()?.whyJoin} />
 				</PropertyRow>
 			</Show>
 		</>
@@ -197,12 +230,12 @@ function VentureProgress(props: { person: Doc<"people"> }) {
 		<>
 			<Show when={venture()?.productStage}>
 				<PropertyRow field={personFields.productStage}>
-					<span>{productStageLabel(venture()?.productStage)}</span>
+					<ProductStageText stage={venture()?.productStage} />
 				</PropertyRow>
 			</Show>
 			<Show when={venture()?.fundingStage}>
 				<PropertyRow field={personFields.fundingStage}>
-					<span>{fundingStageLabel(venture()?.fundingStage)}</span>
+					<FundingStageText stage={venture()?.fundingStage} />
 				</PropertyRow>
 			</Show>
 			<Show when={typeof venture()?.teamSize === "number"}>

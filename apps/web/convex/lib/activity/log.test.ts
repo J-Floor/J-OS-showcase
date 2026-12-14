@@ -274,3 +274,22 @@ describe("logActivity search text", () => {
 		expect(row?.searchText).toBe("cleaned up old entries door log");
 	});
 });
+
+describe("logActivity page", () => {
+	it("writes the page of the entry's module", async () => {
+		const backend = convexTest(schema, modules);
+		const row = await backend.run(async (context) => {
+			const id = await logActivity(context, {
+				kind: "door.unlock",
+				system: true,
+				details: {
+					type: "door",
+					trigger: "cron",
+					lockNames: ["Front Door"],
+				},
+			});
+			return context.db.get(id);
+		});
+		expect(row).toMatchObject({ module: "door", page: "space" });
+	});
+});

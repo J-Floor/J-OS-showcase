@@ -21,6 +21,7 @@ function commandNamed(command: string, module: string, kind: CliCommand["kind"] 
 	const [, verb = ""] = command.split(".");
 	return {
 		command,
+		entity: "thing",
 		describe: `${command}.`,
 		whenToUse: `Use for ${command}.`,
 		module,
@@ -48,7 +49,7 @@ const ENTRY = entryNamed("perks.decide");
 /** A command that takes a person id and is not held: the default for these tests. */
 const PLAIN_ENTRY = commandNamed("people.update", "people", "mutation");
 const TASK_CREATE = commandNamed("tasks.create", "tasks", "mutation");
-const PERSON_SPEC: ArgumentSpec = { name: "personId", flag: "person-id", kind: "id", optional: false, table: "people", resolvable: true };
+const PERSON_SPEC: ArgumentSpec = { name: "personId", flag: "person", kind: "id", optional: false, table: "people", resolvable: true };
 const PROJECT_SPEC: ArgumentSpec = { name: "projectId", flag: "project-id", kind: "id", optional: true, table: "projects", resolvable: true };
 const SPECS: readonly ArgumentSpec[] = [PERSON_SPEC];
 
@@ -142,7 +143,7 @@ describe("id arguments that take a name", () => {
 		const error = outcome._unsafeUnwrapErr();
 		expect(error.exitCode).toBe(1);
 		expect(error.message).toBe("No people named Nobody.");
-		expect(error.next).toEqual(["jfloor people list-members", "jfloor guests list"]);
+		expect(error.next).toEqual(["jfloor people list-members"]);
 	});
 
 	it("lists the projects list as next when a task's project matches nothing", async () => {
@@ -257,5 +258,56 @@ describe("name helpers", () => {
 			value: { personId: { fieldType: { type: "id", tableName: "people" }, optional: false } },
 		})._unsafeUnwrap();
 		expect(specs[0]?.table).toBe("people");
+	});
+});
+
+describe("entity keys", () => {
+	const ENTITY_SPEC: ArgumentSpec = { name: "entity", flag: "entity", kind: "string", optional: false, entityKey: ["perks", "events"] };
+
+	it("passes a key whose name is an id as typed, without a lookup", async () => {
+		const { client, calls } = fakeClient(() => ({ matches: [] }));
+		const result = await run(client, { entity: `perks:${ID}` }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrap()[0]?.args).toEqual({ entity: `perks:${ID}` });
+		expect(calls).toHaveLength(0);
+	});
+
+	it("looks a name up in its table and returns the key with the id", async () => {
+		const { client, calls } = fakeClient(() => ({ matches: [{ id: ID, label: "Example perk", exact: true }] }));
+		const result = await run(client, { entity: "perks:Example perk" }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrap()[0]?.args).toEqual({ entity: `perks:${ID}` });
+		expect(calls).toEqual([{ table: "perks", name: "Example perk" }]);
+	});
+
+	it("refuses a table the key does not name, and lists the tables that take a name", async () => {
+		const { client, calls } = fakeClient(() => ({ matches: [] }));
+		const result = await run(client, { entity: `people:${ID}` }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrapErr().message).toContain("and a name for: perks, events");
+		expect(calls).toHaveLength(0);
+	});
+
+	it("looks a bare name up once across the tables the server searches, keeping the ones its key may name", async () => {
+		const { client, calls } = fakeClient(() => ({
+			matches: [
+				{ table: "perks", id: "p1", label: "Example perk", exact: true },
+				{ table: "tasks", id: "t1", label: "Example perk", exact: true },
+			],
+		}));
+		const result = await run(client, { entity: "Example perk" }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrap()[0]?.args).toEqual({ entity: "perks:p1" });
+		expect(calls).toEqual([{ name: "Example perk" }]);
+	});
+
+	it("looks a bare name up in every table its key may name, and names none when no table has it", async () => {
+		const { client, calls } = fakeClient(() => ({ matches: [] }));
+		const result = await run(client, { entity: "Example perk" }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrapErr().message).toBe("No perks or events named Example perk.");
+		expect(calls).toEqual([{ name: "Example perk" }]);
+	});
+
+	it("refuses a bare id, which names no table", async () => {
+		const { client, calls } = fakeClient(() => ({ matches: [] }));
+		const result = await run(client, { entity: ID }, { specs: [ENTITY_SPEC] });
+		expect(result._unsafeUnwrapErr().message).toContain("takes <table>:<name or id>");
+		expect(calls).toHaveLength(0);
 	});
 });

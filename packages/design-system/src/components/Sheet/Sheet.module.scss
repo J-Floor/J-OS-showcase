@@ -107,6 +107,17 @@ $stack-step: 0.04;
 		box-shadow: none;
 	}
 
+	/* A short record: the card hugs its content, up to the usual height. Phone stays full screen. */
+	&[data-hugs-content] {
+		block-size: auto;
+		max-block-size: min(85dvb, 100%);
+
+		@include bp.phone {
+			block-size: 100%;
+			max-block-size: none;
+		}
+	}
+
 	&[data-state="open"] {
 		opacity: 1;
 		transform: scale(1);
@@ -134,6 +145,24 @@ $stack-step: 0.04;
 			transform var(--jf-animation-duration-default)
 				var(--jf-animation-ease-standard)
 		);
+	}
+}
+
+/* A band across the card's top edge, above the header. The card does not clip
+   it: its top corners follow the card's, inside the 1px border. */
+.banner {
+	flex: none;
+	border-start-start-radius: calc(
+		var(--jf-radius-floating-container) - var(--jf-border-width-decorative)
+	);
+	border-start-end-radius: calc(
+		var(--jf-radius-floating-container) - var(--jf-border-width-decorative)
+	);
+
+	/* A phone's sheet has no radius, so its band has none either. */
+	@include bp.phone {
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
 	}
 }
 

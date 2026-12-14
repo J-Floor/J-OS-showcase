@@ -5,7 +5,7 @@ import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { fieldChanges } from "./lib/activity/fieldEdits.ts";
 import { logActivity } from "./lib/activity/log.ts";
 import { checkBoardEvent } from "./lib/boardEvents.ts";
@@ -100,7 +100,7 @@ function targetTier(person: Doc<"people">, event: LifecycleEvent): Tier {
  * own access window, and no event changes which window applies.
  */
 export async function loadFacts(
-	context: MutationCtx,
+	context: Pick<QueryCtx, "db">,
 	person: Doc<"people">,
 	event: LifecycleEvent
 ): Promise<Facts> {
@@ -341,11 +341,16 @@ export const transition = can("manage")
 	.the("Community")
 	.viaCli({
 		command: "people.transition",
+		entity: "person",
+		done: "moved",
+		action: "move",
+		target: "personId",
 		describe:
 			"Apply one lifecycle event, such as a stage or access change, to a person.",
 		whenToUse:
 			"Use when a person's stage or access changes after a decision made in an email, a call or a meeting, so J floor applies the change and the person is told. For one person's details, use people update; for several people at once, use people transition-many.",
 		approval: ["access", "notify"],
+		notified: "the guest and the board",
 	})
 	.asMutation({
 		args: { personId: v.id("people"), event: lifecycleEvent },
@@ -369,11 +374,16 @@ export const transitionMany = can("manage")
 	.the("Community")
 	.viaCli({
 		command: "people.transition-many",
+		entity: "person",
+		done: "moved",
+		action: "move",
+		target: "personIds",
 		describe:
 			"Apply one lifecycle event to several people at once, all or none.",
 		whenToUse:
 			"Use when the board makes the same stage or access change for a batch of people after a meeting or a decision by email. Every person is checked first; if one fails, none change. For a single person, use people transition.",
 		approval: ["access", "notify"],
+		notified: "the guest and the board",
 	})
 	.asMutation({
 		args: { personIds: v.array(v.id("people")), event: lifecycleEvent },

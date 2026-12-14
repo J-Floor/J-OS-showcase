@@ -69,7 +69,11 @@ import { LogPage } from "./LogPage.tsx";
 
 import { logModule } from "./index.ts";
 
-const ANA = { _id: "p1", firstName: "Ana", lastName: "Lee" };
+const ANA = {
+	_id: "pppppppppppppppppppppppppppppppp",
+	firstName: "Ana",
+	lastName: "Lee",
+};
 
 beforeEach(() => {
 	fixtures.members = [ANA];
@@ -119,12 +123,76 @@ function viewSource(): ViewSource {
 	return JSON.parse(screen.getByTestId("log-view").textContent) as ViewSource;
 }
 
-test("a module chip pushes kind to the URL", async () => {
+function pageItem(name: string): HTMLElement {
+	return screen.getByRole("radio", { name });
+}
+
+function chipNames(isPressed: boolean): (string | null)[] {
+	return screen
+		.queryAllByRole("button", { pressed: isPressed })
+		.map((chip) => chip.textContent);
+}
+
+test("a page pick pushes page to the URL, and its tasks page has no chips", async () => {
 	renderAt("/log");
-	fireEvent.click(screen.getByText("Tasks"));
+	fireEvent.click(pageItem("Tasks"));
 	await waitFor(() => {
-		expect(url()).toBe("/log?module=tasks");
+		expect(url()).toBe("/log?page=tasks");
 	});
+	expect(chipNames(false)).toEqual([]);
+});
+
+test("picking Space shows Door, Wi-Fi and TV as chips, all off", async () => {
+	renderAt("/log");
+	fireEvent.click(pageItem("Space"));
+	await waitFor(() => {
+		expect(chipNames(false)).toEqual(["Door", "Wi-Fi", "TV"]);
+	});
+	expect(chipNames(true)).toEqual([]);
+});
+
+test("pressing a chip sets module, and pressing it again clears it", async () => {
+	renderAt("/log?page=space");
+	fireEvent.click(screen.getByRole("button", { name: "Door" }));
+	await waitFor(() => {
+		expect(url()).toBe("/log?page=space&module=door");
+	});
+	expect(chipNames(true)).toEqual(["Door"]);
+	fireEvent.click(screen.getByRole("button", { name: "Door" }));
+	await waitFor(() => {
+		expect(url()).toBe("/log?page=space");
+	});
+});
+
+test("picking another page clears the module", async () => {
+	renderAt("/log?page=space&module=door");
+	fireEvent.click(pageItem("Community"));
+	await waitFor(() => {
+		expect(url()).toBe("/log?page=community");
+	});
+});
+
+test("All clears the page and the module", async () => {
+	renderAt("/log?page=space&module=door");
+	fireEvent.click(pageItem("All"));
+	await waitFor(() => {
+		expect(url()).toBe("/log");
+	});
+});
+
+test("switching from Space to System swaps the chips", async () => {
+	renderAt("/log?page=space");
+	fireEvent.click(pageItem("System"));
+	await waitFor(() => {
+		expect(chipNames(false)).toEqual(["CLI", "Jobs"]);
+	});
+	expect(screen.queryByRole("button", { name: "Door" })).toBeNull();
+});
+
+test("a module-only link shows its page picked and its chip on", () => {
+	renderAt("/log?module=tv");
+	expect(pageItem("Space")).toBeChecked();
+	expect(chipNames(true)).toEqual(["TV"]);
 });
 
 test("a search writes q after the pause and turns the view into a search", async () => {
@@ -169,12 +237,12 @@ test("the entity chip names the entity and its Clear drops entity", async () => 
 	expect(screen.getByText("Roof Party")).toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
 	await waitFor(() => {
-		expect(url()).toBe("/log?module=tasks");
+		expect(url()).toBe("/log?page=tasks&module=tasks");
 	});
 });
 
 test("the person chip names the person, stays in search mode, and Clear drops person", async () => {
-	renderAt("/log?q=hi&person=p1");
+	renderAt("/log?q=hi&person=pppppppppppppppppppppppppppppppp");
 	// The name also sits in the actor picker's options, so look for any match.
 	expect(screen.getAllByText("Ana Lee").length).toBeGreaterThan(0);
 	fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
@@ -188,10 +256,10 @@ function actorBox(): HTMLInputElement {
 }
 
 test("the actor picker shows the URL's actor, even one missing from the roster", () => {
-	renderAt("/log?actor=p1");
+	renderAt("/log?actor=pppppppppppppppppppppppppppppppp");
 	expect(actorBox()).toHaveValue("Ana Lee");
 	cleanup();
-	renderAt("/log?actor=gone");
+	renderAt("/log?actor=gggggggggggggggggggggggggggggggg");
 	expect(actorBox()).toHaveValue("Unlisted person");
 });
 
@@ -200,7 +268,7 @@ test("an actor the link names shows by name once the roster arrives, never as Un
 		{ _id: string; firstName: string; lastName: string }[] | undefined
 	>(undefined);
 	fixtures.membersSignal = members;
-	renderAt("/log?actor=p1");
+	renderAt("/log?actor=pppppppppppppppppppppppppppppppp");
 	expect(actorBox()).not.toHaveValue("Unlisted person");
 	setMembers([ANA]);
 	fixtures.membersSignal = undefined;
@@ -249,7 +317,7 @@ test("the actor picker says it is loading people, then No one matches once the r
 });
 
 test("the actor picker's clear control drops actor back to Anyone", async () => {
-	renderAt("/log?actor=p1");
+	renderAt("/log?actor=pppppppppppppppppppppppppppppppp");
 	fireEvent.click(screen.getByRole("button", { name: "Clear value" }));
 	await waitFor(() => {
 		expect(url()).toBe("/log");

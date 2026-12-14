@@ -1,9 +1,7 @@
-import { PropertyRow, Sheet } from "@j-os/design-system";
+import { Sheet } from "@j-os/design-system";
 import { type Accessor, createSignal, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
-import { OptionSelect } from "../../../shared/components/OptionSelect.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
 import { createLocalForm } from "../../../shared/createLocalForm.ts";
 import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
@@ -16,16 +14,12 @@ import type { SyncedField } from "../../../shared/syncedField.ts";
 import type { SheetOpenProps } from "../../../shared/types.ts";
 import { rowViewKey } from "../../../shared/views/viewKey.ts";
 import type { ItemType, ItemTypePatch } from "../data/inventoryData.ts";
-import {
-	useCategories,
-	useItemsByType,
-	useItemTypeActions,
-} from "../data/inventoryData.ts";
+import { useItemsByType, useItemTypeActions } from "../data/inventoryData.ts";
 import { itemTypeEntity } from "../entity.ts";
 import { itemTypeFields } from "../fields.ts";
 
 import { createInventoryCommands } from "./inventoryCommands.ts";
-import { NameField } from "./InventoryForm.tsx";
+import { ItemTypeRows } from "./ItemTypeFieldRows.tsx";
 import { RelatedListSection } from "./RelatedListSection.tsx";
 import {
 	createInventorySheetActions,
@@ -118,41 +112,6 @@ function useOpenTypeItems(props: ItemTypeSheetProps) {
 	);
 }
 
-/** The type's category picker. Clearing is refused: a type always has one. */
-function CategoryRow<Key = unknown>(props: {
-	categoryId: SyncedField<Id<"itemCategories"> | null, Key>;
-	resetKey?: Key | undefined;
-	/** The category's name, shown in place of the picker while locked. */
-	lockedLabel?: string | undefined;
-	locked: boolean;
-}): JSX.Element {
-	const categories = useCategories();
-	return (
-		<PropertyRow field={itemTypeFields.categoryName}>
-			<Show
-				when={!props.locked}
-				fallback={<span>{props.lockedLabel}</span>}
-			>
-				<OptionSelect<Id<"itemCategories">, Key>
-					label={itemTypeFields.categoryName.label}
-					labelHidden
-					placeholder="Choose a category"
-					options={(categories.data() ?? []).map((category) => ({
-						value: category._id,
-						label: category.name,
-					}))}
-					value={props.categoryId.value()}
-					resetKey={props.resetKey}
-					required
-					onCommit={(value, key) =>
-						props.categoryId.commit(value, key)
-					}
-				/>
-			</Show>
-		</PropertyRow>
-	);
-}
-
 /** The saved fields of an existing item type. Each change is written at once,
  *  to the row it was made on. Mounted only while a row exists. */
 function ItemTypeSavedFields(props: {
@@ -186,24 +145,14 @@ function ItemTypeSavedFields(props: {
 	};
 	return (
 		<>
-			<NameField
+			<ItemTypeRows
 				name={name}
-				resetKey={props.id()}
-				locked={props.locked()}
-				ref={props.nameRef}
-			/>
-			<CategoryRow
 				categoryId={categoryId}
+				description={description}
 				resetKey={props.id()}
+				categoryLabel={props.itemType()?.categoryName}
 				locked={props.locked()}
-				lockedLabel={props.itemType()?.categoryName}
-			/>
-			<DescriptionField
-				field={itemTypeFields.description}
-				value={description.value()}
-				onCommit={(value, key) => description.commit(value, key)}
-				resetKey={props.id()}
-				readOnly={props.locked()}
+				nameRef={props.nameRef}
 			/>
 			<InlineError message={error() ?? props.formError()} />
 		</>
@@ -236,31 +185,23 @@ function ItemTypeRelated(props: {
 	);
 }
 
-/** The create form's own fields: name, category and description, then the last
- *  action's failure. Nothing here is written until Create. */
+/** The create form's own fields: name, category and description, then the last action's failure.
+ *  Nothing here is written until Create. */
 function ItemTypeNewFields(props: {
 	form: ItemTypeForm;
 	nameRef: (element: HTMLInputElement) => void;
 }): JSX.Element {
 	return (
 		<>
-			<NameField
+			<ItemTypeRows
 				name={props.form.name.field}
-				onInput={props.form.name.set}
-				invalid={props.form.formError() !== null}
-				ref={props.nameRef}
-			/>
-			<CategoryRow
 				categoryId={props.form.categoryId.field}
+				description={props.form.description.field}
+				onNameInput={props.form.name.set}
+				nameInvalid={props.form.formError() !== null}
+				onDescriptionInput={props.form.description.set}
+				nameRef={props.nameRef}
 				locked={false}
-			/>
-			<DescriptionField
-				field={itemTypeFields.description}
-				value={props.form.description.value()}
-				onCommit={(value, key) =>
-					props.form.description.field.commit(value, key)
-				}
-				onInput={props.form.description.set}
 			/>
 			<InlineError message={props.form.formError()} />
 		</>

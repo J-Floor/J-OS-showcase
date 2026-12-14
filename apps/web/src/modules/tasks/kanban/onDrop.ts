@@ -1,14 +1,21 @@
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { labelsFor } from "../../../shared/enumLabels.ts";
 import type { Task } from "../data/tasksData.tsx";
 
 export type TaskStatus = Task["status"];
 
-/** The statuses in board order, with the label each lane and picker shows. */
-export const TASK_STATUSES = [
-	{ id: "backlog", label: "Backlog" },
-	{ id: "in_progress", label: "In progress" },
-	{ id: "done", label: "Done" },
-] as const satisfies readonly { id: TaskStatus; label: string }[];
+/** The statuses in board order, with the label each lane and picker shows: the
+ *  server's labels for the task status enum. */
+const TASK_STATUS_VALUES = [
+	"backlog",
+	"in_progress",
+	"done",
+] as const satisfies readonly TaskStatus[];
+const TASK_LABELS = labelsFor(TASK_STATUS_VALUES);
+export const TASK_STATUSES = TASK_STATUS_VALUES.map((id) => ({
+	id,
+	label: TASK_LABELS[id],
+}));
 
 function isStatus(value: string): value is TaskStatus {
 	return TASK_STATUSES.some((status) => status.id === value);

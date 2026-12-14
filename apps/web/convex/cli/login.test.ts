@@ -562,6 +562,100 @@ describe("cli login poll", () => {
 	});
 });
 
+/** Signs a CLI in from a hostname as the board member: start, approve, poll. Returns the session token. */
+async function pairedFrom(
+	backend: Backend,
+	board: Awaited<ReturnType<typeof seedPerson>>,
+	hostname: string
+) {
+	const response = await startLogin(backend, hostname);
+	const { code, pollSecret } = (await response.json()) as {
+		code: string;
+		pollSecret: string;
+	};
+	await board.mutation(api.cli.login.decide, { code, decision: "approve" });
+	const polled = await poll(backend, pollSecret);
+	const paired = (await polled.json()) as { sessionToken: string };
+	return paired.sessionToken;
+}
+
+async function sessionByToken(
+	backend: Backend,
+	token: string
+): Promise<unknown> {
+	return backend.run((context) =>
+		context.runQuery(components.betterAuth.adapter.findOne, {
+			model: "session",
+			where: [{ field: "token", value: token }],
+		})
+	);
+}
+
+describe("one CLI session per machine", () => {
+	it("a second sign-in from the same hostname ends the first session; another host's and a web session stay", async () => {
+		const backend = harness();
+		const board = await seedPerson(backend, "board@example.com", "board");
+		const boardRow = await personRowOf(backend, "board@example.com");
+		const boardUserId = boardRow.authUserId!;
+		const webToken = `web-${boardUserId}`;
+		await backend.mutation(components.betterAuth.adapter.create, {
+			input: {
+				model: "session",
+				data: {
+					userId: boardUserId,
+					token: webToken,
+					expiresAt: Date.now() + TTL_MS,
+					createdAt: T0,
+					updatedAt: T0,
+					userAgent: "Mozilla/5.0",
+				},
+			},
+		});
+		const firstToken = await pairedFrom(backend, board, HOSTNAME);
+		const otherHostToken = await pairedFrom(
+			backend,
+			board,
+			"desktop.example.com"
+		);
+
+		const secondToken = await pairedFrom(backend, board, HOSTNAME);
+
+		expect(await sessionByToken(backend, firstToken)).toBeNull();
+		expect(await sessionByToken(backend, secondToken)).toMatchObject({
+			userAgent: "jfloor-cli/" + HOSTNAME,
+		});
+		expect(await sessionByToken(backend, otherHostToken)).toMatchObject({
+			userAgent: "jfloor-cli/desktop.example.com",
+		});
+		expect(await sessionByToken(backend, webToken)).toMatchObject({
+			userAgent: "Mozilla/5.0",
+		});
+	});
+
+	it("a sign-in from the same hostname for another person leaves that person's session alone", async () => {
+		const backend = harness();
+		const board = await seedPerson(backend, "board@example.com", "board");
+		const admin = await seedPerson(backend, "admin@example.com", "admin");
+		const adminToken = await pairedFrom(backend, admin, HOSTNAME);
+
+		await pairedFrom(backend, board, HOSTNAME);
+
+		expect(await sessionByToken(backend, adminToken)).toMatchObject({
+			userAgent: "jfloor-cli/" + HOSTNAME,
+		});
+	});
+});
+
+async function personRowOf(backend: Backend, email: string) {
+	const row = await backend.run((context) =>
+		context.db
+			.query("people")
+			.filter((query) => query.eq(query.field("email"), email))
+			.unique()
+	);
+	return row!;
+}
+
 describe("CLI-marked sessions", () => {
 	it("the auth hook refuses a CLI bearer session on an auth path, and lets it reach get-session", async () => {
 		const backend = harness();
@@ -907,14 +1001,7 @@ describe("RDAP country for the machine and the viewer", () => {
 
 	it("whereami limits RDAP lookups per IPv6 /64: a limited caller gets null, another /64 still gets its country", async () => {
 		const backend = harness();
-		const rdap = vi.fn(() =>
-			Promise.resolve(
-				new Response(
-					JSON.stringify({ name: "EXAMPLE-NET", country: "DE" })
-				)
-			)
-		);
-		vi.stubGlobal("fetch", rdap);
+		const rdap = stubAnyRdap();
 		for (let index = 1; index <= 60; index += 1) {
 			await whereamiFrom(backend, `2001:db8:1:2::${index.toString(16)}`);
 		}
@@ -930,14 +1017,7 @@ describe("RDAP country for the machine and the viewer", () => {
 
 	it("whereami limits an IPv4 address on its own", async () => {
 		const backend = harness();
-		const rdap = vi.fn(() =>
-			Promise.resolve(
-				new Response(
-					JSON.stringify({ name: "EXAMPLE-NET", country: "DE" })
-				)
-			)
-		);
-		vi.stubGlobal("fetch", rdap);
+		stubAnyRdap();
 		for (let index = 0; index < 60; index += 1)
 			await whereamiFrom(backend, "192.0.2.10");
 		const limited = await whereamiFrom(backend, "192.0.2.10");
@@ -946,3 +1026,14 @@ describe("RDAP country for the machine and the viewer", () => {
 		expect(await other.json()).toEqual({ country: "DE" });
 	});
 });
+
+/** RDAP answers every address with a German network. */
+function stubAnyRdap() {
+	const rdap = vi.fn(() =>
+		Promise.resolve(
+			new Response(JSON.stringify({ name: "EXAMPLE-NET", country: "DE" }))
+		)
+	);
+	vi.stubGlobal("fetch", rdap);
+	return rdap;
+}

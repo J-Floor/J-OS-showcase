@@ -185,6 +185,10 @@ export const verifyAgreement = can("view")
 	.the("Members")
 	.viaCli({
 		command: "agreements.verify",
+		entity: "agreement",
+		done: "verified",
+		action: "verify",
+		target: "personId",
 		describe:
 			"Check that a stored signed agreement still matches the hash recorded when it was signed.",
 		whenToUse:

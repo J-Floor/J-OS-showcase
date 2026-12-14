@@ -3,13 +3,12 @@
 // handler (`_handler`, the customized handler Convex runs), with a fake
 // context that stands in for auth and the people table.
 import { convexTest } from "convex-test";
-import { getFunctionName } from "convex/server";
 import { v } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import type { CliSpec } from "./lib/cliSpec.ts";
 import {
 	can,
@@ -26,6 +25,11 @@ const modules = import.meta.glob("./**/*.*s");
 
 const SPEC: CliSpec = {
 	command: "perks.decide",
+
+	entity: "thing",
+	done: "done",
+	action: "act",
+	target: "none",
 	describe: "Decide a perk request.",
 	whenToUse:
 		"Use when a board member asks to approve or decline a perk request.",
@@ -339,6 +343,11 @@ describe("approval on a mutation", () => {
 	const APPROVAL_ID = "cliApprovals|1";
 	const APPROVAL_SPEC: CliSpec = {
 		command: "perks.delete",
+
+		entity: "thing",
+		done: "done",
+		action: "delete",
+		target: "none",
 		describe: "Delete a perk.",
 		whenToUse: "Use when the board retires a perk for good.",
 		approval: ["delete"],
@@ -355,6 +364,10 @@ describe("approval on a mutation", () => {
 			items: [
 				{
 					command: "perks.delete",
+
+					entity: "thing",
+					done: "done",
+					target: "none",
 					argsJson: "{}",
 					label: "Delete a perk.",
 					status: "open",
@@ -465,6 +478,10 @@ describe("approval on a mutation", () => {
 					items: [
 						{
 							command: "perks.decide",
+
+							entity: "thing",
+							done: "done",
+							target: "none",
 							argsJson: "{}",
 							label: "x",
 							status: "open",
@@ -483,6 +500,10 @@ describe("approval on a mutation", () => {
 					items: [
 						{
 							command: "perks.delete",
+
+							entity: "thing",
+							done: "done",
+							target: "none",
 							argsJson: '{"perkId":"perks|a"}',
 							label: "x",
 							status: "open",
@@ -502,6 +523,10 @@ describe("approval on a mutation", () => {
 					items: [
 						{
 							command: "perks.delete",
+
+							entity: "thing",
+							done: "done",
+							target: "none",
 							argsJson: "{}",
 							label: "x",
 							status: "used",
@@ -564,10 +589,18 @@ describe("the annotated perks functions", () => {
 	it("deletePerk is a delete and setPerkRequestStatus a notify", () => {
 		expect(Reflect.get(deletePerk, "cliSpec")).toMatchObject({
 			command: "perks.delete",
+
+			entity: "perk",
+			done: "deleted",
+			target: "perkId",
 			approval: ["delete"],
 		});
 		expect(Reflect.get(setPerkRequestStatus, "cliSpec")).toMatchObject({
 			command: "perks.decide",
+
+			entity: "perk request",
+			done: "decided",
+			target: "requestId",
 			approval: ["notify"],
 		});
 	});
@@ -607,6 +640,11 @@ function noop() {
 describe("approvalWhenArgs is checked at build time", () => {
 	const SPEC_BASE: CliSpec = {
 		command: "perks.delete",
+
+		entity: "thing",
+		done: "done",
+		action: "delete",
+		target: "none",
 		describe: "Delete a perk.",
 		whenToUse: "Use when the board retires a perk for good.",
 		approval: ["delete"],
@@ -647,81 +685,28 @@ describe("approvalWhenArgs is checked at build time", () => {
 });
 
 describe("approval on an action", () => {
-	const SESSION: Identity = {
-		subject: "user-1",
-		client: "cli",
-		sessionId: "session-1",
-	};
-	const ACTION_SPEC: CliSpec = {
-		command: "perks.decide",
-		describe: "Decide a perk request.",
-		whenToUse: "Use when a board member decides a perk request.",
-		approval: ["notify"],
-	};
-	const APPROVAL_ID = "cliApprovals|1";
-	const ARGS = { requestId: "perkRequests|a", status: "granted" };
-
-	/** Runs the action as `identity`, with a `runMutation` spy that logs the
-	 *  spend and a handler that logs itself, both into one `calls` order. */
-	async function run(identity: Identity, args: Record<string, unknown>) {
-		const calls: { name: string; reference?: unknown; input?: unknown }[] =
-			[];
-		const context = {
-			...fakeContext(identity),
-			runMutation: (reference: unknown, input: unknown) => {
-				calls.push({ name: "runMutation", reference, input });
-				return Promise.resolve(null);
-			},
-		};
-		const function_ = can("manage")
-			.the("Events")
-			.viaCli(ACTION_SPEC)
-			.asAction({
-				args: {},
-				handler: () => {
-					calls.push({ name: "handler" });
-					return Promise.resolve(REACHED);
-				},
-			}) as unknown as Callable;
-		const outcome = await function_._handler(context, { ...args }).then(
-			() => REACHED,
-			(error: unknown) => (error as { data: { code: string } }).data.code
-		);
-		return { outcome, calls };
-	}
-
-	it("refuses a CLI call without an id before the handler", async () => {
-		const { outcome, calls } = await run(SESSION, ARGS);
-		expect(outcome).toBe("CliApprovalRequired");
-		expect(calls).toEqual([]);
-	});
-
-	it("spends the approval through consume before the handler runs", async () => {
-		const { outcome, calls } = await run(SESSION, {
-			...ARGS,
-			approvalId: APPROVAL_ID,
-		});
-		expect(outcome).toBe(REACHED);
-		expect(calls.map((call) => call.name)).toEqual([
-			"runMutation",
-			"handler",
-		]);
-		expect(calls[0]?.input).toEqual({
-			approvalId: APPROVAL_ID,
-			sessionId: "session-1",
-			subject: "user-1",
+	// An action's approval spend cannot roll back when the action fails after it, so a held
+	// command must be a mutation. The build refuses an action that asks for approval.
+	it("refuses, at build time, an action that declares an approval", () => {
+		const spec: CliSpec = {
 			command: "perks.decide",
-			argsJson: '{"requestId":"perkRequests|a","status":"granted"}',
-		});
-		expect(getFunctionName(calls[0]?.reference as never)).toBe(
-			"cli/approvals:consume"
-		);
-	});
-
-	it("names the consume mutation the action calls", () => {
-		expect(getFunctionName(internal.cli.approvals.consume)).toBe(
-			"cli/approvals:consume"
-		);
+			entity: "perk request",
+			done: "decided",
+			action: "act",
+			target: "requestId",
+			describe: "Decide a perk request.",
+			whenToUse: "Use when a board member decides a perk request.",
+			approval: ["notify"],
+		};
+		expect(() =>
+			can("manage")
+				.the("Events")
+				.viaCli(spec)
+				.asAction({
+					args: { requestId: v.string() },
+					handler: () => Promise.resolve(REACHED),
+				})
+		).toThrow(/only a mutation can be held/);
 	});
 });
 

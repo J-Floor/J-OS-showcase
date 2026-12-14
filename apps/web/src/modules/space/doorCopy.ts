@@ -68,7 +68,7 @@ export function noResponseText(label: string): string {
 const FALLBACK_CONTACTS = "the board";
 
 export function offlineText(label: string, contacts: string | null): string {
-	return `${label} lock is disconnected — contact ${contacts ?? FALLBACK_CONTACTS} for the keypad code.`;
+	return `${label} lock is disconnected — contact ${contacts ?? FALLBACK_CONTACTS} for the key box code.`;
 }
 
 /** Copy for the statuses the unlock and lock actions return besides "ok". */

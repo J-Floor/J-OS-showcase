@@ -2,9 +2,56 @@ import { describe, expect, it } from "vitest";
 
 import schema from "../../schema.ts";
 
-import { MODULE_OF, RETENTION_OF, activityKind } from "./kinds.ts";
+import {
+	ACTIVITY_MODULES,
+	ACTIVITY_PAGES,
+	MODULE_OF,
+	PAGE_OF,
+	RETENTION_OF,
+	activityKind,
+	modulesOf,
+} from "./kinds.ts";
 
 const KINDS = activityKind.members.map((member) => member.value);
+
+describe("pages", () => {
+	it("lists the pages in sidebar order", () => {
+		expect(ACTIVITY_PAGES).toEqual([
+			"community",
+			"space",
+			"events",
+			"perks",
+			"inventory",
+			"tasks",
+			"system",
+		]);
+	});
+
+	it.each([
+		["people", "community"],
+		["chat", "community"],
+		["door", "space"],
+		["space", "space"],
+		["tv", "space"],
+		["events", "events"],
+		["perks", "perks"],
+		["inventory", "inventory"],
+		["tasks", "tasks"],
+		["cli", "system"],
+		["system", "system"],
+	] as const)("files %s under %s", (module, page) => {
+		expect(PAGE_OF[module]).toBe(page);
+	});
+
+	it("gives every module exactly one page", () => {
+		const covered = ACTIVITY_PAGES.flatMap((page) => modulesOf(page));
+		expect(covered.toSorted()).toEqual([...ACTIVITY_MODULES].toSorted());
+	});
+
+	it("orders a page's modules as its canvas does", () => {
+		expect(modulesOf("space")).toEqual(["door", "space", "tv"]);
+	});
+});
 
 describe("activity kinds", () => {
 	it("gives every kind a module and a retention class", () => {
@@ -51,6 +98,9 @@ describe("activity kinds", () => {
 				"by_personId_and_kind_and_at",
 				"by_module_and_actorId_and_at",
 				"by_module_and_personId_and_at",
+				"by_page_and_at",
+				"by_page_and_actorId_and_at",
+				"by_page_and_personId_and_at",
 			])
 		);
 		// Search indexes are not in " indexes"(); the table keeps them privately.
@@ -67,7 +117,7 @@ describe("activity kinds", () => {
 			{
 				indexDescriptor: "search_text",
 				searchField: "searchText",
-				filterFields: ["module", "actorId", "personId"],
+				filterFields: ["module", "page", "actorId", "personId"],
 			},
 		]);
 	});

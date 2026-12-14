@@ -4,57 +4,76 @@ import type { TimelineEntry } from "@j-os/design-system";
 import type { ActivityDetails } from "../../../convex/lib/activity/details.ts";
 import type { ActivityKind } from "../../../convex/lib/activity/kinds.ts";
 import type { LogEntry } from "../../../convex/lib/activity/read.ts";
-import { PERK_REQUEST_STATUS_LABELS } from "../../../convex/lib/perks.ts";
-import { ICONS } from "../icons.ts";
-
-import {
-	DOOR_TRIGGER_LABEL,
-	doorAccessLabel,
-	doorActionLabel,
-	doorActionUnrecorded,
-	doorEventLabel,
-	doorReactionText,
-} from "./doorWording.ts";
-import { bucketOf } from "./entryBucket.ts";
 import {
 	emailLabel,
-	eventLabel,
 	fieldLabel,
 	stateLabel,
 	stepLabel,
-} from "./lifecycleCopy.ts";
+} from "../../../convex/lib/activity/titles.ts";
+import { PERK_REQUEST_STATUS_LABELS } from "../../../convex/lib/perks.ts";
+import { ICONS } from "../icons.ts";
+
+import { DOOR_TRIGGER_LABEL, doorReactionText } from "./doorWording.ts";
+import { bucketOf } from "./entryBucket.ts";
 import { subjectHref, personHref } from "./logLinks.ts";
+import { MODULE_LABEL } from "./moduleLabels.ts";
 
 /** What a builder adds to a timeline row. `entryBody` adds the id, time,
- *  actor, link and the deleted-subject note. */
-type Body = Omit<TimelineEntry, "id" | "at" | "actor" | "href" | "selected">;
+ *  actor, link and the deleted-subject note, and the title, which the server
+ *  words (`convex/lib/activity/titles.ts`). */
+type Body = Omit<
+	TimelineEntry,
+	"id" | "at" | "actor" | "href" | "selected" | "title"
+> & {
+	/** The row's subject and detail belong to its sentence only: a row with
+	 *  no sentence shows its title alone, which already names them. */
+	isSentenceOnly?: true;
+};
 
 /** The row for a kind this build has no builder for (written by a newer one). */
 const UNKNOWN_BODY: Body = {
 	kind: "Other",
 	icon: ICONS.help,
-	title: "Activity",
 	detail: "Update the app to see this entry",
 };
 
-/** A field edit's before/after, without JSON quoting around plain text. */
-function describeValue(value: unknown): string {
-	if (value === undefined || value === null) return "empty";
-	if (typeof value === "string") return value === "" ? "empty" : value;
+/** A value as a row shows it: "Empty" for no value, the stored text exactly
+ *  as it is, and JSON for any other stored value. */
+function valueText(value: unknown): string {
+	const isNone = value === undefined || value === null || value === "";
+	if (isNone) return "Empty";
+	if (typeof value === "string") return value;
 	return JSON.stringify(value);
 }
 
-/** The board name of the field a field edit changed. */
-function fieldNameOf(details: ActivityDetails): string {
-	return details.type === "fieldEdit" ? fieldLabel(details.field) : "A field";
+/** A field edit's stored before and after, or undefined for a field off the
+ *  allow-list (logged by name only: no values to show). */
+function fieldValuesOf(
+	details: ActivityDetails
+): { before: unknown; after: unknown } | undefined {
+	if (details.type !== "fieldEdit") return undefined;
+	if (!("before" in details) && !("after" in details)) return undefined;
+	return { before: details.before, after: details.after };
 }
 
-/** "before → after" for a field edit, undefined for any other details. */
+/** A field edit's before and after for the change strip, undefined for other
+ *  details. */
+function changeValuesOf(
+	details: ActivityDetails
+): { before: string; after: string } | undefined {
+	const values = fieldValuesOf(details);
+	if (values === undefined) return undefined;
+	return {
+		before: valueText(values.before),
+		after: valueText(values.after),
+	};
+}
+
+/** "before → after" for a setting change, undefined for other details. */
 function changeOf(details: ActivityDetails): string | undefined {
-	if (details.type !== "fieldEdit") return undefined;
-	// A field off the allow-list is logged by name only: no values to show.
-	if (!("before" in details) && !("after" in details)) return undefined;
-	return `${describeValue(details.before)} → ${describeValue(details.after)}`;
+	const values = fieldValuesOf(details);
+	if (values === undefined) return undefined;
+	return `${valueText(values.before)} → ${valueText(values.after)}`;
 }
 
 /** The fields an update changed, by their board names. Names only, no values. */
@@ -88,61 +107,118 @@ function named(entry: LogEntry, extra?: string): string | undefined {
 /** A complete body: the module's bucket, then the row's own words. */
 function part(
 	entry: LogEntry,
-	fields: Pick<Body, "icon" | "title"> &
-		Partial<Pick<Body, "detail" | "muted" | "tone">>
+	fields: Pick<Body, "icon"> &
+		Partial<
+			Pick<
+				Body,
+				| "detail"
+				| "muted"
+				| "tone"
+				| "verb"
+				| "subject"
+				| "change"
+				| "isSentenceOnly"
+			>
+		> & {
+			/** The verb is about the actor alone (no subject to name). */
+			subjectless?: true;
+		}
 ): Body {
+	const { subjectless, ...rest } = fields;
+	// A verb that names an object needs one: without it the row keeps its title.
+	// A verb with no object is about the actor alone, so it is shown only when
+	// the row names no other person (the title would name them).
+	const isOtherNamed = entry.personName !== undefined && !isSelf(entry);
+	const isVerbDropped =
+		rest.verb !== undefined &&
+		(rest.subject === undefined ? !subjectless || isOtherNamed : false);
 	return {
 		kind: bucketOf(entry),
-		...fields,
+		...rest,
+		...(isVerbDropped && { verb: undefined }),
 	};
 }
 
-/** A builder that words one row from its label alone. */
-function labelled(icon: string, title: string): (entry: LogEntry) => Body {
-	return (entry) => part(entry, { icon, title, detail: named(entry) });
+/** A row whose title is a verb phrase about its actor, with no subject: the
+ *  actor's name, then the verb. The detail, if any, follows. */
+function doing(
+	icon: string,
+	verb: string,
+	detailOf?: (entry: LogEntry) => string | undefined
+): (entry: LogEntry) => Body {
+	return (entry) =>
+		part(entry, {
+			icon,
+			verb,
+			subjectless: true,
+			detail: detailOf?.(entry),
+		});
 }
 
 /** A builder for a row whose words need no detail from the row. */
-function plain(icon: string, title: string): (entry: LogEntry) => Body {
-	return (entry) => part(entry, { icon, title });
+function plain(icon: string, verb: string): (entry: LogEntry) => Body {
+	return doing(icon, verb);
 }
 
-/** A builder for an update: the label, then which fields changed. */
-function updated(icon: string, title: string): (entry: LogEntry) => Body {
-	return (entry) =>
-		part(entry, {
-			icon,
-			title,
-			detail: named(entry, fieldsOf(entry.details)),
-		});
+/** The builders of a row about a record: the label, then the detail its
+ *  `detailOf` takes from the row's details. With a `verb`, the row reads as a
+ *  sentence: the actor, the verb, then the label as subject, with the detail
+ *  after it. Without one, the label is the detail's lead. */
+function withDetail(
+	detailOf?: (details: ActivityDetails) => string | undefined
+): (icon: string, verb?: string) => (entry: LogEntry) => Body {
+	return (icon, verb) => (entry) => {
+		const detail = detailOf?.(entry.details);
+		return verb === undefined
+			? part(entry, { icon, detail: named(entry, detail) })
+			: part(entry, { icon, verb, subject: entry.label, detail });
+	};
 }
 
-/** A builder for a move: the label, then from → to. */
-function moved(icon: string, title: string): (entry: LogEntry) => Body {
-	return (entry) =>
-		part(entry, {
-			icon,
-			title,
-			detail: named(entry, extraOf(entry.details)),
-		});
-}
+/** A row about a record, worded from its label alone. */
+const labelled = withDetail();
+
+/** An update: the label, then which fields changed. */
+const updated = withDetail(fieldsOf);
+
+/** A move: the label, then from → to. */
+const moved = withDetail(extraOf);
 
 /** A builder for a system job: its counts, which the row carries. */
-function counted(icon: string, title: string): (entry: LogEntry) => Body {
+function counted(icon: string, verb: string): (entry: LogEntry) => Body {
 	return (entry) =>
-		part(entry, { icon, title, detail: extraOf(entry.details) });
+		part(entry, {
+			icon,
+			verb,
+			subjectless: true,
+			detail: extraOf(entry.details),
+		});
 }
 
 /** A builder for a change to one setting: the label, then before → after. */
-function changed(icon: string, title: string): (entry: LogEntry) => Body {
-	return (entry) =>
-		part(entry, { icon, title, detail: changeOf(entry.details) });
+function changed(icon: string): (entry: LogEntry) => Body {
+	return (entry) => part(entry, { icon, detail: changeOf(entry.details) });
 }
 
 /** The door's reaction to the app, then the row's own detail. */
 function doorDetailOf(details: ActivityDetails): string | undefined {
 	if (details.type !== "door") return undefined;
 	return joined(doorReactionText(details), details.detail);
+}
+
+/** Each door outcome's claim that the action was done. Only a confirmed `ok`
+ *  makes one, so only it gets a sentence. */
+const DONE_BY_OUTCOME: Record<NonNullable<LogEntry["outcome"]>, boolean> = {
+	ok: true,
+	partial: false,
+	failed: false,
+	"dry-run": false,
+	busy: false,
+};
+
+/** Whether a row's door outcome claims the action was done. */
+function claimsDone(entry: LogEntry): boolean {
+	return entry.outcome !== undefined && DONE_BY_OUTCOME[entry.outcome];
 }
 
 /** A door the person unlocked or locked from the app. A row with no outcome
@@ -153,13 +229,15 @@ function doorAction(action: "unlock" | "lock"): (entry: LogEntry) => Body {
 		const details = entry.details;
 		const isUnconfirmed =
 			details.type === "door" && details.actuation === "unconfirmed";
+		// A sentence claims the door did it, so only a confirmed success gets one.
+		const isOk = claimsDone(entry);
 		return part(entry, {
 			icon: action === "lock" ? ICONS.lock : ICONS.unlock,
-			title:
-				entry.outcome === undefined
-					? doorActionUnrecorded(action, entry.slot)
-					: doorActionLabel(action, entry.slot, entry.outcome),
 			detail: doorDetailOf(details),
+			...(isOk && {
+				verb: action === "lock" ? "locked" : "unlocked",
+				subject: entry.label,
+			}),
 			...(isUnconfirmed && { tone: "warning" as const }),
 		});
 	};
@@ -170,9 +248,15 @@ function doorAction(action: "unlock" | "lock"): (entry: LogEntry) => Body {
 function doorAccess(isGrant: boolean): (entry: LogEntry) => Body {
 	return (entry) => {
 		const details = entry.details;
+		const isOk = claimsDone(entry);
 		return part(entry, {
 			icon: ICONS.door,
-			title: doorAccessLabel(isGrant, entry.outcome),
+			...(isOk && {
+				verb: isGrant
+					? "granted door access to"
+					: "revoked door access from",
+				subject: entry.personName,
+			}),
 			detail:
 				details.type === "door"
 					? joined(
@@ -184,26 +268,61 @@ function doorAccess(isGrant: boolean): (entry: LogEntry) => Body {
 	};
 }
 
-/** A perk request's status change, worded as the request's new state. */
+/** The verb of a perk request's new status, after the actor's name. The
+ *  `requested` key is never written as a status row; it exists because the
+ *  Record needs every status. */
+const PERK_REQUEST_VERB: Record<
+	keyof typeof PERK_REQUEST_STATUS_LABELS,
+	string
+> = {
+	requested: "requested a perk for",
+	contacted: "contacted",
+	granted: "approved a perk for",
+	declined: "declined a perk for",
+};
+
+/** A perk request's status change, worded as the request's new state. A
+ *  contact names the perk in the detail, after "About". */
 function perkRequestStatus(entry: LogEntry): Body {
 	const details = entry.details;
+	const status = details.type === "perkRequest" ? details.status : undefined;
+	const perk = named(entry);
 	return part(entry, {
 		icon: ICONS.perks,
-		title:
-			details.type === "perkRequest"
-				? `${PERK_REQUEST_STATUS_LABELS[details.status]} request`
-				: "Perk request updated",
-		detail: named(entry),
+		detail:
+			status === "contacted" && perk !== undefined
+				? `About ${perk}`
+				: perk,
+		...(status !== undefined && {
+			verb: PERK_REQUEST_VERB[status],
+			subject: entry.personName,
+		}),
 	});
 }
 
+/** A builder for a row about a person: the person is the subject. */
+function aboutPerson(
+	icon: string,
+	verb: string,
+	detail?: (entry: LogEntry) => string | undefined
+): (entry: LogEntry) => Body {
+	return (entry) =>
+		part(entry, {
+			icon,
+			verb,
+			subject: entry.personName,
+			detail: detail?.(entry),
+		});
+}
+
 /** A chat suggestion's decision. The row names no founder, so neither does the copy. */
-function chatDecision(title: string): (entry: LogEntry) => Body {
+function chatDecision(verb: string): (entry: LogEntry) => Body {
 	return (entry) => {
 		const details = entry.details;
 		return part(entry, {
 			icon: ICONS.chat,
-			title,
+			verb,
+			subjectless: true,
 			detail:
 				details.type === "chat"
 					? CHAT_KIND_LABEL[details.suggestionKind]
@@ -232,180 +351,210 @@ export const ENTRY_BODY_BY_KIND: Record<
 		const details = entry.details;
 		return part(entry, {
 			icon: ICONS.transition,
-			title:
-				details.type === "transition"
-					? eventLabel(details.event)
-					: "Changed",
 			detail:
 				details.type === "transition"
 					? stateLabel(details.to)
 					: undefined,
 		});
 	},
-	"person.field_edit": (entry) =>
-		part(entry, {
+	"person.field_edit": (entry) => {
+		const details = entry.details;
+		const field =
+			details.type === "fieldEdit"
+				? // oxlint-disable-next-line eslint/no-restricted-properties -- a mid-sentence word, lower-cased from the field's board name
+					fieldLabel(details.field).toLowerCase()
+				: undefined;
+		return part(entry, {
 			icon: ICONS.edit,
-			title: `${fieldNameOf(entry.details)} changed`,
-			detail: changeOf(entry.details),
+			change: changeValuesOf(details),
+			...(field !== undefined &&
+				(isSelf(entry)
+					? {
+							verb: "changed their",
+							subject: field,
+							isSentenceOnly: true,
+						}
+					: {
+							verb: `changed the ${field} of`,
+							subject: entry.personName,
+						})),
 			muted: true,
-		}),
+		});
+	},
 	"person.board_task": (entry) =>
 		part(entry, {
 			icon: ICONS.task,
-			title: `Board task done — ${stepOf(entry.details)}`,
+			verb: "completed a board task for",
+			subject: entry.personName,
+			detail: stepLabel(stepOf(entry.details)),
+			isSentenceOnly: true,
 		}),
-	"person.step": (entry) =>
-		part(entry, {
-			icon: ICONS.stepDone,
-			title: `Completed ${stepLabel(stepOf(entry.details))}`,
-		}),
+	"person.step": (entry) => {
+		const step = stepLabel(stepOf(entry.details));
+		return isSelf(entry)
+			? part(entry, {
+					icon: ICONS.stepDone,
+					verb: "completed",
+					subject: step,
+					isSentenceOnly: true,
+				})
+			: part(entry, {
+					icon: ICONS.stepDone,
+					verb: "completed a step for",
+					subject: entry.personName,
+					detail: step,
+					isSentenceOnly: true,
+				});
+	},
 	"person.email": (entry) =>
 		part(entry, {
 			icon: ICONS.email,
-			title: `Email sent — ${emailLabel(templateOf(entry.details))}`,
+			verb: "sent an email to",
+			subject: entry.personName,
+			detail: emailLabel(templateOf(entry.details)),
+			isSentenceOnly: true,
 		}),
 	"person.merge": (entry) =>
 		part(entry, {
 			icon: ICONS.merged,
-			title: "Merged a duplicate record",
+			verb: "merged a duplicate into",
+			subject: entry.personName,
 			detail:
 				entry.details.type === "merge" &&
 				entry.details.droppedEmail !== undefined
 					? `was ${entry.details.droppedEmail}`
 					: undefined,
 		}),
-	"person.wifi_open": plain(ICONS.wifi, "Opened Wi-Fi"),
-	"person.note_added": plain(ICONS.description, "Added a note"),
-	"person.host_set": plain(ICONS.host, "Set the host"),
+	"person.wifi_open": plain(ICONS.wifi, "opened Wi-Fi"),
+	"person.note_added": aboutPerson(ICONS.description, "added a note to"),
+	"person.host_set": aboutPerson(ICONS.host, "set the host of"),
 	"application.submitted": plain(
 		ICONS.memberApplication,
-		"Submitted an application"
+		"submitted an application"
 	),
 	"application.confirmed": plain(
 		ICONS.memberApplication,
-		"Confirmed an application"
+		"confirmed their application"
 	),
-	"application.scored": changed(
-		ICONS.memberApplication,
-		"Application scored"
-	),
-	"agreement.signed": plain(ICONS.agreement, "Signed the agreement"),
-	"visitor.registered": plain(ICONS.registered, "Registered a visitor"),
-	"visitor.confirmed": plain(ICONS.stepDone, "Confirmed a visitor"),
+	"application.scored": changed(ICONS.memberApplication),
+	"agreement.signed": plain(ICONS.agreement, "signed the agreement"),
+	"visitor.registered": plain(ICONS.registered, "registered as a visitor"),
+	"visitor.confirmed": plain(ICONS.stepDone, "confirmed their visit"),
 	// door
 	"door.unlock": doorAction("unlock"),
 	"door.lock": doorAction("lock"),
 	"door.grant": doorAccess(true),
 	"door.revoke": doorAccess(false),
-	"door.override": (entry) => {
-		const details = entry.details;
-		return part(entry, {
-			icon: ICONS.door,
-			title:
-				details.type === "doorOverride"
-					? doorEventLabel(details.state)
-					: "Door override changed",
-		});
-	},
+	"door.override": (entry) => part(entry, { icon: ICONS.door }),
 	// perks
-	"perk.created": labelled(ICONS.perks, "Created a perk"),
-	"perk.updated": updated(ICONS.perks, "Edited a perk"),
-	"perk.deleted": labelled(ICONS.perks, "Deleted a perk"),
-	"perkRequest.requested": labelled(ICONS.perks, "Requested a perk"),
+	"perk.created": labelled(ICONS.perks, "created perk"),
+	"perk.updated": updated(ICONS.perks, "edited perk"),
+	"perk.deleted": labelled(ICONS.perks, "deleted perk"),
+	"perkRequest.requested": labelled(ICONS.perks, "requested perk"),
 	"perkRequest.status": perkRequestStatus,
 	// events
-	"event.created": labelled(ICONS.events, "Created an event"),
-	"event.updated": updated(ICONS.events, "Edited an event"),
-	"event.deleted": labelled(ICONS.events, "Deleted an event"),
-	"event.checked_in": labelled(ICONS.stepDone, "Checked in to an event"),
+	"event.created": labelled(ICONS.events, "created event"),
+	"event.updated": updated(ICONS.events, "edited event"),
+	"event.deleted": labelled(ICONS.events, "deleted event"),
+	"event.checked_in": labelled(ICONS.stepDone, "checked in to"),
 	// inventory
-	"inventory.category_created": labelled(ICONS.category, "Added a category"),
-	"inventory.category_updated": updated(ICONS.category, "Edited a category"),
-	"inventory.category_removed": labelled(
-		ICONS.category,
-		"Removed a category"
-	),
+	"inventory.category_created": labelled(ICONS.category, "created category"),
+	"inventory.category_updated": updated(ICONS.category, "edited category"),
+	"inventory.category_removed": labelled(ICONS.category, "removed category"),
 	"inventory.item_type_created": labelled(
 		ICONS.itemType,
-		"Added an item type"
+		"created item type"
 	),
-	"inventory.item_type_updated": updated(
-		ICONS.itemType,
-		"Edited an item type"
-	),
+	"inventory.item_type_updated": updated(ICONS.itemType, "edited item type"),
 	"inventory.item_type_removed": labelled(
 		ICONS.itemType,
-		"Removed an item type"
+		"removed item type"
 	),
-	"inventory.item_created": labelled(ICONS.inventory, "Added an item"),
-	"inventory.item_updated": updated(ICONS.inventory, "Edited an item"),
-	"inventory.item_removed": labelled(ICONS.inventory, "Removed an item"),
+	"inventory.item_created": labelled(ICONS.inventory, "created item"),
+	"inventory.item_updated": updated(ICONS.inventory, "edited item"),
+	"inventory.item_removed": labelled(ICONS.inventory, "removed item"),
 	// tasks
-	"project.created": labelled(ICONS.project, "Created a project"),
-	"project.updated": updated(ICONS.project, "Edited a project"),
-	"project.removed": labelled(ICONS.project, "Removed a project"),
-	"task.created": labelled(ICONS.task, "Created a task"),
-	"task.updated": updated(ICONS.task, "Edited a task"),
-	"task.removed": labelled(ICONS.task, "Removed a task"),
+	"project.created": labelled(ICONS.project, "created project"),
+	"project.updated": updated(ICONS.project, "edited project"),
+	"project.removed": labelled(ICONS.project, "removed project"),
+	"task.created": labelled(ICONS.task, "created task"),
+	"task.updated": updated(ICONS.task, "edited task"),
+	"task.removed": labelled(ICONS.task, "removed task"),
 	// tv
-	"tv.slide_created": labelled(ICONS.tv, "Created a TV slide"),
-	"tv.slide_updated": updated(ICONS.tv, "Edited a TV slide"),
-	"tv.slide_moved": moved(ICONS.tv, "Moved a TV slide"),
-	"tv.slide_deleted": labelled(ICONS.tv, "Deleted a TV slide"),
-	"tv.config_saved": plain(ICONS.tv, "Saved the TV rotation"),
+	"tv.slide_created": labelled(ICONS.tv, "created TV slide"),
+	"tv.slide_updated": updated(ICONS.tv, "edited TV slide"),
+	"tv.slide_moved": moved(ICONS.tv, "moved TV slide"),
+	"tv.slide_deleted": labelled(ICONS.tv, "deleted TV slide"),
+	"tv.config_saved": plain(ICONS.tv, "saved the TV rotation"),
 	"tv.config_slide_added": plain(
 		ICONS.tv,
-		"Added a slide to the TV rotation"
+		"added a slide to the TV rotation"
 	),
-	"tv.config_slide_updated": updated(
+	"tv.config_slide_updated": doing(
 		ICONS.tv,
-		"Edited a slide in the TV rotation"
+		"edited a slide in the TV rotation",
+		(entry) => named(entry, fieldsOf(entry.details))
 	),
-	"tv.config_slide_moved": moved(
+	"tv.config_slide_moved": doing(
 		ICONS.tv,
-		"Moved a slide in the TV rotation"
+		"moved a slide in the TV rotation",
+		(entry) => named(entry, extraOf(entry.details))
 	),
 	"tv.config_slide_removed": plain(
 		ICONS.tv,
-		"Removed a slide from the TV rotation"
+		"removed a slide from the TV rotation"
 	),
-	"tv.config_slides_reordered": plain(ICONS.tv, "Reordered the TV rotation"),
-	"tv.pack_imported": plain(ICONS.tv, "Imported a TV pack"),
-	"tv.transition_set": changed(ICONS.tv, "Set the TV transition"),
-	"tv.device_paired": plain(ICONS.tv, "Paired a TV"),
-	"tv.device_schedule_set": plain(ICONS.tv, "Set a TV schedule"),
-	"tv.device_revoked": plain(ICONS.tv, "Revoked a TV"),
-	"tv.device_deleted": plain(ICONS.tv, "Deleted a TV"),
+	"tv.config_slides_reordered": plain(ICONS.tv, "reordered the TV rotation"),
+	"tv.pack_imported": plain(ICONS.tv, "imported a TV pack"),
+	"tv.transition_set": (entry) =>
+		part(entry, {
+			icon: ICONS.tv,
+			verb: "set the TV transition",
+			subjectless: true,
+			change: changeValuesOf(entry.details),
+		}),
+	"tv.device_paired": plain(ICONS.tv, "paired a TV"),
+	"tv.device_schedule_set": plain(ICONS.tv, "set a TV schedule"),
+	"tv.device_revoked": plain(ICONS.tv, "revoked a TV"),
+	"tv.device_deleted": plain(ICONS.tv, "deleted a TV"),
 	// space
 	"wifi.updated": (entry) =>
 		part(entry, {
 			icon: ICONS.wifi,
-			title: "Updated Wi-Fi",
-			detail: fieldsOf(entry.details),
+			verb: "changed the",
+			subject: fieldsOf(entry.details),
 		}),
 	// chat
-	"chatSuggestion.approved": chatDecision("Approved a chat suggestion"),
-	"chatSuggestion.rejected": chatDecision("Rejected a chat suggestion"),
-	"chatSuggestion.done": chatDecision("Marked a chat suggestion done"),
-	"chatSuggestion.deleted": chatDecision("Deleted a chat suggestion"),
+	"chatSuggestion.approved": chatDecision("approved a chat suggestion"),
+	"chatSuggestion.rejected": chatDecision("rejected a chat suggestion"),
+	"chatSuggestion.done": chatDecision("marked a chat suggestion done"),
+	"chatSuggestion.deleted": chatDecision("deleted a chat suggestion"),
 	// cli
-	"cli.login_approved": labelled(ICONS.settings, "Approved a CLI sign-in"),
-	"cli.login_denied": labelled(ICONS.settings, "Denied a CLI sign-in"),
-	"cli.signed_in": labelled(ICONS.settings, "Signed in a CLI"),
-	"cli.session_revoked": labelled(ICONS.settings, "Ended a CLI session"),
-	"cli.command_approved": labelled(ICONS.settings, "Approved CLI commands"),
-	"cli.command_denied": labelled(ICONS.settings, "Denied CLI commands"),
+	"cli.login_approved": doing(
+		ICONS.settings,
+		"approved a CLI sign-in",
+		named
+	),
+	"cli.login_denied": doing(ICONS.settings, "denied a CLI sign-in", named),
+	"cli.signed_in": doing(ICONS.settings, "signed in a CLI", named),
+	"cli.session_revoked": doing(ICONS.settings, "ended a CLI session", named),
+	"cli.command_approved": doing(
+		ICONS.settings,
+		"approved CLI commands",
+		named
+	),
+	"cli.command_denied": doing(ICONS.settings, "denied CLI commands", named),
 	// system
-	"system.retention": counted(ICONS.cleanup, "Cleaned up old entries"),
+	"system.retention": counted(ICONS.cleanup, "cleaned up old entries"),
 	"system.suggestions_received": counted(
 		ICONS.chat,
-		"Received chat suggestions"
+		"received chat suggestions"
 	),
 	"system.suggestions_purged": counted(
 		ICONS.chat,
-		"Purged old chat suggestions"
+		"purged old chat suggestions"
 	),
-	"system.prospects_purged": counted(ICONS.person, "Purged old applicants"),
+	"system.prospects_purged": counted(ICONS.person, "purged old applicants"),
 };
 
 /** The step a board task or onboarding step completed, as recorded. */
@@ -426,26 +575,43 @@ const ACTOR_NAME = {
 	unknown: (entry: LogEntry) => entry.actorName,
 } satisfies Record<LogEntry["actor"], (entry: LogEntry) => string | undefined>;
 
-/** The actor's name, or nothing for an actor kind this build does not know.
- *  A row written through the CLI says so after the name, with the machine's
- *  hostname when the row holds one. */
-function actorOf(entry: LogEntry): string | undefined {
-	const name = Object.hasOwn(ACTOR_NAME, entry.actor)
-		? ACTOR_NAME[entry.actor](entry)
-		: undefined;
-	if (entry.via === undefined) return name;
-	const via = VIA_LABEL[entry.via](entry.cliHostname);
-	return name === undefined ? via : `${name} ${via}`;
+/** Whether the person wrote the row about themself: the actor is the person. */
+function isSelf(entry: LogEntry): boolean {
+	return entry.actorId !== undefined && entry.actorId === entry.personId;
 }
 
-/** The words a row says about the way it was written, by the way. */
-const VIA_LABEL = {
+/** The actor's name alone, or nothing for an actor kind this build does not
+ *  know. */
+function actorNameOf(entry: LogEntry): string | undefined {
+	return Object.hasOwn(ACTOR_NAME, entry.actor)
+		? ACTOR_NAME[entry.actor](entry)
+		: undefined;
+}
+
+/** The way a row was written, as a noun: "CLI", with the machine's hostname
+ *  when the row holds one. */
+const VIA_NOUN = {
 	cli: (hostname: string | undefined) =>
-		hostname === undefined ? "via CLI" : `via CLI (${hostname})`,
+		hostname === undefined ? "CLI" : `CLI (${hostname})`,
 } satisfies Record<
 	NonNullable<LogEntry["via"]>,
 	(hostname: string | undefined) => string
 >;
+
+function viaNounOf(entry: LogEntry): string | undefined {
+	return entry.via === undefined
+		? undefined
+		: VIA_NOUN[entry.via](entry.cliHostname);
+}
+
+/** The actor's name, with the way it was written after it. Used by a row with
+ *  no sentence; a sentence keeps the bare name and says the way in its detail. */
+function actorOf(entry: LogEntry): string | undefined {
+	const name = actorNameOf(entry);
+	const via = viaNounOf(entry);
+	if (via === undefined) return name;
+	return name === undefined ? `via ${via}` : `${name} via ${via}`;
+}
 
 /** A detail with the subject's deletion noted after it. */
 function deletedDetail(detail: string | undefined): string {
@@ -479,6 +645,55 @@ function titleOf(entry: LogEntry, view: EntryView, title: string): string {
 	return `${subject}: ${title}`;
 }
 
+/** The detail, unless it is only the CLI host name: the actor's "Via CLI
+ *  (host)" already says the host. */
+function detailWithoutHost(
+	entry: LogEntry,
+	detail: string | undefined
+): string | undefined {
+	const isHostRepeated =
+		entry.via !== undefined &&
+		entry.cliHostname !== undefined &&
+		detail === entry.cliHostname;
+	return isHostRepeated ? undefined : detail;
+}
+
+/** The actor, verb, subject and detail of a row. A sentence needs an actor
+ *  name and a verb; a subject is optional. Without one the row shows its title, and its
+ *  subject leads the detail, unless the subject is the person the title
+ *  already leads with. A `isSentenceOnly` row shows no subject or detail then.
+ *  The CLI's way goes after the name in a row with no sentence, and at the
+ *  start of the detail in one. */
+function sentenceParts(
+	entry: LogEntry,
+	fields: Body,
+	isSentenceOnly: boolean
+): Pick<TimelineEntry, "actor" | "verb" | "subject" | "detail"> {
+	const actorName = actorNameOf(entry);
+	if (actorName === undefined || fields.verb === undefined) {
+		const leads =
+			fields.subject === entry.personName ? undefined : fields.subject;
+		return {
+			actor: actorOf(entry),
+			verb: undefined,
+			subject: undefined,
+			detail: isSentenceOnly
+				? undefined
+				: joined(leads, detailWithoutHost(entry, fields.detail)),
+		};
+	}
+	const via = viaNounOf(entry);
+	return {
+		actor: actorName,
+		verb: fields.verb,
+		subject: fields.subject,
+		detail: joined(
+			via === undefined ? undefined : `Via ${via}`,
+			detailWithoutHost(entry, fields.detail)
+		),
+	};
+}
+
 /** The timeline row for one activity row. A kind with no builder gets the
  *  unknown-kind fallback rather than an error. */
 export function entryBody(
@@ -488,17 +703,28 @@ export function entryBody(
 	const build = Object.hasOwn(ENTRY_BODY_BY_KIND, entry.kind)
 		? ENTRY_BODY_BY_KIND[entry.kind]
 		: undefined;
-	const body = build ? build(entry) : UNKNOWN_BODY;
+	const built = build ? build(entry) : UNKNOWN_BODY;
+	const { isSentenceOnly, ...body } = built;
 	const subject = entry.subject;
 	const isDeleted =
-		body !== UNKNOWN_BODY && subject !== undefined && !subject.exists;
+		built !== UNKNOWN_BODY && subject !== undefined && !subject.exists;
+	const parts = sentenceParts(entry, body, isSentenceOnly === true);
+	const title = titleOf(entry, view, entry.title);
+	// A row with no sentence whose title already leads with the actor's name
+	// does not repeat it in the meta line.
+	const isLeadingWithActor =
+		parts.verb === undefined &&
+		parts.actor !== undefined &&
+		title.startsWith(`${parts.actor}: `);
 	return {
 		...body,
-		title: titleOf(entry, view, body.title),
+		title,
 		id: entry._id,
 		at: entry.at,
-		actor: actorOf(entry),
+		...parts,
+		actor: isLeadingWithActor ? undefined : parts.actor,
+		detail: isDeleted ? deletedDetail(parts.detail) : parts.detail,
+		feature: MODULE_LABEL[entry.module],
 		href: linkOf(entry),
-		...(isDeleted && { detail: deletedDetail(body.detail) }),
 	};
 }

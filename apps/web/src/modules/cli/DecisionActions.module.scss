@@ -1,5 +1,6 @@
-@use "cliPage" as cli;
-
 .actions {
-	@include cli.actions;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-near);
+	justify-content: flex-end;
 }

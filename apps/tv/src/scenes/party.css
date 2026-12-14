@@ -1,0 +1,489 @@
+/* stylelint-disable logical-css/require-logical-properties, logical-css/require-logical-units, declaration-block-no-redundant-longhand-properties -- Chrome 76 (Tizen 6.0) has no inset or vi/vb */
+
+:root {
+	--tv-neon-pink: rgb(255 43 214);
+	--tv-neon-cyan: rgb(34 230 255);
+	--tv-neon-lime: rgb(77 255 136);
+	--tv-neon-violet: rgb(155 92 255);
+	--tv-laser-glow: 0 0 1.4vh 0.3vh;
+	--tv-laser-pulse-low: 0.45;
+	--tv-eq-radius: 0.6vh;
+	--tv-disco-glow: 0 0 6vh 1vh rgb(255 255 255 / 25%);
+	--tv-spot-size: 16vh;
+	--tv-spot-offset: -8vh; /* half of the spot size: a spot centres on its orbit point */
+}
+
+.tv-haze,
+.tv-laser-beams,
+.tv-wave-bg,
+.tv-blobs {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+}
+
+@keyframes tv-spin {
+	from {
+		transform: rotate(0deg);
+	}
+
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Lasers */
+.tv-haze {
+	background: radial-gradient(
+		ellipse at 50% 100%,
+		rgb(150 40 255 / 35%),
+		transparent 65%
+	);
+	animation: tv-glow-pulse 4s ease-in-out infinite alternate;
+}
+
+.tv-laser {
+	position: absolute;
+	top: var(--ay);
+	left: var(--ax);
+	inline-size: 0.5vh;
+	block-size: 170vh;
+	background: linear-gradient(var(--c), transparent);
+	box-shadow: var(--tv-laser-glow) var(--c);
+	transform-origin: 50% 0;
+	animation:
+		tv-sweep var(--dur) ease-in-out infinite alternate,
+		tv-glow-pulse var(--pulse) ease-in-out infinite alternate;
+	will-change: transform, opacity;
+
+	--tv-scene-pulse-low: var(--tv-laser-pulse-low);
+
+	&:nth-child(1) {
+		--ax: 0%;
+		--ay: 0%;
+		--a0: -12deg;
+		--a1: -62deg;
+		--c: var(--tv-neon-pink);
+		--dur: 7s;
+		--pulse: 2.33s;
+	}
+
+	&:nth-child(2) {
+		--ax: 0%;
+		--ay: 0%;
+		--a0: -30deg;
+		--a1: -80deg;
+		--c: var(--tv-neon-cyan);
+		--dur: 9s;
+		--pulse: 3s;
+	}
+
+	&:nth-child(3) {
+		--ax: 0%;
+		--ay: 0%;
+		--a0: -50deg;
+		--a1: -20deg;
+		--c: var(--tv-neon-lime);
+		--dur: 11s;
+		--pulse: 3.67s;
+	}
+
+	&:nth-child(4) {
+		--ax: 100%;
+		--ay: 0%;
+		--a0: 12deg;
+		--a1: 62deg;
+		--c: var(--tv-neon-cyan);
+		--dur: 8s;
+		--pulse: 2.67s;
+	}
+
+	&:nth-child(5) {
+		--ax: 100%;
+		--ay: 0%;
+		--a0: 30deg;
+		--a1: 80deg;
+		--c: var(--tv-neon-pink);
+		--dur: 10s;
+		--pulse: 3.33s;
+	}
+
+	&:nth-child(6) {
+		--ax: 100%;
+		--ay: 0%;
+		--a0: 50deg;
+		--a1: 20deg;
+		--c: var(--tv-neon-violet);
+		--dur: 12s;
+		--pulse: 4s;
+	}
+
+	&:nth-child(7) {
+		--ax: 50%;
+		--ay: 100%;
+		--a0: 155deg;
+		--a1: 200deg;
+		--c: var(--tv-neon-lime);
+		--dur: 9s;
+		--pulse: 3s;
+	}
+
+	&:nth-child(8) {
+		--ax: 50%;
+		--ay: 100%;
+		--a0: 205deg;
+		--a1: 160deg;
+		--c: var(--tv-neon-violet);
+		--dur: 13s;
+		--pulse: 4.33s;
+	}
+}
+
+@keyframes tv-sweep {
+	from {
+		transform: rotate(var(--a0));
+	}
+
+	to {
+		transform: rotate(var(--a1));
+	}
+}
+
+/* Sound waves: the canvas draws the waveforms; these are the backdrop and the equaliser. */
+.tv-wave-bg {
+	background: radial-gradient(ellipse at 50% 50%, #1a0b3d, #05010f 70%);
+}
+
+.tv-eq {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: nowrap;
+	block-size: 20vh;
+}
+
+.tv-eq-bar {
+	flex: 1;
+	block-size: 100%;
+	margin-inline: 0.25vw;
+	border-radius: var(--tv-eq-radius) var(--tv-eq-radius) 0 0;
+	background: linear-gradient(
+		var(--tv-neon-pink),
+		#5b2cff 60%,
+		var(--tv-neon-cyan)
+	);
+	transform-origin: 50% 100%;
+	animation: tv-eq 1.2s ease-in-out infinite alternate;
+	will-change: transform;
+
+	&:nth-child(2n) {
+		animation-duration: 0.9s;
+	}
+
+	&:nth-child(3n) {
+		animation-delay: -0.4s;
+	}
+
+	&:nth-child(5n) {
+		animation-duration: 1.6s;
+		animation-delay: -0.8s;
+	}
+
+	&:nth-child(7n) {
+		animation-duration: 0.7s;
+	}
+}
+
+@keyframes tv-eq {
+	from {
+		transform: scaleY(0.12);
+	}
+
+	to {
+		transform: scaleY(1);
+	}
+}
+
+/* Disco ball */
+.tv-disco-ball {
+	position: absolute;
+	top: -1vh;
+	left: 50%;
+	inline-size: 16vh;
+	block-size: 16vh;
+	margin-inline-start: -8vh;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle at 35% 30%,
+		#fff,
+		#b9bcc7 35%,
+		#4b4f5e 75%,
+		#1a1c26
+	);
+	box-shadow: var(--tv-disco-glow);
+
+	&::before {
+		content: "";
+		position: absolute;
+		bottom: 100%;
+		left: 50%;
+		inline-size: 0.3vh;
+		block-size: 20vh;
+		background: #666;
+	}
+
+	&::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		border-radius: 50%;
+		background:
+			repeating-linear-gradient(
+				0deg,
+				transparent 0 1.2vh,
+				rgb(0 0 0 / 35%) 1.2vh 1.4vh
+			),
+			repeating-linear-gradient(
+				90deg,
+				transparent 0 1.2vh,
+				rgb(0 0 0 / 35%) 1.2vh 1.4vh
+			);
+		animation: tv-twinkle 3s ease-in-out infinite;
+	}
+}
+
+/* Light spots orbit the middle of the screen. */
+.tv-spots {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	inline-size: 0;
+	block-size: 0;
+	animation: tv-spin 60s linear infinite;
+	will-change: transform;
+}
+
+.tv-spot {
+	position: absolute;
+	inline-size: var(--tv-spot-size);
+	block-size: var(--tv-spot-size);
+	margin: var(--tv-spot-offset) 0 0 var(--tv-spot-offset);
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		rgb(255 255 255 / 60%),
+		var(--c) 40%,
+		transparent 70%
+	);
+	transform: rotate(var(--a)) translateX(var(--r));
+
+	&:nth-child(4n + 1) {
+		--c: var(--tv-neon-pink);
+	}
+
+	&:nth-child(4n + 2) {
+		--c: var(--tv-neon-cyan);
+	}
+
+	&:nth-child(4n + 3) {
+		--c: var(--tv-neon-lime);
+	}
+
+	&:nth-child(4n) {
+		--c: var(--tv-neon-violet);
+	}
+
+	&:nth-child(1) {
+		--a: 0deg;
+		--r: 22vh;
+	}
+
+	&:nth-child(2) {
+		--a: 150deg;
+		--r: 48vh;
+	}
+
+	&:nth-child(3) {
+		--a: 300deg;
+		--r: 34vh;
+	}
+
+	&:nth-child(4) {
+		--a: 90deg;
+		--r: 60vh;
+	}
+
+	&:nth-child(5) {
+		--a: 240deg;
+		--r: 26vh;
+	}
+
+	&:nth-child(6) {
+		--a: 30deg;
+		--r: 52vh;
+	}
+
+	&:nth-child(7) {
+		--a: 180deg;
+		--r: 40vh;
+	}
+
+	&:nth-child(8) {
+		--a: 330deg;
+		--r: 66vh;
+	}
+
+	&:nth-child(9) {
+		--a: 120deg;
+		--r: 30vh;
+	}
+
+	&:nth-child(10) {
+		--a: 270deg;
+		--r: 56vh;
+	}
+
+	&:nth-child(11) {
+		--a: 60deg;
+		--r: 44vh;
+	}
+
+	&:nth-child(12) {
+		--a: 210deg;
+		--r: 70vh;
+	}
+}
+
+/* Three washes fade in turn; their triangular fades sum to a constant, so the colour always changes smoothly. */
+.tv-floor {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	block-size: 38vh;
+}
+
+.tv-floor-wash {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background: linear-gradient(transparent, var(--c));
+	opacity: 0;
+	animation: tv-wash 9s linear infinite;
+
+	&:nth-child(1) {
+		--c: rgb(255 43 214 / 55%);
+	}
+
+	&:nth-child(2) {
+		--c: rgb(34 230 255 / 55%);
+
+		animation-delay: -3s;
+	}
+
+	&:nth-child(3) {
+		--c: rgb(155 92 255 / 55%);
+
+		animation-delay: -6s;
+	}
+}
+
+@keyframes tv-wash {
+	0% {
+		opacity: 0;
+	}
+
+	33.33% {
+		opacity: 1;
+	}
+
+	66.66%,
+	100% {
+		opacity: 0;
+	}
+}
+
+/* Flow */
+.tv-blob {
+	position: absolute;
+	inline-size: 80vh;
+	block-size: 80vh;
+	border-radius: 50%;
+	background: radial-gradient(circle, var(--c), transparent 68%);
+	animation: tv-drift-a var(--dur) ease-in-out infinite alternate;
+	will-change: transform;
+
+	&:nth-child(1) {
+		top: -20vh;
+		left: -10vh;
+
+		--c: rgb(255 43 214 / 60%);
+		--dur: 17s;
+	}
+
+	&:nth-child(2) {
+		top: 10vh;
+		right: -15vh;
+
+		--c: rgb(34 230 255 / 55%);
+		--dur: 23s;
+
+		animation-name: tv-drift-b;
+	}
+
+	&:nth-child(3) {
+		bottom: -30vh;
+		left: 20vw;
+
+		--c: rgb(155 92 255 / 60%);
+		--dur: 19s;
+	}
+
+	&:nth-child(4) {
+		top: -25vh;
+		right: 25vw;
+
+		--c: rgb(77 255 136 / 40%);
+		--dur: 29s;
+
+		animation-name: tv-drift-b;
+	}
+
+	&:nth-child(5) {
+		bottom: -15vh;
+		right: -5vw;
+
+		--c: rgb(60 90 255 / 55%);
+		--dur: 21s;
+	}
+}
+
+@keyframes tv-drift-a {
+	from {
+		transform: translate(0, 0) scale(1);
+	}
+
+	to {
+		transform: translate(18vh, 12vh) scale(1.25);
+	}
+}
+
+@keyframes tv-drift-b {
+	from {
+		transform: translate(0, 0) scale(1.2);
+	}
+
+	to {
+		transform: translate(-20vh, 10vh) scale(0.9);
+	}
+}

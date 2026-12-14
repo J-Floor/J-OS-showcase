@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- perk constants, rules and their CLI annotations are one cohesive module; the annotations are most of its length */
 import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
 import { err, ok, Result } from "neverthrow";
@@ -216,10 +217,15 @@ export const listPerks = can("view")
 	.the("Perks")
 	.viaCli({
 		command: "perks.list",
+		entity: "perk",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"The perks the caller can see, with their contacts' names, sorted by partner then title.",
 		whenToUse:
 			"Use when someone asks which perks there are, or wants a partner's terms before requesting or changing a perk.",
+		row: { label: "title", facts: ["partner", "validUntil"] },
 		next: ["perks.request", "perks.update"],
 	})
 	.asQuery({
@@ -248,6 +254,10 @@ export const createPerk = can("create")
 	.the("Perks")
 	.viaCli({
 		command: "perks.create",
+		entity: "perk",
+		done: "created",
+		action: "create",
+		target: "result",
 		describe: "Add a perk that members can request, with its contact.",
 		whenToUse:
 			"Use when a partner offers a new perk by email, WhatsApp or a call and the board wants members to see it. Every community member is told, unless the perk's end date has already passed.",
@@ -308,6 +318,10 @@ export const updatePerk = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.update",
+		entity: "perk",
+		done: "updated",
+		action: "update",
+		target: "perkId",
 		describe:
 			"Change one or more fields of a perk; fields not given keep their stored value.",
 		whenToUse:
@@ -366,10 +380,15 @@ export const deletePerk = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.delete",
+		entity: "perk",
+		done: "deleted",
+		action: "delete",
+		target: "perkId",
 		describe: "Delete a perk.",
 		whenToUse:
 			"Use when the board retires a perk for good. J floor removes the perk from the list once a board member approves the delete.",
 		approval: ["delete"],
+		next: ["perks.list"],
 	})
 	.asMutation({
 		args: { perkId: v.id("perks") },

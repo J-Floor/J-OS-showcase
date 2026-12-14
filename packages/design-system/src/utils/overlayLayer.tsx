@@ -62,6 +62,14 @@ export type OverlayOpenProps = {
 	onOpenChange: (isOpen: boolean) => void;
 };
 
+/** Called once each time an overlay has closed and its exit has played out
+ *  (the morph, then the content's own CSS transitions). A reopen that lands
+ *  first cancels nothing: it is still called, so a caller checks its own
+ *  state before it releases anything. */
+export type OverlayExitProps = {
+	onExitComplete?: (() => void) | undefined;
+};
+
 /** Ark's root props an overlay's root sets itself, or takes as its own. */
 export type OverlayOwnedProps =
 	| "open"
@@ -72,6 +80,7 @@ export type OverlayOwnedProps =
 
 type OverlayRootProps = Omit<ArkDialog.RootProps, OverlayOwnedProps> &
 	MorphOverlayProps &
+	OverlayExitProps &
 	Pick<OverlayOpenProps, "open"> &
 	Partial<Pick<OverlayOpenProps, "onOpenChange">> & {
 		/** What the overlay shows; see `createMorphPresence`'s `shows`. */
@@ -224,6 +233,24 @@ function createClosingAtShow(
 		closing.some((entry) => entry.content() === content);
 }
 
+/**
+ * The body's hold: built on each show, and kept until the close has played
+ * out (its morph and the content's own exit). `exited` is called then.
+ */
+function createBodyFor(
+	isShown: Accessor<boolean>,
+	content: () => HTMLElement | null,
+	exited: () => void
+): Accessor<number | undefined> {
+	// `exited` runs beside the release, not inside it: an extra await in the
+	// release chain would release the body a few microtasks later than before.
+	return createMorphHold(createShowCount(isShown), isShown, () => {
+		const exit = ownExit(content());
+		void exit.then(exited);
+		return exit;
+	});
+}
+
 /** Counts the shows, so a body can be built afresh for each. */
 function createShowCount(isShown: Accessor<boolean>): Accessor<number> {
 	const showing = createMemo(
@@ -257,6 +284,7 @@ export function OverlayRoot(props: OverlayRootProps): JSX.Element {
 		"prebuild",
 		"defaultFocus",
 		"handsOnSource",
+		"onExitComplete",
 		"initialFocusEl",
 		"children",
 	]);
@@ -281,8 +309,10 @@ export function OverlayRoot(props: OverlayRootProps): JSX.Element {
 		above: createStackPlace(isShown, entry),
 		entry,
 		isBuilt,
-		bodyFor: createMorphHold(createShowCount(isShown), isShown, () =>
-			ownExit(contentElement)
+		bodyFor: createBodyFor(
+			isShown,
+			() => contentElement,
+			() => local.onExitComplete?.()
 		),
 		setContent: (element) => {
 			contentElement = element;

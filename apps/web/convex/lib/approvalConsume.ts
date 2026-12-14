@@ -40,6 +40,15 @@ export function effectiveStateOf(row: ApprovalRow, now: number): ApprovalState {
 	);
 }
 
+/** An item with its card removed: the record data a decided or expired approval no longer keeps. */
+export function withoutCard(
+	item: ApprovalItem
+): Omit<ApprovalItem, "cardJson"> {
+	const kept = { ...item };
+	delete kept.cardJson;
+	return kept;
+}
+
 /** Ends the approvals a CLI session holds: pending ones, and approved ones with
  *  calls still open. Ending the session ends what it was granted, so nothing it
  *  was approved for stays spendable. Settled approvals keep their state. */
@@ -59,8 +68,14 @@ export async function expireSessionApprovals(
 			{ type: "revoke", now },
 			row.items.length
 		);
-		if (next !== state)
-			await context.db.patch(row._id, { state: next.kind });
+		if (next === state) continue;
+		// An expired row keeps no record data, as a decided one does.
+		await context.db.patch(
+			row._id,
+			next.kind === "expired"
+				? { state: next.kind, items: row.items.map(withoutCard) }
+				: { state: next.kind }
+		);
 	}
 }
 

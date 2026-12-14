@@ -41,7 +41,7 @@ The launcher icon (`public/icon.png`, named in `config.xml`) is 512 × 423, 24-b
 
 ## Launcher behaviour: menu and start at power-on
 
-Any remote key opens a menu with **Resume**, **Slideshow**, **Demo** and
+Any remote key opens a menu with **Resume**, **Slideshow**, **Demo**, **Christmas**, **Party** and
 **Exit** (Up/Down move, Enter selects, Back or 15 s idle closes it). Exit closes
 the app through `tizen.application`. The menu works on the pairing screen too.
 
@@ -52,6 +52,21 @@ flip between the pages; any other key opens the menu. Sync keeps running
 underneath, so the power schedule and updates are unaffected. The choice is
 kept on the TV (`localStorage`) and survives a restart. Demo applies only once
 paired: the pairing screen always shows. Not verified on a real TV.
+
+**Christmas** and **Party** are ambient, endlessly looping scenes with the J floor
+wordmark in the centre. The wordmark drifts a few percent of the screen height
+over about eight minutes, to spare the panel. Left/right on the remote flip
+between the four layouts of the set (they wrap); any other key opens the menu.
+Each set remembers its last layout on the TV (`localStorage`). Christmas:
+Fireplace, Snowy night, Fairy lights, Bonfire. Party: Lasers, Sound waves,
+Disco ball, Flow. Like Demo they apply only once paired, sync keeps running
+underneath, and the power schedule's cover hides them. Most of the motion is
+CSS; embers, snow, stars and the waveforms are drawn on a small canvas. How
+smoothly this runs on the real TV is not measured. If a layout stutters, remove
+that layout rather than lowering the frame rate. Still unverified on a real
+TV: the compositor smoothness of the CSS animations, the lasers' animation on
+Chrome 76, the canvas shadow cost in Sound waves, and the menu fit with the
+Tizen system font.
 
 The app cannot register itself as a boot launcher. To have it open when the TV
 turns on, set **Autorun Last App** on the TV once (Settings, General, Smart

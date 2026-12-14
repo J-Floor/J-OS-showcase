@@ -66,6 +66,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"the emailed event invite link; authorised by the single-use hashed token, and returns the Wi-Fi credentials to whoever holds it",
 	"events.ts:getEventPublic":
 		"the public event page: name and times only, no attendees",
+	"cli/manifest.ts:manifest":
+		"the command list the CLI builds its help from: descriptions and validators only, which the public code already shows; a signed-out CLI reads it to print help, and every command it lists still needs a session",
 	"http.ts:route PRESENCE_PATH":
 		"the door presence oracle: proves where a request comes from, not who sent it; doorActions checks who",
 	"http.ts:route TV_PATHS.pairStart":
@@ -1052,8 +1054,8 @@ describe("security invariants self-checks", () => {
 				"sample.ts",
 				[
 					`import { can, gatedInHandler } from "./lib/functions.ts";`,
-					`export const gated = can("manage").the("Events").viaCli({ command: "events.decide", describe: "Decide (one).", whenToUse: "when asked" }).asMutation({ args: {}, handler: async () => {} });`,
-					`export const checked = gatedInHandler.viaCli({ command: "x.y", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+					`export const gated = can("manage").the("Events").viaCli({ command: "events.decide", entity: "thing", done: "done", target: "none", describe: "Decide (one).", whenToUse: "when asked" }).asMutation({ args: {}, handler: async () => {} });`,
+					`export const checked = gatedInHandler.viaCli({ command: "x.y", entity: "thing", done: "done", target: "none", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
 				].join("\n"),
 			],
 		]);
@@ -1069,7 +1071,7 @@ describe("security invariants self-checks", () => {
 		const sample = new Map([
 			[
 				"sample.ts",
-				`export const leak = publicEndpoint.viaCli({ command: "x.y", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async () => null });`,
+				`export const leak = publicEndpoint.viaCli({ command: "x.y", entity: "thing", done: "done", target: "none", describe: "d", whenToUse: "w" }).asQuery({ args: {}, handler: async () => null });`,
 			],
 		]);
 		expect(publicFunctions(sample).map((entry) => entry.key)).toEqual([
@@ -1083,8 +1085,8 @@ describe("security invariants self-checks", () => {
 			[
 				"sample.ts",
 				[
-					`export const cancel = can("manage").the("Events").viaCli({ command: "events.cancel", describe: "Cancel (or delete) an event", whenToUse: "when a board member cancels (or deletes) an event" }).asMutation({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
-					`export const smile = gatedInHandler.viaCli({ command: "x.smile", describe: "Close ( early :)", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+					`export const cancel = can("manage").the("Events").viaCli({ command: "events.cancel", entity: "thing", done: "done", target: "none", describe: "Cancel (or delete) an event", whenToUse: "when a board member cancels (or deletes) an event" }).asMutation({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
+					`export const smile = gatedInHandler.viaCli({ command: "x.smile", entity: "thing", done: "done", target: "none", describe: "Close ( early :)", whenToUse: "w" }).asQuery({ args: {}, handler: async (ctx) => requireCaller(ctx).toBeAmong(["board"]) });`,
 				].join("\n"),
 			],
 		]);
@@ -1157,7 +1159,7 @@ describe("security invariants self-checks", () => {
 	});
 
 	it("flags a CLI exposure of the space, an excluded file or function", () => {
-		const cli = `.viaCli({ command: "x.y", describe: "d", whenToUse: "w" })`;
+		const cli = `.viaCli({ command: "x.y", entity: "thing", done: "done", target: "none", describe: "d", whenToUse: "w" })`;
 		const sample = new Map([
 			[
 				"sample.ts",
@@ -1191,7 +1193,7 @@ describe("security invariants self-checks", () => {
 	});
 
 	it("flags an exposed delete, send or access change with no approval", () => {
-		const cli = `.viaCli({ command: "x.y", describe: "d", whenToUse: "w"`;
+		const cli = `.viaCli({ command: "x.y", entity: "thing", done: "done", target: "none", describe: "d", whenToUse: "w"`;
 		const sample = new Map([
 			[
 				"a.ts",

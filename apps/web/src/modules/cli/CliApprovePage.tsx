@@ -1,8 +1,9 @@
+import { Icon, Sheet, Status, useStatusIcon } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import type { FunctionReturnType } from "convex/server";
 import {
-	createSignal,
-	createUniqueId,
+	createMemo,
+	createResource,
 	For,
 	Match,
 	Show,
@@ -12,27 +13,34 @@ import {
 
 import { api } from "../../../convex/_generated/api";
 import { useQuery } from "../../shared/data/useQuery.ts";
+import type { CliCards } from "../../shared/entity/cardEntry.ts";
 import { LoadingScreen } from "../../shared/LoadingScreen.tsx";
 import { MS_PER_SECOND } from "../../shared/time.ts";
 
 import { celebrateOnApproval } from "./approvalCelebration.ts";
+import { loadCliCards } from "./cards/index.ts";
 import styles from "./CliApprovePage.module.scss";
+import {
+	CliBatchSection,
+	HeldRecords,
+	type HeldSection,
+} from "./CliBatchSection.tsx";
 import { LOAD_FAILED_NEXT, LOAD_FAILED_TITLE } from "./cliCopy.ts";
+import { Capitalised } from "./CliDialog.tsx";
 import { CLI_ICONS, CliEndState } from "./CliEndState.tsx";
+import { useCliOverlay } from "./cliOverlay.ts";
 import { CliRoute } from "./CliRoute.tsx";
-import { CliScreen } from "./CliScreen.tsx";
 import { clockTime, useNow } from "./clock.ts";
 import { useDecision, type Choice, type Decision } from "./decision.ts";
 import { DecisionActions } from "./DecisionActions.tsx";
 
-const EMPTY_VALUE = "(empty)";
-const FOOTNOTE =
-	"All or nothing. Did your agent not mean this? Deny, then check what it read.";
+const DENY_ALL = "Deny all";
+/** The title of a request with no record to name: an end state shows it. */
+const APPROVE_HEADING = "Approve CLI request";
 
 type Page = Awaited<FunctionReturnType<typeof api.cli.approvals.forPage>>;
+
 type ServerState = NonNullable<Page>["state"];
-type Group = NonNullable<Page>["groups"][number];
-type ArgumentLine = Group["items"][number]["args"][number];
 
 type PageScreen =
 	| "loading"
@@ -89,130 +97,211 @@ export function countdown(remainingMs: number): string {
 	return `${String(minutes)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
 }
 
-/** An argument's text, isolated so bidi control characters in a value cannot
- *  reorder the text around it. An empty value reads as a muted placeholder. */
-function ArgumentText(props: { text: string }) {
-	return (
-		<Show
-			when={props.text !== ""}
-			fallback={<span class={styles.empty}>{EMPTY_VALUE}</span>}
-		>
-			<bdi>{props.text}</bdi>
-		</Show>
+/** The held commands as sections, flattened: one per command, whatever group
+ *  the server put it in. */
+function sectionsOf(page: NonNullable<Page>): HeldSection[] {
+	return page.groups.flatMap((group) =>
+		group.items.map((item) => ({ group, item }))
 	);
 }
 
-function ArgumentValue(props: { arg: ArgumentLine }) {
-	const [open, setOpen] = createSignal(false);
-	const valueId = createUniqueId();
-	return (
-		<Show
-			when={props.arg.isLong}
-			fallback={
-				<dd class={styles.value}>
-					<ArgumentText text={props.arg.value} />
-				</dd>
-			}
-		>
-			<dd class={styles.longRow}>
-				<span
-					id={valueId}
-					class={styles.value}
-					classList={{ [styles.clipped]: !open() }}
-				>
-					<ArgumentText text={props.arg.value} />
-				</span>
-				<button
-					type="button"
-					class={styles.toggle}
-					aria-expanded={open()}
-					aria-controls={valueId}
-					onClick={() => setOpen(!open())}
-				>
-					{open() ? "Less" : "More"}
-					<span class={styles.srOnly}>{` of ${props.arg.key}`}</span>
-				</button>
-			</dd>
-		</Show>
-	);
+/** The approval's title: the one record's label (the banner names the action), or the count for a batch. */
+function titleOf(sections: HeldSection[]): JSX.Element | undefined {
+	if (sections.length === 0) return undefined;
+	const [only] = sections;
+	return sections.length === 1
+		? only.item.label
+		: `Approve ${String(sections.length)} changes`;
 }
 
-function GroupView(props: { group: Group }) {
-	return (
-		<section class={styles.group}>
-			<header class={styles.groupHead}>
-				<h2 class={styles.groupTitle}>{props.group.describe}</h2>
-				<span class={styles.command}>{props.group.command}</span>
-			</header>
-			<ul class={styles.items}>
-				<For each={props.group.items}>
-					{(item) => (
-						<li class={styles.item}>
-							<p class={styles.label}>{item.label}</p>
-							<dl class={styles.args}>
-								<For each={item.args}>
-									{(argument) => (
-										<div class={styles.arg}>
-											<dt class={styles.key}>
-												{argument.key}
-											</dt>
-											<ArgumentValue arg={argument} />
-										</div>
-									)}
-								</For>
-							</dl>
-						</li>
-					)}
-				</For>
-			</ul>
-			<p class={styles.effect}>{props.group.effect}</p>
-		</section>
-	);
+/** The banner's icon: the status's own icon, read from the Status it sits in. */
+function BannerIcon() {
+	const icon = useStatusIcon();
+	return <Icon class={styles.bannerIcon}>{icon()}</Icon>;
 }
 
-function Pending(props: {
-	page: NonNullable<Page>;
-	now: number;
-	decision: Decision<ServerState>;
-	onPress: (choice: Choice) => void;
-}) {
-	function count(): number {
-		return props.page.groups.reduce(
-			(total, group) => total + group.items.length,
-			0
-		);
+/** The approval's banner, flush with the dialog's top edge: the request's
+ *  lead, asked-by line, one effect for a single command, and its expiry. */
+function ApprovalBanner(props: { page: NonNullable<Page>; now: number }) {
+	function sections(): HeldSection[] {
+		return sectionsOf(props.page);
+	}
+	function batch(): boolean {
+		return sections().length > 1;
+	}
+	function lead(): string {
+		const only = sections().at(0);
+		return only !== undefined && !batch()
+			? `Your CLI wants to ${only.group.action} this ${only.group.entity}`
+			: `Your CLI wants to make ${String(sections().length)} changes`;
+	}
+	function effect(): string {
+		return sections().at(0)?.item.effect ?? "";
 	}
 	function requested(): string {
 		const at = clockTime(props.page.createdAt);
 		return props.page.hostname === null
-			? `Asked by your CLI at ${at}`
-			: `Asked by your CLI on ${props.page.hostname} at ${at}`;
+			? `Asked by your CLI at ${at}.`
+			: `Asked by your CLI on ${props.page.hostname} at ${at}.`;
 	}
 	function expiry(): string {
 		const left = countdown(props.page.expiresAt - props.now);
-		return `expires in ${left} (${clockTime(props.page.expiresAt)})`;
+		return `Expires in ${left} (${clockTime(props.page.expiresAt)}).`;
 	}
 	return (
-		<>
-			<h1 class={styles.title}>{props.page.title}</h1>
-			<p class={styles.meta}>{`${requested()} · ${expiry()}`}</p>
-			<div class={styles.groups}>
-				<For each={props.page.groups}>
-					{(group) => <GroupView group={group} />}
-				</For>
+		<Status status="info">
+			<div class={styles.banner}>
+				<BannerIcon />
+				<div class={styles.bannerText}>
+					<p class={styles.bannerLead}>
+						<Capitalised>{lead()}</Capitalised>
+					</p>
+					<p>{requested()}</p>
+					<Show when={!batch() && effect() !== ""}>
+						<p>{effect()}</p>
+					</Show>
+					<p>{expiry()}</p>
+				</div>
 			</div>
+		</Status>
+	);
+}
+
+/** A pending request's page, with the cards that show its records. */
+type PendingView = { page: NonNullable<Page>; cards: CliCards };
+
+/** The records of a pending request, as the sheet's body: one card per record
+ *  for a single command, a section per command for a batch. */
+function PendingRecords(props: { page: NonNullable<Page>; cards: CliCards }) {
+	// Memoised per page: a clock tick must not rebuild the sections, or each card remounts.
+	const sections = createMemo(() => sectionsOf(props.page));
+	function batch(): boolean {
+		return sections().length > 1;
+	}
+	return (
+		<Show
+			when={batch()}
+			fallback={
+				<For each={sections()}>
+					{(section) => (
+						<HeldRecords
+							command={section.group.command}
+							records={section.item.records}
+							cards={props.cards}
+						/>
+					)}
+				</For>
+			}
+		>
+			<For each={sections()}>
+				{(section) => (
+					<CliBatchSection section={section} cards={props.cards} />
+				)}
+			</For>
+		</Show>
+	);
+}
+
+/** The Deny and Approve buttons of a pending request, in the sheet's footer. */
+function PendingFooter(props: {
+	page: NonNullable<Page>;
+	decision: Decision<ServerState>;
+	onPress: (choice: Choice) => void;
+}) {
+	function count(): number {
+		return sectionsOf(props.page).length;
+	}
+	return (
+		<div class={styles.footerStack}>
 			<DecisionActions
 				decision={props.decision}
-				approveLabel={`Approve all ${String(count())}`}
+				denyLabel={count() > 1 ? DENY_ALL : undefined}
+				approveLabel={
+					count() > 1 ? `Approve ${String(count())}` : "Approve"
+				}
 				onPress={props.onPress}
 			/>
-			<p class={styles.footnote}>{FOOTNOTE}</p>
-		</>
+		</div>
 	);
+}
+
+/** The screen for every outcome that is not a pending request: an end state in
+ *  the sheet's body. */
+function Outcome(props: { screen: PageScreen }) {
+	return (
+		<Switch>
+			<Match when={props.screen === "error"}>
+				<CliEndState
+					status="error"
+					icon={CLI_ICONS.loadFailed}
+					title={LOAD_FAILED_TITLE}
+					next={LOAD_FAILED_NEXT}
+				/>
+			</Match>
+			<Match when={props.screen === "approved"}>
+				<CliEndState
+					status="success"
+					icon={CLI_ICONS.signedIn}
+					title="Approved. Your CLI is running it."
+					next="Go back to your terminal."
+				/>
+			</Match>
+			<Match when={props.screen === "denied"}>
+				<CliEndState
+					status="neutral"
+					icon={CLI_ICONS.denied}
+					title="Denied. Nothing changed."
+					next="Tell your agent what to do instead, or run the command again for a new link."
+				/>
+			</Match>
+			<Match when={props.screen === "expired"}>
+				<CliEndState
+					status="warning"
+					icon={CLI_ICONS.expired}
+					title="This request expired."
+					next="Nothing changed. Ask your agent to run the command again for a new link."
+				/>
+			</Match>
+			<Match when={props.screen === "notFound"}>
+				<CliEndState
+					status="neutral"
+					icon={CLI_ICONS.notFound}
+					title="Page not found."
+					next="Check the link your CLI printed."
+				/>
+			</Match>
+		</Switch>
+	);
+}
+
+/** The sheet's header: the approval's title, or its heading while it loads. */
+function ApprovalHeader(props: {
+	view: PendingView | undefined;
+	loading: boolean;
+}) {
+	return (
+		<Sheet.Header>
+			<Sheet.Title loading={props.loading}>
+				{(props.view
+					? titleOf(sectionsOf(props.view.page))
+					: undefined) ?? APPROVE_HEADING}
+			</Sheet.Title>
+			<Sheet.HeaderActions>
+				<Sheet.Close />
+			</Sheet.HeaderActions>
+		</Sheet.Header>
+	);
+}
+
+/** The title shimmers while the page or its cards load. An end state has no
+ *  record to wait for, so it never shimmers. */
+function titleLoads(screen: PageScreen, hasView: boolean): boolean {
+	return screen === "loading" || (screen === "pending" && !hasView);
 }
 
 function Approval(props: { id: string }) {
 	const page = useQuery(api.cli.approvals.forPage, () => ({ id: props.id }));
+	const [cards] = createResource(loadCliCards);
 	const decide = useMutation(api.cli.approvals.decide);
 	const now = useNow();
 	const { decision, press } = useDecision<ServerState>(async (choice) => {
@@ -224,77 +313,91 @@ function Approval(props: { id: string }) {
 	});
 	celebrateOnApproval(decision);
 
-	function screen(): PageScreen {
-		if (page.error() && decision().kind !== "answered") return "error";
+	function screenNow(): PageScreen {
+		if ((page.error() || cards.error) && decision().kind !== "answered")
+			return "error";
 		return screenOf(page.data(), decision(), now());
 	}
-	function pendingPage(): Page | undefined {
-		return screen() === "pending" ? page.data() : undefined;
+	// A string memo: the clock ticks re-read the screen, but only a change of screen reaches the view.
+	const screen = createMemo(screenNow);
+	// Stable while the page and the cards are unchanged, so a clock tick does not remount the cards.
+	const pendingView = createMemo<PendingView | undefined>(() => {
+		// A failed load reads as an error: a resource accessor throws on error, so check it first.
+		if (screen() !== "pending" || cards.error) return;
+		const data = page.data();
+		const registry = cards();
+		if (!data || !registry) return;
+		return { page: data, cards: registry };
+	});
+	function bannerFor(): JSX.Element | undefined {
+		const current = pendingView();
+		return current === undefined ? undefined : (
+			<ApprovalBanner page={current.page} now={now()} />
+		);
 	}
+	const overlay = useCliOverlay();
 	return (
-		<CliScreen>
-			<Switch fallback={<LoadingScreen />}>
-				<Match when={pendingPage()}>
-					{(current) => (
-						<Pending
-							page={current()}
-							now={now()}
+		<Sheet.Root
+			open={overlay.open()}
+			morphId={false}
+			hugsContent
+			onOpenChange={(isOpen) => {
+				if (!isOpen) overlay.close();
+			}}
+			onExitComplete={overlay.exited}
+			banner={bannerFor()}
+		>
+			<ApprovalHeader
+				view={pendingView()}
+				loading={titleLoads(screen(), pendingView() !== undefined)}
+			/>
+			<Sheet.Body>
+				<Switch fallback={<LoadingScreen />}>
+					<Match when={pendingView()}>
+						{(view) => (
+							<PendingRecords
+								page={view().page}
+								cards={view().cards}
+							/>
+						)}
+					</Match>
+					<Match when={screen() !== "pending"}>
+						<Outcome screen={screen()} />
+					</Match>
+				</Switch>
+			</Sheet.Body>
+			<Show when={pendingView()}>
+				{(view) => (
+					<Sheet.Footer>
+						<PendingFooter
+							page={view().page}
 							decision={decision()}
 							onPress={(choice) => void press(choice)}
 						/>
-					)}
-				</Match>
-				<Match when={screen() === "error"}>
-					<CliEndState
-						status="error"
-						icon={CLI_ICONS.loadFailed}
-						title={LOAD_FAILED_TITLE}
-						next={LOAD_FAILED_NEXT}
-					/>
-				</Match>
-				<Match when={screen() === "approved"}>
-					<CliEndState
-						status="success"
-						icon={CLI_ICONS.approved}
-						title="Approved. Your CLI is running it."
-						next="Go back to your terminal."
-					/>
-				</Match>
-				<Match when={screen() === "denied"}>
-					<CliEndState
-						status="error"
-						icon={CLI_ICONS.denied}
-						title="Denied. Nothing changed."
-						next="Tell your agent what to do instead, or run the command again for a new link."
-					/>
-				</Match>
-				<Match when={screen() === "expired"}>
-					<CliEndState
-						status="warning"
-						icon={CLI_ICONS.expired}
-						title="This request expired."
-						next="Nothing changed. Ask your agent to run the command again for a new link."
-					/>
-				</Match>
-				<Match when={screen() === "notFound"}>
-					<CliEndState
-						status="neutral"
-						icon={CLI_ICONS.notFound}
-						title="Page not found."
-						next="Check the link your CLI printed."
-					/>
-				</Match>
-			</Switch>
-		</CliScreen>
+					</Sheet.Footer>
+				)}
+			</Show>
+		</Sheet.Root>
 	);
 }
 
-/** `/cli/approve?id=...`: where a board member approves or denies the commands
- *  a CLI is holding. Everyone else gets `noAccess`; the app layer passes it in
- *  because a module may not import the shell. */
-export function CliApprovePageRoute(props: { noAccess: JSX.Element }) {
+/** `/cli/approve?id=...` (the link the CLI prints) opens the approval over the
+ *  page on screen. `value` is the request id; the host owns `open` and `onClose`. */
+export function CliApprovePageRoute(props: {
+	value: string | undefined;
+	open: boolean;
+	onClose: () => void;
+	onExited: () => void;
+	noAccess: JSX.Element;
+}) {
 	return (
-		<CliRoute param="id" noAccess={props.noAccess}>
+		<CliRoute
+			value={props.value}
+			open={props.open}
+			onClose={props.onClose}
+			onExited={props.onExited}
+			noAccess={props.noAccess}
+		>
 			{(id) => <Approval id={id} />}
 		</CliRoute>
 	);

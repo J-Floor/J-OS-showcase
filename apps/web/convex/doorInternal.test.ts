@@ -26,6 +26,7 @@ function doorRow(
 		at: row.at,
 		kind: row.kind,
 		module: "door" as const,
+		page: "space" as const,
 		actor: "person" as const,
 		actorId: personId,
 		personId,

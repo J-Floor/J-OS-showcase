@@ -1,0 +1,47 @@
+@use "typography" as typo;
+
+/* The group header look, shared by the Table's group rows and every Accordion
+   header, so a list's group headers read the same everywhere. Each mixin is
+   one part of it; the owner's rule is that they all match.
+   The bar: overlay fill, clipped to the padding box so the fill stays out of
+   the 16px transparent top border. That border opens a gap above each group,
+   and the real page background shows through it, in light AND dark (the page
+   uses the UA `color-scheme` canvas, not a surface token). */
+@mixin bar {
+	background-color: var(--jf-surface-bg-overlay);
+	background-clip: padding-box;
+	border-block-start: 16px solid transparent;
+}
+
+/* The clickable header line: a transparent button, filling its row. */
+@mixin toggle {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
+	display: flex;
+	gap: var(--jf-spacing-near);
+	align-items: center;
+	inline-size: 100%;
+	padding-block: var(--jf-spacing-near);
+	padding-inline: var(--jf-spacing-near);
+	color: var(--jf-fg-strong);
+	text-align: start;
+	cursor: pointer;
+	background: transparent;
+	border: none;
+
+	@include typo.jf-typo-body-bold;
+}
+
+/* The expand/collapse glyph, muted. */
+@mixin indicator {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
+	display: inline-flex;
+	align-items: center;
+	color: var(--jf-fg-muted);
+}
+
+/* The entry count after the label, muted, as its companion. */
+@mixin count {
+	color: var(--jf-fg-muted);
+
+	@include typo.jf-typo-body-regular;
+}

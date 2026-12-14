@@ -1,9 +1,12 @@
 // The board's list and revoke of its own CLI sessions, and the cleanup that
-// ends them when a person loses board level. Web only: a CLI session cannot
-// list or end sessions, so neither function is annotated `.viaCli()`.
+// ends them when a person loses board level. `mine` and `revoke` are web only:
+// a CLI session cannot list sessions or end another one. `logout` is the one
+// CLI entry: it ends the caller's own CLI session through the same path as
+// `revoke`, so there is one way a session ends.
 import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { logActivity } from "../lib/activity/log.ts";
 import { expireSessionApprovals } from "../lib/approvalConsume.ts";
@@ -14,6 +17,7 @@ import {
 	deleteSessionsWhere,
 	type AuthSession,
 } from "../lib/authRecords.ts";
+import { cliSessionOf } from "../lib/cliSpec.ts";
 import { can, internalMutation } from "../lib/functions.ts";
 import { refuse } from "../lib/result.ts";
 import { isBoardLevel } from "../lib/roles.ts";
@@ -80,29 +84,78 @@ export const mine = can("manage")
 		},
 	});
 
+/** Ends one CLI session the caller owns: its log row, then the session. Every path that ends a
+ *  CLI session goes through here. Another person's session refuses as an unknown one. */
+async function endOwnSession(
+	context: MutationCtx,
+	viewer: Pick<Doc<"people">, "_id" | "authUserId">,
+	sessionId: string
+): Promise<void> {
+	const userId = viewer.authUserId;
+	if (userId === undefined) refuse({ type: "CliSessionNotFound" });
+	const session = await ownCliSession(context, sessionId, userId);
+	await logActivity(context, {
+		kind: "cli.session_revoked",
+		actorId: viewer._id,
+		personId: viewer._id,
+		label: labelOf(session),
+		details: { type: "none" },
+	});
+	await endCliSession(context, session._id);
+}
+
 /** Ends one of the caller's own CLI sessions. Another person's session refuses as an unknown one. */
 export const revoke = can("manage")
 	.the("Cli")
 	.asMutation({
 		args: { sessionId: v.string() },
-		handler: async (context, args) => {
-			const userId = context.viewer.authUserId;
-			if (userId === undefined) refuse({ type: "CliSessionNotFound" });
-			const session = await ownCliSession(
-				context,
-				args.sessionId,
-				userId
+		handler: (context, args) =>
+			endOwnSession(context, context.viewer, args.sessionId),
+	});
+
+/** Ends the CLI session this call came from (`jfloor logout`). The session id comes from the
+ *  caller's CLI identity, never from the args, so a CLI can end only its own sign-in. */
+export const logout = can("manage")
+	.the("Cli")
+	.viaCli({
+		command: "_cli.logout",
+		entity: "session",
+		done: "logged out",
+		action: "log out",
+		target: "none",
+		describe: "End this machine's J-OS sign-in.",
+		whenToUse:
+			"Use when the board member signs this machine out. It ends only this CLI session.",
+		approval: [],
+	})
+	.asMutation({
+		args: {},
+		handler: async (context) => {
+			const sessionId = cliSessionOf(
+				await context.auth.getUserIdentity()
 			);
-			await logActivity(context, {
-				kind: "cli.session_revoked",
-				actorId: context.viewer._id,
-				personId: context.viewer._id,
-				label: labelOf(session),
-				details: { type: "none" },
-			});
-			await endCliSession(context, session._id);
+			if (sessionId === null) refuse({ type: "CliSessionNotFound" });
+			await endOwnSession(context, context.viewer, sessionId);
 		},
 	});
+
+/** Ends the CLI sessions of the person a login was approved for, on the same hostname, except the session that login
+ *  just claimed. A machine signs in once: a new sign-in replaces its older one. Other hostnames and web sessions stay. */
+export const endSameHostSessions = internalMutation({
+	args: { loginId: v.id("cliLogins"), keepSessionId: v.string() },
+	handler: async (context, args) => {
+		const login = await context.db.get(args.loginId);
+		if (login?.approvedBy === undefined) return;
+		const person = await context.db.get(login.approvedBy);
+		if (person?.authUserId === undefined) return;
+		const sessions = await cliSessionsOf(context, person.authUserId);
+		for (const session of sessions) {
+			const isSameHost = cliHostnameOf(session) === login.hostname;
+			if (isSameHost && session._id !== args.keepSessionId)
+				await endOwnSession(context, person, session._id);
+		}
+	},
+});
 
 /** Ends every CLI session of a person who lost board level. Web sessions stay. */
 export const revokeAllFor = internalMutation({

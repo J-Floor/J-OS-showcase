@@ -6,8 +6,10 @@ import {
 	type TimelineEntry,
 } from "@j-os/design-system";
 import {
+	createComputed,
 	createMemo,
 	createSignal,
+	on,
 	Show,
 	type Accessor,
 	type JSX,
@@ -33,7 +35,7 @@ type LogSubject =
 
 /** What the view shows. `subject` is one bounded history. `filter` is the
  *  whole log, paged; `q` set turns it into a search, which uses the filter's
- *  `module`, `actor` and `person` only. Search ignores `entity`, `from` and
+ *  `page`, `module`, `actor` and `person` only. Search ignores `entity`, `from` and
  *  `to`: the server's search index has no fields for them. */
 export type LogSource =
 	| { subject: LogSubject }
@@ -186,6 +188,7 @@ function SubjectLog(props: {
 							}}
 							entries={entries()}
 							groupByDay
+							collapsibleDays
 						>
 							<Timeline.Empty>
 								<EmptyState
@@ -200,16 +203,61 @@ function SubjectLog(props: {
 	);
 }
 
+const NO_CLOSED_DAYS: ReadonlySet<string> = new Set();
+
+/** The filter as a key that reads the same whatever order its fields came
+ *  in, so an equal filter never looks like a new one. */
+function filterKeyOf(filter: LogFilter): string {
+	return JSON.stringify(
+		Object.entries(filter).sort(([left], [right]) =>
+			left.localeCompare(right)
+		)
+	);
+}
+
+/** The days the reader closed in the floor log, held above the reader and
+ *  its query so a refloor, a head error or a retry keeps them. Every filter
+ *  change starts with every day open, so A to B and back to A reads as new. */
+function createClosedDays(filterKey: Accessor<string>): {
+	closedDays: Accessor<ReadonlySet<string>>;
+	hold: (days: ReadonlySet<string>) => void;
+} {
+	const [closed, setClosed] =
+		createSignal<ReadonlySet<string>>(NO_CLOSED_DAYS);
+	// A memo passes on only a key that changed, so equal filters do not reset.
+	const key = createMemo(filterKey);
+	createComputed(
+		on(
+			key,
+			() => {
+				setClosed(NO_CLOSED_DAYS);
+			},
+			{ defer: true }
+		)
+	);
+	return {
+		closedDays: closed,
+		hold: (days) => {
+			setClosed(days);
+		},
+	};
+}
+
 /** The whole log, paged. A failed first read is retried by mounting the
  *  reader afresh: the floor is read again only when the reader mounts. */
 function FloorLog(props: { view: LogViewProps }): JSX.Element {
 	const [attempt, setAttempt] = createSignal(1);
+	const closed = createClosedDays(() =>
+		filterKeyOf(filterOf(props.view.source))
+	);
 	return (
 		<Show when={attempt()} keyed>
 			{/* oxlint-disable-next-line eslint/no-unused-vars -- Show re-runs a keyed child only when it takes the key param */}
 			{(_attempt) => (
 				<FloorReader
 					view={props.view}
+					closedDays={closed.closedDays}
+					onClosedDaysChange={closed.hold}
 					onRetry={() => {
 						setAttempt((count) => count + 1);
 					}}
@@ -231,6 +279,11 @@ function PagedTimeline(props: {
 	emptyTitle: string;
 	/** Search keeps the server's relevance order; the floor log groups by day. */
 	ranked?: boolean;
+	/** The floor log's closed days, held above the query. */
+	closedDays?: Accessor<ReadonlySet<string>>;
+	onClosedDaysChange?: (days: ReadonlySet<string>) => void;
+	/** Whether older entries can load: the oldest day's count reads "(N+)". */
+	hasMore?: Accessor<boolean>;
 }): JSX.Element {
 	const links = useOpenLink();
 	return (
@@ -251,7 +304,10 @@ function PagedTimeline(props: {
 							virtualize
 							{...(props.ranked
 								? { order: "given" as const }
-								: { groupByDay: true })}
+								: { groupByDay: true, collapsibleDays: true })}
+							collapsedDays={props.closedDays?.()}
+							onCollapsedDaysChange={props.onClosedDaysChange}
+							hasMore={props.hasMore?.()}
 							onEndReached={() => {
 								if (!props.loadMoreFailed()) props.loadMore();
 							}}
@@ -288,6 +344,8 @@ function RetryNote(props: {
 
 function FloorReader(props: {
 	view: LogViewProps;
+	closedDays: Accessor<ReadonlySet<string>>;
+	onClosedDaysChange: (days: ReadonlySet<string>) => void;
 	onRetry: () => void;
 }): JSX.Element {
 	const log = useFlooredLog({
@@ -317,6 +375,9 @@ function FloorReader(props: {
 				}}
 				selectedId={props.view.selectedId}
 				emptyTitle={props.view.emptyTitle ?? DEFAULT_EMPTY}
+				closedDays={props.closedDays}
+				onClosedDaysChange={props.onClosedDaysChange}
+				hasMore={log.canLoadMore}
 			/>
 			<RetryNote
 				when={log.loadMoreFailed()}
@@ -334,6 +395,7 @@ function SearchLog(props: { view: LogViewProps }): JSX.Element {
 		const filter = filterOf(props.view.source);
 		return {
 			text: queryOf(props.view.source),
+			...(filter.page !== undefined && { page: filter.page }),
 			...(filter.module !== undefined && { module: filter.module }),
 			...(filter.actor !== undefined && { actor: filter.actor }),
 			...(filter.person !== undefined && { person: filter.person }),

@@ -19,6 +19,15 @@
 @use "../../styles/animation" as anim;
 @use "../../styles/typography" as typo;
 
+/* A field's label: the text above its control. Change's stacked label uses it
+   too, so a read-only value reads as the same field. */
+@mixin label {
+	@include typo.jf-typo-body-small;
+
+	line-height: 1;
+	color: var(--jf-fg-default);
+}
+
 /* The visible box of a field: the element that paints the background and the
    focus/invalid outline. Lifted from Select.module.scss's `.inputWrapper`
    (the same box, ported here so Combobox and future fields share it instead

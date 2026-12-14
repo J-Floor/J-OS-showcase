@@ -38,13 +38,21 @@ const OTHER_HOSTNAME = "desk.example.com";
 
 const REMOVE_SPEC: CliSpec = {
 	command: "tasks.remove",
+	entity: "task",
+	done: "done",
+	action: "delete",
+	target: "none",
 	describe: "Remove a task",
 	whenToUse: "Use when a task should be deleted.",
 	approval: ["delete"],
 };
 
 const LOOKUP: Record<string, ApprovalCommand> = {
-	"tasks.remove": { spec: REMOVE_SPEC, idArgs: { personId: "people" } },
+	"tasks.remove": {
+		spec: REMOVE_SPEC,
+		idArgs: { personId: "people" },
+		fields: { personId: undefined },
+	},
 };
 
 /** The world every case runs in: one board member, signed in on the web. */

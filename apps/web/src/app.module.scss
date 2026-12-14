@@ -36,12 +36,12 @@
    Fixed (outside the scroll region) so it stays visible while content scrolls. */
 .topbar {
 	/* The bar's own width decides what folds, not the viewport's: first the
-	   search field gives way to its icon, then the actions to one menu (the
-	   `topbar-*` mixins in the design system's breakpoints.scss). The desktop
-	   sidebar takes a share of the window a viewport query cannot see. The
-	   rules themselves sit on the children — GlobalSearch, Breadcrumbs and the
-	   action groups below — because a container query cannot style its own
-	   container. */
+	   search field gives way to its icon (the `topbar-search-collapsed` mixin
+	   in the design system's breakpoints.scss), then the actions fold to one
+	   menu, measured (useTopbarFold). The desktop sidebar takes a share of the
+	   window a viewport query cannot see. The rules themselves sit on the
+	   children — GlobalSearch, Breadcrumbs and the action groups below —
+	   because a container query cannot style its own container. */
 	@include bp.topbar-container;
 
 	/* One row, at every width. With `wrap` the actions dropped to a second row
@@ -117,14 +117,20 @@
 	   the heading beside them is the elastic one and ellipses instead (see
 	   Breadcrumbs.module.scss). */
 	flex: 0 0 auto;
+
+	/* The folded icons stay in this box, out of flow, so the bar can measure
+	   them (see below). `position: relative` makes this box their containing
+	   block; it does not clip them. What keeps them from widening the page is
+	   `overflow: hidden` on `.topbar`, so keep that rule. */
+	position: relative;
 }
 
 /* Roomy bar: every action as its own control. Too narrow for the heading, the
    search icon and the action icons together: one kebab menu instead
-   (TopbarMenu). Both are rendered and the bar's container query picks one —
-   CSS rather than a JS query, like the search swap, because a JS query renders
-   the wrong set until its first effect runs. The shortcut peek hides on touch
-   screens on its own (ShortcutPeekButton.module.scss).
+   (TopbarMenu). The bar measures whether they fit (useTopbarFold) and sets
+   `data-folded` on itself when they do not; the rules below swap on that
+   attribute. The shortcut peek hides on touch screens on its own
+   (ShortcutPeekButton.module.scss).
 
    Once the search field is an icon it sits 8px (the bar's gap) from this
    group, so the icons close up to the same 8px. Otherwise the row reads as
@@ -138,16 +144,22 @@
 	@include bp.topbar-search-collapsed {
 		gap: var(--jf-spacing-near);
 	}
+}
 
-	@include bp.topbar-actions-folded {
-		display: none;
-	}
+/* Folded: the icons leave the row but keep their natural width, so the
+   measurement still reads them. Hidden and inert, so they take no focus or
+   click. */
+.topbar[data-folded] .desktopActions {
+	position: absolute;
+	inline-size: max-content;
+	visibility: hidden;
+	pointer-events: none;
 }
 
 .foldedMenu {
 	display: none;
 
-	@include bp.topbar-actions-folded {
+	.topbar[data-folded] & {
 		/* stylelint-disable-next-line defensive-css/require-flex-wrap -- one glyph; there is nothing to wrap */
 		display: inline-flex;
 	}

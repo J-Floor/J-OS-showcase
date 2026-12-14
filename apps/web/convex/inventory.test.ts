@@ -24,7 +24,7 @@ async function seedType(
 ): Promise<Id<"itemTypes">> {
 	return board.mutation(api.inventory.createItemType, {
 		name,
-		categoryId,
+		categoryId: categoryId,
 	});
 }
 
@@ -59,11 +59,13 @@ describe("auth", () => {
 		const typeId = await seedType(board, categoryId);
 		await expect(
 			asMember.query(api.inventory.listItemTypesByCategory, {
-				categoryId,
+				categoryId: categoryId,
 			})
 		).toBeRefusedAs("Forbidden");
 		await expect(
-			asMember.query(api.inventory.listItemsByType, { typeId })
+			asMember.query(api.inventory.listItemsByType, {
+				typeId: typeId,
+			})
 		).toBeRefusedAs("Forbidden");
 	});
 });
@@ -139,7 +141,7 @@ describe("categories", () => {
 		const categoryId = await seedCategory(board);
 		expect(
 			await board.query(api.inventory.listItemTypesByCategory, {
-				categoryId,
+				categoryId: categoryId,
 			})
 		).toEqual([]);
 	});
@@ -177,7 +179,7 @@ describe("item types", () => {
 		const categoryId = await seedCategory(board, "AV");
 		const id = await board.mutation(api.inventory.createItemType, {
 			name: "Projector",
-			categoryId,
+			categoryId: categoryId,
 			description: "HDMI",
 		});
 		const listed = await board.query(api.inventory.listItemTypes, {});
@@ -233,7 +235,7 @@ describe("item types", () => {
 		const categoryId = await seedCategory(board);
 		const typeId = await seedType(board, categoryId);
 		await board.mutation(api.inventory.createItem, {
-			typeId,
+			typeId: typeId,
 			assetTag: "A00001",
 		});
 		await expect(
@@ -249,7 +251,7 @@ describe("item types", () => {
 		// More children than the guard probes: it reads with `.take()`.
 		for (let index = 0; index < 21; index++) {
 			await board.mutation(api.inventory.createItem, {
-				typeId,
+				typeId: typeId,
 				assetTag: `A${String(index).padStart(5, "0")}`,
 			});
 		}
@@ -266,7 +268,7 @@ describe("items", () => {
 		const categoryId = await seedCategory(board, "Furniture");
 		const typeId = await seedType(board, categoryId, "Chair");
 		const id = await board.mutation(api.inventory.createItem, {
-			typeId,
+			typeId: typeId,
 			assetTag: " a00001 ",
 			description: "Red",
 		});
@@ -288,17 +290,17 @@ describe("items", () => {
 		const typeId = await seedType(board, await seedCategory(board));
 		await expect(
 			board.mutation(api.inventory.createItem, {
-				typeId,
+				typeId: typeId,
 				assetTag: "nope",
 			})
 		).toBeRefusedAs("InvalidAssetTag");
 		await board.mutation(api.inventory.createItem, {
-			typeId,
+			typeId: typeId,
 			assetTag: "B00001",
 		});
 		await expect(
 			board.mutation(api.inventory.createItem, {
-				typeId,
+				typeId: typeId,
 				assetTag: "B00001",
 			})
 		).toBeRefusedAs("AssetTagTaken");
@@ -336,7 +338,7 @@ describe("items", () => {
 		const categoryId = await seedCategory(board, "Furniture");
 		const typeId = await seedType(board, categoryId, "Chair");
 		const id = await board.mutation(api.inventory.createItem, {
-			typeId,
+			typeId: typeId,
 			assetTag: "A00001",
 		});
 		const found = await board.query(api.inventory.getItemByAssetTag, {
@@ -389,7 +391,9 @@ describe("items", () => {
 		const board = await someoneIn("board").signsInTo(backend);
 		const typeId = await seedType(board, await seedCategory(board));
 		expect(
-			await board.query(api.inventory.listItemsByType, { typeId })
+			await board.query(api.inventory.listItemsByType, {
+				typeId: typeId,
+			})
 		).toEqual([]);
 	});
 
@@ -555,14 +559,14 @@ describe("activity log", () => {
 		const categoryId = await seedCategory(board);
 		const typeId = await seedType(board, categoryId, "Chair");
 		const id = await board.mutation(api.inventory.createItem, {
-			typeId,
+			typeId: typeId,
 			assetTag: "A00001",
 		});
 		const before = await activityRows(backend);
 		await board.mutation(api.inventory.updateItem, {
 			id,
 			assetTag: "A00001",
-			typeId,
+			typeId: typeId,
 		});
 		expect(await activityRows(backend)).toHaveLength(before.length);
 	});

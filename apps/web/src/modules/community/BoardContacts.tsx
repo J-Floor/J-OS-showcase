@@ -7,8 +7,7 @@ import { useQuery } from "../../shared/data/useQuery.ts";
 type Contact = FunctionReturnType<typeof api.people.listBoardContacts>[number];
 
 const columns: JfColumnDefinition<Contact>[] = [
-	{ accessorKey: "firstName", header: "First name", dataType: "string" },
-	{ accessorKey: "lastName", header: "Last name", dataType: "string" },
+	{ accessorKey: "name", header: "Name", dataType: "string" },
 	{
 		id: "phone",
 		header: "Phone",

@@ -103,9 +103,14 @@ export const list = can("view")
 	.the("Tasks")
 	.viaCli({
 		command: "projects.list",
+		entity: "project",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe: "List every project with its leader's name.",
 		whenToUse:
 			"Use when the board asks what projects are running or who leads each one, or before creating a task that should join a project.",
+		row: { label: "name", facts: ["leaderName", "startDate"] },
 	})
 	.asQuery({
 		args: {},
@@ -126,11 +131,16 @@ export const create = can("manage")
 	.the("Tasks")
 	.viaCli({
 		command: "projects.create",
+		entity: "project",
+		done: "created",
+		action: "create",
+		target: "result",
 		describe:
 			"Create a project with an optional leader, dates and description.",
 		whenToUse:
 			"Use when a piece of board work spans several tasks and needs one project to group them. For a single task, use tasks create. J floor tells the leader when someone else names them.",
 		approval: ["notify"],
+		notified: "the project lead",
 		next: ["tasks.create", "projects.list"],
 	})
 	.asMutation({
@@ -191,10 +201,15 @@ export const update = can("manage")
 	.the("Tasks")
 	.viaCli({
 		command: "projects.update",
+		entity: "project",
+		done: "updated",
+		action: "update",
+		target: "id",
 		describe: "Change a project's name, description, leader or dates.",
 		whenToUse:
 			"Use when a project's lead changes, its dates move, or its name or description needs correcting. J floor tells a new leader when someone else assigns them.",
 		approval: ["notify"],
+		notified: "the project lead",
 	})
 	.asMutation({
 		args: {
@@ -253,11 +268,16 @@ export const remove = can("manage")
 	.the("Tasks")
 	.viaCli({
 		command: "projects.remove",
+		entity: "project",
+		done: "removed",
+		action: "delete",
+		target: "id",
 		describe:
 			"Delete a project. Its tasks stay on the board, detached from it.",
 		whenToUse:
 			"Use when the board retires a project for good. The tasks are kept, not deleted; to delete tasks too, use tasks remove-many.",
 		approval: ["delete"],
+		next: ["projects.list"],
 	})
 	.asMutation({
 		args: { id: v.id("projects") },

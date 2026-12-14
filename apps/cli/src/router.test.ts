@@ -9,6 +9,7 @@ import { err, ok, type Result } from "neverthrow";
 import { describe, expect, it } from "vitest";
 
 import { CliError } from "./cliError.ts";
+import { saveRecord } from "./approvalRecord.ts";
 import { fixtureManifest } from "./fixtures/manifest.fixture.ts";
 import { MANIFEST_FUNCTION } from "./manifest.ts";
 import { type RunEnvironment, runCli } from "./router.ts";
@@ -57,6 +58,7 @@ function environmentFor(connect: Result<ConvexHttpClient, CliError>, home: strin
 		home,
 		environment: {},
 		connect: () => Promise.resolve(connect),
+		connectPublic: () => connect,
 	};
 }
 
@@ -78,7 +80,7 @@ describe("help routing", () => {
 		const outcome = await runCli([], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(0);
 		expect(outcome.stdout.join("\n")).toContain("Modules:");
-		expect(lastStdout(outcome.stdout)).toBe("next: jfloor <module> --help · jfloor --help --all");
+		expect(lastStdout(outcome.stdout)).toBe("next: jfloor --help --all");
 	});
 
 	it("prints the module screen for a module, and the command screen for --help", async () => {
@@ -132,10 +134,21 @@ describe("shared lookup and failures", () => {
 		expect(lastStdout(outcome.stdout)).toBe("next: jfloor --help");
 	});
 
-	it("prints the sign-in screen for the root with no session and no cache", async () => {
-		const outcome = await runCli([], environmentFor(err(new CliError("no session", 2, { code: "NotAuthenticated" })), freshHome()));
+	it("carries the deployment into the sign-in hint when the call named it", async () => {
+		const outcome = await runCli(["tasks", "list", "--deployment", "staging"], environmentFor(err(new CliError("no session", 2, { code: "NotAuthenticated" })), freshHome()));
 		expect(outcome.exitCode).toBe(2);
-		expect(outcome.stderr).toEqual(["Sign in first: jfloor login", "next: jfloor login"]);
+		expect(lastStderr(outcome.stderr)).toBe("next: jfloor login --deployment staging");
+	});
+
+	it("prints the root help with no session: the command list is public", async () => {
+		const { client } = fakeClient({ [MANIFEST_FUNCTION]: manifestHandler });
+		const environment = {
+			...environmentFor(ok(client), freshHome()),
+			connect: () => Promise.resolve(err(new CliError("Not signed in.", 2))),
+		};
+		const outcome = await runCli([], environment);
+		expect(outcome.exitCode).toBe(0);
+		expect(outcome.stdout.join("\n")).toContain("Modules:");
 	});
 
 	it.each([
@@ -185,19 +198,52 @@ describe("shared lookup and failures", () => {
 			},
 		});
 		const outcome = await runCli(
-			["perks", "decide", "--request-id", "it's ok", "--approve"],
+			["perks", "decide", "--request", "it's ok", "--approve"],
 			environmentFor(ok(client), freshHome())
 		);
 		expect(lastStderr(outcome.stderr)).toBe(
-			"next: jfloor perks decide --request-id 'it'\\''s ok' --approve"
+			"next: jfloor perks decide --request 'it'\\''s ok' --approve"
 		);
 	});
 
-	it("names git pull as next when the manifest is invalid", async () => {
-		const { client } = fakeClient({ [MANIFEST_FUNCTION]: () => ({ nope: true }) });
+	it("says the deployment predates the public command list when it refuses a signed-out caller, and names no login", async () => {
+		const { client } = fakeClient({
+			[MANIFEST_FUNCTION]: () => {
+				throw new ConvexError({ code: "NotAuthenticated", message: "x" });
+			},
+		});
+		const outcome = await runCli(["--help"], environmentFor(ok(client), freshHome()));
+		expect(outcome.exitCode).toBe(1);
+		expect(outcome.stderr[0]).toContain("J-OS on prod refused its command list");
+		expect(lastStderr(outcome.stderr)).toBe("next: jfloor --help --deployment dev · jfloor --help --deployment staging");
+	});
+
+	it("prints the waiting line through the live writer on a pipe, the way a file reader sees it", async () => {
+		const home = freshHome();
+		saveRecord(home, "prod", { id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAtMs: Date.now() + 600_000, argv: ["tasks", "remove"], items: [{ command: "tasks.remove", args: { id: PERSON_ID } }] });
+		const { client } = fakeClient({
+			[MANIFEST_FUNCTION]: manifestHandler,
+			"cli/approvals:status": () => ({ state: "denied", items: [] }),
+		});
+		const live: string[] = [];
+		const outcome = await runCli(["approval", "wait", "a1"], { ...environmentFor(ok(client), home), live: (line) => live.push(line) });
+		expect(live).toContain("Waiting for a board member to approve in the browser. Ctrl-C stops waiting.");
+		expect(outcome.exitCode).toBe(1);
+	});
+
+	it("names git pull when the server needs a newer CLI and sends a list this CLI cannot read", async () => {
+		const { client } = fakeClient({ [MANIFEST_FUNCTION]: () => ({ nope: true, minCliVersion: "99.0.0" }) });
+		const outcome = await runCli(["perks", "list"], environmentFor(ok(client), freshHome()));
+		expect(outcome.exitCode).toBe(4);
+		expect(lastStderr(outcome.stderr)).toBe("next: git pull");
+	});
+
+	it("names the deployment and the others, not git pull, when the deployment is older than this CLI", async () => {
+		const { client } = fakeClient({ [MANIFEST_FUNCTION]: () => ({ nope: true, minCliVersion: "0.1.0" }) });
 		const outcome = await runCli(["perks", "list"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(1);
-		expect(lastStderr(outcome.stderr)).toBe("next: git pull");
+		expect(outcome.stderr[0]).toContain("J-OS on prod");
+		expect(lastStderr(outcome.stderr)).toBe("next: jfloor --help --deployment dev · jfloor --help --deployment staging");
 	});
 
 	it("names jfloor login as next when J-OS does not expose the CLI", async () => {
@@ -221,24 +267,24 @@ describe("running commands", () => {
 		const outcome = await runCli(["perks", "list", "--limit", "1"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(0);
 		expect(calls.find((call) => call.name === "perks:listRequests")?.args).toEqual({ limit: 1 });
-		expect(outcome.stdout.join("\n")).toContain("Ada (p1)");
+		expect(outcome.stdout.join("\n")).toContain("Ada");
 	});
 
 	it("names the missing flag, exit 1, with the command's help as next", async () => {
 		const { client } = fakeClient({ [MANIFEST_FUNCTION]: manifestHandler });
 		const outcome = await runCli(["perks", "decide"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(1);
-		expect(outcome.stderr[0]).toBe("Missing --request-id.");
+		expect(outcome.stderr[0]).toBe("Missing --request.");
 		expect(lastStderr(outcome.stderr)).toBe("next: jfloor perks decide --help");
 	});
 
 	it("asks for approval of a held command, shows the block and exits 3 without a TTY", async () => {
 		const { client, calls } = fakeClient({
 			[MANIFEST_FUNCTION]: manifestHandler,
-			[REQUEST_FUNCTION]: () => ({ id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAt: Date.parse("2026-12-12T13:10:00Z") }),
+			[REQUEST_FUNCTION]: () => ({ id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAt: Date.parse("2026-12-12T13:10:00Z"), items: [] }),
 		});
 		const outcome = await runCli(
-			["perks", "decide", "--request-id", "p1", "--approve"],
+			["perks", "decide", "--request", "p1", "--approve"],
 			environmentFor(ok(client), freshHome())
 		);
 		expect(outcome.exitCode).toBe(3);
@@ -250,11 +296,11 @@ describe("running commands", () => {
 	it("reads the approval id from the real command line for approval show", async () => {
 		const { client, calls } = fakeClient({
 			[MANIFEST_FUNCTION]: manifestHandler,
-			[REQUEST_FUNCTION]: () => ({ id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAt: Date.parse("2026-12-12T13:10:00Z") }),
+			[REQUEST_FUNCTION]: () => ({ id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAt: Date.parse("2026-12-12T13:10:00Z"), items: [] }),
 			"cli/approvals:status": () => ({ state: "pending", expiresAt: Date.parse("2026-12-12T13:10:00Z"), items: [] }),
 		});
 		const home = freshHome();
-		await runCli(["perks", "decide", "--request-id", "p1", "--approve"], environmentFor(ok(client), home));
+		await runCli(["perks", "decide", "--request", "p1", "--approve"], environmentFor(ok(client), home));
 		const outcome = await runCli(["approval", "show", "a1"], environmentFor(ok(client), home));
 		expect(outcome.exitCode).not.toBe(1);
 		expect(outcome.stderr.join("\n")).not.toContain("needs the approval id");
@@ -303,7 +349,7 @@ describe("running commands", () => {
 		});
 		const outcome = await runCli(["perks", "list"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(3);
-		expect(lastStderr(outcome.stderr)).toBe("next: jfloor perks list --help (approval required)");
+		expect(lastStderr(outcome.stderr)).toBe("next: jfloor perks list --help");
 	});
 
 	it("uses the cached manifest for help when J-OS cannot be reached", async () => {
@@ -331,6 +377,7 @@ const PERSON_ID = "k".repeat(32);
 const ONE_MINUTE_MS = 60_000;
 const KICK_OUT = {
 	command: "people.kick-out",
+	entity: "member",
 	describe: "Remove a member for cause.",
 	whenToUse: "Use when the board removes a member for cause.",
 	approval: ["access"],
@@ -339,7 +386,12 @@ const KICK_OUT = {
 	functionPath: "people:kickOut",
 	args: { type: "object", value: { personId: { fieldType: { type: "id", tableName: "people" }, optional: false, resolvable: true } } },
 };
-const APPROVAL_REQUEST = { id: "a1", url: "https://example.com/cli/approve?id=a1", expiresAt: Date.parse("2026-12-12T13:10:00Z") };
+const APPROVAL_REQUEST = {
+	id: "a1",
+	url: "https://example.com/cli/approve?id=a1",
+	expiresAt: Date.parse("2026-12-12T13:10:00Z"),
+	items: [{ label: "Kick out", effect: "Approving it notifies members.", lines: [{ key: "personId", label: "person", kind: "person", value: "Ada Lovelace", isDefault: false, isLong: false }] }],
+};
 
 /** The fixture manifest plus one held command that takes a person's id. */
 function manifestWithKickOut(): unknown {
@@ -354,7 +406,7 @@ describe("name resolution for held commands", () => {
 			"cli/resolve:resolve": () => ({ matches: [{ id: PERSON_ID, label: "Alan Smith", exact: true }] }),
 			[REQUEST_FUNCTION]: () => APPROVAL_REQUEST,
 		});
-		const outcome = await runCli(["people", "kick-out", "--person-id", "Alan Smith"], environmentFor(ok(client), freshHome()));
+		const outcome = await runCli(["people", "kick-out", "--person", "Alan Smith"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(3);
 		const request = calls.find((call) => call.name === REQUEST_FUNCTION);
 		expect(request?.args).toEqual({ items: [{ command: "people.kick-out", args: { personId: PERSON_ID } }] });
@@ -366,7 +418,7 @@ describe("name resolution for held commands", () => {
 			"cli/resolve:resolve": () => ({ matches: [{ id: PERSON_ID, label: "Alan Smith", exact: false }] }),
 			[REQUEST_FUNCTION]: () => APPROVAL_REQUEST,
 		});
-		const outcome = await runCli(["people", "kick-out", "--person-id", "Alan"], environmentFor(ok(client), freshHome()));
+		const outcome = await runCli(["people", "kick-out", "--person", "Alan"], environmentFor(ok(client), freshHome()));
 		expect(outcome.exitCode).toBe(1);
 		expect(outcome.stderr[0]).toBe("Several people match Alan; pass the id or the full name.");
 		expect(calls.map((call) => call.name)).not.toContain(REQUEST_FUNCTION);
@@ -381,7 +433,7 @@ describe("name resolution for held commands", () => {
 			},
 		});
 		const outcome = await runCli(
-			["people", "kick-out", "--person-id", PERSON_ID],
+			["people", "kick-out", "--person", PERSON_ID],
 			environmentFor(ok(client), freshHome(), true)
 		);
 		expect(outcome.exitCode).toBe(5);
@@ -395,12 +447,28 @@ describe("name resolution for held commands", () => {
 			"cli/approvals:status": () => null,
 		});
 		const outcome = await runCli(
-			["people", "kick-out", "--person-id", PERSON_ID],
+			["people", "kick-out", "--person", PERSON_ID],
 			environmentFor(ok(client), freshHome(), true)
 		);
 		expect(outcome.exitCode).toBe(1);
 		expect(outcome.stderr).toContain("J-OS does not know this approval for this login.");
-		expect(lastStderr(outcome.stderr)).toBe(`next: jfloor people kick-out --person-id ${PERSON_ID}`);
+		expect(lastStderr(outcome.stderr)).toBe(`next: jfloor people kick-out --person ${PERSON_ID}`);
+	});
+});
+
+describe("client verb help", () => {
+	it("answers approval wait --help without a session, and names the id it needs", async () => {
+		const home = freshHome();
+		const outcome = await runCli(["approval", "wait", "--help"], environmentFor(err(new CliError("Not signed in.", 2)), home));
+		expect(outcome.exitCode).toBe(0);
+		expect(outcome.stdout[0]).toBe("jfloor approval wait <id>");
+	});
+
+	it("answers approval show --help the same way, and does not treat a missing id as an error", async () => {
+		const home = freshHome();
+		const outcome = await runCli(["approval", "show", "--help"], environmentFor(err(new CliError("Not signed in.", 2)), home));
+		expect(outcome.exitCode).toBe(0);
+		expect(outcome.stdout[0]).toBe("jfloor approval show <id>");
 	});
 });
 

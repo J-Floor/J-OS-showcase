@@ -1,4 +1,14 @@
-import { Badge, Icon, Status } from "@j-os/design-system";
+/* oxlint-disable max-lines -- the sign-in page is one cohesive module: its machine card, its limits and its screens read together */
+import {
+	Badge,
+	Card,
+	Chip,
+	Dialog,
+	Icon,
+	InlineCode,
+	PropertyRow,
+	Status,
+} from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
 import type { FunctionReturnType } from "convex/server";
 import { ResultAsync } from "neverthrow";
@@ -21,10 +31,10 @@ import { LoadingScreen } from "../../shared/LoadingScreen.tsx";
 
 import { celebrateOnApproval } from "./approvalCelebration.ts";
 import { LOAD_FAILED_NEXT, LOAD_FAILED_TITLE } from "./cliCopy.ts";
+import { CliDialog } from "./CliDialog.tsx";
 import { CLI_ICONS, CliEndState } from "./CliEndState.tsx";
 import styles from "./CliLoginPage.module.scss";
 import { CliRoute } from "./CliRoute.tsx";
-import { CliScreen } from "./CliScreen.tsx";
 import { clockTime, secondsSince, useNow } from "./clock.ts";
 import { compareCountries } from "./countryCheck.ts";
 import { useDecision, type Choice, type Decision } from "./decision.ts";
@@ -84,21 +94,25 @@ export function loginScreenOf(
 		: screen;
 }
 
-const MACHINE_LABEL = "Machine asking";
 const HEADING = "Sign in a CLI as you?";
+const MACHINE_LABEL = "Machine asking";
 const DIFFERENT_COUNTRY = "Different country";
+const COUNTRY_UNKNOWN = "Country unknown";
 const MACHINE_PLACE_UNKNOWN =
 	"We could not tell where this machine is. Approve only if you started it.";
-const ALLOWED_ITEMS = [
-	"What you can do as board.",
-	"Until it goes 30 days unused or you revoke it.",
-];
-const BLOCKED_ITEMS = ["Use the door.", "Use Wi-Fi."];
-const STILL_ASKS = "Still asks you: deletes, member emails and access changes.";
 const WHEREAMI_TIMEOUT_MS = 5_000;
+const ENDS_TEXT = "After 30 days unused, or when you end it";
+const STILL_NEED_YOU = [
+	"Deletes",
+	"Member emails and pushes",
+	"Access changes",
+];
+const CANNOT_ITEMS = [
+	{ icon: "door_front", label: "Door" },
+	{ icon: "wifi", label: "Wi-Fi" },
+];
+const ALLOWED_TEXT = "Act as you on board work";
 
-/** The country the viewer is in, from the backend's whereami answer; null when
- *  the edge does not know it, the request fails or it takes too long. */
 async function fetchViewerCountry(): Promise<string | null> {
 	const base = import.meta.env.VITE_CONVEX_SITE_URL as string;
 	const response = await ResultAsync.fromPromise(
@@ -122,13 +136,72 @@ async function fetchViewerCountry(): Promise<string | null> {
  *  (undefined while the viewer's is still loading). */
 type Countries = { machine: string | null; viewer: string | null | undefined };
 
-/** One labelled row of the machine card. */
-function Row(props: { label: string; children: JSX.Element }) {
+/** The line about the countries: unknown for the machine, or different from the
+ *  viewer's. Shown only when the comparison asks for it. */
+function CountryWarnings(props: {
+	comparison: ReturnType<typeof compareCountries>;
+	viewerPlace: string;
+	machinePlace: string;
+}) {
 	return (
-		<div class={styles.row}>
-			<dt class={styles.label}>{props.label}</dt>
-			<dd class={styles.value}>{props.children}</dd>
-		</div>
+		<>
+			<Show when={props.comparison === "machineUnknown"}>
+				<Status status="warning">
+					<p class={styles.viewer}>{MACHINE_PLACE_UNKNOWN}</p>
+				</Status>
+			</Show>
+			<Show when={props.comparison === "different"}>
+				<Status status="warning">
+					<p class={styles.viewer}>
+						{`You are in ${props.viewerPlace}. The machine is in ${props.machinePlace}.`}
+						<Badge status="warning">{DIFFERENT_COUNTRY}</Badge>
+					</p>
+				</Status>
+			</Show>
+		</>
+	);
+}
+
+/** The line at the foot of the machine card: approve only what the CLI started. */
+function ApproveNote(props: { hostname: string }) {
+	return (
+		<p class={styles.note}>
+			<Icon class={styles.noteIcon}>info</Icon>
+			<span>
+				Approve only if you just ran{" "}
+				<InlineCode>jfloor login</InlineCode> on{" "}
+				<InlineCode>
+					<bdi>{props.hostname}</bdi>
+				</InlineCode>
+				.
+			</span>
+		</p>
+	);
+}
+
+/** The machine's network line: its network name, then its place. The name and its separator show only when
+ *  the machine has a network name. */
+function NetworkRow(props: {
+	network: string | null | undefined;
+	place: string;
+}) {
+	return (
+		<PropertyRow icon="public" label="Network">
+			<InlineCode>
+				<Show when={(props.network ?? "") !== ""}>
+					<bdi>{props.network ?? ""}</bdi>{" "}
+					<span class={styles.separator}>·</span>{" "}
+				</Show>
+				<Show
+					when={props.place !== ""}
+					fallback={
+						<span class={styles.muted}>{COUNTRY_UNKNOWN}</span>
+					}
+				>
+					<bdi>{props.place}</bdi>
+				</Show>
+			</InlineCode>
+		</PropertyRow>
 	);
 }
 
@@ -160,81 +233,81 @@ function MachineCard(props: {
 		);
 	}
 	return (
-		<section class={styles.machine} aria-label={MACHINE_LABEL}>
-			<dl class={styles.rows}>
-				<Row label="Machine">
-					<bdi>{props.page.hostname}</bdi>
-				</Row>
+		<Card.Root class={styles.card}>
+			<Card.Title>{MACHINE_LABEL}</Card.Title>
+			<Card.Body>
+				<PropertyRow icon="devices" label="Machine">
+					<InlineCode>
+						<bdi>{props.page.hostname}</bdi>
+					</InlineCode>
+				</PropertyRow>
 				<Show
 					when={(props.page.network ?? "") !== "" || place() !== ""}
 				>
-					<Row label="Network">
-						<bdi>{props.page.network ?? ""}</bdi>
-						<bdi>{place()}</bdi>
-					</Row>
+					<NetworkRow network={props.page.network} place={place()} />
 				</Show>
 				<Show when={props.page.ip}>
 					{(ip) => (
-						<Row label="Address">
-							<bdi>{ip()}</bdi>
-						</Row>
+						<PropertyRow icon="tag" label="Address">
+							<InlineCode>
+								<bdi>{ip()}</bdi>
+							</InlineCode>
+						</PropertyRow>
 					)}
 				</Show>
-				<Row label="Started">
-					{`${clockTime(startedAt())} · ${String(secondsSince(startedAt(), props.now))} s ago`}
-				</Row>
-			</dl>
-			<Show when={comparison() === "machineUnknown"}>
-				<Status status="warning">
-					<p class={styles.viewer}>{MACHINE_PLACE_UNKNOWN}</p>
-				</Status>
-			</Show>
-			<Show when={comparison() === "different"}>
-				<Status status="warning">
-					<p class={styles.viewer}>
-						{`You are approving from ${viewerPlace()}`}
-						<Badge status="warning">{DIFFERENT_COUNTRY}</Badge>
-					</p>
-				</Status>
-			</Show>
-		</section>
+				<PropertyRow icon="schedule" label="Started">
+					<InlineCode>
+						{clockTime(startedAt())}{" "}
+						<span class={styles.separator}>·</span>{" "}
+						<span class={styles.muted}>
+							{`${String(secondsSince(startedAt(), props.now))} s ago`}
+						</span>
+					</InlineCode>
+				</PropertyRow>
+			</Card.Body>
+			<CountryWarnings
+				comparison={comparison()}
+				viewerPlace={viewerPlace()}
+				machinePlace={place()}
+			/>
+			<ApproveNote hostname={props.page.hostname} />
+		</Card.Root>
 	);
 }
 
-/** The capabilities as two labelled lists, each item with its icon. */
+/** What the CLI may do, what it cannot, what still asks, and how long it lasts. */
 function Limits() {
 	return (
-		<section class={styles.limits} aria-label="What this allows">
-			<div>
-				<h2 class={styles.limitsTitle}>Can</h2>
-				<ul class={styles.list}>
-					<For each={ALLOWED_ITEMS}>
-						{(item) => (
-							<li class={styles.listItem}>
-								<Icon class={styles.icon}>{CLI_ICONS.can}</Icon>
-								{item}
-							</li>
-						)}
-					</For>
-				</ul>
-			</div>
-			<div>
-				<h2 class={styles.limitsTitle}>Cannot</h2>
-				<ul class={styles.list}>
-					<For each={BLOCKED_ITEMS}>
-						{(item) => (
-							<li class={styles.listItem}>
-								<Icon class={styles.icon}>
-									{CLI_ICONS.cannot}
-								</Icon>
-								{item}
-							</li>
-						)}
-					</For>
-				</ul>
-			</div>
-			<p class={styles.note}>{STILL_ASKS}</p>
-		</section>
+		<Card.Root class={styles.card}>
+			<Card.Title>This CLI</Card.Title>
+			<Card.Body>
+				<PropertyRow icon={CLI_ICONS.can} label="Can">
+					{ALLOWED_TEXT}
+				</PropertyRow>
+				<PropertyRow icon={CLI_ICONS.cannot} label="Cannot">
+					<div class={styles.chips}>
+						<For each={CANNOT_ITEMS}>
+							{(item) => (
+								<Chip class={styles.chip}>
+									<Icon>{item.icon}</Icon>
+									{item.label}
+								</Chip>
+							)}
+						</For>
+					</div>
+				</PropertyRow>
+				<PropertyRow icon="approval" label="Will still need you">
+					<div class={styles.chips}>
+						<For each={STILL_NEED_YOU}>
+							{(item) => <Chip class={styles.chip}>{item}</Chip>}
+						</For>
+					</div>
+				</PropertyRow>
+				<PropertyRow icon="horizontal_align_right" label="Ends">
+					{ENDS_TEXT}
+				</PropertyRow>
+			</Card.Body>
+		</Card.Root>
 	);
 }
 
@@ -247,22 +320,21 @@ function Pending(props: {
 }) {
 	return (
 		<>
-			<h1 class={styles.title}>{HEADING}</h1>
-			<MachineCard
-				page={props.page}
-				now={props.now}
-				countries={props.countries}
-			/>
-			<p class={styles.note}>
-				Approve only if you just ran <code>jfloor login</code> on{" "}
-				{props.page.hostname}.
-			</p>
-			<Limits />
-			<DecisionActions
-				decision={props.decision}
-				approveLabel="Approve"
-				onPress={props.onPress}
-			/>
+			<Dialog.Body>
+				<MachineCard
+					page={props.page}
+					now={props.now}
+					countries={props.countries}
+				/>
+				<Limits />
+			</Dialog.Body>
+			<Dialog.Footer>
+				<DecisionActions
+					decision={props.decision}
+					approveLabel="Approve"
+					onPress={props.onPress}
+				/>
+			</Dialog.Footer>
 		</>
 	);
 }
@@ -271,56 +343,69 @@ function Pending(props: {
  *  is an EmptyState: an icon, a title and the next step. */
 function Outcome(props: { screen: LoginScreen }) {
 	return (
-		<Switch fallback={<LoadingScreen />}>
-			<Match when={props.screen === "error"}>
-				<CliEndState
-					status="error"
-					icon={CLI_ICONS.loadFailed}
-					title={LOAD_FAILED_TITLE}
-					next={LOAD_FAILED_NEXT}
-				/>
-			</Match>
-			<Match when={props.screen === "approved"}>
-				<CliEndState
-					status="success"
-					icon={CLI_ICONS.approved}
-					title="Signed in. Go back to your terminal."
-					next="Your CLI is signed in. You can close this page."
-				/>
-			</Match>
-			<Match when={props.screen === "denied"}>
-				<CliEndState
-					status="error"
-					icon={CLI_ICONS.denied}
-					title="Denied. The CLI was not signed in."
-					next="Nothing changed. Run jfloor login again in your terminal to retry."
-				/>
-			</Match>
-			<Match when={props.screen === "expired"}>
-				<CliEndState
-					status="warning"
-					icon={CLI_ICONS.expired}
-					title="This code expired. Run jfloor login again."
-					next="Run jfloor login again in your terminal for a new link."
-				/>
-			</Match>
-			<Match when={props.screen === "used"}>
-				<CliEndState
-					status="neutral"
-					icon={CLI_ICONS.used}
-					title="This code was already used."
-					next="Run jfloor login again in your terminal for a new link."
-				/>
-			</Match>
-			<Match when={props.screen === "notFound"}>
-				<CliEndState
-					status="neutral"
-					icon={CLI_ICONS.notFound}
-					title="Page not found."
-					next="Check the link your CLI printed, or run jfloor login again in your terminal."
-				/>
-			</Match>
-		</Switch>
+		<Dialog.Body>
+			<Switch fallback={<LoadingScreen />}>
+				<Match when={props.screen === "error"}>
+					<CliEndState
+						status="error"
+						icon={CLI_ICONS.loadFailed}
+						title={LOAD_FAILED_TITLE}
+						next={LOAD_FAILED_NEXT}
+					/>
+				</Match>
+				<Match when={props.screen === "approved"}>
+					<CliEndState
+						status="success"
+						icon={CLI_ICONS.signedIn}
+						title="Signed in"
+						next="Go back to your terminal."
+					/>
+				</Match>
+				<Match when={props.screen === "denied"}>
+					<CliEndState
+						status="neutral"
+						icon={CLI_ICONS.denied}
+						title="Denied"
+						next="The CLI was not signed in. You can close this page."
+					/>
+				</Match>
+				<Match when={props.screen === "expired"}>
+					<CliEndState
+						status="warning"
+						icon={CLI_ICONS.expired}
+						title="Expired"
+						next={
+							<>
+								This link timed out. Run{" "}
+								<InlineCode>jfloor login</InlineCode> again for
+								a new one.
+							</>
+						}
+					/>
+				</Match>
+				<Match when={props.screen === "used"}>
+					<CliEndState
+						status="neutral"
+						icon={CLI_ICONS.used}
+						title="Code already used"
+						next={
+							<>
+								Run <InlineCode>jfloor login</InlineCode> again
+								in your terminal for a new link.
+							</>
+						}
+					/>
+				</Match>
+				<Match when={props.screen === "notFound"}>
+					<CliEndState
+						status="neutral"
+						icon={CLI_ICONS.notFound}
+						title="Page not found."
+						next="Check the link your CLI printed, or run jfloor login again in your terminal."
+					/>
+				</Match>
+			</Switch>
+		</Dialog.Body>
 	);
 }
 
@@ -362,7 +447,10 @@ function Login(props: { code: string }) {
 		return screen() === "pending" ? livePageOf(page.data()) : undefined;
 	}
 	return (
-		<CliScreen>
+		<CliDialog
+			label={HEADING}
+			title={pendingPage() === undefined ? undefined : HEADING}
+		>
 			<Show
 				when={pendingPage()}
 				fallback={<Outcome screen={screen()} />}
@@ -378,16 +466,28 @@ function Login(props: { code: string }) {
 					/>
 				)}
 			</Show>
-		</CliScreen>
+		</CliDialog>
 	);
 }
 
-/** `/cli/login?code=...`: where a board member approves or denies a CLI's sign-in.
- *  Everyone else gets `noAccess`; the app layer passes it in because a module
- *  may not import the shell. */
-export function CliLoginPageRoute(props: { noAccess: JSX.Element }) {
+/** `/cli/login?code=...` (the link the CLI prints) opens the sign-in over the
+ *  page on screen. `value` is the sign-in code; the host owns `open` and `onClose`.
+ *  `noAccess` is shown in the dialog for a member without the CLI permission. */
+export function CliLoginPageRoute(props: {
+	value: string | undefined;
+	open: boolean;
+	onClose: () => void;
+	onExited: () => void;
+	noAccess: JSX.Element;
+}) {
 	return (
-		<CliRoute param="code" noAccess={props.noAccess}>
+		<CliRoute
+			value={props.value}
+			open={props.open}
+			onClose={props.onClose}
+			onExited={props.onExited}
+			noAccess={props.noAccess}
+		>
 			{(code) => <Login code={code} />}
 		</CliRoute>
 	);

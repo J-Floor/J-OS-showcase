@@ -5,7 +5,11 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActivityDetails } from "./lib/activity/details.ts";
 import { entityKey } from "./lib/activity/entry.ts";
-import type { ActivityKind, ActivityModule } from "./lib/activity/kinds.ts";
+import {
+	PAGE_OF,
+	type ActivityKind,
+	type ActivityModule,
+} from "./lib/activity/kinds.ts";
 import { SUBJECT_LIMIT } from "./lib/activity/read.ts";
 import { searchTextFor } from "./lib/activity/searchText.ts";
 import { LOG_HEAD_MAX, LOG_PAGE_SIZE } from "./lib/constants.ts";
@@ -57,6 +61,7 @@ async function seedRow(
 	return backend.run(async (context) =>
 		context.db.insert("activityLog", {
 			...rest,
+			page: PAGE_OF[row.module],
 			actor: actorId === undefined ? "system" : "person",
 			...(actorId !== undefined && { actorId }),
 			searchText: await searchTextFor(context, row),
@@ -319,6 +324,7 @@ describe("log.forSubject", () => {
 					at: 1000 + index,
 					kind: "wifi.updated",
 					module: "space",
+					page: "space",
 					actor: "person",
 					actorId: adaId,
 					personId: adaId,
@@ -517,6 +523,7 @@ async function seedRun(
 				at: start + index,
 				kind: "wifi.updated",
 				module: "space",
+				page: "space",
 				actor: fields.actorId ? "person" : "system",
 				...fields,
 				details: { type: "fields", fields: ["ssid"] },
@@ -602,6 +609,7 @@ async function seedTie(
 				at,
 				kind: "wifi.updated",
 				module: "space",
+				page: "space",
 				actor: "system",
 				...fields,
 				details: { type: "fields", fields: ["ssid"] },
@@ -720,6 +728,179 @@ describe("module with actor or person narrowing", () => {
 	});
 });
 
+/** Adds a door row and a tv row, both on the space page. */
+async function withSpaceRows(
+	backend: Backend,
+	boId: Id<"people">,
+	adaId: Id<"people">
+) {
+	const door = await seedRow(backend, {
+		at: 500,
+		kind: "door.unlock",
+		module: "door",
+		actorId: boId,
+		personId: adaId,
+		label: "Front door",
+		details: { type: "none" },
+	});
+	const tv = await seedRow(backend, {
+		at: 510,
+		kind: "tv.slide_created",
+		module: "tv",
+		actorId: boId,
+		label: "Welcome slide",
+		details: { type: "none" },
+	});
+	return { door, tv };
+}
+
+describe("page narrowing", () => {
+	it("page space returns door, wifi and tv rows and no people row", async () => {
+		const { backend, boId, adaId, rows } = await setup();
+		const { door, tv } = await withSpaceRows(backend, boId, adaId);
+		await seedRow(backend, {
+			at: 520,
+			kind: "person.note_added",
+			module: "people",
+			actorId: boId,
+			personId: adaId,
+			label: "Ada note",
+			details: { type: "none" },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "space" },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([tv, door, rows.wifi]);
+	});
+
+	it("page space with actor returns only that actor's space rows", async () => {
+		const { backend, boId, adaId } = await setup();
+		const { door, tv } = await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "space", actor: boId },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([tv, door]);
+	});
+
+	it("page space with person returns only that person's space rows", async () => {
+		const { backend, boId, adaId } = await setup();
+		const { door } = await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "space", person: adaId },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([door]);
+	});
+
+	it("page space with actor and person returns only that pair's space rows", async () => {
+		const { backend, boId, adaId, goneId } = await setup();
+		const { door } = await withSpaceRows(backend, boId, adaId);
+		await seedRow(backend, {
+			at: 505,
+			kind: "door.unlock",
+			module: "door",
+			actorId: boId,
+			personId: goneId,
+			label: "Back door",
+			details: { type: "none" },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "space", actor: boId, person: adaId },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([door]);
+	});
+
+	it("entity with page returns only the entity's rows on that page", async () => {
+		const { backend, boId, perkKey, rows } = await setup();
+		await seedRow(backend, {
+			at: 505,
+			kind: "door.unlock",
+			module: "door",
+			actorId: boId,
+			entity: perkKey,
+			label: "Cloud credits",
+			details: { type: "none" },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { entity: perkKey, page: "perks" },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([
+			rows.requestStatus,
+			rows.perkUpdated,
+			rows.perkCreated,
+		]);
+	});
+
+	it("search with a module and a page that disagree returns an empty page", async () => {
+		const { backend, boId, adaId } = await setup();
+		await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const found = await asBoard.query(api.log.search, {
+			text: "front",
+			module: "door",
+			page: "community",
+			paginationOpts: PAGE,
+		});
+		expect(found.page).toEqual([]);
+	});
+
+	it("page space with module door returns only door rows", async () => {
+		const { backend, boId, adaId } = await setup();
+		const { door } = await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "space", module: "door" },
+			since: null,
+		});
+		expect(listed.map((row) => row._id)).toEqual([door]);
+	});
+
+	it("page community with module door returns no rows", async () => {
+		const { backend, boId, adaId } = await setup();
+		await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const listed = await asBoard.query(api.log.listSince, {
+			filter: { page: "community", module: "door" },
+			since: null,
+		});
+		expect(listed).toEqual([]);
+	});
+
+	it("search with page space matches only rows on that page", async () => {
+		const { backend, boId, adaId, rows } = await setup();
+		const { tv } = await withSpaceRows(backend, boId, adaId);
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const onSpace = await asBoard.query(api.log.search, {
+			text: "welcome",
+			page: "space",
+			paginationOpts: PAGE,
+		});
+		expect(onSpace.page.map((row) => row._id)).toEqual([tv]);
+
+		const credits = await asBoard.query(api.log.search, {
+			text: "credits",
+			page: "space",
+			paginationOpts: PAGE,
+		});
+		expect(credits.page).toEqual([]);
+		const onPerks = await asBoard.query(api.log.search, {
+			text: "credits",
+			page: "perks",
+			paginationOpts: PAGE,
+		});
+		expect(onPerks.page.map((row) => row._id)).toContain(rows.perkCreated);
+	});
+});
+
 describe("log.forSubject with side both", () => {
 	it("merges a person's subject and actor rows newest first, each marked with its sides", async () => {
 		const { backend, adaId, rows } = await setup();
@@ -772,6 +953,7 @@ describe("log.forSubject with side both", () => {
 					at: 1000 + index,
 					kind: "wifi.updated",
 					module: "space",
+					page: "space",
 					actor: "person",
 					actorId: adaId,
 					personId: boId,
@@ -781,6 +963,7 @@ describe("log.forSubject with side both", () => {
 					at: 10_000 + index,
 					kind: "wifi.updated",
 					module: "space",
+					page: "space",
 					actor: "person",
 					actorId: boId,
 					personId: adaId,
@@ -811,6 +994,7 @@ describe("log.forSubject with side both", () => {
 						at: 50_000 + index,
 						kind: "wifi.updated",
 						module: "space",
+						page: "space",
 						actor: "person",
 						actorId: adaId,
 						personId: boId,
@@ -822,6 +1006,7 @@ describe("log.forSubject with side both", () => {
 					at: 1000 + index,
 					kind: "wifi.updated",
 					module: "space",
+					page: "space",
 					actor: "person",
 					actorId: boId,
 					personId: adaId,
@@ -966,6 +1151,7 @@ describe("log queries and the search text", () => {
 				at: 100,
 				kind: "person.note_added",
 				module: "people",
+				page: "community",
 				actor: "person",
 				actorId: boId,
 				personId: adaId,

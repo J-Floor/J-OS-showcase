@@ -11,6 +11,8 @@ import styles from "./DecisionActions.module.scss";
 export function DecisionActions(props: {
 	decision: Decision<unknown>;
 	approveLabel: string;
+	/** The deny button's label; a batch reads "Deny all". */
+	denyLabel?: string | undefined;
 	onPress: (choice: Choice) => void;
 }) {
 	function isSending(): boolean {
@@ -34,7 +36,7 @@ export function DecisionActions(props: {
 						props.onPress("deny");
 					}}
 				>
-					Deny
+					{props.denyLabel ?? "Deny"}
 				</Button>
 				<Button
 					disabled={isSending()}

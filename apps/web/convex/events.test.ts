@@ -57,6 +57,31 @@ describe("createEvent", () => {
 		expect(doc?.createdAt).toEqual(expect.any(Number));
 	});
 
+	it("stores the description trimmed, a blank one as absent, and refuses one too long", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		const trimmed = await board.mutation(api.events.createEvent, {
+			...eventInput,
+			description: "  Opening night  ",
+		});
+		const blank = await board.mutation(api.events.createEvent, {
+			...eventInput,
+			description: "   ",
+		});
+		const [trimmedRow, blankRow] = await backend.run(async (context) => [
+			await context.db.get(trimmed),
+			await context.db.get(blank),
+		]);
+		expect(trimmedRow?.description).toBe("Opening night");
+		expect(blankRow?.description).toBeUndefined();
+		await expect(
+			board.mutation(api.events.createEvent, {
+				...eventInput,
+				description: "x".repeat(1001),
+			})
+		).toBeRefusedAs("FieldTooLong");
+	});
+
 	it("stores IXDTF local + derived cached epoch", async () => {
 		const backend = convexTest(schema, modules);
 		const board = await someoneIn("board").signsInTo(backend);

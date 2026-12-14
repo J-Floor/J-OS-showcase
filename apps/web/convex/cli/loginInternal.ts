@@ -238,7 +238,8 @@ export const purgeEndedSessions = internalMutation({
 /**
  * The poll's claim. Reads the row; when it is approved and unspent, mints the
  * session with the CLI mark (`userAgent` prefix) and spends the row. A lost
- * race drops the session it just made, so nothing is handed out twice.
+ * race drops the session it just made, so nothing is handed out twice. The
+ * claim then ends the approver's older CLI sessions on the same hostname.
  */
 export const claimSession = internalAction({
 	args: { pollSecretHash: v.string(), now: v.number() },
@@ -274,6 +275,10 @@ export const claimSession = internalAction({
 			await auth.internalAdapter.deleteSession(session.token);
 			return { status: "unknown" };
 		}
+		await context.runMutation(internal.cli.sessions.endSameHostSessions, {
+			loginId: state.id,
+			keepSessionId: session.id,
+		});
 		return {
 			status: "paired",
 			sessionToken: session.token,

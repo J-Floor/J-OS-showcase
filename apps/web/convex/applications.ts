@@ -275,10 +275,15 @@ export const list = can("view")
 	.the("Applications")
 	.viaCli({
 		command: "applications.list",
+		entity: "application",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"List prospects in the triage queue: verified sign-ups not yet decided.",
 		whenToUse:
 			"Use when the board asks who is waiting for a decision, or before deciding or scoring an applicant, so the right applicant is picked from the queue.",
+		row: { label: "name", facts: ["statusLabel"] },
 		next: ["applications.decide", "applications.set-score"],
 	})
 	.asQuery({
@@ -314,6 +319,10 @@ export const setScore = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "applications.set-score",
+		entity: "application",
+		done: "scored",
+		action: "score",
+		target: "personId",
 		describe:
 			"Set or clear the board's shared score for a prospect in the queue.",
 		whenToUse:
@@ -380,7 +389,7 @@ const boardDecision = v.union(
 );
 type BoardDecisionArgs = Infer<typeof boardDecision>;
 
-function eventForDecision(decision: BoardDecisionArgs): LifecycleEvent {
+export function eventForDecision(decision: BoardDecisionArgs): LifecycleEvent {
 	switch (decision.kind) {
 		case "deny":
 			return { type: "DENY" };
@@ -430,11 +439,16 @@ export const decide = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "applications.decide",
+		entity: "application",
+		done: "decided",
+		action: "decide",
+		target: "personId",
 		describe:
 			"Record the board's decision on a prospect: deny, approve as a member, or approve as a guest.",
 		whenToUse:
 			"Use when the board decides an application that came in by email, a form or a call, so J floor records the outcome and tells the applicant. Once the applicant is already a member, use people transition. A door block is set in the app, not from the CLI.",
 		approval: ["access", "notify"],
+		notified: "the applicant",
 		forbiddenArgs: ["decision.blockDoor"],
 		next: ["applications.list"],
 	})
@@ -465,11 +479,16 @@ export const decideMany = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "applications.decide-many",
+		entity: "application",
+		done: "decided",
+		action: "decide",
+		target: "personIds",
 		describe:
 			"Record one board decision for several prospects at once, all or none.",
 		whenToUse:
 			"Use when the board decides a batch of applications together, such as after reviewing a list in a meeting or by email. Every applicant is checked first; if one fails, none change. A door block is set in the app, not from the CLI.",
 		approval: ["access", "notify"],
+		notified: "each applicant",
 		forbiddenArgs: ["decision.blockDoor"],
 		next: ["applications.list"],
 	})
@@ -497,6 +516,10 @@ export const undeny = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "applications.undeny",
+		entity: "application",
+		done: "restored",
+		action: "restore",
+		target: "personId",
 		describe:
 			"Move a denied prospect back into the queue, clearing the denial.",
 		whenToUse:

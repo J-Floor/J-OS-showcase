@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
 	dateToIso,
-	dayLabel,
 	formatAgo,
 	formatDate,
 	formatDateIn,
@@ -13,29 +12,6 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-
-describe("dayLabel", () => {
-	const now = new Date(2026, 9, 4, 0, 5).getTime();
-
-	it("labels today and yesterday around midnight", () => {
-		expect(dayLabel(new Date(2026, 9, 4, 0, 1).getTime(), now)).toBe(
-			"Today"
-		);
-		expect(dayLabel(new Date(2026, 9, 3, 23, 59).getTime(), now)).toBe(
-			"Yesterday"
-		);
-	});
-
-	it("gives older days a dated label, one per day", () => {
-		const earlyLabel = dayLabel(new Date(2026, 8, 30, 1).getTime(), now);
-		const lateLabel = dayLabel(new Date(2026, 8, 30, 23).getTime(), now);
-		expect(earlyLabel).toBe(lateLabel);
-		expect(earlyLabel).not.toBe("Yesterday");
-		expect(earlyLabel).not.toBe(
-			dayLabel(new Date(2026, 8, 29).getTime(), now)
-		);
-	});
-});
 
 describe("formatAgo", () => {
 	const now = new Date(2026, 9, 4, 12, 0).getTime();

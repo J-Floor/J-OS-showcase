@@ -1,14 +1,16 @@
 import { EmptyState, type TStatus } from "@j-os/design-system";
+import type { JSX } from "solid-js";
 
 import { ICONS } from "../../shared/icons.ts";
 
 /** Glyphs for the CLI pages' end screens and limit lists, by meaning. */
 export const CLI_ICONS = {
-	approved: ICONS.check,
+	signedIn: ICONS.stepDone,
 	denied: ICONS.blocked,
 	expired: ICONS.warning,
 	loadFailed: ICONS.warning,
 	used: ICONS.lock,
+	locked: ICONS.lock,
 	notFound: ICONS.info,
 	can: ICONS.check,
 	cannot: ICONS.blocked,
@@ -21,7 +23,7 @@ export function CliEndState(props: {
 	status: TStatus;
 	icon: string;
 	title: string;
-	next: string;
+	next: JSX.Element;
 }) {
 	return (
 		<EmptyState

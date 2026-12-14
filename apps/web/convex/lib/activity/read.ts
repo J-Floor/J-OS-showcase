@@ -7,7 +7,8 @@ import { nameOf } from "../names.ts";
 import { readOnce } from "../readOnce.ts";
 
 import { subjectOf, type EntityTable } from "./entry.ts";
-import { activityModule } from "./kinds.ts";
+import { activityModule, activityPage, pageAgrees } from "./kinds.ts";
+import { titleOf } from "./titles.ts";
 
 /** Rows per subject (a person's or an entity's history), newest first. */
 export const SUBJECT_LIMIT = 200;
@@ -15,6 +16,7 @@ export const SUBJECT_LIMIT = 200;
 /** `actor` and `person` arrive as strings and are checked by `resolveFilter`:
  *  a client's id is never trusted to be a valid `people` id. */
 export const logFilter = v.object({
+	page: v.optional(activityPage),
 	module: v.optional(activityModule),
 	entity: v.optional(v.string()),
 	actor: v.optional(v.string()),
@@ -49,7 +51,12 @@ export function resolveFilter(
 		filter.person === undefined
 			? undefined
 			: personIdOf(context, filter.person);
-	if (actor === null || person === null) return null;
+	if (
+		actor === null ||
+		person === null ||
+		!pageAgrees(filter.module, filter.page)
+	)
+		return null;
 	// oxlint-disable-next-line no-unused-vars -- the string ids are replaced by the checked ones
 	const { actor: _actor, person: _person, ...rest } = filter;
 	return {
@@ -68,6 +75,8 @@ export type PersonSide = SubjectSide | "both";
 
 /** A row as a client reads it: `searchText` is for the search index only. */
 export type LogEntry = Omit<Doc<"activityLog">, "searchText"> & {
+	/** What happened, in the board's words (`titles.ts`). */
+	title: string;
 	actorName?: string;
 	personName?: string;
 	subject?: { table: EntityTable; id: string; exists: boolean };
@@ -85,7 +94,7 @@ export type Plan =
 	| { kind: "tie"; at: number; created: number };
 
 /** The filter fields one index already pins, so the query need not re-check them. */
-type Indexed = { module?: true; actor?: true; person?: true };
+type Indexed = { page?: true; module?: true; actor?: true; person?: true };
 
 /** One index read for a plan: its rows, newest first. */
 type Source = (plan: Plan) => OrderedQuery<ActivityTable>;
@@ -142,6 +151,7 @@ function atRange<Range>(
  * only for the rarer combinations (an entity with actor or person, or a module
  * with the other person field), each narrowed inside an index range already.
  * Actor with person has its own compound index, so nothing is left to filter.
+ * A page is not checked when the filter names a module: a module implies its page.
  */
 function narrow(
 	query: OrderedQuery<ActivityTable>,
@@ -149,12 +159,20 @@ function narrow(
 	indexed: Indexed
 ): OrderedQuery<ActivityTable> {
 	const module = indexed.module ? undefined : filter.module;
+	const page =
+		indexed.page || filter.module !== undefined ? undefined : filter.page;
 	const actor = indexed.actor ? undefined : filter.actor;
 	const person = indexed.person ? undefined : filter.person;
-	if (module === undefined && actor === undefined && person === undefined)
+	if (
+		module === undefined &&
+		page === undefined &&
+		actor === undefined &&
+		person === undefined
+	)
 		return query;
 	return query.filter((clause) =>
 		clause.and(
+			page === undefined ? true : clause.eq(clause.field("page"), page),
 			module === undefined
 				? true
 				: clause.eq(clause.field("module"), module),
@@ -171,8 +189,8 @@ function narrow(
 /**
  * The index reads for a filter, one per index: an entity filter reads both
  * `by_entity_and_at` and `by_related_and_at`; otherwise one index is chosen
- * from the filter fields (module with actor or person, then actor, person,
- * module, and finally `by_at`).
+ * from the filter fields (module with actor or person, page with actor or
+ * person, actor with person, actor, person, module, page, and finally `by_at`).
  */
 function sourcesOf(context: QueryCtx, filter: IdFilter): Source[] {
 	const { entity } = filter;
@@ -198,9 +216,10 @@ function indexRead(
 		);
 }
 
-/** The index read for a filter with no entity: people and module fields. */
-function peopleOrModuleSource(context: QueryCtx, filter: IdFilter): Source {
-	const { module, actor, person } = filter;
+/** The index read for a module or page with an actor or a person. A module
+ *  pair comes before a page pair. Null when the filter has neither. */
+function pairedSource(context: QueryCtx, filter: IdFilter): Source | null {
+	const { page, module, actor, person } = filter;
 	if (module !== undefined && actor !== undefined)
 		return indexRead(
 			context,
@@ -227,6 +246,33 @@ function peopleOrModuleSource(context: QueryCtx, filter: IdFilter): Source {
 					)
 				)
 		);
+	if (page !== undefined && actor !== undefined)
+		return indexRead(
+			context,
+			filter,
+			{ page: true, actor: true },
+			(log, plan) =>
+				log.withIndex("by_page_and_actorId_and_at", (range) =>
+					atRange(plan, range.eq("page", page).eq("actorId", actor))
+				)
+		);
+	if (page !== undefined && person !== undefined)
+		return indexRead(
+			context,
+			filter,
+			{ page: true, person: true },
+			(log, plan) =>
+				log.withIndex("by_page_and_personId_and_at", (range) =>
+					atRange(plan, range.eq("page", page).eq("personId", person))
+				)
+		);
+	return null;
+}
+
+/** The index read for a filter with one people field, or none: actor with
+ *  person, then actor, person, module, page, and `by_at`. */
+function singleSource(context: QueryCtx, filter: IdFilter): Source {
+	const { page, module, actor, person } = filter;
 	if (actor !== undefined && person !== undefined)
 		return indexRead(
 			context,
@@ -258,9 +304,21 @@ function peopleOrModuleSource(context: QueryCtx, filter: IdFilter): Source {
 				atRange(plan, range.eq("module", module))
 			)
 		);
+	if (page !== undefined)
+		return indexRead(context, filter, { page: true }, (log, plan) =>
+			log.withIndex("by_page_and_at", (range) =>
+				atRange(plan, range.eq("page", page))
+			)
+		);
 	return indexRead(context, filter, NO_INDEXED_FIELDS, (log, plan) =>
 		log.withIndex("by_at", (range) => atRange(plan, range))
 	);
+}
+
+/** The index read for a filter with no entity: people, module and page fields.
+ *  A module's page is implied, so `page` is read only when no module is set. */
+function peopleOrModuleSource(context: QueryCtx, filter: IdFilter): Source {
+	return pairedSource(context, filter) ?? singleSource(context, filter);
 }
 
 /** An entity's rows: those about it, and those that name it as related. */
@@ -367,6 +425,7 @@ export async function joinEntries(
 					: undefined;
 			return {
 				...row,
+				title: titleOf(row),
 				...(actorName !== undefined && { actorName }),
 				...(personName !== undefined && { personName }),
 				...(subject !== undefined && { subject }),

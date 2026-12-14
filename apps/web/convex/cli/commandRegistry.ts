@@ -12,9 +12,10 @@ import { manifest } from "./manifest.generated.ts";
 import {
 	elementOf,
 	idTableOf,
+	scalarIdTableOf,
 	type FieldType,
-	type ManifestCommand,
 } from "./manifestBuild.ts";
+import type { ManifestCommand } from "./manifestTypes.ts";
 
 /** The table each id arg names, by arg name. */
 export type IdArgumentTables = Readonly<Record<string, TableNames>>;
@@ -25,9 +26,19 @@ export type ApprovalCommand = {
 	idArgs?: IdArgumentTables;
 	/** Array-of-id args and the table their elements name. */
 	idListArgs?: IdArgumentTables;
+	/** Each arg's validator as the manifest gives it, with enum labels: a held line reads its labels here. */
+	fields: Readonly<Record<string, FieldType | undefined>>;
+	/** The arg that names a record a list of this entity shows (its row's label), when a list declares one. A
+	 *  create's approval reads its record's label from this arg. */
+	rowLabel?: string | undefined;
 };
 
 export type CommandLookup = (command: string) => ApprovalCommand | undefined;
+
+/** A system table (`_storage`) is not a J-OS record: its id reads as the raw id, so it is no id arg. */
+function isRecordTable(table: string): boolean {
+	return !table.startsWith("_");
+}
 
 /** The id args and the array-of-id args of a manifest entry, each with the table
  *  its id names, read from the entry's args JSON. */
@@ -43,22 +54,47 @@ function idArgsOf(args: unknown): {
 	for (const [name, field] of Object.entries(fields)) {
 		if (name === APPROVAL_ID_ARG) continue;
 		const type = field.fieldType;
-		const scalar = idTableOf(type);
+		const scalar = scalarIdTableOf(type);
 		if (scalar !== null) {
-			idArgs[name] = scalar as TableNames;
+			if (isRecordTable(scalar)) idArgs[name] = scalar as TableNames;
 			continue;
 		}
 		if (type?.type !== "array") continue;
 		const element = idTableOf(elementOf(type));
-		if (element !== null) idListArgs[name] = element as TableNames;
+		if (element !== null && isRecordTable(element))
+			idListArgs[name] = element as TableNames;
 	}
 	return { idArgs, idListArgs };
 }
 
+/** Each entity's row label, from the first list command that declares a row for it. */
+const ROW_LABEL_BY_ENTITY: ReadonlyMap<string, string> = (() => {
+	const labels = new Map<string, string>();
+	for (const command of manifest.commands)
+		if (command.row !== undefined && !labels.has(command.entity))
+			labels.set(command.entity, command.row.label);
+	return labels;
+})();
+
 /** A manifest entry as the approval lookup reads it: the command is its own
  *  spec (a ManifestCommand extends CliSpec), and its id args name the tables. */
 function approvalCommandOf(command: ManifestCommand): ApprovalCommand {
-	return { spec: command, ...idArgsOf(command.args) };
+	return {
+		spec: command,
+		...idArgsOf(command.args),
+		fields: fieldsOf(command.args),
+		rowLabel: ROW_LABEL_BY_ENTITY.get(command.entity),
+	};
+}
+
+/** The validator of each arg of a manifest entry, by name. */
+function fieldsOf(args: unknown): Record<string, FieldType | undefined> {
+	const fields =
+		(args as { value?: Record<string, { fieldType?: FieldType }> }).value ??
+		{};
+	return Object.fromEntries(
+		Object.entries(fields).map(([name, field]) => [name, field.fieldType])
+	);
 }
 
 /** Every arg name that carries an id, scalar or list. */

@@ -4,6 +4,7 @@ import { api } from "../../../convex/_generated/api";
 import type { ProjectRow } from "../../../convex/projects.ts";
 import type { TaskRow } from "../../../convex/tasks.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
+import { cliCardsFrom } from "../../shared/entity/cardEntry.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
 import { lazyPeek } from "../../shared/entity/lazyPeek.tsx";
 import { ICONS } from "../../shared/icons.ts";
@@ -55,3 +56,15 @@ export const projectEntity: EntityDescriptor<ProjectRow> = {
 		import("./ProjectPeek.tsx").then((module) => module.ProjectPeek)
 	),
 };
+
+/** The CLI approval cards for this module's held commands (tasks and projects), loaded on demand. */
+export const loadTasksCliCards = cliCardsFrom(
+	() =>
+		import("./cli/taskCliCards.tsx").then(
+			(module) => module.TASK_CLI_CARDS
+		),
+	() =>
+		import("./cli/projectCliCards.tsx").then(
+			(module) => module.PROJECT_CLI_CARDS
+		)
+);

@@ -44,7 +44,7 @@ import {
 import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
 import { can, gatedInHandler, internalMutation } from "./lib/functions.ts";
-import { nameOf } from "./lib/names.ts";
+import { displayName, nameOf } from "./lib/names.ts";
 import { BOARD_STEPS } from "./lib/onboardingSteps.ts";
 import {
 	checkPersonReference,
@@ -62,6 +62,7 @@ import { BOARD_LEVEL, isAccessTier, ROLE_TIERS } from "./lib/roles.ts";
 import { type RowDecisions, rowDecisions } from "./lib/rosterDecisions.ts";
 import { isModulePath } from "./lib/routes.ts";
 import { parseSafeLinks } from "./lib/safeUrl.ts";
+import { headline } from "./lib/statusLabel.ts";
 import {
 	PHONE_MAX,
 	REFERRAL_MAX,
@@ -188,6 +189,10 @@ export const exportPerson = internalQuery({
 export const getCurrentRole = gatedInHandler
 	.viaCli({
 		command: "people.current-role",
+		entity: "person",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe: "Return the caller's current role (tier) in J floor.",
 		whenToUse:
 			"Use before a command when the caller needs to know their own role (tier) in J floor and what it lets them do. It reports only the caller; for another person's tier, use people list-members.",
@@ -211,6 +216,10 @@ export const getCurrentPerson = can("view")
 	.the("App")
 	.viaCli({
 		command: "people.me",
+		entity: "person",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe: "Return the signed-in caller's own person record.",
 		whenToUse:
 			"Use when the caller asks who they are in J floor, or needs their own id, tier or stage before running another command.",
@@ -457,11 +466,16 @@ export const update = can("manage")
 	.the("Members")
 	.viaCli({
 		command: "people.update",
+		entity: "person",
+		done: "updated",
+		action: "update",
+		target: "id",
 		describe:
 			"Edit a person's profile, venture and notes fields, logging each change; an email change also moves their sign-in.",
 		whenToUse:
 			"Use when a person's details change, by email, a form or a call: name, phone, venture or email address. An email change moves their sign-in and signs them out, so it needs board approval; other edits do not. Stage and access changes use people transition.",
 		approval: ["access", "notify"],
+		notified: "the person's old address",
 		approvalWhenArgs: ["email"],
 	})
 	.asMutation({
@@ -587,6 +601,10 @@ export const updateOwnProfile = can("view")
 	.the("App")
 	.viaCli({
 		command: "people.update-own-profile",
+		entity: "person",
+		done: "updated",
+		action: "update",
+		target: "none",
 		describe:
 			"Edit the caller's own profile fields; identity, tier and stage are not editable here.",
 		whenToUse:
@@ -654,6 +672,10 @@ export const addNote = can("manage")
 	.the("Members")
 	.viaCli({
 		command: "people.add-note",
+		entity: "note",
+		done: "added",
+		action: "add note",
+		target: "id",
 		describe: "Append an attributed board note to a person's notes thread.",
 		whenToUse:
 			"Use when a board member has something to record about a person from a call, a meeting or a message, so it stays in their notes with who wrote it and when.",
@@ -705,11 +727,16 @@ export const setGuestAccess = can("manage")
 	.the("Guests")
 	.viaCli({
 		command: "guests.set-access",
+		entity: "guest",
+		done: "set",
+		action: "change access",
+		target: "id",
 		describe:
 			"Set the end date of a guest's access window, later or earlier.",
 		whenToUse:
 			"Use when the board gives a guest access until a date, decided in an email, a form or a call. The guest is told of the new window. To make a guest a member, use guests upgrade-to-member.",
 		approval: ["access", "notify"],
+		notified: "the guest and the board",
 	})
 	.asMutation({
 		args: { id: v.id("people"), expiresAt: v.number() },
@@ -737,6 +764,10 @@ export const setHost = can("manage")
 	.the("Guests")
 	.viaCli({
 		command: "guests.set-host",
+		entity: "guest",
+		done: "set",
+		action: "set host",
+		target: "id",
 		describe: "Set or clear the board member or admin who hosts a guest.",
 		whenToUse:
 			"Use when a board member or admin vouches for a guest, in a call, an email or a form, so the host is recorded on the guest. Clear the host to remove it.",
@@ -823,6 +854,10 @@ function latestSignature<
 export type PersonRow = Doc<"people"> &
 	RowDecisions & {
 		status: PersonStatus;
+		/** The headline of `status`, as the board reads it: "Member · Active". */
+		statusLabel: string;
+		/** The person's display name: the name pair, one string. */
+		name: string;
 		hasAgreement: boolean;
 		/** The host's display name: the name behind `hostedById`, else the legacy
 		 *  `hostedBy` text an imported guest may still carry. Absent when neither. */
@@ -914,14 +949,17 @@ export async function withStatus(
 		const signedVariants = person.signedVariants ?? [];
 		const hostName =
 			(await nameOf(readers, person.hostedById)) ?? person.hostedBy;
+		const status = personStatus(
+			person,
+			signedVariants,
+			now,
+			await nameOf(readers, person.door?.byId)
+		);
 		return {
 			...person,
-			status: personStatus(
-				person,
-				signedVariants,
-				now,
-				await nameOf(readers, person.door?.byId)
-			),
+			name: displayName(person),
+			status,
+			statusLabel: headline(status),
 			hasAgreement: signedVariants.length > 0,
 			...rowDecisions(person),
 			...(hostName !== undefined && { hostName }),
@@ -939,6 +977,11 @@ export const listMembers = can("view")
 	.the("Members")
 	.viaCli({
 		command: "people.list-members",
+		entity: "member",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["tier"] },
 		describe:
 			"List members at each access tier, plus former members and people removed from access.",
 		whenToUse:
@@ -964,6 +1007,11 @@ export const listBoardContacts = can("view")
 	.the("Community")
 	.viaCli({
 		command: "people.list-board-contacts",
+		entity: "board member",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["phone"] },
 		describe:
 			"List active board members with their names and phone numbers.",
 		whenToUse:
@@ -982,8 +1030,11 @@ export const listBoardContacts = can("view")
 					(person) => person.tier === "board" && entitled(person, now)
 				)
 				.map((person) => ({
+					name: displayName(person),
+					// legacy:start board-contacts-name-pair
 					firstName: person.firstName,
 					lastName: person.lastName,
+					// legacy:end board-contacts-name-pair
 					phone: person.phone,
 				}));
 		},
@@ -994,6 +1045,11 @@ export const listGuests = can("view")
 	.the("Guests")
 	.viaCli({
 		command: "guests.list",
+		entity: "guest",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["tier"] },
 		describe: "List guests at any stage, including former guests.",
 		whenToUse:
 			"Use when the board asks who the current or past guests are, or before setting a guest's access or host. For members, use people list-members.",
@@ -1024,6 +1080,11 @@ export const listHosts = can("view")
 	.the("Guests")
 	.viaCli({
 		command: "guests.list-hosts",
+		entity: "host",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["tier"] },
 		describe:
 			"List the people who may host a guest: board members and admins with access now.",
 		whenToUse:
@@ -1044,6 +1105,11 @@ export const listBoardLevel = can("view")
 	.the("Tasks")
 	.viaCli({
 		command: "people.list-board-level",
+		entity: "board member",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["tier"] },
 		describe:
 			"List active board and admin members who can be given a task or lead a project.",
 		whenToUse:
@@ -1066,6 +1132,10 @@ export const kickOut = can("manage")
 	.the("Members")
 	.viaCli({
 		command: "people.kick-out",
+		entity: "member",
+		done: "removed",
+		action: "remove",
+		target: "id",
 		describe: "Revoke a person's access and keep their record.",
 		whenToUse:
 			"Use when the board removes a member for cause after a decision made in an email, a call or a meeting. Their record stays, marked as kicked. For a member who leaves of their own accord, use people transition with MARK_LEFT; to re-admit someone, use people transition with RE_ADMIT. Never use people update to remove access.",
@@ -1095,10 +1165,15 @@ export const upgradeGuestToMember = can("manage")
 	.the("Guests")
 	.viaCli({
 		command: "guests.upgrade-to-member",
+		entity: "guest",
+		done: "upgraded",
+		action: "upgrade",
+		target: "id",
 		describe: "Promote a guest to a member.",
 		whenToUse:
 			"Use when the board approves a guest as a member, by email, a call or a board decision. The member is sent the member-upgrade email and the guest access window is cleared. For a member's stage changes, use people transition.",
 		approval: ["access", "notify"],
+		notified: "the guest and the board",
 	})
 	.asMutation({
 		args: { id: v.id("people") },
@@ -1124,6 +1199,10 @@ export const completeBoardStep = can("manage")
 	.the("Members")
 	.viaCli({
 		command: "people.complete-board-step",
+		entity: "person",
+		done: "completed",
+		action: "complete",
+		target: "personId",
 		describe:
 			"Tick an onboarding step only a board member can do, recording who did it.",
 		whenToUse:
@@ -1335,6 +1414,10 @@ export const getAgreementUrl = can("view")
 	.the("Members")
 	.viaCli({
 		command: "people.agreement-url",
+		entity: "agreement",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe:
 			"Return the URL of a person's latest signed agreement, or null if none is on file.",
 		whenToUse:
@@ -1366,6 +1449,11 @@ export const attendedEvents = can("view")
 	.the("Members")
 	.viaCli({
 		command: "people.attended-events",
+		entity: "event",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["confirmedAt"] },
 		describe: "List the events a person attended.",
 		whenToUse:
 			"Use when the board asks which events a person has come to, by email, on a call or in a meeting. For what else happened to them, use log history.",

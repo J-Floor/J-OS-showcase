@@ -44,6 +44,7 @@
         "jfloor": "src/main.ts",
       },
       "dependencies": {
+        "@internationalized/date": "^3.12.4",
         "@napi-rs/keyring": "2.1.2",
         "convex": "catalog:",
         "listr2": "11.4.1",

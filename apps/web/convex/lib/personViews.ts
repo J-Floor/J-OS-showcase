@@ -1,5 +1,7 @@
 import type { Doc } from "../_generated/dataModel";
 
+import { displayName } from "./names.ts";
+
 /**
  * What a person's browser may see of their OWN `people` row.
  *
@@ -55,13 +57,14 @@ export function selfView(person: Doc<"people">): SelfPerson {
 export type BoardLevelPerson = Pick<
 	Doc<"people">,
 	"_id" | "firstName" | "lastName" | "tier"
->;
+> & { name: string };
 
 export function boardLevelView(person: Doc<"people">): BoardLevelPerson {
 	return {
 		_id: person._id,
 		firstName: person.firstName,
 		lastName: person.lastName,
+		name: displayName(person),
 		tier: person.tier,
 	};
 }

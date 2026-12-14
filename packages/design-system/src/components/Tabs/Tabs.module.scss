@@ -10,7 +10,6 @@
 	flex-shrink: 0;
 	gap: var(--jf-spacing-near);
 	align-items: center;
-	justify-content: space-between;
 	min-inline-size: 0;
 	max-inline-size: 100%;
 
@@ -31,6 +30,12 @@
 	flex-flow: row nowrap;
 	gap: var(--jf-spacing-away);
 	border-block-end: 1px solid var(--jf-border-subtle);
+
+	/* In a bar the list takes the free space, so every action toolbar packs
+	   at the trailing edge, side by side, however many tabs declare actions. */
+	.bar > & {
+		margin-inline-end: auto;
+	}
 }
 
 .indicator {

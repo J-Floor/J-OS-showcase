@@ -1,4 +1,5 @@
-// The `next:` line for every failure. One mapping, so an agent always gets the same kind of hint.
+// The `next:` items for every failure. One mapping, so an agent always gets the same kind of hint.
+// Items are bare commands: help.ts `nextLine` adds the call's deployment flag.
 import type { CliError } from "./cliError.ts";
 import { MANIFEST_INVALID_CODE } from "./cliError.ts";
 import {
@@ -8,7 +9,7 @@ import {
 	EXIT_OUT_OF_DATE,
 } from "./exitCodes.ts";
 import { CLI_NAME, cliCommand, moduleHelp, SIGN_IN_COMMAND } from "./names.ts";
-import { ENDPOINTS_INVALID_CODE } from "./prodEndpoints.ts";
+import { ENDPOINTS_INVALID_CODE } from "./hostedEndpoints.ts";
 
 /**
  * Where a failure happened. `module` and `command` are the words the call named; `argv` is
@@ -28,7 +29,6 @@ const PULL_CODES: ReadonlySet<string> = new Set([
 	ENDPOINTS_INVALID_CODE,
 ]);
 const ROOT_HELP = `${CLI_NAME} --help`;
-const APPROVAL_SUFFIX = " (approval required)";
 const CLI_NOT_EXPOSED_CODE = "CliNotExposed";
 const SAFE_WORD = /^[\w@%+=:,./-]+$/;
 const SINGLE_QUOTE = "'";
@@ -74,7 +74,7 @@ export function failureNext(error: CliError, target?: FailureTarget): string[] {
 			return [SIGN_IN_COMMAND];
 		case EXIT_APPROVAL_NEEDED:
 			// Only a call that the approval flow did not hold can get here: its help says so.
-			return [`${helpLine(target)}${APPROVAL_SUFFIX}`];
+			return [helpLine(target)];
 		case EXIT_OUT_OF_DATE:
 			return [PULL_NEXT];
 		case EXIT_NETWORK:

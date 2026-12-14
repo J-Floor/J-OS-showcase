@@ -13,7 +13,7 @@ The Samsung Tizen TV app: pure DOM, no framework. It pairs by QR code, then play
 - **HTML slide assets are inlined as data: URIs** (`src/pack.ts`); blob: URLs are only for image slides, which the player draws outside the sandboxed frame. That data: loads and blob: does not in the sandboxed srcdoc frame was observed only in headless Chromium 152: unverified on Chrome 76 / a real TV. The HTML strings of one pack are capped in total (`HTML_TOTAL_MAX_CHARS`, 96 MiB, unmeasured).
 - **Failures keep the last slides playing.** 429 and network errors are retried on the next tick; 401 drops the token and re-enters pairing.
 - **Slides are untrusted.** HTML goes to the player as a string; the player owns the sandboxed iframe. Never use `innerHTML` for slide content.
-- **No inline styles from JS.** Styling lives in `src/app.css` (and the player's own CSS).
+- **No inline styles from JS.** Styling lives in `src/app.css` and `src/scenes/*.css` (and the player's own CSS).
 - **Build-time env:** `VITE_TV_API_URL` and `VITE_TV_APP_URL` are required; the build fails without them. Use placeholders (`example.com`) in tests and docs: this repo is mirrored publicly.
 - The build emits a classic `<script>` (not a module) because the TV loads `index.html` from a file origin.
 - It cannot be tested in CI on a real TV: see `README.md` for the manual steps.

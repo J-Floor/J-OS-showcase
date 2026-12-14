@@ -23,7 +23,7 @@ describe("deployment", () => {
 	});
 
 	it("refuses an unknown deployment with exit 1", () => {
-		const result = deployment("staging", {});
+		const result = deployment("nowhere", {});
 		expect(result.isErr()).toBe(true);
 		expect(result._unsafeUnwrapErr().exitCode).toBe(1);
 	});
@@ -36,7 +36,7 @@ function unusedProduction(): string | null {
 function developmentDeps(readEnvironmentFile: () => string | null) {
 	return {
 		readEnvironmentFile,
-		readProductionEndpointsFile: unusedProduction,
+		readHostedEndpointsFile: unusedProduction,
 	};
 }
 
@@ -44,7 +44,7 @@ describe("endpoints", () => {
 	it("reads the prod URLs from the checkout's endpoints file", () => {
 		const production = endpoints("prod", {
 			readEnvironmentFile: () => null,
-			readProductionEndpointsFile: () =>
+			readHostedEndpointsFile: () =>
 				JSON.stringify({
 					convexUrl: "https://example.convex.cloud",
 					siteUrl: "https://example.convex.site",
@@ -56,13 +56,13 @@ describe("endpoints", () => {
 		});
 	});
 
-	it("exits 1 and says to git pull when the prod endpoints file is missing", () => {
+	it("exits 1 and says the prod endpoints are unreadable when the file is missing", () => {
 		const result = endpoints("prod", {
 			readEnvironmentFile: () => null,
-			readProductionEndpointsFile: () => null,
+			readHostedEndpointsFile: () => null,
 		});
 		expect(result._unsafeUnwrapErr().exitCode).toBe(1);
-		expect(result._unsafeUnwrapErr().message).toContain("git pull");
+		expect(result._unsafeUnwrapErr().message).toContain("unreadable");
 	});
 
 	it("reads VITE_CONVEX_URL from apps/web/.env.local for dev and derives the site URL", () => {

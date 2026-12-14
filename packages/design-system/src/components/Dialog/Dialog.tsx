@@ -20,6 +20,7 @@ import {
 	OverlayContent,
 	OverlayRoot,
 	OverlayTitle,
+	type OverlayExitProps,
 	type OverlayOpenProps,
 	type OverlayOwnedProps,
 } from "../../utils/overlayLayer.tsx";
@@ -54,6 +55,7 @@ export type DialogContentProps = ArkDialog.ContentProps &
 
 export type DialogRootProps = Omit<ArkDialog.RootProps, OverlayOwnedProps> &
 	MorphOverlayProps &
+	OverlayExitProps &
 	Pick<OverlayOpenProps, "open"> &
 	Partial<Pick<OverlayOpenProps, "onOpenChange">>;
 

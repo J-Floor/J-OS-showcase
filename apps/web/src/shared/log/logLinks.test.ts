@@ -22,6 +22,12 @@ import {
 } from "./logLinks.ts";
 
 describe("logUrl", () => {
+	it("writes the page before the module", () => {
+		expect(logUrl({ page: "space", module: "tv" })).toBe(
+			"/log?page=space&module=tv"
+		);
+	});
+
 	it("writes the module as module and the entity key escaped", () => {
 		expect(logUrl({ module: "perks", entity: "perks:p1" })).toBe(
 			"/log?module=perks&entity=perks%3Ap1"
@@ -40,9 +46,10 @@ describe("logUrl", () => {
 describe("parseLogUrl", () => {
 	it("reads back what logUrl wrote, field for field", () => {
 		const filter = {
+			page: "space" as const,
 			module: "door" as const,
-			actor: "actor1" as Id<"people">,
-			person: "person1" as Id<"people">,
+			actor: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as Id<"people">,
+			person: "pppppppppppppppppppppppppppppppp" as Id<"people">,
 			from: 1_700_000_000_000,
 			to: 1_800_000_000_000,
 			q: "unlock",
@@ -52,6 +59,29 @@ describe("parseLogUrl", () => {
 		expect(
 			parseLogUrl(new URLSearchParams(logUrl(filter).split("?")[1]))
 		).toEqual(filter);
+	});
+
+	it("reads a page and its module", () => {
+		expect(
+			parseLogUrl(new URLSearchParams("page=space&module=door"))
+		).toEqual({ page: "space", module: "door" });
+	});
+
+	it("takes the page of a module-only link, so old links still work", () => {
+		expect(parseLogUrl(new URLSearchParams("module=door"))).toEqual({
+			page: "space",
+			module: "door",
+		});
+	});
+
+	it("drops a module that belongs to another page than the one given", () => {
+		expect(
+			parseLogUrl(new URLSearchParams("page=community&module=door"))
+		).toEqual({ page: "community" });
+	});
+
+	it("drops an unknown page rather than failing", () => {
+		expect(parseLogUrl(new URLSearchParams("page=nope"))).toEqual({});
 	});
 
 	it("drops an unknown module rather than failing", () => {
@@ -131,8 +161,20 @@ describe("ENTITY_LINK against the module descriptors", () => {
 
 describe("personHref", () => {
 	it("links a person to the community page", () => {
-		expect(personHref("person1" as Id<"people">)).toBe(
-			"/community?person=person1"
+		expect(
+			personHref("pppppppppppppppppppppppppppppppp" as Id<"people">)
+		).toBe("/community?person=pppppppppppppppppppppppppppppppp");
+	});
+});
+
+describe("parseLogUrl: a malformed person id", () => {
+	it("is dropped, so the server is never sent a string it refuses", () => {
+		const filter = parseLogUrl(
+			new URLSearchParams(
+				"actor=not-an-id&person=pppppppppppppppppppppppppppppppp"
+			)
 		);
+		expect(filter.actor).toBeUndefined();
+		expect(filter.person).toBe("pppppppppppppppppppppppppppppppp");
 	});
 });

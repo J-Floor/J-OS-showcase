@@ -3,6 +3,7 @@ import {
 	Input,
 	Sheet,
 	PropertyRow,
+	Status,
 	useSaveTracker,
 } from "@j-os/design-system";
 import { createSignal, Show } from "solid-js";
@@ -53,7 +54,16 @@ function AutosaveField(props: { fails: boolean }) {
 	);
 }
 
-function SheetDemo(props: {
+/** A band across the card's top edge: the approval's status, as a CLI asks. */
+function DemoBanner() {
+	return (
+		<Status status="info">
+			<p>Asked by your CLI on example.com.</p>
+		</Status>
+	);
+}
+
+type SheetDemoProps = {
 	title: string;
 	body: string;
 	withFooter: boolean;
@@ -61,7 +71,11 @@ function SheetDemo(props: {
 	customSkeleton: boolean;
 	mode: string;
 	failSaves: boolean;
-}) {
+	banner: boolean;
+	hugsContent: boolean;
+};
+
+function SheetDemo(props: SheetDemoProps) {
 	const [open, setOpen] = createSignal(false);
 	const [prebuild, setPrebuild] = createSignal(false);
 	const [draft, setDraft] = createSignal("");
@@ -83,6 +97,8 @@ function SheetDemo(props: {
 				open={open()}
 				onOpenChange={setOpen}
 				prebuild={prebuild()}
+				banner={props.banner ? <DemoBanner /> : undefined}
+				hugsContent={props.hugsContent}
 				// A create sheet asks before a typed draft is thrown away.
 				confirmClose={() => props.mode === "create" && draft() !== ""}
 				discardLabel="new item"
@@ -145,6 +161,8 @@ export const sheetDemo = defineDemo({
 			customSkeleton={props.customSkeleton}
 			mode={props.mode}
 			failSaves={props.failSaves}
+			banner={props.banner}
+			hugsContent={props.hugsContent}
 		/>
 	),
 	controls: {
@@ -162,6 +180,8 @@ export const sheetDemo = defineDemo({
 			default: "plain",
 		},
 		failSaves: { type: "boolean", default: false },
+		banner: { type: "boolean", default: false },
+		hugsContent: { type: "boolean", default: false },
 	},
 	presets: {
 		"custom skeleton": { loading: true, customSkeleton: true },
@@ -171,6 +191,8 @@ export const sheetDemo = defineDemo({
 			withFooter: false,
 			failSaves: true,
 		},
+		banner: { banner: true },
+		"hugs its content": { banner: true, hugsContent: true },
 		"create (asks before discarding)": {
 			mode: "create",
 			title: "New item",

@@ -1,0 +1,50 @@
+@use "@j-os/design-system/typography" as typo;
+
+// A batch section: its heading on the raised tint, its card and Effect row below.
+.section {
+	display: flex;
+	flex-direction: column;
+}
+
+.heading {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
+	display: flex;
+	gap: var(--jf-spacing-near);
+	align-items: flex-start;
+	padding: var(--jf-spacing-near) var(--jf-spacing-far) var(--jf-spacing-near)
+		var(--jf-spacing-near);
+	border-radius: var(--jf-radius-container);
+	background: var(--jf-surface-bg-raised);
+}
+
+.title {
+	@include typo.jf-typo-body-regular;
+
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--jf-spacing-close);
+	min-inline-size: 0;
+	color: var(--jf-fg-strong);
+	overflow-wrap: anywhere;
+}
+
+.recordLabel {
+	@include typo.jf-typo-body-bold;
+}
+
+.chevron {
+	color: var(--jf-fg-muted);
+}
+
+.body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	padding: var(--jf-spacing-near);
+}
+
+// The Effect row's value: the warning text colour, with no box.
+.effect {
+	color: var(--jf-warning-fg);
+}

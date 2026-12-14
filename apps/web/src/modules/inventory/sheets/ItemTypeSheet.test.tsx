@@ -271,6 +271,20 @@ test("item type: E unlocks the fields, once; they start locked", () => {
 	expect(name).toHaveAttribute("readonly");
 });
 
+test("item type: a locked Name is not required on screen, and is required once unlocked", () => {
+	renderAs("board", () => (
+		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
+	));
+	const name = screen.getByLabelText("Name");
+	expect(name).not.toBeRequired();
+	expect(screen.queryByText("Required")).toBeNull();
+	fireEvent.keyDown(document, { key: "e" });
+	expect(screen.getByLabelText("Name")).toBeRequired();
+	expect(screen.getByText("Required")).toBeInTheDocument();
+	fireEvent.keyDown(document, { key: "e" });
+	expect(screen.queryByText("Required")).toBeNull();
+});
+
 test("item type: Delete removes the open row once; typing, a shut sheet and a create form ignore it", async () => {
 	mockRemove.mockResolvedValue(undefined);
 	const [open, setOpen] = createSignal(true);

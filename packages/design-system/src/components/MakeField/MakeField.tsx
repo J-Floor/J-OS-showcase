@@ -12,6 +12,7 @@ import {
 	separateDisablingProps,
 	type DisablingState,
 } from "../../utils/disablingProps.ts";
+import { requiredWhenEditable } from "../../utils/makeFieldProps.ts";
 import {
 	getPartStyles,
 	type WithPartClasses,
@@ -96,6 +97,7 @@ export function MakeField(props: MakeFieldProps): JSX.Element {
 				{...(disabling.disabled !== undefined && {
 					disabled: disabling.disabled,
 				})}
+				required={requiredWhenEditable(props, props)}
 				class={clsx(styles.field, rootProps.class)}
 			>
 				<Status status={props.invalid ? "error" : "neutral"}>

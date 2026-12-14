@@ -1,11 +1,16 @@
-import { PropertyRow } from "@j-os/design-system";
 import { useMutation } from "convex-solidjs";
-import { Show, type Accessor } from "solid-js";
+import { type Accessor, type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { PERK_CATEGORY_LABELS } from "../../../convex/lib/perks.ts";
 import type { PerkRow } from "../../../convex/perks.ts";
+import {
+	type CardMode,
+	fixedField,
+	modeOf,
+	ModeRow,
+} from "../../shared/entity/cardMode.tsx";
 import { createEntityPatch } from "../../shared/entity/createEntityPatch.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { InlineError } from "../../shared/InlineError.tsx";
@@ -17,48 +22,133 @@ import { formatValidUntil } from "./perkDate.ts";
 import {
 	NoContactHint,
 	PerkEditorRows,
+	type PerkField,
 	type PerkPatch,
 } from "./PerkEditor.tsx";
 import styles from "./PerkSheet.module.scss";
+
+/** The partner's link row. The sheet shows it only when the perk has one. */
+function PerkLinkRow(props: {
+	mode: CardMode<PerkField>;
+	perk: Accessor<PerkRow>;
+}): JSX.Element {
+	return (
+		<ModeRow
+			mode={props.mode}
+			name="link"
+			title={{ field: perkFields.link }}
+			field={fixedField(props.perk().link)}
+		>
+			{(field) => (
+				<Show when={field.value()}>
+					{(link) => <SafeLink url={link()} class={styles.link} />}
+				</Show>
+			)}
+		</ModeRow>
+	);
+}
+
+/** The board contact's row: the contact's name, or the hint that a perk
+ *  without one needs one. */
+function ContactReadRow(props: {
+	mode: CardMode<PerkField>;
+	perk: Accessor<PerkRow>;
+	contactNameOf: (contactId: Id<"people"> | null) => string | undefined;
+}): JSX.Element {
+	return (
+		<ModeRow
+			mode={props.mode}
+			name="contactId"
+			title={{ field: perkFields.contact }}
+			field={fixedField(props.perk().contactId ?? null)}
+		>
+			{(field) => {
+				const name = props.contactNameOf(field.value());
+				return name === undefined ? (
+					<NoContactHint />
+				) : (
+					<span>{name}</span>
+				);
+			}}
+		</ModeRow>
+	);
+}
 
 /**
  * The perk as every viewer reads it, under the title its sheet heads with:
  * its partner, until when it runs, who on the board handles requests, and
  * its terms. The link opens in a new tab and gives the partner's page no
- * handle on this one.
+ * handle on this one. The sheet heads with the title, so it shows no title
+ * row; `withTitle` adds one after the partner, for a card with no header. A
+ * held call (`cli`) shows the same text for the fields it names, and old → new
+ * for a changed field. The sheet shows no link row for a perk without one;
+ * `contactNameOf` names the contact a row shows.
  */
-function PerkReadOnlyRows(props: { perk: Accessor<PerkRow> }) {
+export function PerkReadOnlyRows(props: {
+	perk: Accessor<PerkRow>;
+	mode?: CardMode<PerkField> | undefined;
+	withTitle?: boolean | undefined;
+	contactNameOf: (contactId: Id<"people"> | null) => string | undefined;
+}): JSX.Element {
+	function mode(): CardMode<PerkField> {
+		return modeOf(props.mode);
+	}
 	return (
 		<>
-			<PropertyRow field={perkFields.partner}>
-				<span>{props.perk().partner}</span>
-			</PropertyRow>
-			<PropertyRow field={perkFields.category}>
-				<span>{PERK_CATEGORY_LABELS[props.perk().category]}</span>
-			</PropertyRow>
-			<PropertyRow field={perkFields.validUntil}>
-				<span>{formatValidUntil(props.perk().validUntil)}</span>
-			</PropertyRow>
-			<Show when={props.perk().link}>
-				{(link) => (
-					<PropertyRow field={perkFields.link}>
-						<SafeLink url={link()} class={styles.link} />
-					</PropertyRow>
-				)}
-			</Show>
-			<PropertyRow field={perkFields.contact}>
-				<Show
-					when={props.perk().contactName}
-					fallback={<NoContactHint />}
+			<ModeRow
+				mode={mode()}
+				name="partner"
+				title={{ field: perkFields.partner }}
+				field={fixedField(props.perk().partner)}
+			>
+				{(field) => <span>{field.value()}</span>}
+			</ModeRow>
+			<Show when={props.withTitle}>
+				<ModeRow
+					mode={mode()}
+					name="title"
+					title={{ field: perkFields.title }}
+					field={fixedField(props.perk().title)}
 				>
-					{(name) => <span>{name()}</span>}
-				</Show>
-			</PropertyRow>
-			<PropertyRow field={perkFields.terms}>
-				<p class={styles.terms}>
-					<LinkifiedText text={props.perk().terms} />
-				</p>
-			</PropertyRow>
+					{(field) => <span>{field.value()}</span>}
+				</ModeRow>
+			</Show>
+			<ModeRow
+				mode={mode()}
+				name="category"
+				title={{ field: perkFields.category }}
+				field={fixedField(props.perk().category)}
+			>
+				{(field) => <span>{PERK_CATEGORY_LABELS[field.value()]}</span>}
+			</ModeRow>
+			<ModeRow
+				mode={mode()}
+				name="validUntil"
+				title={{ field: perkFields.validUntil }}
+				field={fixedField(props.perk().validUntil)}
+			>
+				{(field) => <span>{formatValidUntil(field.value())}</span>}
+			</ModeRow>
+			<Show when={props.perk().link}>
+				<PerkLinkRow mode={mode()} perk={props.perk} />
+			</Show>
+			<ContactReadRow
+				mode={mode()}
+				perk={props.perk}
+				contactNameOf={props.contactNameOf}
+			/>
+			<ModeRow
+				mode={mode()}
+				name="terms"
+				title={{ field: perkFields.terms }}
+				field={fixedField(props.perk().terms)}
+			>
+				{(field) => (
+					<p class={styles.terms}>
+						<LinkifiedText text={field.value()} />
+					</p>
+				)}
+			</ModeRow>
 		</>
 	);
 }
@@ -87,7 +177,12 @@ export function PerkDetailsItem(props: {
 		<SheetSection value="details" title="Details">
 			<Show
 				when={props.isEditing()}
-				fallback={<PerkReadOnlyRows perk={props.perk} />}
+				fallback={
+					<PerkReadOnlyRows
+						perk={props.perk}
+						contactNameOf={() => props.perk().contactName}
+					/>
+				}
 			>
 				<PerkEditorRows perk={props.perk} onPatch={patch} />
 			</Show>

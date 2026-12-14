@@ -12,14 +12,14 @@ import {
 import {
 	PART_CLASS,
 	SETTLE_CAP_MS,
-	TABLE_GROUP_CLASS,
-	TABLE_ROW_CLASS,
+	LIST_GROUP_CLASS,
+	LIST_ROW_CLASS,
 	type TransitionScope,
 	afterTransition,
 	isTransitionRunning,
 	partName,
-	tableGroupName,
-	tableRowName,
+	listGroupName,
+	listRowName,
 	viewTransition,
 } from "./viewTransition.ts";
 
@@ -170,23 +170,23 @@ test("a table row and a group header carry the row family's classes, and keep ap
 	const header = document.createElement("tr");
 	const done = viewTransition(() => {}, {
 		names: [
-			[row, tableRowName("a")],
-			[header, tableGroupName("a")],
+			[row, listRowName("a")],
+			[header, listGroupName("a")],
 		],
 	});
 	expect(row.style.getPropertyValue("view-transition-name")).toBe(
-		"jf-table-row-a"
+		"jf-list-row-a"
 	);
 	expect(row.style.getPropertyValue("view-transition-class")).toBe(
-		TABLE_ROW_CLASS
+		LIST_ROW_CLASS
 	);
 	expect(header.style.getPropertyValue("view-transition-name")).toBe(
-		"jf-table-group-a"
+		"jf-list-group-a"
 	);
 	expect(header.style.getPropertyValue("view-transition-class")).toBe(
-		`${TABLE_ROW_CLASS} ${TABLE_GROUP_CLASS}`
+		`${LIST_ROW_CLASS} ${LIST_GROUP_CLASS}`
 	);
-	expect(tableRowName("a b")).toBe(String.raw`jf-table-row-a\ b`);
+	expect(listRowName("a b")).toBe(String.raw`jf-list-row-a\ b`);
 	await vi.waitFor(() => {
 		finishAll();
 		expect(document.documentElement.dataset.vt).toBeUndefined();

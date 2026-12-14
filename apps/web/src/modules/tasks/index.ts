@@ -2,11 +2,12 @@ import { api } from "../../../convex/_generated/api";
 import { prefetch } from "../../shared/data/queryKeeper.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { lazyPage } from "../../shared/lazyPage.tsx";
+import { PAGE_LABEL } from "../../shared/log/moduleLabels.ts";
 import type { ModuleManifest } from "../../shared/moduleManifest.ts";
 
 export const tasksModule: ModuleManifest = {
 	id: "tasks",
-	label: "Tasks",
+	label: PAGE_LABEL.tasks,
 	icon: ICONS.task,
 	path: "/tasks",
 	subject: "Tasks",

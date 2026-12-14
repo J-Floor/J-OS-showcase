@@ -1,3 +1,4 @@
+import { createElement } from "./dom.ts";
 import { renderQr } from "./qr.ts";
 
 /** Where the demo's QR codes point. Public J floor pages only. */
@@ -13,10 +14,8 @@ export type Demo = {
 	current: () => DemoPage;
 };
 
-function element(className: string, tag = "div"): HTMLElement {
-	const node = document.createElement(tag);
-	node.className = className;
-	return node;
+function element(className: string, tag: "div" | "p" = "div"): HTMLElement {
+	return createElement(tag, className);
 }
 
 function qrColumn(label: string, url: string): HTMLElement {

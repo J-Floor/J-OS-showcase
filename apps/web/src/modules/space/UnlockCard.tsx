@@ -59,7 +59,7 @@ export function UnlockCard(props: {
 		return me ? doorOpensFor(me, Date.now()) : false;
 	}
 
-	/** Who to contact for the keypad code; null until loaded or when unset. */
+	/** Who to contact for the key box code; null until loaded or when unset. */
 	function doorContacts(): string | null {
 		return contacts.data() ?? null;
 	}

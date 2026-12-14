@@ -5,8 +5,6 @@
 
 import { LOCALE } from "../../convex/lib/time.ts";
 
-const mediumDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
 const shortDate = new Intl.DateTimeFormat(undefined, {
 	year: "numeric",
 	month: "short",
@@ -18,24 +16,6 @@ const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 const HOURS_PER_DAY = 24;
 const DAYS_BEFORE_ABSOLUTE_DATE = 30;
-
-function startOfDay(ms: number): Date {
-	const date = new Date(ms);
-	date.setHours(0, 0, 0, 0);
-	return date;
-}
-
-/** "Today", "Yesterday", else a medium local date; one label per local day. */
-export function dayLabel(at: number, now: number): string {
-	const day = startOfDay(at);
-	const today = startOfDay(now);
-	if (day.getTime() === today.getTime()) return "Today";
-	const yesterday = new Date(today);
-	yesterday.setDate(today.getDate() - 1);
-	return day.getTime() === yesterday.getTime()
-		? "Yesterday"
-		: mediumDate.format(day);
-}
 
 /**
  * Format a PAST timestamp (ms since epoch) as a compact "… ago" string: "just

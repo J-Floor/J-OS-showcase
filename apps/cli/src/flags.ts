@@ -1,34 +1,32 @@
-// Flags, parsed with node:util parseArgs. A command's flags come from its args
-// validator (the `exportArgs()` JSON), so a flag's type matches what the server checks.
+// Flags, parsed with node:util parseArgs against a command's flag specs (flagSpecs.ts). A value
+// reads through its kind (flagKinds.ts); a union of objects becomes the one object its flags name.
 import { parseArgs, type ParseArgsConfig } from "node:util";
 
 import { err, ok, Result } from "neverthrow";
 
+import { CliError, describe, usageError } from "./cliError.ts";
+import { parseFlagValue } from "./flagKinds.ts";
 import {
-	CliError,
-	describe,
-	MANIFEST_INVALID_CODE,
-	usageError,
-} from "./cliError.ts";
-import { EXIT_FAILED } from "./exitCodes.ts";
+	LIMIT_FLAG,
+	memberFlagOf,
+	hasOwnLimit,
+	type ArgumentSpec,
+	type GroupMember,
+	isPaginationField,
+	leafSpecsOf,
+	PAGINATION_ARG,
+} from "./flagSpecs.ts";
 import { isRecord } from "./guards.ts";
 
-export type ArgumentKind = "string" | "id" | "number" | "boolean" | "json" | "choice";
-
-export type ArgumentSpec = {
-	/** The Convex argument name, e.g. `personId`. */
-	name: string;
-	/** The flag, e.g. `person-id`. */
-	flag: string;
-	kind: ArgumentKind;
-	optional: boolean;
-	/** The Convex table an id arg points at, e.g. `people`. Only set for id args. */
-	table?: string;
-	/** Set on an id arg the server can resolve from a name (the manifest marks it). */
-	resolvable?: boolean;
-	/** The allowed words of a choice arg: a union of string literals in the validator. */
-	choices?: readonly string[];
-};
+export {
+	argumentSpecs,
+	type ArgumentKind,
+	type ArgumentSpec,
+	hasOwnLimit,
+	leafSpecsOf,
+	memberFlagOf,
+	RESERVED_FLAGS,
+} from "./flagSpecs.ts";
 
 type GlobalFlags = {
 	help: boolean;
@@ -47,17 +45,16 @@ export type ParsedCall = {
 };
 
 export const DEFAULT_LIMIT = 20;
-/** Flags the CLI owns. A command argument may not take one of these names. */
-export const RESERVED_FLAGS: readonly string[] = [
-	"full",
-	"json",
-	"all",
-	"help",
-	"deployment",
-	"limit",
-	"stdin",
-];
-const LIMIT_FLAG = "limit";
+
+/** The one required id arg of a command: the arg a call names with no batch target. Undefined when there is not exactly one. */
+export function requiredIdArgumentOf(specs: readonly ArgumentSpec[]): string | undefined {
+	const [only, ...rest] = specs.filter((spec) => !spec.optional && spec.kind === "id");
+	return rest.length === 0 ? only?.name : undefined;
+}
+/** The table an arg's id points at, by the arg's name. Undefined when the arg is not an id. */
+export function tableOfArgument(specs: readonly ArgumentSpec[], name: string | undefined): string | undefined {
+	return specs.find((spec) => spec.name === name)?.table;
+}
 const DEPLOYMENT_FLAG = "deployment";
 const NO_VALUE_FLAGS: readonly string[] = [
 	"help",
@@ -79,92 +76,12 @@ const GLOBAL_OPTIONS = {
 	limit: { type: "string" },
 	deployment: { type: "string" },
 } as const satisfies NonNullable<ParseArgsConfig["options"]>;
-
-/** The Convex name of the pagination argument. A command that takes it is paged by the CLI. */
-const PAGINATION_ARG = "paginationOpts";
-
-type ValidatorField = {
-	fieldType?: { type?: unknown; tableName?: unknown; value?: unknown };
-	optional?: unknown;
-	resolvable?: unknown;
-};
-
-function toFlag(name: string): string {
-	// oxlint-disable-next-line no-restricted-properties -- a flag name is a CLI token, not UI text
-	return name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-}
-
-function tableOf(field: ValidatorField): string | undefined {
-	const table = field.fieldType?.tableName;
-	return typeof table === "string" ? table : undefined;
-}
-
-/** The words of a union of string literals, e.g. `"people" | "perks"`. Undefined for any other union. */
-function choicesOf(field: ValidatorField): string[] | undefined {
-	const members = field.fieldType?.value;
-	if (field.fieldType?.type !== "union" || !Array.isArray(members)) return undefined;
-	const words = members.map((member: unknown) =>
-		isRecord(member) && member.type === "literal" && typeof member.value === "string" ? member.value : undefined
-	);
-	const literals = words.filter((word): word is string => word !== undefined);
-	return literals.length > 0 && literals.length === words.length ? literals : undefined;
-}
-
-function kindOf(field: ValidatorField): ArgumentKind {
-	const type = field.fieldType?.type;
-	if (type === "id") return "id";
-	if (choicesOf(field) !== undefined) return "choice";
-	if (type === "string") return "string";
-	if (type === "number" || type === "float64" || type === "int64")
-		return "number";
-	if (type === "boolean") return "boolean";
-	return "json";
-}
-
-/**
- * The flags a command takes, read from its args validator JSON. An argument may
- * not use a reserved flag, which is a manifest error; `limit` is the one exception
- * a command may define itself, and then the display `--limit` is not offered for that command.
- */
-export function argumentSpecs(args: unknown): Result<ArgumentSpec[], CliError> {
-	if (!isRecord(args) || !isRecord(args.value)) return ok([]);
-	const specs: ArgumentSpec[] = [];
-	for (const [name, field] of Object.entries(args.value)) {
-		// The CLI fills the pagination argument itself (see withPagination), so no flag is offered.
-		if (name === PAGINATION_ARG && isPaginationField(field)) continue;
-		const spec = specOf(name, isRecord(field) ? field : {});
-		if (spec.isErr()) return err(spec.error);
-		specs.push(spec.value);
-	}
-	return ok(specs);
-}
-
-/** The flag spec of one argument. A name the CLI reserves is a manifest error. */
-function specOf(name: string, validator: ValidatorField): Result<ArgumentSpec, CliError> {
-	const flag = toFlag(name);
-	if (RESERVED_FLAGS.includes(flag) && flag !== LIMIT_FLAG)
-		return err(
-			new CliError(
-				`Command argument "${name}" uses the reserved flag --${flag}. Rename the argument.`,
-				EXIT_FAILED,
-				{ code: MANIFEST_INVALID_CODE }
-			)
-		);
-	const kind = kindOf(validator);
-	const table = kind === "id" ? tableOf(validator) : undefined;
-	const choices = kind === "choice" ? choicesOf(validator) : undefined;
-	return ok({
-		name,
-		flag,
-		kind,
-		optional: validator.optional === true,
-		...(table === undefined ? {} : { table }),
-		...(choices === undefined ? {} : { choices }),
-		...(validator.resolvable === true && { resolvable: true }),
-	});
-}
-
+/** The prefix of the flag that clears a clearable flag (`--no-description`) or sets a boolean to false. */
+const NEGATED_PREFIX = "no-";
 const COMMAND_WORDS = 2;
+
+/** A flag and whether parseArgs reads it as a boolean. */
+type OptionSpec = { flag: string; isBoolean: boolean };
 
 /**
  * Reads the words and global flags of a call before a command's own flags are known.
@@ -250,8 +167,37 @@ function globalFromSeen(seen: ReadonlyMap<string, string | true>): GlobalFlags {
 	};
 }
 
-function optionFor(spec: ArgumentSpec): { type: "boolean" | "string" } {
-	return { type: spec.kind === "boolean" ? "boolean" : "string" };
+/** A flag that `--no-<flag>` negates: a clearable one (cleared to null) and a boolean (set to false). */
+function isNegatable(spec: ArgumentSpec): boolean {
+	return spec.clearable === true || spec.kind === "boolean";
+}
+
+/** The parseArgs options a spec takes: a group's tag, and every flag of its members, each with its `no-` twin. */
+function optionsOf(spec: ArgumentSpec): OptionSpec[] {
+	if (spec.kind === "group")
+		return [
+			...(spec.tagKey === undefined ? [] : [{ flag: spec.flag, isBoolean: false }]),
+			...(spec.members ?? []).flatMap((member) => member.fields.flatMap((field) => optionsOf(field))),
+		];
+	const option = { flag: spec.flag, isBoolean: spec.kind === "boolean" };
+	return isNegatable(spec) ? [option, { flag: NEGATED_PREFIX + spec.flag, isBoolean: true }] : [option];
+}
+
+/**
+ * Reads the `--no-<flag>` options after parseArgs: each is declared as its own boolean option (parseArgs
+ * takes `--no-x` as a boolean option only that way, and never looks past `--`). A clearable flag becomes
+ * null, a boolean false. Both forms at once is an error.
+ */
+function applyNegations(values: Record<string, unknown>, specs: readonly ArgumentSpec[]): Result<void, CliError> {
+	for (const spec of leafSpecsOf(specs).filter((item) => isNegatable(item))) {
+		const negated = NEGATED_PREFIX + spec.flag;
+		const isNegated = values[negated] === true;
+		values[negated] = undefined;
+		if (!isNegated) continue;
+		if (values[spec.flag] !== undefined) return err(usageError(`--${spec.flag} and --no-${spec.flag} cannot be used together.`));
+		values[spec.flag] = spec.clearable === true ? null : false;
+	}
+	return ok(undefined);
 }
 
 /** Parses a whole call against one command's args. Unknown flags are errors. */
@@ -262,7 +208,7 @@ export function parseCall(
 	const options: Record<string, { type: "boolean" | "string" }> = {
 		...GLOBAL_OPTIONS,
 		...Object.fromEntries(
-			specs.map((spec) => [spec.flag, optionFor(spec)])
+			specs.flatMap((spec) => optionsOf(spec)).map((option) => [option.flag, { type: option.isBoolean ? "boolean" : "string" }])
 		),
 	};
 	const parsed = Result.fromThrowable(
@@ -271,17 +217,18 @@ export function parseCall(
 				args: [...argv],
 				options,
 				allowPositionals: true,
-				allowNegative: true,
+				allowNegative: false,
 				strict: true,
 			}),
 		(cause) => usageError(describe(cause))
 	)();
 	if (parsed.isErr()) return err(parsed.error);
-	const values: Record<string, unknown> = parsed.value.values;
+	const values: Record<string, unknown> = { ...parsed.value.values };
+	const negations = applyNegations(values, specs);
+	if (negations.isErr()) return err(negations.error);
 	const args = collectArgs(values, specs);
 	if (args.isErr()) return err(args.error);
-	const hasOwnLimit = specs.some((spec) => spec.flag === LIMIT_FLAG);
-	const global = globalFlags(values, hasOwnLimit);
+	const global = globalFlags(values, hasOwnLimit(specs));
 	if (
 		global.limit !== undefined &&
 		(!Number.isInteger(global.limit) || global.limit < 1)
@@ -296,7 +243,7 @@ export function parseCall(
 
 function globalFlags(
 	values: Record<string, unknown>,
-	hasOwnLimit: boolean
+	hasLimitArgument: boolean
 ): GlobalFlags {
 	const limit = typeof values.limit === "string" ? values.limit : undefined;
 	return {
@@ -305,17 +252,12 @@ function globalFlags(
 		json: values.json === true,
 		full: values.full === true,
 		stdin: values.stdin === true,
-		limit: hasOwnLimit || limit === undefined ? undefined : Number(limit),
+		limit: hasLimitArgument || limit === undefined ? undefined : Number(limit),
 		deployment:
 			typeof values.deployment === "string"
 				? values.deployment
 				: undefined,
 	};
-}
-
-/** Whether an args validator field is an object: the pagination options are one. */
-function isPaginationField(field: unknown): boolean {
-	return isRecord(field) && isRecord(field.fieldType) && field.fieldType.type === "object";
 }
 
 /** Whether a command is paginated: its args take the pagination options. The manifest decides, not the result. */
@@ -332,29 +274,6 @@ export function withPagination(call: ParsedCall, args: unknown): ParsedCall {
 	};
 }
 
-function convert(spec: ArgumentSpec, raw: unknown): Result<unknown, CliError> {
-	if (spec.kind === "choice") {
-		const choices = spec.choices ?? [];
-		return choices.includes(String(raw))
-			? ok(raw)
-			: err(usageError(`--${spec.flag} takes one of: ${choices.join(", ")}.`));
-	}
-	if (spec.kind === "number") {
-		const value = Number(raw);
-		if (typeof raw === "string" && raw !== "" && Number.isFinite(value))
-			return ok(value);
-		return err(usageError(`--${spec.flag} takes a number.`));
-	}
-	if (spec.kind === "json") {
-		const parsed = Result.fromThrowable(
-			() => JSON.parse(String(raw)) as unknown,
-			() => usageError(`--${spec.flag} takes JSON.`)
-		)();
-		return parsed;
-	}
-	return ok(raw);
-}
-
 /** The first required argument the call did not give, as the error parseCall would raise. */
 export function missingArgument(
 	specs: readonly ArgumentSpec[],
@@ -367,11 +286,95 @@ export function missingArgument(
 }
 
 function missingError(spec: ArgumentSpec): CliError {
+	if (spec.kind === "group")
+		return usageError(
+			spec.tagKey === undefined
+				? `Missing one of ${flagsOfMembers(spec).join(", ")}.`
+				: `Missing --${spec.flag}.`,
+			"ArgumentMissing"
+		);
 	const text =
 		spec.kind === "boolean"
 			? `Missing --${spec.flag} or --no-${spec.flag}.`
 			: `Missing --${spec.flag}.`;
 	return usageError(text, "ArgumentMissing");
+}
+
+/** The first flag of each member of an untagged union, with its dashes. */
+function flagsOfMembers(group: ArgumentSpec): string[] {
+	return (group.members ?? []).map((member) => memberFlagOf(group, member));
+}
+
+/** Reads one flag, or one group, from the parsed values. Undefined when an optional one was not given. */
+function collectOne(values: Record<string, unknown>, spec: ArgumentSpec): Result<unknown, CliError> {
+	if (spec.kind === "group") return collectGroup(values, spec);
+	const raw = values[spec.flag];
+	// A clearable flag cleared with --no-<flag> is null (see parseCall).
+	if (spec.clearable === true && raw === null) return ok(null);
+	if (raw === undefined) return spec.optional ? ok(undefined) : err(missingError(spec));
+	if (spec.kind === "boolean") return ok(raw);
+	return parseFlagValue(spec, typeof raw === "string" ? raw : "");
+}
+
+/** A union of objects: the one member the flags name, built as the object the server takes. */
+function collectGroup(values: Record<string, unknown>, group: ArgumentSpec): Result<unknown, CliError> {
+	const members = group.members ?? [];
+	if (group.tagKey !== undefined) return collectTagged(values, group, members);
+	return collectUntagged(values, group, members);
+}
+
+/** The flags of the given values, each once: members may share a flag. */
+function givenFlags(values: Record<string, unknown>, members: readonly GroupMember[]): string[] {
+	const flags = members.flatMap((member) => member.fields.map((field) => field.flag));
+	return [...new Set(flags)].filter((flag) => values[flag] !== undefined);
+}
+
+/**
+ * An untagged union: the member is the one whose fields cover every flag given. Members may share a
+ * field (`--until`), so when several cover the call, the one whose required fields are all given wins.
+ */
+function collectUntagged(values: Record<string, unknown>, group: ArgumentSpec, members: readonly GroupMember[]): Result<unknown, CliError> {
+	const given = givenFlags(values, members);
+	if (given.length === 0) return group.optional ? ok(undefined) : err(missingError(group));
+	const covering = members.filter((member) => given.every((flag) => member.fields.some((field) => field.flag === flag)));
+	const complete = covering.filter((member) => member.fields.every((field) => field.optional || values[field.flag] !== undefined));
+	const [member, ...others] = complete.length > 0 ? complete : covering;
+	if (others.length > 0 || member === undefined) return err(usageError(`Use one of ${flagsOfMembers(group).join(" or ")}, not both.`));
+	return collectMember(values, member);
+}
+
+/** A tagged union: the tag picks the member; a field of another member is an error. Members are compared by flag. */
+function collectTagged(values: Record<string, unknown>, group: ArgumentSpec, members: readonly GroupMember[]): Result<unknown, CliError> {
+	const tag = values[group.flag];
+	const given = givenFlags(values, members);
+	if (tag === undefined) {
+		const [first] = given;
+		if (first !== undefined) return err(usageError(`--${first} needs --${group.flag}.`));
+		return group.optional ? ok(undefined) : err(missingError(group));
+	}
+	const member = members.find((item) => item.tag === tag);
+	if (member === undefined) return err(usageError(`--${group.flag} takes one of: ${(group.choices ?? []).join(", ")}.`));
+	const own = new Set(member.fields.map((field) => field.flag));
+	const stray = given.find((flag) => !own.has(flag));
+	if (stray !== undefined) return err(strayError(stray, group, member, members));
+	return collectMember(values, member, { [group.tagKey ?? ""]: member.tag });
+}
+
+/** A flag of another member of a tagged union, given with this tag. */
+function strayError(stray: string, group: ArgumentSpec, member: GroupMember, members: readonly GroupMember[]): CliError {
+	const owner = members.find((item) => item.fields.some((field) => field.flag === stray));
+	return usageError(`--${stray} belongs to --${group.flag} ${owner?.tag ?? ""}, not ${member.tag ?? ""}.`);
+}
+
+/** One member's fields, read in turn. A required field the member lacks is the error. */
+function collectMember(values: Record<string, unknown>, member: GroupMember, start: Record<string, unknown> = {}): Result<unknown, CliError> {
+	const object: Record<string, unknown> = { ...start };
+	for (const field of member.fields) {
+		const value = collectOne(values, field);
+		if (value.isErr()) return err(value.error);
+		if (value.value !== undefined) object[field.name] = value.value;
+	}
+	return ok(object);
 }
 
 function collectArgs(
@@ -380,14 +383,9 @@ function collectArgs(
 ): Result<Record<string, unknown>, CliError> {
 	const args: Record<string, unknown> = {};
 	for (const spec of specs) {
-		const raw = values[spec.flag];
-		if (raw === undefined) {
-			if (!spec.optional) return err(missingError(spec));
-			continue;
-		}
-		const converted = convert(spec, raw);
-		if (converted.isErr()) return err(converted.error);
-		args[spec.name] = converted.value;
+		const value = collectOne(values, spec);
+		if (value.isErr()) return err(value.error);
+		if (value.value !== undefined) args[spec.name] = value.value;
 	}
 	return ok(args);
 }

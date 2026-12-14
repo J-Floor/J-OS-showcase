@@ -62,6 +62,8 @@ export function DescriptionField<Key = unknown>(props: {
 	maxLength?: number;
 	/** Shown but not editable, until the sheet's edit toggle is on. */
 	readOnly?: boolean;
+	/** Keeps the "Description" label as the accessible name but hides it visually, as a DS field does. */
+	labelHidden?: boolean | undefined;
 	/** The entity's description field, when a table column shows it too:
 	 *  the text flies between them. */
 	field?: FieldDefinition;
@@ -86,6 +88,7 @@ export function DescriptionField<Key = unknown>(props: {
 					<>
 						<TextArea<Key>
 							label="Description"
+							labelHidden={props.labelHidden}
 							maxLength={props.maxLength}
 							autoresize
 							value={props.value}
@@ -99,7 +102,11 @@ export function DescriptionField<Key = unknown>(props: {
 					</>
 				}
 			>
-				<span id={labelId} class={styles.label}>
+				<span
+					id={labelId}
+					class={styles.label}
+					data-hidden={props.labelHidden ? "" : undefined}
+				>
 					Description
 				</span>
 				<div
@@ -107,7 +114,16 @@ export function DescriptionField<Key = unknown>(props: {
 					aria-labelledby={labelId}
 					class={styles.readOnly}
 				>
-					<LinkifiedText text={props.value ?? ""} />
+					<Show
+						when={props.value}
+						fallback={
+							<span class={styles.empty} data-empty="">
+								—
+							</span>
+						}
+					>
+						{(text) => <LinkifiedText text={text()} />}
+					</Show>
 				</div>
 			</Show>
 		</div>

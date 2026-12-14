@@ -2,7 +2,11 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-import { activityKind, activityModule } from "./lib/activity/kinds.ts";
+import {
+	activityKind,
+	activityModule,
+	activityPage,
+} from "./lib/activity/kinds.ts";
 import { roleCountsValidator, viewSummaryValidator } from "./lib/appViews.ts";
 import {
 	chatHeartbeat,
@@ -541,6 +545,8 @@ export default defineSchema({
 		at: v.number(),
 		kind: activityKind,
 		module: activityModule,
+		// Written by `logActivity` from PAGE_OF.
+		page: activityPage,
 		actor: v.union(
 			v.literal("person"),
 			v.literal("system"),
@@ -583,9 +589,12 @@ export default defineSchema({
 		.index("by_personId_and_kind_and_at", ["personId", "kind", "at"])
 		.index("by_module_and_actorId_and_at", ["module", "actorId", "at"])
 		.index("by_module_and_personId_and_at", ["module", "personId", "at"])
+		.index("by_page_and_at", ["page", "at"])
+		.index("by_page_and_actorId_and_at", ["page", "actorId", "at"])
+		.index("by_page_and_personId_and_at", ["page", "personId", "at"])
 		.searchIndex("search_text", {
 			searchField: "searchText",
-			filterFields: ["module", "actorId", "personId"],
+			filterFields: ["module", "page", "actorId", "personId"],
 		}),
 	/**
 	 * Per-person UI state that changes often (the last module route viewed).
@@ -1167,6 +1176,9 @@ export default defineSchema({
 				argsJson: v.string(),
 				label: v.string(),
 				status: v.union(v.literal("open"), v.literal("used")),
+				// The card a held call shows (`cli/heldCard.ts`), as JSON. Optional: a
+				// decided or expired approval keeps no record data (`withoutCard`).
+				cardJson: v.optional(v.string()),
 			})
 		),
 		state: v.union(

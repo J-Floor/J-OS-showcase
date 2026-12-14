@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import { gatedInHandler } from "./functions.ts";
 
-const SPEC = { command: "x.y", describe: "d", whenToUse: "w" };
+const SPEC = {
+	command: "x.y",
+	entity: "thing",
+	done: "done",
+	action: "act",
+	target: "none",
+	describe: "d",
+	whenToUse: "w",
+};
 
 function argumentNamesOf(function_: object): string[] {
 	const exported = (function_ as { exportArgs: () => string }).exportArgs();

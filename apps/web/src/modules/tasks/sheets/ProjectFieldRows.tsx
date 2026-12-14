@@ -2,13 +2,20 @@ import {
 	type CommitResult,
 	type FieldInputEvent,
 	Input,
-	PropertyRow,
 } from "@j-os/design-system";
-import { type Accessor, type JSX } from "solid-js";
+import { type Accessor, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { NAME_MAX, TEXT_MAX } from "../../../../convex/lib/validate.ts";
 import { PersonSelect } from "../../../shared/components/PersonSelect.tsx";
+import { heldNameOf } from "../../../shared/entity/cardEntry.ts";
+import {
+	type CardMode,
+	isShown,
+	modeOf,
+	ModeRow,
+	ModeValue,
+} from "../../../shared/entity/cardMode.tsx";
 import { createEntityPatch } from "../../../shared/entity/createEntityPatch.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import type { SyncedField } from "../../../shared/syncedField.ts";
@@ -23,7 +30,9 @@ import {
 	projectDatesPatch,
 } from "./projectDates.ts";
 import styles from "./ProjectSheet.module.scss";
+import { ReadTitle } from "./ReadTitle.tsx";
 import { SheetDescriptionRow } from "./SheetDescriptionRow.tsx";
+import { dateTextOf } from "./taskTextValues.ts";
 
 /** The project's fields as the rows show and commit them. A saved project
  *  binds them to its row; a create form binds them to local state. */
@@ -35,74 +44,206 @@ export type ProjectRowFields = {
 	description: SyncedField<string | null, Id<"projects">>;
 };
 
+/** The fields a project's rows show, by the record's schema names. */
+export type ProjectField =
+	| "name"
+	| "leaderId"
+	| "startDate"
+	| "endDate"
+	| "description";
+
+/** The leader's copy when no leader is held: the picker's placeholder. */
+const NO_LEADER = "No leader";
+
+/** The leader and the start and end dates: the rows a project's detail shows. */
+function ProjectDetailRows(props: {
+	fields: ProjectRowFields;
+	resetKey: Id<"projects"> | undefined;
+	people: Person[];
+	mode: CardMode<ProjectField>;
+	names: Readonly<Record<string, string>>;
+}): JSX.Element {
+	return (
+		<>
+			<ModeRow
+				mode={props.mode}
+				name="leaderId"
+				title={{ field: projectFields.leaderId }}
+				field={props.fields.leaderId}
+			>
+				{(field, isLocked) => (
+					<Show
+						when={!isLocked}
+						fallback={
+							<span>
+								{heldNameOf(props.names, field.value()) ??
+									NO_LEADER}
+							</span>
+						}
+					>
+						<PersonSelect
+							label={projectFields.leaderId.label}
+							people={props.people}
+							value={field.value()}
+							placeholder="No leader"
+							allowClearing
+							resetKey={props.resetKey}
+							onCommit={(id, key) => field.commit(id, key)}
+						/>
+					</Show>
+				)}
+			</ModeRow>
+
+			<ModeRow
+				mode={props.mode}
+				name="startDate"
+				title={{ field: projectFields.startDate }}
+				field={props.fields.startDate}
+			>
+				{(field, isLocked) => (
+					<Show
+						when={!isLocked}
+						fallback={<span>{dateTextOf(field.value())}</span>}
+					>
+						<DateField
+							label={projectFields.startDate.label}
+							value={field.value()}
+							resetKey={props.resetKey}
+							onCommit={(ms, key) => field.commit(ms, key)}
+						/>
+					</Show>
+				)}
+			</ModeRow>
+
+			<ModeRow
+				mode={props.mode}
+				name="endDate"
+				title={{ field: projectFields.endDate }}
+				field={props.fields.endDate}
+			>
+				{(field, isLocked) => (
+					<Show
+						when={!isLocked}
+						fallback={<span>{dateTextOf(field.value())}</span>}
+					>
+						<DateField
+							label={projectFields.endDate.label}
+							value={field.value()}
+							resetKey={props.resetKey}
+							onCommit={(ms, key) => field.commit(ms, key)}
+						/>
+					</Show>
+				)}
+			</ModeRow>
+		</>
+	);
+}
+
+/** The name row: an input, or the name as text. */
+function NameRow(props: {
+	fields: ProjectRowFields;
+	mode: CardMode<ProjectField>;
+	resetKey: Id<"projects"> | undefined;
+	onInput?:
+		| ((name: "name" | "description", text: string) => void)
+		| undefined;
+}): JSX.Element {
+	return (
+		<Show when={isShown(modeOf(props.mode), "name")}>
+			<ModeValue
+				mode={modeOf(props.mode)}
+				name="name"
+				label="Name"
+				field={props.fields.name}
+			>
+				{(field, isLocked, isLabelHidden) => (
+					<Show
+						when={!isLocked}
+						fallback={
+							<ReadTitle
+								label="Name"
+								labelHidden={isLabelHidden}
+								value={field.value()}
+							/>
+						}
+					>
+						<Input
+							label="Name"
+							maxLength={NAME_MAX}
+							required
+							class={styles.nameInput}
+							placeholder="Project name"
+							value={field.value()}
+							resetKey={props.resetKey}
+							onCommit={(value, key) => field.commit(value, key)}
+							onInput={(
+								event: FieldInputEvent<HTMLInputElement>
+							) => {
+								props.onInput?.(
+									"name",
+									event.currentTarget.value
+								);
+							}}
+						/>
+					</Show>
+				)}
+			</ModeValue>
+		</Show>
+	);
+}
+
 /** The project's editable rows, in order: name, leader, start and end,
- *  description. `onInput` hears each keystroke in a text field. */
+ *  description. `onInput` hears each keystroke in a text field. `mode` shows
+ *  only the fields it names, read-only (the CLI card); edit is the default. */
 export function ProjectRows(props: {
 	fields: ProjectRowFields;
 	resetKey: Id<"projects"> | undefined;
 	people: Person[];
+	mode?: CardMode<ProjectField>;
+	/** The display names a held record carries, by id. The read and cli text views use them. */
+	names?: Readonly<Record<string, string>>;
 	onInput?:
 		| ((name: "name" | "description", text: string) => void)
 		| undefined;
 }): JSX.Element {
 	return (
 		<>
-			<Input
-				label="Name"
-				maxLength={NAME_MAX}
-				required
-				class={styles.nameInput}
-				placeholder="Project name"
-				value={props.fields.name.value()}
+			<NameRow
+				fields={props.fields}
+				mode={modeOf(props.mode)}
 				resetKey={props.resetKey}
-				onCommit={(value, key) => props.fields.name.commit(value, key)}
-				onInput={(event: FieldInputEvent<HTMLInputElement>) => {
-					props.onInput?.("name", event.currentTarget.value);
-				}}
+				onInput={props.onInput}
 			/>
 
-			<PropertyRow field={projectFields.leaderId}>
-				<PersonSelect
-					label={projectFields.leaderId.label}
-					people={props.people}
-					value={props.fields.leaderId.value()}
-					placeholder="No leader"
-					allowClearing
-					resetKey={props.resetKey}
-					onCommit={(id, key) =>
-						props.fields.leaderId.commit(id, key)
-					}
-				/>
-			</PropertyRow>
-
-			<PropertyRow field={projectFields.startDate}>
-				<DateField
-					label={projectFields.startDate.label}
-					value={props.fields.startDate.value()}
-					resetKey={props.resetKey}
-					onCommit={(ms, key) =>
-						props.fields.startDate.commit(ms, key)
-					}
-				/>
-			</PropertyRow>
-
-			<PropertyRow field={projectFields.endDate}>
-				<DateField
-					label={projectFields.endDate.label}
-					value={props.fields.endDate.value()}
-					resetKey={props.resetKey}
-					onCommit={(ms, key) => props.fields.endDate.commit(ms, key)}
-				/>
-			</PropertyRow>
-
-			<SheetDescriptionRow
-				description={props.fields.description}
+			<ProjectDetailRows
+				fields={props.fields}
 				resetKey={props.resetKey}
-				maxLength={TEXT_MAX}
-				onInput={(text: string) => {
-					props.onInput?.("description", text);
-				}}
+				people={props.people}
+				mode={modeOf(props.mode)}
+				names={props.names ?? {}}
 			/>
+
+			<Show when={isShown(modeOf(props.mode), "description")}>
+				<ModeValue
+					mode={modeOf(props.mode)}
+					name="description"
+					label="Description"
+					field={props.fields.description}
+				>
+					{(field, isLocked, isLabelHidden) => (
+						<SheetDescriptionRow
+							description={field}
+							labelHidden={isLabelHidden}
+							readOnly={isLocked}
+							resetKey={props.resetKey}
+							maxLength={TEXT_MAX}
+							onInput={(text: string) => {
+								props.onInput?.("description", text);
+							}}
+						/>
+					)}
+				</ModeValue>
+			</Show>
 		</>
 	);
 }

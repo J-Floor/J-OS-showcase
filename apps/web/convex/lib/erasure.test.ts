@@ -22,6 +22,7 @@ const DOOR = {
 	at: 1,
 	kind: "door.unlock",
 	module: "door",
+	page: "space",
 	actor: "person",
 	details: { type: "door", trigger: "app", lockNames: ["Downstairs"] },
 } satisfies Partial<Doc<"activityLog">>;
@@ -89,6 +90,7 @@ describe("legacyAddressRows reads activity-log rows", () => {
 				at: 1,
 				kind: "application.submitted",
 				module: "people",
+				page: "community",
 				actor: "unknown",
 				email: "old-door@example.com",
 				details: { type: "none" },

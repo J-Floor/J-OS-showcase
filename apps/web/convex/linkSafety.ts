@@ -34,6 +34,10 @@ export const flagged = can("view")
 	.the("App")
 	.viaCli({
 		command: "links.flagged",
+		entity: "link",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"Return which of the given URLs the link-safety check has flagged, with the threat type.",
 		whenToUse:

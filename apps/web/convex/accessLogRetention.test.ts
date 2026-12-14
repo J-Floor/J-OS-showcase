@@ -8,7 +8,7 @@ import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { RETENTION_BATCH, TWELVE_MONTHS } from "./accessLogRetention.ts";
-import { type ActivityKind, MODULE_OF } from "./lib/activity/kinds.ts";
+import { PAGE_OF, type ActivityKind, MODULE_OF } from "./lib/activity/kinds.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("/convex/**/*.*s");
@@ -112,6 +112,7 @@ function activityRow(
 		kind,
 		at,
 		module: MODULE_OF[kind],
+		page: PAGE_OF[MODULE_OF[kind]],
 		actor: "system",
 		details,
 	};

@@ -10,6 +10,10 @@ export function SheetDescriptionRow<Key = unknown>(props: {
 	resetKey: Key | undefined;
 	maxLength: number;
 	onInput?: ((text: string) => void) | undefined;
+	/** Shows the text, takes no input. */
+	readOnly?: boolean | undefined;
+	/** Keeps the label as the accessible name, hidden visually. */
+	labelHidden?: boolean | undefined;
 }): JSX.Element {
 	return (
 		<DescriptionField
@@ -18,6 +22,8 @@ export function SheetDescriptionRow<Key = unknown>(props: {
 			resetKey={props.resetKey}
 			maxLength={props.maxLength}
 			onInput={props.onInput}
+			readOnly={props.readOnly === true}
+			labelHidden={props.labelHidden}
 		/>
 	);
 }

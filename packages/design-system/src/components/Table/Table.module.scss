@@ -1,5 +1,6 @@
 @use "sass:list";
 @use "sass:string";
+@use "../../styles/groupHeader" as groupHeader;
 @use "../../styles/hover";
 @use "../../styles/icon-button";
 @use "../../styles/typography" as typo;
@@ -398,9 +399,7 @@ $track-properties: ();
 }
 
 .groupCount {
-	color: var(--jf-fg-muted);
-
-	@include typo.jf-typo-body-regular;
+	@include groupHeader.count;
 }
 
 /* Group-header row: spans every track, reads like a sub-header. A 16px
@@ -412,26 +411,12 @@ $track-properties: ();
 .groupRow td.groupCell {
 	grid-column: 1 / -1;
 	padding: 0;
-	background-color: var(--jf-surface-bg-overlay);
-	background-clip: padding-box;
-	border-block-start: 16px solid transparent;
+
+	@include groupHeader.bar;
 }
 
 .groupToggle {
-	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
-	display: flex;
-	gap: var(--jf-spacing-near);
-	align-items: center;
-	inline-size: 100%;
-	padding-block: var(--jf-spacing-near);
-	padding-inline: var(--jf-spacing-near);
-	color: var(--jf-fg-strong);
-	text-align: start;
-	cursor: pointer;
-	background: transparent;
-	border: none;
-
-	@include typo.jf-typo-body-bold;
+	@include groupHeader.toggle;
 }
 
 /* When selection is on, centre the expand indicator in a 48px lane so it shares
@@ -442,10 +427,7 @@ $track-properties: ();
 }
 
 .groupIndicator {
-	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
-	display: inline-flex;
-	align-items: center;
-	color: var(--jf-fg-muted);
+	@include groupHeader.indicator;
 
 	.groupToggleSelectable & {
 		flex: 0 0 48px;

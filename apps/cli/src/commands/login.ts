@@ -4,7 +4,10 @@ import { CliError, networkError } from "../cliError.ts";
 import type { Deployment } from "../config.ts";
 import { EXIT_FAILED, EXIT_OK } from "../exitCodes.ts";
 import { isRecord } from "../guards.ts";
-import { nextLine } from "../help.ts";
+import { type CarriedFlags, nextLine } from "../help.ts";
+import { ROOT_HELP, SIGN_IN_COMMAND, SIGN_OUT_COMMAND } from "../names.ts";
+import { fenced } from "../output.ts";
+import { printable, SUCCESS_MARK } from "../present.ts";
 import {
 	HTTP_FORBIDDEN,
 	HTTP_GONE,
@@ -14,9 +17,11 @@ import {
 	HTTP_SERVER_ERROR_MIN,
 	HTTP_SERVICE_UNAVAILABLE,
 	HTTP_TOO_MANY_REQUESTS,
+	HTTP_UNAUTHORIZED,
 } from "../httpStatus.ts";
-import { zurichDateTime, zurichTime } from "../time.ts";
-import { save, type TokenStoreDeps } from "../tokenStore.ts";
+import { zoneDateTime, zoneTime } from "../time.ts";
+import { load, save, type TokenStoreDeps } from "../tokenStore.ts";
+import { bearerGet } from "../session.ts";
 
 import {
 	INITIAL_LOGIN_STATE,
@@ -30,12 +35,12 @@ import {
 } from "./loginMachine.ts";
 
 const POLL_INTERVAL_MS = 5_000;
-const HEADING = "◆ Approve this login in your browser";
+/** The command waits for the approval and prints the sign-in when it lands: an agent runs it in the background. */
+const KEEP_RUNNING_LINE =
+	"Keep this command running until it prints Signed in. Stopping it ends the wait; the link then expires unused.";
+const HEADING = "◆ A board member approves this login in J floor";
 const WAITING_SUFFIX = " · waiting…";
-const NEXT_HINT = nextLine([
-	"jfloor (overview)",
-	"jfloor <module> --help (commands)",
-]);
+const SESSION_PATH = "/api/auth/get-session";
 
 // Poll replies that carry no data beyond their status.
 const POLL_BY_STATUS: Record<number, Poll> = {
@@ -47,7 +52,10 @@ const POLL_BY_STATUS: Record<number, Poll> = {
 
 type LoginInput = {
 	target: Deployment;
+	carried: CarriedFlags;
 	siteUrl: string;
+	/** The site's zone, from the command list: the times login prints read in it. */
+	siteTimeZone: string;
 	hostname: string;
 	fetch: typeof fetch;
 	store: TokenStoreDeps;
@@ -62,11 +70,52 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 	return isRecord(body) ? body : {};
 }
 
+/** The name a session's user goes by, from better-auth's get-session body. Undefined when the body has no user. */
+export function signedInNameOf(body: unknown): string | undefined {
+	if (!isRecord(body) || !isRecord(body.user)) return undefined;
+	const { name, email } = body.user;
+	if (typeof name === "string" && name.trim() !== "") return name;
+	return typeof email === "string" && email !== "" ? email : undefined;
+}
+
+/**
+ * Who this machine is signed in as on the deployment, from the stored token. Null when nothing is
+ * stored or the server no longer knows the session: a stale token must not block a new sign-in.
+ */
+async function storedSignIn(
+	input: LoginInput
+): Promise<Result<string | null, CliError>> {
+	const stored = await load(input.target, input.store);
+	if (stored === null) return ok(null);
+	const sent = await bearerGet(`${input.siteUrl}${SESSION_PATH}`, stored, input.fetch);
+	if (sent.isErr()) return err(sent.error);
+	const response = sent.value;
+	if (
+		response.status === HTTP_UNAUTHORIZED ||
+		response.status === HTTP_FORBIDDEN
+	)
+		return ok(null);
+	if (!response.ok)
+		return err(
+			new CliError(
+				`J-OS refused the sign-in check (HTTP ${response.status}). Retry in a moment.`,
+				EXIT_FAILED
+			)
+		);
+	return ok(signedInNameOf(await readJson(response)) ?? null);
+}
+
+/** The refusal to sign in twice: the status line, the stored name in its fence, then the logout that ends it. */
+function alreadySignedInLines(input: LoginInput, name: string): string[] {
+	return [
+		`Already signed in to ${input.target} on this machine.`,
+		...fenced([printable(name)]),
+		nextLine([SIGN_OUT_COMMAND], input.carried),
+	];
+}
+
 function unexpectedReply(status: number): CliError {
-	return new CliError(
-		`Unexpected reply from J-OS (HTTP ${status}). Run jfloor login again.`,
-		EXIT_FAILED
-	);
+	return new CliError(`Unexpected reply from J-OS (HTTP ${status}).`, EXIT_FAILED);
 }
 
 async function startLogin(
@@ -169,8 +218,9 @@ function printStartBlock(input: LoginInput, started: Started): void {
 	input.print(HEADING);
 	input.print(`  ${started.url}`);
 	input.print(
-		`  valid until ${zurichTime(started.expiresAt)}${WAITING_SUFFIX}`
+		`  valid until ${zoneTime(started.expiresAt, input.siteTimeZone)}${WAITING_SUFFIX}`
 	);
+	input.print(KEEP_RUNNING_LINE);
 }
 
 function fallbackNotice(reason: string, path: string): string {
@@ -204,8 +254,25 @@ async function saveSession(
 	return transition(state, event);
 }
 
+/** The exit code to stop with when this machine may not start a sign-in, or undefined to go on. */
+async function refusedBeforeStart(input: LoginInput): Promise<number | undefined> {
+	// One sign-in per machine and deployment: a second login would leave the first session live.
+	const current = await storedSignIn(input);
+	if (current.isErr()) {
+		input.printError(current.error.message);
+		input.printError(nextLine([SIGN_IN_COMMAND], input.carried));
+		return current.error.exitCode;
+	}
+	if (current.value === null) return undefined;
+	for (const line of alreadySignedInLines(input, current.value))
+		input.printError(line);
+	return EXIT_FAILED;
+}
+
 // Drives the state machine: all sleeps, polls, and saves happen here.
 export async function runLogin(input: LoginInput): Promise<number> {
+	const refused = await refusedBeforeStart(input);
+	if (refused !== undefined) return refused;
 	const started = await startLogin(input);
 	if (started.isOk()) printStartBlock(input, started.value);
 	let state: LoginState = transition(
@@ -228,16 +295,19 @@ export async function runLogin(input: LoginInput): Promise<number> {
 	}
 	if (state.kind === "stopped") {
 		input.printError(state.error.message);
+		input.printError(nextLine([SIGN_IN_COMMAND], input.carried));
 		return state.error.exitCode;
 	}
 	if (state.kind !== "signedIn") {
 		// Unreachable: a successful start always moves the machine to waiting.
 		return EXIT_FAILED;
 	}
-	input.print(`✔ Signed in as ${state.name} (${state.tier})`);
+	input.print(`${SUCCESS_MARK} Signed in to ${input.target} as`);
+	const nameLines = fenced([printable(`${state.name} (${state.tier})`)]);
+	for (const line of nameLines) input.print(line);
 	input.print(
-		`  session ${input.hostname} · ends ${zurichDateTime(new Date(state.expiresAtMs))}`
+		`  this machine ${input.hostname} · session ends ${zoneDateTime(new Date(state.expiresAtMs), input.siteTimeZone)}`
 	);
-	input.print(NEXT_HINT);
+	input.print(nextLine([ROOT_HELP], input.carried));
 	return EXIT_OK;
 }

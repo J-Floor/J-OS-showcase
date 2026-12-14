@@ -1,6 +1,6 @@
 {
 	"name": "@j-os/cli",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"bin": {
 		"jfloor": "src/main.ts"
@@ -13,6 +13,7 @@
 		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives src && bun ../../packages/lint-typed/src/cli.ts"
 	},
 	"dependencies": {
+		"@internationalized/date": "^3.12.4",
 		"@napi-rs/keyring": "2.1.2",
 		"convex": "catalog:",
 		"listr2": "11.4.1",

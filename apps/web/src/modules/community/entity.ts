@@ -3,6 +3,7 @@ import type { Accessor } from "solid-js";
 import { displayName } from "../../../convex/lib/names.ts";
 import type { PersonRow } from "../../../convex/people.ts";
 import { prefetchSpec } from "../../shared/data/queryKeeper.ts";
+import { cliCardsFrom } from "../../shared/entity/cardEntry.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
 import { lazyPeek } from "../../shared/entity/lazyPeek.tsx";
 import { ICONS } from "../../shared/icons.ts";
@@ -66,3 +67,8 @@ export const personEntity: EntityDescriptor<PersonRow> = {
 		import("./PersonPeek.tsx").then((module) => module.PersonPeek)
 	),
 };
+
+/** The CLI approval cards for this module's held commands, loaded on demand. */
+export const loadCommunityCliCards = cliCardsFrom(() =>
+	import("./cli/personCliCards.tsx").then((module) => module.PEOPLE_CLI_CARDS)
+);

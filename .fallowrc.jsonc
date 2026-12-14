@@ -1,6 +1,7 @@
 {
 	"$schema": "./node_modules/fallow/schema.json",
-	"ignorePatterns": ["legacy/**"],
+	// Canvas boards saved with a spec are design snapshots; their ./support.js loader lives in the canvas tool.
+	"ignorePatterns": ["legacy/**", "docs/superpowers/**/*.dc.html"],
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
 		"apps/web/vitest.mutation.config.ts",

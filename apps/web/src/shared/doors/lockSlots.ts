@@ -1,3 +1,4 @@
+import { SLOT_LABEL } from "../../../convex/lib/activity/titles.ts";
 import { type LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { ICONS } from "../icons.ts";
 
@@ -13,12 +14,12 @@ type SlotInfo = {
 
 const SLOT_INFO: Record<LockSlot, SlotInfo> = {
 	downstairs: {
-		label: "Downstairs",
+		label: SLOT_LABEL.downstairs,
 		buttonLabel: "Downstairs",
 		icon: ICONS.doorStreet,
 	},
 	upstairs: {
-		label: "Upstairs",
+		label: SLOT_LABEL.upstairs,
 		buttonLabel: "Upstairs (4th floor)",
 		icon: ICONS.door,
 	},

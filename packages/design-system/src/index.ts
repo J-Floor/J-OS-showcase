@@ -29,6 +29,10 @@ export {
 	type LockIconProps,
 } from "./components/LockIcon/LockIcon.tsx";
 export { Kbd, type KbdProps } from "./components/Kbd/Kbd.tsx";
+export {
+	InlineCode,
+	type InlineCodeProps,
+} from "./components/InlineCode/InlineCode.tsx";
 export { isTypingTarget } from "./utils/typingTarget.ts";
 export { OWN_GESTURES_ATTR } from "./utils/swipe.ts";
 export { createHoverIntent, HOVER_INTENT_MS } from "./utils/hoverIntent.ts";
@@ -328,6 +332,8 @@ export {
 	type TimelineEntry,
 	type TimelineProps,
 } from "./components/Timeline/Timeline.tsx";
+export { Change, type ChangeProps } from "./components/Change/Change.tsx";
+export { dayLabel } from "./components/Timeline/timelineDay.ts";
 export { Chip, type ChipProps } from "./components/Chip/Chip.tsx";
 export {
 	ToggleChip,

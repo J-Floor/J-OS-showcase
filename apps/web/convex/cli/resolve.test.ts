@@ -173,11 +173,13 @@ describe("cli resolve: names", () => {
 		);
 		expect(result.matches).toEqual([
 			{
+				table: "events",
 				id: expect.any(String) as string,
 				label: "Jean-Pierre",
 				exact: true,
 			},
 			{
+				table: "events",
 				id: expect.any(String) as string,
 				label: "Jean-Pierre Party",
 				exact: false,
@@ -321,7 +323,14 @@ describe("cli resolve: names", () => {
 		const caller = asBoardCli(backend);
 
 		expect(await resolveAs(caller, "events", eventId)).toEqual({
-			matches: [{ id: eventId, label: "Open house", exact: true }],
+			matches: [
+				{
+					table: "events",
+					id: eventId,
+					label: "Open house",
+					exact: true,
+				},
+			],
 		});
 		// Not a real id, so it is looked up as a name, and no event has that name.
 		expect(
@@ -454,5 +463,35 @@ describe("cli resolve: rows the caller could list", () => {
 
 		const member = backend.withIdentity({ email: "alan@example.com" });
 		expect(await matchesOf(member, "perks", "old gym")).toHaveLength(1);
+	});
+});
+
+describe("cli labels: the names of ids a write touched", () => {
+	it("answers the label of each id the caller may list, and leaves out the rest", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		await seedPerson(
+			backend,
+			"board@example.com",
+			"Test",
+			"Board",
+			"board"
+		);
+		const alan = await seedPerson(
+			backend,
+			"alan@example.com",
+			"Alan",
+			"Example",
+			"member"
+		);
+		const quiz = await seedEvent(backend, "Quiz night");
+		const caller = asBoardCli(backend);
+
+		// The people table: Alan is named, the event id is not a person and is left out.
+		expect(
+			await caller.query(api.cli.resolve.labels, {
+				table: "people",
+				ids: [alan, quiz],
+			})
+		).toEqual({ labels: [{ id: alan, label: "Alan Example" }] });
 	});
 });

@@ -34,7 +34,7 @@ describe("failureNext", () => {
 
 	it("points exit 3 at the command's help, the only approval next there is for a call that was not held", () => {
 		const target = { module: "perks", command: "list", argv: ["perks", "list"] };
-		expect(failureNext(new CliError("x", 3), target)).toEqual(["jfloor perks list --help (approval required)"]);
+		expect(failureNext(new CliError("x", 3), target)).toEqual(["jfloor perks list --help"]);
 	});
 
 	it("retries the call for another manifest failure instead of pointing at help", () => {

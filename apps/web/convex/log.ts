@@ -9,7 +9,11 @@ import {
 	type DoorAttemptView,
 } from "./lib/activity/doorDetail.ts";
 import { subjectOf } from "./lib/activity/entry.ts";
-import { activityModule } from "./lib/activity/kinds.ts";
+import {
+	activityModule,
+	activityPage,
+	pageAgrees,
+} from "./lib/activity/kinds.ts";
 import {
 	decodeCursor,
 	encodeCursor,
@@ -141,20 +145,29 @@ export const listBefore = can("view")
 		},
 	});
 
-/** Activity rows whose label matches `text`, narrowed by module, actor and person.
- *  Relevance order from the search index, one page at a time. */
+/** Activity rows whose label matches `text`, optionally narrowed by page, module,
+ *  actor or person. Relevance order from the search index, one page at a time. */
 export const search = can("view")
 	.the("Log")
 	.viaCli({
 		command: "log.search",
+		entity: "log row",
+		done: "listed",
+		action: "search",
+		target: "none",
+		row: {
+			label: "title",
+			facts: ["at", "label", "personName", "actorName"],
+		},
 		describe:
-			"Search the log's row labels, newest matches by relevance, optionally narrowed by module, actor or person.",
+			"Search the log's row labels, newest matches by relevance, optionally narrowed by page, module, actor or person.",
 		whenToUse:
 			"Use when you do not know the id of the person, perk, event, item or task the board asks about, and only its name is known: who changed something, when, or what happened to it. Search does not match actor names: find the actor's person id first.",
 	})
 	.asQuery({
 		args: {
 			text: v.string(),
+			page: v.optional(activityPage),
 			module: v.optional(activityModule),
 			actor: v.optional(v.string()),
 			person: v.optional(v.string()),
@@ -162,13 +175,17 @@ export const search = can("view")
 		},
 		handler: async (
 			context,
-			{ text, module, actor, person, paginationOpts }
+			{ text, page, module, actor, person, paginationOpts }
 		): Promise<PaginationResult<LogEntry>> => {
 			const actorId =
 				actor === undefined ? undefined : personIdOf(context, actor);
 			const personId =
 				person === undefined ? undefined : personIdOf(context, person);
-			if (actorId === null || personId === null)
+			if (
+				actorId === null ||
+				personId === null ||
+				!pageAgrees(module, page)
+			)
 				return { page: [], isDone: true, continueCursor: "" };
 			const result = await context.db
 				.query("activityLog")
@@ -176,6 +193,7 @@ export const search = can("view")
 					let query = search.search("searchText", text);
 					if (module !== undefined)
 						query = query.eq("module", module);
+					else if (page !== undefined) query = query.eq("page", page);
 					if (actorId !== undefined)
 						query = query.eq("actorId", actorId);
 					if (personId !== undefined)
@@ -242,6 +260,14 @@ export const forSubject = can("view")
 	.the("Log")
 	.viaCli({
 		command: "log.history",
+		entity: "log row",
+		done: "listed",
+		action: "show",
+		target: "none",
+		row: {
+			label: "title",
+			facts: ["at", "label", "personName", "actorName"],
+		},
 		describe:
 			"List the history of one person (as the subject or as the actor) or one entity, newest first, up to 200 rows.",
 		whenToUse:

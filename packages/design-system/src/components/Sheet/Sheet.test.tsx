@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+	cleanup,
 	render,
 	screen,
 	fireEvent,
@@ -57,7 +58,7 @@ import { Dialog } from "../Dialog/Dialog.tsx";
 import { NumberInput } from "../NumberInput/NumberInput.tsx";
 import { PropertyRow } from "../PropertyRow/PropertyRow.tsx";
 
-import { SHEET_SKELETON_ROW, Sheet } from "./Sheet.tsx";
+import { SHEET_BANNER, SHEET_SKELETON_ROW, Sheet } from "./Sheet.tsx";
 
 function stubViewTransition(onSnapshot?: () => void): void {
 	mockLayoutBoxes();
@@ -292,21 +293,29 @@ describe("Sheet", () => {
 	});
 
 	test("a second Sheet.Skeleton is refused", () => {
+		// A throw leaves the root half-built and never returned by `render`, so
+		// nothing unmounts it: dispose it here, or its open sheet stays in the
+		// overlay stack for the rest of the worker.
+		let dispose: (() => void) | undefined;
 		expect(() =>
-			render(() => (
-				<Sheet.Root open onOpenChange={() => {}}>
-					<Sheet.Skeleton>
-						<p>one</p>
-					</Sheet.Skeleton>
-					<Sheet.Skeleton>
-						<p>two</p>
-					</Sheet.Skeleton>
-					<Sheet.Body loading>
-						<p>real fields</p>
-					</Sheet.Body>
-				</Sheet.Root>
-			))
+			createRoot((disposeRoot) => {
+				dispose = disposeRoot;
+				return (
+					<Sheet.Root open onOpenChange={() => {}}>
+						<Sheet.Skeleton>
+							<p>one</p>
+						</Sheet.Skeleton>
+						<Sheet.Skeleton>
+							<p>two</p>
+						</Sheet.Skeleton>
+						<Sheet.Body loading>
+							<p>real fields</p>
+						</Sheet.Body>
+					</Sheet.Root>
+				);
+			})
 		).toThrow("one Sheet.Skeleton");
+		dispose?.();
 	});
 
 	test("classOverride restyles the backdrop, positioner and content", () => {
@@ -436,6 +445,34 @@ describe("Sheet", () => {
 			vi.useRealTimers();
 			setDeferredImmediate(true);
 		}
+	});
+
+	test("onExitComplete fires once for each close, after the close has played out", async () => {
+		const onExitComplete = vi.fn();
+		const [open, setOpen] = createSignal(true);
+		render(() => (
+			<Sheet.Root
+				open={open()}
+				onOpenChange={setOpen}
+				morphId={false}
+				onExitComplete={onExitComplete}
+			>
+				<Sheet.Header>
+					<Sheet.Title>Task</Sheet.Title>
+				</Sheet.Header>
+				<Sheet.Body>body</Sheet.Body>
+			</Sheet.Root>
+		));
+		expect(onExitComplete).not.toHaveBeenCalled();
+		setOpen(false);
+		await vi.waitFor(() => {
+			expect(onExitComplete).toHaveBeenCalledTimes(1);
+		});
+		setOpen(true);
+		setOpen(false);
+		await vi.waitFor(() => {
+			expect(onExitComplete).toHaveBeenCalledTimes(2);
+		});
 	});
 
 	describe("morph", () => {
@@ -1447,4 +1484,97 @@ test("Escape in a field with a dirty draft is kept by the sheet, and a clean fie
 		pressEscape(input);
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
+});
+
+test("a banner sits above the header, inside the card, and is marked for the banner band", () => {
+	render(() => (
+		<Sheet.Root
+			open
+			onOpenChange={() => {}}
+			banner={<p>Asked by your CLI</p>}
+		>
+			<Sheet.Header>
+				<Sheet.Title>Approve request</Sheet.Title>
+				<Sheet.HeaderActions>
+					<Sheet.Close />
+				</Sheet.HeaderActions>
+			</Sheet.Header>
+			<Sheet.Body>
+				<p>body</p>
+			</Sheet.Body>
+		</Sheet.Root>
+	));
+	const band = document.querySelector(`[${SHEET_BANNER}]`);
+	const header = screen.getByRole("dialog").querySelector("header");
+	expect(band).not.toBeNull();
+	expect(band?.textContent).toBe("Asked by your CLI");
+	expect(screen.getByRole("dialog").contains(band)).toBe(true);
+	// DOM order: the band first, then the header that holds the title and close.
+	expect(
+		band!.compareDocumentPosition(header!) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+});
+
+test("a sheet that hugs its content marks its card, and a plain sheet does not", () => {
+	render(() => (
+		<Sheet.Root open onOpenChange={() => {}} hugsContent>
+			<Sheet.Header>
+				<Sheet.Title>Short</Sheet.Title>
+			</Sheet.Header>
+		</Sheet.Root>
+	));
+	expect(screen.getByRole("dialog").hasAttribute("data-hugs-content")).toBe(
+		true
+	);
+	cleanup();
+	render(() => (
+		<Sheet.Root open onOpenChange={() => {}}>
+			<Sheet.Header>
+				<Sheet.Title>Tall</Sheet.Title>
+			</Sheet.Header>
+		</Sheet.Root>
+	));
+	expect(screen.getByRole("dialog").hasAttribute("data-hugs-content")).toBe(
+		false
+	);
+});
+
+test("a card that hugs its content has no fixed height on desktop and stays full screen on phone", () => {
+	const styles = readFileSync(
+		`${import.meta.dirname}/Sheet.module.scss`,
+		"utf8"
+	);
+	const start = styles.indexOf("&[data-hugs-content] {");
+	const rule = styles.slice(start, styles.indexOf("\n\t}\n", start));
+	expect(rule).toContain("block-size: auto;");
+	expect(rule).toContain("max-block-size: min(85dvb, 100%);");
+	expect(rule).toMatch(/@include bp\.phone \{\s*block-size: 100%;/);
+});
+
+test("a sheet without a banner renders no band", () => {
+	render(() => (
+		<Sheet.Root open onOpenChange={() => {}}>
+			<Sheet.Header>
+				<Sheet.Title>Plain</Sheet.Title>
+			</Sheet.Header>
+		</Sheet.Root>
+	));
+	expect(document.querySelector(`[${SHEET_BANNER}]`)).toBeNull();
+});
+
+test("the banner follows the card's top corners: the card radius less its border, and none on a phone", () => {
+	const styles = readFileSync(
+		`${import.meta.dirname}/Sheet.module.scss`,
+		"utf8"
+	);
+	const start = styles.indexOf("\n.banner {");
+	const rule = styles.slice(start, styles.indexOf("\n}\n", start));
+	expect(rule).toContain(
+		"border-start-start-radius: calc(\n\t\tvar(--jf-radius-floating-container) - var(--jf-border-width-decorative)\n\t);"
+	);
+	expect(rule).toContain("@include bp.phone {");
+	expect(rule.slice(rule.indexOf("@include bp.phone {"))).toContain(
+		"border-start-start-radius: 0;"
+	);
 });

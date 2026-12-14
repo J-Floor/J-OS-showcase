@@ -52,8 +52,12 @@ export const createEvent = can("create")
 	.the("Events")
 	.viaCli({
 		command: "events.create",
+		entity: "event",
+		done: "created",
+		action: "create",
+		target: "result",
 		describe:
-			"Create a community event with its name and start and end times.",
+			"Create a community event with its name, start and end times, and an optional description.",
 		whenToUse:
 			"Use when an event is announced by email, WhatsApp or a call and the board wants it on the calendar. J floor schedules reminders to every community member once a board member approves. For an event suggested in chat, use suggestions approve-event.",
 		approval: ["notify"],
@@ -64,10 +68,11 @@ export const createEvent = can("create")
 			name: v.string(),
 			startsAtLocal: v.string(),
 			endsAtLocal: v.string(),
+			description: v.optional(v.string()),
 		},
 		handler: async (
 			context,
-			{ name, startsAtLocal, endsAtLocal }
+			{ name, startsAtLocal, endsAtLocal, description }
 		): Promise<Id<"events">> => {
 			const createdBy = await currentActorId(context);
 			invariant(createdBy, "No acting person.");
@@ -75,6 +80,7 @@ export const createEvent = can("create")
 				name,
 				startsAtLocal,
 				endsAtLocal,
+				...(description !== undefined && { description }),
 				createdBy,
 			});
 			const created = await context.db.get(eventId);
@@ -108,6 +114,11 @@ export const listEvents = can("view")
 	.the("Events")
 	.viaCli({
 		command: "events.list",
+		entity: "event",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["startsAtLocal"] },
 		describe: "List community events, newest first.",
 		whenToUse:
 			"Use when someone asks what events are on, or before changing or checking in to an event, to find its id.",
@@ -134,6 +145,10 @@ export const deleteEvent = can("manage")
 	.the("Events")
 	.viaCli({
 		command: "events.delete",
+		entity: "event",
+		done: "deleted",
+		action: "delete",
+		target: "eventId",
 		describe: "Delete an event, its attendance records and its picture.",
 		whenToUse:
 			"Use when an event is cancelled for good and the board wants it removed. J floor removes its attendance and picture once a board member approves the delete.",
@@ -329,6 +344,10 @@ export const updateEvent = can("manage")
 	.the("Events")
 	.viaCli({
 		command: "events.update",
+		entity: "event",
+		done: "updated",
+		action: "update",
+		target: "eventId",
 		describe:
 			"Change an event's name, times, description, link, picture, TV and website settings.",
 		whenToUse:
@@ -476,6 +495,11 @@ export const listEventAttendees = can("manage")
 	.the("Events")
 	.viaCli({
 		command: "events.list-attendees",
+		entity: "event attendee",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "name", facts: ["confirmedAt"] },
 		describe:
 			"List an event's confirmed attendees, newest first, with their names.",
 		whenToUse:
@@ -560,6 +584,10 @@ export const generateEventPictureUploadUrl = can("manage")
 	.the("Events")
 	.viaCli({
 		command: "events.picture-upload-url",
+		entity: "event picture",
+		done: "prepared",
+		action: "prepare",
+		target: "none",
 		describe: "Create a one-time address for uploading an event picture.",
 		whenToUse:
 			"Use before attaching a picture to an event. Upload the file to this address, then set the picture with events update.",
@@ -576,6 +604,10 @@ export const discardEventPictureUpload = can("manage")
 	.the("Events")
 	.viaCli({
 		command: "events.discard-picture-upload",
+		entity: "event picture",
+		done: "discarded",
+		action: "discard",
+		target: "none",
 		describe:
 			"Discard an event picture upload that was abandoned before it was attached.",
 		whenToUse:
@@ -592,6 +624,10 @@ export const getEventPictureUrl = can("view")
 	.the("Events")
 	.viaCli({
 		command: "events.picture-url",
+		entity: "event picture",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe: "Get the address of an event's picture.",
 		whenToUse:
 			"Use when someone asks for the picture of a specific event, for example to share it. Pass the event id from events list.",

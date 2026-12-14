@@ -383,7 +383,7 @@ test("an offline lock says so", async () => {
 	);
 	expect(
 		await screen.findByText(
-			"Upstairs lock is disconnected — contact the board for the keypad code."
+			"Upstairs lock is disconnected — contact the board for the key box code."
 		)
 	).toBeInTheDocument();
 });
@@ -1211,7 +1211,7 @@ test("an offline result names the door contacts when they are configured", async
 	);
 	expect(
 		await screen.findByText(
-			"Upstairs lock is disconnected — contact Alex or Sam for the keypad code."
+			"Upstairs lock is disconnected — contact Alex or Sam for the key box code."
 		)
 	).toBeInTheDocument();
 });
@@ -1222,7 +1222,7 @@ test("an offline reading names the door contacts when they are configured", asyn
 	renderCard();
 	expect(
 		await screen.findByText(
-			"Upstairs lock is disconnected — contact Alex or Sam for the keypad code."
+			"Upstairs lock is disconnected — contact Alex or Sam for the key box code."
 		)
 	).toBeInTheDocument();
 });
@@ -1234,7 +1234,7 @@ test("an offline reading shows the offline text, not the buttons, until the lock
 		renderCard();
 		expect(
 			await screen.findByText(
-				"Upstairs lock is disconnected — contact the board for the keypad code."
+				"Upstairs lock is disconnected — contact the board for the key box code."
 			)
 		).toBeInTheDocument();
 		expect(

@@ -11,12 +11,14 @@ import { createSignal } from "solid-js";
 /** The sheet's Log section is board-only, so every render here is a board. */
 import { afterEach, expect, test, vi } from "vitest";
 
-const { mockCreate, mockUpdate, mockRemove, mockUseItems } = vi.hoisted(() => ({
-	mockUseItems: vi.fn(),
-	mockCreate: vi.fn(),
-	mockUpdate: vi.fn().mockResolvedValue(undefined),
-	mockRemove: vi.fn(),
-}));
+const { mockCreate, mockUpdate, mockRemove, mockUseItems, mockTagRuns } =
+	vi.hoisted(() => ({
+		mockTagRuns: vi.fn(),
+		mockUseItems: vi.fn(),
+		mockCreate: vi.fn(),
+		mockUpdate: vi.fn().mockResolvedValue(undefined),
+		mockRemove: vi.fn(),
+	}));
 
 afterEach(() => {
 	cleanup();
@@ -25,6 +27,21 @@ afterEach(() => {
 	mockUpdate.mockClear();
 	mockRemove.mockClear();
 	mockUseItems.mockClear();
+});
+
+// Counts how many times the create form builds its asset tag input: a JSX prop read twice builds it twice.
+vi.mock("./AssetTagInput.tsx", async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import("./AssetTagInput.tsx")>();
+	return {
+		...original,
+		AssetTagInput: (
+			props: Parameters<typeof original.AssetTagInput>[0]
+		) => {
+			mockTagRuns();
+			return original.AssetTagInput(props);
+		},
+	};
 });
 
 // A read-only description looks its links up; these tests have no backend.
@@ -123,6 +140,16 @@ test("new item with initialAssetTag shows that tag in the field", () => {
 	expect(screen.getByLabelText("Asset tag letter")).toHaveValue("A");
 	expect(screen.getByLabelText("Asset tag number")).toHaveValue("00001");
 	expect(screen.getByText("New item")).toBeInTheDocument();
+});
+
+test("a new item creates its asset tag input once", () => {
+	setData([], []);
+	mockTagRuns.mockClear();
+	renderAs("board", () => (
+		<ItemSheet open onOpenChange={() => {}} initialAssetTag="A00001" />
+	));
+	expect(screen.getAllByLabelText("Asset tag letter")).toHaveLength(1);
+	expect(mockTagRuns).toHaveBeenCalledTimes(1);
 });
 
 test("a scanned tag is where the new item starts: Escape closes without asking", async () => {

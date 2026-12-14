@@ -10,8 +10,8 @@ import {
 import type { LogUrlFilter } from "./logLinks.ts";
 import type { LogSource } from "./LogView.tsx";
 
-/** The chip that shows every module: no `module` in the URL. */
-export const ALL_MODULES = "all";
+/** The segment that shows every page: no `page` in the URL. */
+export const ALL_PAGES = "all";
 
 /** Epoch of local midnight, in the site's timezone, on an ISO date. */
 function startOfDay(iso: string): number {
@@ -42,6 +42,7 @@ export function lastDayOf(to: number): string {
 /** The server filter a URL holds: the fields the log reads, nothing else. */
 export function logFilterOf(url: LogUrlFilter): LogFilter {
 	const filter: LogFilter = {};
+	if (url.page !== undefined) filter.page = url.page;
 	if (url.module !== undefined) filter.module = url.module;
 	if (url.entity !== undefined) filter.entity = url.entity;
 	if (url.actor !== undefined) filter.actor = url.actor;
@@ -76,12 +77,14 @@ export type LogPatch = {
 
 /** The filter after a change: the patch over the current fields, a field
  *  set to undefined cleared, and the open entry dropped, since the change may
- *  filter it out. */
+ *  filter it out. A page change clears the module, unless the patch sets one:
+ *  the module belongs to the old page. */
 export function applyLogPatch(
 	current: LogUrlFilter,
 	patch: LogPatch
 ): LogUrlFilter {
 	const fields: LogPatch = { ...current, ...patch, entry: undefined };
+	if ("page" in patch && !("module" in patch)) fields.module = undefined;
 	const next: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(fields)) {
 		if (value !== undefined) next[key] = value;

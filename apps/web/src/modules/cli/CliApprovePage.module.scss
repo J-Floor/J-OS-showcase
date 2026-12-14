@@ -1,144 +1,44 @@
 @use "@j-os/design-system/typography" as typo;
-@use "@j-os/design-system/utils" as utils;
-@use "cliPage" as cli;
 
-// The held commands scroll inside the card once a long batch overflows it.
-/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- intentional literal; no design token for a list height */
-$items-max-block-size: 16rem;
+// The banner: the Status's own colours and icon, full width, its lines in the body text. The lead
+// is semibold. The sheet's banner slot holds it flush with the card's top edge.
+.banner {
+	@include typo.jf-typo-body-regular;
 
-.title {
-	@include cli.title;
-}
-
-.meta,
-.footnote,
-.effect {
-	@include cli.note;
-}
-
-.groups {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
 	display: flex;
-	flex-direction: column;
 	gap: var(--jf-spacing-near);
-}
-
-.group {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-close);
-}
-
-.groupHead {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--jf-spacing-near);
-	align-items: baseline;
-}
-
-.groupTitle {
-	@include typo.jf-typo-body-bold;
-
-	margin: 0;
-}
-
-// The command id a board member can match against what the agent said.
-.command {
-	@include typo.jf-typo-body-tech;
-
-	color: var(--jf-fg-muted);
-}
-
-.items {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-near);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	max-block-size: $items-max-block-size;
-	overflow-block: auto;
-	overscroll-behavior: contain;
-	scrollbar-gutter: stable;
-}
-
-.item {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-close);
-}
-
-.label {
-	@include typo.jf-typo-body-medium;
-
-	margin: 0;
-}
-
-.args {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-close);
-	margin: 0;
-}
-
-.arg {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--jf-spacing-near);
-	align-items: baseline;
-	min-inline-size: 0;
-}
-
-.key {
-	@include typo.jf-typo-body-small;
-
-	flex: none;
-	margin: 0;
-	color: var(--jf-fg-muted);
-}
-
-// Line breaks and spaces are kept, as the CLI sent them.
-.value {
-	@include typo.jf-typo-body-tech;
-
-	min-inline-size: 0;
-	margin: 0;
-	white-space: pre-wrap;
+	align-items: flex-start;
+	padding: var(--jf-spacing-near) var(--jf-spacing-far);
 	overflow-wrap: anywhere;
+	background: var(--jf-status-bg);
+	color: var(--jf-status-fg);
 }
 
-// One line, cut with an ellipsis; the expand control shows the rest.
-.clipped {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+.bannerIcon {
+	flex: 0 0 auto;
 }
 
-.empty {
-	color: var(--jf-fg-muted);
-}
-
-// Part of the toggle's accessible name ("More of note"), hidden visually.
-.srOnly {
-	@include utils.screenreader;
-}
-
-.longRow {
+.bannerText {
 	display: flex;
-	flex: 1;
-	flex-wrap: wrap;
-	gap: var(--jf-spacing-near);
-	align-items: baseline;
+	flex-direction: column;
+	gap: 0;
 	min-inline-size: 0;
-	margin: 0;
+
+	p {
+		margin: 0;
+	}
 }
 
-.toggle {
-	@include typo.jf-typo-body-small;
+.bannerLead {
+	@include typo.jf-typo-body-bold;
+}
 
-	flex: none;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--jf-link);
-	cursor: pointer;
+// The footer's decision stack: the failed-send error above the buttons. The sheet's footer
+// supplies the border and padding.
+.footerStack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	inline-size: 100%;
 }

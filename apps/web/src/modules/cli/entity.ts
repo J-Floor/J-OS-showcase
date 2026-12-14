@@ -1,3 +1,7 @@
-export { CliApprovePageRoute } from "./CliApprovePage.tsx";
-export { CliLoginPageRoute } from "./CliLoginPage.tsx";
+export {
+	CliHost,
+	CliLegacyRedirect,
+	CLI_APPROVE_PARAM,
+	CLI_LOGIN_PARAM,
+} from "./CliHost.tsx";
 export { CliSessions } from "./CliSessions.tsx";

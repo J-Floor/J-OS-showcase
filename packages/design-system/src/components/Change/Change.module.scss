@@ -1,0 +1,44 @@
+@use "../../styles/typography" as typo;
+@use "../../styles/utils" as utils;
+@use "../MakeField/field.mixins" as field;
+
+/* One column: the label (when given) stacks above the change row, 8px apart. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--jf-spacing-near);
+	min-inline-size: 0;
+}
+
+.label {
+	@include field.label;
+}
+
+/* Column gap 8px, row gap 4px: the old and new values sit apart, and a wrapped
+   pair keeps its lines close together. */
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close) var(--jf-spacing-near);
+	align-items: center;
+	min-inline-size: 0;
+}
+
+.before {
+	color: var(--jf-fg-muted);
+	text-decoration: line-through;
+}
+
+.after {
+	color: var(--jf-fg-strong);
+
+	@include typo.jf-typo-body-bold;
+}
+
+.arrow {
+	color: var(--jf-fg-muted);
+}
+
+.srOnly {
+	@include utils.screenreader;
+}

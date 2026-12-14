@@ -1,15 +1,17 @@
+@use "../../styles/groupHeader" as groupHeader;
 @use "../../styles/typography" as typo;
 
 /* Ported from EmboUI's Accordion. Tokens remapped embo -> jf:
    surface-bg-light -> surface-bg-raised, fg-medium -> fg-muted,
    fg-strong -> fg-strong, animation-duration-default kept. */
 
-/* The one place sections are spaced: a sheet stacking sections adds no margin
-   of its own. A gap, so the last section carries no trailing space. */
+/* The one place sections are spaced: each header's 16px top border (below)
+   opens the gap, as a table's group rows do, so the list adds no gap of its
+   own and a sheet stacking sections adds no margin of its own. */
 .accordions {
 	display: flex;
 	flex-direction: column;
-	gap: var(--jf-spacing-near);
+	gap: 0;
 	inline-size: 100%;
 }
 
@@ -30,14 +32,22 @@
 	align-items: center;
 
 	/* The bar is the header's, not the trigger's, so it runs under the
-	   action too. */
-	background: var(--jf-surface-bg-raised);
-	border-radius: var(--jf-radius-container);
+	   action too. The table's group-header bar, with its 16px gap above. */
+	@include groupHeader.bar;
+}
 
-	.triggerAnchor {
-		flex: 1;
-		min-inline-size: 0;
-	}
+/* The title's wrapper takes the trigger's width, as the trigger did in the
+   header row. */
+.titleWrap {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+/* A heading takes the header row's look, not the UA's heading margin and
+   size; the trigger inside keeps its own type. */
+.heading {
+	margin: 0;
+	font: inherit;
 }
 
 .itemAction {
@@ -54,20 +64,9 @@
 }
 
 .itemTrigger {
-	display: flex;
-	flex-wrap: nowrap;
-	gap: var(--jf-spacing-near);
-	align-items: center;
+	@include groupHeader.toggle;
+
 	align-self: stretch;
-	inline-size: 100%;
-	padding: var(--jf-spacing-near);
-	padding-inline-end: var(--jf-spacing-far);
-	color: inherit;
-	text-align: start;
-	cursor: pointer;
-	background: none;
-	border: none;
-	border-radius: var(--jf-radius-container);
 
 	/* Inset, so no clipping ancestor (a flush scroll container) can cut it. */
 	&:focus-visible {
@@ -78,9 +77,7 @@
 }
 
 .itemIndicator {
-	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- single-row flex; wrapping not intended */
-	display: inline-flex;
-	color: var(--jf-fg-muted);
+	@include groupHeader.indicator;
 }
 
 .itemContent {

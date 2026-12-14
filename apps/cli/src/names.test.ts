@@ -35,3 +35,4 @@ describe("findCommand", () => {
 		expect(suggestions("decde", verbs)).toEqual(["decide"]);
 	});
 });
+

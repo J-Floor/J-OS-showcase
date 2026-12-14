@@ -1,0 +1,145 @@
+/* stylelint-disable logical-css/require-logical-properties, logical-css/require-logical-units, declaration-block-no-redundant-longhand-properties -- Chrome 76 (Tizen 6.0) has no inset or vi/vb */
+
+:root {
+	--tv-scene-drift: 1.5vh;
+	--tv-scene-drift-time: 480s;
+	--tv-scene-stage-drift: 2vh;
+	--tv-scene-stage-drift-time: 600s;
+	--tv-scene-logo-width: 56vw;
+	--tv-scene-logo-height: 20vh;
+	--tv-scene-pulse-low: 0.7;
+	--tv-scene-twinkle-low: 0.35;
+}
+
+/* A set's layer: above the running slideshow, hidden when not the current mode. */
+.tv-scene-layer {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	overflow: hidden;
+	background: var(--tv-bg);
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.tv-scene-root,
+.tv-scene-canvas {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+/* The stage drifts too: the big bright shapes (moon, ground, mantle, disco ball) would otherwise burn into an LED panel. It is oversize by its drift amount (--tv-scene-stage-drift) and moves at most that far, so the layer's overflow never shows an edge. Its period (600s) differs from the logo's (480s) so the two never move in step. */
+.tv-scene-stage {
+	position: absolute;
+	top: calc(var(--tv-scene-stage-drift) * -1);
+	right: calc(var(--tv-scene-stage-drift) * -1);
+	bottom: calc(var(--tv-scene-stage-drift) * -1);
+	left: calc(var(--tv-scene-stage-drift) * -1);
+	z-index: 1;
+	overflow: hidden;
+	animation: tv-stage-drift var(--tv-scene-stage-drift-time) linear infinite;
+	will-change: transform;
+}
+
+@keyframes tv-stage-drift {
+	0%,
+	100% {
+		transform: translate(0, 0);
+	}
+
+	20% {
+		transform: translate(0, var(--tv-scene-stage-drift));
+	}
+
+	40% {
+		transform: translate(calc(var(--tv-scene-stage-drift) * -1), 0);
+	}
+
+	60% {
+		transform: translate(0, calc(var(--tv-scene-stage-drift) * -1));
+	}
+
+	80% {
+		transform: translate(var(--tv-scene-stage-drift), 0);
+	}
+}
+
+/* Under the power cover nothing should animate all night. */
+.screen-off .tv-scene-layer {
+	display: none;
+}
+
+/* Front plane: the logo, centred, drifting up, right, down, left over minutes (LED panel fatigue). */
+.tv-scene-logo-drift {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	animation: tv-scene-drift var(--tv-scene-drift-time) linear infinite;
+	will-change: transform;
+}
+
+.tv-scene-logo {
+	inline-size: var(--tv-scene-logo-width);
+	block-size: var(--tv-scene-logo-height);
+	background: url("../logo-wordmark.svg") center / contain no-repeat;
+	filter: drop-shadow(0 0 2vh rgb(0 0 0 / 60%));
+}
+
+@keyframes tv-scene-drift {
+	0%,
+	100% {
+		transform: translate(0, 0);
+	}
+
+	20% {
+		transform: translate(0, calc(var(--tv-scene-drift) * -1));
+	}
+
+	40% {
+		transform: translate(var(--tv-scene-drift), 0);
+	}
+
+	60% {
+		transform: translate(0, var(--tv-scene-drift));
+	}
+
+	80% {
+		transform: translate(calc(var(--tv-scene-drift) * -1), 0);
+	}
+}
+
+/* Shared by several scenes. */
+@keyframes tv-glow-pulse {
+	from {
+		opacity: var(--tv-scene-pulse-low);
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes tv-twinkle {
+	0%,
+	100% {
+		opacity: var(--tv-scene-twinkle-low);
+	}
+
+	50% {
+		opacity: 1;
+	}
+}

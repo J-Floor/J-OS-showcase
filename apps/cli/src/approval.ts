@@ -1,88 +1,69 @@
-/* oxlint-disable max-lines -- one held-command flow: request, poll, record and print share the held request, so a split would scatter it */
 // Held commands: ask a board member, wait for the decision, then run the approved calls.
-// approvalMachine.ts decides what happens next; this file makes the requests, keeps the
-// record, prints, and feeds the results back in as events.
+// approvalMachine.ts decides what happens next. approvalReply.ts reads the server's answers,
+// approvalRender.ts prints the request and how a run ends, and this file makes the calls, keeps
+// the record, and feeds the results back in as events.
 import type { ConvexHttpClient } from "convex/browser";
-import { makeFunctionReference } from "convex/server";
-import { err, ok, Result, ResultAsync } from "neverthrow";
 
 import {
 	type ApprovalEvent,
 	type ApprovalState,
-	type ApprovalStatus,
 	DONE_MESSAGE,
-	doneOutcomes,
 	type HeldItem,
 	type ItemOutcome,
 	type Running,
 	type ServerItem,
-	type ServerState,
 	transition,
 	type Waiting,
 } from "./approvalMachine.ts";
+import { type ItemRunner, listrRunner, outcomeLine, plainRunner } from "./approvalProgress.ts";
 import {
-	type ItemRunner,
-	listrRunner,
-	outcomeLine,
-	plainRunner,
-} from "./approvalProgress.ts";
-import { isApprovalId, loadRecord, saveRecord } from "./approvalRecord.ts";
+	type HeldRequest,
+	failureOutcome,
+	finalize,
+	type Output,
+	requestBlock,
+	requestOutcome,
+	rerunLine,
+	waitCommand,
+} from "./approvalRender.ts";
+import { failure, fetchStatus, requestApproval } from "./approvalReply.ts";
+import { isApprovalId, loadRecord, removeRecord, saveRecord } from "./approvalRecord.ts";
 import { CliError, usageError } from "./cliError.ts";
+import type { Deployment } from "./config.ts";
 import { EXIT_APPROVAL_NEEDED, EXIT_FAILED, EXIT_OK } from "./exitCodes.ts";
-import { failureNext, typedLine } from "./failure.ts";
-import { isPlainObject } from "./guards.ts";
-import { nextLine } from "./help.ts";
-import {
-	type CliCommand,
-	type CliManifest,
-	needsApproval,
-} from "./manifest.ts";
-import { CLI_NAME } from "./names.ts";
-import { type Outcome, printable } from "./output.ts";
-import { callFailure } from "./serverError.ts";
-import { zurichIso, zurichTime } from "./time.ts";
+import { failureNext } from "./failure.ts";
+import { type CarriedFlags, nextLine } from "./help.ts";
+import { type CliCommand, type CliManifest, needsApproval, nextOf } from "./manifest.ts";
+import { APPROVAL_VERB, CLI_NAME, ROOT_HELP, SHOW_VERB, WAIT_VERB } from "./names.ts";
+import { errorJson, fenced, jsonOutcome, type Outcome, type OutputMode } from "./output.ts";
+import { printable } from "./present.ts";
+import { touchedText, touchingCall } from "./touched.ts";
 
-const APPROVAL_COMMAND = "approval";
-export const WAIT_VERB = "wait";
-const SHOW_VERB = "show";
 const POLL_INTERVAL_MS = 2_000;
-const REQUEST_FUNCTION = "cli/approvals:request";
-const STATUS_FUNCTION = "cli/approvals:status";
 const APPROVAL_ID_ARG = "approvalId";
-const BLOCK_HEADING = "◆ Approval needed · nothing ran yet";
 const WAITING_LINE =
 	"Waiting for a board member to approve in the browser. Ctrl-C stops waiting.";
 const ID_LINE_PREFIX = "approval id: ";
-const DENIED_LINE = "Denied by you. Nothing ran.";
-const EXPIRED_LINE = "Approval expired. Nothing ran.";
-const STDIN_FLAG = "--stdin";
-const STDIN_RERUN_LINE = "Re-pipe the same input to the rerun.";
-const ROOT_HELP_WORDS = ["--help"];
-const NO_COMMAND_MESSAGE = "This CLI no longer has this command.";
 const LOST_MESSAGE = "J-OS does not know this approval for this login.";
+const NO_COMMAND_MESSAGE = "This CLI no longer has this command.";
 const BAD_ID_MESSAGE = "That is not an approval id.";
 const MISSING_ID_MESSAGE =
 	"needs the approval id that the held command printed.";
-const UNREADABLE_STATUS = "J-OS sent an approval this CLI cannot read.";
-const UNREADABLE_REQUEST =
-	"J-OS sent an approval request this CLI cannot read.";
-const STOPPED_EARLY = "The approval stopped before its calls finished.";
-const SUMMARY_SEPARATOR = " · ";
-const JSON_INDENT = 2;
-const SERVER_STATES: readonly string[] = [
-	"pending",
-	"approved",
-	"denied",
-	"expired",
-	"done",
-];
-const ITEM_STATES: readonly string[] = ["open", "used"];
+/** What an item's server status reads as to a person: `open` never ran, `used` ran. */
+const STATUS_WORDS: Record<ServerItem["status"], string> = {
+	open: "not run",
+	used: "ran",
+};
 
 /** The app's inputs for one run. The router supplies the real ones; tests supply fakes. */
 export type ApprovalDeps = {
 	client: ConvexHttpClient;
 	manifest: CliManifest;
 	home: string;
+	/** The deployment the approvals belong to: their stored calls are kept per deployment. */
+	deployment: Deployment;
+	/** The flags every `next:` line of this run carries. */
+	carried: CarriedFlags;
 	tty: boolean;
 	json: boolean;
 	now: () => number;
@@ -98,117 +79,15 @@ export type ApprovalDeps = {
 	runItems?: ItemRunner;
 };
 
-/** A held request: the calls, the title line of its block, and the command words as typed. */
-type HeldRequest = {
-	items: HeldItem[];
-	title: string;
-	argv: readonly string[];
-};
-
-type Requested = { id: string; url: string; expiresAtMs: number };
-type Expired = Extract<ApprovalState, { kind: "expired" }>;
-
-function failure(message: string): CliError {
-	return new CliError(message, EXIT_FAILED);
-}
-
-/** The command to run again as typed. Nothing stored (an empty argv) points at the root help. */
-function rerunLine(argv: readonly string[]): string {
-	return typedLine(argv.length === 0 ? ROOT_HELP_WORDS : argv);
-}
-
-function waitCommand(id: string): string {
-	return `${CLI_NAME} ${APPROVAL_COMMAND} ${WAIT_VERB} ${id}`;
-}
-
-function showCommand(id: string): string {
-	return `${CLI_NAME} ${APPROVAL_COMMAND} ${SHOW_VERB} ${id}`;
-}
-
 /** The words of `jfloor approval <verb> <id>`, as a failure retry echoes them. */
 function approvalArgv(verb: string, id: string): string[] {
-	return [APPROVAL_COMMAND, verb, id];
+	return [APPROVAL_VERB, verb, id];
 }
 
-/** The lines that tell a person how to run an expired request again. */
-function rerunLines(argv: readonly string[]): string[] {
-	const next = nextLine([rerunLine(argv)]);
-	return argv.includes(STDIN_FLAG) ? [STDIN_RERUN_LINE, next] : [next];
-}
-
-function isServerItemShape(
-	value: unknown
-): value is { label: string; status: string } {
-	return (
-		isPlainObject(value) &&
-		typeof value.label === "string" &&
-		typeof value.status === "string" &&
-		ITEM_STATES.includes(value.status)
-	);
-}
-
-function parseServerItem(value: unknown): ServerItem | undefined {
-	if (!isServerItemShape(value)) return undefined;
-	return { label: value.label, status: value.status as ServerItem["status"] };
-}
-
-/** The server's status as this CLI reads it. Null: J-OS has no such approval for this login. */
-function parseStatus(value: unknown): Result<ApprovalStatus | null, CliError> {
-	if (value === null) return ok(null);
-	if (
-		!isPlainObject(value) ||
-		typeof value.state !== "string" ||
-		!SERVER_STATES.includes(value.state) ||
-		!Array.isArray(value.items)
-	)
-		return err(failure(UNREADABLE_STATUS));
-	const items = value.items.map(parseServerItem);
-	if (items.some((item) => item === undefined))
-		return err(failure(UNREADABLE_STATUS));
-	return ok({
-		state: value.state as ServerState,
-		items: items as ServerItem[],
-	});
-}
-
-function parseRequested(value: unknown): Result<Requested, CliError> {
-	if (
-		!isPlainObject(value) ||
-		typeof value.id !== "string" ||
-		typeof value.url !== "string" ||
-		typeof value.expiresAt !== "number"
-	)
-		return err(failure(UNREADABLE_REQUEST));
-	return ok({ id: value.id, url: value.url, expiresAtMs: value.expiresAt });
-}
-
-async function requestApproval(
-	deps: ApprovalDeps,
-	items: readonly HeldItem[]
-): Promise<Result<Requested, CliError>> {
-	const reply = await ResultAsync.fromPromise(
-		deps.client.mutation(
-			makeFunctionReference<"mutation">(REQUEST_FUNCTION),
-			{ items: [...items] }
-		),
-		callFailure
-	);
-	if (reply.isErr()) return err(reply.error);
-	return parseRequested(reply.value);
-}
-
-async function fetchStatus(
-	deps: ApprovalDeps,
-	id: string
-): Promise<Result<ApprovalStatus | null, CliError>> {
-	const reply = await ResultAsync.fromPromise(
-		deps.client.query(makeFunctionReference<"query">(STATUS_FUNCTION), {
-			id,
-		}),
-		callFailure
-	);
-	if (reply.isErr()) return err(reply.error);
-	return parseStatus(reply.value);
+/** Where a finished approval points: the held command's own follow-ups, never the finished approval. */
+function afterItems(deps: ApprovalDeps, items: readonly HeldItem[]): string[] {
+	const entry = deps.manifest.commands.find((command) => command.command === items[0]?.command);
+	return entry === undefined ? [ROOT_HELP] : nextOf(entry, deps.manifest.commands);
 }
 
 /** A lost approval: its `next:` reruns the held command, since the approval cannot be waited on again. */
@@ -224,7 +103,7 @@ async function pollEvent(
 	id: string,
 	heldArgv: readonly string[]
 ): Promise<ApprovalEvent> {
-	const status = await fetchStatus(deps, id);
+	const status = await fetchStatus(deps.client, id);
 	const nowMs = deps.now();
 	if (status.isErr())
 		return { type: "pollFailed", error: status.error, nowMs };
@@ -252,6 +131,7 @@ async function waitForDecision(
 	return current;
 }
 
+/** Runs one approved call. Its message names the record it touched, or says done when it names none. */
 async function callItem(
 	deps: ApprovalDeps,
 	id: string,
@@ -263,14 +143,17 @@ async function callItem(
 	);
 	if (item === undefined || entry === undefined)
 		return { label, ok: false, message: NO_COMMAND_MESSAGE };
-	const reply = await ResultAsync.fromPromise(
-		deps.call(entry, { ...item.args, [APPROVAL_ID_ARG]: id }),
-		callFailure
-	);
-	return reply.match(
-		() => ({ label, ok: true, message: DONE_MESSAGE }),
-		(error) => ({ label, ok: false, message: error.message })
-	);
+	const { reply, touched } = await touchingCall({
+		client: deps.client,
+		manifest: deps.manifest,
+		entry,
+		args: item.args,
+		run: () => deps.call(entry, { ...item.args, [APPROVAL_ID_ARG]: id }),
+	});
+	if (reply.isErr()) return { label, ok: false, message: reply.error.message };
+	return touched === undefined
+		? { label, ok: true, message: DONE_MESSAGE }
+		: { label, ok: true, message: touchedText(touched), touched };
 }
 
 /**
@@ -298,135 +181,21 @@ async function runCalls(
 	return current;
 }
 
-/** Output of one run. In a TTY the progress lines go live; otherwise they are part of the outcome. */
-type Output = {
-	stdout: string[];
-	stderr: string[];
-	progress: (line: string) => void;
-};
-
 function outputFor(deps: ApprovalDeps): Output {
 	const stdout: string[] = [];
 	const stderr: string[] = [];
+	const records: string[] = [];
 	return {
 		stdout,
 		stderr,
+		records,
 		progress: (line) => {
 			if (deps.tty) deps.live(line);
-			else stdout.push(line);
+			else records.push(line);
 		},
+		carried: deps.carried,
+		json: deps.json,
 	};
-}
-
-/** A failure ends the run. `argv` is the call as typed, so a retry of a network failure echoes it. */
-function failureOutcome(
-	error: CliError,
-	output: Output,
-	argv: readonly string[] = []
-): Outcome {
-	const target = argv.length > 0 ? { argv } : undefined;
-	output.stderr.push(
-		printable(error.message),
-		nextLine(failureNext(error, target))
-	);
-	return {
-		exitCode: error.exitCode,
-		stdout: output.stdout,
-		stderr: output.stderr,
-	};
-}
-
-/** An expired approval: nothing ran, or the calls that did run are listed and the approval is shown. */
-function expiredOutcome(state: Expired, output: Output): Outcome {
-	const ran = state.items.filter((item) => item.status !== "open").length;
-	if (ran === 0) {
-		output.stderr.push(EXPIRED_LINE, ...rerunLines(state.argv));
-		return {
-			exitCode: EXIT_FAILED,
-			stdout: output.stdout,
-			stderr: output.stderr,
-		};
-	}
-	output.stdout.push(
-		...doneOutcomes(state.items).map((outcome) => outcomeLine(outcome))
-	);
-	output.stderr.push(
-		`Approval expired after ${ran} of ${state.items.length} calls ran.`,
-		nextLine([showCommand(state.id)])
-	);
-	return {
-		exitCode: EXIT_FAILED,
-		stdout: output.stdout,
-		stderr: output.stderr,
-	};
-}
-
-/** The last lines of a run: the summary or the reason it stopped, and the exit code. */
-function finalize(
-	state: ApprovalState,
-	output: Output,
-	failureArgv: readonly string[]
-): Outcome {
-	switch (state.kind) {
-		case "finished": {
-			const ok = state.outcomes.filter((outcome) => outcome.ok).length;
-			const failed = state.outcomes.length - ok;
-			output.stdout.push(
-				`${ok} ok${SUMMARY_SEPARATOR}${failed} failed`,
-				nextLine([showCommand(state.id)])
-			);
-			return {
-				exitCode: failed === 0 ? EXIT_OK : EXIT_FAILED,
-				stdout: output.stdout,
-				stderr: output.stderr,
-			};
-		}
-		case "denied":
-			output.stderr.push(DENIED_LINE, nextLine([showCommand(state.id)]));
-			return {
-				exitCode: EXIT_FAILED,
-				stdout: output.stdout,
-				stderr: output.stderr,
-			};
-		case "expired":
-			return expiredOutcome(state, output);
-		case "failed":
-			return failureOutcome(state.error, output, failureArgv);
-		default:
-			return failureOutcome(
-				failure(
-					`${STOPPED_EARLY} Run ${rerunLine(failureArgv)} again.`
-				),
-				output
-			);
-	}
-}
-
-function requestJson(id: string, url: string, expiresAtMs: number): string {
-	const document = {
-		approval: {
-			id,
-			state: "pending",
-			url,
-			expiresAt: zurichIso(new Date(expiresAtMs)),
-		},
-		next: [waitCommand(id)],
-	};
-	return JSON.stringify(document, null, JSON_INDENT);
-}
-
-/** The block a person reads before anything runs. */
-function requestBlock(
-	title: string,
-	url: string,
-	expiresAtMs: number
-): string[] {
-	return [
-		BLOCK_HEADING,
-		printable(title),
-		url,
-		`valid until ${zurichTime(new Date(expiresAtMs))}`,
-	];
 }
 
 function runnerFor(deps: ApprovalDeps, output: Output): ItemRunner {
@@ -444,18 +213,35 @@ async function settle(
 	output: Output,
 	failureArgv: readonly string[]
 ): Promise<Outcome> {
+	const after = afterItems(deps, start.items);
+	// One line when the wait starts, in a TTY and without one: a reader of a file sees the wait is on.
+	if (!deps.json) deps.live(WAITING_LINE);
 	const decided = await waitForDecision(start, deps);
-	if (decided.kind === "running")
-		return finalize(
-			await runCalls(decided, deps, runnerFor(deps, output)),
-			output,
-			failureArgv
-		);
+	if (decided.kind === "running") {
+		const ran = await runCalls(decided, deps, runnerFor(deps, output));
+		if (ran.kind === "finished") retireWhenSettled(deps, start.id, ran.outcomes);
+		return finalize(ran, output, { id: start.id, argv: failureArgv, after });
+	}
 	// Decided on the server with no call left to run: its calls are shown as they stand.
-	if (decided.kind === "finished")
+	if (decided.kind === "finished") {
 		for (const outcome of decided.outcomes)
 			output.progress(outcomeLine(outcome));
-	return finalize(decided, output, failureArgv);
+		retireWhenSettled(deps, start.id, decided.outcomes);
+	}
+	// Denied or expired: nothing more can run, so the record goes. A failed call keeps it, so a rerun can run it.
+	if (decided.kind === "denied" || decided.kind === "expired")
+		retire(deps, start.id);
+	return finalize(decided, output, { id: start.id, argv: failureArgv, after });
+}
+
+/** Drops a finished approval's stored calls once every call ran ok. A call that failed keeps the record: its server item stays open, so a rerun of the wait runs it again. */
+function retireWhenSettled(deps: ApprovalDeps, id: string, outcomes: readonly ItemOutcome[]): void {
+	if (outcomes.every((outcome) => outcome.ok)) retire(deps, id);
+}
+
+/** Drops a decided approval's stored calls: a rerun of its wait has nothing left to do. */
+function retire(deps: ApprovalDeps, id: string): void {
+	removeRecord(deps.home, deps.deployment, id);
 }
 
 /** Asks for approval of the calls. Shows the block; in a TTY waits and runs them, otherwise exits 3. */
@@ -464,15 +250,12 @@ export async function runHeld(
 	request: HeldRequest
 ): Promise<Outcome> {
 	const output = outputFor(deps);
-	const requested = await requestApproval(deps, request.items);
+	const requested = await requestApproval(deps.client, request.items);
 	if (requested.isErr())
-		return finalize(
-			{ kind: "failed", error: requested.error },
-			output,
-			request.argv
-		);
-	const { id, url, expiresAtMs } = requested.value;
-	const saved = saveRecord(deps.home, {
+		return finalize({ kind: "failed", error: requested.error }, output, { id: "", argv: request.argv, after: [] });
+	const found = requested.value;
+	const { id, url, expiresAtMs } = found;
+	const saved = saveRecord(deps.home, deps.deployment, {
 		id,
 		url,
 		expiresAtMs,
@@ -480,29 +263,22 @@ export async function runHeld(
 		items: [...request.items],
 	});
 	if (saved.isErr())
-		return finalize(
-			{ kind: "failed", error: saved.error },
-			output,
-			request.argv
-		);
+		return finalize({ kind: "failed", error: saved.error }, output, { id, argv: request.argv, after: [] });
 	if (!deps.tty || deps.json) {
-		if (deps.json) output.stdout.push(requestJson(id, url, expiresAtMs));
-		else
-			output.stdout.push(
-				...requestBlock(request.title, url, expiresAtMs),
-				nextLine([waitCommand(id)])
-			);
+		if (deps.json) return requestOutcome(found, output.carried, deps.manifest.siteTimeZone);
+		output.stdout.push(
+			...requestBlock(request, found, deps.manifest.siteTimeZone),
+			nextLine([waitCommand(id)], output.carried)
+		);
 		return {
 			exitCode: EXIT_APPROVAL_NEEDED,
 			stdout: output.stdout,
 			stderr: output.stderr,
 		};
 	}
-	for (const line of requestBlock(request.title, url, expiresAtMs))
-		deps.live(line);
+	for (const line of requestBlock(request, found, deps.manifest.siteTimeZone)) deps.live(line);
 	deps.live(`${ID_LINE_PREFIX}${id}`);
-	deps.live(nextLine([waitCommand(id)]));
-	deps.live(WAITING_LINE);
+	deps.live(nextLine([waitCommand(id)], output.carried));
 	const start: Waiting = {
 		kind: "waiting",
 		id,
@@ -521,9 +297,9 @@ export async function runWait(
 ): Promise<Outcome> {
 	const output = outputFor(deps);
 	const argv = approvalArgv(WAIT_VERB, id);
-	const record = await loadRecord(deps.home, id);
+	const record = await loadRecord(deps.home, deps.deployment, id);
 	if (record.isErr())
-		return finalize({ kind: "failed", error: record.error }, output, argv);
+		return finalize({ kind: "failed", error: record.error }, output, { id, argv, after: [] });
 	const { url, expiresAtMs, items, argv: heldArgv } = record.value;
 	return settle(
 		{ kind: "waiting", id, url, expiresAtMs, items, argv: heldArgv },
@@ -531,6 +307,12 @@ export async function runWait(
 		output,
 		argv
 	);
+}
+
+/** Where `approval show` points for a decided approval: the held command's follow-ups, when its record is still stored. */
+async function afterOfShow(deps: ApprovalDeps, id: string): Promise<string[]> {
+	const record = await loadRecord(deps.home, deps.deployment, id);
+	return record.isErr() ? [ROOT_HELP] : afterItems(deps, record.value.items);
 }
 
 /** `approval show <id>`: the state and each call's status. Does not wait. */
@@ -542,34 +324,29 @@ export async function runShow(
 	const argv = approvalArgv(SHOW_VERB, id);
 	if (!isApprovalId(id))
 		return failureOutcome(usageError(BAD_ID_MESSAGE), output);
-	const status = await fetchStatus(deps, id);
+	const status = await fetchStatus(deps.client, id);
 	if (status.isErr()) return failureOutcome(status.error, output, argv);
 	if (status.value === null)
 		return failureOutcome(failure(LOST_MESSAGE), output, argv);
 	const { state, items } = status.value;
-	const next = state === "pending" ? waitCommand(id) : showCommand(id);
-	if (deps.json) {
-		const document = {
-			approval: {
-				id,
-				state,
-				items: items.map((item) => ({
-					label: item.label,
-					status: item.status,
-				})),
+	// A pending or approved approval is still waited on; a decided one points at the held command's follow-ups.
+	const next = state === "pending" || state === "approved" ? [waitCommand(id)] : await afterOfShow(deps, id);
+	if (deps.json)
+		return jsonOutcome(
+			EXIT_OK,
+			{
+				ok: true,
+				approval: { id, state },
+				untrusted: { items: items.map((item) => ({ label: item.label, status: STATUS_WORDS[item.status] })) },
+				next,
 			},
-			next: [next],
-		};
-		output.stdout.push(JSON.stringify(document, null, JSON_INDENT));
-	} else {
-		output.stdout.push(
-			`state: ${state}`,
-			...items.map(
-				(item) => `  ${printable(item.label)}: ${item.status}`
-			),
-			nextLine([next])
+			output.carried
 		);
-	}
+	output.stdout.push(
+		`state: ${state}`,
+		...fenced(items.map((item) => `  ${printable(item.label)}: ${STATUS_WORDS[item.status]}`)),
+		nextLine(next, output.carried)
+	);
 	return { exitCode: EXIT_OK, stdout: output.stdout, stderr: output.stderr };
 }
 
@@ -577,21 +354,22 @@ export async function runShow(
 export function approvalVerb(
 	positionals: readonly string[]
 ): string | undefined {
-	if (positionals[0] !== APPROVAL_COMMAND) return undefined;
+	if (positionals[0] !== APPROVAL_VERB) return undefined;
 	return positionals[1] === WAIT_VERB || positionals[1] === SHOW_VERB
 		? positionals[1]
 		: undefined;
 }
 
 /** A call with no id after its verb. */
-export function missingIdOutcome(verb: string): Outcome {
+export function missingIdOutcome(verb: string, mode: OutputMode): Outcome {
 	const error = usageError(
-		`${CLI_NAME} ${APPROVAL_COMMAND} ${verb} ${MISSING_ID_MESSAGE}`
+		`${CLI_NAME} ${APPROVAL_VERB} ${verb} ${MISSING_ID_MESSAGE}`
 	);
+	if (mode.json) return jsonOutcome(error.exitCode, { ok: false, error: errorJson(error), untrusted: {}, next: failureNext(error) }, mode);
 	return {
 		exitCode: error.exitCode,
 		stdout: [],
-		stderr: [error.message, nextLine(failureNext(error))],
+		stderr: [error.message, nextLine(failureNext(error), mode)],
 	};
 }
 

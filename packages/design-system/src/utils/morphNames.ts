@@ -146,5 +146,5 @@ export const SOURCE_CLIP_VAR = "--jf-morph-source-clip";
 
 /** The `clip-path` cutting each table row's snapshot to the part of its
  *  table on screen sideways, on `<html>` while a group collapses or expands
- *  (Table/groupMotion.ts): a row scrolled sideways is captured whole. */
-export const TABLE_ROW_CLIP_VAR = "--jf-table-row-clip";
+ *  (utils/listMotion.ts): a row scrolled sideways is captured whole. */
+export const LIST_ROW_CLIP_VAR = "--jf-list-row-clip";

@@ -18,10 +18,21 @@ import { ROLE_TIERS } from "../lib/roles.ts";
 import { formerPeople, peopleByTiers } from "../people.ts";
 import { requestablePerks } from "../perks.ts";
 
-import { RESOLVE_TABLE, type ResolveTable } from "./resolveTables.ts";
+import {
+	ENTITY_KEY_TABLES,
+	RESOLVE_TABLE,
+	RESOLVE_TABLES,
+	type ResolveTable,
+} from "./resolveTables.ts";
 
 /** The most matches one lookup returns. A longer list means a narrower name. */
 const MAX_MATCHES = 10;
+
+/** The tables a bare name searches when the call names none: the ones an entity key may name, so a
+ *  name the CLI sends for an `--entity` flag resolves to a key the server accepts. */
+const NAMEABLE_TABLES: readonly ResolveTable[] = RESOLVE_TABLES.filter(
+	(table) => ENTITY_KEY_TABLES.includes(table)
+);
 
 /** Hyphens and underscores read as spaces, so `Alex-Sample` finds `Alex Sample`. */
 const SEPARATORS = /[-_]/g;
@@ -29,8 +40,11 @@ const RUNS_OF_SPACE = /\s+/g;
 
 type Labelled = { id: string; label: string };
 
+/** A labelled row and the table it is in. */
+type Tagged = Labelled & { table: ResolveTable };
+
 /** A row a name could mean. `exact` when its label equals the name under `normalised`. */
-type Match = Labelled & { exact: boolean };
+type Match = Tagged & { exact: boolean };
 
 /** The rule both a label and a query go through before they are compared. */
 export function normalised(text: string): string {
@@ -148,9 +162,26 @@ async function labelledRows(
 	}
 }
 
+/** The rows of each table, tagged with the table. An explicit table the caller may not list is a
+ *  refusal; under a bare name a table the caller may not list is skipped. */
+async function rowsAcross(
+	context: QueryCtx,
+	tables: readonly ResolveTable[],
+	isExplicit: boolean
+): Promise<Tagged[]> {
+	const found: Tagged[] = [];
+	for (const table of tables) {
+		const result = await labelledRows(context, table);
+		if (result.isErr() && !isExplicit) continue;
+		const rows = unwrap(result);
+		found.push(...rows.map((row) => ({ ...row, table })));
+	}
+	return found;
+}
+
 /** Case-insensitive, normalised matches: exact label first, then labels that
  *  contain the name, at most MAX_MATCHES. A blank name matches nothing. */
-function matchesFor(rows: Labelled[], name: string): Match[] {
+function matchesFor(rows: Tagged[], name: string): Match[] {
 	const wanted = normalised(name);
 	if (wanted === "") return [];
 	const exact = rows.filter((row) => normalised(row.label) === wanted);
@@ -166,19 +197,24 @@ function matchesFor(rows: Labelled[], name: string): Match[] {
 export const resolve = gatedInHandler
 	.viaCli({
 		command: "_cli.resolve",
+		entity: "name",
+		done: "resolved",
+		action: "resolve",
+		target: "none",
 		describe:
-			"Find the ids of people, events, perks, tasks or projects by name. Returns up to 10 matches, exact name first.",
+			"Find the ids of people, events, perks, tasks or projects by name. Without a table, searches the tables an entity key may name. Returns up to 10 matches, exact name first, each with its table.",
 		whenToUse:
 			"Use when a command needs an id and you have only a name, such as 'Alan' or 'Quiz night'. Ask the board member which match they mean when there is more than one.",
 	})
 	.asQuery({
 		args: {
-			table: RESOLVE_TABLE,
+			table: v.optional(RESOLVE_TABLE),
 			name: v.string(),
 		},
 		returns: v.object({
 			matches: v.array(
 				v.object({
+					table: RESOLVE_TABLE,
 					id: v.string(),
 					label: v.string(),
 					exact: v.boolean(),
@@ -186,15 +222,61 @@ export const resolve = gatedInHandler
 			),
 		}),
 		handler: async (context, { table, name }) => {
-			const rows = unwrap(await labelledRows(context, table));
+			const tables = table === undefined ? NAMEABLE_TABLES : [table];
+			const rows = await rowsAcross(context, tables, table !== undefined);
 			// An id given in place of a name resolves to its row, whatever the id's length.
-			const id = context.db.normalizeId(table, name.trim());
-			if (id !== null)
+			const trimmed = name.trim();
+			const ids = new Set(
+				tables.flatMap((candidate) => {
+					const id = context.db.normalizeId(candidate, trimmed);
+					return id === null ? [] : [String(id)];
+				})
+			);
+			if (ids.size > 0)
 				return {
 					matches: rows
-						.filter((row) => row.id === id)
+						.filter((row) => ids.has(row.id))
 						.map((row) => ({ ...row, exact: true })),
 				};
 			return { matches: matchesFor(rows, name) };
+		},
+	});
+
+/** The label of each id the caller names, for the rows of `table` the caller may list: what a
+ *  write by id touched, read after the write. An id the caller may not list, or that is gone,
+ *  has no label in the answer. */
+export const labels = gatedInHandler
+	.viaCli({
+		command: "_cli.labels",
+		entity: "name",
+		done: "listed",
+		action: "list",
+		target: "none",
+		describe:
+			"The label of each id given, for rows of one table the caller may list. An id with no row the caller may list is left out.",
+		whenToUse:
+			"Used by the CLI after a write by id, to name the record the write touched.",
+	})
+	.asQuery({
+		args: {
+			table: RESOLVE_TABLE,
+			ids: v.array(v.string()),
+		},
+		returns: v.object({
+			labels: v.array(
+				v.object({
+					id: v.string(),
+					label: v.string(),
+				})
+			),
+		}),
+		handler: async (context, { table, ids }) => {
+			const rows = unwrap(await labelledRows(context, table));
+			const wanted = new Set(ids);
+			return {
+				labels: rows
+					.filter((row) => wanted.has(row.id))
+					.map(({ id, label }) => ({ id, label })),
+			};
 		},
 	});

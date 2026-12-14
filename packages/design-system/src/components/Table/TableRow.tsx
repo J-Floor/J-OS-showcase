@@ -15,6 +15,7 @@ import { Dynamic } from "solid-js/web";
 
 import { ICONS } from "../../icons.ts";
 import { createHoverIntent } from "../../utils/hoverIntent.ts";
+import { GROUP_KEY_ATTR } from "../../utils/listMotion.ts";
 import { MORPH_KEY, MORPH_OF, MORPH_TITLE } from "../../utils/morphNames.ts";
 import { Checkbox } from "../Checkbox/Checkbox.tsx";
 import { Icon } from "../Icon/Icon.tsx";
@@ -23,7 +24,7 @@ import { ACTIONS_COLUMN_ID, SELECT_COLUMN_ID } from "./columnTracks.ts";
 import { COLUMN_ID_ATTR, TEXT_CELL_ATTR } from "./domContract.ts";
 import { EmptyContent } from "./Empty.tsx";
 import type { GridFocus } from "./gridFocus.ts";
-import { GROUP_KEY_ATTR, toggleGroupWithMotion } from "./groupMotion.ts";
+import { toggleGroupWithMotion } from "./groupMotion.ts";
 import type { RangeSelection } from "./rangeSelection.ts";
 import type { RowGroup, RowGroups } from "./rowGroups.ts";
 import styles from "./Table.module.scss";

@@ -41,7 +41,7 @@ import { WIFI_CARD_ID } from "./WifiCard.tsx";
 type DoorSlotProps = {
 	slot: LockSlot;
 	state: () => SlotState;
-	/** Who to contact for an offline lock's keypad code; null when unset. */
+	/** Who to contact for an offline lock's key box code; null when unset. */
 	contacts: () => string | null;
 	/** Whether the Wi-Fi card is on the page, so a result can link to it. */
 	hasWifiCard: () => boolean;

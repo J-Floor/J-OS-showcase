@@ -4,7 +4,8 @@ import { err, ok, Result } from "neverthrow";
 
 import type { HeldItem } from "./approvalMachine.ts";
 import { CliError, usageError } from "./cliError.ts";
-import type { ArgumentKind, ArgumentSpec } from "./flags.ts";
+import type { ArgumentSpec } from "./flags.ts";
+import { fitsKind, kindWordsOf, parseFlagValue, readsText } from "./flagKinds.ts";
 import { isPlainObject } from "./guards.ts";
 
 const BATCH_MAX = 50;
@@ -44,55 +45,47 @@ export function parseStdinLines(
 	return ok(objects);
 }
 
-const KIND_WORDS: Record<ArgumentKind, string> = {
-	string: "text",
-	id: "an id",
-	number: "a number",
-	boolean: "true or false",
-	json: "JSON",
-	choice: "one of the listed words",
-};
-
-function kindWordsOf(spec: ArgumentSpec): string {
-	return spec.kind === "choice" ? `one of ${(spec.choices ?? []).join(", ")}` : KIND_WORDS[spec.kind];
-}
-
-function fitsKind(spec: ArgumentSpec, value: unknown): boolean {
-	switch (spec.kind) {
-		case "string":
-		case "id":
-			return typeof value === "string";
-		case "number":
-			return typeof value === "number" && Number.isFinite(value);
-		case "boolean":
-			return typeof value === "boolean";
-		case "choice":
-			return typeof value === "string" && (spec.choices ?? []).includes(value);
-		case "json":
-			return true;
+/** One stdin value as the server takes it: text in a flag's format is read as the flag reads it. */
+function readValue(spec: ArgumentSpec, value: unknown): Result<unknown, CliError> {
+	if (spec.kind === "list" && Array.isArray(value)) {
+		const itemSpec: ArgumentSpec = { ...spec, kind: spec.item ?? "string", item: undefined };
+		const items: unknown[] = [];
+		for (const item of value) {
+			const read = typeof item === "string" ? parseFlagValue(itemSpec, item) : ok(item);
+			if (read.isErr()) return err(read.error);
+			items.push(read.value);
+		}
+		return ok(items);
 	}
+	if (!readsText(spec.kind)) return ok(value);
+	if (typeof value !== "string" && spec.kind !== "choice") return ok(value);
+	return parseFlagValue(spec, String(value));
 }
 
-/** The first stdin value the command cannot take, checked before anything is requested. Undefined when all fit. */
-export function stdinKindError(
+/**
+ * The stdin lines as the calls take them. Each value must fit its arg's kind, and text in a flag's format
+ * (a date, a zoned time) is read as the flag reads it. The first value the command cannot take is the error,
+ * named by its line, and nothing is requested.
+ */
+export function readStdinLines(
 	lines: readonly Record<string, unknown>[],
 	specs: readonly ArgumentSpec[]
-): CliError | undefined {
+): Result<Record<string, unknown>[], CliError> {
+	const read: Record<string, unknown>[] = [];
 	for (const [index, line] of lines.entries()) {
+		const values: Record<string, unknown> = {};
 		for (const [name, value] of Object.entries(line)) {
 			const spec = specs.find((item) => item.name === name);
 			const where = `Line ${index + 1} of stdin`;
-			if (spec === undefined)
-				return usageError(
-					`${where}: "${name}" is not an argument of this command.`
-				);
-			if (!fitsKind(spec, value))
-				return usageError(
-					`${where}: "${name}" must be ${kindWordsOf(spec)}.`
-				);
+			if (spec === undefined) return err(usageError(`${where}: "${name}" is not an argument of this command.`));
+			if (!fitsKind(spec, value)) return err(usageError(`${where}: "${name}" must be ${kindWordsOf(spec)}.`));
+			const parsed = readValue(spec, value);
+			if (parsed.isErr()) return err(usageError(`${where}: ${parsed.error.message}`));
+			values[name] = parsed.value;
 		}
+		read.push(values);
 	}
-	return undefined;
+	return ok(read);
 }
 
 function callsOf(input: BuildInput): Record<string, unknown>[] {

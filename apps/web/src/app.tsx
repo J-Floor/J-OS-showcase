@@ -12,6 +12,7 @@ import type { ParentProps } from "solid-js";
 import styles from "./app.module.scss";
 import { Can } from "./lib/ability.tsx";
 import { SignOutButton } from "./modules/auth/SignOutButton.tsx";
+import { CliHost } from "./modules/cli/entity.ts";
 import { DoorsIntro } from "./modules/onboarding/DoorsIntro.tsx";
 import { WhatsNew } from "./modules/onboarding/WhatsNew.tsx";
 import {
@@ -43,6 +44,75 @@ import {
 } from "./shell/settings/SettingsSheet.tsx";
 import { ShellWarmup } from "./shell/ShellWarmup.tsx";
 import { Sidebar } from "./shell/Sidebar/Sidebar.tsx";
+import { useTopbarFold } from "./shell/useTopbarFold.ts";
+
+/** The app's top bar. Its action icons fold into the ⋯ menu when they do not
+ *  fit beside the heading and the search; the fold is measured (useTopbarFold). */
+function Topbar() {
+	let topbar: HTMLElement | undefined;
+	let desktopActions: HTMLDivElement | undefined;
+	const isTopbarFolded = useTopbarFold({
+		bar: () => topbar,
+		actions: () => desktopActions,
+	});
+	const location = useLocation();
+	return (
+		<header
+			class={styles.topbar}
+			data-folded={isTopbarFolded() ? "" : undefined}
+			ref={(element) => {
+				topbar = element;
+			}}
+		>
+			{/* The bar outlives navigation (its breadcrumbs follow the
+			    route), so a new path clears a caught error. */}
+			<AppErrorBoundary resetKey={location.pathname}>
+				<Breadcrumbs />
+				<GlobalSearch />
+				<div class={styles.topbarActions}>
+					{/* Each action its own control while the bar has room; one kebab
+					    menu (TopbarMenu) once it does not. See app.module.scss.
+					    Adding a topbar control changes the topbar-search-collapsed
+					    threshold in breakpoints.scss. */}
+					<div
+						class={styles.desktopActions}
+						inert={isTopbarFolded() ? true : undefined}
+						ref={(element) => {
+							desktopActions = element;
+						}}
+					>
+						<ShortcutPeekButton />
+						<Can I="view" the="Notifications">
+							<NotificationsBell />
+						</Can>
+						<ThemeSwitch />
+						<SettingsButton />
+						<SignOutButton />
+					</div>
+					<div class={styles.foldedMenu}>
+						<TopbarMenu />
+					</div>
+				</div>
+			</AppErrorBoundary>
+		</header>
+	);
+}
+
+/** What opens over the page on screen: an entity picked from search or a
+ *  notification (a peek), and a CLI link's approval or sign-in. Each has its
+ *  own boundary. */
+function PageOverlays() {
+	return (
+		<>
+			<AppErrorBoundary>
+				<PeekHost />
+			</AppErrorBoundary>
+			<AppErrorBoundary>
+				<CliHost />
+			</AppErrorBoundary>
+		</>
+	);
+}
 
 /** Header + scroll region. Split out so the board-level provider can wrap
  *  the whole thing without duplicating this markup in both branches.
@@ -57,7 +127,6 @@ function ShellBody(props: ParentProps) {
 	// First, so a held leave never starts a page transition.
 	const leaveGuards = createLeaveGuards();
 	usePageTransitions(() => page);
-	const location = useLocation();
 	return (
 		<LeaveGuards.Provider value={leaveGuards}>
 			<OpenLinkProvider>
@@ -65,34 +134,7 @@ function ShellBody(props: ParentProps) {
 					{/* The page's toolbar joins the floating stack on a phone. */}
 					<FloatingStackProvider>
 						<main class={styles.main}>
-							<header class={styles.topbar}>
-								{/* The bar outlives navigation (its breadcrumbs follow the
-						    route), so a new path clears a caught error. */}
-								<AppErrorBoundary resetKey={location.pathname}>
-									<Breadcrumbs />
-									<GlobalSearch />
-									{/* Adding a topbar control changes the fold thresholds in
-						    breakpoints.scss. */}
-									<div class={styles.topbarActions}>
-										{/* Each action its own control while the bar has
-							    room; one kebab menu (TopbarMenu) once it does
-							    not. Swapped in CSS by the bar's own width, see
-							    app.module.scss. */}
-										<div class={styles.desktopActions}>
-											<ShortcutPeekButton />
-											<Can I="view" the="Notifications">
-												<NotificationsBell />
-											</Can>
-											<ThemeSwitch />
-											<SettingsButton />
-											<SignOutButton />
-										</div>
-										<div class={styles.foldedMenu}>
-											<TopbarMenu />
-										</div>
-									</div>
-								</AppErrorBoundary>
-							</header>
+							<Topbar />
 							{/* The single scroll region: the shell, sidebar and header stay
 				    fixed; only this scrolls. */}
 							<div
@@ -112,11 +154,7 @@ function ShellBody(props: ParentProps) {
 								</Can>
 								<InstallPwaPrompt />
 							</FloatingStack>
-							{/* An entity picked from search or a notification opens here,
-						    over the current page. */}
-							<AppErrorBoundary>
-								<PeekHost />
-							</AppErrorBoundary>
+							<PageOverlays />
 							{/* Staff get no notifications: no sheet, and no push re-sync. */}
 							<Can I="view" the="Notifications">
 								<AppErrorBoundary>

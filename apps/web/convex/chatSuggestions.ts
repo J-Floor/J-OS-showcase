@@ -73,10 +73,15 @@ export const list = can("view")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.list",
+		entity: "suggestion",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"List suggestions taken from chat, optionally filtered by status.",
 		whenToUse:
 			"Use when the board asks what chat has suggested (a congratulations message, an opinion or an event) or what still waits for a decision.",
+		row: { label: "summary", facts: ["status", "firstSeenAt"] },
 		next: ["suggestions.approve", "suggestions.list-pending-events"],
 	})
 	.asQuery({
@@ -89,7 +94,11 @@ export const list = can("view")
 							range.eq("status", status)
 						)
 				: context.db.query("chatSuggestions");
-			return rows.order("desc").take(LIST_CAP);
+			const found = await rows.order("desc").take(LIST_CAP);
+			return found.map((row) => ({
+				...row,
+				summary: suggestionLabel(row),
+			}));
 		},
 	});
 
@@ -97,22 +106,31 @@ export const listPendingEvents = can("view")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.list-pending-events",
+		entity: "suggestion",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"List the event suggestions from chat that nobody has decided yet.",
 		whenToUse:
 			"Use when the board asks which events chat has proposed that are still undecided. For all suggestion kinds, use suggestions list.",
+		row: { label: "summary", facts: ["status", "firstSeenAt"] },
 		next: ["suggestions.approve-event"],
 	})
 	.asQuery({
 		args: {},
 		handler: async (context) => {
-			return context.db
+			const found = await context.db
 				.query("chatSuggestions")
 				.withIndex("by_status_kind", (range) =>
 					range.eq("status", "pending").eq("kind", "event")
 				)
 				.order("desc")
 				.take(LIST_CAP);
+			return found.map((row) => ({
+				...row,
+				summary: suggestionLabel(row),
+			}));
 		},
 	});
 
@@ -120,6 +138,10 @@ export const approveEvent = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.approve-event",
+		entity: "event",
+		done: "approved",
+		action: "approve",
+		target: "id",
 		describe:
 			"Approve a pending event suggestion and create the event from it.",
 		whenToUse:
@@ -176,6 +198,10 @@ export const approve = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.approve",
+		entity: "suggestion",
+		done: "approved",
+		action: "approve",
+		target: "id",
 		describe:
 			"Approve a pending congratulations or opinion suggestion, with the wording the board chose.",
 		whenToUse:
@@ -235,6 +261,10 @@ export const reject = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.reject",
+		entity: "suggestion",
+		done: "rejected",
+		action: "reject",
+		target: "id",
 		describe: "Reject a pending suggestion from chat.",
 		whenToUse:
 			"Use when the board decides a chat suggestion should not go ahead. The suggestion stays on record as rejected.",
@@ -257,6 +287,10 @@ export const markDone = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.mark-done",
+		entity: "suggestion",
+		done: "marked done",
+		action: "mark done",
+		target: "id",
 		describe: "Mark a pending suggestion about an existing event as done.",
 		whenToUse:
 			"Use when the board closes a chat suggestion about an existing event, so it leaves the open list. For a new event, use suggestions approve-event.",
@@ -284,11 +318,16 @@ export const remove = can("manage")
 	.the("Applications")
 	.viaCli({
 		command: "suggestions.remove",
+		entity: "suggestion",
+		done: "removed",
+		action: "delete",
+		target: "id",
 		describe:
 			"Delete an approved congratulations or opinion suggestion from the record.",
 		whenToUse:
 			"Use when the board wants an approved chat suggestion removed for good. J floor deletes it once a board member approves the delete.",
 		approval: ["delete"],
+		next: ["suggestions.list"],
 	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },

@@ -3,11 +3,13 @@
 // The server's state is the truth: the local deadline only stops polling.
 import { CliError } from "./cliError.ts";
 import { EXIT_FAILED } from "./exitCodes.ts";
+import type { Touched } from "./touched.ts";
 
 /** One call to run once approved: the command id and the args it takes (no approvalId). */
 export type HeldItem = { command: string; args: Record<string, unknown> };
 
-export type ItemOutcome = { label: string; ok: boolean; message: string };
+/** One call's outcome. `touched` is set when the call changed a record: `message` is that record's line. */
+export type ItemOutcome = { label: string; ok: boolean; message: string; touched?: Touched };
 
 export type ServerState =
 	| "pending"

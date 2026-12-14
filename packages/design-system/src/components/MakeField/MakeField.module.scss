@@ -1,5 +1,6 @@
 @use "../../styles/typography" as typo;
 @use "../../styles/utils";
+@use "field.mixins" as field;
 
 .field {
 	position: relative;
@@ -12,7 +13,6 @@
 	}
 }
 
-.label,
 .requiredIndicator,
 .helperText,
 .errorText {
@@ -22,7 +22,8 @@
 }
 
 .label {
-	color: var(--jf-fg-default);
+	@include field.label;
+
 	cursor: text;
 
 	/* Out of the layout, still the control's accessible name. Absolutely

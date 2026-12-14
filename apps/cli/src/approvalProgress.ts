@@ -2,9 +2,8 @@
 import { Listr } from "listr2";
 
 import { DONE_MESSAGE, type ItemOutcome } from "./approvalMachine.ts";
-
-const SUCCESS_MARK = "✔";
-const FAILURE_MARK = "✖";
+import { FAILURE_MARK, printable, SUCCESS_MARK } from "./present.ts";
+import { touchedLine } from "./touched.ts";
 
 /** Runs the calls one after another. `runOne` never throws: a failed call returns an outcome. */
 export type ItemRunner = (
@@ -12,13 +11,19 @@ export type ItemRunner = (
 	runOne: (index: number) => Promise<ItemOutcome>
 ) => Promise<void>;
 
-/** One line for a call: ✔ with its label, or ✖ with its label and why. A note such as "already ran" is shown. */
+/**
+ * One line for a call: ✔ with its label, or ✖ with its label and why. A note such as "already ran" is shown.
+ * The label and the message name app records, so both are printable: no line break, no tag.
+ */
 export function outcomeLine(outcome: ItemOutcome): string {
+	const label = printable(outcome.label);
 	if (!outcome.ok)
-		return `${FAILURE_MARK} ${outcome.label}: ${outcome.message}`;
+		return `${FAILURE_MARK} ${label}: ${printable(outcome.message)}`;
+	// A call that changed a record reads as that record's line; one that named none keeps its call label.
+	if (outcome.touched !== undefined) return touchedLine(outcome.touched);
 	return outcome.message === DONE_MESSAGE
-		? `${SUCCESS_MARK} ${outcome.label}`
-		: `${SUCCESS_MARK} ${outcome.label}: ${outcome.message}`;
+		? `${SUCCESS_MARK} ${label}`
+		: `${SUCCESS_MARK} ${label}: ${printable(outcome.message)}`;
 }
 
 /** One plain line per call, as each finishes. */
@@ -36,16 +41,16 @@ export async function listrRunner(
 ): Promise<void> {
 	const tasks = new Listr(
 		labels.map((label, index) => ({
-			title: label,
+			title: printable(label),
 			task: async (_context: unknown, task: { title: string }) => {
 				const outcome = await runOne(index);
 				if (outcome.ok) {
 					if (outcome.message !== DONE_MESSAGE)
-						task.title = `${label}: ${outcome.message}`;
+						task.title = `${printable(label)}: ${printable(outcome.message)}`;
 					return;
 				}
 				// tsgolint-disable-next-line no-throw -- listr marks a row failed only when its task throws; the outcome is already recorded
-				throw new Error(outcome.message);
+				throw new Error(printable(outcome.message));
 			},
 		})),
 		{ concurrent: false, exitOnError: false }

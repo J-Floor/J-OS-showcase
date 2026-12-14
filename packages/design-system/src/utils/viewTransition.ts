@@ -52,42 +52,42 @@ export function stackedName(index: number): StackedName {
 	return `${STACKED_PREFIX}${index}`;
 }
 
-const TABLE_ROW_PREFIX = "jf-table-row-";
-const TABLE_GROUP_PREFIX = "jf-table-group-";
+const LIST_ROW_PREFIX = "jf-list-row-";
+const LIST_GROUP_PREFIX = "jf-list-group-";
 
 /**
  * The class of every table row and group header on screen while a group
- * collapses or expands (Table/groupMotion.ts): a row on both sides glides,
+ * collapses or expands (utils/listMotion.ts): a row on both sides glides,
  * one on one side only slides under its header or out from it.
  */
-export const TABLE_ROW_CLASS = "jf-table-row";
+export const LIST_ROW_CLASS = "jf-list-row";
 
-/** The class a group header carries besides {@link TABLE_ROW_CLASS}: its
+/** The class a group header carries besides {@link LIST_ROW_CLASS}: its
  *  rows slide under it, so it stacks above them. */
-export const TABLE_GROUP_CLASS = "jf-table-group";
+export const LIST_GROUP_CLASS = "jf-list-group";
 
-/** A table row's name for a group's motion: `jf-table-row-` and its id. */
-type TableRowName = `${typeof TABLE_ROW_PREFIX}${string}`;
+/** A table row's name for a group's motion: `jf-list-row-` and its id. */
+type ListRowName = `${typeof LIST_ROW_PREFIX}${string}`;
 
-/** A group header's name: `jf-table-group-` and its group's key. */
-type TableGroupName = `${typeof TABLE_GROUP_PREFIX}${string}`;
+/** A group header's name: `jf-list-group-` and its group's key. */
+type ListGroupName = `${typeof LIST_GROUP_PREFIX}${string}`;
 
 /** The name of the row with id `id`, escaped into a valid CSS ident. */
-export function tableRowName(id: string): TableRowName {
-	return `${TABLE_ROW_PREFIX}${CSS.escape(id)}`;
+export function listRowName(id: string): ListRowName {
+	return `${LIST_ROW_PREFIX}${CSS.escape(id)}`;
 }
 
 /** The name of the header of the group keyed `key`, escaped likewise. */
-export function tableGroupName(key: string): TableGroupName {
-	return `${TABLE_GROUP_PREFIX}${CSS.escape(key)}`;
+export function listGroupName(key: string): ListGroupName {
+	return `${LIST_GROUP_PREFIX}${CSS.escape(key)}`;
 }
 
 /** The class each family of numbered names carries. */
 const NAME_CLASSES: readonly (readonly [prefix: string, cls: string])[] = [
 	[PART_PREFIX, PART_CLASS],
 	[STACKED_PREFIX, STACKED_CLASS],
-	[TABLE_ROW_PREFIX, TABLE_ROW_CLASS],
-	[TABLE_GROUP_PREFIX, `${TABLE_ROW_CLASS} ${TABLE_GROUP_CLASS}`],
+	[LIST_ROW_PREFIX, LIST_ROW_CLASS],
+	[LIST_GROUP_PREFIX, `${LIST_ROW_CLASS} ${LIST_GROUP_CLASS}`],
 ];
 
 /**
@@ -105,8 +105,8 @@ export type TransitionName =
 	| "jf-morph-title"
 	| PartName
 	| StackedName
-	| TableRowName
-	| TableGroupName
+	| ListRowName
+	| ListGroupName
 	| "jf-sheet-body"
 	| "jf-brand-backdrop"
 	| "jf-brand-frame"
@@ -126,8 +126,8 @@ export type TransitionKind =
 	| "sheet-prev"
 	| "brand"
 	| "brand-reveal"
-	| "table-collapse"
-	| "table-expand"
+	| "list-collapse"
+	| "list-expand"
 	| AppTransitionName;
 
 export type TransitionScope = {
@@ -186,8 +186,8 @@ const OPPOSITE_KIND: Partial<Record<TransitionKind, TransitionKind>> = {
 	"tab-back": "tab-forward",
 	"sheet-next": "sheet-prev",
 	"sheet-prev": "sheet-next",
-	"table-collapse": "table-expand",
-	"table-expand": "table-collapse",
+	"list-collapse": "list-expand",
+	"list-expand": "list-collapse",
 };
 
 /** Without a transition: names and kinds do nothing. Fresh per call, so

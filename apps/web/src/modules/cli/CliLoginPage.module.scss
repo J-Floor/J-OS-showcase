@@ -1,108 +1,74 @@
 @use "@j-os/design-system/typography" as typo;
-@use "cliPage" as cli;
 
-.title {
-	@include cli.title;
-}
-
-// The machine's card: what the CLI sent, set apart from the questions below it.
-.machine {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-near);
-	padding: var(--jf-spacing-far);
-	border: var(--jf-border-width-decorative) solid var(--jf-border-subtle);
-	border-radius: var(--jf-radius-container);
-}
-
-// Labelled rows: a fixed label column, the value beside it.
-.rows {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-near);
-	margin: 0;
-}
-
-.row {
-	display: grid;
-	grid-template-columns: 6rem 1fr;
-	gap: var(--jf-spacing-near);
-	align-items: baseline;
-	margin: 0;
-}
-
-.label {
-	@include typo.jf-typo-body-small;
-
-	margin: 0;
-	color: var(--jf-fg-muted);
-}
-
-.value {
-	@include typo.jf-typo-body-regular;
-
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--jf-spacing-close) var(--jf-spacing-near);
-	margin: 0;
-	min-inline-size: 0;
-	overflow-wrap: anywhere;
-}
-
+// The note at the foot of the machine card: the info icon, then the line. It sits
+// inside the card, after the rows and the warnings.
 .note {
-	@include cli.note;
-
-	overflow-wrap: anywhere;
-}
-
-// The "approving from" line, shown only when the countries differ.
-.viewer {
-	@include typo.jf-typo-body-small;
-
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--jf-spacing-close);
-	align-items: center;
-	margin: 0;
-	padding: var(--jf-spacing-close) var(--jf-spacing-near);
-	border-radius: var(--jf-radius-button);
-	background: var(--jf-status-bg);
-	color: var(--jf-status-fg);
-	overflow-wrap: anywhere;
-}
-
-// Can and Cannot: two labelled lists, each item with its icon.
-.limits {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-near);
-}
-
-.limitsTitle {
-	@include typo.jf-typo-body-bold;
-
-	margin: 0;
-}
-
-.list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--jf-spacing-close);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.listItem {
 	@include typo.jf-typo-body-regular;
 
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--jf-spacing-near);
-	align-items: center;
+	align-items: flex-start;
+	margin: 0;
+	padding-block-start: var(--jf-spacing-far);
+	border-block-start: var(--jf-border-width-decorative) solid
+		var(--jf-border-subtle);
+	color: var(--jf-fg-default);
+	overflow-wrap: anywhere;
 }
 
-.icon {
-	flex: none;
+.noteIcon {
 	color: var(--jf-fg-muted);
+}
+
+// The country line, shown only when the countries are known to differ, or the
+// machine's place is unknown. The board sets it at body size (14 px).
+.viewer {
+	@include typo.jf-typo-body-regular;
+
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+	align-items: center;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+// The Card's padding is 24 px (`--jf-spacing-away`); the canvas cards pad 16 px
+// (`--jf-spacing-far`). Two classes, so this wins over the Card's own `.root`
+// whatever the stylesheet order.
+.card.card {
+	padding: var(--jf-spacing-far);
+}
+
+// The separator between two values in one line (network and country, time and age).
+.separator {
+	color: var(--jf-fg-subtle);
+}
+
+.muted {
+	color: var(--jf-fg-muted);
+}
+
+// The Cannot and Will still need you pills, wrapped in a row of their own.
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+}
+
+// The canvas pill: 14 px text, a 1 px `--jf-fg-default` border, the overlay fill.
+// Two classes, so it wins over the Chip's own body-small rule whatever the order.
+.chips .chip {
+	@include typo.jf-typo-body-regular;
+
+	padding: var(--jf-spacing-close) var(--jf-spacing-near);
+	background-color: var(--jf-surface-bg-overlay);
+	border-color: var(--jf-fg-default);
+}
+
+// The icon in a pill is 16 px. body-regular would size it at 21 px, so this
+// rule comes after the mixin's own `[data-icon]` rule and overrides it.
+.chips .chip [data-icon] {
+	font-size: 1rem;
 }

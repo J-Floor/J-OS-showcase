@@ -1,8 +1,9 @@
 import { Card, Icon, morphPart } from "@j-os/design-system";
-import { For, Show, type JSX } from "solid-js";
+import { Show, type JSX } from "solid-js";
 
 import { formatDateOnly } from "../../../../convex/lib/time.ts";
 import { ICONS } from "../../../shared/icons.ts";
+import { AssigneeNames } from "../AssigneeNames.tsx";
 import { projectName } from "../data/taskHelpers.ts";
 import type { Project, Task } from "../data/tasksData.tsx";
 import { taskFields } from "../fields.ts";
@@ -15,18 +16,7 @@ function Assignees(props: { names: string[] }): JSX.Element {
 	return (
 		<span class={styles.assignees} {...morphPart(taskFields.assigneeIds)}>
 			<Icon>{ICONS.assignees}</Icon>
-			<span>
-				<For each={props.names}>
-					{(name, index) => (
-						<>
-							<span>{name}</span>
-							<Show when={index() !== props.names.length - 1}>
-								,{" "}
-							</Show>
-						</>
-					)}
-				</For>
-			</span>
+			<AssigneeNames names={props.names} />
 		</span>
 	);
 }

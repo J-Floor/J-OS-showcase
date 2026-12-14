@@ -1,50 +1,49 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import {
+	scheduledRunsOf,
+	seedRows,
+	type ActivityInsert,
+} from "../test-stubs/backfillHarness.ts";
+
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { BACKFILL_BATCH } from "./backfillSearchText.ts";
+import { BACKFILL_BATCH } from "./lib/activity/backfillField.ts";
 import { searchTextOf } from "./lib/activity/searchText.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
 
-/** Seeds a person and `count` rows that have no search text yet. */
-async function seedRows(context: MutationCtx, count: number): Promise<void> {
-	const personId = await context.db.insert("people", {
-		email: "ada@example.com",
-		firstName: "Ada",
-		lastName: "Example",
-		tier: "member",
-		stage: "active",
-		stageSince: 0,
-	});
-	for (let index = 0; index < count; index++)
-		await context.db.insert("activityLog", {
-			at: index,
-			kind: "agreement.signed",
-			module: "people",
-			actor: "person",
-			actorId: personId,
-			personId,
-			details: { type: "none" },
-		});
+/** One agreement row per index, filed under the person. */
+function rowAt(index: number, personId: Id<"people">): ActivityInsert {
+	return {
+		at: index,
+		kind: "agreement.signed",
+		module: "people",
+		page: "community",
+		actor: "person",
+		actorId: personId,
+		personId,
+		details: { type: "none" },
+	};
 }
 
-/** Every scheduled run of this backfill, straight off the system table. */
-async function jobs(backend: ReturnType<typeof convexTest>) {
-	const all = await backend.run((context) =>
-		context.db.system.query("_scheduled_functions").collect()
-	);
-	return all.filter(
-		(job) => job.name === "backfillSearchText:backfillSearchText"
-	);
+/** Seeds `count` rows that have no search text yet. */
+function seed(context: MutationCtx, count: number): Promise<void> {
+	return seedRows(context, count, rowAt);
+}
+
+/** Every scheduled run of this backfill. */
+function jobs(backend: ReturnType<typeof convexTest>) {
+	return scheduledRunsOf(backend, "backfillSearchText:backfillSearchText");
 }
 
 describe("backfillSearchText", () => {
 	it("dry run counts the rows without search text and writes nothing", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, 3));
+		await backend.run((context) => seed(context, 3));
 
 		const report = await backend.mutation(
 			internal.backfillSearchText.backfillSearchText,
@@ -60,7 +59,7 @@ describe("backfillSearchText", () => {
 
 	it("real run writes the search text, then a dry run finds nothing left", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, 3));
+		await backend.run((context) => seed(context, 3));
 
 		const real = await backend.mutation(
 			internal.backfillSearchText.backfillSearchText,
@@ -96,6 +95,7 @@ describe("backfillSearchText", () => {
 				at: 1,
 				kind: "agreement.signed",
 				module: "people",
+				page: "community",
 				actor: "system",
 				details: { type: "none" },
 				searchText: "kept as written",
@@ -114,7 +114,7 @@ describe("backfillSearchText", () => {
 
 	it("a dry run schedules nothing", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, BACKFILL_BATCH + 1));
+		await backend.run((context) => seed(context, BACKFILL_BATCH + 1));
 
 		await backend.mutation(internal.backfillSearchText.backfillSearchText, {
 			dryRun: true,
@@ -126,7 +126,7 @@ describe("backfillSearchText", () => {
 
 	it("a real run that fills a batch schedules the next one from its cursor", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, BACKFILL_BATCH + 1));
+		await backend.run((context) => seed(context, BACKFILL_BATCH + 1));
 
 		const first = await backend.mutation(
 			internal.backfillSearchText.backfillSearchText,
@@ -143,7 +143,7 @@ describe("backfillSearchText", () => {
 
 	it("a real run that reaches the end schedules nothing", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, 3));
+		await backend.run((context) => seed(context, 3));
 
 		const report = await backend.mutation(
 			internal.backfillSearchText.backfillSearchText,
@@ -156,7 +156,7 @@ describe("backfillSearchText", () => {
 
 	it("pages a full batch, then picks up the rest from the cursor", async () => {
 		const backend = convexTest(schema, modules);
-		await backend.run((context) => seedRows(context, BACKFILL_BATCH + 1));
+		await backend.run((context) => seed(context, BACKFILL_BATCH + 1));
 
 		const first = await backend.mutation(
 			internal.backfillSearchText.backfillSearchText,

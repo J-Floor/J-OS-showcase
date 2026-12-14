@@ -8,7 +8,7 @@ import {
 	restoreViewTransitions,
 	transitionSettled,
 } from "../../test/viewTransitionFakes.ts";
-import { TABLE_ROW_CLIP_VAR } from "../../utils/morphNames.ts";
+import { LIST_ROW_CLIP_VAR } from "../../utils/morphNames.ts";
 import {
 	isTransitionRunning,
 	viewTransition,
@@ -41,19 +41,19 @@ const data: Row[] = [
 ];
 
 const ALL_NAMES = [
-	"jf-table-group-a",
-	"jf-table-row-a1",
-	"jf-table-row-a2",
-	"jf-table-group-b",
-	"jf-table-row-b1",
-	"jf-table-row-b2",
+	"jf-list-group-a",
+	"jf-list-row-a1",
+	"jf-list-row-a2",
+	"jf-list-group-b",
+	"jf-list-row-b1",
+	"jf-list-row-b2",
 ];
 
 const COLLAPSED_NAMES = [
-	"jf-table-group-a",
-	"jf-table-group-b",
-	"jf-table-row-b1",
-	"jf-table-row-b2",
+	"jf-list-group-a",
+	"jf-list-group-b",
+	"jf-list-row-b1",
+	"jf-list-row-b2",
 ];
 
 /** The transition names the body's rows hold, in page order. */
@@ -111,11 +111,11 @@ test("collapsing a group names every row and header on screen in both snapshots,
 	expect(start).toHaveBeenCalledTimes(1);
 	expect(seen.old).toEqual(ALL_NAMES);
 	expect(seen.new).toEqual(COLLAPSED_NAMES);
-	expect(seen.kinds?.split(" ")).toContain("table-collapse");
+	expect(seen.kinds?.split(" ")).toContain("list-collapse");
 	expect(screen.queryByText("Ada")).not.toBeInTheDocument();
 	expect(rowNames()).toEqual([]);
 	expect(
-		document.documentElement.style.getPropertyValue(TABLE_ROW_CLIP_VAR)
+		document.documentElement.style.getPropertyValue(LIST_ROW_CLIP_VAR)
 	).toBe("");
 });
 
@@ -131,8 +131,8 @@ test("expanding a group names its rows in the new snapshot only", async () => {
 	expect(start).toHaveBeenCalledTimes(2);
 	expect(seen.old).toEqual(COLLAPSED_NAMES);
 	expect(seen.new).toEqual(ALL_NAMES);
-	expect(seen.kinds?.split(" ")).toContain("table-expand");
-	expect(seen.kinds?.split(" ")).not.toContain("table-collapse");
+	expect(seen.kinds?.split(" ")).toContain("list-expand");
+	expect(seen.kinds?.split(" ")).not.toContain("list-collapse");
 	expect(rowNames()).toEqual([]);
 });
 
@@ -201,12 +201,12 @@ test("rows off screen take no part", async () => {
 	await transitionSettled();
 
 	expect(seen.old).toEqual([
-		"jf-table-group-a",
-		"jf-table-row-a1",
-		"jf-table-row-a2",
-		"jf-table-group-b",
+		"jf-list-group-a",
+		"jf-list-row-a1",
+		"jf-list-row-a2",
+		"jf-list-group-b",
 	]);
-	expect(seen.new).toEqual(["jf-table-group-a", "jf-table-group-b"]);
+	expect(seen.new).toEqual(["jf-list-group-a", "jf-list-group-b"]);
 });
 
 test("rows covered by something above them take no part; with none left the toggle is immediate", () => {
@@ -251,12 +251,12 @@ test("a row covered in the old state stays out of the new one, where hit testing
 	await transitionSettled();
 
 	expect(seen.old).toEqual(
-		ALL_NAMES.filter((name) => name !== "jf-table-row-a2")
+		ALL_NAMES.filter((name) => name !== "jf-list-row-a2")
 	);
 	expect(seen.new).toEqual([
-		"jf-table-group-a",
-		"jf-table-row-a1",
-		"jf-table-group-b",
+		"jf-list-group-a",
+		"jf-list-row-a1",
+		"jf-list-group-b",
 	]);
 	Reflect.deleteProperty(document, "elementFromPoint");
 	cover.remove();
@@ -306,8 +306,8 @@ test("a virtualised table names only the rows it renders", async () => {
 	expect(start).toHaveBeenCalledTimes(1);
 	expect(seen.old).toHaveLength(rendered);
 	expect(new Set(seen.old).size).toBe(rendered);
-	expect(seen.new).toContain("jf-table-group-a");
-	expect(seen.new).toContain("jf-table-group-b");
+	expect(seen.new).toContain("jf-list-group-a");
+	expect(seen.new).toContain("jf-list-group-b");
 	expect(new Set(seen.new).size).toBe(seen.new.length);
 	expect(rowNames()).toEqual([]);
 });

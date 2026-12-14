@@ -1,22 +1,23 @@
 // Routes a `jfloor` call: help screens, unknown words, and command calls.
 import type { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
-import { err, ok, Result, ResultAsync } from "neverthrow";
+import { err, ok, Result } from "neverthrow";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CliError, usageError } from "./cliError.ts";
-import { deployment, type Deployment } from "./config.ts";
-import { EXIT_FAILED, EXIT_NOT_SIGNED_IN } from "./exitCodes.ts";
+import { DEFAULT_DEPLOYMENT, deployment, type Deployment } from "./config.ts";
+import { EXIT_FAILED } from "./exitCodes.ts";
 import { type FailureTarget } from "./failure.ts";
 import {
 	argumentSpecs,
 	type ArgumentSpec,
-	DEFAULT_LIMIT,
+	hasOwnLimit,
 	limitOf,
 	missingArgument,
 	parseCall,
 	parseGlobal,
 	type ParsedCall,
+	requiredIdArgumentOf,
 	UNLIMITED,
 	withPagination,
 } from "./flags.ts";
@@ -28,26 +29,25 @@ import {
 	runHeld,
 	runShow,
 	runWait,
-	WAIT_VERB,
 } from "./approval.ts";
-import { buildItems, parseStdinLines, stdinKindError } from "./approvalItems.ts";
+import { buildItems, parseStdinLines, readStdinLines } from "./approvalItems.ts";
 import type { HeldItem } from "./approvalMachine.ts";
-import { allScreen, commandScreen, moduleScreen, rootScreen, signInScreen } from "./help.ts";
-import { cachePath, loadManifest, type CliCommand, type CliManifest, needsApproval, nextOf } from "./manifest.ts";
-import { findCommand, suggestions, verbOf, cliCommand } from "./names.ts";
-import { renderFailure, renderResult, renderText, type Outcome, type OutputMode } from "./output.ts";
+import {
+	allScreen,
+	carriedFlagsOf,
+	clientVerbOf,
+	clientVerbScreen,
+	commandScreen,
+	moduleScreen,
+	rootScreen,
+} from "./help.ts";
+import { cachePath, loadManifest, type CliCommand, type CliManifest, needsApproval, nextOf, presentationOf } from "./manifest.ts";
+import { findCommand, suggestions, verbOf, cliCommand, WAIT_VERB } from "./names.ts";
+import { PLAIN_MODE, renderFailure, renderResult, renderText, type Outcome, type OutputMode } from "./output.ts";
 import { resolveItems } from "./resolveIds.ts";
-import { callFailure } from "./serverError.ts";
+import { touchingCall } from "./touched.ts";
 
-const LIMIT_ARGUMENT = "limit";
 const COMMAND_WORDS = 2;
-const PLAIN_MODE: OutputMode = {
-	json: false,
-	tty: false,
-	colour: false,
-	full: false,
-	limit: DEFAULT_LIMIT,
-};
 
 export type RunEnvironment = {
 	tty: boolean;
@@ -55,6 +55,8 @@ export type RunEnvironment = {
 	home: string;
 	environment: Record<string, string | undefined>;
 	connect: (target: Deployment) => Promise<Result<ConvexHttpClient, CliError>>;
+	/** A client with no session, for the command list: help works before sign-in. */
+	connectPublic: (target: Deployment) => Result<ConvexHttpClient, CliError>;
 	/** Writes one line straight to the terminal. Used by a TTY's live approval wait. */
 	live?: (line: string) => void;
 	/** Reads all of stdin, for `--stdin`. */
@@ -64,10 +66,11 @@ export type RunEnvironment = {
 const MIXED_BATCH = "Some of these calls need approval and some do not. Run them in separate requests.";
 const SINGLE_BATCH_ONLY = "Only commands that need approval take several calls at once.";
 const STDIN_NEEDS_APPROVAL = "--stdin needs a command that needs approval.";
-const BATCH_TITLE_CALLS = "calls";
 const SINGLE_CALL = 1;
 /** The words of `jfloor approval wait <id>`: the module, the verb and the id. */
 const APPROVAL_WORDS = 3;
+/** The most words a client verb has: `approval wait`. */
+const CLIENT_VERB_WORDS = 2;
 
 function closeMatchNote(input: string, candidates: readonly string[]): string {
 	const close = suggestions(input, candidates);
@@ -98,16 +101,11 @@ type CallContext = {
 	argv: readonly string[];
 	entry: CliCommand;
 	client: ConvexHttpClient;
+	deployment: Deployment;
 	mode: OutputMode;
 	options: RunEnvironment;
 	manifest: CliManifest;
 };
-
-/** The one required id arg, the target of positional batch words. Undefined when there is not exactly one. */
-function batchArgumentOf(specs: readonly ArgumentSpec[]): string | undefined {
-	const [only, ...rest] = specs.filter((spec) => !spec.optional && spec.kind === "id");
-	return rest.length === 0 ? only?.name : undefined;
-}
 
 
 /** Among the words and flags of a call, the one that makes it wrong before any call is made, or undefined. */
@@ -134,15 +132,15 @@ async function callsOf(
 	specs: readonly ArgumentSpec[],
 	isReadingStdin: boolean
 ): Promise<Result<HeldItem[], CliError>> {
-	const batchArgument = needsApproval(context.entry) ? batchArgumentOf(specs) : undefined;
+	const batchArgument = needsApproval(context.entry) ? requiredIdArgumentOf(specs) : undefined;
 	let lines: Record<string, unknown>[] | undefined;
 	if (isReadingStdin) {
 		if (context.options.readStdin === undefined) return err(usageError(STDIN_NEEDS_APPROVAL));
 		const parsedLines = parseStdinLines(await context.options.readStdin());
 		if (parsedLines.isErr()) return err(parsedLines.error);
-		const kindError = stdinKindError(parsedLines.value, specs);
-		if (kindError !== undefined) return err(kindError);
-		lines = parsedLines.value;
+		const readLines = readStdinLines(parsedLines.value, specs);
+		if (readLines.isErr()) return err(readLines.error);
+		lines = readLines.value;
 	}
 	const built = buildItems({
 		command: context.entry.command,
@@ -180,12 +178,14 @@ function checkRequired(items: HeldItem[], specs: readonly ArgumentSpec[]): Resul
 	return ok(items);
 }
 
-function approvalDeps(context: Pick<CallContext, "client" | "manifest" | "options" | "mode">): ApprovalDeps {
-	const { client, manifest, options, mode } = context;
+function approvalDeps(context: Pick<CallContext, "client" | "deployment" | "manifest" | "options" | "mode">): ApprovalDeps {
+	const { client, deployment: target, manifest, options, mode } = context;
 	return {
 		client,
 		manifest,
 		home: options.home,
+		deployment: target,
+		carried: { deployment: mode.deployment, bare: mode.bare },
 		tty: mode.tty,
 		json: mode.json,
 		now: Date.now,
@@ -200,39 +200,42 @@ function ignoreLive(): void {
 	// Nothing to print to.
 }
 
-/** Calls the command once and renders what came back. */
-async function callOnce(context: CallContext, args: Record<string, unknown>, hasOwnLimit: boolean): Promise<Outcome> {
-	const { argv, entry, client, mode } = context;
-	const reply = await ResultAsync.fromPromise(invoke(client, entry, args), (cause) => callFailure(cause));
+/** Calls the command once and renders what came back. A write says what it touched. */
+async function callOnce(context: CallContext, args: Record<string, unknown>, hasLimitArgument: boolean): Promise<Outcome> {
+	const { argv, entry, client, mode, manifest } = context;
+	const { reply, touched } = await touchingCall({ client, manifest, entry, args, run: () => invoke(client, entry, args) });
 	if (reply.isErr()) return renderFailure(reply.error, mode, targetOf(entry, argv));
 	// A command with its own `limit` argument shows what the server sent: no display limit.
-	const display = hasOwnLimit ? { ...mode, limit: UNLIMITED } : mode;
-	return renderResult(reply.value, entry, display, nextOf(entry));
+	const display = hasLimitArgument ? { ...mode, limit: UNLIMITED } : mode;
+	return renderResult(reply.value, entry, display, {
+		next: nextOf(entry, manifest.commands),
+		presentation: presentationOf(manifest),
+		...(touched === undefined ? {} : { touched }),
+	});
 }
 
 /** Asks for approval of the held calls. In a TTY the wait and the run happen in place. */
 function askForApproval(context: CallContext, items: HeldItem[]): Promise<Outcome> {
-	const title = items.length === SINGLE_CALL ? context.entry.describe : `${items.length} ${BATCH_TITLE_CALLS}`;
-	return runHeld(approvalDeps(context), { items, title, argv: context.argv });
+	return runHeld(approvalDeps(context), { items, describe: context.entry.describe, argv: context.argv });
 }
 
 /** Held calls ask for approval; a single call that is not held runs directly. Anything else is refused. */
-function dispatch(context: CallContext, items: HeldItem[], hasOwnLimit: boolean): Promise<Outcome> | Outcome {
+function dispatch(context: CallContext, items: HeldItem[], hasLimitArgument: boolean): Promise<Outcome> | Outcome {
 	if (items.every((item) => isHeld(context.entry, item.args))) return askForApproval(context, items);
 	const [only] = items;
-	if (items.length === SINGLE_CALL && only !== undefined) return callOnce(context, only.args, hasOwnLimit);
+	if (items.length === SINGLE_CALL && only !== undefined) return callOnce(context, only.args, hasLimitArgument);
 	const isAnyHeld = items.some((item) => isHeld(context.entry, item.args));
 	return renderFailure(usageError(isAnyHeld ? MIXED_BATCH : SINGLE_BATCH_ONLY), context.mode, targetOf(context.entry, context.argv));
 }
 
 async function runCommand(entry: CliCommand, route: Route): Promise<Outcome> {
-	const { argv, client, mode, options, manifest } = route;
+	const { argv, mode, options, manifest } = route;
 	const isReadingStdin = route.call.global.stdin;
 	const target = targetOf(entry, argv);
-	const specs = argumentSpecs(entry.args);
+	const specs = argumentSpecs(entry.args, route.manifest);
 	if (specs.isErr()) return renderFailure(specs.error, mode, target);
 	const isHeldCapable = needsApproval(entry);
-	const hasOwnLimit = specs.value.some((spec) => spec.name === LIMIT_ARGUMENT);
+	const hasLimitArgument = hasOwnLimit(specs.value);
 	// A held command takes its one id arg from batch targets or stdin, so the parse must not demand it.
 	const parseSpecs = isHeldCapable ? specs.value.map((spec) => ({ ...spec, optional: true })) : specs.value;
 	const parsed = parseCall(argv, parseSpecs);
@@ -240,16 +243,18 @@ async function runCommand(entry: CliCommand, route: Route): Promise<Outcome> {
 	const call = withPagination(parsed.value, entry.args);
 	const shape = shapeError(entry, call, specs.value, { isHeldCapable, isReadingStdin });
 	if (shape !== undefined) return renderFailure(shape, mode, target);
+	// The session is opened only once the call is known to be well formed: a refused call never connects.
+	const client = await route.connect();
 	if (client.isErr()) return renderFailure(client.error, mode, target);
-	const context: CallContext = { argv, entry, client: client.value, mode, options, manifest };
+	const context: CallContext = { argv, entry, client: client.value, deployment: route.deployment, mode, options, manifest };
 	const built = await callsFor(context, call, specs.value, isReadingStdin);
 	if (built.isErr()) return renderFailure(built.error, mode, target);
-	return dispatch(context, built.value, hasOwnLimit);
+	return dispatch(context, built.value, hasLimitArgument);
 }
 
 /** `jfloor approval wait <id>` and `jfloor approval show <id>`. */
-function runApprovalVerb(verb: string, route: Route): Promise<Outcome> | Outcome {
-	const { argv, client, mode } = route;
+async function runApprovalVerb(verb: string, route: Route): Promise<Outcome> {
+	const { argv, mode } = route;
 	// The first pass keeps only the module and command words; approval verbs
 	// take no flags of their own, so a strict parse gives the id word too.
 	const words = parseCall(argv, []);
@@ -258,9 +263,10 @@ function runApprovalVerb(verb: string, route: Route): Promise<Outcome> | Outcome
 	if (positionals.length > APPROVAL_WORDS)
 		return renderFailure(usageError(`Too many arguments after "jfloor approval ${verb}".`), mode);
 	const id = positionals[2];
-	if (id === undefined) return missingIdOutcome(verb);
+	if (id === undefined) return missingIdOutcome(verb, mode);
+	const client = await route.connect();
 	if (client.isErr()) return renderFailure(client.error, mode);
-	const deps = approvalDeps({ client: client.value, mode, options: route.options, manifest: route.manifest });
+	const deps = approvalDeps({ client: client.value, deployment: route.deployment, mode, options: route.options, manifest: route.manifest });
 	return verb === WAIT_VERB ? runWait(deps, id) : runShow(deps, id);
 }
 
@@ -282,8 +288,10 @@ function unknownCommand(
 type Route = {
 	argv: readonly string[];
 	call: ParsedCall;
+	deployment: Deployment;
 	manifest: CliManifest;
-	client: Result<ConvexHttpClient, CliError>;
+	/** Opens the session. Only a command or an approval verb calls it: help and refusals never connect. */
+	connect: () => Promise<Result<ConvexHttpClient, CliError>>;
 	mode: OutputMode;
 	options: RunEnvironment;
 };
@@ -295,7 +303,7 @@ function routeWords(route: Route): Promise<Outcome> | Outcome {
 	if (approval !== undefined)
 		return runApprovalVerb(approval, route);
 	const [moduleWord, verbWord] = call.positionals;
-	if (moduleWord === undefined) return renderText(rootScreen(manifest));
+	if (moduleWord === undefined) return renderText(rootScreen(manifest, mode));
 	const module = manifest.modules.find((item) => item.id === moduleWord);
 	if (module === undefined)
 		return renderFailure(
@@ -306,11 +314,11 @@ function routeWords(route: Route): Promise<Outcome> | Outcome {
 			),
 			mode
 		);
-	if (verbWord === undefined) return renderText(moduleScreen(manifest, module));
+	if (verbWord === undefined) return renderText(moduleScreen(manifest, module, mode));
 	const entry = findCommand(manifest, module.id, verbWord);
 	if (entry === undefined) return unknownCommand(manifest, module.id, verbWord, mode);
 	if (call.global.help) {
-		const screen = commandScreen(entry);
+		const screen = commandScreen(entry, mode, manifest);
 		if (screen.isErr()) return renderFailure(screen.error, mode, targetOf(entry, argv));
 		return renderText(screen.value);
 	}
@@ -330,19 +338,17 @@ function manifestFailure(
 	mode: OutputMode,
 	argv: readonly string[]
 ): Outcome {
-	// No session and nothing cached, as plain text: the root screen says how to start.
-	if (call.positionals.length === 0 && error.exitCode === EXIT_NOT_SIGNED_IN && !mode.json)
-		return { exitCode: EXIT_NOT_SIGNED_IN, stdout: [], stderr: signInScreen() };
 	return renderFailure(error, mode, { ...targetOfCall(call, argv), manifest: true });
 }
 
-function modeFor(call: ParsedCall, environment: RunEnvironment): OutputMode {
+function modeFor(call: ParsedCall, environment: RunEnvironment, target: Deployment): OutputMode {
 	return {
 		json: call.global.json,
 		tty: environment.tty,
 		colour: environment.tty && !environment.noColor,
 		full: call.global.full,
 		limit: limitOf(call.global),
+		...carriedFlagsOf(target, environment.environment),
 	};
 }
 
@@ -351,12 +357,19 @@ export async function runCli(argv: readonly string[], options: RunEnvironment): 
 	const first = parseGlobal(argv);
 	if (first.isErr()) return renderFailure(first.error, PLAIN_MODE, undefined);
 	const call = first.value;
-	const mode = modeFor(call, options);
+	const helpVerb = call.global.help ? clientVerbOf(call.positionals.slice(0, CLIENT_VERB_WORDS)) : undefined;
 	const target = deployment(call.global.deployment, options.environment);
+	const mode = modeFor(call, options, target.unwrapOr(DEFAULT_DEPLOYMENT));
+	// A client verb's help needs no session: it answers before the server is asked.
+	if (helpVerb !== undefined) return renderText(clientVerbScreen(helpVerb, mode));
 	if (target.isErr()) return renderFailure(target.error, mode, targetOfCall(call, argv));
-	const client = await options.connect(target.value);
-	const manifest = await loadManifest(client, cachePath(target.value, options.home));
+	// The command list is public, so help answers before sign-in; the session is needed only to run a command.
+	const manifest = await loadManifest(options.connectPublic(target.value), cachePath(target.value, options.home), target.value);
 	if (manifest.isErr()) return manifestFailure(manifest.error, call, mode, argv);
-	if (call.global.all) return renderText(allScreen(manifest.value));
-	return routeWords({ argv, call, manifest: manifest.value, client, mode, options });
+	if (call.global.all) return renderText(allScreen(manifest.value, mode));
+	const chosen = target.value;
+	function connect(): Promise<Result<ConvexHttpClient, CliError>> {
+		return options.connect(chosen);
+	}
+	return routeWords({ argv, call, deployment: target.value, manifest: manifest.value, connect, mode, options });
 }

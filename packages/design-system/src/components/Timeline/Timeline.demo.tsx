@@ -7,6 +7,44 @@ import styles from "./Timeline.demo.module.scss";
 
 const entries: TimelineEntry[] = [
 	{
+		id: "sentence",
+		at: 1_800_100_000_000,
+		kind: "People",
+		title: "Ada Lovelace changed the bio of Tom Zephyrine",
+		actor: "Ada Lovelace",
+		verb: "changed the bio of",
+		subject: "Tom Zephyrine",
+		change: { before: "Empty", after: "Product designer" },
+		feature: "Community",
+		icon: "edit",
+	},
+	{
+		id: "linked-sentence",
+		at: 1_800_080_000_000,
+		kind: "People",
+		title: "Grace Hopper approved a perk for Lea Moser",
+		actor: "Grace Hopper",
+		verb: "approved a perk for",
+		subject: "Lea Moser",
+		detail: "Gym pass",
+		href: "#linked-sentence",
+		feature: "Perks",
+		icon: "featured_seasonal_and_gifts",
+	},
+	{
+		id: "warning-sentence",
+		at: 1_800_050_000_000,
+		kind: "Space",
+		title: "System could not reach the Front door lock",
+		actor: "System",
+		verb: "could not reach the",
+		subject: "Front door lock",
+		detail: "Back online after 6 min",
+		feature: "Space",
+		icon: "warning",
+		tone: "warning",
+	},
+	{
 		id: "1",
 		at: 1_800_000_000_000,
 		kind: "Transitions",
@@ -78,6 +116,67 @@ export const timelineDemo = defineDemo({
 		Expanded: { collapseMuted: false },
 		Empty: { empty: true },
 		"Custom empty": { empty: true, customEmpty: true },
+	},
+});
+
+/** Three days, newest first, for the collapsible-days demo. */
+const dayEntries: TimelineEntry[] = [
+	{
+		id: "d1",
+		at: 1_800_100_000_000,
+		kind: "Transitions",
+		title: "Status changed to active",
+		actor: "Sara",
+		icon: "check_circle",
+	},
+	{
+		id: "d2",
+		at: 1_800_090_000_000,
+		kind: "Comments",
+		title: "Comment added",
+		actor: "Marc",
+		icon: "chat",
+	},
+	{
+		id: "d3",
+		at: 1_799_913_600_000,
+		kind: "Transitions",
+		title: "Agreement signed",
+		icon: "draw",
+	},
+	{
+		id: "d4",
+		at: 1_799_827_200_000,
+		kind: "Comments",
+		title: "Comment added",
+		actor: "Marc",
+		icon: "chat",
+	},
+	{
+		id: "d5",
+		at: 1_799_823_600_000,
+		kind: "Transitions",
+		title: "Status changed to paused",
+		actor: "Sara",
+		icon: "schedule",
+	},
+];
+
+export const timelineCollapsibleDemo = defineDemo({
+	title: "Timeline (collapsible days)",
+	render: (props) => (
+		<Timeline
+			entries={dayEntries}
+			groupByDay
+			collapsibleDays
+			hasMore={props.hasMore}
+		/>
+	),
+	controls: {
+		hasMore: { type: "boolean", default: false },
+	},
+	presets: {
+		"More to load": { hasMore: true },
 	},
 });
 

@@ -47,6 +47,8 @@ export type PerkRequestRow = {
  *  business. */
 export type MyOpenPerkRequest = {
 	perkId: Id<"perks">;
+	/** The perk's title, or "Removed perk" once the perk is gone. */
+	perkTitle: string;
 	requestedAt: number;
 	note?: string;
 };
@@ -177,11 +179,16 @@ export const requestPerk = can("view")
 	.the("Perks")
 	.viaCli({
 		command: "perks.request",
+		entity: "perk request",
+		done: "requested",
+		action: "request",
+		target: "result",
 		describe:
 			"Record a perk request for the caller, or return the caller's open request for that perk, and tell the perk's contact.",
 		whenToUse:
 			"Use when the caller themselves asks for a perk. It records the request under the signed-in person, not under a member who asked the board by email, WhatsApp or a call.",
 		approval: ["notify"],
+		notified: "the perk's contact, or the board",
 	})
 	.asMutation({
 		args: { perkId: v.id("perks"), note: v.optional(v.string()) },
@@ -239,19 +246,30 @@ export const myOpenPerkRequests = can("view")
 	.the("Perks")
 	.viaCli({
 		command: "perks.my-open-requests",
+		entity: "perk request",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe: "The caller's own open perk requests.",
 		whenToUse:
 			"Use when the board member asks which perks they are waiting on, or whether their own request is still open.",
+		row: { label: "perkTitle", facts: ["requestedAt", "note"] },
 	})
 	.asQuery({
 		args: {},
 		handler: async (context): Promise<MyOpenPerkRequest[]> => {
 			const open = await openRequestsOf(context, context.viewer._id);
-			return open.map(({ perkId, requestedAt, note }) => ({
-				perkId,
-				requestedAt,
-				...(note !== undefined && { note }),
-			}));
+			return Promise.all(
+				open.map(async ({ perkId, requestedAt, note }) => {
+					const perk = await context.db.get(perkId);
+					return {
+						perkId,
+						perkTitle: perk?.title ?? "Removed perk",
+						requestedAt,
+						...(note !== undefined && { note }),
+					};
+				})
+			);
 		},
 	});
 
@@ -273,10 +291,19 @@ export const listPerkRequests = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.list-requests",
+		entity: "perk request",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"Every perk request the board tracks, newest first, up to the list cap, with names joined in.",
 		whenToUse:
 			"Use when the board asks which perk requests are open, who asked for what, or wants to review requests across all perks.",
+		row: {
+			items: "requests",
+			label: "perkTitle",
+			facts: ["requesterName", "status"],
+		},
 		next: ["perks.decide"],
 	})
 	.asQuery({
@@ -300,10 +327,15 @@ export const listRequestsForPerk = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.list-requests-for-perk",
+		entity: "perk request",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"The requests made for one perk, newest first, up to the cap.",
 		whenToUse:
 			"Use when the board asks who has asked for one particular perk, such as a partner's discount.",
+		row: { label: "requesterName", facts: ["status", "requestedAt"] },
 		next: ["perks.decide"],
 	})
 	.asQuery({
@@ -321,14 +353,16 @@ export const listRequestsForPerk = can("manage")
 	});
 
 /** One request for its sheet, joined like a list row. Null once the
- *  request, its perk or its requester is gone, or when the id is not a
- *  perk request's at all (a hand-edited link): the sheet then closes as a
- *  dead link. A string, not `v.id`, so a malformed id answers null instead
- *  of failing validation. */
+ *  request, its perk or its requester is gone. A malformed id is refused by
+ *  the argument check; the web reads its link before it asks. */
 export const getPerkRequest = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.get-request",
+		entity: "perk request",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe:
 			"One perk request with its perk and names joined in, or null when the request, its perk or its requester is gone.",
 		whenToUse:
@@ -336,14 +370,9 @@ export const getPerkRequest = can("manage")
 		next: ["perks.decide"],
 	})
 	.asQuery({
-		args: { requestId: v.string() },
+		args: { requestId: v.id("perkRequests") },
 		handler: async (context, args): Promise<PerkRequestRow | null> => {
-			const requestId = context.db.normalizeId(
-				"perkRequests",
-				args.requestId
-			);
-			if (requestId === null) return null;
-			const request = await context.db.get(requestId);
+			const request = await context.db.get(args.requestId);
 			return request
 				? joinRequest(readOnce(context), request, Date.now())
 				: null;
@@ -395,10 +424,15 @@ export const setPerkRequestStatus = can("manage")
 	.the("Perks")
 	.viaCli({
 		command: "perks.decide",
+		entity: "perk request",
+		done: "decided",
+		action: "decide",
+		target: "requestId",
 		describe: "Record a board decision on a perk request.",
 		whenToUse:
 			"Use when a member's perk request has been answered anywhere (email, WhatsApp, a call), so J floor shows the outcome and the member is told.",
 		approval: ["notify"],
+		notified: "the requester",
 		next: ["perks.list-requests"],
 	})
 	.asMutation({

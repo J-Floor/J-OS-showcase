@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
 	doorActionLabel,
-	doorReactionText,
 	OUTCOME_LABEL,
-} from "./doorWording.ts";
+} from "../../../convex/lib/activity/titles.ts";
+
+import { doorReactionText } from "./doorWording.ts";
 
 describe("doorWording", () => {
 	it("keeps the log's short outcome words", () => {

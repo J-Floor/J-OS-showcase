@@ -2,7 +2,6 @@ import { Sheet } from "@j-os/design-system";
 import { type Accessor, createSignal, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { DescriptionField } from "../../../shared/components/DescriptionField.tsx";
 import type { ConfirmOptions } from "../../../shared/confirm.tsx";
 import { createLocalForm } from "../../../shared/createLocalForm.ts";
 import { createSavedPatch } from "../../../shared/entity/createSavedPatch.ts";
@@ -21,8 +20,8 @@ import {
 import { categoryEntity } from "../entity.ts";
 import { categoryFields } from "../fields.ts";
 
+import { CategoryRows } from "./CategoryFieldRows.tsx";
 import { createInventoryCommands } from "./inventoryCommands.ts";
-import { NameField } from "./InventoryForm.tsx";
 import { RelatedListSection } from "./RelatedListSection.tsx";
 import {
 	createInventorySheetActions,
@@ -125,18 +124,12 @@ function CategorySavedFields(props: {
 	};
 	return (
 		<>
-			<NameField
+			<CategoryRows
 				name={name}
+				description={description}
 				resetKey={props.id()}
 				locked={props.locked()}
-				ref={props.nameRef}
-			/>
-			<DescriptionField
-				field={categoryFields.description}
-				value={description.value()}
-				onCommit={(value, key) => description.commit(value, key)}
-				resetKey={props.id()}
-				readOnly={props.locked()}
+				nameRef={props.nameRef}
 			/>
 			<InlineError message={error() ?? props.formError()} />
 		</>
@@ -152,27 +145,22 @@ function useOpenCategoryTypes(props: CategorySheetProps) {
 	);
 }
 
-/** The create form's own fields: name and description, then the last action's
- *  failure. Nothing here is written until Create. */
+/** The create form's own fields: name and description, then the last action's failure. Nothing here is
+ *  written until Create. */
 function CategoryNewFields(props: {
 	form: CategoryForm;
 	nameRef: (element: HTMLInputElement) => void;
 }): JSX.Element {
 	return (
 		<>
-			<NameField
+			<CategoryRows
 				name={props.form.name.field}
-				onInput={props.form.name.set}
-				invalid={props.form.formError() !== null}
-				ref={props.nameRef}
-			/>
-			<DescriptionField
-				field={categoryFields.description}
-				value={props.form.description.value()}
-				onCommit={(value, key) =>
-					props.form.description.field.commit(value, key)
-				}
-				onInput={props.form.description.set}
+				description={props.form.description.field}
+				onNameInput={props.form.name.set}
+				nameInvalid={props.form.formError() !== null}
+				onDescriptionInput={props.form.description.set}
+				nameRef={props.nameRef}
+				locked={false}
 			/>
 			<InlineError message={props.form.formError()} />
 		</>

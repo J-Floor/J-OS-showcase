@@ -1,25 +1,15 @@
 import type { EnumOption } from "@j-os/design-system";
 
-import {
-	EMAIL_LABEL,
-	FIELD_LABEL,
-	STEP_LABEL,
-} from "../../../convex/lib/activity/labels.ts";
 import type {
-	PersonStatus,
 	StatusFact,
 	StatusFlag,
 	Tone,
 } from "../../../convex/lib/derive.ts";
-import type {
-	EventType,
-	Stage,
-	Tier,
-} from "../../../convex/lib/lifecycleTypes.ts";
 import {
 	BOARD_STEPS,
 	type BoardStepId,
 } from "../../../convex/lib/onboardingSteps.ts";
+import { STAGE_LABEL, TIER_LABEL } from "../../../convex/lib/statusLabel.ts";
 import {
 	formatDateOnly,
 	guestChosenIso,
@@ -38,32 +28,6 @@ import { ICONS } from "../icons.ts";
  * they still cannot word the same fact two different ways.
  */
 
-const TIER_LABEL: Record<Tier, string> = {
-	// The machine calls this tier `prospect`; the board calls these people
-	// applicants, which is also what the tab they sit under is called. The
-	// stored value is unchanged — this file exists precisely so the word on
-	// screen and the word in the schema do not have to be the same one.
-	prospect: "Applicant",
-	guest: "Guest",
-	member: "Member",
-	core: "Core member",
-	board: "Board",
-	admin: "Admin",
-	staff: "Staff",
-	former: "Former",
-	visitor: "Visitor",
-};
-
-const STAGE_LABEL: Record<Stage, string> = {
-	unverified: "Unverified",
-	verified: "Verified",
-	queued: "In queue",
-	denied: "Denied",
-	onboarding: "Onboarding",
-	active: "Active",
-	expired: "Expired",
-};
-
 const AGREEMENT_NAME: Record<"guest" | "member", string> = {
 	guest: "Guest agreement",
 	member: "Member agreement",
@@ -81,11 +45,6 @@ const BOARD_TASK_PENDING: Record<BoardStepId, string> = {
 /** Who flipped the door override. Degrades when the name is unresolved. */
 function byWhom(actorName: string | undefined): string {
 	return actorName ?? "the board";
-}
-
-/** "Member · Active" — the sheet's one-line summary of a whole status. */
-export function headline(status: PersonStatus): string {
-	return `${TIER_LABEL[status.tier]} · ${STAGE_LABEL[status.stage]}`;
 }
 
 /**
@@ -304,104 +263,4 @@ export function factLine(fact: StatusFact): FactLine {
 				...FORMER_FACT[fact.reason],
 			};
 	}
-}
-
-/**
- * What happened, in words, for the sheet's Log section.
- *
- * The timeline used to print the machine's own tokens — "SIGN_AGREEMENT",
- * "member.active" — which is fine in an audit table and useless to a board
- * member reading someone's history. The event names are the machine's
- * vocabulary; these are the board's.
- */
-const EVENT_LABEL: Record<EventType, string> = {
-	VERIFY_EMAIL: "Verified their email address",
-	SET_SCORE: "Scored by the board",
-	APPROVE_GUEST: "Approved as a guest",
-	APPROVE_MEMBER: "Approved as a member",
-	DENY: "Application turned down",
-	UNDENY: "Turn-down undone",
-	ONBOARDING_PROGRESSED: "Finished onboarding",
-	PROMOTE_TO_MEMBER: "Upgraded from guest to member",
-	PROMOTE_TO_BOARD: "Joined the board",
-	SET_ROLE: "Role changed by the board",
-	IMPORT: "Imported from the old Notion workspace",
-	GRANT_CORE: "Made a core member",
-	REVOKE_CORE: "Core membership removed",
-	EXTEND_WINDOW: "Guest access extended",
-	WINDOW_EXPIRED: "Guest access ran out",
-	KICK_OUT: "Kicked out",
-	MARK_LEFT: "Left the space",
-	RE_ADMIT: "Re-admitted",
-	REAPPLY: "Applied again",
-};
-
-/**
- * Event names that appear in stored history but not in the machine's current
- * vocabulary. The audit log keeps whatever was written at the time, so the
- * pre-statechart names outlive the code that wrote them — production holds 245
- * `SUBMIT` rows and 109 `SIGN_AGREEMENT` rows, and they were rendering as raw
- * tokens in the sheet's Log section.
- *
- * These are history: nothing writes them any more, and nothing should. Deleting
- * an entry here does not delete the rows it names — it just makes them
- * unreadable again.
- */
-const LEGACY_EVENT_LABEL: Record<string, string> = {
-	SUBMIT: "Applied to join",
-	SIGN_AGREEMENT: "Signed the agreement",
-	// Written by the seed's fixture history, and by the earliest sign-ups.
-	SIGN_UP: "Signed up",
-	// Renamed to SET_ROLE.
-	SET_STAFF: "Role changed by the board",
-};
-
-/**
- * Falls back to the raw token rather than hiding an event we forgot to name.
- * `hasOwn` rather than `??`: the record is keyed by `EventType` so a lookup
- * types as `string`, and the audit log holds whatever was written when the row
- * was created — including events since renamed.
- */
-export function eventLabel(event: string | undefined): string {
-	if (event === undefined) return "Changed";
-	return Object.hasOwn(EVENT_LABEL, event)
-		? EVENT_LABEL[event as EventType]
-		: (LEGACY_EVENT_LABEL[event] ?? event);
-}
-
-// Sentence case for a sentence: the labels are written for a column header
-// ("Core member", "In queue"), and reading "Now Core member, In queue" mid
-// sentence is worse than lowercasing them here. Not a CSS transform — this
-// string is data the Timeline renders, not a styled element of its own.
-function nowIn(tierLabel: string, stageLabel: string): string {
-	// oxlint-disable-next-line eslint/no-restricted-properties -- sentence-casing data strings, not UI text
-	return `Now ${tierLabel.toLowerCase()}, ${stageLabel.toLowerCase()}`;
-}
-
-/** "member.active" as the board reads it. */
-export function stateLabel(state: string | undefined): string | undefined {
-	if (state === undefined) return undefined;
-	const [tier, stage] = state.split(".");
-	const tierLabel = TIER_LABEL[tier as Tier] as string | undefined;
-	const stageLabel = STAGE_LABEL[stage as Stage] as string | undefined;
-	return tierLabel === undefined || stageLabel === undefined
-		? state
-		: nowIn(tierLabel, stageLabel);
-}
-
-/** "Completed onboarding step: document" → "Completed the agreement". */
-export function stepLabel(step: unknown): string {
-	return typeof step === "string" ? (STEP_LABEL[step] ?? step) : "a step";
-}
-
-/** Board-facing name for a field the audit log recorded an edit to. */
-
-export function fieldLabel(field: string | undefined): string {
-	return field === undefined ? "A field" : (FIELD_LABEL[field] ?? field);
-}
-
-export function emailLabel(kind: unknown): string {
-	return typeof kind === "string"
-		? (EMAIL_LABEL[kind] ?? kind)
-		: "notification";
 }

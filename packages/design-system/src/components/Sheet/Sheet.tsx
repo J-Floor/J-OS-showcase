@@ -22,6 +22,7 @@ import {
 	OverlayParts,
 	OverlayRoot,
 	OverlayTitle,
+	type OverlayExitProps,
 	type OverlayOpenProps,
 } from "../../utils/overlayLayer.tsx";
 import {
@@ -45,6 +46,9 @@ import styles from "./Sheet.module.scss";
 /** Marks the sheet's scrolling body; SheetNav slides it on prev/next. */
 export const SHEET_BODY = "data-sheet-body";
 
+/** Marks the band `Root`'s `banner` renders across the card's top edge. */
+export const SHEET_BANNER = "data-sheet-banner";
+
 /** What `Root` shares with its parts. */
 type SheetState = {
 	/** A deferred `Body` calls this once its children mounted, so Root can
@@ -65,6 +69,7 @@ function useSheet(part: string): SheetState {
 }
 
 export type SheetRootProps = OverlayOpenProps &
+	OverlayExitProps &
 	/** Element to focus when the sheet opens (e.g. a title field). Defaults
 	 *  to the content panel itself. */
 	Pick<DialogRootProps, "initialFocusEl"> & {
@@ -98,6 +103,13 @@ export type SheetRootProps = OverlayOpenProps &
 		/** The tracker its parts report saves to, for fields built outside
 		 *  the sheet; one of its own otherwise. */
 		saveTracker?: SaveTracker | undefined;
+		/** A band across the card's top edge, above the header: full width,
+		 *  inside the card's rounded top corners (a `Status`, for one). The
+		 *  header below it still carries the close button. */
+		banner?: JSX.Element;
+		/** The card takes its content's height, up to the sheet's usual height, instead of always that
+		 *  height: for a short record. Full screen on phone either way. */
+		hugsContent?: boolean | undefined;
 	} & MorphOverlayProps &
 	WithPartClasses<"backdrop" | "positioner" | "content">;
 
@@ -162,6 +174,7 @@ function Root(props: SheetRootProps): JSX.Element {
 						shows={() => props.morphId}
 						prebuild={props.prebuild}
 						onOpenChange={guard.onOpenChange}
+						onExitComplete={props.onExitComplete}
 						handsOnSource={guard.isAside}
 						onEscapeKeyDown={keepDirtyFieldEscape}
 						// A deferred `Body` means an `initialFocusEl` target (a field inside
@@ -200,11 +213,22 @@ function Root(props: SheetRootProps): JSX.Element {
 									// those shortcuts fire; real inputs inside it are still caught, so
 									// typing a field never triggers one.
 									data-shortcut-surface="true"
+									data-hugs-content={
+										props.hugsContent ? "" : undefined
+									}
 									ref={(element: HTMLElement) => {
 										contentElement = element;
 									}}
 								>
 									<OverlayParts>
+										<Show when={props.banner}>
+											<div
+												class={styles.banner}
+												{...{ [SHEET_BANNER]: "" }}
+											>
+												{props.banner}
+											</div>
+										</Show>
 										{props.children}
 									</OverlayParts>
 								</OverlayContent>

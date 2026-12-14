@@ -27,6 +27,10 @@ export const checkInToEvent = can("view")
 	.the("Events")
 	.viaCli({
 		command: "events.check-in",
+		entity: "event",
+		done: "checked in",
+		action: "check in",
+		target: "eventId",
 		describe:
 			"Check the caller in to a live event as their own attendance.",
 		whenToUse:

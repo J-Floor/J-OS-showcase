@@ -1,4 +1,5 @@
 @use "@j-os/design-system/typography" as typo;
+@use "@j-os/design-system/utils" as utils;
 
 .description {
 	display: flex;
@@ -12,18 +13,23 @@
 
 	line-height: 1;
 	color: var(--jf-fg-default);
+
+	/* Out of the layout, still the group's accessible name. */
+	&[data-hidden] {
+		@include utils.screenreader;
+	}
 }
 
-/* The read-only look of the text area: same box, with its links clickable. */
+/* The read-only text: plain text, links clickable, starting where its label starts. */
 .readOnly {
 	box-sizing: border-box;
 	inline-size: 100%;
-	min-block-size: 6rem;
-	padding: var(--jf-spacing-near);
 	overflow-wrap: break-word;
 	color: var(--jf-fg-strong);
-	background-color: var(--jf-status-bg);
-	border-radius: var(--jf-radius-button);
+}
+
+.empty {
+	color: var(--jf-fg-muted);
 }
 
 .links {

@@ -167,7 +167,9 @@ describe("perkRequests gates", () => {
 			await asCaller.mutation(api.perkRequests.requestPerk, { perkId });
 			expect(
 				await asCaller.query(api.perkRequests.myOpenPerkRequests, {})
-			).toEqual([{ perkId, requestedAt: T0 }]);
+			).toEqual([
+				{ perkId, perkTitle: "Cloud credits", requestedAt: T0 },
+			]);
 		}
 	);
 
@@ -587,8 +589,17 @@ describe("myOpenPerkRequests", () => {
 		expect(mine).toHaveLength(2);
 		expect(mine).toEqual(
 			expect.arrayContaining([
-				{ perkId, requestedAt: T0, note: NOTE },
-				{ perkId: contactedPerkId, requestedAt: T0 },
+				{
+					perkId,
+					perkTitle: "Cloud credits",
+					requestedAt: T0,
+					note: NOTE,
+				},
+				{
+					perkId: contactedPerkId,
+					perkTitle: "Design seats",
+					requestedAt: T0,
+				},
 			])
 		);
 		for (const request of mine) {
@@ -1099,14 +1110,22 @@ describe("getPerkRequest", () => {
 		});
 	});
 
-	it("returns null for an id that is not a perk request's", async () => {
+	it("refuses an id of another table", async () => {
 		const { asBoard, perkId } = await requested();
-		for (const requestId of ["not-an-id", perkId])
-			expect(
-				await asBoard.query(api.perkRequests.getPerkRequest, {
-					requestId,
-				})
-			).toBeNull();
+		await expect(
+			asBoard.query(api.perkRequests.getPerkRequest, {
+				requestId: perkId as unknown as Id<"perkRequests">,
+			})
+		).rejects.toThrow();
+	});
+
+	it("refuses a malformed id as an argument", async () => {
+		const { asBoard } = await requested();
+		await expect(
+			asBoard.query(api.perkRequests.getPerkRequest, {
+				requestId: "not-an-id" as Id<"perkRequests">,
+			})
+		).rejects.toThrow();
 	});
 
 	it("returns null once the request or its perk is gone", async () => {

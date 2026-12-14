@@ -1,8 +1,4 @@
-import {
-	type EnumOption,
-	IconButton,
-	type JfColumnDefinition,
-} from "@j-os/design-system";
+import { IconButton, type JfColumnDefinition } from "@j-os/design-system";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
@@ -15,6 +11,7 @@ import {
 } from "../../../shared/chatSuggestions/summary.ts";
 import type { SuggestionActions } from "../../../shared/chatSuggestions/useSuggestionActions.ts";
 import { useConfirm } from "../../../shared/confirm.tsx";
+import { labelsFor } from "../../../shared/enumLabels.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { formatDate } from "../../../shared/time.ts";
 
@@ -27,12 +24,17 @@ const CHAT_ACTION_COUNT = 1;
 const PERCENT = 100;
 
 /** The groups, in the order the board works through them. */
-const STATUS_OPTIONS = [
-	{ value: "pending", label: "Pending" },
-	{ value: "approved", label: "Approved" },
-	{ value: "done", label: "Done" },
-	{ value: "rejected", label: "Rejected" },
-] as const satisfies readonly EnumOption<Suggestion["status"]>[];
+const STATUS_VALUES = [
+	"pending",
+	"approved",
+	"done",
+	"rejected",
+] as const satisfies readonly Suggestion["status"][];
+const STATUS_LABELS = labelsFor(STATUS_VALUES);
+const STATUS_OPTIONS = STATUS_VALUES.map((value) => ({
+	value,
+	label: STATUS_LABELS[value],
+}));
 
 const KIND_OPTIONS = SUGGESTION_KINDS.map((kind) => ({
 	value: kind,

@@ -4,6 +4,7 @@ import { needsApproval } from "../lib/cliSpec.ts";
 
 import { commandEntry, idArgumentNamesOf } from "./commandRegistry.ts";
 import { manifest } from "./manifest.generated.ts";
+import { scalarIdTableOf } from "./manifestBuild.ts";
 
 type ExportedArgument = {
 	fieldType?: {
@@ -24,6 +25,13 @@ function expectedIdTables(args: unknown): Record<string, string> {
 		const type = field.fieldType;
 		if (type?.type === "id" && type.tableName)
 			tables[name] = type.tableName;
+		// A nullable id (`id | null`) is an id arg too, unless it names a system table (`_storage`).
+		const member = type?.type === "union" ? nullableIdOf(type) : undefined;
+		if (
+			member?.tableName !== undefined &&
+			!member.tableName.startsWith("_")
+		)
+			tables[name] = member.tableName;
 		if (
 			type?.type === "array" &&
 			type.value?.type === "id" &&
@@ -34,7 +42,40 @@ function expectedIdTables(args: unknown): Record<string, string> {
 	return tables;
 }
 
+/** The one id member of a union that is an id or null, else undefined. */
+function nullableIdOf(
+	type: ExportedArgument["fieldType"]
+): { tableName?: string } | undefined {
+	const members = (type?.value ?? []) as {
+		type?: string;
+		tableName?: string;
+	}[];
+	const present = members.filter((member) => member.type !== "null");
+	return members.length === 2 &&
+		present.length === 1 &&
+		present[0]?.type === "id"
+		? present[0]
+		: undefined;
+}
+
 describe("approval command id args", () => {
+	it("names the table of a nullable id arg, set or null", () => {
+		const entry = commandEntry("guests.set-host");
+		expect(entry?.idArgs?.hostedById).toBe("people");
+		expect(
+			scalarIdTableOf({
+				type: "union",
+				value: [{ type: "id", tableName: "people" }, { type: "null" }],
+			})
+		).toBe("people");
+		expect(
+			scalarIdTableOf({
+				type: "union",
+				value: [{ type: "string" }, { type: "null" }],
+			})
+		).toBeNull();
+	});
+
 	const approvalCommands = manifest.commands.filter((command) =>
 		needsApproval(command)
 	);

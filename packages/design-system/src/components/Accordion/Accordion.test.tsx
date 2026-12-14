@@ -51,6 +51,23 @@ async function press(element: HTMLElement): Promise<void> {
 	await vi.advanceTimersByTimeAsync(0);
 }
 
+test("a header-only item drops aria-controls, which would point at no content", () => {
+	render(() => (
+		<Accordion.Root defaultValue={["solo"]}>
+			<Accordion.Item value="solo">
+				<Accordion.ItemTitle headerOnly>Solo</Accordion.ItemTitle>
+			</Accordion.Item>
+			<Accordion.Item value="full">
+				<Accordion.ItemTitle>Full</Accordion.ItemTitle>
+				<Accordion.ItemContent>Body full</Accordion.ItemContent>
+			</Accordion.Item>
+		</Accordion.Root>
+	));
+	expect(trigger(/Solo/)).toHaveAttribute("aria-expanded", "true");
+	expect(trigger(/Solo/)).not.toHaveAttribute("aria-controls");
+	expect(trigger(/Full/)).toHaveAttribute("aria-controls");
+});
+
 test("an open section collapses again by default (collapsible)", async () => {
 	render(() => <Sections />);
 	const one = trigger(/One/);
@@ -99,10 +116,11 @@ function rule(selector: string): string {
 	return styles.slice(start, styles.indexOf("\n}\n", start));
 }
 
-test("the root spaces its sections with a token gap, so no sheet adds its own", () => {
+test("the root adds no gap: each header's 16px top border spaces the sections, as a table's group rows do", () => {
 	expect(rule(".accordions")).toMatch(/display: flex;/);
 	expect(rule(".accordions")).toMatch(/flex-direction: column;/);
-	expect(rule(".accordions")).toMatch(/gap: var\(--jf-spacing-near\);/);
+	expect(rule(".accordions")).toMatch(/gap: 0;/);
+	expect(rule(".itemHeader")).toContain("@include groupHeader.bar;");
 });
 
 test("the trigger's focus ring is not clipped by the item", () => {
@@ -155,4 +173,52 @@ test("an ItemAction shows beside the trigger, outside the trigger button", () =>
 	const trigger = screen.getByRole("button", { name: /Log/ });
 	expect(trigger.contains(link)).toBe(false);
 	expect(trigger.textContent).not.toContain("Open all logs");
+});
+
+test("a heading title makes the header row that heading, with the trigger button inside it", () => {
+	render(() => (
+		<Accordion.Root>
+			<Accordion.Item value="one">
+				<Accordion.ItemTitle heading={3}>Monday</Accordion.ItemTitle>
+				<Accordion.ItemContent>Body</Accordion.ItemContent>
+			</Accordion.Item>
+		</Accordion.Root>
+	));
+	const heading = screen.getByRole("heading", { level: 3, name: /Monday/ });
+	expect(heading).toContainElement(trigger(/Monday/));
+});
+
+test("a title without a heading level is no heading", () => {
+	render(() => (
+		<Accordion.Root>
+			<Accordion.Item value="one">
+				<Accordion.ItemTitle>Plain</Accordion.ItemTitle>
+				<Accordion.ItemContent>Body</Accordion.ItemContent>
+			</Accordion.Item>
+		</Accordion.Root>
+	));
+	expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+	expect(trigger(/Plain/)).toBeInTheDocument();
+});
+
+test("a heading holds only the trigger, so its name is the trigger's; the ItemAction sits beside it", () => {
+	render(() => (
+		<Accordion.Root>
+			<Accordion.Item value="one">
+				<Accordion.ItemTitle heading={2}>
+					Log
+					<Accordion.ItemAction>
+						<a href="/log">Open all logs</a>
+					</Accordion.ItemAction>
+				</Accordion.ItemTitle>
+				<Accordion.ItemContent>Body</Accordion.ItemContent>
+			</Accordion.Item>
+		</Accordion.Root>
+	));
+	const heading = screen.getByRole("heading", { level: 2 });
+	const link = screen.getByRole("link", { name: "Open all logs" });
+	expect(heading).toContainElement(trigger(/Log/));
+	expect(heading).not.toContainElement(link);
+	expect(heading.textContent).toBe(trigger(/Log/).textContent);
+	expect(heading).not.toHaveTextContent("Open all logs");
 });

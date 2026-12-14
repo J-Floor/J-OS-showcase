@@ -1,7 +1,13 @@
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { EntityTable } from "../../../convex/lib/activity/entry.ts";
-import { ACTIVITY_MODULES } from "../../../convex/lib/activity/kinds.ts";
+import {
+	ACTIVITY_MODULES,
+	ACTIVITY_PAGES,
+	PAGE_OF,
+	pageAgrees,
+} from "../../../convex/lib/activity/kinds.ts";
 import type { LogFilter } from "../../../convex/lib/activity/read.ts";
+import { isRecordId } from "../../lib/recordId.ts";
 
 /** The log page's filter, plus the search text and the entry it has open. */
 /** The page's filter. Its people are ids: `parseLogUrl` makes them so, and the
@@ -64,6 +70,17 @@ function numberParameter(
 	return Number.isFinite(value) ? value : undefined;
 }
 
+/** A people id from a URL param, or undefined when the param is absent or not an id. */
+function recordIdParameter(
+	search: URLSearchParams,
+	key: string
+): Id<"people"> | undefined {
+	const raw = textParameter(search, key);
+	return raw !== undefined && isRecordId(raw)
+		? (raw as Id<"people">)
+		: undefined;
+}
+
 /** A non-empty string from a URL param, or undefined. */
 function textParameter(
 	search: URLSearchParams,
@@ -73,10 +90,11 @@ function textParameter(
 	return raw === null || raw === "" ? undefined : raw;
 }
 
-/** The `/log` URL for a filter. `module` is the module chip; empty fields are left out. */
+/** The `/log` URL for a filter. `page` is the segment, `module` the chip; empty fields are left out. */
 export function logUrl(filter: LogUrlFilter): string {
 	const params = new URLSearchParams();
 	const fields: Record<string, string | number | undefined> = {
+		page: filter.page,
 		module: filter.module,
 		entity: filter.entity,
 		actor: filter.actor,
@@ -93,18 +111,35 @@ export function logUrl(filter: LogUrlFilter): string {
 	return query === "" ? LOG_PATH : `${LOG_PATH}?${query}`;
 }
 
-/** The filter a `/log` URL holds. An unknown `module` is dropped, not an error. */
-export function parseLogUrl(search: URLSearchParams): LogUrlFilter {
+/** The page and module a `/log` URL names. A module implies its page: a link
+ *  with only a module gets that page, and a module that belongs to another
+ *  page than the one given is dropped. */
+function pageAndModule(search: URLSearchParams): LogUrlFilter {
 	const filter: LogUrlFilter = {};
+	const pageParameter = textParameter(search, "page");
+	const page = ACTIVITY_PAGES.find((value) => value === pageParameter);
 	const moduleParameter = textParameter(search, "module");
 	const module = ACTIVITY_MODULES.find((value) => value === moduleParameter);
-	if (module !== undefined) filter.module = module;
+	if (module !== undefined && pageAgrees(module, page)) {
+		filter.page = PAGE_OF[module];
+		filter.module = module;
+	} else if (page !== undefined) {
+		filter.page = page;
+	}
+	return filter;
+}
+
+/** The filter a `/log` URL holds. An unknown `page` or `module` is dropped, not
+ *  an error. */
+export function parseLogUrl(search: URLSearchParams): LogUrlFilter {
+	const filter = pageAndModule(search);
 	const entity = textParameter(search, "entity");
 	if (entity !== undefined) filter.entity = entity;
-	const actor = textParameter(search, "actor");
-	if (actor !== undefined) filter.actor = actor as Id<"people">;
-	const person = textParameter(search, "person");
-	if (person !== undefined) filter.person = person as Id<"people">;
+	// A malformed person id is dropped here: the server refuses it as an argument.
+	const actor = recordIdParameter(search, "actor");
+	if (actor !== undefined) filter.actor = actor;
+	const person = recordIdParameter(search, "person");
+	if (person !== undefined) filter.person = person;
 	const from = numberParameter(search, "from");
 	if (from !== undefined) filter.from = from;
 	const to = numberParameter(search, "to");

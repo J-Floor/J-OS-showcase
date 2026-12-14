@@ -3,18 +3,32 @@
 // generator (`scripts/cliManifest.ts`) runs this code to write that file, so a
 // stale or missing generated file must not block regenerating it.
 
-import { APPROVAL_ID_ARG, type CliSpec } from "../lib/cliSpec.ts";
+import { invariant } from "@j-os/result";
 
-import { CLI_MODULES, type CliModule } from "./modules.ts";
 import {
-	RESOLVE_LIST_COMMANDS,
+	APPROVAL_ID_ARG,
+	APPROVAL_TAG_MEANING,
+	type CliSpec,
+} from "../lib/cliSpec.ts";
+import { enumLabelsOf, fieldLabelsOf } from "../lib/enumLabels.ts";
+import { FIELD_PRESENTATION } from "../lib/fieldPresentation.ts";
+import { SITE_TIMEZONE } from "../lib/time.ts";
+
+import type {
+	FieldPresentation,
+	Manifest,
+	ManifestCommand,
+} from "./manifestTypes.ts";
+import { CLI_MODULES } from "./modules.ts";
+import {
+	ENTITY_KEY_FIELDS,
+	RESOLVE_TABLE_INFO,
 	RESOLVE_TABLES,
-	type ResolveTable,
 } from "./resolveTables.ts";
 
 /** The oldest CLI that can read this manifest. Bump it when the manifest shape
  *  changes in a way an older CLI would misread. */
-export const MIN_CLI_VERSION = "0.1.0";
+export const MIN_CLI_VERSION = "0.2.0";
 
 /** Command ids starting with this are CLI plumbing: callable, but left out of
  *  the manifest's `commands`. */
@@ -25,29 +39,13 @@ const VERSION_LENGTH = 12;
 const HEX_RADIX = 16;
 const BYTE_HEX_WIDTH = 2;
 
-export type ManifestCommand = CliSpec & {
-	module: string;
-	kind: "query" | "mutation" | "action";
-	/** `"perks:decideRequest"`, the address ConvexHttpClient calls. */
-	functionPath: string;
-	/** The function's args validator, as `exportArgs()` gives it. */
-	args: unknown;
-};
-
-export type Manifest = {
-	version: string;
-	minCliVersion: string;
-	modules: CliModule[];
-	commands: ManifestCommand[];
-	/** The list commands per resolve table: a name that matched nothing points at them. */
-	listCommands: Record<ResolveTable, string[]>;
-};
-
 /** An args validator field's type as `exportArgs()` gives it. */
 export type FieldType = {
 	type?: unknown;
 	tableName?: unknown;
 	value?: unknown;
+	/** A literal member's enum label, set by the manifest build. */
+	label?: unknown;
 };
 type ArgumentField = { fieldType?: FieldType; [key: string]: unknown };
 
@@ -56,6 +54,17 @@ export function idTableOf(fieldType: FieldType | undefined): string | null {
 	if (fieldType?.type !== "id" || typeof fieldType.tableName !== "string")
 		return null;
 	return fieldType.tableName;
+}
+
+/** The table a scalar id validator names, through a nullable union (`id | null`); null for any other type. */
+export function scalarIdTableOf(
+	fieldType: FieldType | undefined
+): string | null {
+	if (fieldType?.type !== "union") return idTableOf(fieldType);
+	const present = (fieldType.value as FieldType[]).filter(
+		(member) => member.type !== "null"
+	);
+	return present.length === 1 ? idTableOf(present[0]) : null;
 }
 
 /** The element type of an array validator, or the type itself when it is not an array. */
@@ -129,11 +138,14 @@ async function sha256Hex(text: string): Promise<string> {
 		.join("");
 }
 
-/** The manifest version: the first hex characters of a hash over the modules
- *  and the published commands, so it changes when either one changes. */
+/** The manifest version: the first hex characters of a hash over the modules, the published commands, the
+ *  field presentation (labels included) and the site's zone, so it changes when any of them changes. */
 export async function manifestVersion(parts: {
-	modules: readonly CliModule[];
+	modules: Manifest["modules"];
 	commands: readonly ManifestCommand[];
+	fields: Readonly<Record<string, FieldPresentation>>;
+	approvalTags: Readonly<Record<string, string>>;
+	siteTimeZone: string;
 }): Promise<string> {
 	const digest = await sha256Hex(JSON.stringify(parts));
 	return digest.slice(0, VERSION_LENGTH);
@@ -169,12 +181,93 @@ function isResolvableId(type: FieldType | undefined): boolean {
 	);
 }
 
-/** Marks each id arg (scalar or array) a name can resolve in, `resolvable: true`,
- *  so the CLI looks up only those by name. */
-function markResolvable(field: ArgumentField): ArgumentField {
-	return isResolvableId(elementOf(field.fieldType))
-		? { ...field, resolvable: true }
-		: field;
+/** The type a name resolves to through an array or a nullable union: `string | null`
+ *  or `Id[]` both reach the id inside. Undefined for any other shape. */
+function resolvableTargetOf(
+	fieldType: FieldType | undefined
+): FieldType | undefined {
+	const element = elementOf(fieldType);
+	const members =
+		element?.type === "union" ? (element.value as FieldType[]) : [];
+	const nonNull = members.filter((member) => member.type !== "null");
+	return members.length === 2 && nonNull.length === 1 ? nonNull[0] : element;
+}
+
+/** Marks a validator (an arg, or a field of an object or union member) `resolvable`
+ *  when a name resolves to its id, and marks every field nested in its type. A string
+ *  field named in ENTITY_KEY_FIELDS is `entityKey`: a name after its table resolves. */
+function markValidator(field: ArgumentField, name: string): ArgumentField {
+	const isResolvable = isResolvableId(resolvableTargetOf(field.fieldType));
+	const keyTables = Object.hasOwn(ENTITY_KEY_FIELDS, name)
+		? ENTITY_KEY_FIELDS[name]
+		: undefined;
+	const isEntityKey =
+		keyTables !== undefined && field.fieldType?.type === "string";
+	return {
+		...field,
+		...(field.fieldType !== undefined && {
+			fieldType: markType(field.fieldType),
+		}),
+		...(isResolvable && { resolvable: true }),
+		...(isEntityKey && { entityKey: keyTables }),
+	};
+}
+
+/** A union of literals with each member's label, from the enum's label set. A literal union with no
+ *  label set fails the build: the set goes in `enumLabels.ts`. */
+function labelLiterals(fieldType: FieldType): FieldType {
+	const members = fieldType.value as FieldType[];
+	const values = members.map((member) => String(member.value));
+	const labels = enumLabelsOf(values);
+	invariant(
+		labels !== undefined,
+		`enum ${values.join("|")} has no labels: add its set to apps/web/convex/lib/enumLabels.ts`
+	);
+	return {
+		...fieldType,
+		value: members.map((member) => {
+			const key = String(member.value);
+			invariant(
+				Object.hasOwn(labels, key),
+				`enum ${values.join("|")}: ${key} has no label`
+			);
+			return { ...member, label: labels[key] };
+		}),
+	};
+}
+
+/** Whether a union's members are all literals. */
+function isLiteralUnion(fieldType: FieldType): boolean {
+	const members = fieldType.value as FieldType[];
+	return (
+		members.length > 0 &&
+		members.every((member) => member.type === "literal")
+	);
+}
+
+/** A type with every nested field marked: through arrays, nullable and other unions, and objects. */
+function markType(fieldType: FieldType): FieldType {
+	if (fieldType.type === "array")
+		return { ...fieldType, value: markType(fieldType.value as FieldType) };
+	if (fieldType.type === "union") {
+		if (isLiteralUnion(fieldType)) return labelLiterals(fieldType);
+		return {
+			...fieldType,
+			value: (fieldType.value as FieldType[]).map((member) =>
+				markType(member)
+			),
+		};
+	}
+	if (fieldType.type === "object")
+		return {
+			...fieldType,
+			value: Object.fromEntries(
+				Object.entries(
+					fieldType.value as Record<string, ArgumentField>
+				).map(([name, field]) => [name, markValidator(field, name)])
+			),
+		};
+	return fieldType;
 }
 
 function markResolvableArgs(args: unknown): unknown {
@@ -185,10 +278,20 @@ function markResolvableArgs(args: unknown): unknown {
 		value: Object.fromEntries(
 			Object.entries(schema.value).map(([name, field]) => [
 				name,
-				markResolvable(field),
+				markValidator(field, name),
 			])
 		),
 	};
+}
+
+/** Every named field with its kind, and the labels of an enum field that has a label set. */
+function fieldPresentationMap(): Record<string, FieldPresentation> {
+	return Object.fromEntries(
+		Object.entries(FIELD_PRESENTATION).map(([name, kind]) => {
+			const labels = kind === "enum" ? fieldLabelsOf(name) : undefined;
+			return [name, labels === undefined ? { kind } : { kind, labels }];
+		})
+	);
 }
 
 /** The manifest for a set of entries. Plumbing commands are left out. */
@@ -206,11 +309,23 @@ export async function buildManifest(
 			functionPath: entry.functionPath,
 			args: markResolvableArgs(callerArgs(entry.args)),
 		}));
+	const fields = fieldPresentationMap();
+	const approvalTags = { ...APPROVAL_TAG_MEANING };
+	const siteTimeZone = SITE_TIMEZONE;
 	return {
-		version: await manifestVersion({ modules, commands }),
+		version: await manifestVersion({
+			modules,
+			commands,
+			fields,
+			approvalTags,
+			siteTimeZone,
+		}),
 		minCliVersion: MIN_CLI_VERSION,
 		modules,
 		commands,
-		listCommands: RESOLVE_LIST_COMMANDS,
+		tables: RESOLVE_TABLE_INFO,
+		siteTimeZone,
+		fields,
+		approvalTags,
 	};
 }

@@ -1,10 +1,11 @@
 import { ICONS } from "../../shared/icons.ts";
 import { lazyPage } from "../../shared/lazyPage.tsx";
+import { PAGE_LABEL } from "../../shared/log/moduleLabels.ts";
 import type { ModuleManifest } from "../../shared/moduleManifest.ts";
 
 export const spaceModule: ModuleManifest = {
 	id: "space",
-	label: "Space",
+	label: PAGE_LABEL.space,
 	icon: ICONS.space,
 	path: "/space",
 	subject: "Space",

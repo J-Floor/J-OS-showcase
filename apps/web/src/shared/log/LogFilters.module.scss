@@ -43,7 +43,7 @@
 	}
 }
 
-/* One line of module chips. On a phone it scrolls sideways instead of
+/* One line of page segments. On a phone it scrolls sideways instead of
    wrapping into a tall stack. */
 /* stylelint-disable defensive-css/require-scrollbar-gutter -- the bar hides its scrollbar, so there is no gutter to keep */
 .chips {
@@ -53,6 +53,13 @@
 	scrollbar-width: none;
 }
 /* stylelint-enable defensive-css/require-scrollbar-gutter */
+
+/* The module chips of the page, under its segment. */
+.moduleChips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--jf-spacing-close);
+}
 
 /* A filter chip hugs its label instead of stretching across the column. */
 .clearChip {

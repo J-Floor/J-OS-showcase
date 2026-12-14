@@ -7,6 +7,7 @@ import { createSignal } from "solid-js";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
 import type { PersonStatus } from "../../../../convex/lib/derive.ts";
+import { headline } from "../../../../convex/lib/statusLabel.ts";
 import type { PersonRow } from "../../../../convex/people.ts";
 import {
 	keyedIn,
@@ -17,7 +18,7 @@ import {
 	OpenLinkContext,
 	type OpenLink,
 } from "../../../shared/entity/openLink.tsx";
-import { factLine, headline } from "../../../shared/log/lifecycleCopy.ts";
+import { factLine } from "../../../shared/log/lifecycleCopy.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 
 afterEach(cleanup);

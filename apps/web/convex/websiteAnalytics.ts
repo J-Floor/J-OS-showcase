@@ -85,6 +85,10 @@ export const snapshot = can("view")
 	.the("Analytics")
 	.viaCli({
 		command: "analytics.website-snapshot",
+		entity: "website analytics",
+		done: "taken",
+		action: "take",
+		target: "none",
 		describe:
 			"Public website traffic figures for a chosen period, from the last refresh.",
 		whenToUse:
@@ -144,6 +148,10 @@ export const refresh = can("view")
 	.the("Analytics")
 	.viaCli({
 		command: "analytics.website-refresh",
+		entity: "website analytics",
+		done: "refreshed",
+		action: "refresh",
+		target: "none",
 		describe: "Refresh the cached public website traffic figures.",
 		whenToUse:
 			"Use when the website traffic figures look stale and the board needs current numbers before deciding. Read them afterwards with analytics website-snapshot.",

@@ -13,6 +13,7 @@
 	--tv-code-spacing: 2vh;
 	--tv-message-size: 6vh;
 	--tv-menu-pad: 2vh 6vh;
+	--tv-menu-line-height: 1.2;
 	--tv-menu-radius: 2vh;
 	--tv-demo-pad: 8vh;
 	--tv-demo-logo-size: 14vh;
@@ -210,6 +211,7 @@ body,
 		color: var(--tv-fg);
 		font-family: var(--tv-font);
 		font-size: var(--tv-message-size);
+		line-height: var(--tv-menu-line-height);
 
 		&.is-active {
 			border-color: var(--tv-menu-active);

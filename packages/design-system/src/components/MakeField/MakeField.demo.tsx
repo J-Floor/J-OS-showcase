@@ -13,6 +13,7 @@ export const makeFieldDemo = defineDemo({
 			errorText={props.errorText}
 			invalid={props.invalid}
 			required={props.required}
+			readOnly={props.readOnly}
 			disabled={props.disabled}
 			disabledReason="Not editable right now"
 		>
@@ -29,11 +30,13 @@ export const makeFieldDemo = defineDemo({
 		errorText: { type: "text", default: "Shown while it is invalid." },
 		invalid: { type: "boolean", default: false },
 		required: { type: "boolean", default: false },
+		readOnly: { type: "boolean", default: false },
 		disabled: { type: "boolean", default: false },
 	},
 	presets: {
 		"Hidden label": { labelHidden: true },
 		Error: { invalid: true },
 		Disabled: { disabled: true },
+		"Read-only, required": { readOnly: true, required: true },
 	},
 });

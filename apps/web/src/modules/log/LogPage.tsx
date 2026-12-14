@@ -31,8 +31,8 @@ function changeUrl(
 
 /**
  * The board's Log page: the whole activity log behind one filter bar. Every
- * control lives in the URL (`module`, `entity`, `person`, `actor`, `from`, `to`,
- * `q`), so a link to a filtered log opens it as it was left. Same shell as the
+ * control lives in the URL (`page`, `module`, `entity`, `person`, `actor`, `from`,
+ * `to`, `q`), so a link to a filtered log opens it as it was left. Same shell as the
  * other modules; no title of its own, the sidebar names the page.
  */
 export function LogPage(): JSX.Element {

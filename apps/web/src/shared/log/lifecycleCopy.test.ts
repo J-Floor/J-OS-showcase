@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
+import { fieldLabel } from "../../../convex/lib/activity/titles.ts";
+import { headline } from "../../../convex/lib/statusLabel.ts";
 import { ventureValidator } from "../../../convex/schema.ts";
 import { ICONS } from "../icons.ts";
 
 import {
 	FLAG_FILTER_OPTIONS,
 	factLine,
-	fieldLabel,
 	flagFilterValue,
 	flagLabel,
-	headline,
 } from "./lifecycleCopy.ts";
 
 // `factLine` renders the access-until day in the SITE zone (Europe/Zurich) via

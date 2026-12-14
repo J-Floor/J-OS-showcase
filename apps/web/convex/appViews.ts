@@ -279,6 +279,10 @@ export const today = can("view")
 	.the("Analytics")
 	.viaCli({
 		command: "analytics.views-today",
+		entity: "view",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe: "Today's page-view counts for one app page, by role.",
 		whenToUse:
 			"Use when the board asks how many people viewed one app page today. For a period, use analytics views-summary.",
@@ -479,6 +483,10 @@ export const summary = can("view")
 	.the("Analytics")
 	.viaCli({
 		command: "analytics.views-summary",
+		entity: "view",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe:
 			"Page-view counts and rankings for a chosen period, including today.",
 		whenToUse:

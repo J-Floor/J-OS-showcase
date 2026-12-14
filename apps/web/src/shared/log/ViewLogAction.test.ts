@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 
-import { activityModule } from "../../../convex/lib/activity/kinds.ts";
+import { ACTIVITY_PAGES } from "../../../convex/lib/activity/kinds.ts";
 import {
 	defineAbilityFor,
 	sentenceFor,
@@ -33,10 +33,37 @@ describe("viewLogAction", () => {
 		expect(action.label).toBe("View log");
 	});
 
-	it("navigates to the module's log", async () => {
+	it("names its action after its page", () => {
+		const { options } = optionsFor("board");
+		expect(viewLogAction("events", options).id).toBe("view-log-events");
+		expect(viewLogAction("space", options).id).toBe("view-log-space");
+	});
+
+	it("navigates to the page's log", async () => {
 		const { navigate, options } = optionsFor("board");
 		await viewLogAction("events", options).run(PAGE_TARGET);
-		expect(navigate).toHaveBeenCalledWith("/log?module=events");
+		expect(navigate).toHaveBeenCalledWith("/log?page=events");
+	});
+
+	it("names the module too when the module accessor gives one", async () => {
+		const { navigate, options } = optionsFor("board");
+		await viewLogAction("space", options, () => "door").run(PAGE_TARGET);
+		expect(navigate).toHaveBeenCalledWith("/log?page=space&module=door");
+	});
+
+	it("reads the module when it runs, so it follows the active tab", async () => {
+		const { navigate, options } = optionsFor("board");
+		let tab: "rules" | "diagnostics" = "rules";
+		const action = viewLogAction("space", options, () =>
+			tab === "diagnostics" ? "door" : undefined
+		);
+		await action.run(PAGE_TARGET);
+		expect(navigate).toHaveBeenLastCalledWith("/log?page=space");
+		tab = "diagnostics";
+		await action.run(PAGE_TARGET);
+		expect(navigate).toHaveBeenLastCalledWith(
+			"/log?page=space&module=door"
+		);
 	});
 
 	it("reads the ability on each answer, so a role change applies", () => {
@@ -58,22 +85,30 @@ describe("viewLogPaletteItems", () => {
 		expect(viewLogPaletteItems(options)).toEqual([]);
 	});
 
-	it("has one entry per module, named '<Module> log'", () => {
+	it("has one entry per page, named '<Page> log'", () => {
 		const { options } = optionsFor("board");
 		const items = viewLogPaletteItems(options);
-		expect(items).toHaveLength(activityModule.members.length);
+		expect(items).toHaveLength(ACTIVITY_PAGES.length);
+		expect(items).toHaveLength(7);
 		const labels = items.map((item) => item.label);
-		expect(labels).toContain("Events log");
-		expect(labels).toContain("TV log");
+		expect(labels).toEqual([
+			"Community log",
+			"Space log",
+			"Events log",
+			"Perks log",
+			"Inventory log",
+			"Tasks log",
+			"System log",
+		]);
 	});
 
-	it("navigates to the module's log when picked", () => {
+	it("navigates to the page's log when picked", () => {
 		const { navigate, options } = optionsFor("board");
 		const item = viewLogPaletteItems(options).find(
 			(entry) => entry.value === "log:space"
 		);
 		expect(item).toBeDefined();
 		item?.onSelect();
-		expect(navigate).toHaveBeenCalledWith("/log?module=space");
+		expect(navigate).toHaveBeenCalledWith("/log?page=space");
 	});
 });

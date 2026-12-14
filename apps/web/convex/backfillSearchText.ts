@@ -15,51 +15,23 @@
 //   bunx convex run backfillSearchText:backfillSearchText '{"dryRun":true,"cursor":null}' --prod   # repeat with continueCursor until isDone
 //   bunx convex run backfillSearchText:backfillSearchText '{"dryRun":false,"cursor":null}' --prod  # schedules the rest; wait for the scheduled batches to finish
 //   bunx convex run backfillSearchText:backfillSearchText '{"dryRun":true,"cursor":null}' --prod   # repeat until isDone; expect updated 0 on every page
-import { v } from "convex/values";
-
 import { internal } from "./_generated/api";
+import {
+	backfillArgs,
+	backfillField,
+	type BackfillReport,
+} from "./lib/activity/backfillField.ts";
 import { searchTextFor } from "./lib/activity/searchText.ts";
 import { internalMutation } from "./lib/functions.ts";
-import { clearable } from "./lib/validate.ts";
-
-export const BACKFILL_BATCH = 200;
-
-export type BackfillReport = {
-	updated: number;
-	isDone: boolean;
-	continueCursor: string;
-};
 
 export const backfillSearchText = internalMutation({
-	args: {
-		dryRun: v.boolean(),
-		cursor: clearable(v.string()),
-	},
-	handler: async (context, { dryRun, cursor }): Promise<BackfillReport> => {
-		const page = await context.db
-			.query("activityLog")
-			.withIndex("by_creation_time")
-			.order("asc")
-			.paginate({ cursor: cursor ?? null, numItems: BACKFILL_BATCH });
-		let updated = 0;
-		for (const row of page.page) {
-			if (row.searchText !== undefined) continue;
-			updated += 1;
-			if (dryRun) continue;
-			await context.db.patch(row._id, {
-				searchText: await searchTextFor(context, row),
-			});
-		}
-		if (!dryRun && !page.isDone)
-			await context.scheduler.runAfter(
-				0,
-				internal.backfillSearchText.backfillSearchText,
-				{ dryRun: false, cursor: page.continueCursor }
-			);
-		return {
-			updated,
-			isDone: page.isDone,
-			continueCursor: page.continueCursor,
-		};
-	},
+	args: backfillArgs,
+	handler: (context, args): Promise<BackfillReport> =>
+		backfillField(context, args, {
+			lacks: (row) => row.searchText === undefined,
+			patchOf: async (patchContext, row) => ({
+				searchText: await searchTextFor(patchContext, row),
+			}),
+			next: internal.backfillSearchText.backfillSearchText,
+		}),
 });

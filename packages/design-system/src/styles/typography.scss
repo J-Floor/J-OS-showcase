@@ -157,3 +157,8 @@
 @mixin jf-typo-body-tech {
 	@include body-typography(0.8125rem, 500, $tech: true, $line-height: 1.5);
 }
+
+/* Mono at body size: inline code and the values of a card. */
+@mixin jf-typo-body-mono {
+	@include body-typography(0.875rem, 500, $tech: true);
+}

@@ -1,4 +1,4 @@
-import { Accordion, Badge, Button, Sheet } from "@j-os/design-system";
+import { Accordion, Button, Sheet } from "@j-os/design-system";
 import { For, createSignal, type Accessor, type JSX } from "solid-js";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
@@ -10,8 +10,8 @@ import {
 import { SheetFooter } from "../entity/SheetFooter.tsx";
 import { SheetSection } from "../entity/SheetSection.tsx";
 
+import { SuggestionKindBadge } from "./SuggestionKindBadge.tsx";
 import styles from "./SuggestionSheet.module.scss";
-import { kindLabel } from "./summary.ts";
 import type { SuggestionActions } from "./useSuggestionActions.ts";
 
 export type Suggestion = Doc<"chatSuggestions">;
@@ -64,7 +64,7 @@ export function ReviewBody(props: {
 	return (
 		<Sheet.Body>
 			<div class={styles.badges}>
-				<Badge>{kindLabel(props.row.kind)}</Badge>
+				<SuggestionKindBadge kind={props.row.kind} />
 				{props.badges}
 			</div>
 			<Accordion.Root multiple defaultValue={SECTIONS}>

@@ -25,8 +25,9 @@ import { APP_ROOT_ID } from "./lib/constants.ts";
 import { startPwaUpdateChecks, startReloadOnUpdate } from "./lib/pwaUpdates.ts";
 import { SignIn } from "./modules/auth/SignIn.tsx";
 import {
-	CliApprovePageRoute,
-	CliLoginPageRoute,
+	CLI_APPROVE_PARAM,
+	CLI_LOGIN_PARAM,
+	CliLegacyRedirect,
 } from "./modules/cli/entity.ts";
 import { OnboardingRoute } from "./modules/onboarding/OnboardingRoute.tsx";
 import { PrivacyPolicy } from "./modules/privacy/PrivacyPolicy.tsx";
@@ -153,17 +154,24 @@ render(
 					component={() => <TvPairRoute noAccess={<NoAccess />} />}
 					info={{ title: "Pair TV" }}
 				/>
+				{/* The CLI links open the CLI overlay over the page on screen. */}
 				<Route
 					path="/cli/login"
 					component={() => (
-						<CliLoginPageRoute noAccess={<NoAccess />} />
+						<CliLegacyRedirect
+							param={CLI_LOGIN_PARAM}
+							from="code"
+						/>
 					)}
 					info={{ title: "Sign in a CLI" }}
 				/>
 				<Route
 					path="/cli/approve"
 					component={() => (
-						<CliApprovePageRoute noAccess={<NoAccess />} />
+						<CliLegacyRedirect
+							param={CLI_APPROVE_PARAM}
+							from="id"
+						/>
 					)}
 					info={{ title: "Approve command" }}
 				/>

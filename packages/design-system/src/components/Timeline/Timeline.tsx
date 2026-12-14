@@ -9,14 +9,21 @@ import {
 } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
+import {
+	GROUP_KEY_ATTR,
+	nameByAttributes,
+	toggleListWithMotion,
+} from "../../utils/listMotion.ts";
 import { createSlotPart } from "../../utils/presence.tsx";
+import { Accordion } from "../Accordion/Accordion.tsx";
 import { Button } from "../Button/Button.tsx";
 import { EmptyState } from "../EmptyState/EmptyState.tsx";
-import { Icon, type IconProps } from "../Icon/Icon.tsx";
 import { Skeleton } from "../Skeleton/Skeleton.tsx";
 import { ToggleChip } from "../ToggleChip/ToggleChip.tsx";
 
 import styles from "./Timeline.module.scss";
+import { createCollapsedDays } from "./timelineCollapsed.ts";
+import { dayLabel, todayClock } from "./timelineDay.ts";
 import { createEndOfList } from "./timelineEnd.ts";
 import {
 	lineOfKind,
@@ -26,31 +33,18 @@ import {
 	type TimelineItem,
 } from "./timelineItems.ts";
 import { createKindFilter, type KindFilter } from "./timelineKinds.ts";
+import {
+	ENTRY_ID_ATTR,
+	EntryRow,
+	endsRun,
+	type TimelineEntry,
+} from "./TimelineRow.tsx";
 import { createTimelineWindow, type TimelineWindow } from "./timelineWindow.ts";
 
-export type TimelineEntry = {
-	/** Unique within the timeline: the rail keys its lines by id, and a second
-	 *  entry with the same id is dropped (the first one wins). */
-	id: string;
-	/** Epoch ms. */
-	at: number;
-	/** Material Symbols ligature. Default `ICONS.event`. */
-	icon?: IconProps["children"];
-	title: string;
-	detail?: string | undefined;
-	actor?: string | undefined;
-	/** Filter bucket. One toggle is rendered per distinct kind. */
-	kind: string;
-	/** Low-signal entries (e.g. field edits): their kind starts filtered out.
-	 *  They are drawn like any other row: dimmed text reads as disabled. */
-	muted?: boolean | undefined;
-	/** Makes the whole row a link (the title's link box covers the row). */
-	href?: string | undefined;
-	/** Highlights the row (deep link). */
-	selected?: boolean | undefined;
-	/** Colours the title and detail as a warning, a linked title too. */
-	tone?: "warning" | undefined;
-};
+export type { TimelineEntry } from "./TimelineRow.tsx";
+
+/** A row's name for a list motion: its entry id. */
+const timelineNameOf = nameByAttributes(ENTRY_ID_ATTR);
 
 /** How the rows are ordered and whether day headers split them. The two do not
  *  mix: day headers under an order the reader did not get from `at` would
@@ -82,6 +76,17 @@ type TimelineBaseProps = {
 	/** Render only the rows in view (@tanstack/solid-virtual, as Table does).
 	 *  Fixed at mount. */
 	virtualize?: boolean | undefined;
+	/** Each day header opens and closes its day's rows, as an Accordion header.
+	 *  Needs `groupByDay`. Fixed at mount. */
+	collapsibleDays?: boolean | undefined;
+	/** The parent's hold on the closed days, for a list that remounts (a refloor
+	 *  or a head error). Without it the Timeline keeps its own. */
+	collapsedDays?: ReadonlySet<string> | undefined;
+	/** Called with the new closed set when a day opens or closes. */
+	onCollapsedDaysChange?: ((days: ReadonlySet<string>) => void) | undefined;
+	/** More entries may load after these: the oldest day's count reads `(N+)`,
+	 *  since its entries may continue on the next page. */
+	hasMore?: boolean | undefined;
 	/** Opens a linked row the app's way (a record's peek, which grows out of
 	 *  the row's title link). Without it, or on a click with a modifier key or to
 	 *  another origin, the link is the browser's. */
@@ -95,106 +100,6 @@ export type TimelineProps = TimelineBaseProps & OrderProps;
 /** `Timeline.Empty`: shown in place of the default empty state when there
  *  are no entries. */
 const emptyPart = createSlotPart("Timeline", "Empty", "Timeline");
-
-const DEFAULT_ICON = ICONS.event;
-
-/** A link into this app: anything else stays the browser's. */
-function isSameOrigin(href: string): boolean {
-	return new URL(href, location.href).origin === location.origin;
-}
-
-/** A click the browser should keep: another button, or with a modifier key
- *  (a new tab or window). */
-function isModifiedClick(event: MouseEvent): boolean {
-	return (
-		event.button !== 0 ||
-		event.altKey ||
-		event.ctrlKey ||
-		event.metaKey ||
-		event.shiftKey
-	);
-}
-
-function formatDate(at: number): string {
-	return new Date(at).toLocaleDateString(undefined, {
-		year: "numeric",
-		month: "short",
-		day: "numeric",
-	});
-}
-
-/** When a row happened: its time under a day header, which already names the
- *  day; else its date and time. */
-function formatWhen(at: number, isUnderDay: boolean): string {
-	const time = new Date(at).toLocaleTimeString(undefined, {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
-	return isUnderDay ? time : `${formatDate(at)}, ${time}`;
-}
-
-/** One event on the rail. */
-function EntryRow(props: {
-	entry: TimelineEntry;
-	index: number;
-	measure: (element: HTMLElement) => void;
-	isUnderDay: boolean;
-	onOpen: ((href: string) => void) | undefined;
-}): JSX.Element {
-	function follow(event: MouseEvent, href: string): void {
-		const { onOpen } = props;
-		if (!onOpen || isModifiedClick(event) || !isSameOrigin(href)) return;
-		event.preventDefault();
-		onOpen(href);
-	}
-	return (
-		<li
-			ref={(element) => {
-				props.measure(element);
-			}}
-			data-index={props.index}
-			data-tone={props.entry.tone}
-			class={styles.entry}
-			classList={{
-				[styles.selected]: props.entry.selected,
-			}}
-			aria-current={props.entry.selected ? "true" : undefined}
-		>
-			<span class={styles.rail}>
-				<Icon>{props.entry.icon ?? DEFAULT_ICON}</Icon>
-			</span>
-			<span class={styles.body}>
-				<Show
-					when={props.entry.href}
-					fallback={
-						<span class={styles.title}>{props.entry.title}</span>
-					}
-				>
-					{(href) => (
-						<a
-							class={styles.titleLink}
-							href={href()}
-							onClick={(event) => {
-								follow(event, href());
-							}}
-						>
-							{props.entry.title}
-						</a>
-					)}
-				</Show>
-				<Show when={props.entry.detail}>
-					<span class={styles.detail}>{props.entry.detail}</span>
-				</Show>
-				<span class={styles.meta}>
-					{formatWhen(props.entry.at, props.isUnderDay)}
-					<Show when={props.entry.actor}>
-						{(actor) => <> · {actor()}</>}
-					</Show>
-				</span>
-			</span>
-		</li>
-	);
-}
 
 /** The day a group of rail lines belongs to. */
 function DayHeader(props: {
@@ -211,7 +116,63 @@ function DayHeader(props: {
 			class={styles.day}
 			role="presentation"
 		>
-			<h3 class={styles.dayLabel}>{formatDate(props.at)}</h3>
+			<h3 class={styles.dayLabel}>
+				{dayLabel(props.at, todayClock()())}
+			</h3>
+		</li>
+	);
+}
+
+/** A day header that opens and closes its day's rows: the design system's
+ *  Accordion header, a heading of level 3, with the count in muted text after
+ *  the label, as a table's group header shows it. Its toggle runs as a list
+ *  motion of the rail's rows. */
+function CollapsibleDayHeader(props: {
+	at: number;
+	index: number;
+	dayKey: string;
+	count: number;
+	isOpenEnded: boolean;
+	collapsed: boolean;
+	onOpenChange: (dayKey: string, isOpen: boolean) => void;
+	measure?: ((element: HTMLElement) => void) | undefined;
+}): JSX.Element {
+	let item: HTMLLIElement | undefined;
+	return (
+		<li
+			ref={(element) => {
+				item = element;
+				props.measure?.(element);
+			}}
+			data-index={props.index}
+			{...{ [GROUP_KEY_ATTR]: props.dayKey }}
+			role="presentation"
+		>
+			<Accordion.Root
+				value={props.collapsed ? [] : [props.dayKey]}
+				onValueChange={(details) => {
+					const isOpen = details.value.length > 0;
+					toggleListWithMotion({
+						list: item?.closest("ul") ?? null,
+						rows: ":scope > li",
+						nameOf: timelineNameOf,
+						isCollapsing: !isOpen,
+						toggle: () => {
+							props.onOpenChange(props.dayKey, isOpen);
+						},
+					});
+				}}
+			>
+				<Accordion.Item value={props.dayKey}>
+					<Accordion.ItemTitle headerOnly heading={3}>
+						{dayLabel(props.at, todayClock()())}{" "}
+						<span class={styles.dayCount}>
+							({props.count}
+							{props.isOpenEnded ? "+" : ""})
+						</span>
+					</Accordion.ItemTitle>
+				</Accordion.Item>
+			</Accordion.Root>
 		</li>
 	);
 }
@@ -240,6 +201,30 @@ function KindFilters(props: {
 	);
 }
 
+/** What the list shows in place of rows: the default empty state when there
+ *  are no entries (or `Timeline.Empty`), and "No matches" when the filters hide
+ *  every entry. */
+function EmptyMessage(props: {
+	hasEntries: boolean;
+	hasVisible: boolean;
+	onClear: () => void;
+}): JSX.Element {
+	return (
+		<>
+			<Show when={!props.hasEntries}>
+				<emptyPart.Slot fallback={<EmptyState />} />
+			</Show>
+			<Show when={props.hasEntries && !props.hasVisible}>
+				<EmptyState icon={ICONS.noMatches} title="No matches">
+					<Button variant="secondary" onClick={props.onClear}>
+						Clear filters
+					</Button>
+				</EmptyState>
+			</Show>
+		</>
+	);
+}
+
 /** The rail's lines in one `<ul>`: windowed (spacers and a measured window)
  *  when `windowing` is set, else every line. */
 function RailLines(props: {
@@ -247,6 +232,8 @@ function RailLines(props: {
 	windowing: TimelineWindow<TimelineItem<TimelineEntry>> | undefined;
 	isUnderDay: Accessor<boolean>;
 	onOpen: ((href: string) => void) | undefined;
+	collapsible: boolean;
+	onOpenDay: (dayKey: string, isOpen: boolean) => void;
 }): JSX.Element {
 	function measure(element: HTMLElement): void {
 		props.windowing?.measure(element);
@@ -275,11 +262,27 @@ function RailLines(props: {
 					<>
 						<Show when={lineOfKind(line(), "day")}>
 							{(day) => (
-								<DayHeader
-									at={day().at}
-									index={day().index}
-									measure={measure}
-								/>
+								<Show
+									when={props.collapsible}
+									fallback={
+										<DayHeader
+											at={day().at}
+											index={day().index}
+											measure={measure}
+										/>
+									}
+								>
+									<CollapsibleDayHeader
+										at={day().at}
+										index={day().index}
+										dayKey={day().key}
+										count={day().count}
+										isOpenEnded={day().isOpenEnded}
+										collapsed={day().collapsed}
+										onOpenChange={props.onOpenDay}
+										measure={measure}
+									/>
+								</Show>
 							)}
 						</Show>
 						<Show when={lineOfKind(line(), "entry")}>
@@ -289,6 +292,10 @@ function RailLines(props: {
 									index={row().index}
 									measure={measure}
 									isUnderDay={props.isUnderDay()}
+									isLastInRun={endsRun(
+										props.lines(),
+										row().index
+									)}
 									onOpen={props.onOpen}
 								/>
 							)}
@@ -348,7 +355,7 @@ function ListEnd(props: {
 						{() => (
 							<li class={styles.entry}>
 								<span class={styles.rail}>
-									<Skeleton class={styles.railShimmer} />
+									<Skeleton class={styles.tileShimmer} />
 								</span>
 								<span class={styles.body}>
 									<Skeleton width="medium" />
@@ -396,12 +403,19 @@ export function Timeline(props: TimelineProps): JSX.Element {
 		unique().filter((entry) => filter.on(entry.kind))
 	);
 
-	function isUnderDay(): boolean {
-		return byDay(props.order, props.groupByDay);
-	}
-	const lines = createMemo(() => buildTimelineItems(visible(), isUnderDay()));
+	// Fixed at mount, like `virtualize`: a timeline either has collapsible days
+	// or it does not.
+	const isCollapsible = untrack(() => props.collapsibleDays === true);
+	const collapsedDays = createCollapsedDays(() => props);
+	const lines = createMemo(() =>
+		buildTimelineItems(
+			visible(),
+			byDay(props.order, props.groupByDay),
+			collapsedDays.collapsed(),
+			props.hasMore === true
+		)
+	);
 
-	// Fixed at mount: a timeline either windows its lines or it does not.
 	const windowing = untrack(() => props.virtualize)
 		? createTimelineWindow(lines, lineKey)
 		: undefined;
@@ -433,22 +447,19 @@ export function Timeline(props: TimelineProps): JSX.Element {
 						onToggle={filter.toggle}
 					/>
 				</Show>
-				<Show when={props.entries.length === 0}>
-					<emptyPart.Slot fallback={<EmptyState />} />
-				</Show>
-				<Show when={props.entries.length > 0 && visible().length === 0}>
-					<EmptyState icon={ICONS.noMatches} title="No matches">
-						<Button variant="secondary" onClick={filter.clear}>
-							Clear filters
-						</Button>
-					</EmptyState>
-				</Show>
+				<EmptyMessage
+					hasEntries={props.entries.length > 0}
+					hasVisible={visible().length > 0}
+					onClear={filter.clear}
+				/>
 				<Show when={visible().length > 0}>
 					<RailLines
 						lines={lines}
 						windowing={windowing}
-						isUnderDay={isUnderDay}
+						isUnderDay={() => byDay(props.order, props.groupByDay)}
 						onOpen={props.onOpen}
+						collapsible={isCollapsible}
+						onOpenDay={collapsedDays.setOpen}
 					/>
 				</Show>
 				<ListEnd

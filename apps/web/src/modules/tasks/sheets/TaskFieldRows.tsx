@@ -1,18 +1,25 @@
 import {
 	type FieldInputEvent,
 	Input,
-	PropertyRow,
 	Select,
 	SingleSelect,
 } from "@j-os/design-system";
-import { type Accessor, For, type JSX } from "solid-js";
+import { type Accessor, For, type JSX, Show } from "solid-js";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { NAME_MAX, TEXT_MAX } from "../../../../convex/lib/validate.ts";
 import { celebrate } from "../../../lib/celebrate.ts";
+import {
+	type CardMode,
+	isShown,
+	modeOf,
+	ModeRow,
+	ModeValue,
+} from "../../../shared/entity/cardMode.tsx";
 import { createEntityPatch } from "../../../shared/entity/createEntityPatch.ts";
 import { InlineError } from "../../../shared/InlineError.tsx";
 import type { SyncedField } from "../../../shared/syncedField.ts";
+import { AssigneeNames } from "../AssigneeNames.tsx";
 import type { Person, Project, Task, TaskPatch } from "../data/tasksData.tsx";
 import { taskFields } from "../fields.ts";
 import { TASK_STATUSES } from "../kanban/onDrop.ts";
@@ -20,8 +27,16 @@ import { TASK_STATUSES } from "../kanban/onDrop.ts";
 import { AssigneeSelect } from "./fields/AssigneeSelect.tsx";
 import { DateField } from "./fields/DateField.tsx";
 import { ProjectSelect } from "./fields/ProjectSelect.tsx";
+import { ReadTitle } from "./ReadTitle.tsx";
 import { SheetDescriptionRow } from "./SheetDescriptionRow.tsx";
 import styles from "./TaskSheet.module.scss";
+import {
+	dateTextOf,
+	NONE,
+	namesOf,
+	projectLabelOf,
+	statusLabelOf,
+} from "./taskTextValues.ts";
 
 /** The task's fields as the rows show and commit them. A saved task binds
  *  them to its row; a create form binds them to local state. */
@@ -34,44 +49,133 @@ export type TaskRowFields = {
 	description: SyncedField<string | null, Id<"tasks">>;
 };
 
+/** The task's rows, by the record's schema field names (a card's `fields` and `before` use them). */
+export type TaskField =
+	| "title"
+	| "status"
+	| "assigneeIds"
+	| "projectId"
+	| "dueDate"
+	| "description";
+
 /** The status picker. Completing a task bursts confetti from its row. The
  *  pick commits first: the save must never depend on the decorative confetti. */
-function StatusRow(props: { status: TaskRowFields["status"] }) {
+function StatusRow(props: {
+	status: TaskRowFields["status"];
+	mode: CardMode<TaskField>;
+}) {
 	// Anchors the completion confetti to the Status row.
 	let statusRowElement: HTMLDivElement | undefined;
 	return (
-		<PropertyRow
-			field={taskFields.status}
+		<ModeRow
+			mode={props.mode}
+			name="status"
+			title={{ field: taskFields.status }}
+			field={props.status}
 			ref={(element) => {
 				statusRowElement = element;
 			}}
 		>
-			<SingleSelect
-				required
-				label={taskFields.status.label}
-				labelHidden
-				values={TASK_STATUSES.map((status) => status.id)}
-				value={props.status.value()}
-				onCommit={(next) => {
-					const isCompleted =
-						next === "done" && props.status.value() !== "done";
-					const result = props.status.commit(next);
-					if (isCompleted) {
-						// Decorative only: a failure is ignored.
-						celebrate(statusRowElement);
+			{(field, isLocked) => (
+				<Show
+					when={!isLocked}
+					fallback={<span>{statusLabelOf(field.value())}</span>}
+				>
+					<SingleSelect
+						required
+						label={taskFields.status.label}
+						labelHidden
+						values={TASK_STATUSES.map((status) => status.id)}
+						value={field.value()}
+						onCommit={(next) => {
+							const isCompleted =
+								next === "done" && field.value() !== "done";
+							const result = field.commit(next);
+							if (isCompleted) {
+								// Decorative only: a failure is ignored.
+								celebrate(statusRowElement);
+							}
+							return result;
+						}}
+					>
+						<For each={TASK_STATUSES}>
+							{(status) => (
+								<Select.Option value={status.id}>
+									{status.label}
+								</Select.Option>
+							)}
+						</For>
+					</SingleSelect>
+				</Show>
+			)}
+		</ModeRow>
+	);
+}
+
+/** The project row of a task: its picker, or its project's name as text. */
+function ProjectRow(props: {
+	fields: TaskRowFields;
+	mode: CardMode<TaskField>;
+	resetKey: Id<"tasks"> | undefined;
+	projects: Project[];
+	names: Readonly<Record<string, string>>;
+}) {
+	return (
+		<ModeRow
+			mode={props.mode}
+			name="projectId"
+			title={{ field: taskFields.projectId }}
+			field={props.fields.projectId}
+		>
+			{(field, isLocked) => (
+				<Show
+					when={!isLocked}
+					fallback={
+						<span>
+							{projectLabelOf(field.value(), props.names)}
+						</span>
 					}
-					return result;
-				}}
-			>
-				<For each={TASK_STATUSES}>
-					{(status) => (
-						<Select.Option value={status.id}>
-							{status.label}
-						</Select.Option>
-					)}
-				</For>
-			</SingleSelect>
-		</PropertyRow>
+				>
+					<ProjectSelect
+						label={taskFields.projectId.label}
+						projects={props.projects}
+						value={field.value()}
+						resetKey={props.resetKey}
+						onCommit={(id, key) => field.commit(id, key)}
+					/>
+				</Show>
+			)}
+		</ModeRow>
+	);
+}
+
+/** The due date row: a date picker, or the date as text. */
+function DueDateRow(props: {
+	fields: TaskRowFields;
+	mode: CardMode<TaskField>;
+	resetKey: Id<"tasks"> | undefined;
+}) {
+	return (
+		<ModeRow
+			mode={props.mode}
+			name="dueDate"
+			title={{ field: taskFields.dueDate }}
+			field={props.fields.dueDate}
+		>
+			{(field, isLocked) => (
+				<Show
+					when={!isLocked}
+					fallback={<span>{dateTextOf(field.value())}</span>}
+				>
+					<DateField
+						label={taskFields.dueDate.label}
+						value={field.value()}
+						resetKey={props.resetKey}
+						onCommit={(ms, key) => field.commit(ms, key)}
+					/>
+				</Show>
+			)}
+		</ModeRow>
 	);
 }
 
@@ -79,56 +183,161 @@ function StatusRow(props: { status: TaskRowFields["status"] }) {
  *  create form has none. */
 function TaskDetailRows(props: {
 	fields: TaskRowFields;
+	mode: CardMode<TaskField>;
 	resetKey: Id<"tasks"> | undefined;
 	people: Person[];
 	projects: Project[];
+	names: Readonly<Record<string, string>>;
 }) {
 	return (
 		<>
-			<PropertyRow field={taskFields.assigneeIds}>
-				<AssigneeSelect
-					label={taskFields.assigneeIds.label}
-					people={props.people}
-					value={props.fields.assignees.value()}
-					resetKey={props.resetKey}
-					onCommit={(ids, key) =>
-						props.fields.assignees.commit([...ids], key)
-					}
-				/>
-			</PropertyRow>
+			<ModeRow
+				mode={props.mode}
+				name="assigneeIds"
+				title={{ field: taskFields.assigneeIds }}
+				field={props.fields.assignees}
+			>
+				{(field, isLocked) => (
+					<Show
+						when={!isLocked}
+						fallback={
+							<Show
+								when={namesOf(field.value(), props.names)}
+								fallback={<span>{NONE}</span>}
+							>
+								{(names) => <AssigneeNames names={names()} />}
+							</Show>
+						}
+					>
+						<AssigneeSelect
+							label={taskFields.assigneeIds.label}
+							people={props.people}
+							value={field.value()}
+							resetKey={props.resetKey}
+							onCommit={(ids, key) => field.commit([...ids], key)}
+						/>
+					</Show>
+				)}
+			</ModeRow>
 
-			<PropertyRow field={taskFields.projectId}>
-				<ProjectSelect
-					label={taskFields.projectId.label}
-					projects={props.projects}
-					value={props.fields.projectId.value()}
-					resetKey={props.resetKey}
-					onCommit={(id, key) =>
-						props.fields.projectId.commit(id, key)
-					}
-				/>
-			</PropertyRow>
+			<ProjectRow
+				fields={props.fields}
+				mode={props.mode}
+				resetKey={props.resetKey}
+				projects={props.projects}
+				names={props.names}
+			/>
 
-			<PropertyRow field={taskFields.dueDate}>
-				<DateField
-					label={taskFields.dueDate.label}
-					value={props.fields.dueDate.value()}
-					resetKey={props.resetKey}
-					onCommit={(ms, key) => props.fields.dueDate.commit(ms, key)}
-				/>
-			</PropertyRow>
+			<DueDateRow
+				fields={props.fields}
+				mode={props.mode}
+				resetKey={props.resetKey}
+			/>
 		</>
+	);
+}
+
+/** The title row: an input, or the title as text. */
+function TitleRow(props: {
+	fields: TaskRowFields;
+	mode: CardMode<TaskField>;
+	resetKey: Id<"tasks"> | undefined;
+	setTitleElement: (element: HTMLInputElement) => void;
+	onInput?:
+		| ((name: "title" | "description", text: string) => void)
+		| undefined;
+}): JSX.Element {
+	return (
+		<Show when={isShown(modeOf(props.mode), "title")}>
+			<ModeValue
+				mode={modeOf(props.mode)}
+				name="title"
+				label="Title"
+				field={props.fields.title}
+			>
+				{(field, isLocked, isLabelHidden) => (
+					<Show
+						when={!isLocked}
+						fallback={
+							<ReadTitle
+								label="Title"
+								labelHidden={isLabelHidden}
+								value={field.value()}
+							/>
+						}
+					>
+						<Input
+							label="Title"
+							maxLength={NAME_MAX}
+							required
+							ref={props.setTitleElement}
+							class={styles.titleInput}
+							placeholder="Task title"
+							value={field.value()}
+							resetKey={props.resetKey}
+							onCommit={(value, key) => field.commit(value, key)}
+							onInput={(
+								event: FieldInputEvent<HTMLInputElement>
+							) => {
+								props.onInput?.(
+									"title",
+									event.currentTarget.value
+								);
+							}}
+						/>
+					</Show>
+				)}
+			</ModeValue>
+		</Show>
+	);
+}
+
+/** The description row: the text area, or the description as text. */
+function DescriptionRow(props: {
+	fields: TaskRowFields;
+	mode: CardMode<TaskField>;
+	resetKey: Id<"tasks"> | undefined;
+	onInput?:
+		| ((name: "title" | "description", text: string) => void)
+		| undefined;
+}): JSX.Element {
+	return (
+		<Show when={isShown(modeOf(props.mode), "description")}>
+			<ModeValue
+				mode={modeOf(props.mode)}
+				name="description"
+				label="Description"
+				field={props.fields.description}
+			>
+				{(field, isLocked, isLabelHidden) => (
+					<SheetDescriptionRow
+						description={field}
+						readOnly={isLocked}
+						labelHidden={isLabelHidden}
+						resetKey={props.resetKey}
+						maxLength={TEXT_MAX}
+						onInput={(text: string) => {
+							props.onInput?.("description", text);
+						}}
+					/>
+				)}
+			</ModeValue>
+		</Show>
 	);
 }
 
 /** The task's editable rows, in order: title, status, the detail rows and
  *  the description. `onInput` hears each keystroke in a text field (the create
- *  form's Create button follows it); a saved task passes none. */
+ *  form's Create button follows it); a saved task passes none. `mode` is the
+ *  card's: edit (the default), read, or the CLI's read-only rows with old → new. */
 export function TaskRows(props: {
 	fields: TaskRowFields;
+	mode?: CardMode<TaskField>;
 	resetKey: Id<"tasks"> | undefined;
 	people: Person[];
 	projects: Project[];
+	/** The display names a held record carries, by id. The read and cli text views use them. */
+	names?: Readonly<Record<string, string>>;
 	onInput?:
 		| ((name: "title" | "description", text: string) => void)
 		| undefined;
@@ -136,34 +345,27 @@ export function TaskRows(props: {
 }): JSX.Element {
 	return (
 		<>
-			<Input
-				label="Title"
-				maxLength={NAME_MAX}
-				required
-				ref={props.setTitleElement}
-				class={styles.titleInput}
-				placeholder="Task title"
-				value={props.fields.title.value()}
+			<TitleRow
+				fields={props.fields}
+				mode={modeOf(props.mode)}
 				resetKey={props.resetKey}
-				onCommit={(value, key) => props.fields.title.commit(value, key)}
-				onInput={(event: FieldInputEvent<HTMLInputElement>) => {
-					props.onInput?.("title", event.currentTarget.value);
-				}}
+				setTitleElement={props.setTitleElement}
+				onInput={props.onInput}
 			/>
-			<StatusRow status={props.fields.status} />
+			<StatusRow status={props.fields.status} mode={modeOf(props.mode)} />
 			<TaskDetailRows
 				fields={props.fields}
+				mode={modeOf(props.mode)}
 				resetKey={props.resetKey}
 				people={props.people}
 				projects={props.projects}
+				names={props.names ?? {}}
 			/>
-			<SheetDescriptionRow
-				description={props.fields.description}
+			<DescriptionRow
+				fields={props.fields}
+				mode={modeOf(props.mode)}
 				resetKey={props.resetKey}
-				maxLength={TEXT_MAX}
-				onInput={(text: string) => {
-					props.onInput?.("description", text);
-				}}
+				onInput={props.onInput}
 			/>
 		</>
 	);

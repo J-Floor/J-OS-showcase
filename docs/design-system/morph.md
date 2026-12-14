@@ -81,11 +81,11 @@ and in the old snapshot. So write every hover look with the `hover` mixin:
 @use "../../styles/hover"; // an app: @use "@j-os/design-system/hover";
 
 .row {
-  @media (hover: hover) {
-    @include hover.hover {
-      background-color: var(--jf-surface-bg-overlay);
-    }
-  }
+	@media (hover: hover) {
+		@include hover.hover {
+			background-color: var(--jf-surface-bg-overlay);
+		}
+	}
 }
 ```
 
@@ -227,22 +227,22 @@ flowchart TD
 **Transition names** (one element each per transition; a duplicate makes the
 browser skip the whole transition, so `scope.name` refuses a second holder):
 
-| Name                                                           | Carried by                                                                                                                                                                                                                   | Snapshot          |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `jf-morph`                                                     | Open: the ghost (old), the overlay content (new). Close: the content (old), a ghost over the target (new). Handoff: the closer's source (old), the claimant's content (new). Scale look: the field and the content directly. | both              |
-| `jf-morph-source`                                              | The trigger's painted box, fill and all, fading where it is. Open: old only. Close: new only.                                                                                                                                | one               |
-| `jf-morph-scrim`                                               | The overlay's backdrop. Open: new only. Close: old only. Handoff: the closer's (old), the claimant's (new).                                                                                                                  | one, or both      |
-| `jf-morph-title`                                               | The marked title of each end.                                                                                                                                                                                                | both, or old only |
-| `jf-morph-part-<key>` (class `jf-morph-part`)                  | Each keyed value, paired across ends by exact key: the box it paints, if any, else the value itself. A box flight adds `jf-morph-box jf-morph-box-<slot>` on the new end.                                                    | both, or old only |
-| `jf-morph-stacked-<n>` (class `jf-morph-stacked`)              | Each overlay shown under the one opening or closing (`data-morph-layer`), so it steps back or forward as its own group. None in a morph that joins a running transition.                                                     | both              |
-| `jf-table-row-<id>` (class `jf-table-row`)                     | A table row on screen while a group collapses or expands (see _Table groups_).                                                                                                                                               | both, or one      |
-| `jf-table-group-<key>` (classes `jf-table-row jf-table-group`) | A group header on screen while a group collapses or expands.                                                                                                                                                                 | both              |
+| Name                                                        | Carried by                                                                                                                                                                                                                   | Snapshot          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `jf-morph`                                                  | Open: the ghost (old), the overlay content (new). Close: the content (old), a ghost over the target (new). Handoff: the closer's source (old), the claimant's content (new). Scale look: the field and the content directly. | both              |
+| `jf-morph-source`                                           | The trigger's painted box, fill and all, fading where it is. Open: old only. Close: new only.                                                                                                                                | one               |
+| `jf-morph-scrim`                                            | The overlay's backdrop. Open: new only. Close: old only. Handoff: the closer's (old), the claimant's (new).                                                                                                                  | one, or both      |
+| `jf-morph-title`                                            | The marked title of each end.                                                                                                                                                                                                | both, or old only |
+| `jf-morph-part-<key>` (class `jf-morph-part`)               | Each keyed value, paired across ends by exact key: the box it paints, if any, else the value itself. A box flight adds `jf-morph-box jf-morph-box-<slot>` on the new end.                                                    | both, or old only |
+| `jf-morph-stacked-<n>` (class `jf-morph-stacked`)           | Each overlay shown under the one opening or closing (`data-morph-layer`), so it steps back or forward as its own group. None in a morph that joins a running transition.                                                     | both              |
+| `jf-list-row-<id>` (class `jf-list-row`)                    | A table row on screen while a group collapses or expands (see _Table groups_).                                                                                                                                               | both, or one      |
+| `jf-list-group-<key>` (classes `jf-list-row jf-list-group`) | A group header on screen while a group collapses or expands.                                                                                                                                                                 | both              |
 
 **Kinds** (space-separated in `<html data-vt>`): `morph` always; `morph-box` or
 `morph-scale` (opposites, the latest wins); `morph-grow` (open with a surface),
 `morph-shrink` (close with a surface) or `morph-handoff` (a close handed to
 an overlay opening in the same transition, with a surface). A table group's
-toggle is `table-collapse` or `table-expand` (opposites).
+toggle is `list-collapse` or `list-expand` (opposites).
 
 **Page attributes** (all in `morphNames.ts`): `data-morph-ghost`,
 `data-morph-pinned` (value `held`; `MORPH_PINNED_SELECTOR` is
@@ -324,11 +324,11 @@ unhovered, unpinned copy), or it is a field whose input wrapper paints.
   `::view-transition-image-pair(jf-morph)`, its fill, inset-shadow border and
   corner moving from `--jf-morph-from-*` to `--jf-morph-to-*`; the content
   keeps its natural size, pinned top-left and clipped by the growing box.
-  - A trigger **with** a container becomes the card: the surface starts on
-    its painted box with its colours and grows into the overlay, while the
-    trigger itself fades where it is, under the surface.
-  - A trigger **without** one (an icon button) stays live and visible; the
-    card grows out of its box.
+    - A trigger **with** a container becomes the card: the surface starts on
+      its painted box with its colours and grows into the overlay, while the
+      trigger itself fades where it is, under the surface.
+    - A trigger **without** one (an icon button) stays live and visible; the
+      card grows out of its box.
 - A `null` end (nothing to open from or close into) scales from or to the
   page centre (`:only-child` rules).
 
@@ -371,21 +371,21 @@ unhovered, unpinned copy), or it is a field whose input wrapper paints.
    (`takesPlaceOf`: animating and the source has a container).
 3. **`morph` prepares the old snapshot** (the `MorphEnds` constructor), in
    this order, because each step reads the live style the next one changes:
-   1. Pick the look. A surface morph needs the box look, the API, no running
-      transition to join, and a source.
-   2. **Pin** what the pointer holds: `data-morph-pinned="held"` on the
-      source and on each held element going down from it, one path, as
-      `:hover` holds an element and its ancestors. The hover mixin matches
-      it, so a pinned element keeps every hover look in the live frame and
-      the old snapshot. A source at rest (a keyboard open) is not pinned.
-   3. With a container: read the surface of its painted box, set the source
-      clip (a row scrolled sideways is captured whole; the clip cuts it to
-      what is on screen).
-   4. Place the **ghost**: a fixed, content-free `<div>` over the visible
-      part of the painted box. It carries the box only and paints nothing:
-      its snapshot is hidden, and the browser keeps the captured frame on
-      screen while the update renders, so that frame is the page exactly as
-      it was before the click. The source keeps its own fill and border.
+    1. Pick the look. A surface morph needs the box look, the API, no running
+       transition to join, and a source.
+    2. **Pin** what the pointer holds: `data-morph-pinned="held"` on the
+       source and on each held element going down from it, one path, as
+       `:hover` holds an element and its ancestors. The hover mixin matches
+       it, so a pinned element keeps every hover look in the live frame and
+       the old snapshot. A source at rest (a keyboard open) is not pinned.
+    3. With a container: read the surface of its painted box, set the source
+       clip (a row scrolled sideways is captured whole; the clip cuts it to
+       what is on screen).
+    4. Place the **ghost**: a fixed, content-free `<div>` over the visible
+       part of the painted box. It carries the box only and paints nothing:
+       its snapshot is hidden, and the browser keeps the captured frame on
+       screen while the update renders, so that frame is the page exactly as
+       it was before the click. The source keeps its own fill and border.
 4. **Old-side names** (`morph()`, via `moveName`): `jf-morph` on the ghost
    (or the source itself when there is no ghost); `jf-morph-source` on a
    container source's painted box; `jf-morph-title` on the source's visible
@@ -653,14 +653,14 @@ header's toggle). It is not a morph, but follows the same rules.
    motion, or with no row on screen, the group just toggles.
 2. **Old state:** every row (`data-morph-of`) and group header
    (`data-group-key`) of that table's body whose whole height is on screen
-   and that nothing covers is named: `jf-table-row-<id>`, or
-   `jf-table-group-<key>` for a header. Covered is probed with
+   and that nothing covers is named: `jf-list-row-<id>`, or
+   `jf-list-group-<key>` for a header. Covered is probed with
    `elementFromPoint` at the row's visible corners and centre: a snapshot
    paints above the whole page, so a row under the sticky head, an app bar
    or the batch bar would show through. The sideways clip
-   (`--jf-table-row-clip` on `<html>`, `TABLE_ROW_CLIP_VAR`) cuts every row's
+   (`--jf-list-row-clip` on `<html>`, `LIST_ROW_CLIP_VAR`) cuts every row's
    snapshot to the table's visible width; a wide table scrolled sideways is
-   otherwise captured whole. Kind `table-collapse` or `table-expand`.
+   otherwise captured whole. Kind `list-collapse` or `list-expand`.
 3. **Update:** the old names are dropped and the group toggles.
 4. **New state** (`beforeSnapshot`): the rows and headers on screen then
    are named, except those covered in the old state. Hit testing finds only
@@ -670,14 +670,14 @@ header's toggle). It is not a morph, but follows the same rules.
 5. **Cleanup:** the coordinator clears the names at `finished`; the clip
    var goes with them.
 
-The CSS (`viewTransition.scss`): every `*.jf-table-row` group and image
+The CSS (`viewTransition.scss`): every `*.jf-list-row` group and image
 runs on `--jf-animation-duration-default` and `--jf-animation-ease-standard`.
 A row on both sides glides (the browser's geometry). Under
-`table-collapse`, an old-only row (a collapsing group's) slides up and fades
-(`jf-vt-out-up`); under `table-expand`, a new-only row slides down out from
+`list-collapse`, an old-only row (a collapsing group's) slides up and fades
+(`jf-vt-out-up`); under `list-expand`, a new-only row slides down out from
 under its header (`jf-vt-in-above`). A one-sided row in the other direction
 (scrolled into or out of view by the toggle) just fades. Headers
-(`*.jf-table-group`) stack above rows, so rows slide beneath them.
+(`*.jf-list-group`) stack above rows, so rows slide beneath them.
 
 Flat-grouped and virtualized bodies both work: only rendered, on-screen
 rows are named, and rows are keyed by id, so none is replaced mid-transition.
@@ -760,10 +760,10 @@ These only ever cost an animation; the page always ends in the right state.
   itself (found through its import, by any name); every file that renders
   `OverlayRoot` imports a stylesheet containing `data-vt~="morph"`.
 - `styles/viewTransition.contract.test.ts`: every `data-morph-*` attribute
-  and morph (or `--jf-table-row-*`) custom property any stylesheet under
+  and morph (or `--jf-list-row-*`) custom property any stylesheet under
   `src/` uses is spelled the same in `morphNames.ts`; only
   `styles/_hover.scss` writes the pinned selector; the box-flight slot count
-  matches; the table-row family's rules (glide, the collapse and expand
+  matches; the list-row family's rules (glide, the collapse and expand
   slides, the clip) use the row classes and the default duration and
   standard ease.
 - `components/Table/groupMotion.test.tsx`: a toggle starts one transition;

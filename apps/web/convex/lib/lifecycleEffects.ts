@@ -12,6 +12,14 @@ import { displayName } from "./names.ts";
 import { formerOfTier } from "./roles.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./time.ts";
 
+/** The local day a window's end is stored as (the wall clock in the site zone), or undefined for an
+ *  open-ended grant. The held-call card reads the same value (`people.ts`), so a card and the sheet agree. */
+export function windowLocalOf(until: number | undefined): string | undefined {
+	return until === undefined
+		? undefined
+		: zonedLocalFromEpoch(until, SITE_TIMEZONE);
+}
+
 type EffectOf<Kind extends Effect["type"]> = Extract<Effect, { type: Kind }>;
 
 type EffectHandler<Kind extends Effect["type"]> = (
@@ -104,10 +112,7 @@ const EFFECT_HANDLERS: { [Kind in Effect["type"]]: EffectHandler<Kind> } = {
 			// Model B source-of-truth: the wall-clock+zone the epoch represents,
 			// so a future IANA rule change can be recomputed. undefined =
 			// open-ended grant.
-			accessUntilLocal:
-				effect.until === undefined
-					? undefined
-					: zonedLocalFromEpoch(effect.until, SITE_TIMEZONE),
+			accessUntilLocal: windowLocalOf(effect.until),
 		});
 	},
 	CLEAR_WINDOW: async (context, person) => {

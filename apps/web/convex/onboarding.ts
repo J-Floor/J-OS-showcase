@@ -152,6 +152,10 @@ export const whatsappInvite = can("view")
 	.the("App")
 	.viaCli({
 		command: "onboarding.whatsapp-invite",
+		entity: "invite",
+		done: "sent",
+		action: "send",
+		target: "none",
 		describe:
 			"Return the community WhatsApp group invite link, or null when none is configured.",
 		whenToUse:

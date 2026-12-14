@@ -497,3 +497,70 @@ describe("demotion ends CLI sessions", () => {
 		).resolves.toBeNull();
 	});
 });
+
+describe("cli.sessions.logout", () => {
+	it("ends the CLI session the call came from and forgets its login row", async () => {
+		const backend = harness();
+		const alice = await seedPerson(backend, "alice@example.com", "board");
+		const sessionId = await seedSession(backend, alice.authUserId, {
+			cli: true,
+		});
+		await seedLoginRow(backend, sessionId);
+
+		await cliCallerFor(backend, alice.authUserId, sessionId).mutation(
+			api.cli.sessions.logout,
+			{}
+		);
+
+		expect(await sessionExists(backend, sessionId)).toBe(false);
+		expect(await loginRowExists(backend, sessionId)).toBe(false);
+	});
+
+	it("refuses a web caller, which has no CLI session to end", async () => {
+		const backend = harness();
+		const alice = await seedPerson(backend, "alice@example.com", "board");
+		const webId = await seedSession(backend, alice.authUserId, {
+			cli: false,
+		});
+
+		await expect(
+			asSignedIn(backend, alice.authUserId).mutation(
+				api.cli.sessions.logout,
+				{}
+			)
+		).toBeRefusedAs("CliSessionNotFound");
+		expect(await sessionExists(backend, webId)).toBe(true);
+	});
+
+	it("ends only the calling session: the same person's other CLI sessions and web sessions stay", async () => {
+		const backend = harness();
+		const alice = await seedPerson(backend, "alice@example.com", "board");
+		const sessionId = await seedSession(backend, alice.authUserId, {
+			cli: true,
+		});
+		const otherCli = await seedSession(backend, alice.authUserId, {
+			cli: true,
+			hostname: "desktop",
+		});
+		const webId = await seedSession(backend, alice.authUserId, {
+			cli: false,
+		});
+
+		await cliCallerFor(backend, alice.authUserId, sessionId).mutation(
+			api.cli.sessions.logout,
+			{}
+		);
+
+		expect(await sessionExists(backend, sessionId)).toBe(false);
+		expect(await sessionExists(backend, otherCli)).toBe(true);
+		expect(await sessionExists(backend, webId)).toBe(true);
+	});
+});
+
+function cliCallerFor(backend: Backend, authUserId: string, sessionId: string) {
+	return backend.withIdentity({
+		subject: authUserId,
+		client: "cli",
+		sessionId,
+	});
+}

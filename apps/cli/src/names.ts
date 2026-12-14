@@ -2,7 +2,15 @@ import type { CliCommand, CliManifest } from "./manifest.ts";
 
 // Command ids are "<module>.<verb>"; the CLI form is "jfloor <module> <verb>".
 export const CLI_NAME = "jfloor";
-export const SIGN_IN_COMMAND = "jfloor login";
+/** The words of the verbs the CLI answers itself, before and without the server's command list. */
+export const LOGIN_VERB = "login";
+export const LOGOUT_VERB = "logout";
+export const APPROVAL_VERB = "approval";
+export const WAIT_VERB = "wait";
+export const SHOW_VERB = "show";
+export const SIGN_IN_COMMAND = `${CLI_NAME} ${LOGIN_VERB}`;
+export const SIGN_OUT_COMMAND = `${CLI_NAME} ${LOGOUT_VERB}`;
+export const ROOT_HELP = `${CLI_NAME} --help`;
 const ID_SEPARATOR = ".";
 const SUGGESTION_DISTANCE = 2;
 const MAX_SUGGESTIONS = 3;
@@ -15,9 +23,14 @@ export function verbOf(id: string): string {
 	return id.slice(id.indexOf(ID_SEPARATOR) + 1);
 }
 
+/** The help screen for a command's words: `jfloor perks --help`, `jfloor approval show --help`. */
+export function verbHelp(words: string): string {
+	return `${CLI_NAME} ${words} --help`;
+}
+
 /** The help screen for one module: `jfloor perks --help`. */
 export function moduleHelp(module: string): string {
-	return `${CLI_NAME} ${module} --help`;
+	return verbHelp(module);
 }
 
 export function cliCommand(id: string): string {

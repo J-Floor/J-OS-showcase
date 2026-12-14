@@ -9,7 +9,7 @@ const list = fixtureManifest.commands.find((entry) => entry.command === "perks.l
 describe("argumentSpecs", () => {
 	it("reads required, optional and kinds from the validator", () => {
 		expect(argumentSpecs(decide?.args)._unsafeUnwrap()).toEqual([
-			{ name: "requestId", flag: "request-id", kind: "id", optional: false, table: "perkRequests" },
+			{ name: "requestId", flag: "request", kind: "id", optional: false, table: "perkRequests" },
 			{ name: "approve", flag: "approve", kind: "boolean", optional: false },
 			{ name: "note", flag: "note", kind: "string", optional: true },
 		]);
@@ -24,8 +24,8 @@ describe("argumentSpecs", () => {
 			},
 		};
 		expect(argumentSpecs(args)._unsafeUnwrap()).toEqual([
-			{ name: "personId", flag: "person-id", kind: "id", optional: false, table: "people", resolvable: true },
-			{ name: "perkRequestId", flag: "perk-request-id", kind: "id", optional: false, table: "perkRequests" },
+			{ name: "personId", flag: "person", kind: "id", optional: false, table: "people", resolvable: true },
+			{ name: "perkRequestId", flag: "perk-request", kind: "id", optional: false, table: "perkRequests" },
 		]);
 	});
 
@@ -55,7 +55,7 @@ describe("parseCall", () => {
 	const specs = argumentSpecs(decide?.args)._unsafeUnwrap();
 
 	it("turns flags into the Convex argument names", () => {
-		const parsed = parseCall(["--request-id", "abc", "--approve", "--note", "ok"], specs);
+		const parsed = parseCall(["--request", "abc", "--approve", "--note", "ok"], specs);
 		expect(parsed._unsafeUnwrap().args).toEqual({
 			requestId: "abc",
 			approve: true,
@@ -65,12 +65,12 @@ describe("parseCall", () => {
 
 	it("names the missing required flag", () => {
 		const parsed = parseCall(["--approve"], specs);
-		expect(parsed._unsafeUnwrapErr().message).toBe("Missing --request-id.");
+		expect(parsed._unsafeUnwrapErr().message).toBe("Missing --request.");
 		expect(parsed._unsafeUnwrapErr().code).toBe("ArgumentMissing");
 	});
 
 	it("refuses a flag the command does not take", () => {
-		const parsed = parseCall(["--request-id", "abc", "--approve", "--bogus"], specs);
+		const parsed = parseCall(["--request", "abc", "--approve", "--bogus"], specs);
 		expect(parsed.isErr()).toBe(true);
 	});
 
@@ -81,13 +81,13 @@ describe("parseCall", () => {
 	});
 
 	it("treats a required switch as missing when neither form is given", () => {
-		const parsed = parseCall(["--request-id", "abc"], specs);
+		const parsed = parseCall(["--request", "abc"], specs);
 		expect(parsed._unsafeUnwrapErr().message).toBe("Missing --approve or --no-approve.");
 		expect(parsed._unsafeUnwrapErr().code).toBe("ArgumentMissing");
 	});
 
 	it("accepts --no-flag as false for a required switch", () => {
-		const parsed = parseCall(["--request-id", "abc", "--no-approve"], specs);
+		const parsed = parseCall(["--request", "abc", "--no-approve"], specs);
 		expect(parsed._unsafeUnwrap().args).toEqual({ requestId: "abc", approve: false });
 	});
 
@@ -141,7 +141,7 @@ describe("parseGlobal", () => {
 	});
 
 	it("does not mistake a command flag's value for the command word", () => {
-		const call = parseGlobal(["perks", "decide", "--request-id", "abc"])._unsafeUnwrap();
+		const call = parseGlobal(["perks", "decide", "--request", "abc"])._unsafeUnwrap();
 		expect(call.positionals).toEqual(["perks", "decide"]);
 	});
 });
@@ -234,5 +234,140 @@ describe("pagination", () => {
 	it("leaves a command without pagination alone", () => {
 		const call = parseCall([], [])._unsafeUnwrap();
 		expect(withPagination(call, list?.args)).toBe(call);
+	});
+});
+
+describe("clearable, union and id flags", () => {
+	const text = { fieldType: { type: "union", value: [{ type: "string" }, { type: "null" }] }, optional: true };
+	const subject = {
+		fieldType: {
+			type: "union",
+			value: [
+				{ type: "object", value: { person: { fieldType: { type: "string" }, optional: false }, side: { fieldType: { type: "union", value: [{ type: "literal", value: "about" }, { type: "literal", value: "by" }] }, optional: false } } },
+				{ type: "object", value: { entity: { fieldType: { type: "string" }, optional: false } } },
+			],
+		},
+		optional: true,
+	};
+	const decision = {
+		fieldType: {
+			type: "union",
+			value: [
+				{ type: "object", value: { kind: { fieldType: { type: "literal", value: "deny" }, optional: false } } },
+				{ type: "object", value: { kind: { fieldType: { type: "literal", value: "guest" }, optional: false }, until: { fieldType: { type: "number" }, optional: true } } },
+			],
+		},
+		optional: true,
+	};
+	const specs = argumentSpecs({ type: "object", value: { description: text, subject, decision } })._unsafeUnwrap();
+
+	it("clears a clearable flag with --no-<flag>, which sends null", () => {
+		const parsed = parseCall(["--no-description"], specs)._unsafeUnwrap();
+		expect(parsed.args).toEqual({ description: null });
+	});
+
+	it("refuses a value and --no-<flag> for the same clearable flag", () => {
+		expect(parseCall(["--description", "x", "--no-description"], specs)._unsafeUnwrapErr().message).toContain("cannot be used together");
+	});
+
+	it("builds the union member the flags name, and only that member", () => {
+		expect(parseCall(["--entity", "perks:abc"], specs)._unsafeUnwrap().args).toEqual({ subject: { entity: "perks:abc" } });
+		expect(parseCall(["--person", "abc", "--side", "about"], specs)._unsafeUnwrap().args).toEqual({ subject: { person: "abc", side: "about" } });
+		expect(parseCall(["--person", "abc", "--entity", "x"], specs)._unsafeUnwrapErr().message).toContain("not both");
+		expect(parseCall(["--decision", "deny", "--until", "5"], specs)._unsafeUnwrapErr().message).toContain("belongs to --decision guest");
+	});
+
+	it("builds a tagged union member with its tag", () => {
+		expect(parseCall(["--decision", "guest", "--until", "5"], specs)._unsafeUnwrap().args).toEqual({ decision: { kind: "guest", until: 5 } });
+	});
+
+	it("names an id flag after its table, and gives a second id of that table its own name", () => {
+		const args = {
+			type: "object",
+			value: {
+				personId: { fieldType: { type: "id", tableName: "people" }, optional: false, resolvable: true },
+				hostedById: { fieldType: { type: "id", tableName: "people" }, optional: true, resolvable: true },
+			},
+		};
+		expect(argumentSpecs(args)._unsafeUnwrap().map((spec) => spec.flag)).toEqual(["person", "hosted-by"]);
+	});
+});
+
+describe("negated flags and the tokens after --", () => {
+	const specs = argumentSpecs({
+		type: "object",
+		value: {
+			description: { fieldType: { type: "union", value: [{ type: "string" }, { type: "null" }] }, optional: true },
+			approve: { fieldType: { type: "boolean" }, optional: false },
+		},
+	})._unsafeUnwrap();
+
+	it("reads --no-<flag> as its own option: null for a clearable flag, false for a switch", () => {
+		expect(parseCall(["--no-description", "--approve"], specs)._unsafeUnwrap().args).toEqual({ description: null, approve: true });
+		expect(parseCall(["--no-approve"], specs)._unsafeUnwrap().args).toEqual({ approve: false });
+	});
+
+	it("refuses a switch given in both forms", () => {
+		expect(parseCall(["--approve", "--no-approve"], specs)._unsafeUnwrapErr().message).toContain("cannot be used together");
+	});
+
+	it("refuses a clearable flag's value with its clearing form when the value takes the clearing form as text", () => {
+		expect(parseCall(["--description", "--no-description", "--approve"], specs).isErr()).toBe(true);
+	});
+
+	it("reads a value that starts with --no- as the value, and never touches tokens after --", () => {
+		expect(parseCall(["--description=--no-description", "--approve"], specs)._unsafeUnwrap().args).toEqual({
+			description: "--no-description",
+			approve: true,
+		});
+		const after = parseCall(["--approve", "--", "--no-description"], specs)._unsafeUnwrap();
+		expect(after.positionals).toEqual(["--no-description"]);
+		expect(after.args).toEqual({ approve: true });
+	});
+});
+
+describe("a list of objects", () => {
+	it("is one JSON array flag, never split at its commas", () => {
+		const specs = argumentSpecs({
+			type: "object",
+			value: {
+				links: { fieldType: { type: "array", value: { type: "object", value: { label: { fieldType: { type: "string" }, optional: false } } } }, optional: true },
+			},
+		})._unsafeUnwrap();
+		expect(specs[0]).toMatchObject({ flag: "links", kind: "json", array: true });
+		const links = '[{"label":"Site","url":"https://example.com"},{"label":"Blog","url":"https://example.com/blog"}]';
+		expect(parseCall(["--links", links], specs)._unsafeUnwrap().args).toEqual({ links: JSON.parse(links) as unknown });
+	});
+});
+
+describe("flag names", () => {
+	it("refuses two args that take one flag, which the rule makes a manifest error", () => {
+		const error = argumentSpecs({
+			type: "object",
+			value: { person: { fieldType: { type: "string" }, optional: false }, personId: { fieldType: { type: "string" }, optional: false } },
+		})._unsafeUnwrapErr();
+		expect(error.code).toBe("ManifestInvalid");
+		expect(error.message).toContain("--person");
+	});
+
+	it("gives a union's shared field one flag, so members read it alike", () => {
+		const union = {
+			type: "object",
+			value: {
+				subject: {
+					fieldType: {
+						type: "union",
+						value: [
+							{ type: "object", value: { alpha: { fieldType: { type: "string" }, optional: false }, shared: { fieldType: { type: "number" }, optional: false } } },
+							{ type: "object", value: { beta: { fieldType: { type: "string" }, optional: true }, shared: { fieldType: { type: "number" }, optional: false } } },
+						],
+					},
+					optional: false,
+				},
+			},
+		};
+		const specs = argumentSpecs(union)._unsafeUnwrap();
+		expect(parseCall(["--shared", "1"], specs)._unsafeUnwrap().args).toEqual({ subject: { shared: 1 } });
+		expect(parseCall(["--alpha", "a", "--shared", "1"], specs)._unsafeUnwrap().args).toEqual({ subject: { alpha: "a", shared: 1 } });
 	});
 });

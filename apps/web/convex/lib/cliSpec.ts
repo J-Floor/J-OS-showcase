@@ -3,17 +3,130 @@
 // imports here: the builders in functions.ts do the I/O and call these.
 import { convexToJson, type Value } from "convex/values";
 
+import { FIELD_PRESENTATION } from "./fieldPresentation.ts";
+
 export type ApprovalCategory = "delete" | "notify" | "access";
+
+/** What each approval category does, in the words the approve page and the CLI's help use. The manifest carries it. */
+export const APPROVAL_TAG_MEANING: Readonly<Record<ApprovalCategory, string>> =
+	{
+		delete: "Permanently deletes data.",
+		notify: "Emails or pushes to members.",
+		access: "Changes who can get in.",
+	};
+
+/** The sentence a single approval shows for each category: what approving it does. */
+const APPROVAL_TAG_SENTENCE: Readonly<Record<ApprovalCategory, string>> = {
+	delete: "Approving it deletes data permanently.",
+	notify: "Approving it notifies members.",
+	access: "Approving it changes who can get in.",
+};
+
+/** The short label a batch section shows for each category. */
+const APPROVAL_TAG_LABEL: Readonly<Record<ApprovalCategory, string>> = {
+	delete: "Deletes permanently",
+	notify: "Notifies members",
+	access: "Changes access",
+};
+
+const EFFECT_SEPARATOR = " ";
+const LABEL_SEPARATOR = " · ";
+
+/** How one kind of wording reads: the generic word per category, what a `notify` call that declares
+ *  its notified people reads instead, and the separator between categories. */
+type Wording = {
+	generic: Readonly<Record<ApprovalCategory, string>>;
+	declared: (notified: string) => string;
+	separator: string;
+};
+
+const SENTENCE: Wording = {
+	generic: APPROVAL_TAG_SENTENCE,
+	declared: (who) => `Approving it notifies ${who}.`,
+	separator: EFFECT_SEPARATOR,
+};
+
+const LABEL: Wording = {
+	generic: APPROVAL_TAG_LABEL,
+	declared: (who) => `Notifies ${who}`,
+	separator: LABEL_SEPARATOR,
+};
+
+/** The words of each category a call declares, joined. Empty for no approval. */
+function wordsOf(spec: CliSpec, wording: Wording): string {
+	return (spec.approval ?? [])
+		.map((category) =>
+			category === "notify" && spec.notified !== undefined
+				? wording.declared(spec.notified)
+				: wording.generic[category]
+		)
+		.join(wording.separator);
+}
+
+/** What approving one call does, as sentences, one per category it declares. Empty for no approval. */
+export function effectSentenceOf(spec: CliSpec): string {
+	return wordsOf(spec, SENTENCE);
+}
+
+/** What one call's section of a batch says it does, as short labels joined. Empty for no approval. */
+export function effectLabelOf(spec: CliSpec): string {
+	return wordsOf(spec, LABEL);
+}
+
+/** Why a declared `notified` cannot stand, or undefined when it can. It replaces the generic `notify`
+ *  wording, so the call must hold a notify approval, and the value must name someone. */
+export function notifiedProblem(spec: CliSpec): string | undefined {
+	if (spec.notified === undefined) return undefined;
+	if (spec.notified.trim() === "")
+		return `${spec.command}: notified must name who is told, e.g. "the assignee"`;
+	return (spec.approval ?? []).includes("notify")
+		? undefined
+		: `${spec.command}: notified "${spec.notified}" names who is told, but the call holds no notify approval`;
+}
+
+/** What one row of a list command shows: `label · fact · fact`, each value read through the
+ *  field map. `label` and each fact name a field of the row. `items` names the array field when
+ *  the list sits inside an object (`{ capped, requests: [...] }`). A person, id or hidden field
+ *  never names a row part: its companion (a name the query returns beside it) does. */
+export type RowSpec = {
+	label: string;
+	facts?: readonly string[];
+	items?: string;
+};
 
 export type CliSpec = {
 	/** Command id, `<module>.<verb>`, e.g. "perks.decide". */
 	command: string;
+	/** The noun a result names, e.g. "task", "event", "perk", "person". Result lines read
+	 *  `task: Check the fire extinguishers`. */
+	entity: string;
+	/** The past-tense verb a result line reads with, e.g. "created" in `task created: Check the fire extinguishers`.
+	 *  Every command declares one; a build-time check fails an empty one. */
+	done: string;
+	/** The imperative verb an approval's heading reads with, e.g. "create" in `Create task · Dialog check`.
+	 *  Every command declares one; a build-time check fails an empty one. */
+	action: string;
+	/** The record the call touched: the name of an arg that holds its id (or list of ids), `"result"`
+	 *  when the returned value names it, or `"none"` when no record is touched (reads, uploads). A
+	 *  result line and the held lines name that record through this declaration. The build checks
+	 *  that an arg name is one the function's validator declares. */
+	target: string;
 	/** What the command does, one sentence. */
 	describe: string;
+	/** A list command's rows. Every command that returns a list declares it. */
+	row?: RowSpec;
 	/** When an agent should use it, written like a skill description. */
 	whenToUse: string;
 	/** Writes only: why it needs a human approval; empty means none. */
 	approval?: readonly ApprovalCategory[];
+	/** Who a `notify` approval tells, when that is not members in general: the words after "notifies",
+	 *  e.g. "the assignee". The approve page's banner reads "Approving it notifies the assignee.", and a
+	 *  batch section reads "Notifies the assignee". Declare it only on a call that holds the notify approval. */
+	notified?: string;
+	/** The values the handler applies when the call omits them, by arg name. An approval shows
+	 *  them as lines marked as defaults, so a board member sees what the write will set. Declare
+	 *  one only where the handler applies it. */
+	defaults?: Readonly<Record<string, unknown>>;
 	/** Usual follow-up commands, by id. */
 	next?: readonly string[];
 	/** The CLI refuses a call that sets any of these to a truthy value. Each
@@ -30,6 +143,10 @@ export type CliSpec = {
 /** The one arg an approval adds to a function. It names a cliApprovals row,
  *  never a document, and the builder removes it before the handler runs. */
 export const APPROVAL_ID_ARG = "approvalId";
+
+/** The `target` values that name no arg: the returned value, or no record at all. */
+export const RESULT_TARGET = "result";
+export const NONE_TARGET = "none";
 
 export const CLI_USER_AGENT_PREFIX = "jfloor-cli/";
 
@@ -51,6 +168,27 @@ export function cliSessionOf(identity: object | null): string | null {
 	if (!isCliIdentity(identity)) return null;
 	const claim = (identity as Record<string, unknown>)[SESSION_CLAIM];
 	return typeof claim === "string" ? claim : null;
+}
+
+const NOT_ROW_KINDS = ["person", "id", "hidden"] as const;
+
+/** Why a row spec names a field it cannot show, or undefined when it names none. A person, id
+ *  or hidden field would print a bare id, so the row must use the name beside it instead. */
+export function rowProblem(spec: CliSpec): string | undefined {
+	if (spec.row === undefined) return undefined;
+	const named = [spec.row.label, ...(spec.row.facts ?? [])];
+	const bad = named.find((name) => {
+		const kind = Object.hasOwn(FIELD_PRESENTATION, name)
+			? FIELD_PRESENTATION[name]
+			: undefined;
+		return (
+			kind !== undefined &&
+			(NOT_ROW_KINDS as readonly string[]).includes(kind)
+		);
+	});
+	return bad === undefined
+		? undefined
+		: `${spec.command}: row names "${bad}", a ${FIELD_PRESENTATION[bad]} field; name the companion field instead`;
 }
 
 export function needsApproval(spec: CliSpec): boolean {

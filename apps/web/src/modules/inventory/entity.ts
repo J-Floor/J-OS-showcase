@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js";
 
 import { prefetchSpec } from "../../shared/data/queryKeeper.ts";
+import { cliCardsFrom } from "../../shared/entity/cardEntry.ts";
 import {
 	entityUrl,
 	type EntityDescriptor,
@@ -93,3 +94,10 @@ export const categoryEntity: EntityDescriptor<Category> = {
 		prefetchSpec(itemTypesByCategoryQuery, row._id);
 	},
 };
+
+/** The CLI approval cards for this module's held commands, loaded on demand. */
+export const loadInventoryCliCards = cliCardsFrom(() =>
+	import("./cli/inventoryCliCards.tsx").then(
+		(module) => module.INVENTORY_CLI_CARDS
+	)
+);

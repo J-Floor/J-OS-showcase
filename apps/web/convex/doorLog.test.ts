@@ -384,6 +384,7 @@ describe("door attempts", () => {
 				at: T0,
 				kind: "door.unlock",
 				module: "door",
+				page: "space",
 				actor: "person",
 				actorId: personId,
 				personId,
@@ -406,46 +407,6 @@ describe("door attempts", () => {
 		expect(await detailsOf(backend, id)).not.toHaveProperty("actuation");
 		expect(await jobs(backend)).toEqual([]);
 	});
-
-	// legacy:start door-attempt-chain
-	it("a poll or timeout carrying a doorLog id whose row still exists does nothing and does not throw", async () => {
-		const { backend, personId } = await withAda();
-		const old = await backend.run(async (context) =>
-			context.db.insert("doorLog", {
-				at: T0,
-				operation: "unlock",
-				trigger: "app",
-				personId,
-				email: ADA,
-				name: "Ada Lovelace",
-				lockNames: ["Downstairs"],
-				outcome: "ok",
-				actuation: "accepted",
-				requestedAt: T0,
-			})
-		);
-		await expect(
-			backend.mutation(internal.doorLog.applyActuationReading, {
-				id: old,
-				...CHAIN,
-				position: "unlocking",
-				at: T0,
-			})
-		).resolves.toBeNull();
-		await expect(
-			backend.mutation(internal.doorLog.actuationTimeout, {
-				id: old,
-				...CHAIN,
-			})
-		).resolves.toBeNull();
-		expect(
-			await backend.run(async (context) => context.db.get(old))
-		).toMatchObject({
-			actuation: "accepted",
-		});
-		expect(await jobs(backend)).toEqual([]);
-	});
-	// legacy:end door-attempt-chain
 
 	it("attempt returns the caller's own attempt", async () => {
 		const { backend, personId } = await withAda();
@@ -619,6 +580,7 @@ describe("doorLog.recentAttempts", () => {
 				at: T0 + 4000,
 				kind: "door.unlock",
 				module: "door",
+				page: "space",
 				actor: "person",
 				actorId: bob,
 				personId: bob,

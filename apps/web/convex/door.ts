@@ -88,7 +88,7 @@ export const setOverride = can("manage")
 	});
 
 /**
- * Who to contact for the keypad code when a lock is offline: the
+ * Who to contact for the key box code when a lock is offline: the
  * `DOOR_CONTACTS` env var, shown as is. Served only to people whose door
  * opens for them right now. Null when unset or blank.
  */

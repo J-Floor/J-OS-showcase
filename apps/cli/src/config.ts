@@ -5,17 +5,26 @@ import { EXIT_FAILED } from "./exitCodes.ts";
 import {
 	CONVEX_CLOUD_SUFFIX,
 	CONVEX_SITE_SUFFIX,
-	loadProductionEndpoints,
-	readProductionEndpointsFile,
-} from "./prodEndpoints.ts";
+	type HostedDeployment,
+	loadHostedEndpoints,
+	readHostedEndpointsFile,
+} from "./hostedEndpoints.ts";
 import { readTextFile } from "./textFile.ts";
 
-export type Deployment = "dev" | "prod";
+/** Every deployment `--deployment` accepts. */
+const DEPLOYMENTS = ["dev", "prod", "staging"] as const;
+export type Deployment = (typeof DEPLOYMENTS)[number];
+/** The `--deployment` choices as help prints them: dev|prod|staging. */
+export const DEPLOYMENT_CHOICES = DEPLOYMENTS.join("|");
 
 export type Endpoints = { convexUrl: string; siteUrl: string };
 
-const DEFAULT_DEPLOYMENT: Deployment = "prod";
+/** The deployment a call uses when neither the flag nor the env var names one. */
+export const DEFAULT_DEPLOYMENT: Deployment = "prod";
 const DEPLOYMENT_ENV_VAR = "JFLOOR_DEPLOYMENT";
+/** The `--deployment` flag word, and the `--deployment=<name>` form that names a deployment in one word. */
+export const DEPLOYMENT_FLAG = "--deployment";
+export const DEPLOYMENT_FLAG_PREFIX = `${DEPLOYMENT_FLAG}=`;
 const DEV_ENV_FILE = new URL("../../web/.env.local", import.meta.url);
 const MISSING_DEV_ENV_MESSAGE =
 	"No apps/web/.env.local. Run bunx convex dev once in apps/web, then retry.";
@@ -23,10 +32,11 @@ const MISSING_DEV_URL_MESSAGE =
 	"VITE_CONVEX_URL is missing from apps/web/.env.local. Run bunx convex dev once in apps/web, then retry.";
 
 function parseDeployment(raw: string): Result<Deployment, CliError> {
-	if (raw === "dev" || raw === "prod") return ok(raw);
+	const known = DEPLOYMENTS.find((name) => name === raw);
+	if (known !== undefined) return ok(known);
 	return err(
 		new CliError(
-			`Unknown deployment "${raw}". Use dev or prod.`,
+			`Unknown deployment "${raw}". Use ${DEPLOYMENTS.join(", ")}.`,
 			EXIT_FAILED
 		)
 	);
@@ -59,23 +69,25 @@ export function readEnvironmentValue(
 
 type EndpointDeps = {
 	readEnvironmentFile: () => string | null;
-	readProductionEndpointsFile: () => string | null;
+	readHostedEndpointsFile: (deployment: HostedDeployment) => string | null;
 };
 
 function defaultEndpointDeps(): EndpointDeps {
 	return {
 		readEnvironmentFile: readDevelopmentEnvironmentFile,
-		readProductionEndpointsFile,
+		readHostedEndpointsFile,
 	};
 }
 
-/** Prod and dev both come from files in this J-OS checkout: prod from the skill's endpoints file, dev from apps/web/.env.local. */
+/** Every deployment comes from a file in this J-OS checkout: prod and staging from the skill's endpoints files, dev from apps/web/.env.local. */
 export function endpoints(
 	target: Deployment,
 	deps: EndpointDeps = defaultEndpointDeps()
 ): Result<Endpoints, CliError> {
-	if (target === "prod")
-		return loadProductionEndpoints(deps.readProductionEndpointsFile);
+	if (target !== "dev")
+		return loadHostedEndpoints(() =>
+			deps.readHostedEndpointsFile(target)
+		);
 	const text = deps.readEnvironmentFile();
 	if (text === null)
 		return err(new CliError(MISSING_DEV_ENV_MESSAGE, EXIT_FAILED));

@@ -8,7 +8,7 @@ describe("fixture manifest", () => {
 		expect(fixtureManifest.modules).toEqual(generated.modules);
 	});
 
-	it("has the same list commands as the web manifest the server publishes", () => {
-		expect(fixtureManifest.listCommands).toEqual(generated.listCommands);
+	it("has the same tables as the web manifest the server publishes", () => {
+		expect(fixtureManifest.tables).toEqual(generated.tables);
 	});
 });

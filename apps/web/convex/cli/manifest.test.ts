@@ -12,6 +12,7 @@ import {
 	moduleOf,
 } from "./manifestBuild.ts";
 import { CLI_MODULES } from "./modules.ts";
+import { ENTITY_KEY_TABLES, RESOLVE_TABLES } from "./resolveTables.ts";
 
 // `approval` holds the approval commands for held writes; its only commands
 // are CLI plumbing ("_"-prefixed), which the manifest leaves out.
@@ -54,8 +55,20 @@ describe("cli manifest", () => {
 			await manifestVersion({
 				modules: committed.modules,
 				commands: committed.commands,
+				fields: committed.fields,
+				approvalTags: committed.approvalTags,
+				siteTimeZone: committed.siteTimeZone,
 			})
 		);
+	});
+
+	it("carries the site's zone, and the labels of a result field's stored values", () => {
+		expect(committed.siteTimeZone).toBe("Europe/Zurich");
+		expect(committed.fields.status).toMatchObject({
+			kind: "enum",
+			labels: { in_progress: "In progress", pending: "Pending" },
+		});
+		expect(committed.fields.dueDate).toEqual({ kind: "date" });
 	});
 
 	it("version changes when a module's text changes", async () => {
@@ -68,6 +81,9 @@ describe("cli manifest", () => {
 			await manifestVersion({
 				modules: edited,
 				commands: committed.commands,
+				fields: committed.fields,
+				approvalTags: committed.approvalTags,
+				siteTimeZone: committed.siteTimeZone,
 			})
 		).not.toBe(committed.version);
 	});
@@ -105,6 +121,30 @@ describe("cli manifest", () => {
 			}
 		}
 	);
+
+	it("every table an entity key may name is a schema table, never people", () => {
+		const tables = Object.keys(schema.tables);
+		for (const table of ENTITY_KEY_TABLES) {
+			expect(tables, table).toContain(table);
+			expect(table, table).not.toBe("people");
+		}
+	});
+
+	it("every command that deletes names its module's list command as next", () => {
+		for (const command of committed.commands) {
+			if (!command.approval?.includes("delete")) continue;
+			const lists = committed.commands
+				.filter(
+					(item) =>
+						item.module === command.module && item.row !== undefined
+				)
+				.map((item) => item.command);
+			expect(
+				(command.next ?? []).some((id) => lists.includes(id)),
+				command.command
+			).toBe(true);
+		}
+	});
 
 	it.skipIf(committed.commands.length === 0)("every next id exists", () => {
 		for (const command of committed.commands) {
@@ -150,13 +190,11 @@ async function seedPerson(backend: TestConvex<typeof schema>, email: string) {
 }
 
 describe("cli.manifest query", () => {
-	it("refuses a web caller", async () => {
+	it("gives the command list to a signed-out caller, so help works before sign-in", async () => {
 		const backend = convexTest(schema, convexModulesForBackend);
-		await seedPerson(backend, "member@example.com");
-		const asWeb = backend.withIdentity({ email: "member@example.com" });
-		await expect(
-			asWeb.query(anyApi.cli.manifest.manifest, {})
-		).rejects.toThrow("not available to the command-line client");
+		expect(await backend.query(anyApi.cli.manifest.manifest, {})).toEqual(
+			committed
+		);
 	});
 
 	it("gives the manifest to a CLI caller", async () => {
@@ -169,5 +207,153 @@ describe("cli.manifest query", () => {
 		expect(await asCli.query(anyApi.cli.manifest.manifest, {})).toEqual(
 			committed
 		);
+	});
+});
+
+// The commands that return a list (an array, or an object holding one), so the CLI prints them as rows.
+// A command that returns one record carries no row. Keep in step with the handlers: a new list command
+// goes here with its `row`, and a command that stops returning a list loses both.
+const LIST_COMMANDS = [
+	"applications.list",
+	"events.list",
+	"events.list-attendees",
+	"guests.list",
+	"guests.list-hosts",
+	"inventory.list-categories",
+	"inventory.list-item-types",
+	"inventory.list-item-types-by-category",
+	"inventory.list-items",
+	"inventory.list-items-by-type",
+	"log.history",
+	"log.search",
+	"notifications.list-before",
+	"notifications.list-since",
+	"notifications.prefs",
+	"people.attended-events",
+	"people.list-board-contacts",
+	"people.list-board-level",
+	"people.list-members",
+	"perks.list",
+	"perks.list-requests",
+	"perks.list-requests-for-perk",
+	"perks.my-open-requests",
+	"projects.list",
+	"suggestions.list",
+	"suggestions.list-pending-events",
+	"tasks.list",
+];
+
+describe("list rows", () => {
+	it("every list command declares its row and no other command does", () => {
+		const withRow = committed.commands
+			.filter((command) => command.row !== undefined)
+			.map((command) => command.command);
+		expect([...withRow].sort()).toEqual([...LIST_COMMANDS].sort());
+	});
+});
+
+// A name resolves to an id wherever the id sits: a union member's field, or a nullable id.
+type Node = { fieldType?: unknown; value?: unknown };
+
+/** The validator of the field `name`, found through unions, arrays and objects. */
+function fieldNamed(
+	node: unknown,
+	name: string
+): Record<string, unknown> | undefined {
+	if (node === null || typeof node !== "object") return undefined;
+	const { fieldType, value } = node as Node;
+	if (fieldType !== undefined) return fieldNamed(fieldType, name);
+	if (Array.isArray(value)) {
+		for (const member of value) {
+			const found = fieldNamed(member, name);
+			if (found !== undefined) return found;
+		}
+		return undefined;
+	}
+	if (value === null || typeof value !== "object") return undefined;
+	const fields = value as Record<string, unknown>;
+	if (name in fields) return fields[name] as Record<string, unknown>;
+	for (const field of Object.values(fields)) {
+		const found = fieldNamed(field, name);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+}
+
+describe("resolvable marks", () => {
+	it("marks a v.id arg (tasks.create projectId) as resolvable; log.history person is a checked string", () => {
+		// log.history's person is a string checked at runtime (main's design), so it is not a resolvable id.
+		const history = committed.commands.find(
+			(command) => command.command === "log.history"
+		);
+		expect(fieldNamed(history?.args, "person")?.resolvable).toBeFalsy();
+		const create = committed.commands.find(
+			(command) => command.command === "tasks.create"
+		);
+		expect(fieldNamed(create?.args, "projectId")?.resolvable).toBe(true);
+	});
+});
+
+describe("per-table names", () => {
+	it("every resolve table has a noun, plural, examples and a list command that lists rows", () => {
+		const listIds = committed.commands
+			.filter((command) => command.row !== undefined)
+			.map((command) => command.command);
+		for (const table of RESOLVE_TABLES) {
+			const info = committed.tables[table];
+			expect(info.noun, table).not.toBe("");
+			expect(info.plural, table).not.toBe("");
+			expect(info.examples.length, table).toBeGreaterThanOrEqual(2);
+			expect(info.none, table).not.toBe("");
+			expect(listIds, `${table} -> ${info.list}`).toContain(info.list);
+		}
+	});
+});
+
+describe("spec words", () => {
+	it("every command declares a past-tense verb", () => {
+		for (const command of committed.commands)
+			expect(command.done.trim(), command.command).not.toBe("");
+	});
+});
+
+/** The paths of the literal-union members (within an arg's type) that carry no label. */
+function unlabelledIn(node: unknown, path: string, command: string): string[] {
+	if (node === null || typeof node !== "object") return [];
+	const { type, value } = node as { type?: unknown; value?: unknown };
+	if (type === "array") return unlabelledIn(value, `${path}[]`, command);
+	if (type === "object" && value !== null && typeof value === "object")
+		return Object.entries(
+			value as Record<string, { fieldType?: unknown }>
+		).flatMap(([name, field]) =>
+			unlabelledIn(field.fieldType, `${path}.${name}`, command)
+		);
+	if (type !== "union" || !Array.isArray(value)) return [];
+	const members = value as { type?: unknown; label?: unknown }[];
+	const literals = members.filter((member) => member.type === "literal");
+	const missing =
+		literals.length === members.length
+			? literals.filter((member) => typeof member.label !== "string")
+			: [];
+	return [
+		...missing.map(() => `${command} ${path}`),
+		...members.flatMap((member) => unlabelledIn(member, path, command)),
+	];
+}
+
+describe("enum labels", () => {
+	it("every literal member of a command arg carries its label", () => {
+		const unlabelled = committed.commands.flatMap((command) =>
+			Object.entries(
+				(
+					command.args as {
+						value?: Record<string, { fieldType?: unknown }>;
+					}
+				).value ?? {}
+			).flatMap(([name, field]) =>
+				unlabelledIn(field.fieldType, name, command.command)
+			)
+		);
+		expect(unlabelled).toEqual([]);
 	});
 });

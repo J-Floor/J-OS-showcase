@@ -65,6 +65,13 @@ vi.mock("./MemberCommunity.tsx", () => ({
 vi.mock("./MyProfile.tsx", () => ({
 	MyProfile: () => <div>my-profile</div>,
 }));
+// The chat and insights tabs pull convex-solidjs too; stubbed for the same reason.
+vi.mock("./tabs/ChatTab.tsx", () => ({
+	ChatTab: () => <div>chat-tab</div>,
+}));
+vi.mock("./insights/InsightsTab.tsx", () => ({
+	InsightsTab: () => <div>insights-tab</div>,
+}));
 
 // ExportActions pulls the Convex data chain (useQuery needs ConvexProvider);
 // this page test only covers tab chrome + ability gating, so stub it.
@@ -311,4 +318,19 @@ test("keeps the deep link on a URL whose tab param is nonsense", async () => {
 		);
 	});
 	expect(membersProps.requestedId).toBe("p1");
+});
+
+test.each([
+	["applications", "/log?page=community&module=people"],
+	["members", "/log?page=community&module=people"],
+	["guests", "/log?page=community&module=people"],
+	["chat", "/log?page=community&module=chat"],
+	["profile", "/log?page=community&module=people"],
+	["insights", "/log?page=community"],
+])("View log on the %s tab opens the log it names", async (tab, expected) => {
+	const { history } = renderAtPath(`/community?tab=${tab}`);
+	fireEvent.click(screen.getByRole("button", { name: "View log" }));
+	await waitFor(() => {
+		expect(history.get()).toBe(expected);
+	});
 });

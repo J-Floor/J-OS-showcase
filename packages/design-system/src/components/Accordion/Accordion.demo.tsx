@@ -3,6 +3,9 @@ import { Show } from "solid-js";
 
 import { defineDemo } from "../../../demo/types.ts";
 
+/** The heading level the demo's titles take when `headings` is on. */
+const HEADING_LEVEL = 3;
+
 // Mirrors EmboUI's Accordion fixture: a few framework entries with subtitles,
 // plus a disabled item to exercise MakeDisablable's reason tooltip.
 export const accordionDemo = defineDemo({
@@ -10,7 +13,9 @@ export const accordionDemo = defineDemo({
 	render: (props) => (
 		<Accordion.Root multiple={props.multiple}>
 			<Accordion.Item value="solid">
-				<Accordion.ItemTitle>
+				<Accordion.ItemTitle
+					heading={props.headings ? HEADING_LEVEL : undefined}
+				>
 					Solid
 					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
@@ -24,7 +29,9 @@ export const accordionDemo = defineDemo({
 				</Accordion.ItemContent>
 			</Accordion.Item>
 			<Accordion.Item value="react">
-				<Accordion.ItemTitle>
+				<Accordion.ItemTitle
+					heading={props.headings ? HEADING_LEVEL : undefined}
+				>
 					React
 					<Accordion.ItemAction>
 						<Button
@@ -51,7 +58,9 @@ export const accordionDemo = defineDemo({
 				disabled
 				disabledReason="Not in the demo set yet"
 			>
-				<Accordion.ItemTitle>
+				<Accordion.ItemTitle
+					heading={props.headings ? HEADING_LEVEL : undefined}
+				>
 					Svelte (disabled)
 					<Show when={props.showSubtitles}>
 						<Accordion.ItemSubtitle>
@@ -63,11 +72,23 @@ export const accordionDemo = defineDemo({
 					Cybernetically enhanced web apps.
 				</Accordion.ItemContent>
 			</Accordion.Item>
+			<Show when={props.headerOnly}>
+				<Accordion.Item value="header-only">
+					<Accordion.ItemTitle
+						headerOnly
+						heading={props.headings ? HEADING_LEVEL : undefined}
+					>
+						Header only
+					</Accordion.ItemTitle>
+				</Accordion.Item>
+			</Show>
 		</Accordion.Root>
 	),
 	controls: {
 		multiple: { type: "boolean", default: false },
 		showSubtitles: { type: "boolean", default: true },
+		headerOnly: { type: "boolean", default: false },
+		headings: { type: "boolean", default: false },
 	},
 	presets: {
 		"Allow multiple open": { multiple: true },

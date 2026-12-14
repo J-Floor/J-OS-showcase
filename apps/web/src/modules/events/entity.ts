@@ -5,6 +5,7 @@ import type { Doc } from "../../../convex/_generated/dataModel";
 import { SITE_TIMEZONE } from "../../../convex/lib/time.ts";
 import { prefetchSpec } from "../../shared/data/queryKeeper.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
+import { cliCardsFrom } from "../../shared/entity/cardEntry.ts";
 import type { EntityDescriptor } from "../../shared/entity/entityDescriptor.ts";
 import { lazyPeek } from "../../shared/entity/lazyPeek.tsx";
 import { ICONS } from "../../shared/icons.ts";
@@ -39,3 +40,8 @@ export const eventsEntity: EntityDescriptor<Doc<"events">> = {
 			prefetchSpec(eventAttendeesQuery, row._id);
 	},
 };
+
+/** The CLI approval cards for this module's held commands, loaded on demand. */
+export const loadEventCliCards = cliCardsFrom(() =>
+	import("./cli/eventCliCards.tsx").then((module) => module.EVENT_CLI_CARDS)
+);

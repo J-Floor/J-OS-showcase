@@ -408,3 +408,24 @@ test("a board member sees no visitor QR or copy-link action in the table", () =>
 	expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
 	expect(screen.queryByRole("button", { name: "Download QR" })).toBeNull();
 });
+
+test("View log opens the events log", async () => {
+	const history = createMemoryHistory();
+	history.set({ value: "/events", scroll: false, replace: true });
+	render(() => (
+		<MemoryRouter history={history}>
+			<Route
+				path="*"
+				component={() => (
+					<AbilityProvider role="board">
+						<EventsPage />
+					</AbilityProvider>
+				)}
+			/>
+		</MemoryRouter>
+	));
+	fireEvent.click(screen.getByRole("button", { name: "View log" }));
+	await waitFor(() => {
+		expect(history.get()).toBe("/log?page=events");
+	});
+});

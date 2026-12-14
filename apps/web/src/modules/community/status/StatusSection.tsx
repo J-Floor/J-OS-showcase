@@ -15,10 +15,17 @@ import type {
 	StatusFact,
 } from "../../../../convex/lib/derive.ts";
 import { displayName } from "../../../../convex/lib/names.ts";
+import {
+	type CardMode,
+	fixedField,
+	isShown,
+	ModeValue,
+} from "../../../shared/entity/cardMode.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { factLine, type FactLine } from "../../../shared/log/lifecycleCopy.ts";
 import { personFields } from "../fields.ts";
 import { useOpenAgreement } from "../openAgreement.ts";
+import type { PersonField } from "../ProfileFields.tsx";
 import { RoleSection } from "../sheets/RoleSection.tsx";
 
 import { AccessUntilControl, canExtendWindow } from "./AccessUntilControl.tsx";
@@ -217,46 +224,195 @@ export function StatusSection(props: {
 	return (
 		<div>
 			<Index each={props.status.facts}>
-				{(fact) => {
-					function line(): FactLine {
-						return factLine(fact());
-					}
-					return (
-						<PropertyRow icon={line().icon} label={line().label}>
-							<FactValue
-								fact={fact()}
-								person={props.person}
-								editing={props.editing}
-							/>
-						</PropertyRow>
-					);
-				}}
+				{(fact) => (
+					<StatusFactRow
+						fact={fact()}
+						person={props.person}
+						editing={props.editing}
+					/>
+				)}
 			</Index>
 			<For each={props.status.boardTasks}>
 				{(task) => (
-					<PropertyRow icon="pending_actions" label="Board to do">
-						<span class={styles.task}>
-							<span>{task.label}</span>
-							<Show when={props.onCompleteBoardTask}>
-								{(complete) => (
-									<Button
-										variant="secondary"
-										onClick={() => {
-											// The ID, not the label. The handler
-											// dispatches it straight through to
-											// completeBoardStep.
-											complete()(task.id);
-										}}
-									>
-										<Icon>{ICONS.check}</Icon>
-										Done
-									</Button>
-								)}
-							</Show>
-						</span>
-					</PropertyRow>
+					<BoardTaskRow
+						task={task}
+						onComplete={props.onCompleteBoardTask}
+					/>
 				)}
 			</For>
 		</div>
+	);
+}
+
+/** One status line as the sheet shows it. A card's held call passes `held`: the record field the line
+ *  shows and the card's mode, so a held value shows old → new inside the value cell. */
+export function StatusFactRow(props: {
+	fact: StatusFact;
+	person?: Doc<"people"> | undefined;
+	editing?: boolean | undefined;
+	/** A held call: the record field the line shows, the card's mode, and the value after the call (null
+	 *  when the call clears it, shown as "—"). `fact` is the line's label source. */
+	held?:
+		| {
+				name: PersonField;
+				mode: CardMode<PersonField>;
+				value: StatusFact | null;
+		  }
+		| undefined;
+}): JSX.Element {
+	return (
+		<Show
+			when={props.held}
+			keyed
+			fallback={
+				<SheetFactRow
+					fact={props.fact}
+					person={props.person}
+					editing={props.editing}
+				/>
+			}
+		>
+			{(held) => (
+				<HeldFactRow
+					fact={props.fact}
+					name={held.name}
+					mode={held.mode}
+					value={held.value}
+				/>
+			)}
+		</Show>
+	);
+}
+
+/** The sheet's line: the label, then the value and its control (see FactValue). */
+function SheetFactRow(props: {
+	fact: StatusFact;
+	person?: Doc<"people"> | undefined;
+	editing?: boolean | undefined;
+}): JSX.Element {
+	return (
+		<Show when={props.person}>
+			{(person) => (
+				<PropertyRow
+					icon={factLine(props.fact).icon}
+					label={factLine(props.fact).label}
+				>
+					<FactValue
+						fact={props.fact}
+						person={person()}
+						editing={props.editing}
+					/>
+				</PropertyRow>
+			)}
+		</Show>
+	);
+}
+
+/** A held call's line: one row, the value cell holding ModeValue's old → new. */
+function HeldFactRow(props: {
+	fact: StatusFact;
+	name: PersonField;
+	mode: CardMode<PersonField>;
+	value: StatusFact | null;
+}): JSX.Element {
+	return (
+		<Show when={isShown(props.mode, props.name)}>
+			<PropertyRow
+				icon={factLine(props.fact).icon}
+				label={factLine(props.fact).label}
+			>
+				<ModeValue
+					mode={props.mode}
+					name={props.name}
+					field={fixedField(props.value)}
+				>
+					{(field) => <HeldFactValue fact={field.value()} />}
+				</ModeValue>
+			</PropertyRow>
+		</Show>
+	);
+}
+
+/** A held value's text, the same text the sheet's line shows; "—" when the record holds none. */
+function HeldFactValue(props: {
+	fact: StatusFact | null | undefined;
+}): JSX.Element {
+	return (
+		<Show when={props.fact} keyed fallback={<span>—</span>}>
+			{(fact) => (
+				<StatusValue
+					line={factLine(fact)}
+					field={FACT_FIELDS[fact.id]}
+				/>
+			)}
+		</Show>
+	);
+}
+
+/** One open board task: its label, and the Done button when the sheet can complete it. A held call
+ *  passes `held`, and the task it ticks shows with its old → new (a step not yet ticked reads "—"). */
+export function BoardTaskRow(props: {
+	task: BoardTask | null | undefined;
+	onComplete?: ((stepId: BoardTask["id"]) => void) | undefined;
+	held?: { mode: CardMode<PersonField> } | undefined;
+}): JSX.Element {
+	return (
+		<Show
+			when={props.held}
+			keyed
+			fallback={
+				<Show when={props.task} keyed>
+					{(task) => (
+						<PropertyRow icon="pending_actions" label="Board to do">
+							<span class={styles.task}>
+								<span>{task.label}</span>
+								<Show when={props.onComplete}>
+									{(complete) => (
+										<Button
+											variant="secondary"
+											onClick={() => {
+												// The ID, not the label. The handler
+												// dispatches it straight through to
+												// completeBoardStep.
+												complete()(task.id);
+											}}
+										>
+											<Icon>{ICONS.check}</Icon>
+											Done
+										</Button>
+									)}
+								</Show>
+							</span>
+						</PropertyRow>
+					)}
+				</Show>
+			}
+		>
+			{(held) => (
+				<Show when={isShown(held.mode, "boardStep")}>
+					<PropertyRow icon="pending_actions" label="Board to do">
+						<ModeValue
+							mode={held.mode}
+							name="boardStep"
+							field={fixedField(props.task)}
+						>
+							{(field) => (
+								<Show
+									when={field.value()}
+									keyed
+									fallback={<span>—</span>}
+								>
+									{(task) => (
+										<span class={styles.task}>
+											<span>{task.label}</span>
+										</span>
+									)}
+								</Show>
+							)}
+						</ModeValue>
+					</PropertyRow>
+				</Show>
+			)}
+		</Show>
 	);
 }

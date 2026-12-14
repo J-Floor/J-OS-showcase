@@ -1,0 +1,8 @@
+// Text whose first letter is capitalised by CSS. The block is what the first-letter rule needs.
+.capitalised {
+	display: block;
+}
+
+.capitalised::first-letter {
+	text-transform: uppercase;
+}

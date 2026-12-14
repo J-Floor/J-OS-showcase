@@ -366,6 +366,10 @@ export const attendance = can("view")
 	.the("Members")
 	.viaCli({
 		command: "analytics.attendance",
+		entity: "attendance",
+		done: "shown",
+		action: "show",
+		target: "none",
 		describe:
 			"Daily attendance over the last year: each day's peak, person-minutes and entries.",
 		whenToUse:

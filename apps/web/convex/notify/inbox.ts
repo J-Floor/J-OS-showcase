@@ -95,6 +95,10 @@ export const firstPageFloor = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.first-page-floor",
+		entity: "notification",
+		done: "listed",
+		action: "list",
+		target: "none",
 		describe:
 			"The creation time of the caller's oldest notification on the first page, or null when their history fits one page.",
 		whenToUse:
@@ -125,6 +129,11 @@ export const listSince = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.list-since",
+		entity: "notification",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "title", facts: ["createdAt"] },
 		describe:
 			"The caller's notifications created since a given time, or all of them when none is given, newest first.",
 		whenToUse:
@@ -154,6 +163,11 @@ export const listBefore = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.list-before",
+		entity: "notification",
+		done: "listed",
+		action: "list",
+		target: "none",
+		row: { label: "title", facts: ["createdAt"] },
 		describe:
 			"One page of the caller's notifications older than a given time, newest first.",
 		whenToUse:
@@ -187,6 +201,10 @@ export const unreadCount = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.unread-count",
+		entity: "notification",
+		done: "counted",
+		action: "count",
+		target: "none",
 		describe:
 			"How many of the caller's notifications are unread, counted up to 99.",
 		whenToUse:
@@ -213,6 +231,10 @@ export const markRead = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.mark-read",
+		entity: "notification",
+		done: "marked read",
+		action: "mark read",
+		target: "id",
 		describe: "Mark one of the caller's notifications as read.",
 		whenToUse:
 			"Use when the caller has acted on one specific alert, such as a perk request outcome they have already seen, and it should stop counting as unread.",
@@ -264,6 +286,10 @@ export const markAllRead = can("view")
 	.the("Notifications")
 	.viaCli({
 		command: "notifications.mark-all-read",
+		entity: "notification",
+		done: "marked read",
+		action: "mark all read",
+		target: "none",
 		describe: "Mark all of the caller's unread notifications as read.",
 		whenToUse:
 			"Use when the board member says they have dealt with their alerts, by email, WhatsApp or a call, and wants the unread count cleared.",
