@@ -44,7 +44,7 @@ function gitleaksBinary(): string | undefined {
 }
 
 function isFile(path: string): boolean {
-	// tsgolint-disable-next-line no-try -- builtins only (see the file header); a path that cannot be read is not listed
+	// oxlint-disable-next-line no-try -- builtins only (see the file header); a path that cannot be read is not listed
 	try {
 		return statSync(path).isFile();
 	} catch {
@@ -56,7 +56,7 @@ function isFile(path: string): boolean {
  *  (deleted files, directories, submodules and dangling links are skipped). */
 export function listWorkingTree(repository: string): string[] {
 	const result = spawnSync(
-		// tsgolint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
+		// oxlint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
 		"git",
 		[
 			"-C",
@@ -69,7 +69,7 @@ export function listWorkingTree(repository: string): string[] {
 		],
 		{ encoding: "utf8" }
 	);
-	// tsgolint-disable-next-line no-throw -- builtins only (see the file header); checkLeaks turns it into an error status
+	// oxlint-disable-next-line no-throw -- builtins only (see the file header); checkLeaks turns it into an error status
 	if (result.status !== 0) throw new Error("git ls-files failed");
 	return result.stdout
 		.split("\0")
@@ -117,7 +117,7 @@ function run(
 	});
 	// spawnSync leaves both streams null when the command cannot start; its
 	// types do not say so.
-	/* tsgolint-disable no-unnecessary-condition -- see above */
+	/* oxlint-disable no-unnecessary-condition -- see above */
 	const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
 	if (result.error)
 		return { status: null, output, cause: result.error.message };
@@ -133,7 +133,7 @@ function run(
 		output,
 		...(cause ? { cause } : {}),
 	};
-	/* tsgolint-enable no-unnecessary-condition -- end of the null streams */
+	/* oxlint-enable no-unnecessary-condition -- end of the null streams */
 }
 
 /** A failed assertion in the real-tree suite is a finding; anything else that
@@ -152,7 +152,7 @@ function runGate(
 	const environment = { ...process.env };
 	if (gitleaks === undefined) delete environment.GITLEAKS_BIN;
 	else environment.GITLEAKS_BIN = gitleaks;
-	// tsgolint-disable-next-line no-try -- builtins only (see the file header); the finally removes the scratch directory
+	// oxlint-disable-next-line no-try -- builtins only (see the file header); the finally removes the scratch directory
 	try {
 		const result = run(
 			process.execPath,
@@ -189,7 +189,7 @@ function runGitleaksDirectory(
 	timeoutMs: number
 ): LeakCheck {
 	const scratch = mkdtempSync(join(tmpdir(), "leaks-"));
-	// tsgolint-disable-next-line no-try -- builtins only (see the file header); the finally removes the scratch copy
+	// oxlint-disable-next-line no-try -- builtins only (see the file header); the finally removes the scratch copy
 	try {
 		copyWorkingTree(repository, scratch);
 		const result = run(
@@ -248,7 +248,7 @@ export function checkLeaks(
 	timeoutMs: number,
 	gitleaks: string | undefined = gitleaksBinary()
 ): LeakCheck {
-	// tsgolint-disable-next-line no-try -- builtins only (see the file header); every failure becomes an error status
+	// oxlint-disable-next-line no-try -- builtins only (see the file header); every failure becomes an error status
 	try {
 		return checkCheckout(repository, timeoutMs, gitleaks);
 	} catch (error) {

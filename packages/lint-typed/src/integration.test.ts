@@ -10,11 +10,11 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative } from "node:path";
 
+import { ROOT } from "./constants.ts";
 import { resolveBinary } from "./run.ts";
 
-const ROOT = resolve(import.meta.dir, "../../..");
 const CLI = join(ROOT, "packages/lint-typed/src/cli.ts");
 const SCRATCH = "lint-typed-scratch";
 /** One violation: the file to write under `dir` and the rule it must trigger. */
@@ -102,8 +102,8 @@ const SEEDS: Seed[] = [
 	{
 		dir: "apps/web",
 		path: `src/${SCRATCH}/directive.ts`,
-		code: `// tsgolint-disable-next-line must-use-result -- nothing here discards a Result\nexport const fine = 1;\n// tsgolint-disable must-use-result -- a line comment is not a block\nexport const other = 2;\n`,
-		rule: "unused-tsgolint-directive",
+		code: `// oxlint-disable-next-line must-use-result -- nothing here discards a Result\nexport const fine = 1;\n// oxlint-disable must-use-result -- a line comment is not a block\nexport const other = 2;\n`,
+		rule: "unused-disable-directive",
 	},
 	{
 		dir: "packages/design-system",

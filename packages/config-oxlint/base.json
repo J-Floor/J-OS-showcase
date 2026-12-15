@@ -385,6 +385,7 @@
 			}
 		],
 		"unicorn/prefer-string-replace-all": "error",
+		"unicorn/prefer-string-starts-ends-with": "off",
 		"unicorn/prefer-ternary": ["error", "always"],
 		"unicorn/no-array-reverse": [
 			"error",

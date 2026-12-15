@@ -10,7 +10,7 @@
 		"typecheck": "node node_modules/typescript/bin/tsc -b --noEmit",
 		"test": "vitest run",
 		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives src scripts && bun ../../packages/lint-typed/src/cli.ts",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src scripts && bun ../../packages/lint-typed/src/cli.ts",
 		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,tsx,css,scss}\"",

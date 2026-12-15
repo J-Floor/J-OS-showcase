@@ -28,7 +28,7 @@ function Panel(props: {
 	let panel: HTMLDivElement | undefined;
 	followEntry(
 		() => panel,
-		// tsgolint-disable-next-line solid-reactivity -- followEntry reads the accessor inside its own createEffect, so it is tracked
+		// oxlint-disable-next-line solid-reactivity -- followEntry reads the accessor inside its own createEffect, so it is tracked
 		() => props.entry()
 	);
 	return (

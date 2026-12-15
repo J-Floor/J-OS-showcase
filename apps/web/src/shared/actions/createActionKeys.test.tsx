@@ -771,7 +771,7 @@ test("a batch keeps its guard and spinner while its rows land and leave the sele
 		person("two"),
 	]);
 	const { batches } = setupBatch(
-		// tsgolint-disable-next-line solid-reactivity -- handed on as an accessor, read by the keys and the button
+		// oxlint-disable-next-line solid-reactivity -- handed on as an accessor, read by the keys and the button
 		() => selected(),
 		() => run.promise
 	);

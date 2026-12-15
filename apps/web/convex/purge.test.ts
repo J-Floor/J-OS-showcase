@@ -1870,7 +1870,9 @@ describe("erasure scrubs the erased person's name from search text", () => {
 
 		const after = await backend.run((context) => context.db.get(made));
 		expect(after?.actor).toBe("unknown");
-		expect(after?.searchText).toBe("added note stay person");
+		expect(after?.searchText).toBe(
+			"added note stay person dded ded ed ote te tay ay erson rson son on"
+		);
 	});
 
 	it("rebuilds the text of a row an abandoned prospect made, without their name", async () => {
@@ -1904,6 +1906,8 @@ describe("erasure scrubs the erased person's name from search text", () => {
 			await context.db.get(made),
 		]);
 		expect(gone).toBeNull();
-		expect(kept?.searchText).toBe("submitted application");
+		expect(kept?.searchText).toBe(
+			"submitted application ubmitted bmitted mitted itted tted ted ed pplication plication lication ication cation ation tion ion on"
+		);
 	});
 });

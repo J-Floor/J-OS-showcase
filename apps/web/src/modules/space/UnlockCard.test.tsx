@@ -136,7 +136,7 @@ const LOCK_ATTEMPT = "attempt-lock";
 const [attemptRowsById, setAttemptRows] = createSignal<
 	Record<string, AttemptRow>
 >({});
-// tsgolint-disable-next-line solid-reactivity -- called from the card's tracked scope, which re-runs on a row change
+// oxlint-disable-next-line solid-reactivity -- called from the card's tracked scope, which re-runs on a row change
 attemptRows.read = (id) => attemptRowsById()[id];
 
 function attemptRow(

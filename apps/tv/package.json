@@ -11,7 +11,7 @@
 		"test": "vitest run",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives src && bun ../../packages/lint-typed/src/cli.ts",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts",
 		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github"
 	},

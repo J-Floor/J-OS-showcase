@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-// tsgolint-disable-next-line unicorn-name-replacements -- the exported name is the package contract
+// oxlint-disable-next-line unicorn-name-replacements -- the exported name is the package contract
 import { rewriteAssetRefs } from "./assetRefs.ts";
 
 const MAP: Record<string, string> = {

@@ -256,7 +256,7 @@ describe("logActivity search text", () => {
 			return context.db.get(id);
 		});
 		expect(row?.searchText).toBe(
-			"door unlock unlocked front ada example grace sample"
+			"door unlock unlocked front ada example grace sample oor or nlock lock ock ck nlocked locked ocked cked ked ed ront ont nt da xample ample mple ple le race ace ce"
 		);
 	});
 
@@ -271,7 +271,9 @@ describe("logActivity search text", () => {
 			});
 			return context.db.get(id);
 		});
-		expect(row?.searchText).toBe("cleaned up old entries door log");
+		expect(row?.searchText).toBe(
+			"cleaned up old entries door log leaned eaned aned ned ed ld ntries tries ries ies es oor or og"
+		);
 	});
 });
 

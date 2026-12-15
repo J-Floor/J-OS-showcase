@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
+import { ROOT } from "./constants.ts";
 import pinFile from "./pin.json";
 
-const ROOT = resolve(import.meta.dir, "../../..");
 const INSTALLED_TYPESCRIPT = join(ROOT, "node_modules/typescript/package.json");
 const TAG = /^jos-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-\d+$/u;
 

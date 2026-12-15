@@ -123,7 +123,7 @@ function CommunityTabBar(props: { activeTab: () => CommunityTabKey }) {
 	const viewLog = viewLogAction(
 		"community",
 		{ can: useCan(), navigate: useNavigate() },
-		// tsgolint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
+		// oxlint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
 		() => COMMUNITY_LOG_MODULE[props.activeTab()]
 	);
 	bindKeysOf([viewLog]).toPage("community-view-log");

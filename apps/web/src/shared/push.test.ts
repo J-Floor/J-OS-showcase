@@ -197,7 +197,7 @@ describe("VAPID key rotation", () => {
 		await resyncPush();
 		expect(existing.unsubscribe).toHaveBeenCalledOnce();
 		expect(pushManager.subscribe).toHaveBeenCalledOnce();
-		// tsgolint-disable-next-line unbound-method -- the stubbed Notification global is a vi.fn spy
+		// oxlint-disable-next-line unbound-method -- the stubbed Notification global is a vi.fn spy
 		expect(Notification.requestPermission).not.toHaveBeenCalled();
 		expect(mutation).toHaveBeenCalledWith("subscribe", expect.anything());
 	});

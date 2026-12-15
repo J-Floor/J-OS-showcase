@@ -75,7 +75,7 @@ vi.mock("@thisbeyond/solid-dnd", async (importOriginal) => {
 		DragDropProvider: (
 			props: Parameters<typeof actual.DragDropProvider>[0]
 		) => {
-			// tsgolint-disable-next-line solid-reactivity -- a test double keeping the handler to call it
+			// oxlint-disable-next-line solid-reactivity -- a test double keeping the handler to call it
 			dnd.onDragEnd = props.onDragEnd as typeof dnd.onDragEnd;
 			return actual.DragDropProvider(props);
 		},

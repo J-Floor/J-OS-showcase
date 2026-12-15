@@ -22,7 +22,7 @@ export function unwrap<Value>(result: Result<Value, AppError>): Value {
 /** Handler edge, for a refusal decided on the spot: a ConvexError carrying
  *  the error's code and its mapped message. */
 export function refuse(error: AppError): never {
-	// tsgolint-disable-next-line no-throw -- a thrown ConvexError is the only way a Convex mutation rolls back
+	// oxlint-disable-next-line no-throw -- a thrown ConvexError is the only way a Convex mutation rolls back
 	throw new ConvexError<ConvexErrorData>({
 		code: error.type,
 		message: messageFor(error),
@@ -33,7 +33,7 @@ export function refuse(error: AppError): never {
  *  ConvexError a mutation raised, or a failed run with its cause attached.
  *  Inside a handler, return `err(...)` instead. */
 export function rethrow(cause: unknown): never {
-	// tsgolint-disable-next-line no-throw -- the Convex handler edge: only a throw fails the function or keeps a ConvexError's code
+	// oxlint-disable-next-line no-throw -- the Convex handler edge: only a throw fails the function or keeps a ConvexError's code
 	throw cause;
 }
 

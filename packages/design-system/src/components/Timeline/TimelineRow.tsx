@@ -1,6 +1,7 @@
 import { Show, type JSX } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
+import { Highlight } from "../Highlight/Highlight.tsx";
 import { Icon, type IconProps } from "../Icon/Icon.tsx";
 
 import styles from "./Timeline.module.scss";
@@ -87,17 +88,35 @@ function isSentence(entry: TimelineEntry): boolean {
 	return Boolean(entry.actor && entry.verb);
 }
 
+/** A part of the title, with the search matches in it marked. Without terms it
+ *  is the plain text. */
+function MatchText(props: { text: string; terms: string[] }): JSX.Element {
+	return (
+		<Show when={props.terms.length > 0} fallback={props.text}>
+			<Highlight text={props.text} query={props.terms} />
+		</Show>
+	);
+}
+
 /** The title as a sentence: the actor in bold, the verb, then the subject in
  *  bold when the row has one. */
-function Sentence(props: { entry: TimelineEntry }): JSX.Element {
+function Sentence(props: {
+	entry: TimelineEntry;
+	terms: string[];
+}): JSX.Element {
 	return (
 		<>
-			<b>{props.entry.actor}</b> {props.entry.verb}
+			<b>
+				<MatchText text={props.entry.actor ?? ""} terms={props.terms} />
+			</b>{" "}
+			<MatchText text={props.entry.verb ?? ""} terms={props.terms} />
 			<Show when={props.entry.subject}>
 				{(subject) => (
 					<>
 						{" "}
-						<b>{subject()}</b>
+						<b>
+							<MatchText text={subject()} terms={props.terms} />
+						</b>
 					</>
 				)}
 			</Show>
@@ -106,10 +125,18 @@ function Sentence(props: { entry: TimelineEntry }): JSX.Element {
 }
 
 /** The title's text: the sentence when the row reads as one, else `title`. */
-function TitleText(props: { entry: TimelineEntry }): JSX.Element {
+function TitleText(props: {
+	entry: TimelineEntry;
+	terms: string[];
+}): JSX.Element {
 	return (
-		<Show when={isSentence(props.entry)} fallback={props.entry.title}>
-			<Sentence entry={props.entry} />
+		<Show
+			when={isSentence(props.entry)}
+			fallback={
+				<MatchText text={props.entry.title} terms={props.terms} />
+			}
+		>
+			<Sentence entry={props.entry} terms={props.terms} />
 		</Show>
 	);
 }
@@ -173,6 +200,8 @@ export function EntryRow(props: {
 	isUnderDay: boolean;
 	isLastInRun: boolean;
 	onOpen: ((href: string) => void) | undefined;
+	/** The search terms to mark in the title. Empty marks nothing. */
+	terms: string[];
 }): JSX.Element {
 	function follow(event: MouseEvent, href: string): void {
 		const { onOpen } = props;
@@ -206,7 +235,10 @@ export function EntryRow(props: {
 					when={props.entry.href}
 					fallback={
 						<span class={styles.title}>
-							<TitleText entry={props.entry} />
+							<TitleText
+								entry={props.entry}
+								terms={props.terms}
+							/>
 						</span>
 					}
 				>
@@ -218,7 +250,10 @@ export function EntryRow(props: {
 								follow(event, href());
 							}}
 						>
-							<TitleText entry={props.entry} />
+							<TitleText
+								entry={props.entry}
+								terms={props.terms}
+							/>
 						</a>
 					)}
 				</Show>

@@ -145,8 +145,9 @@ export const listBefore = can("view")
 		},
 	});
 
-/** Activity rows whose label matches `text`, optionally narrowed by page, module,
- *  actor or person. Relevance order from the search index, one page at a time. */
+/** Activity rows whose label, details, kind, or person or actor name contains a
+ *  word part of `text`, optionally narrowed by page, module, actor or person.
+ *  Relevance order from the search index, one page at a time. */
 export const search = can("view")
 	.the("Log")
 	.viaCli({
@@ -160,9 +161,9 @@ export const search = can("view")
 			facts: ["at", "label", "personName", "actorName"],
 		},
 		describe:
-			"Search the log's row labels, newest matches by relevance, optionally narrowed by page, module, actor or person.",
+			"Search the log's rows by label, details, kind, and the full names of the person and actor, matching any part of a word. Relevance order, optionally narrowed by page, module, actor or person.",
 		whenToUse:
-			"Use when you do not know the id of the person, perk, event, item or task the board asks about, and only its name is known: who changed something, when, or what happened to it. Search does not match actor names: find the actor's person id first.",
+			"Use when you do not know the id of the person, perk, event, item or task the board asks about, and only its name is known: who changed something, when, or what happened to it. A name matches the rows of that person or actor, so narrow by their person id when you have it.",
 	})
 	.asQuery({
 		args: {

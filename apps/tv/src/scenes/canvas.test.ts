@@ -25,7 +25,7 @@ it("draws the loop phase on each visible frame, at most about every 33 ms", () =
 	frames.run(1000);
 	expect(draw).toHaveBeenCalledTimes(1);
 	expect(draw).toHaveBeenLastCalledWith(context, 0.25);
-	// tsgolint-disable-next-line unbound-method -- the fake context's methods are vi.fn spies, not real methods
+	// oxlint-disable-next-line unbound-method -- the fake context's methods are vi.fn spies, not real methods
 	expect(context.clearRect).toHaveBeenCalledTimes(1);
 	frames.run(1010);
 	expect(draw).toHaveBeenCalledTimes(1);

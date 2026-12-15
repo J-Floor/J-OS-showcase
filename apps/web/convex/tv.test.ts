@@ -1,4 +1,4 @@
-/* tsgolint-disable no-deprecated -- these tests call the legacy tvSlides mutations on purpose, to pin what they log */
+/* oxlint-disable no-deprecated -- these tests call the legacy tvSlides mutations on purpose, to pin what they log */
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 

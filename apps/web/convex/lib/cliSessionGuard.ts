@@ -106,7 +106,7 @@ export function cliSessionGuard(): BetterAuthPlugin {
 						);
 						for (const value of values)
 							if (!SESSION_VALUE_FORM.test(value))
-								// tsgolint-disable-next-line no-throw -- Better Auth refuses a request only by throwing APIError from a hook
+								// oxlint-disable-next-line no-throw -- Better Auth refuses a request only by throwing APIError from a hook
 								throw new APIError("FORBIDDEN", {
 									message:
 										"This request carries a malformed session token.",
@@ -127,7 +127,7 @@ export function cliSessionGuard(): BetterAuthPlugin {
 								)
 							)
 						)
-							// tsgolint-disable-next-line no-throw -- Better Auth refuses a request only by throwing APIError from a hook
+							// oxlint-disable-next-line no-throw -- Better Auth refuses a request only by throwing APIError from a hook
 							throw new APIError("FORBIDDEN", {
 								message:
 									"This session is for the command-line client only.",

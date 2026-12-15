@@ -1,15 +1,31 @@
 {
 	"repo": "J-Floor/tsrs",
-	"tag": "jos-v7.1.0-rc.4-3",
+	"tag": "jos-v7.1.0-rc.4-5",
 	"typescript": "7.1.1-rc",
 	"platforms": {
 		"linux-x64": {
 			"asset": "tsrs-lint-linux-amd64",
-			"sha256": "63b275cc5fe65edba4ee67e9aa1b14b9d023a99c04545647580af01ee7ac08ce"
+			"sha256": "461019018925bd8444a58b3dee32689d2fc3fdf9189485eecc7fddcd379b2235"
+		},
+		"linux-arm64": {
+			"asset": "tsrs-lint-linux-arm64",
+			"sha256": "a2d91d96271a98ceddbfed68c037bde411dc9cbe9fcaeeb205a5c474f213392e"
 		},
 		"darwin-arm64": {
 			"asset": "tsrs-lint-darwin-arm64",
-			"sha256": "b25c85fb1dea64d789537a765bd9321e16bc1b1c5159585c7e581cc0815e9709"
+			"sha256": "76a17deaea733c48f8ae7d2243baf4de4d656cbbdfd6de472344ba61761d99eb"
+		},
+		"darwin-x64": {
+			"asset": "tsrs-lint-darwin-amd64",
+			"sha256": "83a41dff7931d647c0b849f2d6c0f0098724d6180b4d0485b3d36f06442675fe"
+		},
+		"win32-x64": {
+			"asset": "tsrs-lint-windows-amd64.exe",
+			"sha256": "e6eac5d9c99675ea7013af58747d2cc70644fac127c4c725155a5fc5edcbb2c1"
+		},
+		"win32-arm64": {
+			"asset": "tsrs-lint-windows-arm64.exe",
+			"sha256": "6c7d0b0bbdb29e58855596651b18b77a8c177d7b65d32c30fab4c6b64f974b33"
 		}
 	}
 }

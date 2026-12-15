@@ -376,6 +376,23 @@ describe("log.search", () => {
 		expect(found.page.map((row) => row._id)).toContain(rows.perkCreated);
 	});
 
+	it("finds a row by a part of a word it shows (a suffix of email)", async () => {
+		const { backend, boId } = await setup();
+		const emailed = await seedRow(backend, {
+			at: 900,
+			kind: "person.email",
+			module: "people",
+			actorId: boId,
+			details: { type: "email", template: "expiry" },
+		});
+		const asBoard = backend.withIdentity({ email: BOARD });
+		const found = await asBoard.query(api.log.search, {
+			text: "mail",
+			paginationOpts: PAGE,
+		});
+		expect(found.page.map((row) => row._id)).toContain(emailed);
+	});
+
 	it("finds a label word and never a row outside the module filter", async () => {
 		const { backend, rows } = await setup();
 		const asBoard = backend.withIdentity({ email: BOARD });

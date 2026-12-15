@@ -22,7 +22,7 @@ export function getPartStyles<Part extends string>(
 	props: WithPartClasses<Part>,
 	part: Part
 ): string {
-	// tsgolint-disable-next-line no-unnecessary-type-assertion -- narrows the key from `string` to the mapped-type key so it can index PartClasses
+	// oxlint-disable-next-line no-unnecessary-type-assertion -- narrows the key from `string` to the mapped-type key so it can index PartClasses
 	const overrideKey = `${part}Class` as PartClassKey<Part>;
 	const override = props.classOverride?.[overrideKey] as string | undefined;
 	return clsx(styles[part], override);

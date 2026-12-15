@@ -152,11 +152,18 @@ describe("LogView sources", () => {
 		});
 	});
 
-	it("searches, under a Best matches header, when given a q", () => {
+	it("searches, with no Best matches header, when given a q", () => {
 		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
 		expect(useLogSearch).toHaveBeenCalled();
 		expect(useFlooredLog).not.toHaveBeenCalled();
-		expect(screen.getByText("Best matches")).toBeInTheDocument();
+		expect(screen.queryByText("Best matches")).toBeNull();
+	});
+
+	it("marks the matched text in a row title", () => {
+		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
+		expect(
+			screen.getByText("coffee", { selector: "mark" })
+		).toBeInTheDocument();
 	});
 
 	it("searches the page the filter names", () => {
@@ -224,7 +231,10 @@ describe("LogView switching on one mounted view", () => {
 		expect(screen.queryByText("Best matches")).toBeNull();
 
 		setSource({ filter: {}, q: "coffee" });
-		expect(screen.getByText("Best matches")).toBeInTheDocument();
+		expect(
+			screen.getByText("coffee", { selector: "mark" })
+		).toBeInTheDocument();
+		expect(screen.queryByText("Best matches")).toBeNull();
 		expect(useLogSearch).toHaveBeenCalled();
 	});
 
@@ -234,10 +244,12 @@ describe("LogView switching on one mounted view", () => {
 			q: "coffee",
 		});
 		renderLog(() => <LogView source={source()} />);
-		expect(screen.getByText("Best matches")).toBeInTheDocument();
+		expect(
+			screen.getByText("coffee", { selector: "mark" })
+		).toBeInTheDocument();
 
 		setSource({ subject: { entity: "perks:b" } });
-		expect(screen.queryByText("Best matches")).toBeNull();
+		expect(screen.queryByText("coffee", { selector: "mark" })).toBeNull();
 		expect(screen.getByText("Row for subject B")).toBeInTheDocument();
 	});
 });
@@ -269,7 +281,9 @@ describe("LogView failures", () => {
 		const matches = search([perkRow("match1", "Free coffee")], true);
 		vi.mocked(useLogSearch).mockReturnValue(matches as never);
 		renderLog(() => <LogView source={{ filter: {}, q: "coffee" }} />);
-		expect(screen.getByText("Free coffee")).toBeInTheDocument();
+		expect(
+			screen.getByText("coffee", { selector: "mark" })
+		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(matches.retry).toHaveBeenCalledTimes(1);
 	});

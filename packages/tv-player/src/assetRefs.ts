@@ -60,7 +60,7 @@ function swap(
  * `poster`, quoted `srcset`, CSS `url()` and `@import`, in any letter case. A
  * pure string transform: no DOM, no network.
  */
-// tsgolint-disable-next-line unicorn-name-replacements -- the name is the package contract the TV and the web preview import
+// oxlint-disable-next-line unicorn-name-replacements -- the name is the package contract the TV and the web preview import
 export function rewriteAssetRefs(html: string, resolve: Resolve): string {
 	// replaceAll needs Chrome 85; the TV build polyfills it (core-js).
 	const withSrcset = html.replaceAll(

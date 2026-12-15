@@ -42,7 +42,7 @@ export function openAuthDatabase(path: string): AuthDatabase {
 		if (committed.isOk()) return;
 		// SQLite may have rolled back by itself (a failed COMMIT on a full disk, say).
 		if (database.isTransaction) database.exec("ROLLBACK");
-		// tsgolint-disable-next-line no-throw -- better-sqlite3's contract, which Baileys relies on: a failed transaction rethrows its error
+		// oxlint-disable-next-line no-throw -- better-sqlite3's contract, which Baileys relies on: a failed transaction rethrows its error
 		throw committed.error;
 	}
 	function transaction<Args extends unknown[]>(

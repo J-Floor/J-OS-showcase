@@ -78,7 +78,7 @@ const dirtyDrafts = new Set<object>();
 /** Asks the browser's unsaved-changes question while any draft is dirty. */
 function onBeforeUnload(event: BeforeUnloadEvent): void {
 	event.preventDefault();
-	// tsgolint-disable-next-line no-deprecated -- older browsers still read returnValue to show the prompt
+	// oxlint-disable-next-line no-deprecated -- older browsers still read returnValue to show the prompt
 	event.returnValue = "";
 }
 

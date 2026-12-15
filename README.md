@@ -33,6 +33,12 @@ fake users, impersonating roles, and the
 button in the app (door revoke, migrations and backfills, the Notion import,
 cron maintenance, deployment inspection).
 
+## Set up the jfloor CLI for your agent
+
+1. `cd` into your clone of this repo.
+2. Start your agent and tell it: "install the jfloor CLI and sign me in".
+3. Open the link it shows you and approve it with your board account.
+
 ## Harness
 
 Most code here is written by AI agents. The repo is set up so that an agent
@@ -58,9 +64,10 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
 - `lint:typed`: a Rust port of tsgolint (J-Floor/tsrs `tsrs-lint`), one type
   program per package. It runs the type-aware `typescript/*` rules
   (`packages/lint-typed/src/presets.ts`) and the rules ported from the old
-  ESLint setup (`sonarjs`, `solid`, `unicorn`, `boundaries`, `compat`). Every
-  disable needs a reason; `tsgolint-disable` comments that suppress nothing are
-  findings.
+  ESLint setup (`sonarjs`, `solid`, `unicorn`, `boundaries`, `compat`).
+- Disables: both linters take the one `oxlint-disable…` prefix, with a reason
+  after ` -- `. A comment names either typed rules or oxlint rules, never both.
+  Each linter reports its own disables that suppress nothing.
 - Custom rules, run by `lint:typed`: an unhandled `neverthrow` `Result` is an
   error, and an unbounded `.collect()` inside a Convex mutation is an error.
 - Stylelint: SCSS standard config plus defensive-CSS, logical-properties,

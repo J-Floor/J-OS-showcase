@@ -9,7 +9,7 @@
 	"scripts": {
 		"test": "bun test",
 		"lint": "bun run lint:logic",
-		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives . && bun src/cli.ts",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\" \"*.ts\"",
 		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
 	},

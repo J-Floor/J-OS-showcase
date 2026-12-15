@@ -284,6 +284,8 @@ function PagedTimeline(props: {
 	onClosedDaysChange?: (days: ReadonlySet<string>) => void;
 	/** Whether older entries can load: the oldest day's count reads "(N+)". */
 	hasMore?: Accessor<boolean>;
+	/** The search text, marked in each row's title. */
+	highlight?: string | undefined;
 }): JSX.Element {
 	const links = useOpenLink();
 	return (
@@ -308,6 +310,7 @@ function PagedTimeline(props: {
 							collapsedDays={props.closedDays?.()}
 							onCollapsedDaysChange={props.onClosedDaysChange}
 							hasMore={props.hasMore?.()}
+							highlight={props.highlight}
 							onEndReached={() => {
 								if (!props.loadMoreFailed()) props.loadMore();
 							}}
@@ -417,7 +420,6 @@ function SearchLog(props: { view: LogViewProps }): JSX.Element {
 				</EmptyState>
 			}
 		>
-			<p class={styles.header}>Best matches</p>
 			<PagedTimeline
 				rows={search.rows}
 				loadingMore={search.loadingMore}
@@ -426,6 +428,7 @@ function SearchLog(props: { view: LogViewProps }): JSX.Element {
 				selectedId={props.view.selectedId}
 				emptyTitle="Nothing matches that search"
 				ranked
+				highlight={queryOf(props.view.source)}
 			/>
 			<RetryNote
 				when={search.loadMoreFailed()}

@@ -16,7 +16,7 @@ import { useRequiredContext } from "./context.ts";
 export function createPresence(): [Accessor<boolean>, () => void] {
 	const [count, setCount] = createSignal(0);
 	return [
-		// tsgolint-disable-next-line solid-reactivity -- an accessor handed to context
+		// oxlint-disable-next-line solid-reactivity -- an accessor handed to context
 		() => count() > 0,
 		() => {
 			setCount((current) => current + 1);
@@ -97,7 +97,7 @@ export function createSlotPart(
 
 	function Part(props: { children: JSX.Element }): JSX.Element {
 		const registry = useRequiredContext(RegistryContext, name, root);
-		// tsgolint-disable-next-line solid-reactivity -- an accessor the slot calls in its own tracked scope
+		// oxlint-disable-next-line solid-reactivity -- an accessor the slot calls in its own tracked scope
 		registry.register(() => props.children);
 		return null;
 	}

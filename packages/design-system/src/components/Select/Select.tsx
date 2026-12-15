@@ -300,7 +300,7 @@ function Root(props: SelectRootProps): JSX.Element {
 		ROOT_PARTS
 	);
 	const collection = createMemo(() => createOptionCollection(records()));
-	// tsgolint-disable-next-line solid-reactivity -- windowedOptions reads the collection accessor inside its own createMemo, so it is tracked
+	// oxlint-disable-next-line solid-reactivity -- windowedOptions reads the collection accessor inside its own createMemo, so it is tracked
 	const virtual = windowedSelectOptions(
 		untrack(() => own.virtualize),
 		parts,

@@ -244,7 +244,7 @@ function SlideRow(props: {
 	actions: SlideActions;
 	onEdit: (slide: Slide) => void;
 }): JSX.Element {
-	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time; rows are keyed by _id
+	// oxlint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time; rows are keyed by _id
 	const sortable = createSortable(props.slide._id);
 	// A row at rest carries no transform, so it does not clip a tooltip or the
 	// Select popup; the offset exists only while the list is being sorted.

@@ -81,7 +81,7 @@ export function toExportRow(row: PersonRow): ExportRow {
 		tier: row.tier,
 		stage: row.stage,
 		// Stale after re-admission (see derive.ts); only meaningful on formers.
-		// tsgolint-disable-next-line no-domain-decisions -- exports formerReason only on former rows, where derive.ts says it means something
+		// oxlint-disable-next-line no-domain-decisions -- exports formerReason only on former rows, where derive.ts says it means something
 		formerReason: row.tier === "former" ? row.formerReason : undefined,
 		accessFrom: iso(row.accessFrom),
 		accessUntil: iso(row.accessUntil),

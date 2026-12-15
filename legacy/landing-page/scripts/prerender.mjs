@@ -55,7 +55,7 @@ const serverDirectory = new URL("../dist-ssr/", import.meta.url);
 // The server build is made just before this script runs, so it is imported by
 // URL and typed here.
 /** @type {ServerEntry} */
-// tsgolint-disable-next-line no-unsafe-assignment -- a dynamic import by URL is untyped; ServerEntry types it
+// oxlint-disable-next-line no-unsafe-assignment -- a dynamic import by URL is untyped; ServerEntry types it
 const server = await import(new URL("entry-server.js", serverDirectory).href);
 const { renderRoute } = server;
 const template = await readFile(new URL("index.html", distribution), "utf8");

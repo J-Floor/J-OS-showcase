@@ -144,11 +144,51 @@ export type SearchRow = {
 	outcome?: Doc<"activityLog">["outcome"];
 };
 
+/** The shortest word that gets suffixes, the shortest suffix added, and the
+ *  longest term kept (the index ignores longer terms). Lengths count code points. */
+const MIN_WORD_LENGTH = 3;
+const MIN_SUFFIX_LENGTH = 2;
+const MAX_TERM_LENGTH = 32;
+
+/** Splits text into the terms the index sees: every run of letters or digits. */
+const TERM_SEPARATOR = /[^\p{L}\p{N}]+/u;
+
+/**
+ * Adds word suffixes to a search text. Convex matches whole terms, and a
+ * prefix only on the last term, so a query for "mail" would miss "email". The
+ * terms are the runs of letters and digits (`TERM_SEPARATOR`). Each distinct
+ * term of 3+ characters adds each of its suffixes of 2 to 32 characters. A term
+ * over 32 characters is dropped (the index ignores it), but its suffixes of 32
+ * characters or fewer are kept. Every token stays once: the terms first, in
+ * order, then the suffixes. Idempotent: its own output comes back unchanged, so
+ * a backfill can rerun.
+ */
+export function withSuffixes(text: string): string {
+	const distinct = [...new Set(text.split(TERM_SEPARATOR))].filter(
+		(term) => term !== ""
+	);
+	const words = distinct.filter(
+		(term) => Array.from(term).length <= MAX_TERM_LENGTH
+	);
+	const suffixes: string[] = [];
+	for (const term of distinct) {
+		const characters = Array.from(term);
+		if (characters.length < MIN_WORD_LENGTH) continue;
+		for (
+			let start = Math.max(1, characters.length - MAX_TERM_LENGTH);
+			characters.length - start >= MIN_SUFFIX_LENGTH;
+			start++
+		)
+			suffixes.push(characters.slice(start).join(""));
+	}
+	return [...new Set([...words, ...suffixes])].join(" ");
+}
+
 /**
  * The text a row is found by: its kind's words, its label, the words its
  * details show (`detailWords`), the person's full name and the actor's full
- * name. Lower-cased, each word once, in the order above. Written by
- * `logActivity` and kept out of every read.
+ * name. Lower-cased, each word once, with its suffixes (`withSuffixes`). Written
+ * by `logActivity` and kept out of every read.
  */
 export function searchTextOf(row: SearchRow, names: SearchNames): string {
 	const parts = [
@@ -158,13 +198,11 @@ export function searchTextOf(row: SearchRow, names: SearchNames): string {
 		names.person === undefined ? "" : displayName(names.person),
 		names.actor === undefined ? "" : displayName(names.actor),
 	];
-	const words = parts
+	const text = parts
 		.join(" ")
 		// oxlint-disable-next-line eslint/no-restricted-properties -- stored search text is matched, never shown, so this is data, not UI text
-		.toLowerCase()
-		.split(/\s+/)
-		.filter((word) => word !== "");
-	return [...new Set(words)].join(" ");
+		.toLowerCase();
+	return withSuffixes(text);
 }
 
 /**

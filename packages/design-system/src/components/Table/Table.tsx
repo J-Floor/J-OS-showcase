@@ -212,11 +212,11 @@ function createTableModel<Data extends Record<string, unknown>>(
 		// static per Table instance, so reading them eagerly here is intentional.
 		initialColumnSorting: props.initialColumnSorting,
 		initialColumnFilters: props.initialColumnFilters,
-		// tsgolint-disable-next-line solid-reactivity -- static table config, read once at setup
+		// oxlint-disable-next-line solid-reactivity -- static table config, read once at setup
 		enableRowSelection: props.enableRowSelection,
-		// tsgolint-disable-next-line solid-reactivity -- static table config, read once at setup
+		// oxlint-disable-next-line solid-reactivity -- static table config, read once at setup
 		groupBy: props.groupBy,
-		// tsgolint-disable-next-line solid-reactivity -- static table config, read once at setup
+		// oxlint-disable-next-line solid-reactivity -- static table config, read once at setup
 		getRowId: props.getRowId,
 	});
 

@@ -108,11 +108,11 @@ function roster(rows: () => PersonRow[] | undefined) {
 vi.mock("./data/communityData.tsx", async (importOriginal) => {
 	return {
 		...(await importOriginal<typeof import("./data/communityData.tsx")>()),
-		// tsgolint-disable-next-line solid-reactivity -- read per call, once the signals exist
+		// oxlint-disable-next-line solid-reactivity -- read per call, once the signals exist
 		useApplications: roster(() => applicationRows()),
-		// tsgolint-disable-next-line solid-reactivity -- read per call, once the signals exist
+		// oxlint-disable-next-line solid-reactivity -- read per call, once the signals exist
 		useMembers: roster(() => memberRows()),
-		// tsgolint-disable-next-line solid-reactivity -- read per call, once the signals exist
+		// oxlint-disable-next-line solid-reactivity -- read per call, once the signals exist
 		useGuests: roster(() => guestRows()),
 	};
 });

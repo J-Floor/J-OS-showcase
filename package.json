@@ -57,7 +57,7 @@
 		"build": "turbo build",
 		"lint": "turbo lint",
 		"lint:logic": "turbo lint:logic",
-		"lint:scripts": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives scripts && bun run lint:typed scripts",
+		"lint:scripts": "bun packages/lint-typed/src/oxlint.ts scripts && bun run lint:typed scripts",
 		"lint:typed": "bun packages/lint-typed/src/cli.ts",
 		"typecheck:scripts": "tsc --noEmit -p scripts",
 		"lint:style": "turbo lint:style",

@@ -46,7 +46,7 @@ function messageOf(error: Error): string {
 
 function git(root: string, args: string[]): Result<string, string> {
 	return attempt(() =>
-		// tsgolint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
+		// oxlint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
 		execFileSync("git", args, { cwd: root, encoding: "utf8" })
 	).mapErr(messageOf);
 }

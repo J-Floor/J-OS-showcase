@@ -21,6 +21,8 @@ import pinFile from "./pin.json";
 
 const CACHE_DIRECTORY = join(".cache", "tsrs-lint");
 const BINARY_NAME = "tsrs-lint";
+const WINDOWS_BINARY_NAME = "tsrs-lint.exe";
+const WINDOWS = "win32";
 const EXECUTABLE = 0o755;
 const SHA_ENCODING = "hex";
 const HASH_ALGORITHM = "sha256";
@@ -103,9 +105,10 @@ export function describeFetchError(error: FetchError): string {
 	}
 }
 
-/** Where the verified binary for `sha` lives under `root`. */
-function cachePath(root: string, sha: string): string {
-	return join(root, CACHE_DIRECTORY, sha, BINARY_NAME);
+/** Where the verified binary for `sha` lives under `root`; Windows runs only `.exe` files. */
+function cachePath(root: string, sha: string, platform: string): string {
+	const name = platform === WINDOWS ? WINDOWS_BINARY_NAME : BINARY_NAME;
+	return join(root, CACHE_DIRECTORY, sha, name);
 }
 
 /** The cached file is used only when it still hashes to the pinned value. */
@@ -209,7 +212,7 @@ export function fetchBinary(
 	const deps: FetchDeps = { ...defaultDeps(), ...overrides };
 	return resolveTarget(deps.platform, deps.arch, deps.pin).asyncAndThen(
 		({ asset, sha }) => {
-			const path = cachePath(root, sha);
+			const path = cachePath(root, sha, deps.platform);
 			const url = `https://github.com/${deps.pin.repo}/releases/download/${deps.pin.tag}/${asset}`;
 			return cachedMatches(path, sha).andThen((valid) => {
 				if (valid) return okAsync(path);

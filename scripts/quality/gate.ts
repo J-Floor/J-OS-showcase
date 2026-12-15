@@ -36,7 +36,7 @@ const CRAP_THRESHOLD = 30;
 const CRAP_ENTRY =
 	/:name "([^"]+)", :namespace "([^"]+)", :complexity \d+, :coverage (?:[\d.]+|nil), :crap ([\d.]+|nil)/g;
 const DRY_PAIR =
-	// tsgolint-disable-next-line super-linear-regex -- reads dryer's own entries, written by a trusted tool
+	// oxlint-disable-next-line super-linear-regex -- reads dryer's own entries, written by a trusted tool
 	/:left \{:file "([^"]+)", :start-line (\d+)[^}]*\}\s*:right \{:file "([^"]+)", :start-line (\d+)/g;
 const SOURCE_ROOTS = ["convex", "src"];
 const EXTRA_DRY_ROOTS = [
@@ -533,7 +533,7 @@ export function checkIsDryFile(
 function trackedFiles(directory: string): Result<string[], Error> {
 	return attempt(() =>
 		execFileSync(
-			// tsgolint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
+			// oxlint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
 			"git",
 			[
 				"ls-files",

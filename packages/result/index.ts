@@ -8,7 +8,7 @@ export function invariant(
 	condition: unknown,
 	message: string
 ): asserts condition {
-	// tsgolint-disable-next-line no-throw -- invariant is the one throw for a bug; every other failure is a Result
+	// oxlint-disable-next-line no-throw -- invariant is the one throw for a bug; every other failure is a Result
 	if (!condition) throw new Error(message);
 }
 

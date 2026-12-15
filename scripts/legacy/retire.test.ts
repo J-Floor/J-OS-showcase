@@ -68,7 +68,7 @@ function read(path: string): string {
 }
 
 function git(args: string[]) {
-	// tsgolint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
+	// oxlint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
 	execFileSync("git", args, { cwd: root });
 }
 

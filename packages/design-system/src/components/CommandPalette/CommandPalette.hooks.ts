@@ -14,7 +14,7 @@ import { viewTransition } from "../../utils/viewTransition.ts";
 import {
 	addRecent,
 	readRecents,
-	scoreMatch,
+	scoreMatches,
 	writeRecents,
 } from "./CommandPalette.helpers.ts";
 import type {
@@ -59,19 +59,23 @@ export function createPaletteResults(
 
 	/**
 	 * Matching items, best first. A blank search keeps the caller's order —
-	 * `scoreMatch` gives everything 1, and a stable sort leaves them be — and
+	 * `scoreMatches` gives everything 1, and a stable sort leaves them be — and
 	 * shows only the fixed destinations, since `searchOnly` items are what you
 	 * go looking for rather than what you browse.
 	 */
 	const ranked = createMemo(() => {
-		const term = search();
 		const isOpen = searching();
-		return props.items
-			.filter((item) => isOpen || item.searchOnly !== true)
+		const candidates = props.items.filter(
+			(item) => isOpen || item.searchOnly !== true
+		);
+		// One scoring pass over every candidate, so each query term is matched
+		// against all labels (and all keywords) at once.
+		const scores = scoreMatches(candidates, search());
+		return candidates
 			.map((item, index) => ({
 				item,
 				index,
-				score: scoreMatch(item.label, term, item.keywords),
+				score: scores[index] ?? 0,
 			}))
 			.filter((scored) => scored.score > 0)
 			.sort(

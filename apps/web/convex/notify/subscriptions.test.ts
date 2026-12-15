@@ -113,7 +113,7 @@ describe("push subscriptions", () => {
 	it.each([
 		[
 			"an http endpoint",
-			// tsgolint-disable-next-line no-clear-text-protocols -- the fixture is the insecure endpoint the allowlist must reject
+			// oxlint-disable-next-line no-clear-text-protocols -- the fixture is the insecure endpoint the allowlist must reject
 			{ endpoint: "http://fcm.googleapis.com/fcm/send/abc" },
 		],
 		["an off-allowlist host", { endpoint: "https://evil.example/abc" }],

@@ -157,13 +157,13 @@ function Root(props: SheetRootProps): JSX.Element {
 		if (target && document.activeElement === contentElement) target.focus();
 	}
 	const guard = createCloseGuard(props);
-	// tsgolint-disable-next-line solid-reactivity -- handed over once, like a ref
+	// oxlint-disable-next-line solid-reactivity -- handed over once, like a ref
 	props.discardRef?.(guard.ask);
 	return (
 		<SheetContext.Provider value={{ bodyReady: onBodyReady }}>
 			<SaveTrackerContext.Provider
 				// The tracker is the sheet's for its lifetime, like its parts.
-				// tsgolint-disable-next-line solid-reactivity -- read once at setup
+				// oxlint-disable-next-line solid-reactivity -- read once at setup
 				value={props.saveTracker ?? createSaveTracker()}
 			>
 				<skeletonPart.Scope>

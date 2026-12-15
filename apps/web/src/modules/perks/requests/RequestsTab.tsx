@@ -73,7 +73,7 @@ function DownloadCsvButton(props: {
 	};
 	bindKeysOf([download])
 		.toPage("perk-requests")
-		// tsgolint-disable-next-line solid-reactivity -- read by the keys' own tracked options
+		// oxlint-disable-next-line solid-reactivity -- read by the keys' own tracked options
 		.onlyWhile(() => props.active());
 	return (
 		<ActionButton

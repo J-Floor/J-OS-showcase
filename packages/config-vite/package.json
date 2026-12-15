@@ -14,7 +14,7 @@
 	},
 	"scripts": {
 		"lint": "bun run lint:logic",
-		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives index.js && bun ../../packages/lint-typed/src/cli.ts",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts index.js && bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
 	},
 	"devDependencies": {

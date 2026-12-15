@@ -32,19 +32,19 @@ const EXPIRY_HORIZON_DAYS = 14;
 const STALLED_ONBOARDING_DAYS = 14;
 
 function isActive(person: PersonRow): boolean {
-	// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+	// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.stage === "active";
 }
 // dry-ignore -- one-line KPI predicates over different stages and fields
 function isOnboarding(person: PersonRow): boolean {
-	// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+	// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.stage === "onboarding";
 }
 /** A guest still in the tier, i.e. excluding the `former` rows the Guests
  *  roster also carries. */
 // dry-ignore -- one-line KPI predicates over different stages and fields
 function isGuest(person: PersonRow): boolean {
-	// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+	// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 	return person.tier === "guest";
 }
 function isMember(person: PersonRow): boolean {
@@ -122,7 +122,7 @@ function headlineGroups(
 	);
 	const doorBlocked = everyone.filter(
 		(person) =>
-			// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+			// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 			person.door?.override === "force_off" && person.tier !== "former"
 	);
 
@@ -131,7 +131,7 @@ function headlineGroups(
 	);
 	const scored = applications.filter(
 		(person) =>
-			// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+			// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 			person.board?.score !== undefined && person.stage !== "denied"
 	);
 
@@ -451,7 +451,7 @@ export function hostLoad(guests: PersonRow[], limit = 8): ChartDatum[] {
 export function verticalMix(all: PersonRow[], limit = 6): ChartDatum[] {
 	const counts = new Map<string, number>();
 	for (const person of all) {
-		// tsgolint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
+		// oxlint-disable-next-line no-domain-decisions -- counts a client-side KPI (insights stay client-only by design)
 		if (person.tier === "former" || person.tier === "prospect") continue;
 		const picked = person.vertical ?? [];
 		for (const vertical of picked) {

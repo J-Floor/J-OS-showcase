@@ -50,7 +50,7 @@ function storedPreference(): ThemePreference {
 
 /** The device's dark-mode query; none without `matchMedia`. */
 function darkSchemeQuery(): MediaQueryList | undefined {
-	// tsgolint-disable-next-line no-unnecessary-condition -- defensive guard for SSR / environments without matchMedia
+	// oxlint-disable-next-line no-unnecessary-condition -- defensive guard for SSR / environments without matchMedia
 	return typeof window === "undefined" || !window.matchMedia
 		? undefined
 		: window.matchMedia("(prefers-color-scheme: dark)");

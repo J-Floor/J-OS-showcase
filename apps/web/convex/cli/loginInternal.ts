@@ -261,7 +261,7 @@ export const claimSession = internalAction({
 				ipAddress: state.ip ?? undefined,
 			}
 		);
-		// tsgolint-disable-next-line no-unnecessary-condition -- better-auth types createSession as non-null, but its create path returns null when a hook refuses the row
+		// oxlint-disable-next-line no-unnecessary-condition -- better-auth types createSession as non-null, but its create path returns null when a hook refuses the row
 		if (!session) return { status: "unknown" };
 		const didSpend = await context.runMutation(
 			internal.cli.loginInternal.spend,

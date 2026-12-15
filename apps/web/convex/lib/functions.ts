@@ -61,7 +61,7 @@ registerLinkTriggers(triggers);
 registerCascadeTriggers(triggers);
 
 const mutation = customMutation(rawMutation, customCtx(triggers.wrapDB));
-// tsgolint-disable-next-line gated-endpoints -- this module defines the builders; internalMutation is the trigger-wrapped one the allowed list names
+// oxlint-disable-next-line gated-endpoints -- this module defines the builders; internalMutation is the trigger-wrapped one the allowed list names
 export const internalMutation = customMutation(
 	rawInternalMutation,
 	customCtx(triggers.wrapDB)

@@ -1,7 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
-/* tsgolint-disable no-deprecated -- these tests exercise the legacy tvSlides mutations on purpose, until the cleanup PR removes them */
+/* oxlint-disable no-deprecated -- these tests exercise the legacy tvSlides mutations on purpose, until the cleanup PR removes them */
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
@@ -647,4 +647,4 @@ describe("tv config", () => {
 	});
 });
 
-/* tsgolint-enable no-deprecated -- the legacy tvSlides block ends here */
+/* oxlint-enable no-deprecated -- the legacy tvSlides block ends here */

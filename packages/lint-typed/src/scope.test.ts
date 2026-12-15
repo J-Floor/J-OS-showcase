@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import { loadScope, missingRequiredFile, type Scope } from "./config.ts";
+import { ROOT } from "./constants.ts";
 import { buildPayload } from "./payload.ts";
 
-const ROOT = resolve(import.meta.dir, "../../..");
 const WEB_ROOT = join(ROOT, "apps/web");
 const WEB_CONSUMERS = "apps/web/convex/lib/result.ts";
 const SONAR_RULE = "no-ignored-return";

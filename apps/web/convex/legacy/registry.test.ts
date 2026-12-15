@@ -22,7 +22,7 @@ type Found = { file: string; blocks: Block[] };
 
 /** Every block in the tracked web and package sources, or the first error. */
 function scan(): { found: Found[]; errors: string[] } {
-	// tsgolint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
+	// oxlint-disable-next-line no-os-command-from-path -- git is the developer's own tool, as every package script uses
 	const files = execFileSync("git", ["ls-files", ...MARKED_ROOTS], {
 		cwd: ROOT,
 		encoding: "utf8",

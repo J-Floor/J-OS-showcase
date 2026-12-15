@@ -3,7 +3,7 @@
  * Runs the typed rules through a tsrs-lint binary in headless mode and prints
  * each finding as `path:line:col  rule  message`. Each package's own
  * lint-typed.config.ts says what it lints and which rules apply; this runner
- * merges them (config.ts). A `tsgolint-disable` comment that suppresses nothing
+ * merges them (config.ts). An `oxlint-disable` comment that suppresses nothing
  * is a finding too.
  *
  * Usage: bun packages/lint-typed/src/cli.ts [--format json] [path ...]
@@ -14,26 +14,28 @@
  * hash. JOS_TSRS_LINT=/path/to/tsrs-lint overrides it (a local build).
  * Exit: 0 clean, 1 findings, 2 tool error or bad usage.
  */
-import { resolve } from "node:path";
-
 import { err, ok, type Result } from "neverthrow";
 
 import { loadScope } from "./config.ts";
+import {
+	CLEAN_EXIT,
+	FINDINGS_EXIT,
+	ROOT,
+	TOOL_ERROR_EXIT,
+} from "./constants.ts";
 import { selectFiles } from "./files.ts";
 import {
 	type Diagnostic,
 	diagnosticsFrom,
 	type Finding,
 	findingsFrom,
+	formatFinding,
 	sortFindings,
 } from "./findings.ts";
+import { typedRuleNames } from "./ownership.ts";
 import { buildPayload, type Payload } from "./payload.ts";
 import { type BinaryOutput, resolveBinary, runBinary } from "./run.ts";
 
-const ROOT = resolve(import.meta.dir, "../../..");
-const CLEAN_EXIT = 0;
-const FINDINGS_EXIT = 1;
-const TOOL_ERROR_EXIT = 2;
 const MS_PER_SECOND = 1000;
 const SECONDS_DECIMALS = 1;
 const FORMAT_FLAG = "--format";
@@ -115,7 +117,12 @@ async function lint(
 					output.value.exitCode
 				);
 	if (diagnostics.isErr()) return err(diagnostics.error);
-	const found = await findingsFrom(ROOT, diagnostics.value, files);
+	const found = await findingsFrom(
+		ROOT,
+		diagnostics.value,
+		files,
+		typedRuleNames(scope.value.groups)
+	);
 	if (found.isErr()) return err(found.error);
 	return ok({
 		findings: sortFindings(found.value),
@@ -130,9 +137,7 @@ function printJsonReport(report: Report): void {
 
 function printTextReport(report: Report): void {
 	for (const finding of report.findings) {
-		console.log(
-			`${finding.file}:${finding.line}:${finding.column}  ${finding.rule}  ${finding.message}`
-		);
+		console.log(formatFinding(finding));
 	}
 	const perRule = new Map<string, number>();
 	for (const finding of report.findings) {

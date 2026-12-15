@@ -26,7 +26,7 @@ type TypedFinding = { rule: string; message: string };
 
 function lintOxlint(root: string, fixture: string): Diagnostic[] {
 	const run = spawnSync(
-		// tsgolint-disable-next-line no-os-command-from-path -- bunx is the developer's own runner, as every package script uses
+		// oxlint-disable-next-line no-os-command-from-path -- bunx is the developer's own runner, as every package script uses
 		"bunx",
 		[
 			"--bun",
@@ -48,7 +48,7 @@ function lintOxlint(root: string, fixture: string): Diagnostic[] {
 /** The typed rules (lint:typed, through the tsrs-lint binary JOS_TSRS_LINT names, if set). */
 function lintTyped(path: string): Diagnostic[] {
 	const run = spawnSync(
-		// tsgolint-disable-next-line no-os-command-from-path -- bun is the developer's own runtime, as every package script uses
+		// oxlint-disable-next-line no-os-command-from-path -- bun is the developer's own runtime, as every package script uses
 		"bun",
 		[LINT_TYPED, "--format", "json", relative(REPO, path)],
 		{ cwd: REPO, encoding: "utf8", env: process.env }

@@ -22,6 +22,7 @@ import type * as appViews from "../appViews.js";
 import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
 import type * as backfillLinkReferences from "../backfillLinkReferences.js";
+import type * as backfillSearchSuffixes from "../backfillSearchSuffixes.js";
 import type * as backfillSearchText from "../backfillSearchText.js";
 import type * as chatIngest from "../chatIngest.js";
 import type * as chatSuggestions from "../chatSuggestions.js";
@@ -334,6 +335,7 @@ declare const fullApi: ApiFromModules<{
   applications: typeof applications;
   auth: typeof auth;
   backfillLinkReferences: typeof backfillLinkReferences;
+  backfillSearchSuffixes: typeof backfillSearchSuffixes;
   backfillSearchText: typeof backfillSearchText;
   chatIngest: typeof chatIngest;
   chatSuggestions: typeof chatSuggestions;

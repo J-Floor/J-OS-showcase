@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/* tsgolint-disable solid-reactivity -- this is a headless-hook harness, not a
+/* oxlint-disable solid-reactivity -- this is a headless-hook harness, not a
    component: signal accessors (`rows`) are passed straight through to
    `createEntitySelection`'s `rows` option, which reads them inside its own
    effects. There is no JSX or event handler here for the plugin to recognise

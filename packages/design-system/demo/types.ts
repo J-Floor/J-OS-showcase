@@ -56,7 +56,7 @@ export const DEMO_DISABLED_REASON = "Not available right now";
  * empty reason takes the opt-out.
  */
 export function disabling(
-	// tsgolint-disable-next-line unicorn-consistent-boolean-name -- the parameter is the component's disabled prop, named as the prop
+	// oxlint-disable-next-line unicorn-consistent-boolean-name -- the parameter is the component's disabled prop, named as the prop
 	disabled: boolean,
 	reason: string
 ):

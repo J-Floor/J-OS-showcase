@@ -149,7 +149,7 @@ function createSlideDraft(options: FormOptions) {
 		setMode(detail.kind);
 		setTitle(detail.title);
 		setDuration(String(detail.durationSec));
-		// tsgolint-disable-next-line no-domain-decisions -- renders the html slide variant: only an html slide has a file to fill the editor from
+		// oxlint-disable-next-line no-domain-decisions -- renders the html slide variant: only an html slide has a file to fill the editor from
 		if (detail.kind !== "html" || detail.url === null) return;
 		fillFromFile(detail._id, detail.url, options, {
 			htmlText,

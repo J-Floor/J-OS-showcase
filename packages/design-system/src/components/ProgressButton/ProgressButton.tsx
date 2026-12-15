@@ -200,13 +200,13 @@ export function ProgressButton(props: ProgressButtonProps): JSX.Element {
 
 	const rememberMessageText = measureMessage(
 		() => root,
-		// tsgolint-disable-next-line solid-reactivity -- read inside measureMessage's tracked effect
+		// oxlint-disable-next-line solid-reactivity -- read inside measureMessage's tracked effect
 		() => local.message,
-		// tsgolint-disable-next-line solid-reactivity -- read inside measureMessage's tracked effect
+		// oxlint-disable-next-line solid-reactivity -- read inside measureMessage's tracked effect
 		() => local.progress
 	);
 
-	// tsgolint-disable-next-line solid-reactivity -- the accessor is read inside tracked scopes
+	// oxlint-disable-next-line solid-reactivity -- the accessor is read inside tracked scopes
 	returnFocus(isActive, () => root);
 
 	return (

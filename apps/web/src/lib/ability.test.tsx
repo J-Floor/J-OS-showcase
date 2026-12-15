@@ -130,10 +130,10 @@ test("sentenceFor re-reads the ability, so a memo follows a role change", () => 
 		const [role, setRole] = createSignal<"member" | "board">("member");
 		const can = sentenceFor(createMemo(() => defineAbilityFor(role())));
 		const canManage = createMemo(() => can.I("manage").the("Space"));
-		// tsgolint-disable-next-line solid-reactivity -- untracked read to observe the memo after each signal write
+		// oxlint-disable-next-line solid-reactivity -- untracked read to observe the memo after each signal write
 		expect(canManage()).toBe(false);
 		setRole("board");
-		// tsgolint-disable-next-line solid-reactivity -- untracked read to observe the memo after each signal write
+		// oxlint-disable-next-line solid-reactivity -- untracked read to observe the memo after each signal write
 		expect(canManage()).toBe(true);
 		dispose();
 	});

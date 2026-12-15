@@ -49,7 +49,7 @@ export async function listrRunner(
 						task.title = `${printable(label)}: ${printable(outcome.message)}`;
 					return;
 				}
-				// tsgolint-disable-next-line no-throw -- listr marks a row failed only when its task throws; the outcome is already recorded
+				// oxlint-disable-next-line no-throw -- listr marks a row failed only when its task throws; the outcome is already recorded
 				throw new Error(printable(outcome.message));
 			},
 		})),

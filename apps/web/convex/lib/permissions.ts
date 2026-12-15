@@ -70,7 +70,7 @@ export function tiersFor<ActionName extends Action>(
 
 /** Whether a person's tier may do an action on a subject:
  *  `isAllowed(context.viewer).to("manage").the("Perks")`. */
-// tsgolint-disable-next-line unicorn-consistent-boolean-name -- isAllowed(person).to(a).the(s) is the approved sentence; the boolean is the.the() result
+// oxlint-disable-next-line unicorn-consistent-boolean-name -- isAllowed(person).to(a).the(s) is the approved sentence; the boolean is the.the() result
 export function isAllowed(person: { tier: Tier }) {
 	return {
 		to: <ActionName extends Action>(action: ActionName) => ({

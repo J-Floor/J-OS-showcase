@@ -1,38 +1,45 @@
 import { err, ok, Result } from "neverthrow";
 /**
- * Honours the tsgolint disable comments in a file for tsrs-lint's diagnostics,
- * read the way ESLint reads its own: `tsgolint-disable-next-line <rule>`,
- * `tsgolint-disable-line <rule>`, and the block pair `tsgolint-disable` /
- * `tsgolint-enable`. Rule names are tsrs-lint's bare rule names. `eslint-` and
- * `oxlint-` comments are not directives here: oxlint reads its own.
+ * Honours the oxlint disable comments in a file for the typed rules
+ * (tsrs-lint's diagnostics), read the way ESLint reads its own:
+ * `oxlint-disable-next-line <rule>`, `oxlint-disable-line <rule>`, and the
+ * block pair `oxlint-disable` / `oxlint-enable`. oxlint reads the same comments
+ * for its own rules, so a directive is read here only when every rule it names
+ * is typed. Rule names are bare rule names. `eslint-` comments are not
+ * directives here.
+ *
+ * A directive that names no typed rule is oxlint's and is ignored here. A
+ * directive that names no rule, or mixes typed and oxlint rules, is a finding.
  *
  * Comments come from oxc-parser, so text inside a string, a template or a regex
  * literal is never a comment. A line comment counts only as the same-line and
- * next-line forms; a `tsgolint-disable` or `tsgolint-enable` written as a line
- * comment is a finding, not a silent no-op. A block comment counts as every
- * form, and may span lines.
+ * next-line forms; an `oxlint-disable` written as a line comment is a finding,
+ * not a silent no-op. A bare `oxlint-enable` line comment has no rules, so it
+ * is oxlint's and is ignored. A block comment counts as every form, and may
+ * span lines.
  *
  * A disable that suppresses no diagnostic is reported as unused, as ESLint
  * reports unused disable directives.
  */
 import { parseSync } from "oxc-parser";
 
+import { UNUSED_RULE } from "./constants.ts";
 import { toError } from "./errors.ts";
+import { ownerOf, rulesOf } from "./ownership.ts";
 import { lineColumnAt, type LineColumn } from "./position.ts";
 
-/** The directive name `tsgolint-`, then the action and an optional scope.
+/** The directive name `oxlint-`, then the action and an optional scope.
  *  Group 1 is the action, group 2 the scope, group 3 the rest of the comment. */
 const DIRECTIVE =
-	/^\s*tsgolint-(disable|enable)(-next-line|-line)?(?=\s|$)([\s\S]*)$/u;
-const REASON_SEPARATOR = /\s-{2,}\s/u;
-/** ESLint splits the rule list on commas only: `a b` is one (unknown) name. */
-const RULE_SEPARATOR = ",";
-const PREFIX = "tsgolint-";
+	/^\s*oxlint-(disable|enable)(-next-line|-line)?(?=\s|$)([\s\S]*)$/u;
+const PREFIX = "oxlint-";
 const DISABLE = "disable";
+const ENABLE = "enable";
 const NEXT_LINE_SCOPE = "-next-line";
-const UNUSED_RULE = "unused-tsgolint-directive";
-const FORM_RULE = "invalid-tsgolint-directive";
-const EVERY_RULE = "every rule";
+const FORM_RULE = "invalid-disable-directive";
+const NO_RULE_MESSAGE = "name the rules this disables";
+const MIXED_RULES_MESSAGE =
+	"name typed rules and oxlint rules in separate comments";
 
 /** A comment's text (without its markers) and the UTF-16 indexes it spans. */
 type Comment = { block: boolean; inner: string; start: number; end: number };
@@ -72,17 +79,8 @@ export type DisableIndex = {
 	problems: () => DirectiveProblem[];
 };
 
-/** The rule names in a directive's body. Text after the reason separator is
- *  the reason, so it is not read as rules. An empty list means every rule. */
-function parseRules(body: string): string[] {
-	const list = body.split(REASON_SEPARATOR, 1)[0] ?? "";
-	return list
-		.split(RULE_SEPARATOR)
-		.map((name) => name.trim())
-		.filter((name) => name !== "");
-}
-
-/** Whether a directive's rule list covers `rule`. An empty list covers all. */
+/** Whether a directive's rule list covers `rule`. Only a bare `oxlint-enable`
+ *  has an empty list, and it ends every block disable. */
 function covers(rules: string[], rule: string): boolean {
 	return rules.length === 0 || rules.includes(rule);
 }
@@ -115,31 +113,38 @@ function scopedOf(
 /** A directive, a wrong-form problem, or neither (an ordinary comment). */
 type Read = { directive?: Directive; problem?: DirectiveProblem };
 
-function readComment(
+/** A wrong-form problem at `at`. */
+function problemAt(at: LineColumn, message: string): Read {
+	return {
+		problem: {
+			line: at.line,
+			column: at.column,
+			rule: FORM_RULE,
+			message,
+		},
+	};
+}
+
+/** The directive a comment with rules in its own form makes: a scoped one, or
+ *  a block one, or a wrong-form problem for a line comment. */
+function directiveIn(
 	comment: Comment,
-	locate: (index: number) => LineColumn
+	locate: (index: number) => LineColumn,
+	head: { action: string; scope: string },
+	rules: string[]
 ): Read {
-	const match = DIRECTIVE.exec(comment.inner);
-	if (match === null) return {};
-	const [, action = "", scope = "", body = ""] = match;
-	const rules = parseRules(body);
-	const keyword = `tsgolint-${action}${scope}`;
+	const { action, scope } = head;
+	const keyword = `oxlint-${action}${scope}`;
 	if (scope !== "") {
-		if (action !== DISABLE) return {};
 		const directive = scopedOf(comment, keyword, rules, locate);
 		return directive === undefined ? {} : { directive };
 	}
 	const at = locate(comment.start);
-	if (!comment.block) {
-		return {
-			problem: {
-				line: at.line,
-				column: at.column,
-				rule: FORM_RULE,
-				message: `${keyword} must be a block comment: write /* ${keyword} <rules> */`,
-			},
-		};
-	}
+	if (!comment.block)
+		return problemAt(
+			at,
+			`${keyword} must be a block comment: write /* ${keyword} <rules> */`
+		);
 	return {
 		directive: {
 			kind: action === DISABLE ? "disable" : "enable",
@@ -150,10 +155,52 @@ function readComment(
 	};
 }
 
-/** The tsgolint directives and wrong-form problems in `text`, from its comments. */
+/** The problem a rule list makes, or `{}` when oxlint owns it, or undefined
+ *  when the directive's rules are typed and it is read on. */
+function gateRules(
+	action: string,
+	rules: string[],
+	typed: ReadonlySet<string>,
+	at: LineColumn
+): Read | undefined {
+	if (action === DISABLE && rules.length === 0)
+		return problemAt(at, NO_RULE_MESSAGE);
+	const owner = ownerOf(rules, typed);
+	if (owner === "oxlint") return {};
+	if (owner === "mixed") return problemAt(at, MIXED_RULES_MESSAGE);
+	return undefined;
+}
+
+/** A bare `oxlint-enable` written as a line comment: no rules, so oxlint's. */
+function isBareLineEnable(
+	comment: Comment,
+	action: string,
+	rules: string[]
+): boolean {
+	return !comment.block && action === ENABLE && rules.length === 0;
+}
+
+function readComment(
+	comment: Comment,
+	locate: (index: number) => LineColumn,
+	typed: ReadonlySet<string>
+): Read {
+	const match = DIRECTIVE.exec(comment.inner);
+	if (match === null) return {};
+	const [, action = "", scope = "", body = ""] = match;
+	if (scope !== "" && action !== DISABLE) return {};
+	const rules = rulesOf(body);
+	if (isBareLineEnable(comment, action, rules)) return {};
+	const gated = gateRules(action, rules, typed, locate(comment.start));
+	if (gated !== undefined) return gated;
+	return directiveIn(comment, locate, { action, scope }, rules);
+}
+
+/** The oxlint directives and wrong-form problems in `text`, from its comments. */
 function readDirectives(
 	text: string,
-	filename: string
+	filename: string,
+	typed: ReadonlySet<string>
 ): Result<{ directives: Directive[]; problems: DirectiveProblem[] }, Error> {
 	const parsed = Result.fromThrowable(
 		() => parseSync(filename, text),
@@ -171,7 +218,8 @@ function readDirectives(
 				start: comment.start,
 				end: comment.end,
 			},
-			locate
+			locate,
+			typed
 		);
 		if (read.directive !== undefined) directives.push(read.directive);
 		if (read.problem !== undefined) problems.push(read.problem);
@@ -191,18 +239,20 @@ function startsAtOrBefore(
 /**
  * A lookup for one file's text: whether `rule` is disabled at a 1-based `line`
  * and `column`. Parses the comments once, so call it for every diagnostic in
- * the file. A file without the `tsgolint-` prefix is not parsed at all. Call
- * `problems` after every diagnostic in the file has been asked about.
+ * the file. A file without the `oxlint-` prefix is not parsed at all. Call
+ * `problems` after every diagnostic in the file has been asked about. `typed`
+ * is the set of rule names lint:typed runs.
  */
 export function createDisableIndex(
 	text: string,
-	filename: string
+	filename: string,
+	typed: ReadonlySet<string>
 ): Result<DisableIndex, Error> {
 	if (!text.includes(PREFIX)) {
 		return ok({ isDisabled: () => false, problems: () => [] });
 	}
-	return readDirectives(text, filename).map(({ directives, problems }) =>
-		indexOf(directives, problems)
+	return readDirectives(text, filename, typed).map(
+		({ directives, problems }) => indexOf(directives, problems)
 	);
 }
 
@@ -249,7 +299,7 @@ function indexOf(
 				line: directive.at.line,
 				column: directive.at.column,
 				rule: UNUSED_RULE,
-				message: `${directive.keyword} ${directive.rules.join(", ") || EVERY_RULE} suppresses nothing; remove it`,
+				message: `${directive.keyword} ${directive.rules.join(", ")} suppresses nothing; remove it`,
 			}));
 		return [...formProblems, ...unused];
 	}

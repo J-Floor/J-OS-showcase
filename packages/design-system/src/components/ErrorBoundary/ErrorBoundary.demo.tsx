@@ -3,7 +3,7 @@ import { ErrorBoundary } from "@j-os/design-system";
 import { defineDemo } from "../../../demo/types.ts";
 
 function boom(): never {
-	// tsgolint-disable-next-line no-throw -- the demo's point: the boundary needs a render error to catch
+	// oxlint-disable-next-line no-throw -- the demo's point: the boundary needs a render error to catch
 	throw new Error("Demo error: the component exploded.");
 }
 

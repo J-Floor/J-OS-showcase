@@ -28,6 +28,7 @@ const PIN: Pin = {
 	platforms: {
 		"linux-x64": { asset: "tsrs-lint-linux-amd64", sha256: BODY_SHA },
 		"darwin-arm64": { asset: "tsrs-lint-darwin-arm64", sha256: BODY_SHA },
+		"win32-x64": { asset: "tsrs-lint-windows-amd64.exe", sha256: BODY_SHA },
 	},
 };
 
@@ -77,17 +78,51 @@ describe("resolveTarget", () => {
 		});
 	});
 
-	test("maps darwin arm64 to the darwin asset in the real pin", () => {
-		const target = resolveTarget("darwin", "arm64", pinFile);
+	test.each([
+		[
+			"linux",
+			"x64",
+			"tsrs-lint-linux-amd64",
+			"461019018925bd8444a58b3dee32689d2fc3fdf9189485eecc7fddcd379b2235",
+		],
+		[
+			"linux",
+			"arm64",
+			"tsrs-lint-linux-arm64",
+			"a2d91d96271a98ceddbfed68c037bde411dc9cbe9fcaeeb205a5c474f213392e",
+		],
+		[
+			"darwin",
+			"arm64",
+			"tsrs-lint-darwin-arm64",
+			"76a17deaea733c48f8ae7d2243baf4de4d656cbbdfd6de472344ba61761d99eb",
+		],
+		[
+			"darwin",
+			"x64",
+			"tsrs-lint-darwin-amd64",
+			"83a41dff7931d647c0b849f2d6c0f0098724d6180b4d0485b3d36f06442675fe",
+		],
+		[
+			"win32",
+			"x64",
+			"tsrs-lint-windows-amd64.exe",
+			"e6eac5d9c99675ea7013af58747d2cc70644fac127c4c725155a5fc5edcbb2c1",
+		],
+		[
+			"win32",
+			"arm64",
+			"tsrs-lint-windows-arm64.exe",
+			"6c7d0b0bbdb29e58855596651b18b77a8c177d7b65d32c30fab4c6b64f974b33",
+		],
+	])("maps %s %s to %s in the real pin", (platform, arch, asset, sha) => {
+		const target = resolveTarget(platform, arch, pinFile);
 
-		expect(target.isOk() && target.value).toEqual({
-			asset: "tsrs-lint-darwin-arm64",
-			sha: "b25c85fb1dea64d789537a765bd9321e16bc1b1c5159585c7e581cc0815e9709",
-		});
+		expect(target.isOk() && target.value).toEqual({ asset, sha });
 	});
 
 	test("refuses a platform with no pinned binary", () => {
-		const target = resolveTarget("win32", "x64", PIN);
+		const target = resolveTarget("freebsd", "x64", PIN);
 
 		expect(target.isErr() && target.error.kind).toBe("UnsupportedPlatform");
 	});
@@ -208,12 +243,32 @@ describe("fetchBinary", () => {
 		expect(fetched.isErr() && fetched.error.kind).toBe("Network");
 	});
 
-	test("refuses an unsupported platform before any request", async () => {
+	test("caches a Windows binary as tsrs-lint.exe", async () => {
 		const { fake, urls } = serving(BODY);
 
 		const fetched = await fetchBinary(root, {
 			...deps(fake),
 			platform: "win32",
+		});
+
+		const expected = join(
+			root,
+			".cache",
+			"tsrs-lint",
+			BODY_SHA,
+			"tsrs-lint.exe"
+		);
+		expect(fetched.isOk() && fetched.value).toBe(expected);
+		expect(urls).toEqual([`${URL_PREFIX}tsrs-lint-windows-amd64.exe`]);
+		expect(await Bun.file(expected).bytes()).toEqual(BODY);
+	});
+
+	test("refuses an unsupported platform before any request", async () => {
+		const { fake, urls } = serving(BODY);
+
+		const fetched = await fetchBinary(root, {
+			...deps(fake),
+			platform: "freebsd",
 		});
 
 		expect(fetched.isErr() && fetched.error.kind).toBe(

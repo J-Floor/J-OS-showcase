@@ -9,10 +9,10 @@ export const HASH_HEX_LENGTH = 16;
 export const RAW_DELIMITERS = new Set("/=:;,?&#@|\\()[]{}<>");
 /** Most consecutive delimiter-separated parts the gate joins into one raw candidate. */
 export const MAX_RAW_SPAN = 8;
-// tsgolint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
+// oxlint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
 export const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const HASH_LINE = new RegExp(`^[0-9a-f]{${HASH_HEX_LENGTH}}$`);
-// tsgolint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
+// oxlint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; lines are short
 const EMAIL_ENTRY = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RAW_FORBIDDEN = /[\s"'`]/;
 

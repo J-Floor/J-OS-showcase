@@ -1,4 +1,4 @@
-/* tsgolint-disable no-hardcoded-ip -- addresses here are parser fixtures, nothing connects to them */
+/* oxlint-disable no-hardcoded-ip -- addresses here are parser fixtures, nothing connects to them */
 import { describe, expect, it } from "vitest";
 
 import {

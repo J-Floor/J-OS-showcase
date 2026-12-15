@@ -37,7 +37,7 @@ function PeekSlot<Row extends EntityRow>(props: {
 	descriptor: EntityDescriptor<Row>;
 	current: () => boolean;
 }): JSX.Element {
-	// tsgolint-disable-next-line solid-reactivity -- keyed: one descriptor per slot instance
+	// oxlint-disable-next-line solid-reactivity -- keyed: one descriptor per slot instance
 	const desc = props.descriptor;
 	const rows = desc.useRows();
 	const selection = createEntitySelection<Row>({
@@ -93,7 +93,7 @@ function PeekKind<Row extends EntityRow>(props: {
 	function current() {
 		return props.peeking()?.key === props.descriptor.key;
 	}
-	// tsgolint-disable-next-line solid-reactivity -- one descriptor per kind, for the host's life
+	// oxlint-disable-next-line solid-reactivity -- one descriptor per kind, for the host's life
 	const kind = props.descriptor;
 	const shown = createMorphHold(() => kind, current);
 	return (

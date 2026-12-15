@@ -44,7 +44,7 @@ function DraggableCard(props: {
 	onClick: () => void;
 	onHoverIntent?: (() => void) | undefined;
 }): JSX.Element {
-	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
+	// oxlint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
 	const draggable = createDraggable(props.task._id);
 	function offset(): Vec {
 		return props.transformFor(props.task._id, draggable.transform);
@@ -86,7 +86,7 @@ function Column(props: {
 	onCardHoverIntent?: ((task: Task) => void) | undefined;
 	onAdd: () => void;
 }): JSX.Element {
-	// tsgolint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
+	// oxlint-disable-next-line solid-reactivity -- solid-dnd takes a stable id at creation time
 	const droppable = createDroppable(props.id);
 	return (
 		<div
@@ -215,7 +215,7 @@ function Board(props: KanbanBoardProps): JSX.Element {
 		return props.tasks;
 	}
 	const overrides = createStatusOverrides({ tasks });
-	// tsgolint-disable-next-line solid-reactivity -- created once by the tab
+	// oxlint-disable-next-line solid-reactivity -- created once by the tab
 	const { selection, bulkDelete } = props.cards;
 	const groupDrag = createGroupDrag({ context, selection });
 	const batch = useTaskBatchActions();

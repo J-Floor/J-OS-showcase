@@ -135,7 +135,7 @@ const IGNORE_GLOBS = IGNORE_PATHS.map((pattern) => new Bun.Glob(pattern));
 const IPV4 =
 	/(?<!\d)(?<!\d\.)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\d)(?!\.\d)/g;
 const IPV6 =
-	// tsgolint-disable-next-line regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
+	// oxlint-disable-next-line regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
 	/(?<![0-9a-f:])[0-9a-f]{1,4}(?:(?::[0-9a-f]{1,4}){2,7}|(?::[0-9a-f]{1,4}){0,6}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?)(?![0-9a-f:])/gi;
 const NOT_AFTER_HEX = String.raw`(?<!(?<!%[0-9a-f])[0-9a-f])`;
 const MAC_SEPARATED = new RegExp(
@@ -163,13 +163,13 @@ const DEPLOYMENT_VAR = new RegExp(
 	String.raw`(?:\bCONVEX_DEPLOYMENT|[A-Z0-9_]*CONVEX_[A-Z0-9_]*URL)\b[^=:]*[=:]\s*["'\`]?(?:https?:\/\/|[a-z]+:)?${DEPLOYMENT_NAME}\b`
 );
 const URL_HOST =
-	// tsgolint-disable-next-line regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
+	// oxlint-disable-next-line regex-complexity -- a leak-gate pattern: changing it changes what the gate finds
 	/(?:(?<=\/\/)|(?<![\w.@/-]))((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])(?::\d+)?(\/[^\s"'`<>()[\]{}\\]*)?/gi;
 const NUMERIC_ID = /(?<![\w.])\d{9,13}(?!\w|\.\d)/g;
 const BLOB_CHAR = /[A-Za-z0-9+=]/;
 const ANY_PATH = /^\/./;
 const RAW_RUN_SPLIT = /[\s"'`]+/;
-// tsgolint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; runs are short
+// oxlint-disable-next-line super-linear-regex -- a leak-gate pattern: changing it changes what the gate finds; runs are short
 const RAW_EDGE = /^[()[\]{}<>,;:.]+|[()[\]{}<>,;:.]+$/g;
 
 /**
@@ -499,7 +499,7 @@ function hasCapabilityUrl(line: string): boolean {
 	return [...line.matchAll(URL_HOST)].some((match) => {
 		const host = match[1].toLowerCase();
 		// The path group is optional: undefined when the URL has no path.
-		// tsgolint-disable-next-line no-unnecessary-condition -- see above
+		// oxlint-disable-next-line no-unnecessary-condition -- see above
 		const path = match[2] ?? "";
 		return (
 			!ALLOWED_URLS.some(

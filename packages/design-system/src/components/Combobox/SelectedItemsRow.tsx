@@ -139,7 +139,7 @@ export function SelectedItemsRow<Item>(
 	// Everything is visible until the first measurement, so the row does not
 	// flash a `+X` badge on mount. Read once as the signal's initial value,
 	// not a tracked dependency (later changes flow through `measure()`).
-	// tsgolint-disable-next-line solid-reactivity -- initial value only, read once at setup
+	// oxlint-disable-next-line solid-reactivity -- initial value only, read once at setup
 	const [visibleCount, setVisibleCount] = createSignal(props.items.length);
 
 	function measure(): void {

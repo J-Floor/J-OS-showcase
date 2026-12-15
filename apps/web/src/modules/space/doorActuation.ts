@@ -105,7 +105,7 @@ function createDoorAttempts(
 		if (
 			action === undefined ||
 			view === undefined ||
-			// tsgolint-disable-next-line no-domain-decisions -- keeps the slot waiting while the attempt is still accepted; the view animates that wait
+			// oxlint-disable-next-line no-domain-decisions -- keeps the slot waiting while the attempt is still accepted; the view animates that wait
 			view?.actuation === "accepted"
 		)
 			return;
@@ -115,7 +115,7 @@ function createDoorAttempts(
 			finish(slot, { tone: "neutral", text: ACTION_COPY[action].sent });
 			return;
 		}
-		// tsgolint-disable-next-line no-domain-decisions -- shows the unconfirmed warning in place of the hold; the view words that one state differently
+		// oxlint-disable-next-line no-domain-decisions -- shows the unconfirmed warning in place of the hold; the view words that one state differently
 		if (view.actuation === "unconfirmed") {
 			finish(slot, {
 				tone: "warning",

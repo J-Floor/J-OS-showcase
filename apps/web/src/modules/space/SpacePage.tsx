@@ -117,7 +117,7 @@ function SpaceTabActions(props: {
 	const viewLog = viewLogAction(
 		"space",
 		{ can: useCan(), navigate: useNavigate() },
-		// tsgolint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
+		// oxlint-disable-next-line solid-reactivity -- read when the action runs (a click or a shortcut), so the tab on screen then names the log
 		() => SPACE_LOG_MODULE[props.activeTab()]
 	);
 	bindKeysOf([viewLog]).toPage("space-view-log");

@@ -16,7 +16,7 @@
 		"test": "bun test",
 		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
 		"lint": "bun run lint:logic",
-		"lint:logic": "bunx --bun oxlint --deny-warnings --report-unused-disable-directives -c .oxlintrc.json . && bun ../../packages/lint-typed/src/cli.ts",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts -c .oxlintrc.json . && bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{cjs,ts,json}\""
 	},
 	"dependencies": {

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the rail is one cohesive module: its day headers, rows, kind filters and end-of-list loader share one windowing and motion wiring, and splitting the file would scatter it */
 import { Key } from "@solid-primitives/keyed";
 import {
 	type Accessor,
@@ -93,6 +94,9 @@ type TimelineBaseProps = {
 	 *  the row's title link). Without it, or on a click with a modifier key or to
 	 *  another origin, the link is the browser's. */
 	onOpen?: ((href: string) => void) | undefined;
+	/** The search text: its matches are marked in each row's title. Empty or
+	 *  absent marks nothing. Reactive. */
+	highlight?: string | undefined;
 	/** Parts: a `Timeline.Empty` replaces the default empty state. */
 	children?: JSX.Element;
 };
@@ -227,6 +231,39 @@ function EmptyMessage(props: {
 	);
 }
 
+/** A day line of the rail: a plain day header, or the collapsible one when the
+ *  days open and close. */
+function DayLine(props: {
+	day: Extract<TimelineItem<TimelineEntry>, { kind: "day" }>;
+	collapsible: boolean;
+	onOpenDay: (dayKey: string, isOpen: boolean) => void;
+	measure: (element: HTMLElement) => void;
+}): JSX.Element {
+	return (
+		<Show
+			when={props.collapsible}
+			fallback={
+				<DayHeader
+					at={props.day.at}
+					index={props.day.index}
+					measure={props.measure}
+				/>
+			}
+		>
+			<CollapsibleDayHeader
+				at={props.day.at}
+				index={props.day.index}
+				dayKey={props.day.key}
+				count={props.day.count}
+				isOpenEnded={props.day.isOpenEnded}
+				collapsed={props.day.collapsed}
+				onOpenChange={props.onOpenDay}
+				measure={props.measure}
+			/>
+		</Show>
+	);
+}
+
 /** The rail's lines in one `<ul>`: windowed (spacers and a measured window)
  *  when `windowing` is set, else every line. */
 function RailLines(props: {
@@ -236,6 +273,7 @@ function RailLines(props: {
 	onOpen: ((href: string) => void) | undefined;
 	collapsible: boolean;
 	onOpenDay: (dayKey: string, isOpen: boolean) => void;
+	terms: string[];
 }): JSX.Element {
 	function measure(element: HTMLElement): void {
 		props.windowing?.measure(element);
@@ -264,27 +302,12 @@ function RailLines(props: {
 					<>
 						<Show when={lineOfKind(line(), "day")}>
 							{(day) => (
-								<Show
-									when={props.collapsible}
-									fallback={
-										<DayHeader
-											at={day().at}
-											index={day().index}
-											measure={measure}
-										/>
-									}
-								>
-									<CollapsibleDayHeader
-										at={day().at}
-										index={day().index}
-										dayKey={day().key}
-										count={day().count}
-										isOpenEnded={day().isOpenEnded}
-										collapsed={day().collapsed}
-										onOpenChange={props.onOpenDay}
-										measure={measure}
-									/>
-								</Show>
+								<DayLine
+									day={day()}
+									collapsible={props.collapsible}
+									onOpenDay={props.onOpenDay}
+									measure={measure}
+								/>
 							)}
 						</Show>
 						<Show when={lineOfKind(line(), "entry")}>
@@ -299,6 +322,7 @@ function RailLines(props: {
 										row().index
 									)}
 									onOpen={props.onOpen}
+									terms={props.terms}
 								/>
 							)}
 						</Show>
@@ -307,6 +331,12 @@ function RailLines(props: {
 			</Key>
 		</ul>
 	);
+}
+
+/** The search words: the query split on spaces, so each word marks on its own,
+ *  and a blank or trailing space marks nothing. */
+function searchTerms(query: string | undefined): string[] {
+	return query?.trim().split(/\s+/).filter(Boolean) ?? [];
 }
 
 /** Day headers only make sense in the time order "newest" gives: a "given"
@@ -395,6 +425,8 @@ export function Timeline(props: TimelineProps): JSX.Element {
 		firstOfEachId(ordered(props.entries, props.order ?? "newest"))
 	);
 
+	const terms = createMemo(() => searchTerms(props.highlight));
+
 	const filter: KindFilter = createKindFilter({
 		entries: unique,
 		collapseMuted: () => props.collapseMuted ?? true,
@@ -462,6 +494,7 @@ export function Timeline(props: TimelineProps): JSX.Element {
 						onOpen={props.onOpen}
 						collapsible={isCollapsible}
 						onOpenDay={collapsedDays.setOpen}
+						terms={terms()}
 					/>
 				</Show>
 				<ListEnd

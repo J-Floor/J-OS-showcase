@@ -92,6 +92,7 @@ export const timelineDemo = defineDemo({
 		<Timeline
 			entries={props.empty ? [] : entries}
 			collapseMuted={props.collapseMuted}
+			highlight={props.highlight}
 			{...(props.order === "given" ? { order: "given" as const } : {})}
 		>
 			<Show when={props.customEmpty}>
@@ -110,12 +111,14 @@ export const timelineDemo = defineDemo({
 		collapseMuted: { type: "boolean", default: true },
 		empty: { type: "boolean", default: false },
 		customEmpty: { type: "boolean", default: false },
+		highlight: { type: "text", default: "" },
 	},
 	presets: {
 		Collapsed: { collapseMuted: true },
 		Expanded: { collapseMuted: false },
 		Empty: { empty: true },
 		"Custom empty": { empty: true, customEmpty: true },
+		"Search Ada": { highlight: "ada" },
 	},
 });
 

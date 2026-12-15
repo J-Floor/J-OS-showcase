@@ -154,7 +154,7 @@ function FactValue(props: {
 			<Match
 				when={
 					props.fact.id === "agreement" &&
-					// tsgolint-disable-next-line no-domain-decisions -- renders the signed-agreement variant of the agreement fact
+					// oxlint-disable-next-line no-domain-decisions -- renders the signed-agreement variant of the agreement fact
 					props.fact.state === "signed"
 				}
 			>

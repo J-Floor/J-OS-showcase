@@ -88,7 +88,7 @@ export const doorActionContext = internalQuery({
 });
 
 /** Whether the caller may read door positions: the door opens for them. */
-// tsgolint-disable-next-line unicorn-consistent-boolean-name -- a Convex query reference, not a boolean: the name reads as the question it answers
+// oxlint-disable-next-line unicorn-consistent-boolean-name -- a Convex query reference, not a boolean: the name reads as the question it answers
 export const canSeeDoorPosition = internalQuery({
 	args: {},
 	handler: async (context): Promise<boolean> =>

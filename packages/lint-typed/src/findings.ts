@@ -6,12 +6,11 @@ import { join, relative } from "node:path";
 
 import { err, ok, type Result, ResultAsync } from "neverthrow";
 
+import { STDERR_TAIL_CHARS } from "./constants.ts";
 import { createDisableIndex } from "./disables.ts";
 import { toError } from "./errors.ts";
 import { decodeFrames, FRAME } from "./frames.ts";
 import { lineColumnLocator } from "./position.ts";
-
-const STDERR_TAIL_CHARS = 2000;
 
 /** A diagnostic as the binary reports it. Ranges are UTF-8 byte offsets. */
 export type Diagnostic = {
@@ -39,6 +38,11 @@ function isDiagnostic(body: unknown): body is Diagnostic {
 		typeof candidate.range?.pos === "number" &&
 		typeof candidate.message?.description === "string"
 	);
+}
+
+/** One finding as a report line: `path:line:column  rule  message`. */
+export function formatFinding(finding: Finding): string {
+	return `${finding.file}:${finding.line}:${finding.column}  ${finding.rule}  ${finding.message}`;
 }
 
 /** The diagnostics in the binary's output, or the error that stopped it. A
@@ -76,14 +80,16 @@ export function diagnosticsFrom(
 
 /**
  * The findings in one file (`file` is repo-relative): its diagnostics a disable
- * comment does not cover, then each directive problem in its text.
+ * comment does not cover, then each directive problem in its text. `typed` is
+ * the set of rule names lint:typed runs.
  */
 export function fileFindings(
 	file: string,
 	text: string,
-	diagnostics: Diagnostic[]
+	diagnostics: Diagnostic[],
+	typed: ReadonlySet<string>
 ): Result<Finding[], Error> {
-	return createDisableIndex(text, file).map((disables) => {
+	return createDisableIndex(text, file, typed).map((disables) => {
 		const locate = lineColumnLocator(text);
 		const findings: Finding[] = [];
 		for (const diagnostic of diagnostics) {
@@ -112,7 +118,8 @@ export function fileFindings(
 export async function findingsFrom(
 	root: string,
 	diagnostics: Diagnostic[],
-	files: string[]
+	files: string[],
+	typed: ReadonlySet<string>
 ): Promise<Result<Finding[], Error>> {
 	const byFile = new Map<string, Diagnostic[]>();
 	for (const diagnostic of diagnostics) {
@@ -129,7 +136,12 @@ export async function findingsFrom(
 			toError
 		);
 		if (read.isErr()) return err(read.error);
-		const found = fileFindings(file, read.value, byFile.get(file) ?? []);
+		const found = fileFindings(
+			file,
+			read.value,
+			byFile.get(file) ?? [],
+			typed
+		);
 		if (found.isErr()) return err(found.error);
 		findings.push(...found.value);
 	}

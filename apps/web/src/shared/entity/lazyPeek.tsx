@@ -22,7 +22,7 @@ export function lazyPeek<Row extends EntityRow>(
 		loading: () => null,
 		failed: () => null,
 		onFail: (props) => {
-			// tsgolint-disable-next-line solid-reactivity -- read once, when the load fails
+			// oxlint-disable-next-line solid-reactivity -- read once, when the load fails
 			props.onOpenChange(false);
 		},
 	});

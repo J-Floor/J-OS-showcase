@@ -46,7 +46,7 @@ export default defineConfig(({ command, mode }) => {
 		const env = loadEnv(mode, process.cwd(), "VITE_");
 		for (const name of REQUIRED) {
 			if (!env[name])
-				// tsgolint-disable-next-line no-throw -- Vite stops a build only on a throw from its config
+				// oxlint-disable-next-line no-throw -- Vite stops a build only on a throw from its config
 				throw new Error(`${name} must be set to build the TV app`);
 		}
 	}

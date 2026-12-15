@@ -52,6 +52,8 @@ function diagnosticAt(
 }
 
 const NO_STDERR = "";
+/** The typed rules these fixtures name. */
+const TYPED: ReadonlySet<string> = new Set(["must-use-result"]);
 
 describe("diagnosticsFrom", () => {
 	test("reads each diagnostic frame's body, in order", () => {
@@ -114,7 +116,12 @@ describe("fileFindings", () => {
 	test("reports a diagnostic at its line and column", () => {
 		const text = "const a = 1;\nsave();";
 		const diagnostic = diagnosticAt(text, "save", "must-use-result");
-		const result = fileFindings("apps/web/src/a.ts", text, [diagnostic]);
+		const result = fileFindings(
+			"apps/web/src/a.ts",
+			text,
+			[diagnostic],
+			TYPED
+		);
 
 		expect(result.isOk() && result.value).toEqual([
 			{
@@ -129,39 +136,50 @@ describe("fileFindings", () => {
 
 	test("drops a diagnostic a disable comment covers", () => {
 		const text =
-			"// tsgolint-disable-next-line must-use-result -- reason\nsave();";
+			"// oxlint-disable-next-line must-use-result -- reason\nsave();";
 		const diagnostic = diagnosticAt(text, "save", "must-use-result");
-		const result = fileFindings("apps/web/src/a.ts", text, [diagnostic]);
+		const result = fileFindings(
+			"apps/web/src/a.ts",
+			text,
+			[diagnostic],
+			TYPED
+		);
 
 		expect(result.isOk() && result.value).toEqual([]);
 	});
 
 	test("adds a finding for a disable comment that suppresses nothing", () => {
 		const text =
-			"// tsgolint-disable-next-line must-use-result -- reason\nsave();";
-		const result = fileFindings("apps/web/src/a.ts", text, []);
+			"// oxlint-disable-next-line must-use-result -- reason\nsave();";
+		const result = fileFindings("apps/web/src/a.ts", text, [], TYPED);
 
 		expect(
 			result.isOk() && result.value.map((finding) => finding.rule)
-		).toEqual(["unused-tsgolint-directive"]);
+		).toEqual(["unused-disable-directive"]);
 	});
 
-	test("adds a finding for a line-form tsgolint-disable", () => {
+	test("adds a finding for a line-form oxlint-disable", () => {
 		const result = fileFindings(
 			"apps/web/src/a.ts",
-			"// tsgolint-disable must-use-result\nsave();",
-			[]
+			"// oxlint-disable must-use-result\nsave();",
+			[],
+			TYPED
 		);
 
 		expect(
 			result.isOk() && result.value.map((finding) => finding.rule)
-		).toEqual(["invalid-tsgolint-directive"]);
+		).toEqual(["invalid-disable-directive"]);
 	});
 
 	test("counts a multibyte character before the diagnostic as one column", () => {
 		const text = "const label = 'é'; save();";
 		const diagnostic = diagnosticAt(text, "save", "must-use-result");
-		const result = fileFindings("apps/web/src/a.ts", text, [diagnostic]);
+		const result = fileFindings(
+			"apps/web/src/a.ts",
+			text,
+			[diagnostic],
+			TYPED
+		);
 
 		expect(result.isOk() && result.value[0]?.column).toBe(20);
 	});

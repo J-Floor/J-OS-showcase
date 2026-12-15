@@ -1139,3 +1139,116 @@ describe("collapsible days", () => {
 		expect(padAfter).toBeLessThan(padBefore);
 	});
 });
+
+test("marks the search matches in a plain title", () => {
+	render(() => (
+		<Timeline
+			entries={[
+				{
+					id: "mail",
+					at: 1_700_000_000_000,
+					kind: "Emails",
+					title: "Email sent to Ada",
+				},
+			]}
+			highlight="mail"
+		/>
+	));
+	expect(screen.getByText("mail", { selector: "mark" })).toBeInTheDocument();
+});
+
+test("marks the search matches inside a sentence's actor", () => {
+	render(() => (
+		<Timeline
+			entries={[
+				{
+					id: "sentence",
+					at: 1_700_000_000_000,
+					kind: "People",
+					title: "Ada Lovelace approved a perk for Lea Moser",
+					actor: "Ada Lovelace",
+					verb: "approved a perk for",
+					subject: "Lea Moser",
+				},
+			]}
+			highlight="ada"
+		/>
+	));
+	const mark = screen.getByText("Ada", { selector: "mark" });
+	expect(mark.closest("b")).not.toBeNull();
+});
+
+test("marks nothing without a highlight", () => {
+	const { container } = render(() => (
+		<Timeline
+			entries={[
+				{
+					id: "1",
+					at: 1_700_000_000_000,
+					kind: "Emails",
+					title: "Email sent to Ada",
+				},
+			]}
+		/>
+	));
+	expect(container.querySelector("mark")).toBeNull();
+});
+
+const adaEntry: TimelineEntry = {
+	id: "ada",
+	at: 1_700_000_000_000,
+	kind: "Emails",
+	title: "Email sent to Ada",
+};
+
+test("a whitespace-only highlight marks nothing", () => {
+	const { container } = render(() => (
+		<Timeline entries={[adaEntry]} highlight=" " />
+	));
+	expect(container.querySelector("mark")).toBeNull();
+});
+
+test("each word of a multi-word highlight is marked", () => {
+	const { container } = render(() => (
+		<Timeline
+			entries={[
+				{
+					id: "perk",
+					at: 1_700_000_000_000,
+					kind: "People",
+					title: "Ada approved the perk",
+				},
+			]}
+			highlight="ada perk"
+		/>
+	));
+	const marks = Array.from(
+		container.querySelectorAll("mark"),
+		(mark) => mark.textContent
+	);
+	expect(marks).toEqual(["Ada", "perk"]);
+});
+
+test("a trailing space in the highlight does not mark a space", () => {
+	const { container } = render(() => (
+		<Timeline entries={[adaEntry]} highlight="ada " />
+	));
+	const marks = Array.from(
+		container.querySelectorAll("mark"),
+		(mark) => mark.textContent
+	);
+	expect(marks).toEqual(["Ada"]);
+});
+
+test("changing the highlight through a signal updates the marks", () => {
+	const [query, setQuery] = createSignal("mail");
+	const { container } = render(() => (
+		<Timeline entries={[adaEntry]} highlight={query()} />
+	));
+	expect(screen.getByText("mail", { selector: "mark" })).toBeInTheDocument();
+	setQuery("ada");
+	expect(screen.getByText("Ada", { selector: "mark" })).toBeInTheDocument();
+	expect(container.querySelectorAll("mark")).toHaveLength(1);
+	setQuery("");
+	expect(container.querySelector("mark")).toBeNull();
+});

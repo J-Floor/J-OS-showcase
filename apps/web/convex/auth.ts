@@ -48,7 +48,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
 	},
 });
 
-// tsgolint-disable-next-line gated-endpoints -- the Better Auth component calls this trigger hook itself; no client reaches it
+// oxlint-disable-next-line gated-endpoints -- the Better Auth component calls this trigger hook itself; no client reaches it
 export const { onCreate } = authComponent.triggersApi();
 
 /**
