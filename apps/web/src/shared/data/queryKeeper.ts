@@ -15,6 +15,9 @@ type Kept = {
 	unsubscribe: () => void;
 	timer: ReturnType<typeof setTimeout>;
 	expiresAt: number;
+	/** Resolves once the query has answered, failed or been let go. */
+	answered: Promise<void>;
+	settle: () => void;
 };
 
 /**
@@ -57,6 +60,7 @@ function release(key: string): void {
 	clearTimeout(entry.timer);
 	kept.delete(key);
 	entry.unsubscribe();
+	entry.settle();
 }
 
 export function retain<Query extends FunctionReference<"query">>(
@@ -84,11 +88,19 @@ export function retain<Query extends FunctionReference<"query">>(
 		const oldest = kept.keys().next().value;
 		if (oldest !== undefined) release(oldest);
 	}
+	let settle!: () => void;
+	const answered = new Promise<void>((resolve) => {
+		settle = resolve;
+	});
 	const unsubscribe = client.onUpdate(
 		query,
 		args,
-		() => {},
-		() => {}
+		() => {
+			settle();
+		},
+		() => {
+			settle();
+		}
 	);
 	kept.set(key, {
 		unsubscribe,
@@ -96,7 +108,18 @@ export function retain<Query extends FunctionReference<"query">>(
 			release(key);
 		}, ttlMs),
 		expiresAt,
+		answered,
+		settle,
 	});
+}
+
+/** Resolves once a kept `query(args)` has answered, failed or been let go;
+ *  at once when the keeper does not hold it. */
+export function whenAnswered<Query extends FunctionReference<"query">>(
+	query: Query,
+	args: FunctionArgs<Query>
+): Promise<void> {
+	return kept.get(keyOf(query, args))?.answered ?? Promise.resolve();
 }
 
 /** A hint that `query(args)` is about to be read. Failures are ignored. */

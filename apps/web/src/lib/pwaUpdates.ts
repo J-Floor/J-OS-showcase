@@ -1,5 +1,12 @@
-import { createSignal, type Accessor } from "solid-js";
+import { createSignal } from "solid-js";
 
+import { markUpdateBoot } from "./updateBoot.ts";
+import {
+	transitionUpdate,
+	remainingHold,
+	type UpdateEvent,
+	type UpdateState,
+} from "./updateMachine.ts";
 import {
 	readPrecacheProgress,
 	UPDATE_CHANNEL,
@@ -23,7 +30,7 @@ type StartPwaUpdateChecksDeps = {
 
 const CHECK_INTERVAL_MS = 3_600_000;
 
-let checkNow: (() => Promise<void>) | undefined;
+let checkNow: (() => Promise<boolean>) | undefined;
 
 /**
  * Checks for a new build right away, on the registration that
@@ -32,11 +39,11 @@ let checkNow: (() => Promise<void>) | undefined;
  * and a new build, if one is waiting, reloads the page through
  * {@link startReloadOnUpdate}.
  *
- * Resolves once the check settles, and at once when there is no
- * registration or the device is offline. Never rejects.
+ * Reports whether a worker is installing when the check settles.
+ * Resolves to false immediately when offline or unregistered.
  */
-export function checkForUpdateNow(): Promise<void> {
-	return checkNow?.() ?? Promise.resolve();
+export function checkForUpdateNow(): Promise<boolean> {
+	return checkNow?.() ?? Promise.resolve(false);
 }
 
 /**
@@ -67,12 +74,14 @@ export function startPwaUpdateChecks(
 	// captured parameter itself) see the non-undefined type.
 	const sw = registration;
 
-	async function checkForUpdate(): Promise<void> {
-		if (!isOnline()) return;
+	async function checkForUpdate(): Promise<boolean> {
+		if (!isOnline()) return false;
 		await sw.update().catch(() => {
 			// A failed check (offline race, SW unregistered mid-flight) is not
 			// actionable here; the next trigger tries again.
 		});
+		// The updatefound event can still be queued when update() resolves.
+		return sw.installing !== null;
 	}
 
 	checkNow = checkForUpdate;
@@ -96,28 +105,24 @@ export function startPwaUpdateChecks(
 /** How long the overlay waits without any sign of progress before hiding. */
 export const UPDATE_OVERLAY_TIMEOUT_MS = 20_000;
 
-const [updating, setUpdating] = createSignal(false);
-
-/** True while a new build installs over the running one, until the reload
- * replaces the page (or the timeout gives up). Drives `UpdatingOverlay`. */
-export const isUpdating = updating;
-
-/** Test-only: force the signal, since it is a module-level singleton. */
-export function setUpdatingForTest(isForced: boolean): void {
-	setUpdating(isForced);
+const [update, setUpdate] = createSignal<UpdateState>({ kind: "idle" });
+export function isUpdating() {
+	return update().kind !== "idle";
+}
+export function updateProgress(): UpdateProgress | undefined {
+	const state = update();
+	return state.kind === "idle" ? undefined : state.progress;
 }
 
-const [progress, setProgress] = createSignal<UpdateProgress | undefined>();
-
-/** The new worker's precache progress while the update overlay shows;
- * `undefined` until its first message. Drives the overlay's progress bar. */
-export const updateProgress: Accessor<UpdateProgress | undefined> = progress;
-
-/** Test-only: force the progress, since it is a module-level singleton. */
+export function setUpdatingForTest(isForced: boolean): void {
+	setUpdate(
+		isForced ? { kind: "updating", progress: undefined } : { kind: "idle" }
+	);
+}
 export function setUpdateProgressForTest(
-	value: UpdateProgress | undefined
+	progress: UpdateProgress | undefined
 ): void {
-	setProgress(value);
+	if (isUpdating()) setUpdate({ kind: "updating", progress });
 }
 
 type ChannelLike = Pick<EventTarget, "addEventListener">;
@@ -134,6 +139,7 @@ type ServiceWorkerContainerLike = Pick<EventTarget, "addEventListener"> & {
 };
 
 type ReloadOnUpdateDeps = {
+	doc?: PwaUpdatesDocument;
 	/** `null` means no service-worker support. */
 	container?: ServiceWorkerContainerLike | null;
 	reload?: () => void;
@@ -147,6 +153,72 @@ function defaultContainer(): ServiceWorkerContainerLike | null {
 		: null;
 }
 
+function createUpdateDispatcher(doc: PwaUpdatesDocument, reload: () => void) {
+	let stall: ReturnType<typeof setTimeout> | undefined;
+	let expiry: ReturnType<typeof setTimeout> | undefined;
+	let frame: number | undefined;
+
+	function onVisibilityChange() {
+		if (doc.visibilityState === "hidden") {
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			frame = undefined;
+			clearTimeout(expiry);
+			send({ type: "tabHidden", now: performance.now() });
+		} else {
+			frame ??= requestAnimationFrame(() => {
+				frame = undefined;
+				send({ type: "frame", now: performance.now() });
+			});
+		}
+	}
+
+	function send(event: UpdateEvent) {
+		const previous = update();
+		const state = transitionUpdate(previous, event);
+		if (state === previous) return;
+		setUpdate(state);
+		scheduleStall(event, state);
+		applyHold(previous, state);
+	}
+	function scheduleStall(event: UpdateEvent, state: UpdateState) {
+		if (event.type === "start" || event.type === "progress") {
+			clearTimeout(stall);
+			stall = setTimeout(() => {
+				send({ type: "timeout" });
+			}, UPDATE_OVERLAY_TIMEOUT_MS);
+		}
+		if (state.kind === "pending" || state.kind === "reloading")
+			clearTimeout(stall);
+	}
+	function stopHold(previous: UpdateState) {
+		if (previous.kind === "complete" || previous.kind === "pending")
+			doc.removeEventListener("visibilitychange", onVisibilityChange);
+		if (frame !== undefined) cancelAnimationFrame(frame);
+		frame = undefined;
+		clearTimeout(expiry);
+	}
+	function applyHold(previous: UpdateState, state: UpdateState) {
+		if (state.kind === "idle" || state.kind === "reloading") {
+			stopHold(previous);
+			if (state.kind === "reloading") {
+				markUpdateBoot();
+				reload();
+			}
+			return;
+		}
+		if (state.kind === "updating") return;
+		if (previous.kind === "idle" || previous.kind === "updating") {
+			doc.addEventListener("visibilitychange", onVisibilityChange);
+			onVisibilityChange();
+		}
+		if (state.kind !== "pending" || state.since === null) return;
+		const wait = remainingHold(state, performance.now());
+		expiry = setTimeout(() => {
+			send({ type: "expiry", now: performance.now() });
+		}, Math.ceil(wait));
+	}
+	return send;
+}
 /**
  * Reloads the page onto a new build, and flags the update for the overlay.
  * Call at module load, before `registerSW`, so `controller` still reflects
@@ -162,56 +234,52 @@ function defaultContainer(): ServiceWorkerContainerLike | null {
  * The new worker also reports its precache progress on a BroadcastChannel;
  * each message shows the overlay and restarts its timeout.
  *
- * Returns a function to call with the registration once it exists: it shows
- * the overlay for a worker already installing, and for any later
- * `updatefound`.
  */
-export function startReloadOnUpdate(
-	deps: ReloadOnUpdateDeps = {}
-): (registration: ServiceWorkerRegistration | undefined) => void {
-	const container =
-		deps.container === undefined ? defaultContainer() : deps.container;
-
-	if (!container?.controller) {
-		return () => {};
-	}
-
-	const reload =
-		deps.reload ??
-		(() => {
+export function startReloadOnUpdate(deps: ReloadOnUpdateDeps = {}) {
+	const {
+		container = defaultContainer(),
+		doc = document,
+		reload = () => {
 			window.location.reload();
-		});
-
-	let isReloaded = false;
-	container.addEventListener("controllerchange", () => {
-		if (isReloaded) return;
-		isReloaded = true;
-		reload();
-	});
-
-	let hideTimer: ReturnType<typeof setTimeout> | undefined;
-	/** Shows the overlay and (re)starts its timeout. */
-	function showUpdating(): void {
-		setUpdating(true);
-		clearTimeout(hideTimer);
-		hideTimer = setTimeout(() => {
-			setUpdating(false);
-			setProgress(undefined);
-		}, UPDATE_OVERLAY_TIMEOUT_MS);
+		},
+	} = deps;
+	if (!container) return { watch: () => {}, onNeedReload: () => {} };
+	const workers = container;
+	const wasInitiallyControlled = Boolean(workers.controller);
+	let firstController = workers.controller;
+	const send = createUpdateDispatcher(doc, reload);
+	function onNeedReload() {
+		if (!firstController) return;
+		// Workbox can report the initial claim after controllerchange.
+		if (
+			!wasInitiallyControlled &&
+			firstController === workers.controller &&
+			!isUpdating()
+		)
+			return;
+		send({ type: "activate", now: performance.now() });
 	}
-
+	container.addEventListener("controllerchange", () => {
+		if (!firstController) {
+			firstController = workers.controller;
+			return;
+		}
+		send({ type: "activate", now: performance.now() });
+	});
 	const channel =
 		deps.channel === undefined ? defaultChannel() : deps.channel;
 	channel?.addEventListener("message", (event) => {
-		const received = readPrecacheProgress((event as MessageEvent).data);
-		if (!received) return;
-		setProgress(received);
-		showUpdating();
+		const progress = readPrecacheProgress((event as MessageEvent).data);
+		if (firstController && progress) send({ type: "progress", progress });
 	});
-
-	return function watchRegistration(registration): void {
+	function start() {
+		if (firstController) send({ type: "start" });
+	}
+	function watch(registration: ServiceWorkerRegistration | undefined) {
 		if (!registration) return;
-		if (registration.installing) showUpdating();
-		registration.addEventListener("updatefound", showUpdating);
-	};
+
+		if (registration.installing) start();
+		registration.addEventListener("updatefound", start);
+	}
+	return { watch, onNeedReload };
 }

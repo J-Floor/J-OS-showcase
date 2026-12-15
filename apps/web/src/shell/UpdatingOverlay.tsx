@@ -1,4 +1,4 @@
-import { Logo, ProgressBar, Spinner } from "@j-os/design-system";
+import { Logo } from "@j-os/design-system";
 import { onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 
@@ -21,9 +21,19 @@ function InertRoot() {
 	return null;
 }
 
-function isReady() {
+function fraction() {
 	const progress = updateProgress();
-	return progress !== undefined && progress.done >= progress.total;
+	if (!progress) return 0;
+	return progress.total === 0 ? 1 : progress.done / progress.total;
+}
+
+const FULL_PERCENT = 100;
+
+function caption() {
+	const progress = updateProgress();
+	if (!progress) return "Updating the app…";
+	if (fraction() === 1) return "Restarting…";
+	return `Updating · ${Math.floor((progress.done * FULL_PERCENT) / progress.total)}%`;
 }
 
 /**
@@ -31,8 +41,7 @@ function isReady() {
  * over the running one. The reload onto the new build removes it; without
  * it, the old UI followed by a sudden reload looks like a bug. It also blocks
  * pointer and keyboard input, so nothing is edited in the UI that is about to
- * be replaced. It shows the new worker's download progress once the first
- * report arrives, and a spinner until then (or when the browser sends none).
+ * be replaced. The logo itself shows the worker's download progress.
  */
 export function UpdatingOverlay() {
 	return (
@@ -44,27 +53,23 @@ export function UpdatingOverlay() {
 					role="status"
 					aria-label="Updating the app"
 				>
-					<Logo class={styles.logo} />
-					<Show
-						when={updateProgress()}
-						fallback={
-							<span aria-hidden="true">
-								<Spinner />
-							</span>
+					<div
+						class={styles.progress}
+						role="progressbar"
+						aria-label="Download progress"
+						aria-valuenow={
+							updateProgress()?.total === 0
+								? 1
+								: updateProgress()?.done
 						}
-					>
-						{(progress) => (
-							<ProgressBar
-								class={styles.progress}
-								value={progress().done}
-								max={progress().total}
-								label="Download progress"
-							/>
+						aria-valuemax={Math.max(
+							1,
+							updateProgress()?.total ?? 1
 						)}
-					</Show>
-					<p class={styles.label}>
-						{isReady() ? "Restarting…" : "Updating the app…"}
-					</p>
+					>
+						<Logo class={styles.logo} progress={fraction()} />
+					</div>
+					<p class={styles.label}>{caption()}</p>
 				</div>
 			</Portal>
 		</Show>

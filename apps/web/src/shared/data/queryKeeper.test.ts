@@ -14,20 +14,41 @@ import {
 	releaseAll,
 	retain,
 	setKeeperActive,
+	whenAnswered,
 } from "./queryKeeper.ts";
 
 function fakeClient() {
 	const unsubscribes: ReturnType<typeof vi.fn>[] = [];
-	const onUpdate = vi.fn(() => {
-		const unsub = vi.fn();
-		unsubscribes.push(unsub);
-		return unsub;
-	});
+	const handlers: { result: () => void; error: () => void }[] = [];
+	const onUpdate = vi.fn(
+		(
+			_query: unknown,
+			_args: unknown,
+			result: () => void,
+			error: () => void
+		) => {
+			handlers.push({ result, error });
+			const unsub = vi.fn();
+			unsubscribes.push(unsub);
+			return unsub;
+		}
+	);
 	return {
 		client: { disabled: false, onUpdate } as unknown as ConvexClient,
 		onUpdate,
 		unsubscribes,
+		handlers,
 	};
+}
+
+/** Whether `promise` has settled after a microtask. */
+async function settles(promise: Promise<void>): Promise<boolean> {
+	let hasSettled = false;
+	void promise.then(() => {
+		hasSettled = true;
+	});
+	await Promise.resolve();
+	return hasSettled;
 }
 
 describe("queryKeeper", () => {
@@ -152,5 +173,52 @@ describe("queryKeeper", () => {
 		bindQueryKeeper(fake.client);
 		retain(api.events.listEvents, {}, LINGER_TTL);
 		expect(fake.onUpdate).not.toHaveBeenCalled();
+	});
+
+	it("whenAnswered stays pending until the result arrives", async () => {
+		const fake = fakeClient();
+		bindQueryKeeper(fake.client);
+		prefetch(api.events.listEvents, {});
+		const answered = whenAnswered(api.events.listEvents, {});
+		expect(await settles(answered)).toBe(false);
+		fake.handlers[0].result();
+		expect(await settles(answered)).toBe(true);
+	});
+
+	it("whenAnswered resolves when the query fails", async () => {
+		const fake = fakeClient();
+		bindQueryKeeper(fake.client);
+		prefetch(api.events.listEvents, {});
+		const answered = whenAnswered(api.events.listEvents, {});
+		fake.handlers[0].error();
+		expect(await settles(answered)).toBe(true);
+	});
+
+	it("whenAnswered resolves when the entry is released", async () => {
+		const fake = fakeClient();
+		bindQueryKeeper(fake.client);
+		prefetch(api.events.listEvents, {});
+		const answered = whenAnswered(api.events.listEvents, {});
+		releaseAll();
+		expect(await settles(answered)).toBe(true);
+	});
+
+	it("whenAnswered resolves at once for a query the keeper does not hold", async () => {
+		const fake = fakeClient();
+		bindQueryKeeper(fake.client);
+		expect(await settles(whenAnswered(api.events.listEvents, {}))).toBe(
+			true
+		);
+	});
+
+	it("a re-retain keeps the answer still pending", async () => {
+		const fake = fakeClient();
+		bindQueryKeeper(fake.client);
+		prefetch(api.events.listEvents, {});
+		const answered = whenAnswered(api.events.listEvents, {});
+		prefetch(api.events.listEvents, {});
+		expect(await settles(answered)).toBe(false);
+		fake.handlers[0].result();
+		expect(await settles(answered)).toBe(true);
 	});
 });

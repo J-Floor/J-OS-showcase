@@ -38,7 +38,7 @@ export function pageItems(
 				navigate(module.path);
 			},
 			onHighlight: () => {
-				prefetchModule(module);
+				prefetchModule(module, can);
 			},
 		}));
 }
@@ -58,7 +58,7 @@ export function tabItems(
 			navigate(`/community?tab=${entry.tab}`);
 		},
 		onHighlight: () => {
-			prefetchModule(communityModule);
+			prefetchModule(communityModule, can);
 		},
 	}));
 	if (!can.I("view").the("Inventory")) return community;
@@ -74,7 +74,7 @@ export function tabItems(
 				navigate(`/inventory?tab=${entry.tab}`);
 			},
 			onHighlight: () => {
-				prefetchModule(inventoryModule);
+				prefetchModule(inventoryModule, can);
 			},
 		})),
 	];

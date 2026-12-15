@@ -12,6 +12,7 @@ import {
 	UPDATE_OVERLAY_TIMEOUT_MS,
 	updateProgress,
 } from "./pwaUpdates.ts";
+import { markUpdateBoot } from "./updateBoot.ts";
 
 /** A fake `document`: a real EventTarget (so `dispatchEvent` behaves exactly
  * like the DOM) plus a mutable `visibilityState`, avoiding jsdom entirely so
@@ -29,7 +30,10 @@ function createFakeRegistration(): {
 } {
 	const update = vi.fn().mockResolvedValue(undefined);
 	return {
-		registration: { update } as unknown as ServiceWorkerRegistration,
+		registration: {
+			update,
+			installing: null,
+		} as unknown as ServiceWorkerRegistration,
 		update,
 	};
 }
@@ -138,6 +142,32 @@ function createFakeWatchedRegistration(isInstalling: boolean) {
 	}) as unknown as ServiceWorkerRegistration;
 }
 
+vi.mock("./updateBoot.ts", () => ({ markUpdateBoot: vi.fn() }));
+function setupHold(hasController = true) {
+	const container = createFakeContainer(hasController);
+	const channel = createFakeChannel();
+	const doc = createFakeDoc();
+	const reload = vi.fn();
+	vi.stubGlobal("requestAnimationFrame", (callback: () => void) =>
+		setTimeout(callback, 16)
+	);
+	vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+	const { watch, onNeedReload } = startReloadOnUpdate({
+		container,
+		channel,
+		doc,
+		reload,
+	});
+	return {
+		watch,
+		activate: () => container.dispatchEvent(new Event("controllerchange")),
+		container,
+		channel,
+		doc,
+		reload,
+		onNeedReload,
+	};
+}
 describe("startReloadOnUpdate", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -145,32 +175,123 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.clearAllMocks();
 		vi.useRealTimers();
 	});
 
-	it("reloads once when a new worker takes over a controlled page", () => {
-		const container = createFakeContainer(true);
-		const reload = vi.fn();
-		startReloadOnUpdate({ container, channel: null, reload });
+	it.each(["workbox", "controller"])(
+		"holds from the full frame and reloads once via %s",
+		(source) => {
+			const { activate, reload, container, onNeedReload, channel } =
+				setupHold();
+			if (source === "workbox") onNeedReload();
+			else activate();
+			expect(isUpdating()).toBe(true);
+			expect(updateProgress()).toEqual({ done: 1, total: 1 });
+			vi.advanceTimersByTime(16 + 799);
+			expect(reload).not.toHaveBeenCalled();
+			expect(markUpdateBoot).not.toHaveBeenCalled();
+			container.dispatchEvent(new Event("controllerchange"));
+			onNeedReload();
+			channel.send({ type: "precache-progress", done: 1, total: 2 });
+			vi.advanceTimersByTime(1);
+			expect(markUpdateBoot).toHaveBeenCalledBefore(reload);
+			onNeedReload();
+			vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
+			expect(reload).toHaveBeenCalledTimes(1);
+			expect(isUpdating()).toBe(true);
+			expect(updateProgress()).toEqual({ done: 1, total: 1 });
+		}
+	);
 
-		container.dispatchEvent(new Event("controllerchange"));
-		container.dispatchEvent(new Event("controllerchange"));
+	it("credits the entire completed hold before activation", () => {
+		const { channel, activate, reload } = setupHold();
+		channel.send({ type: "precache-progress", done: 0, total: 0 });
+		vi.advanceTimersByTime(1200);
+		expect(reload).not.toHaveBeenCalled();
+		activate();
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
 
+	it("pauses the hold while hidden and cancels the stall timeout on activation", () => {
+		const { channel, activate, reload, doc } = setupHold();
+		channel.send({ type: "precache-progress", done: 1, total: 3 });
+		activate();
+		expect(updateProgress()).toEqual({ done: 3, total: 3 });
+		vi.advanceTimersByTime(16 + 400);
+		doc.visibilityState = "hidden";
+		doc.dispatchEvent(new Event("visibilitychange"));
+		vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
+		expect(isUpdating()).toBe(true);
+		doc.visibilityState = "visible";
+		doc.dispatchEvent(new Event("visibilitychange"));
+		vi.advanceTimersByTime(16 + 399);
+		expect(reload).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops the completed hold on a stall and waits for a new frame on late activation", () => {
+		const { channel, activate, reload, doc } = setupHold();
+		const remove = vi.spyOn(doc, "removeEventListener");
+		channel.send({ type: "precache-progress", done: 1, total: 1 });
+		vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
+		expect(isUpdating()).toBe(false);
+		expect(remove).toHaveBeenCalledTimes(1);
+		doc.visibilityState = "hidden";
+		activate();
+		vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
+		expect(reload).not.toHaveBeenCalled();
+		doc.visibilityState = "visible";
+		doc.dispatchEvent(new Event("visibilitychange"));
+		vi.advanceTimersByTime(16 + 799);
+		expect(reload).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(remove).toHaveBeenCalledTimes(2);
+	});
+
+	it("ignores first installation and claim but follows the next deploy in the same tab", () => {
+		const { watch, container, channel, reload, activate, onNeedReload } =
+			setupHold(false);
+		const registration = createFakeWatchedRegistration(true);
+		watch(registration);
+		channel.send({ type: "precache-progress", done: 1, total: 1 });
+		expect(isUpdating()).toBe(false);
+		container.controller = {};
+		activate();
+		onNeedReload();
+		vi.advanceTimersByTime(1000);
+		expect(isUpdating()).toBe(false);
+		expect(reload).not.toHaveBeenCalled();
+		registration.dispatchEvent(new Event("updatefound"));
+		expect(isUpdating()).toBe(true);
+		channel.send({ type: "precache-progress", done: 1, total: 2 });
+		expect(updateProgress()).toEqual({ done: 1, total: 2 });
+		container.controller = {};
+		activate();
+		vi.advanceTimersByTime(16 + 800);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not reload on a first install", () => {
 		const container = createFakeContainer(false);
 		const reload = vi.fn();
-		startReloadOnUpdate({ container, channel: null, reload });
-
+		const { onNeedReload } = startReloadOnUpdate({
+			container,
+			channel: null,
+			reload,
+		});
+		onNeedReload();
+		expect(isUpdating()).toBe(false);
 		container.dispatchEvent(new Event("controllerchange"));
 
 		expect(reload).not.toHaveBeenCalled();
 	});
 
 	it("does nothing without service-worker support", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: null,
 			channel: null,
 			reload: vi.fn(),
@@ -180,7 +301,7 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("shows the overlay when a worker is already installing at registration", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel: null,
 			reload: vi.fn(),
@@ -192,7 +313,7 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("shows the overlay on a later updatefound", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel: null,
 			reload: vi.fn(),
@@ -207,7 +328,7 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("never shows the overlay on a first install", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(false),
 			channel: null,
 			reload: vi.fn(),
@@ -221,7 +342,7 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("hides the overlay if no reload comes within the timeout", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel: null,
 			reload: vi.fn(),
@@ -236,7 +357,7 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("ignores an undefined registration", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel: null,
 			reload: vi.fn(),
@@ -300,8 +421,23 @@ describe("checkForUpdateNow", () => {
 			doc: createFakeDoc(),
 			isOnline: () => true,
 		});
-		await expect(checkForUpdateNow()).resolves.toBeUndefined();
+		await expect(checkForUpdateNow()).resolves.toBe(false);
 		expect(update).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it("reports an installing worker before updatefound fires", async () => {
+		const { registration, update } = createFakeRegistration();
+		const check = deferred();
+		update.mockReturnValueOnce(check.promise);
+		const stop = startPwaUpdateChecks(registration, {
+			doc: createFakeDoc(),
+			isOnline: () => true,
+		});
+		const pending = checkForUpdateNow();
+		Object.assign(registration, { installing: {} });
+		check.settle();
+		await expect(pending).resolves.toBe(true);
 		stop();
 	});
 
@@ -327,7 +463,7 @@ describe("checkForUpdateNow", () => {
 
 	it("resolves at once with no registration", async () => {
 		startPwaUpdateChecks(undefined);
-		await expect(checkForUpdateNow()).resolves.toBeUndefined();
+		await expect(checkForUpdateNow()).resolves.toBe(false);
 	});
 
 	it("resolves at once while offline, without calling update", async () => {
@@ -336,7 +472,7 @@ describe("checkForUpdateNow", () => {
 			doc: createFakeDoc(),
 			isOnline: () => false,
 		});
-		await expect(checkForUpdateNow()).resolves.toBeUndefined();
+		await expect(checkForUpdateNow()).resolves.toBe(false);
 		expect(update).not.toHaveBeenCalled();
 		stop();
 	});
@@ -417,7 +553,7 @@ describe("update progress", () => {
 
 	it("shows the overlay on a progress message before updatefound", () => {
 		const channel = createFakeChannel();
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel,
 			reload: vi.fn(),
@@ -431,7 +567,7 @@ describe("update progress", () => {
 	});
 
 	it("restarts the stall timer on updatefound", () => {
-		const watch = startReloadOnUpdate({
+		const { watch } = startReloadOnUpdate({
 			container: createFakeContainer(true),
 			channel: null,
 			reload: vi.fn(),

@@ -380,6 +380,7 @@ export function TableBody<Data extends Record<string, unknown>>(body: {
 }): JSX.Element {
 	return (
 		<Deferred
+			immediateOnReveal
 			hold={body.context.loading()}
 			fallback={<LoadingRows context={body.context} />}
 		>

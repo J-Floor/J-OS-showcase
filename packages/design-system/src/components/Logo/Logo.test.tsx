@@ -1,4 +1,5 @@
 import { render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 
 import { Logo, logoFrameMetrics } from "./Logo.tsx";
 
@@ -52,5 +53,22 @@ test("animated: each part masks itself with its own clip", () => {
 		expect(
 			container.querySelector(`[clip-path="url(#${id})"]`)
 		).not.toBeNull();
+	}
+});
+
+test("controlled progress moves both masks and the top edge in place", () => {
+	const [progress, setProgress] = createSignal(0);
+	const { container } = render(() => <Logo progress={progress()} />);
+	const clips = container.querySelectorAll("defs rect");
+	const edge = container.querySelector("svg > rect");
+	expect(clips).toHaveLength(2);
+	for (const fraction of [0, 0.25, 0.62, 0.85, 1]) {
+		setProgress(fraction);
+		for (const clip of clips) {
+			expect(clip).toHaveAttribute("y", String(296 * (1 - fraction)));
+			expect(clip).toBeInTheDocument();
+		}
+		expect(edge).toHaveAttribute("y", String(286 * (1 - fraction)));
+		expect(edge).toBeInTheDocument();
 	}
 });

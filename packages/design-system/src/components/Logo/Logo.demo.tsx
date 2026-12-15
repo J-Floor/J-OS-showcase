@@ -5,6 +5,8 @@ import { defineDemo } from "../../../demo/types.ts";
 
 import styles from "./Logo.demo.module.scss";
 
+const FULL_PERCENT = 100;
+
 export const logoDemo = defineDemo({
 	title: "Logo",
 	render: (props) => (
@@ -20,6 +22,9 @@ export const logoDemo = defineDemo({
 					props.variant as ComponentProps<typeof Logo>["variant"]
 				}
 				animated={props.animated}
+				progress={
+					props.controlled ? props.percent / FULL_PERCENT : undefined
+				}
 				title={props.labelled ? "J floor" : undefined}
 			/>
 		</span>
@@ -33,10 +38,13 @@ export const logoDemo = defineDemo({
 		size: { type: "number", default: 64 },
 		color: { type: "text", default: "var(--jf-fg-strong)" },
 		labelled: { type: "boolean", default: true },
+		controlled: { type: "boolean", default: false },
+		percent: { type: "number", default: 62 },
 		// One-shot reveal on mount; re-select the Logo demo to replay it.
 		animated: { type: "boolean", default: false },
 	},
 	presets: {
+		"Controlled reveal": { controlled: true, size: 88 },
 		Monogram: { variant: "monogram", size: 48 },
 		"Muted logo": { color: "var(--jf-fg-muted)" },
 		"Animated reveal": { animated: true, size: 96 },

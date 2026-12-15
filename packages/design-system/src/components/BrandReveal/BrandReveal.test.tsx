@@ -8,6 +8,7 @@ import {
 	installViewTransitions,
 	restoreViewTransitions,
 } from "../../test/viewTransitionFakes.ts";
+import { Deferred, setDeferredImmediate } from "../Deferred/Deferred.tsx";
 import { LOGO_PART } from "../Logo/Logo.tsx";
 
 import {
@@ -212,4 +213,51 @@ test("under reduced motion the swap is instant", () => {
 	page.setReady(true);
 	expect(start).not.toHaveBeenCalled();
 	expect(screen.getByText("App")).toBeInTheDocument();
+});
+
+test("the reveal skips the paint wait through a redirect, respects hold and defers later mounts", async ({
+	onTestFinished,
+}) => {
+	vi.useFakeTimers();
+	setDeferredImmediate(false);
+	onTestFinished(() => {
+		setDeferredImmediate(true);
+		vi.useRealTimers();
+	});
+	const [ready, setReady] = createSignal(false);
+	const [hold, setHold] = createSignal(true);
+	const [route, setRoute] = createSignal("");
+	render(() => (
+		<BrandReveal ready={ready()} splash={<Logo />}>
+			<Deferred immediateOnReveal fallback="waiting" hold={hold()}>
+				rows
+			</Deferred>
+			<Deferred fallback={null}>
+				<p>card skeleton</p>
+			</Deferred>
+			<Show when={route()} keyed>
+				{(name) => (
+					<Deferred immediateOnReveal fallback={<p>loading</p>}>
+						<p>{name}</p>
+					</Deferred>
+				)}
+			</Show>
+		</BrandReveal>
+	));
+	setReady(true);
+	expect(screen.getByText("waiting")).toBeInTheDocument();
+	setHold(false);
+	expect(screen.getByText("rows")).toBeInTheDocument();
+
+	await Promise.resolve();
+	setRoute("landing");
+	expect(screen.getByText("landing")).toBeInTheDocument();
+	expect(screen.queryByText("card skeleton")).toBeNull();
+
+	await vi.runAllTimersAsync();
+	expect(screen.getByText("card skeleton")).toBeInTheDocument();
+	setRoute("next");
+	expect(screen.getByText("loading")).toBeInTheDocument();
+	await vi.runAllTimersAsync();
+	expect(screen.getByText("next")).toBeInTheDocument();
 });

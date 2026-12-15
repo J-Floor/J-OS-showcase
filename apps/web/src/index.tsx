@@ -22,7 +22,12 @@ import { registerSW } from "virtual:pwa-register";
 
 import { App, ModuleRoutes } from "./app.tsx";
 import { APP_ROOT_ID } from "./lib/constants.ts";
-import { startPwaUpdateChecks, startReloadOnUpdate } from "./lib/pwaUpdates.ts";
+import {
+	isUpdating,
+	startPwaUpdateChecks,
+	startReloadOnUpdate,
+} from "./lib/pwaUpdates.ts";
+import { expireUnusedUpdateBoot } from "./lib/updateBoot.ts";
 import { SignIn } from "./modules/auth/SignIn.tsx";
 import {
 	CLI_APPROVE_PARAM,
@@ -48,6 +53,7 @@ import { UpdatingOverlay } from "./shell/UpdatingOverlay.tsx";
 
 function Root(props: ParentProps) {
 	bindConvexAuth();
+	expireUnusedUpdateBoot();
 	return (
 		<JFloorProvider>
 			<ThemeColorMeta />
@@ -75,6 +81,7 @@ const PRELOAD_RELOAD_COOLDOWN_MS = 10_000;
 // chunk (not a stale-deploy 404) must not reload forever, so a sessionStorage
 // timestamp caps it to at most one forced reload per 10s.
 window.addEventListener("vite:preloadError", () => {
+	if (isUpdating()) return;
 	const key = "jf:lastPreloadErrorReload";
 	const last = readStored("session", key).map((stored) =>
 		Number(stored ?? "0")
@@ -91,7 +98,7 @@ window.addEventListener("vite:preloadError", () => {
 });
 
 // Captures the controlling worker now, before registration can change it.
-const watchRegistration = startReloadOnUpdate();
+const { watch: watchRegistration, onNeedReload } = startReloadOnUpdate();
 
 function onRegisteredSW(
 	_swUrl: string,
@@ -101,7 +108,7 @@ function onRegisteredSW(
 	watchRegistration(registration);
 }
 
-registerSW({ onRegisteredSW });
+registerSW({ onRegisteredSW, onNeedReload });
 
 render(
 	() => (

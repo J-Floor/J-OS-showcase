@@ -1,3 +1,4 @@
+import { api } from "../../../convex/_generated/api";
 import { ICONS } from "../../shared/icons.ts";
 import { lazyPage } from "../../shared/lazyPage.tsx";
 import { PAGE_LABEL } from "../../shared/log/moduleLabels.ts";
@@ -13,4 +14,16 @@ export const spaceModule: ModuleManifest = {
 	view: lazyPage(() =>
 		import("./SpacePage.tsx").then((loaded) => loaded.SpacePage)
 	),
+	listQueries: [
+		{ query: api.people.getCurrentPerson },
+		{ query: api.door.doorContacts },
+		{
+			query: api.wifi.get,
+			needs: { action: "view", subject: "SpaceInfo" },
+		},
+		{
+			query: api.occupancy.current,
+			needs: { action: "view", subject: "SpaceInfo" },
+		},
+	],
 };

@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api";
 import { isOlder } from "../../convex/lib/builds.ts";
 import { BUILD_ID } from "../lib/buildId.ts";
 import { APP_NAME } from "../lib/constants.ts";
-import { checkForUpdateNow } from "../lib/pwaUpdates.ts";
+import { checkForUpdateNow, isUpdating } from "../lib/pwaUpdates.ts";
 import { useQuery } from "../shared/data/useQuery.ts";
 
 import styles from "./UpdateGate.module.scss";
@@ -15,8 +15,8 @@ const UPDATE_TITLE = `Update ${APP_NAME}`;
 /** Checks for the new build first, so the reload loads it rather than the
  *  same bundle again. */
 async function checkThenReload(): Promise<void> {
-	await checkForUpdateNow();
-	window.location.reload();
+	const isInstalling = await checkForUpdateNow();
+	if (!isInstalling && !isUpdating()) window.location.reload();
 }
 
 function UpdateNotice() {

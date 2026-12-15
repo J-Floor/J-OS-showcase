@@ -14,6 +14,7 @@ import {
 	type TransitionKind,
 } from "../../utils/viewTransition.ts";
 import { hasLayoutBox } from "../../utils/visibleArea.ts";
+import { RevealContent } from "../Deferred/Deferred.tsx";
 import { LOGO_PART, logoFrameMetrics } from "../Logo/Logo.tsx";
 
 import styles from "./BrandReveal.module.scss";
@@ -152,7 +153,7 @@ export function BrandReveal(props: BrandRevealProps): JSX.Element {
 				</div>
 			}
 		>
-			{props.children}
+			<RevealContent>{props.children}</RevealContent>
 		</Show>
 	);
 }

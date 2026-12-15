@@ -1,6 +1,33 @@
-import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+	createContext,
+	useContext,
+	untrack,
+	createSignal,
+	onCleanup,
+	onMount,
+	Show,
+	type JSX,
+} from "solid-js";
 
 import { afterPaint } from "../../utils/afterPaint.ts";
+
+const RevealPaint = createContext<() => boolean>(() => false);
+
+/** The splash has already painted. Build ready content for the reveal
+ * snapshot, including routes mounted by a redirect before the next paint. */
+export function RevealContent(props: { children: JSX.Element }): JSX.Element {
+	let isBeforePaint = true;
+	onCleanup(
+		afterPaint(() => {
+			isBeforePaint = false;
+		})
+	);
+	return (
+		<RevealPaint.Provider value={() => isBeforePaint}>
+			{props.children}
+		</RevealPaint.Provider>
+	);
+}
 
 let isImmediate = false;
 
@@ -16,6 +43,8 @@ export type DeferredProps = {
 	fallback: Parameters<typeof Show>[0]["fallback"];
 	children: JSX.Element;
 	hold?: boolean | undefined;
+	/** Skip the paint wait when mounted for the first BrandReveal snapshot. */
+	immediateOnReveal?: boolean | undefined;
 };
 
 /**
@@ -41,7 +70,11 @@ export type DeferredProps = {
  * render the same fallback.
  */
 export function Deferred(props: DeferredProps): JSX.Element {
-	const [ready, setReady] = createSignal(isImmediate);
+	const [ready, setReady] = createSignal(
+		isImmediate ||
+			(untrack(() => props.immediateOnReveal) === true &&
+				useContext(RevealPaint)())
+	);
 	onMount(() => {
 		if (ready()) return;
 		onCleanup(afterPaint(() => setReady(true)));

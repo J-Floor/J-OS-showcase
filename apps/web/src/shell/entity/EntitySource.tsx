@@ -32,6 +32,7 @@ function EntitySourceRows<Row extends EntityRow>(props: {
 	// component instance (a different descriptor mounts a different `<Show>`
 	// child), and `useRows()` is a hook factory that must be called exactly
 	// once during setup, like `useQuery` itself.
+	const can = useCan();
 	const openEntity = useOpenEntity();
 	// oxlint-disable-next-line solid-reactivity -- one-time hook-factory call, not a reactive prop read
 	const rows = props.descriptor.useRows();
@@ -54,7 +55,7 @@ function EntitySourceRows<Row extends EntityRow>(props: {
 				},
 				onHighlight: () => {
 					const module = descriptorModule(desc);
-					if (module) prefetchModule(module);
+					if (module) prefetchModule(module, can);
 					warmPeek(desc);
 					prefetchRow(row);
 				},

@@ -3,7 +3,9 @@ import { cleanup, render, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
-vi.mock("../lib/pwaUpdates.ts", () => ({ checkForUpdateNow: () => {} }));
+vi.mock("../lib/pwaUpdates.ts", () => ({
+	checkForUpdateNow: () => Promise.resolve(false),
+}));
 
 import { AppErrorBoundary } from "./AppErrorBoundary.tsx";
 

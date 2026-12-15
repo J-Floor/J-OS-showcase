@@ -7,24 +7,23 @@ import {
 } from "@solidjs/router";
 import { useMutation } from "convex-solidjs";
 import {
-	type Accessor,
+	Match,
+	Switch,
 	createEffect,
-	createSignal,
+	createMemo,
 	For,
-	onCleanup,
-	onMount,
 	type ParentProps,
 	Show,
 } from "solid-js";
 
 import { api } from "../../convex/_generated/api";
-import { isAccessTier } from "../../convex/lib/roles.ts";
 import { AbilityProvider, Can } from "../lib/ability.tsx";
 import { authClient } from "../lib/auth.ts";
 import { BUILD_ID } from "../lib/buildId.ts";
 import { ignoreFailure } from "../lib/call.ts";
 import { APP_NAME } from "../lib/constants.ts";
 import { isUpdating } from "../lib/pwaUpdates.ts";
+import { consumeUpdateBoot } from "../lib/updateBoot.ts";
 import { AppErrorBoundary } from "../shared/AppErrorBoundary.tsx";
 import { ottPending } from "../shared/data/convex.ts";
 import { useQuery } from "../shared/data/useQuery.ts";
@@ -35,10 +34,10 @@ import { modules } from "../shell/registry.ts";
 import { railLanding } from "../shell/Sidebar/brandLanding.ts";
 import { Splash } from "../shell/Splash.tsx";
 
+import { gateOf, bootViewOf } from "./bootMachine.ts";
+import { useBootSplash } from "./useBootSplash.ts";
 import { useRole } from "./useRole.ts";
 import { viewKeysFor } from "./viewKeys.ts";
-
-type RoleData = ReturnType<ReturnType<typeof useRole>["data"]>;
 
 export function ModuleRoutes() {
 	// Per-route boundary (rather than relying on AuthedGate's coarse catch-all):
@@ -77,11 +76,13 @@ export function ModuleRoutes() {
 	);
 }
 
-export const SPLASH_MIN_MS = 900;
-
 // Routes worth remembering as a landing target. `/` and `/signin` are excluded
 // so we never redirect into a loop or away from a signed-out user.
 const MODULE_PATHS = new Set(modules.map((entry) => entry.path));
+
+function landingPath(last: string | null | undefined) {
+	return last && MODULE_PATHS.has(last) ? last : (modules[0]?.path ?? "/");
+}
 
 /**
  * Index route (`/`): send the user to the last module route they viewed,
@@ -89,12 +90,7 @@ const MODULE_PATHS = new Set(modules.map((entry) => entry.path));
  */
 export function LandingRedirect() {
 	const lastPath = useQuery(api.people.getLastPath, {});
-	const fallback = modules[0]?.path ?? "/";
 	const location = useLocation();
-	function target() {
-		const last = lastPath.data();
-		return last && MODULE_PATHS.has(last) ? last : fallback;
-	}
 	return (
 		// Gate on data presence, not `!isLoading()`: convex-solidjs returns
 		// undefined with isLoading=false on the first render (before the live
@@ -104,7 +100,9 @@ export function LandingRedirect() {
 		<Show when={lastPath.data() !== undefined} fallback={<LoadingScreen />}>
 			{/* Carry the query along: `/?notifications=open` (the email footer
 			    link) must still open the sheet on whichever page this lands. */}
-			<Navigate href={`${target()}${location.search}`} />
+			<Navigate
+				href={`${landingPath(lastPath.data())}${location.search}`}
+			/>
 		</Show>
 	);
 }
@@ -182,104 +180,68 @@ export function RoleGate(props: ParentProps) {
 	const role = useRole();
 	const onboarding = useQuery(api.onboarding.getState, {});
 
-	// Hold the splash for at least the reveal animation's length, so a fast boot
-	// (data ready in <1s) doesn't cut the animation off mid-play. The timer
-	// starts when the splash first mounts (app start).
-	const [minElapsed, setMinElapsed] = createSignal(false);
-	onMount(() => {
-		const timer = setTimeout(() => setMinElapsed(true), SPLASH_MIN_MS);
-		onCleanup(() => {
-			clearTimeout(timer);
-		});
-	});
-
-	function showSplash(): boolean {
-		// Signed out → redirect, no splash hold. Signed in: keep the splash
-		// until both queries' first result AND the minimum animation time.
-		// The `useQuery` wrapper's default `keepPreviousData` keeps `data()`
-		// defined across later refetches, so this never re-splashes
-		// mid-session (e.g. on nav).
-		return (
-			session().isPending ||
-			ottPending() ||
-			(Boolean(session().data) &&
-				(role.data() === undefined ||
-					onboarding.data() === undefined ||
-					!minElapsed()))
-		);
+	function signedIn() {
+		return Boolean(session().data);
 	}
-
-	// The signed-in shell, the one with the sidebar the splash unfolds into.
-	function landsOnRail(): boolean {
-		return (
-			Boolean(session().data) &&
-			!(onboarding.data()?.needsOnboarding ?? false) &&
-			isAccessTier(role.data())
-		);
+	const lastPath = useQuery(api.people.getLastPath, {}, () => ({
+		enabled: signedIn() && location.pathname === "/",
+	}));
+	const gate = createMemo(() =>
+		gateOf({
+			isSessionPending: session().isPending || ottPending(),
+			isSignedIn: signedIn(),
+			role: role.data(),
+			needsOnboarding: onboarding.data()?.needsOnboarding,
+		})
+	);
+	const page = createMemo(() => {
+		let path = location.pathname;
+		if (path === "/") {
+			const last = lastPath.data();
+			if (last === undefined) return last;
+			path = landingPath(last);
+		}
+		return modules.find((entry) => entry.path === path) ?? null;
+	});
+	const entry = consumeUpdateBoot() ? "paint" : "growth";
+	const splash = useBootSplash({ entry, gate, page });
+	const view = createMemo(() => bootViewOf(gate(), splash()));
+	function appRole() {
+		const current = view();
+		return current.kind === "app" ? current.role : undefined;
 	}
 
 	return (
-		// The splash's logo unfolds into the sidebar, or on a phone its
-		// frame grows into the screen. Without the sidebar's shell to land
-		// on, or while the app is updating (its overlay covers everything),
-		// the swap is instant.
 		<BrandReveal
-			ready={!showSplash()}
-			animate={landsOnRail() && !isUpdating()}
-			splash={<Splash />}
+			ready={view().kind !== "splash"}
+			animate={gate().kind === "app" && !isUpdating()}
+			splash={<Splash animated={entry === "growth"} />}
 			landing={railLanding}
 		>
-			<Show
-				when={session().data}
-				fallback={
-					// A deep link (the TV's pairing QR) survives sign-in.
-					<Navigate
-						href={signInHref(
-							`${location.pathname}${location.search}`
+			<AppErrorBoundary>
+				<Switch>
+					<Match when={view().kind === "signedOut"}>
+						<Navigate
+							href={signInHref(
+								`${location.pathname}${location.search}`
+							)}
+						/>
+					</Match>
+					<Match when={view().kind === "needsOnboarding"}>
+						<Navigate href="/onboarding" />
+					</Match>
+					<Match when={view().kind === "noAccess"}>
+						<NoAccess />
+					</Match>
+					<Match when={appRole()}>
+						{(currentRole) => (
+							<AbilityProvider role={currentRole()}>
+								{props.children}
+							</AbilityProvider>
 						)}
-					/>
-				}
-			>
-				<AuthedContent
-					role={role.data}
-					needsOnboarding={() =>
-						onboarding.data()?.needsOnboarding ?? false
-					}
-				>
-					{props.children}
-				</AuthedContent>
-			</Show>
+					</Match>
+				</Switch>
+			</AppErrorBoundary>
 		</BrandReveal>
-	);
-}
-
-/**
- * The signed-in decision, rendered only after {@link RoleGate} has resolved both
- * queries — so `role`/`needsOnboarding` are settled values, never transient
- * `undefined`. Every role shares the same shell; what each sees is
- * gated per-affordance via the CASL ability provided here.
- */
-function AuthedContent(
-	props: ParentProps & {
-		role: Accessor<RoleData>;
-		needsOnboarding: Accessor<boolean>;
-	}
-) {
-	function hasAccess(): boolean {
-		return isAccessTier(props.role());
-	}
-	return (
-		<AppErrorBoundary>
-			<Show
-				when={!props.needsOnboarding()}
-				fallback={<Navigate href="/onboarding" />}
-			>
-				<Show when={hasAccess()} fallback={<NoAccess />}>
-					<AbilityProvider role={props.role() ?? "none"}>
-						{props.children}
-					</AbilityProvider>
-				</Show>
-			</Show>
-		</AppErrorBoundary>
 	);
 }

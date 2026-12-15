@@ -1,5 +1,4 @@
 import { api } from "../../../convex/_generated/api";
-import { prefetch } from "../../shared/data/queryKeeper.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { lazyPage } from "../../shared/lazyPage.tsx";
 import { PAGE_LABEL } from "../../shared/log/moduleLabels.ts";
@@ -15,8 +14,5 @@ export const tasksModule: ModuleManifest = {
 	view: lazyPage(() =>
 		import("./TasksPage.tsx").then((loaded) => loaded.TasksPage)
 	),
-	prefetch: () => {
-		prefetch(api.tasks.list, {});
-		prefetch(api.projects.list, {});
-	},
+	listQueries: [{ query: api.tasks.list }, { query: api.projects.list }],
 };

@@ -1,6 +1,7 @@
 import { Icon, createHoverIntent, morphPart } from "@j-os/design-system";
 import { A } from "@solidjs/router";
 
+import { useCan } from "../../lib/ability.tsx";
 import type { ModuleManifest } from "../../shared/moduleManifest.ts";
 import { prefetchModule } from "../prefetchModule.ts";
 
@@ -16,8 +17,9 @@ export function NavItem(props: {
 	onPick?: () => void;
 	hasId?: boolean;
 }) {
+	const can = useCan();
 	const hoverIntent = createHoverIntent(() => {
-		prefetchModule(props.module);
+		prefetchModule(props.module, can);
 	});
 	return (
 		<A
@@ -31,7 +33,7 @@ export function NavItem(props: {
 			onPointerEnter={hoverIntent.onPointerEnter}
 			onPointerLeave={hoverIntent.onPointerLeave}
 			onFocus={() => {
-				prefetchModule(props.module);
+				prefetchModule(props.module, can);
 			}}
 			onClick={() => props.onPick?.()}
 		>

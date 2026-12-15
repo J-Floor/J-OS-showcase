@@ -1,5 +1,4 @@
 import { api } from "../../../convex/_generated/api";
-import { prefetch } from "../../shared/data/queryKeeper.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { lazyPage } from "../../shared/lazyPage.tsx";
 import { PAGE_LABEL } from "../../shared/log/moduleLabels.ts";
@@ -15,7 +14,5 @@ export const eventsModule: ModuleManifest = {
 	view: lazyPage(() =>
 		import("./EventsPage.tsx").then((loaded) => loaded.EventsPage)
 	),
-	prefetch: () => {
-		prefetch(api.events.listEvents, {});
-	},
+	listQueries: [{ query: api.events.listEvents }],
 };

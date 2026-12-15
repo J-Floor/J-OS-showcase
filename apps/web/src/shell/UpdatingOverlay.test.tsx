@@ -62,11 +62,17 @@ test("the app root is inert while the overlay shows", async () => {
 	expect(appRoot).not.toHaveAttribute("inert");
 });
 
-test("spinner until the first progress message", async () => {
+test("the same logo reports indeterminate progress until the first message", async () => {
 	render(() => <UpdatingOverlay />);
 	setUpdatingForTest(true);
 	await screen.findByRole("status", { name: "Updating the app" });
-	expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+	const bar = screen.getByRole("progressbar", { name: "Download progress" });
+	expect(bar).not.toHaveAttribute("aria-valuenow");
+	const edge = bar.querySelector("svg > rect");
+	expect(edge).toHaveAttribute("y", "286");
+	setUpdateProgressForTest({ done: 3, total: 12 });
+	expect(edge).toHaveAttribute("y", "214.5");
+	expect(screen.getByRole("progressbar")).toBe(bar);
 });
 
 test("shows done of total as a progress bar", async () => {
@@ -76,7 +82,7 @@ test("shows done of total as a progress bar", async () => {
 	const bar = await screen.findByRole("progressbar");
 	expect(bar).toHaveAttribute("aria-valuenow", "3");
 	expect(bar).toHaveAttribute("aria-valuemax", "12");
-	expect(screen.getByText("Updating the app…")).toBeInTheDocument();
+	expect(screen.getByText("Updating · 25%")).toBeInTheDocument();
 });
 
 test("says Restarting when every file is in", async () => {
@@ -104,5 +110,18 @@ test("an open bar follows each new report, then says Restarting", async () => {
 	expect(screen.getByRole("progressbar")).toBe(bar);
 	setUpdateProgressForTest({ done: 12, total: 12 });
 	expect(bar).toHaveAttribute("aria-valuenow", "12");
+	expect(bar.querySelector("svg > rect")).toHaveAttribute("y", "0");
 	expect(screen.getByText("Restarting…")).toBeInTheDocument();
 });
+
+test.each([29, 57])(
+	"keeps an exact %i percent in the caption",
+	async (done) => {
+		render(() => <UpdatingOverlay />);
+		setUpdatingForTest(true);
+		setUpdateProgressForTest({ done, total: 100 });
+		expect(
+			await screen.findByText(`Updating · ${done}%`)
+		).toBeInTheDocument();
+	}
+);

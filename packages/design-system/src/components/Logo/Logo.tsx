@@ -15,6 +15,8 @@ export type LogoProps = {
 	 * bottom, its top edge rising, revealing the (fixed, undistorted) mark
 	 * inside. No-op under `prefers-reduced-motion`. Defaults to static. */
 	animated?: boolean | undefined;
+	/** Control the full logo reveal from 0 to 1, overriding animated. */
+	progress?: number | undefined;
 	class?: string | undefined;
 };
 
@@ -25,6 +27,7 @@ const FRAME_WIDTH = 131.221;
 const FRAME_HEIGHT = 296;
 const FRAME_STROKE = 9.68;
 const FRAME_CORNER = 6.45;
+const EDGE_TRAVEL = 286;
 const CLIP_WIDTH = 132;
 
 const FRAME_VIEW_BOX = `0 0 ${FRAME_WIDTH} ${FRAME_HEIGHT}`;
@@ -65,14 +68,19 @@ function clipReference(
 
 /** Reveals the full lockup from the bottom (see .clip). Its static full size
  *  is the reduced-motion fallback, so the mark stays visible. */
-function FullClip(props: { id: string }): JSX.Element {
+function FullClip(props: {
+	id: string;
+	remaining: number | undefined;
+}): JSX.Element {
 	return (
 		<defs>
 			<clipPath id={props.id}>
 				<rect
-					class={styles.clip}
+					class={
+						props.remaining === undefined ? styles.clip : undefined
+					}
 					x="0"
-					y="0"
+					y={FRAME_HEIGHT * (props.remaining ?? 0)}
 					width={CLIP_WIDTH}
 					height={FRAME_HEIGHT}
 				/>
@@ -87,7 +95,15 @@ function FullClip(props: { id: string }): JSX.Element {
  * single-SVG logo pixel for pixel and the reveal clips both alike. They are
  * separate elements so a View Transition can move each on its own.
  */
-function FullMark(props: MarkProps): JSX.Element {
+function FullMark(props: MarkProps & Pick<LogoProps, "progress">): JSX.Element {
+	function remaining() {
+		return props.progress === undefined
+			? undefined
+			: 1 - Math.min(1, Math.max(0, props.progress));
+	}
+	function masked() {
+		return props.progress !== undefined || Boolean(props.animated);
+	}
 	function frameClip(): string {
 		return `${props.clipId}-frame`;
 	}
@@ -103,11 +119,11 @@ function FullMark(props: MarkProps): JSX.Element {
 					fill="currentColor"
 					xmlns="http://www.w3.org/2000/svg"
 				>
-					<Show when={props.animated}>
-						<FullClip id={frameClip()} />
+					<Show when={masked()}>
+						<FullClip remaining={remaining()} id={frameClip()} />
 					</Show>
 					<path
-						clip-path={clipReference(props.animated, frameClip())}
+						clip-path={clipReference(masked(), frameClip())}
 						fill-rule="evenodd"
 						clip-rule="evenodd"
 						d="M125.099 0.00837862C128.509 0.180634 131.221 2.99195 131.221 6.43478V289.565C131.221 293.008 128.509 295.819 125.099 295.992L124.767 296H6.45349C3.00065 296 0.181159 293.296 0.00840298 289.896L0 289.565V6.43478C0 2.88095 2.88933 6.9094e-08 6.45349 0H124.767L125.099 0.00837862ZM9.68023 286.348H121.541V9.65217H9.68023V286.348Z"
@@ -115,11 +131,15 @@ function FullMark(props: MarkProps): JSX.Element {
 					{/* The growing box's top edge: a full-width bar that rises
 					    with the reveal (see .topEdge); rests over the frame's
 					    own top border at the end. */}
-					<Show when={props.animated}>
+					<Show when={masked()}>
 						<rect
-							class={styles.topEdge}
+							class={
+								props.progress === undefined
+									? styles.topEdge
+									: undefined
+							}
 							x="0"
-							y="0"
+							y={EDGE_TRAVEL * (remaining() ?? 0)}
 							width={CLIP_WIDTH}
 							height={FRAME_STROKE}
 						/>
@@ -133,11 +153,11 @@ function FullMark(props: MarkProps): JSX.Element {
 					fill="currentColor"
 					xmlns="http://www.w3.org/2000/svg"
 				>
-					<Show when={props.animated}>
-						<FullClip id={markClip()} />
+					<Show when={masked()}>
+						<FullClip remaining={remaining()} id={markClip()} />
 					</Show>
 					<path
-						clip-path={clipReference(props.animated, markClip())}
+						clip-path={clipReference(masked(), markClip())}
 						d="M83.8954 81.3962C83.8954 91.2205 78.1666 96.5217 66.7092 96.5217H47.3256V89.1004H66.7869C71.4954 89.1004 74.0071 86.3433 74.0071 81.8906V54.6098H53.9954V47.1884H83.8954V81.3962Z"
 					/>
 				</svg>
@@ -210,7 +230,11 @@ export function Logo(props: LogoProps): JSX.Element {
 			<Show
 				when={(props.variant ?? "logo") === "monogram"}
 				fallback={
-					<FullMark animated={props.animated} clipId={clipId} />
+					<FullMark
+						progress={props.progress}
+						animated={props.animated}
+						clipId={clipId}
+					/>
 				}
 			>
 				<Monogram animated={props.animated} clipId={clipId} />

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	query: { data: (): string | undefined => undefined },
-	checkForUpdateNow: vi.fn(),
+	checkForUpdateNow: vi.fn<() => Promise<boolean>>(),
+	isUpdating: false,
 	reload: vi.fn(),
 	calls: [] as string[],
 }));
@@ -18,6 +19,7 @@ vi.mock("../lib/buildId.ts", () => ({
 }));
 vi.mock("../lib/pwaUpdates.ts", () => ({
 	checkForUpdateNow: mocks.checkForUpdateNow,
+	isUpdating: () => mocks.isUpdating,
 }));
 
 import { deferred } from "../../test-stubs/deferred.ts";
@@ -44,11 +46,12 @@ const originalLocation = Object.getOwnPropertyDescriptor(window, "location");
 /** A promise the test settles by hand. */
 beforeEach(() => {
 	mocks.query.data = minBuild;
+	mocks.isUpdating = false;
 	setMinBuild(undefined);
 	mocks.calls.length = 0;
 	mocks.checkForUpdateNow.mockImplementation(() => {
 		mocks.calls.push("check");
-		return Promise.resolve();
+		return Promise.resolve(false);
 	});
 	mocks.reload.mockImplementation(() => {
 		mocks.calls.push("reload");
@@ -116,10 +119,37 @@ describe("UpdateGate", () => {
 		expect(mocks.calls).toEqual(["check", "reload"]);
 	});
 
+	it("skips reload when the worker is installing before updatefound fires", async () => {
+		setMinBuild(NEW_MIN_BUILD);
+		const pending = Promise.resolve(true);
+		mocks.checkForUpdateNow.mockReturnValueOnce(pending);
+		renderGate();
+		fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+		expect(mocks.checkForUpdateNow).toHaveBeenCalledTimes(1);
+		await pending;
+		expect(mocks.reload).not.toHaveBeenCalled();
+	});
+
+	it("leaves reload to the updater when an update starts during the check", async () => {
+		setMinBuild(NEW_MIN_BUILD);
+		const check = deferred();
+		const pending = check.promise.then(() => false);
+		mocks.checkForUpdateNow.mockReturnValueOnce(pending);
+		renderGate();
+		fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+		expect(mocks.checkForUpdateNow).toHaveBeenCalledTimes(1);
+		mocks.isUpdating = true;
+		check.settle();
+		await pending;
+		expect(mocks.reload).not.toHaveBeenCalled();
+	});
+
 	it("does not reload until the update check settles", async () => {
 		setMinBuild(NEW_MIN_BUILD);
 		const check = deferred();
-		mocks.checkForUpdateNow.mockImplementation(() => check.promise);
+		mocks.checkForUpdateNow.mockReturnValueOnce(
+			check.promise.then(() => false)
+		);
 		renderGate();
 		fireEvent.click(screen.getByRole("button", { name: "Reload" }));
 		await Promise.resolve();
