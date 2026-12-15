@@ -317,21 +317,21 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # The pinned tsgolint fork binary that lint:typed downloads and checks;
+      # The pinned tsrs-lint binary that lint:typed downloads and checks;
       # keyed by the pin, so it downloads once per release.
-      - name: tsgolint binary cache
+      - name: tsrs-lint binary cache
         if: steps.scope.outputs.docs-only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .cache/tsgolint
-          key: tsgolint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+          path: .cache/tsrs-lint
+          key: tsrs-lint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
 
-      # One task at a time: the private-repo runner has 7 GB, and each
-      # package's lint:typed leg builds a type program (the typed rules run
-      # in the tsgolint fork only, never a second program through oxlint).
+      # Two tasks at a time: each package's lint:typed leg peaks under 1 GB, so
+      # two fit the 7 GB runner. The typed rules run in tsrs-lint only, never a
+      # second program through oxlint.
       - name: Lint (oxlint and lint:typed)
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --concurrency=1
+        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --concurrency=2
 
       - name: Lint (root scripts)
         if: steps.scope.outputs.docs-only != 'true'

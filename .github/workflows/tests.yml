@@ -127,6 +127,14 @@ jobs:
         with:
           server-port: 0
 
+      # The pinned tsrs-lint binary that the lint-typed integration suite runs;
+      # keyed by the pin, so it downloads once per release.
+      - name: tsrs-lint binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tsrs-lint
+          key: tsrs-lint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+
       # The agent-guard tests take under a second.
       - name: Agent-guard tests
         run: bun test scripts

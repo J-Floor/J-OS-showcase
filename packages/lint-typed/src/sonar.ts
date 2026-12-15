@@ -1,8 +1,7 @@
 import type { RuleValue } from "./types.ts";
 
 /**
- * The SonarJS-derived rules the fork ports (its sonar_rules.go), keyed by the
- * fork's bare rule names. A value is the level, or the level with its options.
+ * The SonarJS-derived rules tsrs-lint ports, keyed by its bare rule names. A value is the level, or the level with its options.
  */
 export const SONAR_RULES: Record<string, RuleValue> = {
 	"arguments-order": "error",

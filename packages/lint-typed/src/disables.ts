@@ -1,9 +1,9 @@
 import { err, ok, Result } from "neverthrow";
 /**
- * Honours the tsgolint disable comments in a file for tsgolint's diagnostics,
+ * Honours the tsgolint disable comments in a file for tsrs-lint's diagnostics,
  * read the way ESLint reads its own: `tsgolint-disable-next-line <rule>`,
  * `tsgolint-disable-line <rule>`, and the block pair `tsgolint-disable` /
- * `tsgolint-enable`. Rule names are the fork's bare rule names. `eslint-` and
+ * `tsgolint-enable`. Rule names are tsrs-lint's bare rule names. `eslint-` and
  * `oxlint-` comments are not directives here: oxlint reads its own.
  *
  * Comments come from oxc-parser, so text inside a string, a template or a regex

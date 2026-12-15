@@ -5,35 +5,18 @@
  * must report that rule on that file. This proves the rule scopes in each
  * lint-typed.config.ts, not only the payload they build.
  *
- * Needs a tsgolint binary: JOS_TSGOLINT, or the pinned release already in
- * .cache/tsgolint (run `bun run lint:typed` once to fetch it). Without one the
- * suite is skipped with a notice.
+ * Runs the binary the runner itself would run: JOS_TSRS_LINT, else the pinned
+ * release, fetched and verified like any lint:typed run.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-import { resolveTarget } from "./fetch.ts";
-import pinFile from "./pin.json";
+import { resolveBinary } from "./run.ts";
 
 const ROOT = resolve(import.meta.dir, "../../..");
 const CLI = join(ROOT, "packages/lint-typed/src/cli.ts");
 const SCRATCH = "lint-typed-scratch";
-/** Where the pinned binary for this platform sits in the cache, if the platform has one. */
-function cachedBinary(): string | undefined {
-	const target = resolveTarget(process.platform, process.arch, pinFile);
-	if (target.isErr()) return undefined;
-	return join(ROOT, ".cache/tsgolint", target.value.sha, "tsgolint");
-}
-
-/** The binary the seeded run uses, or undefined when none is available. */
-function binaryPath(): string | undefined {
-	const override = process.env.JOS_TSGOLINT;
-	if (override !== undefined && override !== "") return override;
-	const cached = cachedBinary();
-	return cached !== undefined && existsSync(cached) ? cached : undefined;
-}
-
 /** One violation: the file to write under `dir` and the rule it must trigger. */
 type Seed = { dir: string; path: string; code: string; rule: string };
 
@@ -172,7 +155,7 @@ async function runFor(directory: string, binary: string): Promise<Finding[]> {
 	const paths = seeds.map((seed) => seed.path);
 	const child = Bun.spawn(["bun", CLI, "--format", "json", ...paths], {
 		cwd: join(ROOT, directory),
-		env: { ...process.env, JOS_TSGOLINT: binary },
+		env: { ...process.env, JOS_TSRS_LINT: binary },
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -181,41 +164,33 @@ async function runFor(directory: string, binary: string): Promise<Finding[]> {
 	return JSON.parse(stdout) as Finding[];
 }
 
-const binary = binaryPath();
-if (binary === undefined) {
-	console.warn(
-		"integration: skipped, no tsgolint binary (set JOS_TSGOLINT or run bun run lint:typed once to fetch the pinned one)"
-	);
-}
+const binary = await resolveBinary(ROOT, process.env, console.warn);
 
-describe.skipIf(binary === undefined)(
-	"every wired rule fires in its package",
-	() => {
-		beforeAll(writeSeeds);
-		afterAll(removeSeeds);
+describe("every wired rule fires in its package", () => {
+	beforeAll(writeSeeds);
+	afterAll(removeSeeds);
 
-		const directories = [...new Set(SEEDS.map((seed) => seed.dir))];
-		for (const directory of directories) {
-			test(`the seeds of ${directory} report their rules`, async () => {
-				const findings = await runFor(directory, binary ?? "");
-				for (const seed of SEEDS.filter(
-					(candidate) => candidate.dir === directory
-				)) {
-					if (seed.rule === "") continue;
-					const file = relative(
-						ROOT,
-						join(ROOT, seed.dir, seed.path)
-					);
-					expect(
-						findings.some(
-							(finding) =>
-								finding.file === file &&
-								finding.rule === seed.rule
-						),
-						`${seed.rule} on ${file}`
-					).toBe(true);
-				}
-			});
-		}
+	test("the binary resolves", () => {
+		expect(binary.isOk() || binary.error.message).toBe(true);
+	});
+
+	const directories = [...new Set(SEEDS.map((seed) => seed.dir))];
+	for (const directory of directories) {
+		test(`the seeds of ${directory} report their rules`, async () => {
+			const findings = await runFor(directory, binary.unwrapOr(""));
+			for (const seed of SEEDS.filter(
+				(candidate) => candidate.dir === directory
+			)) {
+				if (seed.rule === "") continue;
+				const file = relative(ROOT, join(ROOT, seed.dir, seed.path));
+				expect(
+					findings.some(
+						(finding) =>
+							finding.file === file && finding.rule === seed.rule
+					),
+					`${seed.rule} on ${file}`
+				).toBe(true);
+			}
+		});
 	}
-);
+});

@@ -127,7 +127,7 @@ describe("isDisabled", () => {
 		expect(disabledOn(text, 2)).toBe(true);
 	});
 
-	test("a prefixed rule name does not match: rule names are the bare fork names", () => {
+	test("a prefixed rule name does not match: rule names are tsrs-lint's bare names", () => {
 		const text =
 			"// tsgolint-disable-next-line sonarjs/no-ignored-return\nsave();";
 

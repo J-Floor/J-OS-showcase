@@ -1,5 +1,5 @@
 /**
- * Gets the pinned tsgolint binary: a cached copy when its hash matches, else a
+ * Gets the pinned tsrs-lint binary: a cached copy when its hash matches, else a
  * fresh download from the pinned GitHub release. A download is written to its
  * final path only after its hash matches the pin, and the cache keeps no other
  * pinned version once a new one is verified.
@@ -19,8 +19,8 @@ import {
 import { toError } from "./errors.ts";
 import pinFile from "./pin.json";
 
-const CACHE_DIRECTORY = join(".cache", "tsgolint");
-const BINARY_NAME = "tsgolint";
+const CACHE_DIRECTORY = join(".cache", "tsrs-lint");
+const BINARY_NAME = "tsrs-lint";
 const EXECUTABLE = 0o755;
 const SHA_ENCODING = "hex";
 const HASH_ALGORITHM = "sha256";
@@ -91,7 +91,7 @@ export function checkSha(
 export function describeFetchError(error: FetchError): string {
 	switch (error.kind) {
 		case "UnsupportedPlatform":
-			return `no pinned tsgolint binary for ${error.key}`;
+			return `no pinned tsrs-lint binary for ${error.key}`;
 		case "Network":
 			return `could not download ${error.url}: ${error.message}`;
 		case "HttpStatus":
@@ -99,7 +99,7 @@ export function describeFetchError(error: FetchError): string {
 		case "ShaMismatch":
 			return `hash mismatch for ${error.url}: expected ${error.expected}, got ${error.actual}`;
 		case "Io":
-			return `could not write the tsgolint binary: ${error.message}`;
+			return `could not write the tsrs-lint binary: ${error.message}`;
 	}
 }
 
@@ -201,7 +201,7 @@ function writeAtomically(
 		);
 }
 
-/** The path of a verified tsgolint binary, downloaded only when not cached. */
+/** The path of a verified tsrs-lint binary, downloaded only when not cached. */
 export function fetchBinary(
 	root: string,
 	overrides: Partial<FetchDeps> = {}

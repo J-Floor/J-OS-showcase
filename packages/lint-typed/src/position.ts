@@ -1,6 +1,6 @@
 /**
  * Line and column positions for the two offset kinds the runner meets: the UTF-8
- * byte offsets tsgolint reports, and the UTF-16 indexes oxc-parser reports for
+ * byte offsets tsrs-lint reports, and the UTF-16 indexes oxc-parser reports for
  * comments. Both give the 1-based line and column ESLint and editors show, with
  * the column counted in UTF-16 code units.
  */

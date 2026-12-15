@@ -1,5 +1,5 @@
 /**
- * The JSON payload `tsgolint headless` reads on stdin: which rules run on which
+ * The JSON payload `tsrs-lint headless` reads on stdin: which rules run on which
  * files, resolved from the rule groups the way ESLint resolves them.
  */
 import { join } from "node:path";

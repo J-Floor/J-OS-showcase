@@ -50,19 +50,19 @@ export function diagnosticsFrom(
 ): Result<Diagnostic[], Error> {
 	if (exitCode !== 0) {
 		const tail = stderr.slice(-STDERR_TAIL_CHARS);
-		return err(new Error(`tsgolint exited ${exitCode}: ${tail}`));
+		return err(new Error(`tsrs-lint exited ${exitCode}: ${tail}`));
 	}
 	const decoded = decodeFrames(stdout);
 	if (decoded.isErr()) {
 		return err(
-			new Error(`tsgolint output is not frames: ${decoded.error}`)
+			new Error(`tsrs-lint output is not frames: ${decoded.error}`)
 		);
 	}
 	const failure = decoded.value.find((frame) => frame.type === FRAME.error);
 	if (failure !== undefined) {
 		return err(
 			new Error(
-				`tsgolint reported an error: ${JSON.stringify(failure.body)}`
+				`tsrs-lint reported an error: ${JSON.stringify(failure.body)}`
 			)
 		);
 	}
@@ -71,7 +71,7 @@ export function diagnosticsFrom(
 		.map((frame) => frame.body);
 	return diagnostics.every((diagnostic) => isDiagnostic(diagnostic))
 		? ok(diagnostics)
-		: err(new Error("tsgolint sent a diagnostic in an unknown shape"));
+		: err(new Error("tsrs-lint sent a diagnostic in an unknown shape"));
 }
 
 /**

@@ -1,4 +1,4 @@
-/** The options a rule takes, as the fork reads them: an object, or the one
+/** The options a rule takes, as tsrs-lint reads them: an object, or the one
  *  string option return-await takes. */
 export type RuleOptions = Record<string, unknown> | string;
 

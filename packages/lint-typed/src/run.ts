@@ -1,15 +1,15 @@
 import { okAsync, ResultAsync } from "neverthrow";
 
 /**
- * Finds the tsgolint binary and runs it headless on a payload: the local fork
- * build when JOS_TSGOLINT is set, else the pinned release.
+ * Finds the tsrs-lint binary and runs it headless on a payload: the local
+ * build when JOS_TSRS_LINT is set, else the pinned release.
  */
 import { toError } from "./errors.ts";
 import { describeFetchError, fetchBinary } from "./fetch.ts";
 import type { Payload } from "./payload.ts";
 
-/** Names a local tsgolint build to run instead of the pinned release. */
-const BINARY_ENV = "JOS_TSGOLINT";
+/** Names a local tsrs-lint build to run instead of the pinned release. */
+const BINARY_ENV = "JOS_TSRS_LINT";
 
 /** What the binary wrote, and how it ended. */
 export type BinaryOutput = {
@@ -18,7 +18,7 @@ export type BinaryOutput = {
 	exitCode: number;
 };
 
-/** The binary path: JOS_TSGOLINT when set and non-empty, else the pinned download. */
+/** The binary path: JOS_TSRS_LINT when set and non-empty, else the pinned download. */
 export function resolveBinary(
 	root: string,
 	environment: Record<string, string | undefined>,

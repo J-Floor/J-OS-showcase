@@ -1,5 +1,5 @@
 /**
- * Decodes the framed output of `tsgolint headless`: each frame is a 4-byte
+ * Decodes the framed output of `tsrs-lint headless`: each frame is a 4-byte
  * little-endian length, a 1-byte type, then `length` bytes of JSON.
  */
 import { err, ok, Result } from "neverthrow";

@@ -1,15 +1,15 @@
 {
-	"repo": "J-Floor/tsgolint",
-	"tag": "jos-v7.0.2009-6",
-	"typescript": "7.0.2",
+	"repo": "J-Floor/tsrs",
+	"tag": "jos-v7.1.0-rc.4-3",
+	"typescript": "7.1.1-rc",
 	"platforms": {
 		"linux-x64": {
-			"asset": "tsgolint-linux-amd64",
-			"sha256": "4b3f85b8e3942040cc4bb6d3bef5340d4fb8189a217aac6760e5d8f6afbd3f0a"
+			"asset": "tsrs-lint-linux-amd64",
+			"sha256": "63b275cc5fe65edba4ee67e9aa1b14b9d023a99c04545647580af01ee7ac08ce"
 		},
 		"darwin-arm64": {
-			"asset": "tsgolint-darwin-arm64",
-			"sha256": "013d15b120d5624279231ebd979ba95f0cfaea3190c3364c92313338a203e17f"
+			"asset": "tsrs-lint-darwin-arm64",
+			"sha256": "b25c85fb1dea64d789537a765bd9321e16bc1b1c5159585c7e581cc0815e9709"
 		}
 	}
 }

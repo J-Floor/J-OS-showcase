@@ -45,7 +45,7 @@ function lintOxlint(root: string, fixture: string): Diagnostic[] {
 	return report.diagnostics;
 }
 
-/** The typed rules (lint:typed, through the tsgolint binary JOS_TSGOLINT names, if set). */
+/** The typed rules (lint:typed, through the tsrs-lint binary JOS_TSRS_LINT names, if set). */
 function lintTyped(path: string): Diagnostic[] {
 	const run = spawnSync(
 		// tsgolint-disable-next-line no-os-command-from-path -- bun is the developer's own runtime, as every package script uses

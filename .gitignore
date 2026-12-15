@@ -16,7 +16,7 @@ apps/web/agreements/*.pdf
 .claude/settings.local.json
 
 coverage/
-.cache/tsgolint/
+/.cache/
 .vitest/
 .metrics/
 **/reports/mutation/

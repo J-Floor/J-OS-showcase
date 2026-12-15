@@ -69,7 +69,7 @@ describe("diagnosticsFrom", () => {
 		const result = diagnosticsFrom(new Uint8Array(), "boom", 3);
 
 		expect(result.isErr() && result.error.message).toBe(
-			"tsgolint exited 3: boom"
+			"tsrs-lint exited 3: boom"
 		);
 	});
 
@@ -81,7 +81,7 @@ describe("diagnosticsFrom", () => {
 		const result = diagnosticsFrom(stdout, NO_STDERR, 0);
 
 		expect(result.isErr() && result.error.message).toBe(
-			'tsgolint reported an error: "could not load the program"'
+			'tsrs-lint reported an error: "could not load the program"'
 		);
 	});
 
@@ -93,7 +93,7 @@ describe("diagnosticsFrom", () => {
 		);
 
 		expect(result.isErr() && result.error.message).toBe(
-			"tsgolint sent a diagnostic in an unknown shape"
+			"tsrs-lint sent a diagnostic in an unknown shape"
 		);
 	});
 
@@ -105,7 +105,7 @@ describe("diagnosticsFrom", () => {
 		);
 
 		expect(result.isErr() && result.error.message).toContain(
-			"tsgolint output is not frames"
+			"tsrs-lint output is not frames"
 		);
 	});
 });

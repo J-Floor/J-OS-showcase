@@ -9,7 +9,7 @@ export const TEST_FILE_GLOBS = [
 	"**/test-helpers.ts",
 ];
 
-/** The solid rules the fork ports. */
+/** The solid rules tsrs-lint ports. */
 export const SOLID_RULES = [
 	"solid-components-return-once",
 	"solid-no-destructure",
@@ -28,7 +28,7 @@ const JOS_RULES = [
 	"no-try",
 ];
 
-/** The unicorn rules the fork ports, with the options J-OS uses. */
+/** The unicorn rules tsrs-lint ports, with the options J-OS uses. */
 const UNICORN_RULES: Record<string, RuleValue> = {
 	"unicorn-name-replacements": [
 		"error",
@@ -72,7 +72,7 @@ const UNICORN_RULES: Record<string, RuleValue> = {
 };
 
 /** The typescript-eslint rules that need type information. Every package's
- *  linted files get them, tests included. The fork runs them with the options
+ *  linted files get them, tests included. tsrs-lint runs them with the options
  *  oxlint used to pass, and warnings were already failures (--deny-warnings),
  *  so each one is an error here. */
 const TYPED_RULES: Record<string, RuleValue> = {

@@ -14,8 +14,8 @@ import {
 import pinFile from "./pin.json";
 
 const encoder = new TextEncoder();
-const BODY = encoder.encode("fake tsgolint binary");
-const WRONG = encoder.encode("tampered tsgolint binary");
+const BODY = encoder.encode("fake tsrs-lint binary");
+const WRONG = encoder.encode("tampered tsrs-lint binary");
 const BODY_SHA = new Bun.CryptoHasher("sha256").update(BODY).digest("hex");
 const MODE_MASK = 0o777;
 const EXECUTABLE = 0o755;
@@ -26,20 +26,25 @@ const PIN: Pin = {
 	repo: "o/r",
 	tag: "t",
 	platforms: {
-		"linux-x64": { asset: "tsgolint-linux-amd64", sha256: BODY_SHA },
-		"darwin-arm64": { asset: "tsgolint-darwin-arm64", sha256: BODY_SHA },
+		"linux-x64": { asset: "tsrs-lint-linux-amd64", sha256: BODY_SHA },
+		"darwin-arm64": { asset: "tsrs-lint-darwin-arm64", sha256: BODY_SHA },
 	},
 };
 
 let root = "";
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "tsgolint-fetch-test-"));
+	root = mkdtempSync(join(tmpdir(), "tsrs-lint-fetch-test-"));
 });
 
 afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
+
+/** Where the binary for `sha` is cached under the test's root. */
+function cachedAt(sha: string): string {
+	return join(root, ".cache", "tsrs-lint", sha, "tsrs-lint");
+}
 
 /** A fake fetch that answers every call with `body` and records the URLs. */
 function serving(body: Uint8Array, status = 200) {
@@ -67,7 +72,7 @@ describe("resolveTarget", () => {
 		const target = resolveTarget("linux", "x64", PIN);
 
 		expect(target.isOk() && target.value).toEqual({
-			asset: "tsgolint-linux-amd64",
+			asset: "tsrs-lint-linux-amd64",
 			sha: BODY_SHA,
 		});
 	});
@@ -76,8 +81,8 @@ describe("resolveTarget", () => {
 		const target = resolveTarget("darwin", "arm64", pinFile);
 
 		expect(target.isOk() && target.value).toEqual({
-			asset: "tsgolint-darwin-arm64",
-			sha: "013d15b120d5624279231ebd979ba95f0cfaea3190c3364c92313338a203e17f",
+			asset: "tsrs-lint-darwin-arm64",
+			sha: "b25c85fb1dea64d789537a765bd9321e16bc1b1c5159585c7e581cc0815e9709",
 		});
 	});
 
@@ -119,16 +124,16 @@ describe("fetchBinary", () => {
 
 		const fetched = await fetchBinary(root, deps(fake));
 
-		const expected = join(root, ".cache", "tsgolint", BODY_SHA, "tsgolint");
+		const expected = cachedAt(BODY_SHA);
 		expect(fetched.isOk() && fetched.value).toBe(expected);
-		expect(urls).toEqual([`${URL_PREFIX}tsgolint-linux-amd64`]);
+		expect(urls).toEqual([`${URL_PREFIX}tsrs-lint-linux-amd64`]);
 		expect(await Bun.file(expected).bytes()).toEqual(BODY);
 		expect(statSync(expected).mode & MODE_MASK).toBe(EXECUTABLE);
 	});
 
 	test("reuses a cached binary whose hash matches, without downloading", async () => {
 		const { fake, urls } = serving(WRONG);
-		const cached = join(root, ".cache", "tsgolint", BODY_SHA, "tsgolint");
+		const cached = cachedAt(BODY_SHA);
 		await Bun.write(cached, BODY);
 
 		const fetched = await fetchBinary(root, deps(fake));
@@ -139,7 +144,7 @@ describe("fetchBinary", () => {
 
 	test("replaces a corrupt cached binary with the verified download", async () => {
 		const { fake, urls } = serving(BODY);
-		const cached = join(root, ".cache", "tsgolint", BODY_SHA, "tsgolint");
+		const cached = cachedAt(BODY_SHA);
 		await Bun.write(cached, WRONG);
 
 		const fetched = await fetchBinary(root, deps(fake));
@@ -151,23 +156,19 @@ describe("fetchBinary", () => {
 
 	test("drops the other cached versions once a new download is verified", async () => {
 		const { fake } = serving(BODY);
-		const stale = join(root, ".cache", "tsgolint", STALE_SHA, "tsgolint");
+		const stale = cachedAt(STALE_SHA);
 		await Bun.write(stale, WRONG);
 
 		const fetched = await fetchBinary(root, deps(fake));
 
 		expect(fetched.isOk()).toBe(true);
 		expect(await Bun.file(stale).exists()).toBe(false);
-		expect(
-			await Bun.file(
-				join(root, ".cache", "tsgolint", BODY_SHA, "tsgolint")
-			).exists()
-		).toBe(true);
+		expect(await Bun.file(cachedAt(BODY_SHA)).exists()).toBe(true);
 	});
 
 	test("keeps the other cached versions when the download fails its hash", async () => {
 		const { fake } = serving(WRONG);
-		const stale = join(root, ".cache", "tsgolint", STALE_SHA, "tsgolint");
+		const stale = cachedAt(STALE_SHA);
 		await Bun.write(stale, WRONG);
 
 		await fetchBinary(root, deps(fake));
@@ -184,7 +185,7 @@ describe("fetchBinary", () => {
 		expect(fetched.isErr() && describeFetchError(fetched.error)).toContain(
 			BODY_SHA
 		);
-		const cached = join(root, ".cache", "tsgolint", BODY_SHA, "tsgolint");
+		const cached = cachedAt(BODY_SHA);
 		expect(await Bun.file(cached).exists()).toBe(false);
 	});
 

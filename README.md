@@ -55,11 +55,12 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
 
 - oxlint: the native rules in each package's `.oxlintrc.json`, which extends
   `packages/config-oxlint/base.json`. oxlint runs no type-aware rules.
-- `lint:typed`: a Go tsgolint fork, one type program per package. It runs the
-  type-aware `typescript/*` rules (`packages/lint-typed/src/presets.ts`) and the
-  rules ported from the old ESLint setup (`sonarjs`, `solid`, `unicorn`,
-  `boundaries`, `compat`). Every disable needs a reason; `tsgolint-disable`
-  comments that suppress nothing are findings.
+- `lint:typed`: a Rust port of tsgolint (J-Floor/tsrs `tsrs-lint`), one type
+  program per package. It runs the type-aware `typescript/*` rules
+  (`packages/lint-typed/src/presets.ts`) and the rules ported from the old
+  ESLint setup (`sonarjs`, `solid`, `unicorn`, `boundaries`, `compat`). Every
+  disable needs a reason; `tsgolint-disable` comments that suppress nothing are
+  findings.
 - Custom rules, run by `lint:typed`: an unhandled `neverthrow` `Result` is an
   error, and an unbounded `.collect()` inside a Convex mutation is an error.
 - Stylelint: SCSS standard config plus defensive-CSS, logical-properties,

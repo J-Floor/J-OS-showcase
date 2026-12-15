@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Runs the typed rules through a tsgolint binary in headless mode and prints
+ * Runs the typed rules through a tsrs-lint binary in headless mode and prints
  * each finding as `path:line:col  rule  message`. Each package's own
  * lint-typed.config.ts says what it lints and which rules apply; this runner
  * merges them (config.ts). A `tsgolint-disable` comment that suppresses nothing
@@ -11,7 +11,7 @@
  * the repo root lints every package and a package's lint script lints itself.
  * `--format json` prints the findings as one JSON array (for a test or a tool).
  * The binary is the pinned release (src/pin.json), fetched once and verified by
- * hash. JOS_TSGOLINT=/path/to/tsgolint overrides it (a local fork build).
+ * hash. JOS_TSRS_LINT=/path/to/tsrs-lint overrides it (a local build).
  * Exit: 0 clean, 1 findings, 2 tool error or bad usage.
  */
 import { resolve } from "node:path";
