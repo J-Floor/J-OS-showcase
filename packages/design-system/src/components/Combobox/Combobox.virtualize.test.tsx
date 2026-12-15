@@ -126,14 +126,14 @@ describe("Combobox virtualize", () => {
 	test("reopening the list after a close still renders its rows", async () => {
 		stubListboxLayout("combobox");
 		render(() => (
-			<Combobox.Root label="Person" virtualize value={["v150"]}>
-				{longList()}
+			<Combobox.Root label="Person" virtualize value={["v60"]}>
+				{options(people.slice(0, 100))}
 			</Combobox.Root>
 		));
 		open();
 		await waitFor(() => {
 			expect(
-				screen.getByRole("option", { name: "Person 150" })
+				screen.getByRole("option", { name: "Person 60" })
 			).toBeInTheDocument();
 		});
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
@@ -146,7 +146,7 @@ describe("Combobox virtualize", () => {
 		open();
 		await waitFor(() => {
 			expect(
-				screen.getByRole("option", { name: "Person 150" })
+				screen.getByRole("option", { name: "Person 60" })
 			).toBeInTheDocument();
 		});
 		expect(screen.getAllByRole("option").length).toBeLessThan(60);

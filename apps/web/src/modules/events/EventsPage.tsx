@@ -1,13 +1,17 @@
 import { EmptyState, FloatingToolbar, Table } from "@j-os/design-system";
 import { useNavigate } from "@solidjs/router";
-import type { JSX } from "solid-js";
+import { type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
-import { PAGE_TARGET } from "../../shared/actions/shortcuts.ts";
+import {
+	PAGE_TARGET,
+	type ActionDescriptor,
+	type PageTarget,
+} from "../../shared/actions/shortcuts.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { useRowPrefetch } from "../../shared/entity/useRowPrefetch.ts";
@@ -41,8 +45,30 @@ function EventsViewLog(): JSX.Element {
 				action={viewLog}
 				target={PAGE_TARGET}
 				variant="tertiary"
+				iconOnPhone
 			/>
 		</Can>
+	);
+}
+
+/** The page's floating toolbar: "View log" first, then "New event". Renders
+ *  only while it has a control, so an empty pill never floats. */
+function EventsToolbar(props: {
+	newEvent: ActionDescriptor<PageTarget>;
+}): JSX.Element {
+	const can = useCan();
+	return (
+		<Show when={can.I("view").the("Log") || can.I("create").the("Events")}>
+			<FloatingToolbar>
+				<EventsViewLog />
+				<Can I="create" the="Events">
+					<ActionButton
+						action={props.newEvent}
+						target={PAGE_TARGET}
+					/>
+				</Can>
+			</FloatingToolbar>
+		</Show>
 	);
 }
 
@@ -71,12 +97,7 @@ export function EventsPage() {
 	return (
 		<div class={styles.console}>
 			<div class={styles.bar}>
-				<EventsViewLog />
-				<Can I="create" the="Events">
-					<FloatingToolbar>
-						<ActionButton action={newEvent} target={PAGE_TARGET} />
-					</FloatingToolbar>
-				</Can>
+				<EventsToolbar newEvent={newEvent} />
 			</div>
 			<Can I="manage" the="Events">
 				<SuggestedEvents />

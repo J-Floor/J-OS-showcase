@@ -219,28 +219,28 @@ function layeredActions() {
 	};
 }
 
-function barActionTexts(): string[] {
-	return [
-		...screen
-			.getByTestId("bar")
-			.querySelectorAll('[data-part="tab-actions"]'),
-	].map((element) => element.textContent);
+/** The bar's one actions part as text, or "" when it has none. */
+function barActionTexts(): string {
+	return (
+		screen.getByTestId("bar").querySelector('[data-part="tab-actions"]')
+			?.textContent ?? ""
+	);
 }
 
 test("Actions that unmount leave the bar", () => {
 	const showFirst = layeredActions();
 	showFirst(true);
-	expect(barActionTexts()).toContain("First");
+	expect(barActionTexts()).toBe("GlobalFirstSecond");
 	showFirst(false);
-	expect(barActionTexts()).toEqual(["Global", "Second"]);
+	expect(barActionTexts()).toBe("GlobalSecond");
 	expect(screen.queryByText("First")).not.toBeInTheDocument();
 });
 
 test("the bar shows Actions in declaration order, not mount order", () => {
 	const showFirst = layeredActions();
-	expect(barActionTexts()).toEqual(["Global", "Second"]);
+	expect(barActionTexts()).toBe("GlobalSecond");
 	showFirst(true);
-	expect(barActionTexts()).toEqual(["Global", "First", "Second"]);
+	expect(barActionTexts()).toBe("GlobalFirstSecond");
 });
 
 test("in development, Actions under a root with no Bar warn once", () => {
@@ -450,12 +450,56 @@ test("Bar holds the list and the active tab's actions once, in one actions part"
 	expect(screen.getAllByText("ActionA")).toHaveLength(1);
 });
 
+test("page-wide and tab actions share one actions part, page-wide first", () => {
+	render(() => (
+		<Tabs.Root defaultValue="a">
+			<Tabs.Bar data-testid="bar">
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Bar>
+			<Tabs.Content value="a">
+				<Tabs.Actions value="a">
+					<button type="button">New</button>
+				</Tabs.Actions>
+			</Tabs.Content>
+			<Tabs.Actions>
+				<button type="button">View log</button>
+			</Tabs.Actions>
+		</Tabs.Root>
+	));
+	expect(actionParts()).toHaveLength(1);
+	const names = [...actionParts()[0].querySelectorAll("button")].map(
+		(button) => button.textContent
+	);
+	expect(names).toEqual(["View log", "New"]);
+});
+
 test("no actions part while the active tab has no actions", async () => {
 	barWithActions("a");
 	fireEvent.click(screen.getByText("C"));
 	await waitFor(() => {
 		expect(actionParts()).toHaveLength(0);
 	});
+});
+
+test("a page-wide block whose content shows nothing renders no actions part", () => {
+	render(() => (
+		<Tabs.Root defaultValue="a">
+			<Tabs.Bar data-testid="bar">
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Actions>
+					<Show when={false}>
+						<button type="button">Hidden</button>
+					</Show>
+				</Tabs.Actions>
+			</Tabs.Bar>
+			<Tabs.Content value="a">PanelA</Tabs.Content>
+		</Tabs.Root>
+	));
+	expect(actionParts()).toHaveLength(0);
 });
 
 test("Actions without a value show on every tab", async () => {
@@ -740,4 +784,80 @@ describe("stylesheet", () => {
 			/\.content\s*\{[^}]*touch-action: pan-y pinch-zoom;/
 		);
 	});
+});
+
+function Draft() {
+	const [text, setText] = createSignal("");
+	return (
+		<input
+			aria-label="Draft"
+			value={text()}
+			onInput={(event) => {
+				setText(event.currentTarget.value);
+			}}
+		/>
+	);
+}
+
+function draftTabs(draftAt: "tab" | "page") {
+	return (
+		<Tabs.Root defaultValue="a">
+			<Tabs.Bar>
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+					<Tabs.Trigger value="b">B</Tabs.Trigger>
+				</Tabs.List>
+				<Show
+					when={draftAt === "tab"}
+					fallback={
+						<Tabs.Actions>
+							<Draft />
+						</Tabs.Actions>
+					}
+				>
+					<Tabs.Actions value="a">
+						<Draft />
+					</Tabs.Actions>
+				</Show>
+			</Tabs.Bar>
+			<Tabs.Content value="a">PanelA</Tabs.Content>
+			<Tabs.Content value="b">PanelB</Tabs.Content>
+		</Tabs.Root>
+	);
+}
+
+test("a tab's action keeps its local state across A to B and back", async () => {
+	render(() => draftTabs("tab"));
+	fireEvent.input(screen.getByLabelText("Draft"), {
+		target: { value: "typed" },
+	});
+	fireEvent.click(screen.getByText("B"));
+	await waitFor(() => {
+		expect(screen.queryByLabelText("Draft")).not.toBeInTheDocument();
+	});
+	fireEvent.click(screen.getByText("A"));
+	await waitFor(() => {
+		expect(screen.getByLabelText("Draft")).toBeInTheDocument();
+	});
+	expect(screen.getByLabelText("Draft")).toHaveValue("typed");
+});
+
+test("a page-wide action keeps its local state while the tabs switch", async () => {
+	render(() => draftTabs("page"));
+	fireEvent.input(screen.getByLabelText("Draft"), {
+		target: { value: "typed" },
+	});
+	fireEvent.click(screen.getByText("B"));
+	await waitFor(() => {
+		expect(screen.getByRole("tab", { name: "B" })).toHaveAttribute(
+			"data-selected"
+		);
+	});
+	fireEvent.click(screen.getByText("A"));
+	await waitFor(() => {
+		expect(screen.getByRole("tab", { name: "A" })).toHaveAttribute(
+			"data-selected"
+		);
+	});
+	expect(screen.getByLabelText("Draft")).toHaveValue("typed");
 });

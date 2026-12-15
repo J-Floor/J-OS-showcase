@@ -146,6 +146,7 @@ function CommunityTabBar(props: { activeTab: () => CommunityTabKey }) {
 						action={viewLog}
 						target={PAGE_TARGET}
 						variant="tertiary"
+						iconOnPhone
 					/>
 				</Can>
 			</Tabs.Actions>

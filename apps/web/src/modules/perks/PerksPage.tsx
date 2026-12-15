@@ -35,6 +35,7 @@ function PerksViewLog(): JSX.Element {
 					action={viewLog}
 					target={PAGE_TARGET}
 					variant="tertiary"
+					iconOnPhone
 				/>
 			</Tabs.Actions>
 		</Can>

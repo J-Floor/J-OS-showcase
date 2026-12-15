@@ -143,6 +143,7 @@ function SpaceTabActions(props: {
 						action={viewLog}
 						target={PAGE_TARGET}
 						variant="tertiary"
+						iconOnPhone
 					/>
 				</Tabs.Actions>
 			</Can>

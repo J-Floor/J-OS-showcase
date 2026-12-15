@@ -7,6 +7,8 @@ import { mergeRefs } from "@solid-primitives/refs";
 import clsx from "clsx";
 import {
 	For,
+	Show,
+	children,
 	createContext,
 	createEffect,
 	createMemo,
@@ -18,10 +20,12 @@ import {
 	untrack,
 	useContext,
 	type Accessor,
+	type ChildrenReturn,
 	type ComponentProps,
 	type JSX,
 } from "solid-js";
 
+import { isBlank } from "../../utils/blank.ts";
 import { useRequiredContext } from "../../utils/context.ts";
 import { createPresence } from "../../utils/presence.tsx";
 import { listenForSwipe, type SwipeDirection } from "../../utils/swipe.ts";
@@ -30,11 +34,12 @@ import { FloatingToolbar } from "../FloatingToolbar/FloatingToolbar.tsx";
 
 import styles from "./Tabs.module.scss";
 
-/** One `Actions` part: where it is declared, and its toolbar while its tab
+/** One `Actions` part: where it is declared, and its controls while its tab
  *  is active (else nothing). */
 type ActionsEntry = {
 	anchor: Node;
-	toolbar: Accessor<JSX.Element>;
+	/** The block's resolved children while it is active, else `undefined`. */
+	controls: Accessor<ChildrenReturn | undefined>;
 	/** No `value`: shows on every tab, so it sorts before the tab's own. */
 	isPageWide: boolean;
 };
@@ -63,6 +68,12 @@ function byBarOrder(first: ActionsEntry, second: ActionsEntry): number {
 		Node.DOCUMENT_POSITION_FOLLOWING
 		? -1
 		: 1;
+}
+
+/** Whether resolved controls put anything on screen (a `Show` that is off
+ *  leaves only blank nodes, and an empty block must not float a pill). */
+function hasVisibleNode(controls: ChildrenReturn | undefined): boolean {
+	return controls?.toArray().some((node) => !isBlank(node)) === true;
 }
 
 function createActionsRegistry(): ActionsRegistry {
@@ -306,8 +317,9 @@ export type TabsActionsProps = {
  * it is the active tab (reading the tabs machine, the same source of truth as
  * the triggers). The `Bar` orders them: page-wide first, then the active
  * tab's own, each group in declaration order, so a tab's primary action ends
- * the row. The controls are built here, so they see the contexts of the
- * place they are declared.
+ * the row. The `Bar` puts all of them in one `FloatingToolbar`, so on a phone
+ * a page's actions are one pill, never one pill per block. The controls are
+ * built here, so they see the contexts of the place they are declared.
  */
 function Actions(props: TabsActionsProps): JSX.Element {
 	const registry = useRequiredContext(
@@ -319,19 +331,16 @@ function Actions(props: TabsActionsProps): JSX.Element {
 	const isActive = createMemo(
 		() => props.value === undefined || tabs().value === props.value
 	);
-	const toolbar = createMemo(() =>
-		isActive() ? (
-			<FloatingToolbar data-part="tab-actions">
-				{props.children}
-			</FloatingToolbar>
-		) : undefined
-	);
+	// Resolved here, not where the bar renders, so the controls keep the
+	// owner (and the contexts) of the place they are declared.
+	const resolved = children(() => props.children);
+	const controls = createMemo(() => (isActive() ? resolved : undefined));
 	// An empty text node: invisible, and it marks the declaration's position.
 	const anchor = document.createTextNode("");
 	// Read once: whether `value` is set does not change for a declared part.
 	const isPageWide = untrack(() => props.value === undefined);
 	onMount(() => {
-		registry.register({ anchor, toolbar, isPageWide });
+		registry.register({ anchor, controls, isPageWide });
 		registry.checkBar();
 	});
 	return anchor;
@@ -343,10 +352,10 @@ export type TabsBarProps = Omit<ComponentProps<"div">, "ref">;
  * The tab row: a `List`, then its `Actions` (declared here or anywhere else
  * under the root): page-wide ones first, then the active tab's own, so a
  * tab's primary action ends the row, each group in declaration order. On a
- * wide screen the actions sit at the row's end. On a phone the list scrolls
- * sideways within the page and the active tab's actions are a
- * `FloatingToolbar`: below a `FloatingStack`, a pill in the stack (see its
- * contract).
+ * wide screen the actions sit at the row's end, in one row. On a phone the
+ * list scrolls sideways within the page and all the active actions are one
+ * `FloatingToolbar`, in that same order: below a `FloatingStack`, a single
+ * pill in the stack (see its contract). No active actions, no toolbar.
  */
 function Bar(props: TabsBarProps) {
 	const tabs = useTabsContext();
@@ -354,6 +363,12 @@ function Bar(props: TabsBarProps) {
 	registry?.registerBar();
 	// The machine's api object changes on every state update; follow the value.
 	const active = createMemo(() => tabs().value);
+	function entries(): readonly ActionsEntry[] {
+		return registry?.entries() ?? [];
+	}
+	const hasControls = createMemo(() =>
+		entries().some((entry) => hasVisibleNode(entry.controls()))
+	);
 	let bar: HTMLDivElement | undefined;
 
 	createEffect(
@@ -380,9 +395,13 @@ function Bar(props: TabsBarProps) {
 			class={clsx(styles.bar, props.class)}
 		>
 			{props.children}
-			<For each={registry?.entries()}>
-				{(entry) => <>{entry.toolbar()}</>}
-			</For>
+			<Show when={hasControls()}>
+				<FloatingToolbar data-part="tab-actions">
+					<For each={entries()}>
+						{(entry) => <>{entry.controls()?.()}</>}
+					</For>
+				</FloatingToolbar>
+			</Show>
 		</div>
 	);
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Sheet, ShortcutPeekProvider } from "@j-os/design-system";
+import { PHONE_QUERY, Sheet, ShortcutPeekProvider } from "@j-os/design-system";
 import {
 	cleanup,
 	fireEvent,
@@ -9,14 +9,16 @@ import {
 	within,
 } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { defineAbilityFor, sentenceFor } from "../../lib/ability.tsx";
 import { ConfirmProvider, useConfirm } from "../confirm.tsx";
+import { viewLogAction } from "../log/ViewLogAction.ts";
 import { ShortcutPeekButton } from "../ShortcutPeekButton.tsx";
 
 import { ActionButton } from "./ActionButton.tsx";
 import { deleteAction } from "./sheetActions.tsx";
-import type { ActionDescriptor } from "./shortcuts.ts";
+import { PAGE_TARGET, type ActionDescriptor } from "./shortcuts.ts";
 
 afterEach(cleanup);
 
@@ -399,3 +401,143 @@ test("tells its owner how a run it started ended", async () => {
 		expect(settled).toEqual([{ refused: false }]);
 	});
 });
+
+/** A viewport that is a phone, or not. */
+function viewport(isPhone: boolean): void {
+	vi.stubGlobal("matchMedia", (query: string) => ({
+		matches: isPhone && query === PHONE_QUERY,
+		addEventListener: () => {},
+		removeEventListener: () => {},
+	}));
+}
+
+describe("icon on a phone", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	test("on a phone an iconOnPhone action is an icon named by its label, with its key", () => {
+		viewport(true);
+		render(() => (
+			<ActionButton
+				action={newThing({ ran: [] })}
+				target="page"
+				iconOnPhone
+			/>
+		));
+		const button = screen.getByRole("button", { name: "New thing" });
+		expect(button).toHaveAttribute("aria-keyshortcuts", "N");
+		expect(button).not.toHaveTextContent("New thing");
+		expect(button.querySelector("[data-icon]")).not.toBeNull();
+	});
+
+	test("on a wider screen an iconOnPhone action keeps its text", () => {
+		viewport(false);
+		render(() => (
+			<ActionButton
+				action={newThing({ ran: [] })}
+				target="page"
+				iconOnPhone
+			/>
+		));
+		expect(
+			screen.getByRole("button", { name: /New thing/ })
+		).toHaveTextContent("New thing");
+	});
+
+	test("on a phone an action without iconOnPhone keeps its text", () => {
+		viewport(true);
+		render(() => (
+			<ActionButton action={newThing({ ran: [] })} target="page" />
+		));
+		expect(
+			screen.getByRole("button", { name: /New thing/ })
+		).toHaveTextContent("New thing");
+	});
+
+	test("on a phone an iconOnPhone action still runs on its target", () => {
+		viewport(true);
+		const ran: string[] = [];
+		render(() => (
+			<ActionButton
+				action={newThing({ ran })}
+				target="page"
+				iconOnPhone
+			/>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "New thing" }));
+		expect(ran).toEqual(["page"]);
+	});
+
+	test("on a phone View log is an icon with no visible text, named View log", () => {
+		viewport(true);
+		render(() => (
+			<ActionButton
+				action={boardViewLog()}
+				target={PAGE_TARGET}
+				variant="tertiary"
+				iconOnPhone
+			/>
+		));
+		const button = screen.getByRole("button", { name: "View log" });
+		expect(button).not.toHaveTextContent("View log");
+		expect(button.querySelector("[data-icon]")).not.toBeNull();
+	});
+
+	test("on a wider screen View log keeps its text", () => {
+		viewport(false);
+		render(() => (
+			<ActionButton
+				action={boardViewLog()}
+				target={PAGE_TARGET}
+				variant="tertiary"
+				iconOnPhone
+			/>
+		));
+		const button = screen.getByRole("button", { name: "View log" });
+		expect(button).toHaveTextContent("View log");
+	});
+	test("on a phone an iconOnPhone run tells its owner how it ended", async () => {
+		viewport(true);
+		const settled: unknown[] = [];
+		const action: ActionDescriptor<Page> = {
+			...newThing({ ran: [] }),
+			run: () => Promise.resolve({ refused: false }),
+		};
+		render(() => (
+			<ActionButton
+				action={action}
+				target="page"
+				iconOnPhone
+				onSettled={(outcome) => settled.push(outcome)}
+			/>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "New thing" }));
+		await waitFor(() => {
+			expect(settled).toEqual([{ refused: false }]);
+		});
+	});
+
+	test("iconOnPhone cannot be combined with compactLabel", () => {
+		viewport(true);
+		render(() => (
+			// @ts-expect-error -- compactLabel is not allowed with iconOnPhone
+			<ActionButton
+				action={newThing({ ran: [] })}
+				target="page"
+				iconOnPhone
+				compactLabel="3"
+			/>
+		));
+		expect(
+			screen.getByRole("button", { name: "New thing" })
+		).toBeInTheDocument();
+	});
+});
+
+function boardViewLog(): ActionDescriptor<typeof PAGE_TARGET> {
+	return viewLogAction("events", {
+		can: sentenceFor(() => defineAbilityFor("board")),
+		navigate: vi.fn(),
+	});
+}

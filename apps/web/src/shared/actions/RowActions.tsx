@@ -4,7 +4,11 @@ import type { JSX } from "solid-js";
 
 import styles from "./RowActions.module.scss";
 import { runAction, useRunSpinner } from "./runAction.ts";
-import { disabledReasonProps, type ActionDescriptor } from "./shortcuts.ts";
+import {
+	disabledReasonProps,
+	type ActionDescriptor,
+	type ActionOutcome,
+} from "./shortcuts.ts";
 
 /** Trailing flex container for a row's icon-button triage actions. Pairs with
  * the Table's sticky `id: "actions"` column so the buttons stay pinned;
@@ -18,7 +22,8 @@ export function RowActions(props: { children: JSX.Element }): JSX.Element {
  * whether `row` may take it, and why not. `disabledReason` overrides the
  * descriptor's own wording. A run on `row` in flight, or work the action
  * reports itself (`isBusy`), shows the spinner; the run goes through
- * `runAction`, so the key and the button share its guard.
+ * `runAction`, so the key and the button share its guard. `onSettled` hears
+ * how that run ended, as `ActionButton`'s does.
  *
  * Under an open overlay the button names no key, so its peek chip stays
  * hidden: its keys are quiet there (`createActionKeys` reads the same
@@ -30,6 +35,7 @@ export function RowActionButton<Row>(props: {
 	action: ActionDescriptor<Row>;
 	row: Row;
 	disabledReason?: string;
+	onSettled?: ((outcome: ActionOutcome) => void) | undefined;
 }): JSX.Element {
 	const spinner = useRunSpinner();
 	const isCovered = useOverlayCovered();
@@ -47,7 +53,9 @@ export function RowActionButton<Row>(props: {
 				spinner.isShown(props.action, props.row) ||
 				props.action.isBusy?.(props.row) === true
 			}
-			onClick={() => void runAction(props.action, props.row)}
+			onClick={() => {
+				void runAction(props.action, props.row).then(props.onSettled);
+			}}
 		>
 			{props.action.icon}
 		</IconButton>

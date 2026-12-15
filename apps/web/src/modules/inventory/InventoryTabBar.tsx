@@ -43,6 +43,7 @@ export function InventoryTabBar(props: {
 					action={props.actions.scan}
 					target={PAGE_TARGET}
 					variant="secondary"
+					iconOnPhone
 				/>
 				<ActionButton
 					action={props.actions.newItem}
@@ -67,6 +68,7 @@ export function InventoryTabBar(props: {
 						action={viewLog}
 						target={PAGE_TARGET}
 						variant="tertiary"
+						iconOnPhone
 					/>
 				</Tabs.Actions>
 			</Can>

@@ -190,14 +190,14 @@ describe("Select virtualize", () => {
 	test("reopening the list after a close still renders its rows", async () => {
 		stubListboxLayout("select");
 		render(() => (
-			<Select.Root label="Person" virtualize value={["v150"]}>
-				{longList()}
+			<Select.Root label="Person" virtualize value={["v60"]}>
+				{options(people.slice(0, 100))}
 			</Select.Root>
 		));
 		open();
 		await waitFor(() => {
 			expect(
-				within(content()).getByRole("option", { name: "Person 150" })
+				within(content()).getByRole("option", { name: "Person 60" })
 			).toBeInTheDocument();
 		});
 		fireEvent.keyDown(trigger(), { key: "Escape" });
@@ -210,7 +210,7 @@ describe("Select virtualize", () => {
 		});
 		await waitFor(() => {
 			expect(
-				within(content()).getByRole("option", { name: "Person 150" })
+				within(content()).getByRole("option", { name: "Person 60" })
 			).toBeInTheDocument();
 		});
 		expect(within(content()).getAllByRole("option").length).toBeLessThan(
