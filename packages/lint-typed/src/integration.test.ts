@@ -164,9 +164,6 @@ async function runFor(directory: string, binary: string): Promise<Finding[]> {
 	return JSON.parse(stdout) as Finding[];
 }
 
-/** Each seeded run spawns the runner, which builds the package's whole type program. */
-const SEEDED_RUN_TIMEOUT_MS = 60_000;
-
 const binary = await resolveBinary(ROOT, process.env, console.warn);
 
 describe("every wired rule fires in its package", () => {
@@ -179,29 +176,21 @@ describe("every wired rule fires in its package", () => {
 
 	const directories = [...new Set(SEEDS.map((seed) => seed.dir))];
 	for (const directory of directories) {
-		test(
-			`the seeds of ${directory} report their rules`,
-			async () => {
-				const findings = await runFor(directory, binary.unwrapOr(""));
-				for (const seed of SEEDS.filter(
-					(candidate) => candidate.dir === directory
-				)) {
-					if (seed.rule === "") continue;
-					const file = relative(
-						ROOT,
-						join(ROOT, seed.dir, seed.path)
-					);
-					expect(
-						findings.some(
-							(finding) =>
-								finding.file === file &&
-								finding.rule === seed.rule
-						),
-						`${seed.rule} on ${file}`
-					).toBe(true);
-				}
-			},
-			SEEDED_RUN_TIMEOUT_MS
-		);
+		test(`the seeds of ${directory} report their rules`, async () => {
+			const findings = await runFor(directory, binary.unwrapOr(""));
+			for (const seed of SEEDS.filter(
+				(candidate) => candidate.dir === directory
+			)) {
+				if (seed.rule === "") continue;
+				const file = relative(ROOT, join(ROOT, seed.dir, seed.path));
+				expect(
+					findings.some(
+						(finding) =>
+							finding.file === file && finding.rule === seed.rule
+					),
+					`${seed.rule} on ${file}`
+				).toBe(true);
+			}
+		});
 	}
 });

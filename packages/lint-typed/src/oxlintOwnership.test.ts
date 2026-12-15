@@ -139,14 +139,15 @@ describe("oxlint rules a package runs", () => {
 		const typed = typedRuleNames(scope.value.groups);
 		const typeAware = await typeAwareByKey();
 		const configs = await configDirectories();
-		const collisions: string[] = [];
 		const packageDirectories = await packagesWithLint();
-		for (const directory of packageDirectories) {
-			for (const config of configsFor(directory, configs)) {
-				collisions.push(
-					...(await collisionsIn(config, typed, typeAware))
-				);
-			}
+		const linted = new Set(
+			packageDirectories.flatMap((directory) =>
+				configsFor(directory, configs)
+			)
+		);
+		const collisions: string[] = [];
+		for (const config of linted) {
+			collisions.push(...(await collisionsIn(config, typed, typeAware)));
 		}
 		expect(collisions).toEqual([]);
 	});
