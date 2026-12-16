@@ -368,6 +368,11 @@ $box-slots: 8;
    shrink to nothing on the way; an outline, not an inset shadow, because an
    inset shadow paints under the page's snapshot. */
 :root[data-vt~="brand-reveal"] {
+	&::view-transition-old(jf-brand-mark) {
+		animation: jf-vt-fade-out var(--jf-animation-duration-fast)
+			var(--jf-animation-ease-standard) both;
+	}
+
 	&::view-transition-old(jf-brand-frame) {
 		opacity: 0;
 		animation: none;
