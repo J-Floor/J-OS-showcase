@@ -21,7 +21,6 @@ export const logoDemo = defineDemo({
 				variant={
 					props.variant as ComponentProps<typeof Logo>["variant"]
 				}
-				animated={props.animated}
 				progress={
 					props.controlled ? props.percent / FULL_PERCENT : undefined
 				}
@@ -40,16 +39,18 @@ export const logoDemo = defineDemo({
 		labelled: { type: "boolean", default: true },
 		controlled: { type: "boolean", default: false },
 		percent: { type: "number", default: 62 },
-		// One-shot reveal on mount; re-select the Logo demo to replay it.
-		animated: { type: "boolean", default: false },
 	},
 	presets: {
 		"Controlled reveal": { controlled: true, size: 88 },
 		Monogram: { variant: "monogram", size: 48 },
 		"Muted logo": { color: "var(--jf-fg-muted)" },
-		"Animated reveal": { animated: true, size: 96 },
 		// The full logo is two stacked parts (frame + J, `data-logo-part`);
 		// at splash size any seam or offset between them would show.
-		"Splash size": { animated: true, size: 88, labelled: false },
+		"Splash size": {
+			controlled: true,
+			percent: 100,
+			size: 88,
+			labelled: false,
+		},
 	},
 });

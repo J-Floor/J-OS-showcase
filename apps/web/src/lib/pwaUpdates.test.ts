@@ -5,7 +5,6 @@ import { deferred } from "../../test-stubs/deferred.ts";
 import {
 	checkForUpdateNow,
 	isUpdating,
-	setUpdateProgressForTest,
 	setUpdatingForTest,
 	startPwaUpdateChecks,
 	startReloadOnUpdate,
@@ -152,13 +151,14 @@ function setupHold(hasController = true) {
 		setTimeout(callback, 16)
 	);
 	vi.stubGlobal("cancelAnimationFrame", clearTimeout);
-	const { watch, onNeedReload } = startReloadOnUpdate({
+	const { watch, onNeedReload, onLogoComplete } = startReloadOnUpdate({
 		container,
 		channel,
 		doc,
 		reload,
 	});
 	return {
+		onLogoComplete,
 		watch,
 		activate: () => container.dispatchEvent(new Event("controllerchange")),
 		container,
@@ -183,13 +183,22 @@ describe("startReloadOnUpdate", () => {
 	it.each(["workbox", "controller"])(
 		"holds from the full frame and reloads once via %s",
 		(source) => {
-			const { activate, reload, container, onNeedReload, channel } =
-				setupHold();
+			const {
+				onLogoComplete,
+				activate,
+				reload,
+				container,
+				onNeedReload,
+				channel,
+			} = setupHold();
 			if (source === "workbox") onNeedReload();
 			else activate();
 			expect(isUpdating()).toBe(true);
 			expect(updateProgress()).toEqual({ done: 1, total: 1 });
-			vi.advanceTimersByTime(16 + 799);
+			vi.advanceTimersByTime(1500);
+			expect(reload).not.toHaveBeenCalled();
+			onLogoComplete();
+			vi.advanceTimersByTime(16 + 199);
 			expect(reload).not.toHaveBeenCalled();
 			expect(markUpdateBoot).not.toHaveBeenCalled();
 			container.dispatchEvent(new Event("controllerchange"));
@@ -206,8 +215,9 @@ describe("startReloadOnUpdate", () => {
 	);
 
 	it("credits the entire completed hold before activation", () => {
-		const { channel, activate, reload } = setupHold();
+		const { onLogoComplete, channel, activate, reload } = setupHold();
 		channel.send({ type: "precache-progress", done: 0, total: 0 });
+		onLogoComplete();
 		vi.advanceTimersByTime(1200);
 		expect(reload).not.toHaveBeenCalled();
 		activate();
@@ -215,29 +225,32 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("pauses the hold while hidden and cancels the stall timeout on activation", () => {
-		const { channel, activate, reload, doc } = setupHold();
+		const { onLogoComplete, channel, activate, reload, doc } = setupHold();
 		channel.send({ type: "precache-progress", done: 1, total: 3 });
 		activate();
 		expect(updateProgress()).toEqual({ done: 3, total: 3 });
-		vi.advanceTimersByTime(16 + 400);
+		onLogoComplete();
+		vi.advanceTimersByTime(16 + 100);
 		doc.visibilityState = "hidden";
 		doc.dispatchEvent(new Event("visibilitychange"));
 		vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
 		expect(isUpdating()).toBe(true);
 		doc.visibilityState = "visible";
 		doc.dispatchEvent(new Event("visibilitychange"));
-		vi.advanceTimersByTime(16 + 399);
+		vi.advanceTimersByTime(16 + 99);
 		expect(reload).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it("drops the completed hold on a stall and waits for a new frame on late activation", () => {
-		const { channel, activate, reload, doc } = setupHold();
+		const { onLogoComplete, channel, activate, reload, doc } = setupHold();
 		const remove = vi.spyOn(doc, "removeEventListener");
 		channel.send({ type: "precache-progress", done: 1, total: 1 });
+		onLogoComplete();
 		vi.advanceTimersByTime(UPDATE_OVERLAY_TIMEOUT_MS);
 		expect(isUpdating()).toBe(false);
+		onLogoComplete();
 		expect(remove).toHaveBeenCalledTimes(1);
 		doc.visibilityState = "hidden";
 		activate();
@@ -245,7 +258,10 @@ describe("startReloadOnUpdate", () => {
 		expect(reload).not.toHaveBeenCalled();
 		doc.visibilityState = "visible";
 		doc.dispatchEvent(new Event("visibilitychange"));
-		vi.advanceTimersByTime(16 + 799);
+		vi.advanceTimersByTime(1500);
+		expect(reload).not.toHaveBeenCalled();
+		onLogoComplete();
+		vi.advanceTimersByTime(16 + 199);
 		expect(reload).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1);
 		expect(reload).toHaveBeenCalledTimes(1);
@@ -253,8 +269,15 @@ describe("startReloadOnUpdate", () => {
 	});
 
 	it("ignores first installation and claim but follows the next deploy in the same tab", () => {
-		const { watch, container, channel, reload, activate, onNeedReload } =
-			setupHold(false);
+		const {
+			onLogoComplete,
+			watch,
+			container,
+			channel,
+			reload,
+			activate,
+			onNeedReload,
+		} = setupHold(false);
 		const registration = createFakeWatchedRegistration(true);
 		watch(registration);
 		channel.send({ type: "precache-progress", done: 1, total: 1 });
@@ -271,7 +294,8 @@ describe("startReloadOnUpdate", () => {
 		expect(updateProgress()).toEqual({ done: 1, total: 2 });
 		container.controller = {};
 		activate();
-		vi.advanceTimersByTime(16 + 800);
+		onLogoComplete();
+		vi.advanceTimersByTime(16 + 200);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
@@ -492,7 +516,6 @@ describe("update progress", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		setUpdatingForTest(false);
-		setUpdateProgressForTest(undefined);
 	});
 	afterEach(() => {
 		vi.useRealTimers();

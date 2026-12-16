@@ -600,3 +600,35 @@ test("a rejected ready promise is handled", async () => {
 	expect(caught).toHaveLength(1);
 	expect(caught[0]).toHaveBeenCalledTimes(1);
 });
+
+test("a morph arriving after the brand snapshot updates without interrupting the reveal", async () => {
+	const { start, finishAll } = fakeTransitions();
+	const mark = document.createElement("span");
+	const brand = viewTransition(() => {}, {
+		kind: "brand",
+		names: [[mark, "jf-brand-mark"]],
+	});
+	const joined = vi.fn();
+	expect(viewTransition(joined, { kind: "morph" })).toBe(brand);
+	await transitionSettled();
+	expect(joined).toHaveBeenCalledTimes(1);
+	const late = vi.fn();
+	const update = viewTransition(late, {
+		kind: "morph",
+		names: [[mark, "jf-morph"]],
+	});
+	expect(start).toHaveBeenCalledTimes(1);
+	expect(late).toHaveBeenCalledTimes(1);
+	await update;
+	expect(afterTransition()).toBe(brand);
+	expect(mark.style.getPropertyValue("view-transition-name")).toBe(
+		"jf-brand-mark"
+	);
+	finishAll();
+	await brand;
+	expect(mark.style.getPropertyValue("view-transition-name")).toBe("");
+	const next = viewTransition(() => {}, { kind: "morph" });
+	expect(start).toHaveBeenCalledTimes(2);
+	finishAll();
+	await next;
+});

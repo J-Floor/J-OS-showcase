@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 
 import { defineAbilityFor, sentenceFor } from "../lib/ability.tsx";
+import { LOGO_HOLD_MS } from "../lib/logoTiming.ts";
 import { isKeeperActive } from "../shared/data/queryKeeper.ts";
 import type { ModuleManifest } from "../shared/moduleManifest.ts";
 import { prefetchModule, whenModuleReady } from "../shell/prefetchModule.ts";
@@ -21,7 +22,6 @@ import {
 	transitionBoot,
 } from "./bootMachine.ts";
 
-export const SPLASH_MIN_MS = 900;
 export const SPLASH_PAGE_CAP_MS = 2000;
 
 export function useBootSplash(options: {
@@ -29,7 +29,7 @@ export function useBootSplash(options: {
 	gate: Accessor<Gate>;
 	/** undefined while the landing path loads, null outside module routes. */
 	page: Accessor<ModuleManifest | null | undefined>;
-}): Accessor<SplashState> {
+}) {
 	const [state, setState] = createSignal<SplashState>({
 		kind: "waiting",
 		animation: options.entry,
@@ -43,18 +43,17 @@ export function useBootSplash(options: {
 		send({ type: "animationDone" });
 	}
 
-	onMount(() => {
-		if (options.entry === "paint") {
-			// Let the completed mark paint before BrandReveal captures it.
-			let frame = requestAnimationFrame(() => {
-				frame = requestAnimationFrame(finishAnimation);
-			});
-			onCleanup(() => {
-				cancelAnimationFrame(frame);
-			});
-			return;
-		}
-		const timer = setTimeout(finishAnimation, SPLASH_MIN_MS);
+	if (options.entry === "paint")
+		onMount(() => {
+			afterPaint(finishAnimation);
+		});
+	const isHolding = createMemo(() => {
+		const current = state();
+		return current.kind !== "lifted" && current.animation === "holding";
+	});
+	createEffect(() => {
+		if (!isHolding()) return;
+		const timer = setTimeout(finishAnimation, LOGO_HOLD_MS);
 		onCleanup(() => {
 			clearTimeout(timer);
 		});
@@ -67,10 +66,7 @@ export function useBootSplash(options: {
 			: splashWaitFor(options.gate(), options.page() !== null)
 	);
 	createEffect(() => {
-		const wait = waitFor();
-		if (!wait) return;
-		send({ type: "decided", waitFor: wait });
-		if (wait !== "page") return;
+		if (waitFor() !== "page") return;
 		const timer = setTimeout(() => {
 			send({ type: "capElapsed" });
 		}, SPLASH_PAGE_CAP_MS);
@@ -83,9 +79,12 @@ export function useBootSplash(options: {
 		if (isLifted()) return;
 		const gate = options.gate();
 		const page = options.page();
-		if (gate.kind !== "app" || page === null) return;
-		send({ type: "pageChanged" });
-		if (!page) return;
+		const wait = waitFor();
+		send({
+			type: "decided",
+			waitFor: wait === "page" && page === undefined ? "path" : wait,
+		});
+		if (gate.kind !== "app" || !page) return;
 		const ability = defineAbilityFor(gate.role);
 		const can = sentenceFor(() => ability);
 		if (!can.I("view").the(page.subject)) {
@@ -98,9 +97,26 @@ export function useBootSplash(options: {
 			isCurrent = false;
 		});
 		prefetchModule(page, can);
-		void whenModuleReady(page, can).then(() => {
+		void whenModuleReady(page, can, () => {
+			if (isCurrent) send({ type: "chunkSettled" });
+		}).then(() => {
 			if (isCurrent) send({ type: "pageReady" });
 		});
 	});
-	return state;
+	return {
+		state,
+		onComplete: () => {
+			send({ type: "logoComplete" });
+		},
+	};
+}
+
+// Let the completed mark paint before BrandReveal captures it.
+function afterPaint(finish: () => void) {
+	let frame = requestAnimationFrame(() => {
+		frame = requestAnimationFrame(finish);
+	});
+	onCleanup(() => {
+		cancelAnimationFrame(frame);
+	});
 }

@@ -113,23 +113,30 @@ test.each(["chunk", "events:listEvents", "tasks:list"])(
 			[{ query: api.events.listEvents }, { query: api.tasks.list }]
 		);
 		const ready = vi.fn();
-		const done = whenModuleReady(manifest, sentence("member")).then(ready);
+		const chunk = vi.fn();
+		const done = whenModuleReady(manifest, sentence("member"), chunk).then(
+			ready
+		);
 		for (const [name, finish] of warm.pending) {
 			if (name !== last) finish();
 		}
 		await new Promise<void>((resolve) => setTimeout(resolve, 0));
 		expect(ready).not.toHaveBeenCalled();
+		expect(chunk).toHaveBeenCalledTimes(last === "chunk" ? 0 : 1);
 		warm.pending.get(last)?.();
 		await done;
 		expect(ready).toHaveBeenCalledOnce();
+		expect(chunk).toHaveBeenCalledOnce();
 	}
 );
 
 test("whenModuleReady resolves when the chunk load rejects", async () => {
 	const manifest = fake(() => Promise.reject(new Error("offline")));
+	const chunk = vi.fn();
 	await expect(
-		whenModuleReady(manifest, sentence("member"))
+		whenModuleReady(manifest, sentence("member"), chunk)
 	).resolves.toBeUndefined();
+	expect(chunk).toHaveBeenCalledOnce();
 });
 
 function readsUnder(

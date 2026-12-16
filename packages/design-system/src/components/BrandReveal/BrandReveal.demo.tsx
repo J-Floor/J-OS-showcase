@@ -8,7 +8,7 @@ export const brandRevealDemo = defineDemo({
 	render: (props) => (
 		<BrandReveal
 			ready={props.ready}
-			splash={<Logo animated variant="logo" />}
+			splash={<Logo progress={1} variant="logo" />}
 		>
 			<div {...{ [BRAND_SCREEN]: "" }}>{props.content}</div>
 		</BrandReveal>

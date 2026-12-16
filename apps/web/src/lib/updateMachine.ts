@@ -1,7 +1,9 @@
+import { LOGO_HOLD_MS } from "./logoTiming.ts";
 import type { UpdateProgress } from "./updateProgress.ts";
 
 export type UpdateState =
 	| { kind: "idle" }
+	| { kind: "growing" | "activated"; progress: UpdateProgress }
 	| { kind: "updating"; progress: UpdateProgress | undefined }
 	| {
 			kind: "complete" | "pending";
@@ -12,17 +14,15 @@ export type UpdateState =
 	| { kind: "reloading"; progress: UpdateProgress };
 
 export type UpdateEvent =
-	| { type: "start" | "timeout" }
+	| { type: "start" | "timeout" | "logoComplete" }
 	| { type: "progress"; progress: UpdateProgress }
 	| { type: "activate" | "frame" | "tabHidden" | "expiry"; now: number };
-
-const HOLD_MS = 800;
 
 type Hold = Extract<UpdateState, { kind: "complete" | "pending" }>;
 
 export function remainingHold(state: Hold, now: number): number {
 	const visible = state.since === null ? 0 : now - state.since;
-	return HOLD_MS - Math.min(HOLD_MS, state.elapsed + visible);
+	return LOGO_HOLD_MS - Math.min(LOGO_HOLD_MS, state.elapsed + visible);
 }
 
 export function transitionUpdate(
@@ -31,10 +31,29 @@ export function transitionUpdate(
 ): UpdateState {
 	if (state.kind === "reloading") return state;
 	if (event.type === "timeout")
-		return state.kind === "pending" ? state : { kind: "idle" };
+		return state.kind === "pending" || state.kind === "activated"
+			? state
+			: { kind: "idle" };
 	if (state.kind === "idle" || state.kind === "updating")
 		return download(state, event);
-	return hold(state, event);
+	if ("elapsed" in state) return hold(state, event);
+	return grow(state, event);
+}
+
+function grow(
+	state: Extract<UpdateState, { kind: "growing" | "activated" }>,
+	event: UpdateEvent
+): UpdateState {
+	if (event.type === "activate" && state.kind === "growing")
+		return { ...state, kind: "activated" };
+	if (event.type === "logoComplete")
+		return {
+			kind: state.kind === "activated" ? "pending" : "complete",
+			progress: state.progress,
+			elapsed: 0,
+			since: null,
+		};
+	return state;
 }
 
 function download(
@@ -46,16 +65,14 @@ function download(
 	if (event.type === "progress") {
 		const { progress } = event;
 		return progress.done === progress.total
-			? { kind: "complete", progress, elapsed: 0, since: null }
+			? { kind: "growing", progress }
 			: { kind: "updating", progress };
 	}
 	if (event.type === "activate") {
 		const total = current?.total ?? 1;
 		return {
-			kind: "pending",
+			kind: "activated",
 			progress: { done: total, total },
-			elapsed: 0,
-			since: null,
 		};
 	}
 	return state;
@@ -67,7 +84,7 @@ function hold(state: Hold, event: UpdateEvent): UpdateState {
 	if (event.type === "tabHidden" && state.since !== null)
 		return {
 			...state,
-			elapsed: HOLD_MS - remainingHold(state, event.now),
+			elapsed: LOGO_HOLD_MS - remainingHold(state, event.now),
 			since: null,
 		};
 	if (

@@ -3,7 +3,11 @@ import { onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 
 import { APP_ROOT_ID } from "../lib/constants.ts";
-import { isUpdating, updateProgress } from "../lib/pwaUpdates.ts";
+import {
+	isUpdateLogoComplete,
+	isUpdating,
+	updateProgress,
+} from "../lib/pwaUpdates.ts";
 
 import styles from "./UpdatingOverlay.module.scss";
 
@@ -32,7 +36,8 @@ const FULL_PERCENT = 100;
 function caption() {
 	const progress = updateProgress();
 	if (!progress) return "Updating the app…";
-	if (fraction() === 1) return "Restarting…";
+	if (isUpdateLogoComplete()) return "Restarting…";
+	if (progress.total === 0) return "Updating the app…";
 	return `Updating · ${Math.floor((progress.done * FULL_PERCENT) / progress.total)}%`;
 }
 
@@ -43,7 +48,7 @@ function caption() {
  * pointer and keyboard input, so nothing is edited in the UI that is about to
  * be replaced. The logo itself shows the worker's download progress.
  */
-export function UpdatingOverlay() {
+export function UpdatingOverlay(props: { onLogoComplete: () => void }) {
 	return (
 		<Show when={isUpdating()}>
 			<InertRoot />
@@ -67,7 +72,11 @@ export function UpdatingOverlay() {
 							updateProgress()?.total ?? 1
 						)}
 					>
-						<Logo class={styles.logo} progress={fraction()} />
+						<Logo
+							class={styles.logo}
+							progress={fraction()}
+							onComplete={props.onLogoComplete}
+						/>
 					</div>
 					<p class={styles.label}>{caption()}</p>
 				</div>

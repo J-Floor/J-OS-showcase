@@ -66,7 +66,7 @@ function Root(props: ParentProps) {
 			{/* Outside the route gate, so a failure toasts on every screen,
 			    including the no-access one. */}
 			<Toast toaster={toaster} />
-			<UpdatingOverlay />
+			<UpdatingOverlay onLogoComplete={onLogoComplete} />
 		</JFloorProvider>
 	);
 }
@@ -98,7 +98,11 @@ window.addEventListener("vite:preloadError", () => {
 });
 
 // Captures the controlling worker now, before registration can change it.
-const { watch: watchRegistration, onNeedReload } = startReloadOnUpdate();
+const {
+	watch: watchRegistration,
+	onNeedReload,
+	onLogoComplete,
+} = startReloadOnUpdate();
 
 function onRegisteredSW(
 	_swUrl: string,

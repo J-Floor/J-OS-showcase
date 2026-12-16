@@ -51,7 +51,10 @@ vi.mock("../shell/NoAccess.tsx", () => ({
 	NoAccess: () => <p>no access</p>,
 }));
 import { RoleGate } from "./index.tsx";
-import { SPLASH_MIN_MS, SPLASH_PAGE_CAP_MS } from "./useBootSplash.ts";
+import { SPLASH_PAGE_CAP_MS } from "./useBootSplash.ts";
+
+// 700 ms of growth finishes on the 44th fake 16 ms frame.
+const FAST_BOOT_MS = 904;
 
 function deferredPage() {
 	let resolve!: () => void;
@@ -76,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 });
 
 function Child() {
@@ -123,8 +127,9 @@ function expectSplashOnly() {
 test("keeps the splash while the session is pending", async () => {
 	state.session = { isPending: true, data: null };
 	const history = renderGate();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS * 2);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS * 2);
 	expectSplashOnly();
+	expectProgress(0.05);
 	expect(history.get()).toBe("/");
 });
 
@@ -148,7 +153,7 @@ test("keeps the splash for a signed-in user whose role has not loaded", async ()
 	state.session = SIGNED_IN;
 	state.onboarding = { needsOnboarding: false };
 	const history = renderGate();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS * 2);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS * 2);
 	expectSplashOnly();
 	expect(history.get()).toBe("/");
 });
@@ -158,7 +163,7 @@ test("sends a user who still needs onboarding to /onboarding", async () => {
 	setRole("member");
 	state.onboarding = { needsOnboarding: true };
 	const history = renderGate();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 	expect(prefetchModule).not.toHaveBeenCalled();
 	expect(history.get()).toBe("/onboarding");
 	expect(screen.getByText("onboarding page")).toBeInTheDocument();
@@ -170,7 +175,7 @@ test("shows no-access for a signed-in user without an access tier", async () => 
 	setRole("none");
 	state.onboarding = { needsOnboarding: false };
 	renderGate();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 	expect(prefetchModule).not.toHaveBeenCalled();
 	expect(screen.getByText("no access")).toBeInTheDocument();
 	expect(screen.queryByText("app")).not.toBeInTheDocument();
@@ -182,7 +187,7 @@ test("renders the app for an access tier once the splash minimum has passed", as
 	state.onboarding = { needsOnboarding: false };
 	const history = renderGate();
 	expect(document.querySelector("clipPath")).toBeInTheDocument();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS - 1);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS - 1);
 	expectSplashOnly();
 	await vi.advanceTimersByTimeAsync(1);
 	expect(screen.getByText("app")).toBeInTheDocument();
@@ -207,10 +212,12 @@ test("waits beyond the minimum for a module page", async () => {
 		expect.objectContaining({ path: "/space" }),
 		expect.anything()
 	);
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 	expectSplashOnly();
 	page.resolve();
-	await vi.advanceTimersByTimeAsync(0);
+	await vi.advanceTimersByTimeAsync(200);
+	expectSplashOnly();
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 	expect(screen.getByText("app")).toBeInTheDocument();
 });
 
@@ -223,6 +230,8 @@ test.each(["/space", undefined])(
 		await vi.advanceTimersByTimeAsync(SPLASH_PAGE_CAP_MS - 1);
 		expectSplashOnly();
 		await vi.advanceTimersByTimeAsync(1);
+		expectSplashOnly();
+		await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 		expect(screen.getByText("app")).toBeInTheDocument();
 	}
 );
@@ -244,7 +253,7 @@ test.each(["/tasks", "/tv/pair"])(
 	async (path) => {
 		vi.mocked(whenModuleReady).mockReturnValue(new Promise(() => {}));
 		renderMember(path);
-		await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS - 1);
+		await vi.advanceTimersByTimeAsync(FAST_BOOT_MS - 1);
 		expectSplashOnly();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(screen.getByText("app")).toBeInTheDocument();
@@ -259,14 +268,16 @@ test("ignores a superseded page finishing", async () => {
 		.mockReturnValue(new Promise(() => {}));
 	renderMember();
 	setLastPath("/space");
+	vi.mocked(whenModuleReady).mock.calls[0]?.[2]?.();
 	oldPage.resolve();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
+	expectProgress(0.55);
 	expectSplashOnly();
 });
 
 test("updates permissions in place after the splash lifts", async () => {
 	renderMember();
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS);
 	const child = screen.getByText("app");
 	expect(child).toHaveAttribute("data-tasks", "false");
 	setRole("board");
@@ -284,7 +295,7 @@ test("drops readiness when the target changes before the minimum", async () => {
 	renderMember();
 	await vi.advanceTimersByTimeAsync(1);
 	setLastPath("/space");
-	await vi.advanceTimersByTimeAsync(SPLASH_MIN_MS - 1);
+	await vi.advanceTimersByTimeAsync(FAST_BOOT_MS - 1);
 	expectSplashOnly();
 });
 
@@ -340,3 +351,111 @@ test("an update on a public page does not skip growth on later sign-in", async (
 	expectSplashOnly();
 	expect(document.querySelector("clipPath")).toBeInTheDocument();
 });
+
+function expectProgress(value: number) {
+	const clip = document.querySelector(
+		'[data-logo-part="frame"] clipPath rect'
+	);
+	expect(clip).toBeInTheDocument();
+	expect(Number(clip?.getAttribute("y"))).toBeCloseTo(296 * (1 - value));
+}
+
+test("reduced motion follows milestones and holds the full mark for 200 ms", async () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	const page = deferredPage();
+	vi.mocked(whenModuleReady).mockReturnValue(page.promise);
+	state.session = SIGNED_IN;
+	state.onboarding = { needsOnboarding: false };
+	setLastPath(undefined);
+	renderGate();
+	expectProgress(0.25);
+	setRole("member");
+	expectProgress(0.45);
+	setLastPath("/space");
+	expectProgress(0.55);
+	vi.mocked(whenModuleReady).mock.calls[0]?.[2]?.();
+	expectProgress(0.75);
+	page.resolve();
+	await vi.advanceTimersByTimeAsync(199);
+	expectProgress(1);
+	expectSplashOnly();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(screen.getByText("app")).toBeInTheDocument();
+});
+
+test("changing pages during the hold waits for the replacement without replaying growth", async () => {
+	const next = deferredPage();
+	vi.mocked(whenModuleReady)
+		.mockResolvedValueOnce(undefined)
+		.mockReturnValue(next.promise);
+	renderMember();
+	await vi.advanceTimersByTimeAsync(800);
+	expectProgress(1);
+	setLastPath("/space");
+	await vi.advanceTimersByTimeAsync(200);
+	expectSplashOnly();
+	expectProgress(1);
+	next.resolve();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(screen.getByText("app")).toBeInTheDocument();
+});
+
+test("the original deadline releases growth even across page changes", async () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	vi.mocked(whenModuleReady).mockReturnValue(deferredPage().promise);
+	renderMember();
+	await vi.advanceTimersByTimeAsync(SPLASH_PAGE_CAP_MS - 1);
+	setLastPath("/space");
+	expectProgress(0.55);
+	await vi.advanceTimersByTimeAsync(1);
+	expectProgress(1);
+	setLastPath(null);
+	await vi.advanceTimersByTimeAsync(199);
+	expectSplashOnly();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(screen.getByText("app")).toBeInTheDocument();
+});
+
+test("disposing during the hold clears the hold and deadline timers", async () => {
+	renderMember();
+	await vi.advanceTimersByTimeAsync(800);
+	expectProgress(1);
+	cleanup();
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test("revoking access during the hold never mounts the app", async () => {
+	renderMember();
+	await vi.advanceTimersByTimeAsync(800);
+	setRole("none");
+	await vi.advanceTimersByTimeAsync(104);
+	expect(screen.queryByText("app")).not.toBeInTheDocument();
+	expect(screen.getByText("no access")).toBeInTheDocument();
+});
+
+test.each([96, 400])(
+	"a new page replaces the growth target after %i ms",
+	async (elapsed) => {
+		const next = deferredPage();
+		vi.mocked(whenModuleReady)
+			.mockResolvedValueOnce(undefined)
+			.mockReturnValue(next.promise);
+		renderMember();
+		await vi.advanceTimersByTimeAsync(elapsed);
+		const clip = document.querySelector(
+			'[data-logo-part="frame"] clipPath rect'
+		);
+		const displayed = 1 - Number(clip?.getAttribute("y")) / 296;
+		expect(displayed).toBeGreaterThan(0);
+		expect(displayed).toBeLessThan(1);
+		setLastPath("/space");
+		await vi.advanceTimersByTimeAsync(800);
+		expectProgress(Math.max(displayed, 0.55));
+		expectSplashOnly();
+		next.resolve();
+		await vi.advanceTimersByTimeAsync(200);
+		expectSplashOnly();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(screen.getByText("app")).toBeInTheDocument();
+	}
+);

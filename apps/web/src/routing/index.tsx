@@ -34,7 +34,7 @@ import { modules } from "../shell/registry.ts";
 import { railLanding } from "../shell/Sidebar/brandLanding.ts";
 import { Splash } from "../shell/Splash.tsx";
 
-import { gateOf, bootViewOf } from "./bootMachine.ts";
+import { gateOf, bootViewOf, splashProgress } from "./bootMachine.ts";
 import { useBootSplash } from "./useBootSplash.ts";
 import { useRole } from "./useRole.ts";
 import { viewKeysFor } from "./viewKeys.ts";
@@ -186,9 +186,12 @@ export function RoleGate(props: ParentProps) {
 	const lastPath = useQuery(api.people.getLastPath, {}, () => ({
 		enabled: signedIn() && location.pathname === "/",
 	}));
+	const isSessionPending = createMemo(
+		() => session().isPending || ottPending()
+	);
 	const gate = createMemo(() =>
 		gateOf({
-			isSessionPending: session().isPending || ottPending(),
+			isSessionPending: isSessionPending(),
 			isSignedIn: signedIn(),
 			role: role.data(),
 			needsOnboarding: onboarding.data()?.needsOnboarding,
@@ -204,7 +207,12 @@ export function RoleGate(props: ParentProps) {
 		return modules.find((entry) => entry.path === path) ?? null;
 	});
 	const entry = consumeUpdateBoot() ? "paint" : "growth";
-	const splash = useBootSplash({ entry, gate, page });
+	const { state: splash, onComplete } = useBootSplash({ entry, gate, page });
+	const progress = createMemo(() =>
+		entry === "growth"
+			? splashProgress(splash(), !isSessionPending() && signedIn())
+			: undefined
+	);
 	const view = createMemo(() => bootViewOf(gate(), splash()));
 	function appRole() {
 		const current = view();
@@ -215,7 +223,7 @@ export function RoleGate(props: ParentProps) {
 		<BrandReveal
 			ready={view().kind !== "splash"}
 			animate={gate().kind === "app" && !isUpdating()}
-			splash={<Splash animated={entry === "growth"} />}
+			splash={<Splash progress={progress()} onComplete={onComplete} />}
 			landing={railLanding}
 		>
 			<AppErrorBoundary>

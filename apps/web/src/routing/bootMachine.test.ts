@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
 	gateOf,
 	splashWaitFor,
+	splashProgress,
 	transitionBoot,
 	bootViewOf,
 	type Gate,
@@ -31,39 +32,155 @@ test.each([
 );
 
 const waiting = { kind: "waiting", animation: "growth" } as const;
-const elapsed = { kind: "waiting", animation: "done" } as const;
 const warming = {
 	kind: "warming",
 	animation: "growth",
-	pageReady: false,
+	page: "locating",
 } as const;
-const ready = { ...warming, pageReady: true } as const;
-const slow = { ...warming, animation: "done" } as const;
+const known = { ...warming, page: "known" } as const;
+const chunk = { ...warming, page: "chunk" } as const;
+const ready = { ...warming, page: "ready" } as const;
+const capped = { ...warming, page: "capped" } as const;
+const hold = { ...ready, animation: "holding" } as const;
+const changed = { ...known, animation: "holding" } as const;
+const done = { ...known, animation: "done" } as const;
 const lifted = { kind: "lifted" } as const;
 const resume = { ...waiting, animation: "paint" } as const;
-const resuming = { ...warming, animation: "paint" } as const;
-const paintedPage = { ...resuming, pageReady: true } as const;
+const painted = { ...waiting, animation: "done" } as const;
+const resuming = { ...known, animation: "paint" } as const;
+const paintedPage = { ...ready, animation: "paint" } as const;
 const events: SplashEvent[] = [
 	{ type: "decided", waitFor: "nothing" },
 	{ type: "decided", waitFor: "animationOnly" },
 	{ type: "decided", waitFor: "page" },
-	{ type: "animationDone" },
+	{ type: "chunkSettled" },
 	{ type: "pageReady" },
 	{ type: "capElapsed" },
-	{ type: "pageChanged" },
+	{ type: "logoComplete" },
+	{ type: "animationDone" },
 ];
 test.each<[SplashState, SplashState[]]>([
-	[resume, [lifted, paintedPage, resuming, elapsed, resume, resume, resume]],
+	[
+		waiting,
+		[
+			lifted,
+			ready,
+			known,
+			waiting,
+			waiting,
+			waiting,
+			{ ...waiting, animation: "holding" },
+			waiting,
+		],
+	],
+	[
+		warming,
+		[
+			lifted,
+			ready,
+			known,
+			warming,
+			warming,
+			capped,
+			{ ...warming, animation: "holding" },
+			warming,
+		],
+	],
+	[known, [lifted, ready, known, chunk, ready, capped, changed, known]],
+	[
+		chunk,
+		[
+			lifted,
+			ready,
+			known,
+			chunk,
+			ready,
+			capped,
+			{ ...chunk, animation: "holding" },
+			chunk,
+		],
+	],
+	[ready, [lifted, ready, known, ready, ready, capped, hold, ready]],
+	[
+		capped,
+		[
+			lifted,
+			capped,
+			capped,
+			capped,
+			capped,
+			capped,
+			{ ...capped, animation: "holding" },
+			capped,
+		],
+	],
+	[
+		hold,
+		[
+			lifted,
+			hold,
+			changed,
+			hold,
+			hold,
+			{ ...hold, page: "capped" },
+			hold,
+			lifted,
+		],
+	],
+	[
+		changed,
+		[
+			lifted,
+			hold,
+			changed,
+			{ ...changed, page: "chunk" },
+			hold,
+			{ ...changed, page: "capped" },
+			changed,
+			done,
+		],
+	],
+	[
+		done,
+		[
+			lifted,
+			lifted,
+			done,
+			{ ...done, page: "chunk" },
+			lifted,
+			lifted,
+			done,
+			done,
+		],
+	],
+	[
+		resume,
+		[
+			lifted,
+			paintedPage,
+			resuming,
+			resume,
+			resume,
+			resume,
+			resume,
+			painted,
+		],
+	],
+	[
+		painted,
+		[lifted, lifted, done, painted, painted, painted, painted, painted],
+	],
 	[
 		resuming,
 		[
 			lifted,
 			paintedPage,
 			resuming,
-			slow,
+			{ ...resuming, page: "chunk" },
 			paintedPage,
-			paintedPage,
+			{ ...resuming, page: "capped" },
 			resuming,
+			done,
 		],
 	],
 	[
@@ -71,23 +188,34 @@ test.each<[SplashState, SplashState[]]>([
 		[
 			lifted,
 			paintedPage,
+			resuming,
+			paintedPage,
+			paintedPage,
+			{ ...paintedPage, page: "capped" },
 			paintedPage,
 			lifted,
-			paintedPage,
-			paintedPage,
-			resuming,
 		],
 	],
-	[waiting, [lifted, ready, warming, elapsed, waiting, waiting, waiting]],
-	[elapsed, [lifted, lifted, slow, elapsed, elapsed, elapsed, elapsed]],
-	[warming, [lifted, ready, warming, slow, ready, ready, warming]],
-	[ready, [lifted, ready, ready, lifted, ready, ready, warming]],
-	[slow, [lifted, lifted, slow, slow, lifted, lifted, slow]],
-	[lifted, [lifted, lifted, lifted, lifted, lifted, lifted, lifted]],
+	[lifted, events.map(() => lifted)],
 ])("transitions from %j", (state, expected) => {
 	expect(events.map((event) => transitionBoot(state, event))).toEqual(
 		expected
 	);
+});
+
+test.each<[SplashState, boolean, number]>([
+	[waiting, false, 0.05],
+	[waiting, true, 0.25],
+	[warming, true, 0.45],
+	[known, true, 0.55],
+	[chunk, true, 0.75],
+	[ready, true, 1],
+	[hold, true, 1],
+	[changed, true, 1],
+	[capped, true, 1],
+	[lifted, true, 1],
+])("progress for %j with session %s", (state, signedIn, value) => {
+	expect(splashProgress(state, signedIn)).toBe(value);
 });
 
 test.each<[Gate, string | undefined, string | undefined]>([
@@ -104,4 +232,13 @@ test.each<[Gate, string | undefined, string | undefined]>([
 	expect(bootViewOf(gate, lifted)).toEqual(
 		gate.kind === "pending" ? { kind: "splash" } : gate
 	);
+});
+
+test("an unknown path clears page readiness while the gate is resolved", () => {
+	expect(transitionBoot(ready, { type: "decided", waitFor: "path" })).toEqual(
+		warming
+	);
+	expect(
+		transitionBoot(ready, { type: "decided", waitFor: undefined })
+	).toEqual(waiting);
 });

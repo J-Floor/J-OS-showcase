@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 
 import { markUpdateBoot } from "./updateBoot.ts";
 import {
@@ -109,6 +109,10 @@ const [update, setUpdate] = createSignal<UpdateState>({ kind: "idle" });
 export function isUpdating() {
 	return update().kind !== "idle";
 }
+export function isUpdateLogoComplete() {
+	const { kind } = update();
+	return kind === "complete" || kind === "pending" || kind === "reloading";
+}
 export function updateProgress(): UpdateProgress | undefined {
 	const state = update();
 	return state.kind === "idle" ? undefined : state.progress;
@@ -119,12 +123,6 @@ export function setUpdatingForTest(isForced: boolean): void {
 		isForced ? { kind: "updating", progress: undefined } : { kind: "idle" }
 	);
 }
-export function setUpdateProgressForTest(
-	progress: UpdateProgress | undefined
-): void {
-	if (isUpdating()) setUpdate({ kind: "updating", progress });
-}
-
 type ChannelLike = Pick<EventTarget, "addEventListener">;
 
 function defaultChannel(): ChannelLike | null {
@@ -176,9 +174,12 @@ function createUpdateDispatcher(doc: PwaUpdatesDocument, reload: () => void) {
 		const previous = update();
 		const state = transitionUpdate(previous, event);
 		if (state === previous) return;
-		setUpdate(state);
-		scheduleStall(event, state);
-		applyHold(previous, state);
+		// Reduced motion can complete synchronously when the target changes.
+		batch(() => {
+			setUpdate(state);
+			scheduleStall(event, state);
+			applyHold(previous, state);
+		});
 	}
 	function scheduleStall(event: UpdateEvent, state: UpdateState) {
 		if (event.type === "start" || event.type === "progress") {
@@ -187,7 +188,11 @@ function createUpdateDispatcher(doc: PwaUpdatesDocument, reload: () => void) {
 				send({ type: "timeout" });
 			}, UPDATE_OVERLAY_TIMEOUT_MS);
 		}
-		if (state.kind === "pending" || state.kind === "reloading")
+		if (
+			state.kind === "activated" ||
+			state.kind === "pending" ||
+			state.kind === "reloading"
+		)
 			clearTimeout(stall);
 	}
 	function stopHold(previous: UpdateState) {
@@ -206,8 +211,8 @@ function createUpdateDispatcher(doc: PwaUpdatesDocument, reload: () => void) {
 			}
 			return;
 		}
-		if (state.kind === "updating") return;
-		if (previous.kind === "idle" || previous.kind === "updating") {
+		if (state.kind !== "complete" && state.kind !== "pending") return;
+		if (previous.kind === "growing" || previous.kind === "activated") {
 			doc.addEventListener("visibilitychange", onVisibilityChange);
 			onVisibilityChange();
 		}
@@ -243,7 +248,12 @@ export function startReloadOnUpdate(deps: ReloadOnUpdateDeps = {}) {
 			window.location.reload();
 		},
 	} = deps;
-	if (!container) return { watch: () => {}, onNeedReload: () => {} };
+	if (!container)
+		return {
+			watch: () => {},
+			onNeedReload: () => {},
+			onLogoComplete: () => {},
+		};
 	const workers = container;
 	const wasInitiallyControlled = Boolean(workers.controller);
 	let firstController = workers.controller;
@@ -281,5 +291,8 @@ export function startReloadOnUpdate(deps: ReloadOnUpdateDeps = {}) {
 		if (registration.installing) start();
 		registration.addEventListener("updatefound", start);
 	}
-	return { watch, onNeedReload };
+	function onLogoComplete() {
+		send({ type: "logoComplete" });
+	}
+	return { watch, onNeedReload, onLogoComplete };
 }

@@ -9,8 +9,16 @@ import styles from "./Splash.module.scss";
  * so the app never flashes an intermediate (e.g. "no access") state on the
  * way in.
  */
-export function Splash(props: { animated: boolean }) {
+export function Splash(props: {
+	progress: number | undefined;
+	onComplete: () => void;
+}) {
 	return (
-		<Logo animated={props.animated} variant="logo" class={styles.logo} />
+		<Logo
+			progress={props.progress}
+			onComplete={props.onComplete}
+			variant="logo"
+			class={styles.logo}
+		/>
 	);
 }

@@ -478,6 +478,11 @@ export function viewTransition(
 		enqueue(updating, update, options);
 		return updating.finished;
 	}
+	// After the brand snapshot a new morph would cancel the reveal. Apply
+	// its update immediately underneath the existing animation.
+	if (options.kind === "morph" && latest?.kinds.has("brand")) {
+		return runWithoutTransition(update);
+	}
 	if (!canAnimate()) return runWithoutTransition(update);
 	const session = new Session();
 	latest = session;

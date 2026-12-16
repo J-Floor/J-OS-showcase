@@ -30,10 +30,11 @@ export function prefetchModule(module: ModuleManifest, can: CanSentence): void {
  *  view: its chunk and list queries have each arrived or failed. */
 export async function whenModuleReady(
 	module: ModuleManifest,
-	can: CanSentence
+	can: CanSentence,
+	onChunkSettled?: () => void
 ): Promise<void> {
 	await Promise.allSettled([
-		module.view.preload(),
+		module.view.preload().finally(() => onChunkSettled?.()),
 		...readableQueries(module, can).map(({ query }) =>
 			whenAnswered(query, {})
 		),
