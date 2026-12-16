@@ -76,6 +76,11 @@ export function perkRequestUrl(requestId: string): string {
 	return `${siteUrl()}${perkRequestPath(requestId)}`;
 }
 
+/** The board's Requests tab on the Perks page, with no single request open. */
+export function perkRequestsUrl(): string {
+	return `${siteUrl()}/perks?tab=requests`;
+}
+
 /** The community roster, with no person open. */
 export function communityUrl(): string {
 	return `${siteUrl()}/community`;

@@ -468,6 +468,7 @@ describe("delivery", () => {
 			"perkAdded",
 			"perkExpiringSoon",
 			"perkRequested",
+			"perkRequestsPending",
 			"projectAssigned",
 			"taskAssigned",
 		]);

@@ -15,6 +15,7 @@ import { perkAdded } from "./kinds/perkAdded.ts";
 import { perkExpiringSoon } from "./kinds/perkExpiringSoon.ts";
 import { perkRequested } from "./kinds/perkRequested.ts";
 import { perkRequestOutcome } from "./kinds/perkRequestOutcome.ts";
+import { perkRequestsPending } from "./kinds/perkRequestsPending.ts";
 import { projectAssigned } from "./kinds/projectAssigned.ts";
 import { taskAssigned } from "./kinds/taskAssigned.ts";
 import type { AnyKindDefinition } from "./types.ts";
@@ -34,6 +35,7 @@ export const KINDS = {
 	lifecycleAlert,
 	occupancyAlert,
 	perkRequested,
+	perkRequestsPending,
 	perkAdded,
 	perkRequestOutcome,
 	perkExpiringSoon,

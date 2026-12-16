@@ -143,6 +143,15 @@ crons.daily(
 	{}
 );
 
+// Weekly summary to each perk contact (or board fallback) for requests still
+// in `requested`. Runs Monday 08:00 UTC, ahead of the 08:15 daily digest.
+crons.cron(
+	"remind contacts about pending perk requests",
+	"0 8 * * 1",
+	internal.notify.perkReminders.pendingSummary,
+	{}
+);
+
 // One email per person a day for the non-urgent notification kinds. After
 // the 08:00 perk-expiry job, so its news is in the same digest.
 crons.daily(

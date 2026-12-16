@@ -96,6 +96,8 @@ const NOT_LOGGED: Record<string, string> = {
 	"crons.ts:cron rebuild view snapshots": "view snapshots",
 	"crons.ts:cron tell the community about perks ending in a week":
 		"perk reminders",
+	"crons.ts:cron remind contacts about pending perk requests":
+		"weekly pending perk request reminders",
 	"crons.ts:cron send the daily notification digest": "notification digest",
 	"crons.ts:cron reconcile event slides on the TV":
 		"TV event-slide reconcile",

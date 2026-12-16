@@ -282,6 +282,7 @@ import type * as notify_kinds_perkAdded from "../notify/kinds/perkAdded.js";
 import type * as notify_kinds_perkExpiringSoon from "../notify/kinds/perkExpiringSoon.js";
 import type * as notify_kinds_perkRequestOutcome from "../notify/kinds/perkRequestOutcome.js";
 import type * as notify_kinds_perkRequested from "../notify/kinds/perkRequested.js";
+import type * as notify_kinds_perkRequestsPending from "../notify/kinds/perkRequestsPending.js";
 import type * as notify_kinds_projectAssigned from "../notify/kinds/projectAssigned.js";
 import type * as notify_kinds_taskAssigned from "../notify/kinds/taskAssigned.js";
 import type * as notify_notify from "../notify/notify.js";
@@ -595,6 +596,7 @@ declare const fullApi: ApiFromModules<{
   "notify/kinds/perkExpiringSoon": typeof notify_kinds_perkExpiringSoon;
   "notify/kinds/perkRequestOutcome": typeof notify_kinds_perkRequestOutcome;
   "notify/kinds/perkRequested": typeof notify_kinds_perkRequested;
+  "notify/kinds/perkRequestsPending": typeof notify_kinds_perkRequestsPending;
   "notify/kinds/projectAssigned": typeof notify_kinds_projectAssigned;
   "notify/kinds/taskAssigned": typeof notify_kinds_taskAssigned;
   "notify/notify": typeof notify_notify;

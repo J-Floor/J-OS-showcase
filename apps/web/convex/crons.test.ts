@@ -68,6 +68,18 @@ describe("crons", () => {
 		);
 	});
 
+	it("registers the weekly pending perk request reminder on Mondays at 08:00 UTC", () => {
+		const job = crons.crons["remind contacts about pending perk requests"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "cron",
+			cron: "0 8 * * 1",
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.notify.perkReminders.pendingSummary)
+		);
+	});
+
 	it("registers the daily notification digest at 08:15 UTC", () => {
 		const job = crons.crons["send the daily notification digest"];
 		expect(job).toBeDefined();
@@ -128,7 +140,7 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(22);
+		expect(Object.keys(crons.crons)).toHaveLength(23);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {

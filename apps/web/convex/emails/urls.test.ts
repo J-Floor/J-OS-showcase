@@ -9,6 +9,7 @@ import {
 	homeUrl,
 	manageNotificationsUrl,
 	perkUrl,
+	perkRequestsUrl,
 	personUrl,
 	projectUrl,
 	spaceUrl,
@@ -78,4 +79,11 @@ test("perkUrl opens the encoded perk on the Perks page and names no tab", () => 
 	// Exact strings: they also pin that no `tab=` rides along.
 	expect(perkUrl("pk1")).toBe("https://app.example.com/perks?perk=pk1");
 	expect(perkUrl("a&b")).toBe("https://app.example.com/perks?perk=a%26b");
+});
+
+test("perkRequestsUrl opens the Requests tab on the Perks page", () => {
+	vi.stubEnv("SITE_URL", "https://app.example.com");
+	expect(perkRequestsUrl()).toBe(
+		"https://app.example.com/perks?tab=requests"
+	);
 });

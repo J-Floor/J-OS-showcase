@@ -1149,6 +1149,7 @@ export default defineSchema({
 		.index("by_personId_and_perkId", ["personId", "perkId"])
 		.index("by_perkId_and_requestedAt", ["perkId", "requestedAt"])
 		.index("by_requestedAt", ["requestedAt"])
+		.index("by_status", ["status", "requestedAt"])
 		.index("by_statusById", ["statusById"]),
 
 	/** Emails sent per provider quota window (`day:YYYY-MM-DD`,
