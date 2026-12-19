@@ -473,6 +473,8 @@ test("edit: the start time picker seeds from startsAtLocal (Zurich wall clock, n
 	expect(minute).toHaveAttribute("data-value", "0");
 
 	adjustSegment(minute, "ArrowUp");
+	// A segment edit only changes the draft; Enter commits it.
+	fireEvent.keyDown(minute, { key: "Enter" });
 
 	await waitFor(() => {
 		expect(mutateAsync).toHaveBeenCalledTimes(1);
