@@ -49,10 +49,6 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         uses: ./.github/actions/install
 
-      - name: Native build tools
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/native
-
       # agreements:check recompiles the committed PDFs; Typst versions differ byte for byte, so pin 0.15.0.
       - name: Install Typst
         if: steps.scope.outputs.docs-only != 'true'

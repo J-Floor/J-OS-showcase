@@ -77,7 +77,7 @@
 		},
 		"icons:check": {
 			"outputs": [],
-			"passThroughEnv": ["RUSTUP_HOME", "CARGO_HOME"],
+			"passThroughEnv": ["CI", "RUSTUP_HOME", "CARGO_HOME"],
 			"inputs": [
 				"package.json",
 				"scripts/**",
@@ -86,6 +86,7 @@
 				"$TURBO_ROOT$/apps/*/src/**",
 				"$TURBO_ROOT$/apps/web/convex/**",
 				"$TURBO_ROOT$/crates/jos-quality/**",
+				"$TURBO_ROOT$/scripts/quality/jos-quality.ts",
 				"$TURBO_ROOT$/Cargo.toml",
 				"$TURBO_ROOT$/Cargo.lock",
 				"$TURBO_ROOT$/rust-toolchain.toml"

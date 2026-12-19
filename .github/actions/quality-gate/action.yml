@@ -1,33 +1,49 @@
-# Installs the pinned Rust toolchain and builds the quality gate (jos-quality: dryer, crapper and
-# the icon check, all as Rust libraries) from the locked workspace. Any failure fails the job, so
-# a missing or stale binary can never pass a gate silently.
+# Restores or builds the quality gate binaries (jos-quality and jos-coverage) from the locked
+# workspace. On a binary cache hit when build=true, skips rustup and cargo completely. Any
+# failure fails the job, so a missing or stale binary can never pass a gate silently.
 name: "Build quality gate"
-description: "Installs the Rust version from rust-toolchain.toml, restores the cargo cache and builds target/release/jos-quality."
+description: "Restores cached target/release/jos-{quality,coverage} binaries, or installs Rust and builds them."
 
 inputs:
   build:
-    description: "Build target/release/jos-quality. Set to false for jobs that only run cargo checks."
+    description: "Provide target/release/jos-quality and jos-coverage. Set to false for jobs that only run cargo checks."
     default: "true"
   cache:
-    description: "Cache name. Each set of cargo builds needs its own: a cache is never overwritten, so the first job to save would leave the others without their build."
+    description: "Cargo build cache name for cold builds or cargo check jobs."
     default: "quality-gate"
 
 runs:
   using: composite
   steps:
+    - name: Restore built quality-gate binaries
+      id: bin
+      if: ${{ inputs.build == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          target/release/jos-quality
+          target/release/jos-coverage
+        key: quality-gate-bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/jos-quality/**', 'crates/jos-coverage/**') }}
+
     - name: Install Rust toolchain
+      if: ${{ inputs.build != 'true' || steps.bin.outputs.cache-hit != 'true' }}
       shell: bash
       run: |
         set -euo pipefail
         channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
         test -n "$channel"
-        rustup toolchain install "$channel" --profile minimal --component clippy,rustfmt --no-self-update
+        if [ "${{ inputs.build }}" = "true" ]; then
+          rustup toolchain install "$channel" --profile minimal --no-self-update
+        else
+          rustup toolchain install "$channel" --profile minimal --component clippy,rustfmt --no-self-update
+        fi
         rustup default "$channel"
         rustc --version
 
     # The key covers everything cargo builds from; the prefix restore only seeds the cache and
     # cargo rebuilds whatever changed.
     - name: Cache cargo registry and build
+      if: ${{ inputs.build != 'true' || steps.bin.outputs.cache-hit != 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -41,7 +57,7 @@ runs:
     # Two commands: building both crates at once selects other dependency features than
     # `cargo run -p jos-quality` (icons:check), which would then rebuild them.
     - name: Build jos-quality and jos-coverage
-      if: ${{ inputs.build == 'true' }}
+      if: ${{ inputs.build == 'true' && steps.bin.outputs.cache-hit != 'true' }}
       shell: bash
       run: |
         set -euo pipefail
