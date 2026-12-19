@@ -1,3 +1,4 @@
+import { effectMachine, type NoContext, type Step } from "@j-os/machine";
 import type {
 	FunctionReference,
 	PaginationOptions,
@@ -78,7 +79,7 @@ export type PagerEvent<Row> =
 /** The page the caller must now fetch, from this cursor, for this generation. */
 type Fetch = { generation: number; cursor: string | null };
 
-type Step<Row> = { state: PagerState<Row>; fetch?: Fetch };
+type PagerStep<Row> = { state: PagerState<Row>; fetch?: Fetch };
 
 export function startPagerState<Row>(
 	isAwaitingFirst: boolean,
@@ -95,56 +96,77 @@ export function startPagerState<Row>(
 	};
 }
 
-function requestOf<Row>(
+/** What a rule returns: at most one page to fetch. */
+type PagerOut<Row> = Step<PagerState<Row>, Fetch>;
+
+/** Pending: the request waits for the floor, whatever the status. */
+function deferRequest<Row>(state: PagerState<Row>): PagerOut<Row> {
+	return { state: { ...state, deferred: true }, effects: [] };
+}
+
+/** A request while idle or after a failed page: it asks, or fails a search
+ *  that has nothing yet when there is no client. */
+function askForPage<Row>(
 	state: PagerState<Row>,
-	source: RequestSource
-): Step<Row> {
-	if (source === "pending") return { state: { ...state, deferred: true } };
+	event: Extract<PagerEvent<Row>, { type: "request" }>
+): PagerOut<Row> {
+	if (event.source === "pending") return deferRequest(state);
 	const cleared: PagerState<Row> = { ...state, deferred: false };
-	const canAsk = state.status === "idle" || state.status === "moreFailed";
-	if (!canAsk) return { state: cleared };
-	if (source === "unavailable") {
+	if (event.source === "unavailable") {
 		// No client: a search that has nothing yet fails; rows already shown stay.
 		return {
 			state: state.landed
 				? cleared
 				: { ...cleared, status: "firstFailed" },
+			effects: [],
 		};
 	}
 	return {
 		state: { ...cleared, status: "loading" },
-		fetch: { generation: state.generation, cursor: state.cursor },
+		effects: [{ generation: state.generation, cursor: state.cursor }],
 	};
 }
 
-function retryOf<Row>(state: PagerState<Row>): Step<Row> {
-	if (state.status === "firstFailed") {
-		const generation = state.generation + 1;
-		return {
-			state: { ...state, status: "loading", generation, cursor: null },
-			fetch: { generation, cursor: null },
-		};
-	}
-	if (state.status === "moreFailed") {
-		return {
-			state: { ...state, status: "loading" },
-			fetch: { generation: state.generation, cursor: state.cursor },
-		};
-	}
-	return { state };
+/** A request while a page is in flight or a search has failed or ended: it
+ *  waits for the floor, or clears a deferred load. */
+function clearRequest<Row>(
+	state: PagerState<Row>,
+	event: Extract<PagerEvent<Row>, { type: "request" }>
+): PagerOut<Row> {
+	if (event.source === "pending") return deferRequest(state);
+	return { state: { ...state, deferred: false }, effects: [] };
 }
 
-/** Whether an answer belongs to the request in flight: same generation, and a
- *  request really is in flight. Anything else is stale and changes nothing. */
-function answers<Row>(state: PagerState<Row>, generation: number): boolean {
-	return generation === state.generation && state.status === "loading";
+function retryFromStart<Row>(state: PagerState<Row>): PagerOut<Row> {
+	const generation = state.generation + 1;
+	return {
+		state: { ...state, status: "loading", generation, cursor: null },
+		effects: [{ generation, cursor: null }],
+	};
 }
 
+function retryFromCursor<Row>(state: PagerState<Row>): PagerOut<Row> {
+	return {
+		state: { ...state, status: "loading" },
+		effects: [{ generation: state.generation, cursor: state.cursor }],
+	};
+}
+
+function resetPager<Row>(state: PagerState<Row>): PagerOut<Row> {
+	return {
+		state: startPagerState(state.awaitsFirst, state.generation + 1),
+		effects: [],
+	};
+}
+
+/** A page answers only its own request. That one is in flight is the `loading`
+ *  row's doing; here the generation has to match. Anything else is stale and
+ *  changes nothing. */
 function landedOf<Row extends EntityRow>(
 	state: PagerState<Row>,
 	event: Extract<PagerEvent<Row>, { type: "landed" }>
-): Step<Row> {
-	if (!answers(state, event.generation)) return { state };
+): PagerOut<Row> {
+	if (event.generation !== state.generation) return { state, effects: [] };
 	return {
 		state: {
 			...state,
@@ -153,41 +175,69 @@ function landedOf<Row extends EntityRow>(
 			cursor: event.page.continueCursor,
 			status: event.page.isDone ? "done" : "idle",
 		},
+		effects: [],
 	};
 }
 
 function failedOf<Row>(
 	state: PagerState<Row>,
 	event: Extract<PagerEvent<Row>, { type: "failed" }>
-): Step<Row> {
-	if (!answers(state, event.generation)) return { state };
+): PagerOut<Row> {
+	if (event.generation !== state.generation) return { state, effects: [] };
 	return {
 		state: {
 			...state,
 			status: state.landed ? "moreFailed" : "firstFailed",
 		},
+		effects: [],
 	};
+}
+
+/** The pager's machine. A status's group carries the rows every member shares;
+ *  a member overrides only the events that differ. */
+function pagerMachine<Row extends EntityRow>() {
+	return effectMachine<
+		PagerState<Row>,
+		PagerEvent<Row>,
+		NoContext,
+		Fetch,
+		"status"
+	>({ name: "pager", tag: "status" })
+		.groups({
+			asking: ["idle", "moreFailed"],
+			notAsking: ["loading", "firstFailed", "done"],
+		})
+		.on({
+			asking: {
+				reset: resetPager,
+				request: askForPage,
+				retry: "ignore",
+				landed: "ignore",
+				failed: "ignore",
+			},
+			moreFailed: { retry: retryFromCursor },
+			notAsking: {
+				reset: resetPager,
+				request: clearRequest,
+				retry: "ignore",
+				landed: "ignore",
+				failed: "ignore",
+			},
+			firstFailed: { retry: retryFromStart },
+			loading: { landed: landedOf, failed: failedOf },
+		});
 }
 
 /** The pure transition: every event, from every status, in one place. */
 export function step<Row extends EntityRow>(
 	state: PagerState<Row>,
 	event: PagerEvent<Row>
-): Step<Row> {
-	switch (event.type) {
-		case "reset":
-			return {
-				state: startPagerState(state.awaitsFirst, state.generation + 1),
-			};
-		case "request":
-			return requestOf(state, event.source);
-		case "retry":
-			return retryOf(state);
-		case "landed":
-			return landedOf(state, event);
-		case "failed":
-			return failedOf(state, event);
-	}
+): PagerStep<Row> {
+	const next = pagerMachine<Row>().transition(state, event);
+	const fetch = next.effects.at(0);
+	return fetch === undefined
+		? { state: next.state }
+		: { state: next.state, fetch };
 }
 
 type Pager<Row> = {

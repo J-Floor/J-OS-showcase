@@ -40,6 +40,7 @@ import {
 
 /** The tier `loadFacts` reads compliance and steps against (see there). */
 function targetTier(person: Doc<"people">, event: LifecycleEvent): Tier {
+	// oxlint-disable-next-line jos/no-hand-rolled-machine -- reads the event to name the tier a person moves into; it decides no next state
 	switch (event.type) {
 		case "SET_ROLE":
 			return event.tier;
@@ -207,8 +208,10 @@ export async function applyEvent(
 	// After the effects, so the notification reads the new window. These two
 	// events are exactly what `setGuestAccess` and `upgradeGuestToMember` apply
 	// (PROMOTE_TO_MEMBER is only legal from guest states).
+	// oxlint-disable-next-line jos/no-hand-rolled-machine -- picks the notification after the transition; it decides no next state
 	if (event.type === "EXTEND_WINDOW")
 		await notifyGuestWindowChanged(context, personId, person.accessUntil);
+	// oxlint-disable-next-line jos/no-hand-rolled-machine -- picks the notification after the transition; it decides no next state
 	if (event.type === "PROMOTE_TO_MEMBER")
 		await notifyGuestAccessChanged(context, personId, "upgraded");
 	return ok(next);

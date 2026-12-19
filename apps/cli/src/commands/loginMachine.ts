@@ -1,3 +1,5 @@
+import { machine } from "@j-os/machine";
+
 import { CliError } from "../cliError.ts";
 import { EXIT_FAILED, EXIT_NOT_SIGNED_IN } from "../exitCodes.ts";
 
@@ -47,10 +49,8 @@ export type Saving = Extract<LoginState, { kind: "saving" }>;
 
 const DENIED_MESSAGE =
 	"Login was denied in the browser. Nothing was signed in.";
-const EXPIRED_MESSAGE =
-	"This login expired before it was approved.";
-const UNKNOWN_MESSAGE =
-	"J-OS does not know this login.";
+const EXPIRED_MESSAGE = "This login expired before it was approved.";
+const UNKNOWN_MESSAGE = "J-OS does not know this login.";
 
 export const INITIAL_LOGIN_STATE: LoginState = { kind: "starting" };
 
@@ -62,16 +62,16 @@ function expiredStop(): LoginState {
 	return stop("expired", new CliError(EXPIRED_MESSAGE, EXIT_NOT_SIGNED_IN));
 }
 
-function fromStarting(event: LoginEvent): LoginState {
-	if (event.type === "started") {
-		return {
-			kind: "waiting",
-			pollSecret: event.started.pollSecret,
-			expiresAtMs: event.started.expiresAt.getTime(),
-		};
-	}
-	if (event.type === "startFailed") return stop("failed", event.error);
-	return INITIAL_LOGIN_STATE;
+type Starting = Extract<LoginState, { kind: "starting" }>;
+type StartedEvent = Extract<LoginEvent, { type: "started" }>;
+type Tick = Extract<LoginEvent, { type: "tick" }>;
+
+function startedRule(_state: Starting, event: StartedEvent): LoginState {
+	return {
+		kind: "waiting",
+		pollSecret: event.started.pollSecret,
+		expiresAtMs: event.started.expiresAt.getTime(),
+	};
 }
 
 // undefined means the login keeps waiting.
@@ -98,41 +98,51 @@ function fromPoll(poll: Poll): LoginState | undefined {
 	}
 }
 
-function fromWaiting(state: Waiting, event: LoginEvent): LoginState {
-	if (event.type === "tick") {
-		return event.nowMs >= state.expiresAtMs ? expiredStop() : state;
-	}
-	if (event.type === "polled") {
-		return fromPoll(event.poll) ?? state;
-	}
-	if (event.type === "pollFailed") return stop("failed", event.error);
-	return state;
+function fromTick(state: Waiting, event: Tick): LoginState {
+	return event.nowMs >= state.expiresAtMs ? expiredStop() : state;
 }
 
-function fromSaving(state: Saving, event: LoginEvent): LoginState {
-	if (event.type === "saved")
-		return {
-			kind: "signedIn",
-			name: state.name,
-			tier: state.tier,
-			expiresAtMs: state.expiresAtMs,
-		};
-	if (event.type === "saveFailed") return stop("failed", event.error);
-	return state;
+function signedInFrom(state: Saving): LoginState {
+	return {
+		kind: "signedIn",
+		name: state.name,
+		tier: state.tier,
+		expiresAtMs: state.expiresAtMs,
+	};
 }
 
 // Pure: state and event in, next state out. The I/O wrapper in login.ts
 // performs the requests and the save, then feeds the results back in as events.
-export function transition(state: LoginState, event: LoginEvent): LoginState {
-	switch (state.kind) {
-		case "starting":
-			return fromStarting(event);
-		case "waiting":
-			return fromWaiting(state, event);
-		case "saving":
-			return fromSaving(state, event);
-		case "signedIn":
-		case "stopped":
-			return state;
-	}
-}
+const loginMachine = machine<LoginState, LoginEvent>({ name: "login" }).on({
+	starting: {
+		started: startedRule,
+		startFailed: (_state, event) => stop("failed", event.error),
+		tick: "ignore",
+		polled: "ignore",
+		pollFailed: "ignore",
+		saved: "ignore",
+		saveFailed: "ignore",
+	},
+	waiting: {
+		started: "ignore",
+		startFailed: "ignore",
+		tick: fromTick,
+		polled: (state, event) => fromPoll(event.poll) ?? state,
+		pollFailed: (_state, event) => stop("failed", event.error),
+		saved: "ignore",
+		saveFailed: "ignore",
+	},
+	saving: {
+		started: "ignore",
+		startFailed: "ignore",
+		tick: "ignore",
+		polled: "ignore",
+		pollFailed: "ignore",
+		saved: signedInFrom,
+		saveFailed: (_state, event) => stop("failed", event.error),
+	},
+	signedIn: "ignore",
+	stopped: "ignore",
+});
+
+export const transition = loginMachine.transition;

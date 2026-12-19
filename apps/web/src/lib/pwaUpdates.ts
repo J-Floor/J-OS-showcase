@@ -182,6 +182,7 @@ function createUpdateDispatcher(doc: PwaUpdatesDocument, reload: () => void) {
 		});
 	}
 	function scheduleStall(event: UpdateEvent, state: UpdateState) {
+		// oxlint-disable-next-line jos/no-hand-rolled-machine -- decides whether to start the stall timer, not the next state
 		if (event.type === "start" || event.type === "progress") {
 			clearTimeout(stall);
 			stall = setTimeout(() => {

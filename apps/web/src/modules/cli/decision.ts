@@ -1,3 +1,4 @@
+import { machine } from "@j-os/machine";
 import { createSignal } from "solid-js";
 
 import { call } from "../../lib/call.ts";
@@ -23,20 +24,56 @@ export type DecisionEvent<State, Pressed = Choice> =
 	| { type: "answered"; state: State | null }
 	| { type: "failed"; message: string };
 
+/** The decision machine for one state and press type. Built per call: it is
+ *  a few closures, and the state type varies by page. */
+function decisionMachine<State, Pressed = Choice>() {
+	return machine<Decision<State, Pressed>, DecisionEvent<State, Pressed>>({
+		name: "decision",
+	})
+		.groups({ ready: ["open", "failed"] })
+		.on({
+			ready: {
+				pressed: sendingFrom<State, Pressed>,
+				answered: "ignore",
+				failed: "ignore",
+			},
+			sending: {
+				pressed: "ignore",
+				answered: answeredFrom<State, Pressed>,
+				failed: failedFrom<State, Pressed>,
+			},
+			answered: "ignore",
+		});
+}
+
+function sendingFrom<State, Pressed>(
+	_state: Decision<State, Pressed>,
+	event: { choice: Pressed }
+): Decision<State, Pressed> {
+	return { kind: "sending", choice: event.choice };
+}
+
+function answeredFrom<State, Pressed>(
+	_state: Decision<State, Pressed>,
+	event: { state: State | null }
+): Decision<State, Pressed> {
+	return { kind: "answered", state: event.state };
+}
+
+function failedFrom<State, Pressed>(
+	_state: Decision<State, Pressed>,
+	event: { message: string }
+): Decision<State, Pressed> {
+	return { kind: "failed", message: event.message };
+}
+
 /** The decision's next state. An event that does not apply returns the state
  *  unchanged, so the caller can tell a refused press by identity. */
 export function decisionTransition<State, Pressed = Choice>(
 	state: Decision<State, Pressed>,
 	event: DecisionEvent<State, Pressed>
 ): Decision<State, Pressed> {
-	if (event.type === "pressed")
-		return state.kind === "open" || state.kind === "failed"
-			? { kind: "sending", choice: event.choice }
-			: state;
-	if (state.kind !== "sending") return state;
-	if (event.type === "answered")
-		return { kind: "answered", state: event.state };
-	return { kind: "failed", message: event.message };
+	return decisionMachine<State, Pressed>().transition(state, event);
 }
 
 /** One decision page's state and press handler. `send` makes the server call

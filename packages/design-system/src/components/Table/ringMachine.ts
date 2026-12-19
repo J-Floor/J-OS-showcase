@@ -14,6 +14,7 @@
  *   (with `autofocusFirstRow`), whichever row that currently is.
  * - `user`: live, and an arrow, an `advance()` or a released pin placed it.
  */
+import { machine } from "@j-os/machine";
 
 export type RingState =
 	| { kind: "inert" }
@@ -58,22 +59,20 @@ export function ringId(
 	}
 }
 
-export function isLive(state: RingState): boolean {
-	return state.kind === "auto" || state.kind === "user";
-}
-
 /** The index `advance()` steps from. Captured when the ring was placed,
  *  because by the time an action resolves the acted-on row has usually left. */
 function savedIndex(state: RingState): number {
 	return state.kind === "pinned" || state.kind === "user" ? state.index : 0;
 }
 
+type InputsEvent = Extract<RingEvent, { type: "inputs" }>;
+
 function onInputs(
 	state: RingState,
-	inputs: RingInputs,
+	event: InputsEvent,
 	context: RingContext
 ): RingState {
-	const { selection, suppressed, pinned } = inputs;
+	const { selection, suppressed, pinned } = event.inputs;
 	if (selection) return INITIAL_RING;
 	if (pinned !== undefined) {
 		if (state.kind === "pinned" && state.id === pinned) return state;
@@ -96,13 +95,17 @@ function onInputs(
 	return state.kind === "inert" ? { kind: "auto" } : state;
 }
 
+/** A live ring: `auto` or `user`. Only the live rows reach the arrow and
+ *  advance rules. */
+type LiveState = Extract<RingState, { kind: "auto" | "user" }>;
+
 function onArrow(
-	state: RingState,
+	state: LiveState,
 	delta: number,
 	context: RingContext
 ): RingState {
 	const count = context.rowIds.length;
-	if (!isLive(state) || count === 0) return state;
+	if (count === 0) return state;
 	const id = ringId(state, context);
 	const current = id === undefined ? -1 : context.rowIds.indexOf(id);
 	const index =
@@ -110,27 +113,33 @@ function onArrow(
 	return { kind: "user", id: context.rowIds[index], index };
 }
 
-function onAdvance(state: RingState, context: RingContext): RingState {
-	if (!isLive(state)) return state;
+function onAdvance(state: LiveState, context: RingContext): RingState {
 	const count = context.rowIds.length;
 	if (count === 0) return { kind: "user", id: undefined, index: 0 };
 	const index = Math.min(savedIndex(state), count - 1);
 	return { kind: "user", id: context.rowIds[index], index };
 }
 
-function transition(
-	state: RingState,
-	event: RingEvent,
-	context: RingContext
-): RingState {
-	switch (event.type) {
-		case "inputs":
-			return onInputs(state, event.inputs, context);
-		case "arrow":
-			return onArrow(state, event.delta, context);
-		case "advance":
-			return onAdvance(state, context);
-	}
+const ringMachine = machine<RingState, RingEvent, RingContext>({
+	name: "ring",
+})
+	.groups({ live: ["auto", "user"], still: ["inert", "pinned"] })
+	.on({
+		still: {
+			inputs: onInputs,
+			arrow: "ignore",
+			advance: "ignore",
+		},
+		live: {
+			inputs: onInputs,
+			arrow: (state, event, context) =>
+				onArrow(state, event.delta, context),
+			advance: (state, _event, context) => onAdvance(state, context),
+		},
+	});
+
+export function isLive(state: RingState): boolean {
+	return ringMachine.isIn(state, "live");
 }
 
 export function step(
@@ -138,6 +147,6 @@ export function step(
 	event: RingEvent,
 	context: RingContext
 ): RingStep {
-	const next = transition(state, event, context);
+	const next = ringMachine.transition(state, event, context);
 	return { state: next, takeFocus: !isLive(state) && isLive(next) };
 }

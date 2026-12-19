@@ -1,3 +1,5 @@
+import { machine } from "@j-os/machine";
+
 import { type DoorAction } from "../../../convex/lib/doorProvider.ts";
 
 import { type DoorReading } from "./doorPositions.ts";
@@ -90,20 +92,6 @@ export function fromReading(reading: DoorReading | undefined): SlotState {
 	}
 }
 
-/** Whether an action holds the slot: readings and routine reads wait. */
-export function isHeld(state: SlotState): boolean {
-	switch (state.kind) {
-		case "sending":
-		case "waking":
-		case "running":
-		case "open":
-		case "result":
-			return true;
-		default:
-			return false;
-	}
-}
-
 /** Where a door goes once an action's flow is over: a lockable door
  *  re-reads its bolt, offering `next` meanwhile; any other door offers
  *  `next` straight away. */
@@ -113,79 +101,52 @@ function afterFlow(door: DoorTraits, next: DoorAction): SlotState {
 		: { kind: "idle", offer: next };
 }
 
-export function transition(
-	state: SlotState,
-	event: SlotEvent,
-	door: DoorTraits
-): SlotState {
-	switch (event.type) {
-		case "disable":
-			return initialState(door);
-		case "reading":
-			return onReading(state, event.reading, door);
-		case "press":
-			return onPress(state, event.action);
-		case "accepted":
-			return onAccepted(state);
-		case "reacted":
-			return onReacted(state, event.durationMs, door);
-		case "finished":
-			return onFinished(state, event);
-		case "tick":
-			return onTick(state, event.remainingMs);
-		case "elapsed":
-			return onElapsed(state, door);
-		case "dismiss":
-			return onDismiss(state, door);
-	}
-}
+type Idle = Extract<SlotState, { kind: "idle" }>;
+type Settling = Extract<SlotState, { kind: "settling" }>;
+type Sending = Extract<SlotState, { kind: "sending" }>;
+type Flight = Extract<SlotState, { kind: "sending" | "waking" }>;
+type Waking = Extract<SlotState, { kind: "waking" }>;
+type Open = Extract<SlotState, { kind: "open" }>;
+type Result = Extract<SlotState, { kind: "result" }>;
+type FinishedEvent = Extract<SlotEvent, { type: "finished" }>;
 
-function onTick(state: SlotState, remainingMs: number): SlotState {
-	return state.kind === "open" ? { ...state, remainingMs } : state;
-}
-
-function onDismiss(state: SlotState, door: DoorTraits): SlotState {
-	return state.kind === "result" && state.sticky
-		? afterFlow(door, state.action)
-		: state;
-}
-
-function onReading(
+function readFree(
 	state: SlotState,
 	reading: DoorReading | undefined,
 	door: DoorTraits
 ): SlotState {
-	if (!door.canLock || isHeld(state)) return state;
-	if (state.kind === "settling" && reading === undefined) return state;
-	return fromReading(reading);
+	return door.canLock ? fromReading(reading) : state;
 }
 
-function onPress(state: SlotState, action: DoorAction): SlotState {
+function readSettling(
+	state: Settling,
+	reading: DoorReading | undefined,
+	door: DoorTraits
+): SlotState {
+	return !door.canLock || reading === undefined
+		? state
+		: fromReading(reading);
+}
+
+function pressIdle(state: Idle, action: DoorAction): SlotState {
 	return canPress(state, action) ? { kind: "sending", action } : state;
 }
 
-function onAccepted(state: SlotState): SlotState {
-	return state.kind === "sending"
-		? { kind: "waking", action: state.action }
-		: state;
+function wake(state: Sending): SlotState {
+	return { kind: "waking", action: state.action };
 }
 
-function onReacted(
-	state: SlotState,
+function reactTo(
+	state: Waking,
 	durationMs: number,
 	door: DoorTraits
 ): SlotState {
-	if (state.kind !== "waking") return state;
 	return door.momentary && state.action === "unlock"
 		? { kind: "open", durationMs, remainingMs: durationMs }
 		: { kind: "running", action: state.action, durationMs };
 }
 
-function onFinished(
-	state: SlotState,
-	event: Extract<SlotEvent, { type: "finished" }>
-): SlotState {
-	if (state.kind !== "sending" && state.kind !== "waking") return state;
+function finish(state: Flight, event: FinishedEvent): SlotState {
 	return {
 		kind: "result",
 		action: state.action,
@@ -196,15 +157,82 @@ function onFinished(
 	};
 }
 
-function onElapsed(state: SlotState, door: DoorTraits): SlotState {
-	switch (state.kind) {
-		case "running":
-			return afterFlow(door, opposite(state.action));
-		case "open":
-			return afterFlow(door, "unlock");
-		case "result":
-			return state.sticky ? state : afterFlow(door, state.action);
-		default:
-			return state;
-	}
+function tickOpen(state: Open, remainingMs: number): SlotState {
+	return { ...state, remainingMs };
 }
+
+function dismissResult(state: Result, door: DoorTraits): SlotState {
+	return state.sticky ? afterFlow(door, state.action) : state;
+}
+
+function elapseResult(state: Result, door: DoorTraits): SlotState {
+	return state.sticky ? state : afterFlow(door, state.action);
+}
+
+const doorSlotMachine = machine<SlotState, SlotEvent, DoorTraits>({
+	name: "door slot",
+})
+	.groups({
+		free: ["pending", "idle", "notice", "inMotion", "settling"],
+		held: ["sending", "waking", "running", "open", "result"],
+	})
+	.on({
+		free: {
+			reading: (state, event, door) =>
+				readFree(state, event.reading, door),
+			press: "ignore",
+			accepted: "ignore",
+			reacted: "ignore",
+			finished: "ignore",
+			tick: "ignore",
+			elapsed: "ignore",
+			dismiss: "ignore",
+			disable: (_state, _event, door) => initialState(door),
+		},
+		idle: {
+			press: (state, event) => pressIdle(state, event.action),
+		},
+		settling: {
+			reading: (state, event, door) =>
+				readSettling(state, event.reading, door),
+		},
+		held: {
+			reading: "ignore",
+			press: "ignore",
+			accepted: "ignore",
+			reacted: "ignore",
+			finished: "ignore",
+			tick: "ignore",
+			elapsed: "ignore",
+			dismiss: "ignore",
+			disable: (_state, _event, door) => initialState(door),
+		},
+		sending: {
+			accepted: wake,
+			finished: finish,
+		},
+		waking: {
+			reacted: (state, event, door) =>
+				reactTo(state, event.durationMs, door),
+			finished: finish,
+		},
+		running: {
+			elapsed: (state, _event, door) =>
+				afterFlow(door, opposite(state.action)),
+		},
+		open: {
+			tick: (state, event) => tickOpen(state, event.remainingMs),
+			elapsed: (_state, _event, door) => afterFlow(door, "unlock"),
+		},
+		result: {
+			elapsed: (state, _event, door) => elapseResult(state, door),
+			dismiss: (state, _event, door) => dismissResult(state, door),
+		},
+	});
+
+/** Whether an action holds the slot: readings and routine reads wait. */
+export function isHeld(state: SlotState): boolean {
+	return doorSlotMachine.isIn(state, "held");
+}
+
+export const transition = doorSlotMachine.transition;

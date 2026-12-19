@@ -43,6 +43,7 @@
       },
       "dependencies": {
         "@internationalized/date": "^3.12.4",
+        "@j-os/machine": "workspace:*",
         "@napi-rs/keyring": "2.1.2",
         "convex": "catalog:",
         "listr2": "11.4.1",
@@ -122,6 +123,7 @@
         "@convex-dev/rate-limiter": "^0.4.3",
         "@internationalized/date": "^3.12.4",
         "@j-os/design-system": "workspace:*",
+        "@j-os/machine": "workspace:*",
         "@j-os/result": "workspace:*",
         "@j-os/tv-player": "workspace:*",
         "@pdf-lib/fontkit": "^1.1.1",
@@ -253,6 +255,7 @@
         "@fontsource-variable/inter": "^5.3.1",
         "@fontsource-variable/manrope": "^5.3.2",
         "@internationalized/date": "^3.12.4",
+        "@j-os/machine": "workspace:*",
         "@j-os/result": "workspace:*",
         "@leeoniya/ufuzzy": "1.0.19",
         "@solid-primitives/event-listener": "catalog:",
@@ -301,6 +304,21 @@
       "devDependencies": {
         "@j-os/config-oxlint": "workspace:*",
         "@j-os/config-typescript": "workspace:*",
+        "@types/bun": "1.4.5",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/machine": {
+      "name": "@j-os/machine",
+      "version": "0.0.1",
+      "dependencies": {
+        "@j-os/result": "workspace:*",
+      },
+      "devDependencies": {
+        "@j-os/config-oxlint": "workspace:*",
+        "@j-os/config-typescript": "workspace:*",
+        "@j-os/lint-typed": "workspace:*",
         "@types/bun": "1.4.5",
         "oxlint": "catalog:",
         "typescript": "catalog:",
@@ -833,6 +851,8 @@
     "@j-os/landing-page": ["@j-os/landing-page@workspace:apps/landing-page"],
 
     "@j-os/lint-typed": ["@j-os/lint-typed@workspace:packages/lint-typed"],
+
+    "@j-os/machine": ["@j-os/machine@workspace:packages/machine"],
 
     "@j-os/native": ["@j-os/native@workspace:packages/native"],
 

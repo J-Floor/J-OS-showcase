@@ -2,6 +2,7 @@
 // The 10-minute door poll feeds it one reading per lock
 // (`lockFaults.advance`) and tells the board when the phase asks for
 // something new (`notify/doorPoll.ts`).
+import { machine, type NoContext } from "@j-os/machine";
 import type { Infer } from "convex/values";
 
 import type { lockFaultState } from "../schema.ts";
@@ -32,16 +33,14 @@ export type LockFaultEvent =
 	| { type: "READ_FAILED"; responding: boolean };
 
 type Reading = Extract<LockFaultEvent, { type: "READ" }>;
+type ReadFailed = Extract<LockFaultEvent, { type: "READ_FAILED" }>;
 type BatteryFault = Extract<
 	LockFaultState,
 	{ phase: "batteryLow" | "batteryDead" }
 >;
+type LowBattery = Extract<LockFaultState, { phase: "batteryLow" }>;
 
 export const HEALTHY: LockFaultState = { phase: "healthy" };
-
-function isBatteryFault(state: LockFaultState): state is BatteryFault {
-	return state.phase === "batteryLow" || state.phase === "batteryDead";
-}
 
 /** When the battery of a faulty lock started reading normal, or undefined
  *  while this reading does not show a normal one. */
@@ -67,8 +66,11 @@ function afterBatteryFault(
 	};
 }
 
-function afterReading(state: LockFaultState, reading: Reading): LockFaultState {
-	if (isBatteryFault(state)) return afterBatteryFault(state, reading);
+/** A lock that is not in a battery fault: the reading decides. */
+function afterReading(
+	_state: LockFaultState,
+	reading: Reading
+): LockFaultState {
 	const { online, battery, responding } = reading;
 	if (battery?.low)
 		return { phase: online && responding ? "batteryLow" : "batteryDead" };
@@ -78,28 +80,42 @@ function afterReading(state: LockFaultState, reading: Reading): LockFaultState {
 
 /** Without a reading, only the app's own attempts say anything new. */
 function afterFailedRead(
-	state: LockFaultState,
-	isResponding: boolean
+	_state: LockFaultState,
+	event: ReadFailed
 ): LockFaultState {
-	switch (state.phase) {
-		case "healthy":
-		case "unresponsive":
-			return isResponding ? HEALTHY : { phase: "unresponsive" };
-		case "batteryLow":
-			return isResponding ? state : { ...state, phase: "batteryDead" };
-		case "batteryDead":
-		case "offline":
-			return state;
-	}
+	return event.responding ? HEALTHY : { phase: "unresponsive" };
 }
 
-export function transition(
-	state: LockFaultState,
-	event: LockFaultEvent
+/** A low battery whose door the app can no longer move is dead. */
+function lowBatteryFailedRead(
+	state: LowBattery,
+	event: ReadFailed
 ): LockFaultState {
-	return event.type === "READ"
-		? afterReading(state, event)
-		: afterFailedRead(state, event.responding);
+	return event.responding ? state : { ...state, phase: "batteryDead" };
+}
+
+const lockFaultMachine = machine<
+	LockFaultState,
+	LockFaultEvent,
+	NoContext,
+	"phase"
+>({
+	name: "lock fault",
+	tag: "phase",
+})
+	.groups({ battery: ["batteryLow", "batteryDead"] })
+	.on({
+		healthy: { READ: afterReading, READ_FAILED: afterFailedRead },
+		unresponsive: { READ: afterReading, READ_FAILED: afterFailedRead },
+		battery: { READ: afterBatteryFault, READ_FAILED: "ignore" },
+		batteryLow: { READ_FAILED: lowBatteryFailedRead },
+		offline: { READ: afterReading, READ_FAILED: "ignore" },
+	});
+
+export const transition = lockFaultMachine.transition;
+
+function isBatteryFault(state: LockFaultState): state is BatteryFault {
+	return lockFaultMachine.isIn(state, "battery");
 }
 
 /** Whether this step ended a battery fault, so attempts made before it no

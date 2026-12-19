@@ -4,6 +4,7 @@
 // the same time while any item is still open; once every item is used it is
 // done. From expiry on, every event expires it, unless it is already settled.
 // A revoke (the CLI session ended) expires a pending or approved one at once.
+import { machine } from "@j-os/machine";
 
 export type ItemStatus = "open" | "used";
 
@@ -21,6 +22,9 @@ export type ApprovalEvent =
 	| { type: "revoke"; now: number }
 	| { type: "tick"; now: number };
 
+type Pending = Extract<ApprovalState, { kind: "pending" }>;
+type Approved = Extract<ApprovalState, { kind: "approved" }>;
+
 /** An approval with no items has nothing left to use, so it is done at once. */
 function approved(expiresAt: number, itemCount: number): ApprovalState {
 	if (itemCount === 0) return { kind: "done" };
@@ -28,29 +32,61 @@ function approved(expiresAt: number, itemCount: number): ApprovalState {
 	return { kind: "approved", expiresAt, items };
 }
 
-function nextPending(
-	state: Extract<ApprovalState, { kind: "pending" }>,
-	event: ApprovalEvent,
+function expire(): ApprovalState {
+	return { kind: "expired" };
+}
+
+/** From expiry on, a pending approval can only expire. */
+function isLate(state: Pending | Approved, event: { now: number }): boolean {
+	return event.now >= state.expiresAt;
+}
+
+/** An approved one expires only while an item is still to be used. */
+function isLateWithOpenItem(state: Approved, event: { now: number }): boolean {
+	return isLate(state, event) && state.items.includes("open");
+}
+
+function approveWhilePending(
+	state: Pending,
+	event: { now: number },
 	itemCount: number
 ): ApprovalState {
-	if (event.now >= state.expiresAt || event.type === "revoke")
-		return { kind: "expired" };
-	if (event.type === "approve") return approved(state.expiresAt, itemCount);
-	if (event.type === "deny") return { kind: "denied" };
+	if (isLate(state, event)) return expire();
+	return approved(state.expiresAt, itemCount);
+}
+
+function denyWhilePending(
+	state: Pending,
+	event: { now: number }
+): ApprovalState {
+	if (isLate(state, event)) return expire();
+	return { kind: "denied" };
+}
+
+/** A pending approval that nothing settles: it stays, or expires once late. */
+function holdWhilePending(
+	state: Pending,
+	event: { now: number }
+): ApprovalState {
+	if (isLate(state, event)) return expire();
 	return state;
 }
 
-function nextApproved(
-	state: Extract<ApprovalState, { kind: "approved" }>,
-	event: ApprovalEvent
+/** An approved one expires once late while an item is still open. */
+function expireIfLateWithOpenItem(
+	state: Approved,
+	event: { now: number }
 ): ApprovalState {
-	if (
-		(event.now >= state.expiresAt && state.items.includes("open")) ||
-		event.type === "revoke"
-	)
-		return { kind: "expired" };
-	if (event.type !== "useItem" || state.items[event.index] !== "open")
-		return state;
+	if (isLateWithOpenItem(state, event)) return expire();
+	return state;
+}
+
+function useItemWhileApproved(
+	state: Approved,
+	event: { index: number; now: number }
+): ApprovalState {
+	if (isLateWithOpenItem(state, event)) return expire();
+	if (state.items[event.index] !== "open") return state;
 	const items = state.items.map((item, index): ItemStatus =>
 		index === event.index ? "used" : item
 	);
@@ -58,20 +94,27 @@ function nextApproved(
 	return { kind: "approved", expiresAt: state.expiresAt, items };
 }
 
+const approvalMachine = machine<ApprovalState, ApprovalEvent, number>({
+	name: "approval",
+}).on({
+	pending: {
+		approve: approveWhilePending,
+		deny: denyWhilePending,
+		useItem: holdWhilePending,
+		revoke: expire,
+		tick: holdWhilePending,
+	},
+	approved: {
+		approve: expireIfLateWithOpenItem,
+		deny: expireIfLateWithOpenItem,
+		useItem: useItemWhileApproved,
+		revoke: expire,
+		tick: expireIfLateWithOpenItem,
+	},
+	denied: "ignore",
+	expired: "ignore",
+	done: "ignore",
+});
+
 /** The next state for `state` after `event`. Terminal states return the same object. */
-export function transition(
-	state: ApprovalState,
-	event: ApprovalEvent,
-	itemCount: number
-): ApprovalState {
-	switch (state.kind) {
-		case "pending":
-			return nextPending(state, event, itemCount);
-		case "approved":
-			return nextApproved(state, event);
-		case "denied":
-		case "expired":
-		case "done":
-			return state;
-	}
-}
+export const transition = approvalMachine.transition;

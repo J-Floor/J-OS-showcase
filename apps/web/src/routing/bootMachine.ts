@@ -1,3 +1,5 @@
+import { machine } from "@j-os/machine";
+
 import { type ACCESS_TIERS, isAccessTier } from "../../convex/lib/roles.ts";
 type AccessTier = (typeof ACCESS_TIERS)[number];
 
@@ -80,14 +82,15 @@ function decide(
 }
 
 type ActiveSplash = Exclude<SplashState, { kind: "lifted" }>;
-function updateAnimation(
-	state: ActiveSplash,
-	event: "logoComplete" | "animationDone"
-): SplashState {
-	if (event === "logoComplete")
-		return state.animation === "growth"
-			? { ...state, animation: "holding" }
-			: state;
+type Warming = Extract<SplashState, { kind: "warming" }>;
+
+function onLogoComplete(state: ActiveSplash): SplashState {
+	return state.animation === "growth"
+		? { ...state, animation: "holding" }
+		: state;
+}
+
+function onAnimationDone(state: ActiveSplash): SplashState {
 	if (state.animation !== "holding" && state.animation !== "paint")
 		return state;
 	return state.kind === "waiting"
@@ -95,36 +98,44 @@ function updateAnimation(
 		: settle("done", state.page);
 }
 
-function updatePage(
-	state: ActiveSplash,
-	event: "chunkSettled" | "pageReady" | "capElapsed"
-): SplashState {
-	if (state.kind === "waiting") return state;
-	if (event === "capElapsed") return settle(state.animation, "capped");
+/** A page that is still loading (`known` or `chunk`) moves on to `page`. */
+function advancePage(state: Warming, page: "chunk" | "ready"): SplashState {
 	if (state.page !== "known" && state.page !== "chunk") return state;
-	return settle(
-		state.animation,
-		event === "chunkSettled" ? "chunk" : "ready"
-	);
+	return settle(state.animation, page);
 }
 
-export function transitionBoot(
-	state: SplashState,
-	event: SplashEvent
-): SplashState {
-	if (state.kind === "lifted") return state;
-	switch (event.type) {
-		case "decided":
-			return decide(state, event.waitFor);
-		case "logoComplete":
-		case "animationDone":
-			return updateAnimation(state, event.type);
-		case "chunkSettled":
-		case "pageReady":
-		case "capElapsed":
-			return updatePage(state, event.type);
-	}
+function onChunkSettled(state: Warming): SplashState {
+	return advancePage(state, "chunk");
 }
+
+function onPageReady(state: Warming): SplashState {
+	return advancePage(state, "ready");
+}
+
+function onCapElapsed(state: Warming): SplashState {
+	return settle(state.animation, "capped");
+}
+
+const bootMachine = machine<SplashState, SplashEvent>({ name: "app boot" })
+	.groups({ active: ["waiting", "warming"] })
+	.on({
+		lifted: "ignore",
+		active: {
+			decided: (state, event) => decide(state, event.waitFor),
+			logoComplete: onLogoComplete,
+			animationDone: onAnimationDone,
+			chunkSettled: "ignore",
+			pageReady: "ignore",
+			capElapsed: "ignore",
+		},
+		warming: {
+			chunkSettled: onChunkSettled,
+			pageReady: onPageReady,
+			capElapsed: onCapElapsed,
+		},
+	});
+
+export const transitionBoot = bootMachine.transition;
 
 export function splashWaitFor(
 	gate: Gate,

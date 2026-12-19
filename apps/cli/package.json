@@ -14,6 +14,7 @@
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
+		"@j-os/machine": "workspace:*",
 		"@napi-rs/keyring": "2.1.2",
 		"convex": "catalog:",
 		"listr2": "11.4.1",

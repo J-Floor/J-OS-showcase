@@ -23,8 +23,10 @@ export async function checkBoardEvent(
 	event: LifecycleEvent,
 	now: number
 ): Promise<Result<void, PeopleError>> {
+	// oxlint-disable-next-line jos/no-hand-rolled-machine -- a pre-check on the event before it reaches the machine; it decides no next state
 	if (event.type === "EXTEND_WINDOW")
 		return isPast(event.until, now) ? err({ type: "ExpiryInPast" }) : ok();
+	// oxlint-disable-next-line jos/no-hand-rolled-machine -- a pre-check on the event before it reaches the machine; it decides no next state
 	if (event.type !== "APPROVE_GUEST") return ok();
 	if (isPast(event.until, now)) return err({ type: "ExpiryInPast" });
 	if (event.hostedById === undefined) return ok();

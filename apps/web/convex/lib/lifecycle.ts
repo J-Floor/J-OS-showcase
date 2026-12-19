@@ -1,3 +1,5 @@
+/* oxlint-disable max-lines -- the rule table is one cohesive module: its rules and the machine that dispatches them read together */
+import { refusingMachine } from "@j-os/machine";
 import { err, ok, type Result } from "neverthrow";
 
 import type { Doc } from "../_generated/dataModel";
@@ -18,13 +20,24 @@ import {
 } from "./onboardingSteps.ts";
 import { isBoardLevel, isCommunityTier } from "./roles.ts";
 
-export type Rule = {
+export type Rule<Type extends EventType = EventType> = {
 	/** Target state, or a function of the event + facts for dynamic targets. */
-	to: StateId | ((event: LifecycleEvent, facts: Facts) => StateId);
+	to:
+		| StateId
+		| ((
+				event: Extract<LifecycleEvent, { type: Type }>,
+				facts: Facts
+		  ) => StateId);
 	/** Pure predicate over pre-loaded facts. A false guard means "illegal". */
 	guard?: (facts: Facts, event: LifecycleEvent) => boolean;
-	effects?: (event: LifecycleEvent, facts: Facts) => Effect[];
+	effects?: (
+		event: Extract<LifecycleEvent, { type: Type }>,
+		facts: Facts
+	) => Effect[];
 };
+
+/** One state's rules, each typed by the event it answers. */
+type Ruleset = { [Type in EventType]?: Rule<Type> };
 
 /** Active needs the right agreement, and either the onboarding steps or a
  *  past activation (legacy imports never did the steps). */
@@ -98,11 +111,10 @@ export function isMembershipActive(state: StateId): boolean {
 	return stage === "active" && isCommunityTier(tier);
 }
 
-function windowEffects(event: LifecycleEvent): Effect[] {
-	const { until } = event as Extract<
-		LifecycleEvent,
-		{ type: "APPROVE_GUEST" | "EXTEND_WINDOW" }
-	>;
+function windowEffects(
+	event: Extract<LifecycleEvent, { type: "APPROVE_GUEST" | "EXTEND_WINDOW" }>
+): Effect[] {
+	const { until } = event;
 	return [
 		{ type: "SET_WINDOW", ...(until !== undefined && { until }) },
 		// No date means the window never closes, so there is nothing to schedule.
@@ -115,7 +127,7 @@ function windowEffects(event: LifecycleEvent): Effect[] {
 	];
 }
 
-const LEAVE: Partial<Record<EventType, Rule>> = {
+const LEAVE: Ruleset = {
 	KICK_OUT: {
 		to: "former.active",
 		effects: () => [
@@ -161,7 +173,7 @@ function activeIfReady(
  * out a member or board member once it passed. Leaving for `former` needs no
  * wrapper, `SET_FORMER` already clears it.
  */
-function droppingWindow(rule: Rule): Rule {
+function droppingWindow<Type extends EventType>(rule: Rule<Type>): Rule<Type> {
 	return {
 		...rule,
 		effects: (event, facts) => [
@@ -187,11 +199,8 @@ function droppingWindow(rule: Rule): Rule {
  * exists to kill. `loadFacts` computes `complianceMet` and `selfStepsComplete`
  * against the event's TARGET tier for exactly this reason.
  */
-const SET_ROLE: Rule = {
-	to: (event, facts) => {
-		const { tier } = event as Extract<LifecycleEvent, { type: "SET_ROLE" }>;
-		return activeIfReady(tier)(event, facts);
-	},
+const SET_ROLE: Rule<"SET_ROLE"> = {
+	to: (event, facts) => activeIfReady(event.tier)(event, facts),
 	effects: (_event, facts) => [
 		...agreementEffects(facts),
 		{ type: "RECONCILE_DOOR" },
@@ -206,9 +215,7 @@ const SET_ROLE_FROM_GUEST = droppingWindow(SET_ROLE);
  * `ONBOARDING_PROGRESSED` is the one transition that turns access ON — it must
  * reconcile the door, unlike states where access does not change.
  */
-function tierRules(
-	tier: "guest" | "member" | "core"
-): Partial<Record<EventType, Rule>> {
+function tierRules(tier: "guest" | "member" | "core"): Ruleset {
 	return {
 		ONBOARDING_PROGRESSED: {
 			to: `${tier}.active`,
@@ -220,15 +227,12 @@ function tierRules(
 	};
 }
 
-const APPROVE: Partial<Record<EventType, Rule>> = {
+const APPROVE: Ruleset = {
 	APPROVE_GUEST: {
 		to: activeIfReady("guest"),
 		guard: (facts) => facts.verified,
 		effects: (event, facts) => {
-			const { hostedById } = event as Extract<
-				LifecycleEvent,
-				{ type: "APPROVE_GUEST" }
-			>;
+			const { hostedById } = event;
 			const hostEffects: Effect[] =
 				hostedById === undefined
 					? []
@@ -263,7 +267,7 @@ const APPROVE: Partial<Record<EventType, Rule>> = {
 	},
 };
 
-const PROMOTE_TO_MEMBER: Rule = droppingWindow({
+const PROMOTE_TO_MEMBER: Rule<"PROMOTE_TO_MEMBER"> = droppingWindow({
 	to: "member.onboarding",
 	effects: () => [
 		{ type: "RESET_STEP", step: "document" },
@@ -271,182 +275,170 @@ const PROMOTE_TO_MEMBER: Rule = droppingWindow({
 	],
 });
 
-const PROMOTE_TO_BOARD: Rule = {
+const PROMOTE_TO_BOARD: Rule<"PROMOTE_TO_BOARD"> = {
 	to: "board.active",
 	effects: () => [{ type: "RECONCILE_DOOR" }],
 };
 
-const REAPPLY: Rule = {
+const REAPPLY: Rule<"REAPPLY"> = {
 	to: "prospect.unverified",
 	effects: () => [{ type: "RESET_SCORE" }, { type: "RECONCILE_DOOR" }],
 };
 
 // Door-less REAPPLY: same self-serve reset as prospect.unverified, no
 // RECONCILE_DOOR because these states hold no keys. Shared by three states.
-const REAPPLY_NO_DOOR: Rule = {
+const REAPPLY_NO_DOOR: Rule<"REAPPLY"> = {
 	to: "prospect.unverified",
 	effects: () => [{ type: "RESET_SCORE" }],
 };
 
-const EXPIRE: Rule = {
+const EXPIRE: Rule<"WINDOW_EXPIRED"> = {
 	to: "guest.expired",
 	guard: (facts) => !facts.windowOpen,
 	effects: () => [{ type: "RECONCILE_DOOR" }],
 };
 
 /**
- * The machine. Typed `Partial<Record<StateId, Partial<Record<EventType, Rule>>>>`
- * — NOT `Record<string, Record<string, Rule>>`.
- *
- * The typed lint resolves `convex/**` against `convex/tsconfig.json`, which is strict but
- * has `noUncheckedIndexedAccess` off. Under a total `Record<string, …>` index
- * signature `TABLE[from]` is non-nullish, so `reduce`'s `TABLE[from]?.[…]` and
- * `if (!rule)` both raise `no-unnecessary-condition`, and both
- * packages lint at `--max-warnings 0`. The `Partial` makes the lookups genuinely
- * possibly-undefined, which is the truth anyway.
+ * The machine's rules, by state and event. An event a state does not list is
+ * illegal there. `Partial`, because `StateId` is every tier with every stage
+ * and only some of those are states: a lookup by `StateId` can find nothing.
  */
-export const TABLE: Partial<Record<StateId, Partial<Record<EventType, Rule>>>> =
-	{
-		"prospect.unverified": {
-			VERIFY_EMAIL: {
-				to: "prospect.verified",
-				effects: () => [
-					{ type: "EMAIL", template: "applicationReceived" },
-					{ type: "NOTIFY_BOARD" },
-				],
+export const TABLE: Partial<Record<StateId, Ruleset>> = {
+	"prospect.unverified": {
+		VERIFY_EMAIL: {
+			to: "prospect.verified",
+			effects: () => [
+				{ type: "EMAIL", template: "applicationReceived" },
+				{ type: "NOTIFY_BOARD" },
+			],
+		},
+		// The edit-before-confirm path: a second submission for an email that is
+		// still unverified reuses the row rather than duplicating it.
+		REAPPLY: REAPPLY_NO_DOOR,
+		// DELIBERATELY no DENY here, though the spec's "Prospect.* -> Prospect.Denied"
+		// reads as if there should be. An unverified prospect is invisible to the
+		// board (`applications.list` filters on `verifiedAt != null`), so nobody
+		// can deny one, and the purge cron deletes them at token expiry. Adding the
+		// edge would create a `prospect.denied` row nobody asked for and a
+		// `deniedAt` that blocks a genuine re-application for six months.
+		IMPORT: {
+			to: (event) => {
+				const { tier, hasSignature } = event;
+				return hasSignature ? `${tier}.active` : `${tier}.onboarding`;
 			},
-			// The edit-before-confirm path: a second submission for an email that is
-			// still unverified reuses the row rather than duplicating it.
-			REAPPLY: REAPPLY_NO_DOOR,
-			// DELIBERATELY no DENY here, though the spec's "Prospect.* -> Prospect.Denied"
-			// reads as if there should be. An unverified prospect is invisible to the
-			// board (`applications.list` filters on `verifiedAt != null`), so nobody
-			// can deny one, and the purge cron deletes them at token expiry. Adding the
-			// edge would create a `prospect.denied` row nobody asked for and a
-			// `deniedAt` that blocks a genuine re-application for six months.
-			IMPORT: {
-				to: (event) => {
-					const { tier, hasSignature } = event as Extract<
-						LifecycleEvent,
-						{ type: "IMPORT" }
-					>;
-					return hasSignature
-						? `${tier}.active`
-						: `${tier}.onboarding`;
-				},
-				// An imported member/guest is entitled the moment they land, so the
-				// lock has to be told. Without this the door only opens after the
-				// nightly reconciler — an imported person cannot get in on day one.
-				effects: () => [{ type: "RECONCILE_DOOR" }],
-			},
-			SET_ROLE,
+			// An imported member/guest is entitled the moment they land, so the
+			// lock has to be told. Without this the door only opens after the
+			// nightly reconciler — an imported person cannot get in on day one.
+			effects: () => [{ type: "RECONCILE_DOOR" }],
 		},
-		"prospect.verified": {
-			SET_SCORE: { to: "prospect.queued" },
-			...APPROVE,
-			SET_ROLE,
+		SET_ROLE,
+	},
+	"prospect.verified": {
+		SET_SCORE: { to: "prospect.queued" },
+		...APPROVE,
+		SET_ROLE,
+	},
+	"prospect.queued": {
+		SET_SCORE: { to: "prospect.queued" },
+		...APPROVE,
+		SET_ROLE,
+	},
+	"prospect.denied": {
+		REAPPLY,
+		UNDENY: {
+			to: "prospect.queued",
+			effects: () => [{ type: "CLEAR_DENIED_AT" }],
 		},
-		"prospect.queued": {
-			SET_SCORE: { to: "prospect.queued" },
-			...APPROVE,
-			SET_ROLE,
+		SET_ROLE,
+	},
+	"guest.onboarding": {
+		...tierRules("guest"),
+		PROMOTE_TO_MEMBER,
+		EXTEND_WINDOW: { to: "guest.onboarding", effects: windowEffects },
+		WINDOW_EXPIRED: EXPIRE,
+	},
+	"guest.active": {
+		...tierRules("guest"),
+		PROMOTE_TO_MEMBER,
+		EXTEND_WINDOW: { to: "guest.active", effects: windowEffects },
+		WINDOW_EXPIRED: EXPIRE,
+	},
+	"guest.expired": {
+		...LEAVE,
+		SET_ROLE: SET_ROLE_FROM_GUEST,
+		PROMOTE_TO_MEMBER,
+		// A guest who expired while still in `guest.onboarding` — agreement
+		// unsigned, steps incomplete — must not be waved straight into
+		// `guest.active`; the target follows the same `canActivate` policy as
+		// `SET_ROLE` and `RE_ADMIT`.
+		EXTEND_WINDOW: {
+			to: activeIfReady("guest"),
+			effects: (event, facts) => [
+				...agreementEffects(facts),
+				...windowEffects(event),
+			],
 		},
-		"prospect.denied": {
-			REAPPLY,
-			UNDENY: {
-				to: "prospect.queued",
-				effects: () => [{ type: "CLEAR_DENIED_AT" }],
-			},
-			SET_ROLE,
+		REAPPLY: droppingWindow(REAPPLY),
+	},
+	"member.onboarding": tierRules("member"),
+	"member.active": {
+		...tierRules("member"),
+		// Same compliance policy as SET_ROLE{core} and RE_ADMIT{formerOf:"core"}:
+		// a member with no core-variant agreement on file must not land in
+		// `core.active` unconditionally. Door differs between member and core,
+		// so it must be reconciled either way.
+		GRANT_CORE: {
+			to: activeIfReady("core"),
+			effects: (_event, facts) => [
+				...agreementEffects(facts),
+				{ type: "RECONCILE_DOOR" },
+			],
 		},
-		"guest.onboarding": {
-			...tierRules("guest"),
-			PROMOTE_TO_MEMBER,
-			EXTEND_WINDOW: { to: "guest.onboarding", effects: windowEffects },
-			WINDOW_EXPIRED: EXPIRE,
+		PROMOTE_TO_BOARD,
+	},
+	"core.onboarding": tierRules("core"),
+	"core.active": {
+		...tierRules("core"),
+		REVOKE_CORE: {
+			to: activeIfReady("member"),
+			effects: (_event, facts) => [
+				...agreementEffects(facts),
+				{ type: "RECONCILE_DOOR" },
+			],
 		},
-		"guest.active": {
-			...tierRules("guest"),
-			PROMOTE_TO_MEMBER,
-			EXTEND_WINDOW: { to: "guest.active", effects: windowEffects },
-			WINDOW_EXPIRED: EXPIRE,
+		PROMOTE_TO_BOARD,
+	},
+	// SET_ROLE is the non-destructive exit from both: it carries the target
+	// tier, so board -> member, board -> admin, admin -> core and so on all
+	// travel this one edge. Without it the only way out of board.active is
+	// KICK_OUT or MARK_LEFT, i.e. you cannot correct a mis-set role without
+	// archiving the person first.
+	"board.active": { ...LEAVE, SET_ROLE },
+	"admin.active": { ...LEAVE, SET_ROLE },
+	"staff.active": { ...LEAVE, SET_ROLE },
+	"former.active": {
+		RE_ADMIT: {
+			to: (event, facts) =>
+				activeIfReady(facts.formerOf ?? "member")(event, facts),
+			effects: (_event, facts) => [
+				...agreementEffects(facts),
+				{ type: "RECONCILE_DOOR" },
+			],
 		},
-		"guest.expired": {
-			...LEAVE,
-			SET_ROLE: SET_ROLE_FROM_GUEST,
-			PROMOTE_TO_MEMBER,
-			// A guest who expired while still in `guest.onboarding` — agreement
-			// unsigned, steps incomplete — must not be waved straight into
-			// `guest.active`; the target follows the same `canActivate` policy as
-			// `SET_ROLE` and `RE_ADMIT`.
-			EXTEND_WINDOW: {
-				to: activeIfReady("guest"),
-				effects: (event, facts) => [
-					...agreementEffects(facts),
-					...windowEffects(event),
-				],
-			},
-			REAPPLY: droppingWindow(REAPPLY),
-		},
-		"member.onboarding": tierRules("member"),
-		"member.active": {
-			...tierRules("member"),
-			// Same compliance policy as SET_ROLE{core} and RE_ADMIT{formerOf:"core"}:
-			// a member with no core-variant agreement on file must not land in
-			// `core.active` unconditionally. Door differs between member and core,
-			// so it must be reconciled either way.
-			GRANT_CORE: {
-				to: activeIfReady("core"),
-				effects: (_event, facts) => [
-					...agreementEffects(facts),
-					{ type: "RECONCILE_DOOR" },
-				],
-			},
-			PROMOTE_TO_BOARD,
-		},
-		"core.onboarding": tierRules("core"),
-		"core.active": {
-			...tierRules("core"),
-			REVOKE_CORE: {
-				to: activeIfReady("member"),
-				effects: (_event, facts) => [
-					...agreementEffects(facts),
-					{ type: "RECONCILE_DOOR" },
-				],
-			},
-			PROMOTE_TO_BOARD,
-		},
-		// SET_ROLE is the non-destructive exit from both: it carries the target
-		// tier, so board -> member, board -> admin, admin -> core and so on all
-		// travel this one edge. Without it the only way out of board.active is
-		// KICK_OUT or MARK_LEFT, i.e. you cannot correct a mis-set role without
-		// archiving the person first.
-		"board.active": { ...LEAVE, SET_ROLE },
-		"admin.active": { ...LEAVE, SET_ROLE },
-		"staff.active": { ...LEAVE, SET_ROLE },
-		"former.active": {
-			RE_ADMIT: {
-				to: (event, facts) =>
-					activeIfReady(facts.formerOf ?? "member")(event, facts),
-				effects: (_event, facts) => [
-					...agreementEffects(facts),
-					{ type: "RECONCILE_DOOR" },
-				],
-			},
-			REAPPLY,
-			SET_ROLE,
-		},
-		// Visitor confirm is a field patch, not VERIFY_EMAIL — that event emails
-		// the board, and a Wi-Fi sign-up is not an application. REAPPLY is the
-		// only machine edge: same RESET_SCORE self-serve as prospect.unverified,
-		// without RECONCILE_DOOR (visitors hold no keys).
-		"visitor.unverified": {
-			REAPPLY: REAPPLY_NO_DOOR,
-		},
-		"visitor.verified": {
-			REAPPLY: REAPPLY_NO_DOOR,
-		},
-	};
+		REAPPLY,
+		SET_ROLE,
+	},
+	// Visitor confirm is a field patch, not VERIFY_EMAIL — that event emails
+	// the board, and a Wi-Fi sign-up is not an application. REAPPLY is the
+	// only machine edge: same RESET_SCORE self-serve as prospect.unverified,
+	// without RECONCILE_DOOR (visitors hold no keys).
+	"visitor.unverified": {
+		REAPPLY: REAPPLY_NO_DOOR,
+	},
+	"visitor.verified": {
+		REAPPLY: REAPPLY_NO_DOOR,
+	},
+};
 
 export const ALL_STATES: StateId[] = [
 	"prospect.unverified",
@@ -502,13 +494,6 @@ export const ALL_EVENTS = allEvents([
 	"REAPPLY",
 ]);
 
-const STATE_IDS: ReadonlySet<string> = new Set<string>(ALL_STATES);
-
-/** Whether a stored string (an audit row's `to`, say) names a machine state. */
-export function isStateId(state: string): state is StateId {
-	return STATE_IDS.has(state);
-}
-
 /**
  * Every event legal from a state, straight out of `TABLE`. The board console
  * builds its "change role" menu from this so the offered moves cannot drift
@@ -518,15 +503,72 @@ export function legalEvents(from: StateId): EventType[] {
 	return Object.keys(TABLE[from] ?? {}) as EventType[];
 }
 
+type ReduceResult = Result<{ next: StateId; effects: Effect[] }, PeopleError>;
+
+function illegal(from: StateId, event: LifecycleEvent): ReduceResult {
+	return err({ type: "IllegalTransition", from, event: event.type });
+}
+
+type RowRule = (
+	state: { kind: StateId },
+	event: LifecycleEvent,
+	facts: Facts
+) => ReduceResult;
+
+/** One listed rule as a machine row: a false guard is the same refusal as an
+ *  unlisted event, and the next state and effects come from the rule. */
+function ruleAsRow(rule: Rule): RowRule {
+	return (state, event, facts) => {
+		if (rule.guard && !rule.guard(facts, event))
+			return illegal(state.kind, event);
+		const next =
+			typeof rule.to === "function" ? rule.to(event, facts) : rule.to;
+		return ok({ next, effects: rule.effects?.(event, facts) ?? [] });
+	};
+}
+
+/** One state's row: each event `listed` names runs its rule, and each other
+ *  event of `ALL_EVENTS` is refused. */
+function rowOf(
+	listed: Ruleset
+): Partial<Record<EventType, RowRule | "refuse">> {
+	const row: Partial<Record<EventType, RowRule | "refuse">> = {};
+	for (const type of ALL_EVENTS) {
+		// The cast: `listed[type]` is a union of `Rule<Type>`, and each rule is
+		// only ever called with events of its own type, which the key guarantees.
+		const rule = listed[type] as Rule | undefined;
+		row[type] = rule === undefined ? "refuse" : ruleAsRow(rule);
+	}
+	return row;
+}
+
+const lifecycleBuilder = refusingMachine<
+	{ kind: StateId },
+	LifecycleEvent,
+	Facts,
+	ReduceResult
+>({
+	name: "lifecycle",
+	refuse: (state, event) => illegal(state.kind, event),
+});
+
+type LifecycleTable = Parameters<typeof lifecycleBuilder.on>[0];
+
+/** `TABLE` as the package's rows, one per state the table names. The cast:
+ *  the package asks for a row for every `StateId` of the tag, including the
+ *  ones no machine state uses, which the machine refuses as unknown. */
+function lifecycleRows(): LifecycleTable {
+	return Object.fromEntries(
+		ALL_STATES.map((state) => [state, rowOf(TABLE[state] ?? {})])
+	) as LifecycleTable;
+}
+
+const lifecycleMachine = lifecycleBuilder.on(lifecycleRows());
+
 export function reduce(
 	from: StateId,
 	event: LifecycleEvent,
 	facts: Facts
-): Result<{ next: StateId; effects: Effect[] }, PeopleError> {
-	const rule = TABLE[from]?.[event.type];
-	if (!rule || (rule.guard && !rule.guard(facts, event)))
-		return err({ type: "IllegalTransition", from, event: event.type });
-	const next =
-		typeof rule.to === "function" ? rule.to(event, facts) : rule.to;
-	return ok({ next, effects: rule.effects?.(event, facts) ?? [] });
+): ReduceResult {
+	return lifecycleMachine.transition({ kind: from }, event, facts);
 }

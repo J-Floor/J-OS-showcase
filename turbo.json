@@ -36,7 +36,9 @@
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/config-stylelint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
-				"$TURBO_ROOT$/packages/result/**"
+				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/machine/*.ts",
+				"$TURBO_ROOT$/packages/machine/package.json"
 			]
 		},
 		"lint:logic": {
@@ -46,7 +48,9 @@
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
-				"$TURBO_ROOT$/packages/result/**"
+				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/machine/*.ts",
+				"$TURBO_ROOT$/packages/machine/package.json"
 			]
 		},
 		"lint:style": {
@@ -96,7 +100,10 @@
 			"outputs": [".turbo-test/run/**"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"$TURBO_ROOT$/packages/config-vite/**"
+				"$TURBO_ROOT$/packages/config-vite/**",
+				"$TURBO_ROOT$/packages/machine/*.ts",
+				"$TURBO_ROOT$/packages/machine/package.json",
+				"$TURBO_ROOT$/packages/result/**"
 			],
 			"env": ["CODE_HEALTH"],
 			"passThroughEnv": [

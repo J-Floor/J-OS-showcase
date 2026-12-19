@@ -1,3 +1,5 @@
+import { machine } from "@j-os/machine";
+
 const CUBIC_DEGREE = 3;
 const DURATION_MS = 700;
 const EASE_OUT_X = 0.58;
@@ -56,19 +58,24 @@ function stopAt(target: number): Reveal {
 	};
 }
 
-export function transition(state: Reveal, event: RevealEvent): Reveal {
-	if (state.kind === "complete") return state;
-	if (event.type === "target") {
-		// A replacement page can withdraw unfinished work. Only the portion
-		// already on screen is irreversible.
-		const target = Math.max(state.progress, Math.min(1, event.value));
-		if (Number.isNaN(target)) return state;
-		if (target === state.progress)
-			return { ...state, kind: "paused", target };
-		if (event.reducedMotion) return stopAt(target);
-		return { ...state, kind: "advancing", target };
-	}
-	if (state.kind === "paused" || event.elapsedMs <= 0) return state;
+/** A replacement page can withdraw unfinished work. Only the portion
+ *  already on screen is irreversible. */
+function onTarget(
+	state: Extract<Reveal, { kind: "advancing" | "paused" }>,
+	event: Extract<RevealEvent, { type: "target" }>
+): Reveal {
+	const target = Math.max(state.progress, Math.min(1, event.value));
+	if (Number.isNaN(target)) return state;
+	if (target === state.progress) return { ...state, kind: "paused", target };
+	if (event.reducedMotion) return stopAt(target);
+	return { ...state, kind: "advancing", target };
+}
+
+function onFrame(
+	state: Extract<Reveal, { kind: "advancing" }>,
+	event: Extract<RevealEvent, { type: "frame" }>
+): Reveal {
+	if (event.elapsedMs <= 0) return state;
 	const elapsedMs = state.elapsedMs + event.elapsedMs;
 	if (elapsedMs >= DURATION_MS) return stopAt(state.target);
 	const progress = coordinate(
@@ -79,3 +86,17 @@ export function transition(state: Reveal, event: RevealEvent): Reveal {
 		? stopAt(state.target)
 		: { ...state, elapsedMs, progress };
 }
+
+const revealMachine = machine<Reveal, RevealEvent>({ name: "reveal" }).on({
+	advancing: {
+		target: onTarget,
+		frame: onFrame,
+	},
+	paused: {
+		target: onTarget,
+		frame: "ignore",
+	},
+	complete: "ignore",
+});
+
+export const transition = revealMachine.transition;

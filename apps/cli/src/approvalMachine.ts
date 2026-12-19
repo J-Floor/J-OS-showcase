@@ -1,6 +1,8 @@
 // The held-command flow as a state machine. Pure: state and event in, next state out.
 // approval.ts performs the requests and the calls, then feeds the results back in as events.
 // The server's state is the truth: the local deadline only stops polling.
+import { machine } from "@j-os/machine";
+
 import { CliError } from "./cliError.ts";
 import { EXIT_FAILED } from "./exitCodes.ts";
 import type { Touched } from "./touched.ts";
@@ -9,7 +11,12 @@ import type { Touched } from "./touched.ts";
 export type HeldItem = { command: string; args: Record<string, unknown> };
 
 /** One call's outcome. `touched` is set when the call changed a record: `message` is that record's line. */
-export type ItemOutcome = { label: string; ok: boolean; message: string; touched?: Touched };
+export type ItemOutcome = {
+	label: string;
+	ok: boolean;
+	message: string;
+	touched?: Touched;
+};
 
 export type ServerState =
 	| "pending"
@@ -74,21 +81,18 @@ function failed(error: CliError): ApprovalState {
 	return { kind: "failed", error };
 }
 
-function fromRequesting(
-	state: Requesting,
-	event: ApprovalEvent
-): ApprovalState {
-	if (event.type === "requested")
-		return {
-			kind: "waiting",
-			id: event.id,
-			url: event.url,
-			expiresAtMs: event.expiresAtMs,
-			items: state.items,
-			argv: state.argv,
-		};
-	if (event.type === "requestFailed") return failed(event.error);
-	return state;
+type Requested = Extract<ApprovalEvent, { type: "requested" }>;
+type ItemDone = Extract<ApprovalEvent, { type: "itemDone" }>;
+
+function requestedRule(state: Requesting, event: Requested): ApprovalState {
+	return {
+		kind: "waiting",
+		id: event.id,
+		url: event.url,
+		expiresAtMs: event.expiresAtMs,
+		items: state.items,
+		argv: state.argv,
+	};
 }
 
 function messageOf(status: ServerItem["status"]): string {
@@ -194,21 +198,7 @@ function fromPollFailed(
 	return error.retryable && nowMs < state.expiresAtMs ? state : failed(error);
 }
 
-function fromWaiting(state: Waiting, event: ApprovalEvent): ApprovalState {
-	switch (event.type) {
-		case "polled":
-			return fromPolled(state, event.status, event.nowMs);
-		case "pollFailed":
-			return fromPollFailed(state, event.error, event.nowMs);
-		case "lost":
-			return failed(event.error);
-		default:
-			return state;
-	}
-}
-
-function fromRunning(state: Running, event: ApprovalEvent): ApprovalState {
-	if (event.type !== "itemDone") return state;
+function fromRunning(state: Running, event: ItemDone): ApprovalState {
 	const outcomes = state.outcomes.map((outcome, index) =>
 		index === event.index ? event.outcome : outcome
 	);
@@ -216,21 +206,38 @@ function fromRunning(state: Running, event: ApprovalEvent): ApprovalState {
 }
 
 // Pure: state and event in, next state out. Terminal states ignore every event.
-export function transition(
-	state: ApprovalState,
-	event: ApprovalEvent
-): ApprovalState {
-	switch (state.kind) {
-		case "requesting":
-			return fromRequesting(state, event);
-		case "waiting":
-			return fromWaiting(state, event);
-		case "running":
-			return fromRunning(state, event);
-		case "finished":
-		case "denied":
-		case "expired":
-		case "failed":
-			return state;
-	}
-}
+const approvalMachine = machine<ApprovalState, ApprovalEvent>({
+	name: "held command",
+}).on({
+	requesting: {
+		requested: requestedRule,
+		requestFailed: (_state, event) => failed(event.error),
+		polled: "ignore",
+		pollFailed: "ignore",
+		lost: "ignore",
+		itemDone: "ignore",
+	},
+	waiting: {
+		requested: "ignore",
+		requestFailed: "ignore",
+		polled: (state, event) => fromPolled(state, event.status, event.nowMs),
+		pollFailed: (state, event) =>
+			fromPollFailed(state, event.error, event.nowMs),
+		lost: (_state, event) => failed(event.error),
+		itemDone: "ignore",
+	},
+	running: {
+		requested: "ignore",
+		requestFailed: "ignore",
+		polled: "ignore",
+		pollFailed: "ignore",
+		lost: "ignore",
+		itemDone: fromRunning,
+	},
+	finished: "ignore",
+	denied: "ignore",
+	expired: "ignore",
+	failed: "ignore",
+});
+
+export const transition = approvalMachine.transition;

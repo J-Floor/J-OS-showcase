@@ -3,6 +3,7 @@
 	"categories": {
 		"correctness": "off"
 	},
+	"jsPlugins": ["./jos-plugin.ts"],
 	"plugins": [
 		"eslint",
 		"typescript",
@@ -327,6 +328,7 @@
 		"import/no-default-export": "warn",
 		"oxc/bad-bitwise-operator": "error",
 		"react/jsx-no-duplicate-props": "error",
+		"jos/no-hand-rolled-machine": "error",
 		"react/jsx-no-script-url": "error",
 		"react/jsx-no-undef": "error",
 		"react/self-closing-comp": "warn",
@@ -447,6 +449,12 @@
 		]
 	},
 	"overrides": [
+		{
+			"files": ["**/*.test.*"],
+			"rules": {
+				"jos/no-hand-rolled-machine": "off"
+			}
+		},
 		{
 			"files": ["**/*.js", "**/*.mjs"],
 			"env": {

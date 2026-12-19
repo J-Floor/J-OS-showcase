@@ -4,6 +4,7 @@
  * Promise: the Solid wrapper turns prop and DOM changes into events, runs the
  * effects, and renders from the state.
  */
+import { effectMachine, type Step } from "@j-os/machine";
 import { invariant } from "@j-os/result";
 
 /** Why the last commit was not sent: blank while required, or a draft that
@@ -88,16 +89,9 @@ export type CommitContext<Draft, Value> = {
 	required: boolean;
 };
 
-type CommitStep<Draft, Value, Key = unknown> = {
-	state: CommitState<Draft, Value, Key>;
-	effects: CommitEffect<Value, Key>[];
-};
-
-/** The events a state handles in its own function: a keystroke and a commit
- *  are the same in every state, so `transition` handles them. */
-type StateEvent<Draft, Value, Key> = Exclude<
-	CommitEvent<Draft, Value, Key>,
-	{ type: "input" } | { type: "commitEdit" }
+type CommitStep<Draft, Value, Key = unknown> = Step<
+	CommitState<Draft, Value, Key>,
+	CommitEffect<Value, Key>
 >;
 
 /** A value to send, for `key`, unless it equals `against`. */
@@ -299,18 +293,27 @@ function keyChange<Draft, Value, Key>(
 	);
 }
 
-/** A save settles. Only the attempt in flight counts: an older settle is
- *  ignored. An Err with no draft refuses the control; with a draft, the
- *  draft is kept and rebased, and the value is released. */
-function settle<Draft, Value, Key>(
+/** A save settles with an Ok. Only the attempt in flight counts: an older
+ *  settle is ignored. An Ok releases the value. */
+function settleOk<Draft, Value, Key>(
 	state: Saving<Draft, Value, Key>,
-	event: { type: "saveOk" | "saveErr"; attempt: number },
+	event: { attempt: number },
 	context: CommitContext<Draft, Value>
 ): CommitStep<Draft, Value, Key> {
 	if (event.attempt !== state.attempt) return step(state);
-	if (event.type === "saveOk" || state.edit !== undefined) {
-		return step(released(state, context));
-	}
+	return step(released(state, context));
+}
+
+/** A save settles with an Err. Only the attempt in flight counts. An Err with
+ *  no draft refuses the control; with a draft, the draft is kept and rebased,
+ *  and the value is released. */
+function settleErr<Draft, Value, Key>(
+	state: Saving<Draft, Value, Key>,
+	event: { attempt: number },
+	context: CommitContext<Draft, Value>
+): CommitStep<Draft, Value, Key> {
+	if (event.attempt !== state.attempt) return step(state);
+	if (state.edit !== undefined) return step(released(state, context));
 	return step({
 		kind: "refused",
 		attempt: state.attempt,
@@ -351,97 +354,98 @@ function typed<Draft, Value, Key>(
 	}
 }
 
-/** A control with no edit and no save in flight: clean, or refused. Both
- *  have the same rules: a commit has nothing to send, an action sends its
- *  value, and a row switch leaves the control clean. */
-function fromIdle<Draft, Value, Key>(
-	state:
-		| Extract<CommitState<Draft, Value, Key>, { kind: "clean" }>
-		| Extract<CommitState<Draft, Value, Key>, { kind: "refused" }>,
-	event: StateEvent<Draft, Value, Key>,
+function onInput<Draft, Value, Key>(
+	state: CommitState<Draft, Value, Key>,
+	event: Extract<CommitEvent<Draft, Value, Key>, { type: "input" }>,
 	context: CommitContext<Draft, Value>
 ): CommitStep<Draft, Value, Key> {
-	switch (event.type) {
-		case "action":
-			return send(
-				state,
-				{
-					value: event.value,
-					key: event.key,
-					against: context.committed,
-				},
-				context
-			);
-		case "escape":
-		case "remoteChange":
-		case "saveOk":
-		case "saveErr":
-		case "unmount":
-			return step(state);
-		case "keyChange":
-			return keyChange(state, event.key, context);
-		default:
-			return unreachable(event);
-	}
+	return step(typed(state, event.draft, event.key, context));
 }
 
-function fromEditing<Draft, Value, Key>(
-	state: Extract<CommitState<Draft, Value, Key>, { kind: "editing" }>,
-	event: StateEvent<Draft, Value, Key>,
+/** Blur, Enter or unmount: commits the draft, if there is one. */
+function onCommit<Draft, Value, Key>(
+	state: CommitState<Draft, Value, Key>,
+	event: { key: Key | undefined },
 	context: CommitContext<Draft, Value>
 ): CommitStep<Draft, Value, Key> {
-	switch (event.type) {
-		case "action":
-			return send(
-				rest(state),
-				{
-					value: event.value,
-					key: event.key,
-					against: context.committed,
-				},
-				context
-			);
-		case "escape":
-			return step(rest(state));
-		case "remoteChange":
-		case "saveOk":
-		case "saveErr":
-			return step(state);
-		case "keyChange":
-			return keyChange(state, event.key, context);
-		case "unmount":
-			return commitDraft(state, event.key, context);
-		default:
-			return unreachable(event);
-	}
+	return commitDraft(state, event.key, context);
 }
 
-function fromSaving<Draft, Value, Key>(
-	state: Saving<Draft, Value, Key>,
-	event: StateEvent<Draft, Value, Key>,
+function onKeyChange<Draft, Value, Key>(
+	state: CommitState<Draft, Value, Key>,
+	event: { key: Key | undefined },
 	context: CommitContext<Draft, Value>
 ): CommitStep<Draft, Value, Key> {
-	switch (event.type) {
-		case "action":
-			return send(
-				rest(state),
-				{ value: event.value, key: event.key, against: state.value },
-				context
-			);
-		case "escape":
-			return step(rest(state));
-		case "remoteChange":
-			return step(remoteChangeWhileSaving(state, context));
-		case "keyChange":
-			return keyChange(state, event.key, context);
-		case "saveOk":
-		case "saveErr":
-			return settle(state, event, context);
-		case "unmount":
-			return commitDraft(state, event.key, context);
-		default:
-			return unreachable(event);
-	}
+	return keyChange(state, event.key, context);
+}
+
+/** A discrete action commits its value. It is compared with the baseline
+ *  of the state it is taken from: `rest` drops an edit first, which
+ *  `clean` and `refused` do not have. */
+function onAction<Draft, Value, Key>(
+	state: CommitState<Draft, Value, Key>,
+	event: Extract<CommitEvent<Draft, Value, Key>, { type: "action" }>,
+	context: CommitContext<Draft, Value>
+): CommitStep<Draft, Value, Key> {
+	return send(
+		rest(state),
+		{
+			value: event.value,
+			key: event.key,
+			against: baselineOf(state, context),
+		},
+		context
+	);
+}
+
+/** The commit machine: each state's answer to each event. `input`, `action`,
+ *  `keyChange` and the draft commit are the same rule in every state that
+ *  takes them. `clean` and `refused` have no draft, so a commit there changes
+ *  nothing: `commitDraft` returns the same state for them. */
+function commitMachine<Draft, Value, Key = unknown>() {
+	type State = CommitState<Draft, Value, Key>;
+	type Context = CommitContext<Draft, Value>;
+
+	return effectMachine<
+		State,
+		CommitEvent<Draft, Value, Key>,
+		Context,
+		CommitEffect<Value, Key>
+	>({ name: "commit" })
+		.groups({
+			idle: ["clean", "refused"],
+			dirtyable: ["editing", "saving"],
+		})
+		.on({
+			idle: {
+				input: onInput,
+				commitEdit: onCommit,
+				action: onAction,
+				escape: "ignore",
+				remoteChange: "ignore",
+				keyChange: onKeyChange,
+				saveOk: "ignore",
+				saveErr: "ignore",
+				unmount: onCommit,
+			},
+			dirtyable: {
+				input: onInput,
+				commitEdit: onCommit,
+				action: onAction,
+				escape: (state) => step(rest(state)),
+				remoteChange: "ignore",
+				keyChange: onKeyChange,
+				saveOk: "ignore",
+				saveErr: "ignore",
+				unmount: onCommit,
+			},
+			saving: {
+				remoteChange: (state, _event, context) =>
+					step(remoteChangeWhileSaving(state, context)),
+				saveOk: settleOk,
+				saveErr: settleErr,
+			},
+		});
 }
 
 /** The next state and the effects to run, for one event. Pure. */
@@ -450,21 +454,5 @@ export function transition<Draft, Value, Key = unknown>(
 	event: CommitEvent<Draft, Value, Key>,
 	context: CommitContext<Draft, Value>
 ): CommitStep<Draft, Value, Key> {
-	if (event.type === "input") {
-		return step(typed(state, event.draft, event.key, context));
-	}
-	if (event.type === "commitEdit") {
-		return commitDraft(state, event.key, context);
-	}
-	switch (state.kind) {
-		case "clean":
-		case "refused":
-			return fromIdle(state, event, context);
-		case "editing":
-			return fromEditing(state, event, context);
-		case "saving":
-			return fromSaving(state, event, context);
-		default:
-			return unreachable(state);
-	}
+	return commitMachine<Draft, Value, Key>().transition(state, event, context);
 }

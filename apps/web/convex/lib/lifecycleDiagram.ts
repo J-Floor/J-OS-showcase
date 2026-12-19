@@ -2,23 +2,18 @@
 //
 // Pure: no filesystem, no Convex. `scripts/lifecycleDiagram.ts` is the only
 // thing that writes the result to disk.
-import { ALL_STATES, TABLE } from "./lifecycle.ts";
+import { toMermaid as renderMermaid, type Edge } from "@j-os/machine/diagram";
 
-function nodeId(state: string): string {
-	return state.replace(".", "_");
-}
+import { ALL_STATES, TABLE } from "./lifecycle.ts";
 
 /** Render TABLE as a Mermaid state diagram. The table is the source of truth. */
 export function toMermaid(): string {
-	const lines = ["stateDiagram-v2"];
-	for (const state of ALL_STATES)
-		lines.push(`    state "${state}" as ${nodeId(state)}`);
-	for (const [from, node] of Object.entries(TABLE)) {
-		for (const [event, rule] of Object.entries(node)) {
-			const to =
-				typeof rule.to === "string" ? nodeId(rule.to) : "dynamic";
-			lines.push(`    ${nodeId(from)} --> ${to}: ${event}`);
-		}
-	}
-	return lines.join("\n");
+	const edges: Edge[] = Object.entries(TABLE).flatMap(([from, node]) =>
+		Object.entries(node).map(([event, rule]) => ({
+			from,
+			to: typeof rule.to === "string" ? rule.to : "dynamic",
+			event,
+		}))
+	);
+	return renderMermaid(ALL_STATES, edges);
 }

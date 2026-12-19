@@ -1,0 +1,34 @@
+{
+	"name": "@j-os/machine",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts",
+		"./diagram": "./diagram.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.ts\"",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun ../../packages/lint-typed/src/cli.ts",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
+	},
+	"dependencies": {
+		"@j-os/result": "workspace:*"
+	},
+	"devDependencies": {
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
+	}
+}

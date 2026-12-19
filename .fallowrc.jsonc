@@ -18,6 +18,8 @@
 		"**/*.test-d.ts",
 		// Each package's lint scope, loaded by the lint-typed runner by path.
 		"**/lint-typed.config.ts",
+		// Our oxlint rules, loaded by path from base.json. Fallow does not read jsPlugins.
+		"packages/config-oxlint/jos-plugin.ts",
 		// Gale CLI runner invoked by each package's lint:style script.
 		"packages/config-stylelint/src/cli.ts",
 	],

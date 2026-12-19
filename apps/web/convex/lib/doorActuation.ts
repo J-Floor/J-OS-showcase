@@ -1,8 +1,9 @@
 // One app door action, from the request to the door's reaction, as a pure
 // state machine: no Convex, no fetch. `doorActions.actuateDoor` starts it,
 // the attempt mutations in `doorLog.ts` advance it from the row they store,
-// and `TABLE` is the only place that decides what a provider answer, a poll
-// reading or the timeout does to an attempt.
+// and `actuation` is the only place that decides what a provider answer, a
+// poll reading or the timeout does to an attempt.
+import { machine, type NoContext } from "@j-os/machine";
 import { invariant } from "@j-os/result";
 import type { Infer } from "convex/values";
 
@@ -52,9 +53,11 @@ export type ActuationEvent =
 	| { type: "POSITION"; position: DoorPosition; at: number }
 	| { type: "TIMEOUT" };
 
-type Phase = ActuationState["phase"];
-type EventType = ActuationEvent["type"];
-type Rule = (state: ActuationState, event: ActuationEvent) => ActuationState;
+type Sent = Extract<ActuationState, { phase: "sent" }>;
+type Accepted = Extract<ActuationState, { phase: "accepted" }>;
+type Accepting = Extract<ActuationEvent, { type: "ACCEPTED" }>;
+type Refused = Extract<ActuationEvent, { type: "REFUSED" }>;
+type Positioned = Extract<ActuationEvent, { type: "POSITION" }>;
 
 /** Per action, the reading of the door on its way and the one it ends in. */
 const TARGET: Record<DoorAction, { moving: DoorPosition; done: DoorPosition }> =
@@ -81,81 +84,83 @@ export function hasReacted(
 	);
 }
 
-function unchanged(state: ActuationState): ActuationState {
-	return state;
+/** A door that stays put and already reads the end position has nothing
+ *  left to do. A momentary door reading it is still in an earlier release, so
+ *  this command has to show its own. */
+function acceptedFromSent(state: Sent, event: Accepting): ActuationState {
+	const { action, requestedAt } = state;
+	const { positionBefore, momentary, at } = event;
+	return !momentary && positionBefore === TARGET[action].done
+		? { phase: "actuated", action, requestedAt, actuatedAt: at }
+		: { phase: "accepted", action, requestedAt, positionBefore };
+}
+
+function refusedFromSent(state: Sent, event: Refused): ActuationState {
+	return {
+		phase: event.outcome,
+		action: state.action,
+		requestedAt: state.requestedAt,
+	};
+}
+
+function actuatedOnPosition(
+	state: Accepted,
+	event: Positioned
+): ActuationState {
+	const { action, requestedAt, positionBefore } = state;
+	return hasReacted(action, positionBefore, event.position)
+		? { phase: "actuated", action, requestedAt, actuatedAt: event.at }
+		: state;
+}
+
+function unconfirmedOnTimeout(state: Accepted): ActuationState {
+	return {
+		phase: "unconfirmed",
+		action: state.action,
+		requestedAt: state.requestedAt,
+	};
 }
 
 /**
- * The machine. A missing entry is an illegal transition: a bug, not a state.
- * `actuated` and `unconfirmed` ignore a late poll and the timeout, which is
- * scheduled when the attempt is written and cannot be cancelled; that is what
- * stops a late poll from moving a row backwards.
+ * The machine. An event marked `impossible` in a state is a bug and throws. `actuated` and `unconfirmed` ignore a late poll and the timeout,
+ * which is scheduled when the attempt is written and cannot be cancelled;
+ * that is what stops a late poll from moving a row backwards.
  */
-const TABLE: Record<Phase, Partial<Record<EventType, Rule>>> = {
-	sent: {
-		ACCEPTED: (state, event) => {
-			const { positionBefore, momentary, at } = event as Extract<
-				ActuationEvent,
-				{ type: "ACCEPTED" }
-			>;
-			const { action, requestedAt } = state;
-			// A door that stays put and already reads the end position has
-			// nothing left to do. A momentary door reading it is still in an
-			// earlier release, so this command has to show its own.
-			return !momentary && positionBefore === TARGET[action].done
-				? { phase: "actuated", action, requestedAt, actuatedAt: at }
-				: { phase: "accepted", action, requestedAt, positionBefore };
+const actuationMachine = machine<
+	ActuationState,
+	ActuationEvent,
+	NoContext,
+	"phase"
+>({
+	name: "actuation",
+	tag: "phase",
+})
+	.groups({ ended: ["actuated", "unconfirmed"] })
+	.on({
+		sent: {
+			ACCEPTED: acceptedFromSent,
+			REFUSED: refusedFromSent,
+			POSITION: "impossible",
+			TIMEOUT: "impossible",
 		},
-		REFUSED: (state, event) => {
-			const { outcome } = event as Extract<
-				ActuationEvent,
-				{ type: "REFUSED" }
-			>;
-			return {
-				phase: outcome,
-				action: state.action,
-				requestedAt: state.requestedAt,
-			};
+		accepted: {
+			ACCEPTED: "impossible",
+			REFUSED: "impossible",
+			POSITION: actuatedOnPosition,
+			TIMEOUT: unconfirmedOnTimeout,
 		},
-	},
-	accepted: {
-		POSITION: (state, event) => {
-			const { action, requestedAt, positionBefore } = state as Extract<
-				ActuationState,
-				{ phase: "accepted" }
-			>;
-			const { position, at } = event as Extract<
-				ActuationEvent,
-				{ type: "POSITION" }
-			>;
-			return hasReacted(action, positionBefore, position)
-				? { phase: "actuated", action, requestedAt, actuatedAt: at }
-				: state;
+		ended: {
+			ACCEPTED: "impossible",
+			REFUSED: "impossible",
+			POSITION: "ignore",
+			TIMEOUT: "ignore",
 		},
-		TIMEOUT: (state) => ({
-			phase: "unconfirmed",
-			action: state.action,
-			requestedAt: state.requestedAt,
-		}),
-	},
-	actuated: { POSITION: unchanged, TIMEOUT: unchanged },
-	unconfirmed: { POSITION: unchanged, TIMEOUT: unchanged },
-	offline: {},
-	busy: {},
-	failed: {},
-};
+		offline: "impossible",
+		busy: "impossible",
+		failed: "impossible",
+	});
 
-export function transition(
-	state: ActuationState,
-	event: ActuationEvent
-): ActuationState {
-	const rule = TABLE[state.phase][event.type];
-	invariant(
-		rule,
-		`Illegal actuation transition ${state.phase} -[${event.type}]->`
-	);
-	return rule(state, event);
-}
+export const transition = actuationMachine.transition;
 
 /** The phases a door-log row stores. Each is an `ok` row: the provider
  *  accepted the command. */
