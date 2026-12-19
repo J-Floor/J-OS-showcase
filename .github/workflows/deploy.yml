@@ -56,7 +56,7 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # Sets skip=true only when the PR's Types job (checks.yml) checked this
+      # Sets skip=true only when the PR's "Types, lint, builds" job (checks.yml) checked this
       # exact tree. Every failed lookup means "not checked". Never fails the job.
       - name: Find a PR typecheck of this tree
         id: typechecked
@@ -85,14 +85,14 @@ jobs:
           }
           if reason="$(checked)"; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Typecheck skipped: the PR's Types job checked this exact tree." >> "$GITHUB_STEP_SUMMARY"
+            echo "Typecheck skipped: the PR's Types, lint, builds job checked this exact tree." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "Typecheck runs: ${reason:-unknown}." >> "$GITHUB_STEP_SUMMARY"
           fi
           exit 0
 
-      # Skipped when the PR's Types job checked this exact tree. Otherwise
+      # Skipped when the PR's "Types, lint, builds" job checked this exact tree. Otherwise
       # turbo runs it; its cache is scoped to the PR merge ref, so a push to
       # main misses it.
       # The pinned tsrs binaries (the compiler typecheck runs and the

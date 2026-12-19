@@ -149,143 +149,8 @@ jobs:
           echo "::error::Formatting changed files. Dependabot PRs cannot take the auto-fix commit. Run 'bun run format' and push to this branch."
           exit 1
 
-  types:
-    name: Types
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      # Non-PR runs skip this step; its empty output leaves every step on.
-      - name: Detect Markdown-only change
-        id: scope
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/docs-only
-        with:
-          base-sha: ${{ github.event.pull_request.base.sha }}
-          head-sha: ${{ github.event.pull_request.head.sha }}
-
-      - name: Install dependencies
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/install
-
-      # Turborepo remote cache backed by the GitHub Actions cache: one cache
-      # shared by every job, workflow and branch, keyed by turbo's task hash.
-      - name: Turborepo remote cache
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
-        with:
-          # A fixed port fails the job when the runner already holds it (EADDRINUSE).
-          server-port: 0
-
-      # The pinned tsrs binaries (the compiler typecheck runs and the
-      # tsrs-lint runner); keyed by the pin, so they download once per release.
-      - name: tsrs binaries cache
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/tsrs
-            .cache/tsrs-lint
-          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
-
-      - name: Typecheck
-        id: typecheck
-        if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
-
-      # --affected skips @j-os/web#typecheck when the PR does not touch the
-      # web app, and the Typecheck step still reports success. Read the run summary:
-      # the task passed when it ran and exited 0, or hit the cache. A task that
-      # is absent was skipped, not passed.
-      - name: Check the web typecheck passed
-        id: web
-        if: github.event_name == 'pull_request'
-        run: |
-          latest="$(ls -t .turbo/runs/*.json 2>/dev/null | head -n 1)"
-          if [ -n "$latest" ] && jq -e '[.tasks[] | select(.taskId == "@j-os/web#typecheck") | select(.cache.status == "HIT" or (.execution.exitCode // -1) == 0)] | length > 0' "$latest" > /dev/null; then
-            echo "passed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "passed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Deploy skips its own Typecheck when main gets this exact tree. The PR
-      # merge ref's tree is that tree when the base has not moved. Recorded only
-      # when the web typecheck passed in this run: a skipped one proves nothing.
-      - name: Record the typechecked tree
-        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
-        run: git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/typechecked-tree"
-
-      - name: Upload the typechecked tree
-        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: typechecked-tree
-          path: ${{ runner.temp }}/typechecked-tree
-          retention-days: 7
-          if-no-files-found: error
-
-      - name: Turbo task times
-        if: always() && steps.scope.outputs.docs-only != 'true'
-        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
-
-  builds:
-    name: Builds
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      # Non-PR runs skip this step; its empty output leaves every step on.
-      - name: Detect Markdown-only change
-        id: scope
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/docs-only
-        with:
-          base-sha: ${{ github.event.pull_request.base.sha }}
-          head-sha: ${{ github.event.pull_request.head.sha }}
-
-      - name: Install dependencies
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/install
-
-      - name: Native build tools
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/native
-
-      # Turborepo remote cache backed by the GitHub Actions cache: one cache
-      # shared by every job, workflow and branch, keyed by turbo's task hash.
-      - name: Turborepo remote cache
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
-        with:
-          # A fixed port fails the job when the runner already holds it (EADDRINUSE).
-          server-port: 0
-
-      # Builds run on every PR because Deploy only runs after merge: a broken
-      # build would otherwise pass its PR and turn main red.
-      - name: Builds
-        if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
-
-      - name: Turbo task times
-        if: always() && steps.scope.outputs.docs-only != 'true'
-        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
-
-  # Separate job: the lint:typed type program needs its own runner's memory
-  # and CPU.
-  lint:
-    name: Lint, audit, secret scan
+  verify:
+    name: Types, lint, builds
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -356,6 +221,42 @@ jobs:
             .cache/tsrs-lint
           key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
 
+      - name: Typecheck
+        id: typecheck
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
+
+      # --affected skips @j-os/web#typecheck when the PR does not touch the
+      # web app, and the Typecheck step still reports success. Read the run summary:
+      # the task passed when it ran and exited 0, or hit the cache. A task that
+      # is absent was skipped, not passed.
+      - name: Check the web typecheck passed
+        id: web
+        if: github.event_name == 'pull_request'
+        run: |
+          latest="$(ls -t .turbo/runs/*.json 2>/dev/null | head -n 1)"
+          if [ -n "$latest" ] && jq -e '[.tasks[] | select(.taskId == "@j-os/web#typecheck") | select(.cache.status == "HIT" or (.execution.exitCode // -1) == 0)] | length > 0' "$latest" > /dev/null; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Deploy skips its own Typecheck when main gets this exact tree. The PR
+      # merge ref's tree is that tree when the base has not moved. Recorded only
+      # when the web typecheck passed in this run: a skipped one proves nothing.
+      - name: Record the typechecked tree
+        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
+        run: git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/typechecked-tree"
+
+      - name: Upload the typechecked tree
+        if: github.event_name == 'pull_request' && steps.web.outputs.passed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typechecked-tree
+          path: ${{ runner.temp }}/typechecked-tree
+          retention-days: 7
+          if-no-files-found: error
+
       # Two tasks at a time: each package's lint:typed leg peaks under 1 GB, so
       # two fit the 7 GB runner. The typed rules run in tsrs-lint's jos runner
       # only, never a second program through oxlint.
@@ -374,3 +275,17 @@ jobs:
       - name: Dead code + duplication (fallow)
         if: steps.scope.outputs.docs-only != 'true'
         run: bun run fallow
+
+      - name: Native build tools
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/native
+
+      # Builds run on every PR because Deploy only runs after merge: a broken
+      # build would otherwise pass its PR and turn main red.
+      - name: Builds
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bunx --bun turbo run build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
+
+      - name: Turbo task times
+        if: always() && steps.scope.outputs.docs-only != 'true'
+        run: bun scripts/ci/turbo-summary.ts >> "$GITHUB_STEP_SUMMARY"
