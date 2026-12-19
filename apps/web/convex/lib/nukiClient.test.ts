@@ -258,7 +258,8 @@ describe("configuredLockStatus", () => {
 					{ smartlockId: 1, name: "Downstairs", serverState: 0 },
 					{ smartlockId: 2, name: "Upstairs", serverState: 4 },
 				],
-				["1", "2", "3"]
+				["1", "2", "3"],
+				LOCK_SLOT_IDS
 			)
 		).toEqual([
 			{
@@ -280,6 +281,64 @@ describe("configuredLockStatus", () => {
 				serverState: -1,
 			},
 		]);
+	});
+
+	it.each([
+		{
+			name: "a percentage",
+			state: { batteryCritical: false, batteryCharge: 91 },
+			battery: { low: false, percent: 91 },
+		},
+		{
+			name: "only the low flag",
+			state: { batteryCritical: true },
+			battery: { low: true },
+		},
+		{
+			name: "a low battery that is charging",
+			state: {
+				batteryCritical: true,
+				batteryCharging: true,
+				batteryCharge: 12,
+			},
+			battery: { low: false, percent: 12 },
+		},
+		{ name: "no flag", state: { batteryCharge: 50 }, battery: undefined },
+		{
+			name: "a null flag",
+			state: { batteryCritical: null, batteryCharge: 50 },
+			battery: undefined,
+		},
+		{
+			name: "a null percentage",
+			state: { batteryCritical: false, batteryCharge: null },
+			battery: { low: false },
+		},
+		{ name: "no state", state: null, battery: undefined },
+	])("reads the battery from $name", ({ state, battery }) => {
+		const [status] = configuredLockStatus(
+			[{ smartlockId: UPSTAIRS_ID, serverState: 0, state }],
+			[UPSTAIRS_ID],
+			LOCK_SLOT_IDS
+		);
+		expect(status.battery).toEqual(battery);
+	});
+
+	it("names the door of a managed lock and of a missing one, and no door for another lock", () => {
+		const statuses = configuredLockStatus(
+			[
+				{ smartlockId: UPSTAIRS_ID, serverState: 0 },
+				{ smartlockId: UNMANAGED_ID, serverState: 0 },
+			],
+			[DOWNSTAIRS_ID, UPSTAIRS_ID, UNMANAGED_ID],
+			LOCK_SLOT_IDS
+		);
+		expect(statuses.map((status) => status.slot)).toEqual([
+			"downstairs",
+			"upstairs",
+			undefined,
+		]);
+		expect(statuses[0].battery).toBeUndefined();
 	});
 });
 
@@ -1232,6 +1291,38 @@ describe("nukiProvider.readLockStatus", () => {
 		]);
 		expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
 			"GET /smartlock",
+		]);
+	});
+
+	it("reports the door and the battery of a managed lock", async () => {
+		const provider = nukiProvider(
+			{
+				fetch: fakeProviderFetch({
+					"/smartlock": [
+						{
+							smartlockId: UPSTAIRS_ID,
+							name: "Upstairs",
+							serverState: 0,
+							state: {
+								batteryCritical: false,
+								batteryCharge: 56,
+							},
+						},
+					],
+				}),
+				token: "t",
+			},
+			[UPSTAIRS_ID]
+		)._unsafeUnwrap();
+		expect(await valueOf(provider.readLockStatus())).toEqual([
+			{
+				lockId: UPSTAIRS_ID,
+				name: "Upstairs",
+				online: true,
+				serverState: 0,
+				slot: "upstairs",
+				battery: { low: false, percent: 56 },
+			},
 		]);
 	});
 });

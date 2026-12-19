@@ -10,9 +10,14 @@ const health: { value: unknown; calls: number; fail: boolean } = {
 	value: {
 		configured: 2,
 		unavailable: [{ name: "Upstairs" }],
+		tone: "error",
 		locks: [
-			{ name: "Downstairs", online: true },
-			{ name: "Upstairs", online: false },
+			{
+				name: "Downstairs",
+				condition: "online",
+				battery: { low: false },
+			},
+			{ name: "Upstairs", condition: "offline" },
 		],
 	},
 };
@@ -53,7 +58,9 @@ test("renders the fetched online count and names an offline door", async () => {
 	render(() => <LockHealthCard />);
 	expect(await screen.findByText("1/2")).toBeInTheDocument();
 	expect(screen.getByText("Doors")).toBeInTheDocument();
-	expect(screen.getByText("Downstairs online")).toBeInTheDocument();
+	expect(
+		screen.getByText("Downstairs online, battery OK")
+	).toBeInTheDocument();
 	expect(screen.getByText("Upstairs offline")).toBeInTheDocument();
 	// The per-lock list already says which door is offline; the summary line
 	// would repeat it.
@@ -101,12 +108,36 @@ test("stops polling once unmounted", async () => {
 
 test("a failed re-check shows the error state instead of the old reading", async () => {
 	vi.useFakeTimers();
-	render(() => <LockHealthCard />);
+	const { container } = render(() => <LockHealthCard />);
+	const card = container.querySelector("section");
 	await vi.advanceTimersByTimeAsync(0);
 	expect(screen.getByText("1/2")).toBeInTheDocument();
+	expect(card).toHaveAttribute("data-tone", "error");
 	health.fail = true;
 	await vi.advanceTimersByTimeAsync(60_000);
 	expect(screen.getByText("Couldn't reach the locks.")).toBeInTheDocument();
+	expect(card).not.toHaveAttribute("data-tone", "error");
 	expect(screen.queryByText("1/2")).not.toBeInTheDocument();
-	expect(screen.queryByText("Downstairs online")).not.toBeInTheDocument();
+	expect(
+		screen.queryByText("Downstairs online, battery OK")
+	).not.toBeInTheDocument();
+});
+
+test("the card turns red when the backend says a door does not work", async () => {
+	const { container } = render(() => <LockHealthCard />);
+	await screen.findByText("Upstairs offline");
+	expect(container.querySelector("section")).toHaveAttribute(
+		"data-tone",
+		"error"
+	);
+});
+
+test("a failed check keeps the normal card", async () => {
+	health.fail = true;
+	const { container } = render(() => <LockHealthCard />);
+	await screen.findByText("Couldn't reach the locks.");
+	expect(container.querySelector("section")).not.toHaveAttribute(
+		"data-tone",
+		"error"
+	);
 });

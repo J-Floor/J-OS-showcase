@@ -395,15 +395,16 @@ describe("rendering", () => {
 			headline: "Upstairs lock is offline.",
 			detail: "d",
 			consequence: "Check the lock.",
-			tag: "door-online",
+			tag: "door:1",
 		};
 		expect(KINDS.doorAlert.push(payload, recipient("b1"))).toEqual({
 			title: "Upstairs lock is offline.",
 			body: "Check the lock.",
 			url: "https://j.floor/space?tab=diagnostics",
-			tag: "door-online",
+			tag: "door:1",
 		});
 		const email = KINDS.doorAlert.email?.(payload, recipient("b1"));
+		expect(email?.subject).toBe("J floor doors: Upstairs lock is offline.");
 		expect(email?.html).toContain(
 			'href="https://j.floor/space?tab=diagnostics"'
 		);

@@ -10,10 +10,12 @@ import { boardIds } from "../audience.ts";
 import { defineKind } from "../types.ts";
 
 /**
- * The door fault the board hears about: a lock offline or back online (the
- * 10-minute poll). Whether to send at all is decided by `opsAlerts.claim` at the caller;
- * this only says it. `tag` is the opsAlerts key, so a newer alert of the same
- * fault replaces the older one on the device.
+ * The door fault the board hears about: a lock that stopped working, has a low
+ * battery or is fine again (the 10-minute poll). Whether to send at all is
+ * decided by `opsAlerts.claim` at the caller; this only says it. `tag` is the
+ * locks' opsAlerts keys. A later alert about exactly the same locks replaces
+ * the older one on the device; one that covered several locks at once stays
+ * until it is dismissed.
  */
 export const doorAlert = defineKind({
 	category: "doors",
@@ -40,6 +42,6 @@ export const doorAlert = defineKind({
 			manageUrl: manageNotificationsUrl(),
 			logoUrl: emailUrls().logoUrl,
 		});
-		return { subject: "J floor door access needs attention", html, text };
+		return { subject: `J floor doors: ${headline}`, html, text };
 	},
 });

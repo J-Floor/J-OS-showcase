@@ -51,4 +51,16 @@ export const LEGACY: LegacyItem[] = [
 			"apps/web/convex/personEvents.ts",
 		],
 	},
+	{
+		name: "retired-door-alerts",
+		what: "The one-off that deletes the opsAlerts rows of the two door alert keys that covered every lock at once.",
+		since: "2026-12-19",
+		exit: { kind: "date", after: "2027-01-19" },
+		files: [
+			"apps/web/convex/legacy/retiredDoorAlerts.ts",
+			"apps/web/convex/legacy/retiredDoorAlerts.test.ts",
+		],
+		dataStep:
+			"Before merging, run in prod, in order: `bunx convex run legacy/retiredDoorAlerts:clear '{\"dryRun\":true}' --prod`, then `bunx convex run legacy/retiredDoorAlerts:clear --prod`, then the dry run again. Its `deleted` must be empty.",
+	},
 ];

@@ -7,6 +7,7 @@ import { createVisiblePoll } from "../../lib/createVisiblePoll.ts";
 
 import {
 	lockHealthSummary,
+	lockLine,
 	type DoorHealth,
 	type LockHealthSummary,
 } from "./lockHealth.ts";
@@ -43,9 +44,9 @@ function createLockHealthPolling() {
 }
 
 /**
- * Diagnostics-tab card: how many of the space's smart locks the door provider
- * can actually reach right now, and which ones. Board-only — members no longer
- * see this on Access.
+ * Diagnostics-tab card: how many of the space's smart locks are online, and for
+ * each one whether it works and how full its battery is. Red when one does not
+ * work. Board-only — members no longer see this on Access.
  *
  * An action, not a query, because it asks the provider — so it cannot be
  * subscribed. Instead it checks on mount and again every minute while the page
@@ -65,15 +66,20 @@ export function LockHealthCard(): JSX.Element {
 	function tone(): LockHealthSummary["tone"] {
 		return summary()?.tone ?? (failure() ? "error" : "neutral");
 	}
+	// The card is red only on a reading that says so, not on a failed check.
+	function cardTone() {
+		return failure() ? "neutral" : (reading()?.tone ?? "neutral");
+	}
 
 	return (
-		<SpaceCard.Root>
+		<SpaceCard.Root tone={cardTone()}>
 			<SpaceCard.Header title="Doors" />
 			<SpaceCard.Help>
-				Whether the space's smart locks are reachable right now.
+				Whether the space's smart locks work right now, and how full
+				their batteries are.
 			</SpaceCard.Help>
 			<SpaceCard.Body>
-				<div class={styles.stack}>
+				<div class={styles.stack} data-tone={cardTone()}>
 					<div class={styles.value} data-tone={tone()}>
 						<Show
 							when={summary()}
@@ -99,19 +105,17 @@ export function LockHealthCard(): JSX.Element {
 						{(loaded) => (
 							<ul class={styles.locks}>
 								<For each={loaded().locks}>
-									{(lock) => (
-										<li
-											class={styles.lock}
-											data-online={
-												lock.online ? "true" : "false"
-											}
-										>
-											{lock.name}
-											{lock.online
-												? " online"
-												: " offline"}
-										</li>
-									)}
+									{(lock) => {
+										const line = lockLine(lock);
+										return (
+											<li
+												class={styles.lock}
+												data-tone={line.tone}
+											>
+												{line.text}
+											</li>
+										);
+									}}
 								</For>
 							</ul>
 						)}

@@ -42,6 +42,8 @@ type SpaceCardRootProps = {
 	loading?: boolean;
 	/** The section's id, so another part of the page can scroll to it. */
 	id?: string;
+	/** `error` turns the whole card red. */
+	tone?: "neutral" | "error" | undefined;
 	children: JSX.Element;
 };
 
@@ -54,6 +56,7 @@ function Root(props: SpaceCardRootProps): JSX.Element {
 			<Card.Root
 				id={props.id}
 				class={styles.card}
+				data-tone={props.tone}
 				asChild={(rootProps) => <section {...rootProps()} />}
 			>
 				{props.children}

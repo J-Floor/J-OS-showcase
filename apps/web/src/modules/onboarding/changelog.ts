@@ -55,6 +55,16 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.23",
+		title: "Lock batteries",
+		items: [
+			{
+				text: "Space diagnostics show each door lock's battery, and the board gets an alert when one runs low.",
+				audience: SPACE_MANAGERS,
+			},
+		],
+	},
+	{
 		version: "1.22",
 		title: "Board work from the terminal",
 		items: [

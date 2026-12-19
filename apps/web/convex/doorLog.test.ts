@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { readRecentAttempts } from "./doorLog.ts";
 import { CONFIRM_POLL_MS, CONFIRM_WINDOW_MS } from "./lib/doorActuation.ts";
 import schema from "./schema.ts";
 
@@ -492,7 +493,7 @@ describe("door attempts", () => {
 	});
 });
 
-describe("doorLog.recentAttempts", () => {
+describe("readRecentAttempts", () => {
 	const T0 = Date.UTC(2026, 9, 8, 12, 0);
 
 	beforeEach(() => {
@@ -527,6 +528,7 @@ describe("doorLog.recentAttempts", () => {
 			})
 		);
 
+		vi.setSystemTime(T0 + 500);
 		await backend.mutation(internal.doorLog.recordAttempt, {
 			action: "unlock",
 			slot: "downstairs",
@@ -598,25 +600,27 @@ describe("doorLog.recentAttempts", () => {
 			})
 		);
 
-		const result = await backend.query(internal.doorLog.recentAttempts, {});
+		const result = await backend.run((context) =>
+			readRecentAttempts(context)
+		);
 		expect(result).toEqual([
 			{
 				slot: "downstairs",
 				actuation: "unconfirmed",
 				personId: bob,
-				lockName: "Downstairs",
+				at: T0 + 3000,
 			},
 			{
 				slot: "upstairs",
 				actuation: "actuated",
 				personId: bob,
-				lockName: "Upstairs",
+				at: T0 + 1000,
 			},
 			{
 				slot: "downstairs",
 				actuation: "unconfirmed",
 				personId: ada,
-				lockName: "Downstairs",
+				at: T0 + 500,
 			},
 		]);
 	});

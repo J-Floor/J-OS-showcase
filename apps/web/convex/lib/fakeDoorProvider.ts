@@ -9,6 +9,7 @@ import type {
 	DoorModel,
 	DoorPosition,
 	DoorProvider,
+	LockBattery,
 	LockStatus,
 } from "./doorProvider.ts";
 import type { DoorError } from "./errors/door.ts";
@@ -36,6 +37,8 @@ export class FakeDoorProvider implements DoorProvider {
 	busyLocks = new Set<string>();
 	/** When set, every call fails with this error and records nothing. */
 	failure: DoorError | undefined;
+	/** Per lock id, the battery `readLockStatus` reports. None by default. */
+	batteries = new Map<string, LockBattery>();
 	/** Per door, the readings `position` hands out in turn; the last one
 	 *  repeats. */
 	private readonly readingsBySlot = new Map<LockSlot, DoorPosition[]>();
@@ -76,11 +79,17 @@ export class FakeDoorProvider implements DoorProvider {
 		return this.succeed(
 			this.model.locks.map((lock) => {
 				const isOnline = !this.offline.has(lock.lockId);
+				const slot = (["downstairs", "upstairs"] as const).find(
+					(candidate) => FAKE_SLOT_LOCK_IDS[candidate] === lock.lockId
+				);
+				const battery = this.batteries.get(lock.lockId);
 				return {
 					lockId: lock.lockId,
 					name: lock.name,
 					online: isOnline,
 					serverState: isOnline ? 0 : 1,
+					...(slot && { slot }),
+					...(battery && { battery }),
 				};
 			})
 		);

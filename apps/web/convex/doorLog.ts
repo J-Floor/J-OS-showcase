@@ -17,7 +17,7 @@ import {
 	type ActuationState,
 } from "./lib/doorActuation.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
-import { internalMutation, internalQuery } from "./lib/functions.ts";
+import { internalMutation } from "./lib/functions.ts";
 import {
 	doorAction,
 	doorActuation,
@@ -285,11 +285,11 @@ export const actuationTimeout = internalMutation({
 
 const RECENT_ATTEMPT_ROWS = 100;
 
-type NamedAttempt = AttemptOutcome & { lockName: string };
+type RecentAttempt = AttemptOutcome & { at: number };
 
 /** The app attempt an activity row holds, or null for a refusal, a
  *  non-app row or a row without its person. */
-function attemptOutcome(row: Doc<"activityLog">): NamedAttempt | null {
+function attemptOutcome(row: Doc<"activityLog">): RecentAttempt | null {
 	const details = doorAttemptDetails(row);
 	if (
 		details === null ||
@@ -303,7 +303,7 @@ function attemptOutcome(row: Doc<"activityLog">): NamedAttempt | null {
 		slot: row.slot,
 		actuation: details.actuation,
 		personId: row.personId,
-		lockName: row.label ?? details.lockNames.at(0) ?? row.slot,
+		at: row.at,
 	};
 }
 
@@ -320,23 +320,22 @@ async function recentOfKind(
 
 /**
  * The newest app door attempts, unlocks and locks merged newest first, for
- * the unresponsive-door check in `notify/doorPoll.ts`. The merged rows are cut
+ * the unresponsive-door check (`lockFaults.advance`). The merged rows are cut
  * to the newest `RECENT_ATTEMPT_ROWS` before the attempt filter, so one kind's
  * long tail cannot pair recent rows with old ones. Refusals never reached the
  * door and are left out.
  */
-export const recentAttempts = internalQuery({
-	args: {},
-	handler: async (context): Promise<NamedAttempt[]> => {
-		const rows = [
-			...(await recentOfKind(context, DOOR_KIND.unlock)),
-			...(await recentOfKind(context, DOOR_KIND.lock)),
-		]
-			.sort((left, right) => right.at - left.at)
-			.slice(0, RECENT_ATTEMPT_ROWS);
-		return rows.flatMap((row) => attemptOutcome(row) ?? []);
-	},
-});
+export async function readRecentAttempts(
+	context: QueryCtx
+): Promise<RecentAttempt[]> {
+	const rows = [
+		...(await recentOfKind(context, DOOR_KIND.unlock)),
+		...(await recentOfKind(context, DOOR_KIND.lock)),
+	]
+		.sort((left, right) => right.at - left.at)
+		.slice(0, RECENT_ATTEMPT_ROWS);
+	return rows.flatMap((row) => attemptOutcome(row) ?? []);
+}
 
 // legacy:start old-log-endpoints
 export {

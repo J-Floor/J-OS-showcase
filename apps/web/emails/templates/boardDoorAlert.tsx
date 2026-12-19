@@ -16,7 +16,8 @@ export type Props = {
 };
 
 /**
- * Door access is not reaching people, and the board needs to know TODAY.
+ * A door lock stopped working, has a low battery or is fine again, and the
+ * board needs to know TODAY.
  *
  * The one email in this set that reports a fault rather than a decision. It
  * exists because the nightly reconciler used to put its failures in a return
@@ -33,15 +34,8 @@ export function Template({
 	logoUrl,
 }: Props) {
 	return (
-		<EmailLayout
-			preview="Door access needs attention"
-			logoUrl={logoUrl}
-			manageUrl={manageUrl}
-		>
-			<Heading style={styles.heading}>
-				Door access needs attention
-			</Heading>
-			<Text style={styles.text}>{headline}</Text>
+		<EmailLayout preview={headline} logoUrl={logoUrl} manageUrl={manageUrl}>
+			<Heading style={styles.heading}>{headline}</Heading>
 			<Text style={styles.text}>{detail}</Text>
 			<Text style={styles.text}>{consequence}</Text>
 			<Link href={diagnosticsUrl} style={styles.button}>

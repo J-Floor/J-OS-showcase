@@ -154,7 +154,7 @@ function SpaceTabActions(props: {
 /**
  * The Space page: a tabbed dashboard. Access = door/WiFi utilities plus (for
  * guests) the access countdown; Rules = the house rules as searchable cards;
- * Diagnostics (board only) = lock reachability and the door log; TV (board
+ * Diagnostics (board only) = lock status and the door log; TV (board
  * only) = the lobby TV's slides and connected screens. Staff see
  * the door only: no Rules tab, no WiFi, occupancy or countdown.
  *

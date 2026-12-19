@@ -20,6 +20,7 @@ import type {
 	DoorModel,
 	DoorPosition,
 	DoorProvider,
+	LockBattery,
 	LockStatus,
 } from "./doorProvider.ts";
 import { normalizeEmail } from "./emailAddress.ts";
@@ -153,7 +154,7 @@ function isManagedLock(
 	lockId: string,
 	slotIds: Record<LockSlot, string>
 ): boolean {
-	return lockId === slotIds.downstairs || lockId === slotIds.upstairs;
+	return slotOf(lockId, slotIds) !== undefined;
 }
 
 const DEFAULT_BASE = "https://api.nuki.io";
@@ -191,8 +192,15 @@ type Smartlock = {
 		electricStrikeDuration?: number;
 	} | null;
 	/** Live device state; `state` is the device's state code. Smart Lock and
-	 *  Opener codes mean different things: see {@link positionFor}. */
-	state?: { state?: number } | null;
+	 *  Opener codes mean different things: see {@link positionFor}. An
+	 *  offline device keeps its last battery values. */
+	state?: {
+		state?: number;
+		batteryCritical?: boolean | null;
+		batteryCharging?: boolean | null;
+		/** Percent. An Opener sends none. */
+		batteryCharge?: number | null;
+	} | null;
 };
 
 /**
@@ -456,18 +464,44 @@ export function readSnapshot(
 	]).map(([users, auths, locks]) => ({ users, auths, locks }));
 }
 
+/** The battery a device last reported, or undefined when it sends no low
+ *  flag. A charging battery is not low. */
+function batteryOf(lock: Smartlock): LockBattery | undefined {
+	const state = lock.state;
+	if (typeof state?.batteryCritical !== "boolean") return undefined;
+	return {
+		low: state.batteryCritical && state.batteryCharging !== true,
+		...(typeof state.batteryCharge === "number" && {
+			percent: state.batteryCharge,
+		}),
+	};
+}
+
+/** The door a lock id is, or undefined for a lock the app does not manage. */
+function slotOf(
+	lockId: string,
+	slotIds: Record<LockSlot, string>
+): LockSlot | undefined {
+	if (lockId === slotIds.downstairs) return "downstairs";
+	return lockId === slotIds.upstairs ? "upstairs" : undefined;
+}
+
 /**
- * One row per configured lock: name plus whether the cloud currently reports
- * it reachable (`serverState === 0`). Missing ids count as offline.
+ * One row per configured lock: name, whether the cloud currently reports it
+ * reachable (`serverState === 0`), its door and its last battery. Missing ids
+ * count as offline.
  */
 export function configuredLockStatus(
 	locks: Smartlock[],
-	lockIds: string[]
+	lockIds: string[],
+	slotIds: Record<LockSlot, string>
 ): LockStatus[] {
 	const byId = new Map(
 		locks.map((smartlock) => [String(smartlock.smartlockId), smartlock])
 	);
 	return lockIds.map((lockId) => {
+		const slot = slotOf(lockId, slotIds);
+		const door = slot && { slot };
 		const lock = byId.get(lockId);
 		if (!lock) {
 			return {
@@ -475,14 +509,18 @@ export function configuredLockStatus(
 				name: unknownLockName(lockId),
 				online: false,
 				serverState: -1,
+				...door,
 			};
 		}
 		const serverState = lock.serverState ?? 0;
+		const battery = batteryOf(lock);
 		return {
 			lockId,
 			name: lock.name ?? lockId,
 			online: serverState === 0,
 			serverState,
+			...door,
+			...(battery && { battery }),
 		};
 	});
 }
@@ -667,7 +705,7 @@ export function nukiProvider(
 				// One account-wide lock read, not readModel's three: health needs
 				// only the locks.
 				return listSmartlocks(deps).map((locks) =>
-					configuredLockStatus(locks, lockIds)
+					configuredLockStatus(locks, lockIds, slotIds)
 				);
 			},
 			readModel(): ResultAsync<DoorModel, DoorError> {

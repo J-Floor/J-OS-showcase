@@ -162,6 +162,35 @@ export const doorActuation = v.union(
 	v.literal("unconfirmed")
 );
 
+/** A lock's battery: mirrors `lib/doorProvider#LockBattery`. */
+export const lockBattery = v.object({
+	low: v.boolean(),
+	percent: v.optional(v.number()),
+});
+
+/** How a lock is doing, for the Doors card. */
+export const lockCondition = v.union(
+	v.literal("online"),
+	v.literal("offline"),
+	v.literal("unresponsive")
+);
+
+/** What is wrong with a lock. The rules are in `lib/lockFault.ts`.
+ *  `normalSince`: when the battery started reading normal again. */
+export const lockFaultState = v.union(
+	v.object({ phase: v.literal("healthy") }),
+	v.object({
+		phase: v.literal("batteryLow"),
+		normalSince: v.optional(v.number()),
+	}),
+	v.object({
+		phase: v.literal("batteryDead"),
+		normalSince: v.optional(v.number()),
+	}),
+	v.object({ phase: v.literal("offline") }),
+	v.object({ phase: v.literal("unresponsive") })
+);
+
 export const personEventKind = v.union(
 	v.literal("transition"),
 	v.literal("field_edit"),
@@ -675,9 +704,10 @@ export default defineSchema({
 	 * What the system has already told the board about, so a fault that lasts a
 	 * week does not send seven identical emails.
 	 *
-	 * One row per alert KIND (`key`), not per occurrence. `fingerprint` is a
-	 * canonical description of the current fault — for the door, the sorted list
-	 * of unreachable lock ids — so a CHANGE in what is wrong re-alerts
+	 * One row per alert `key` (an alert kind, or one lock), not per
+	 * occurrence. `fingerprint` is a canonical description of the current
+	 * fault — for a lock, what the board has to do about it — so a CHANGE in
+	 * what is wrong re-alerts
 	 * immediately while the same fault staying wrong only re-alerts on the
 	 * re-nag interval. An empty fingerprint means "nothing is wrong", which is
 	 * how the all-clear is detected and how the next outage gets a fresh alert
@@ -688,6 +718,23 @@ export default defineSchema({
 		fingerprint: v.string(),
 		lastSentAt: v.number(),
 	}).index("by_key", ["key"]),
+
+	/**
+	 * What is wrong with each configured lock, one row per lock, advanced by
+	 * the 10-minute door poll (`lockFaults.advance`). What the board was told
+	 * about it is in `opsAlerts`.
+	 */
+	lockFaults: defineTable({
+		lockId: v.string(),
+		name: v.string(),
+		slot: v.optional(lockSlot),
+		fault: lockFaultState,
+		/** Whether the door still moves for the app's commands. */
+		responding: v.boolean(),
+		/** Attempts before this moment were made on a battery that has since
+		 *  been changed, so they say nothing about the lock now. */
+		attemptsSince: v.optional(v.number()),
+	}),
 
 	/**
 	 * A cached door-health reading, so the Diagnostics card's poll does not fan
@@ -714,6 +761,10 @@ export default defineSchema({
 					name: v.string(),
 					online: v.boolean(),
 					serverState: v.number(),
+					// A lock without a condition was cached by an older
+					// deploy: the row is treated as a cache miss.
+					condition: v.optional(lockCondition),
+					battery: v.optional(lockBattery),
 				})
 			)
 		),

@@ -66,7 +66,15 @@ export type DoorPosition =
 	| "offline"
 	| "unknown";
 
-/** One configured lock's reachability, for the board's door-health tiles. */
+/** A lock's battery, as the lock last reported it. */
+export type LockBattery = {
+	low: boolean;
+	/** Remaining charge, when the lock reports one. */
+	percent?: number;
+};
+
+/** One configured lock: whether the provider reaches it, its door and its
+ *  battery. Read by the door poll and the board's Doors card. */
 export type LockStatus = {
 	lockId: string;
 	name: string;
@@ -76,6 +84,11 @@ export type LockStatus = {
 	 *  did not return the lock at all. Kept because cached door-health rows
 	 *  carry it. */
 	serverState: number;
+	/** The door this lock is, when the app manages it. */
+	slot?: LockSlot;
+	/** The last battery the lock reported. Old when the lock is offline.
+	 *  Absent when the lock reports none. */
+	battery?: LockBattery;
 };
 
 export type DoorProvider = {
@@ -99,7 +112,7 @@ export type DoorProvider = {
 		slot: LockSlot,
 		action: DoorAction
 	): ResultAsync<DoorActionResult, DoorError>;
-	/** Every configured lock's reachability, in configuration order: one
+	/** Every configured lock's status, in configuration order: one
 	 *  background read (retried on transient failure), never an actuation. */
 	readLockStatus(): ResultAsync<LockStatus[], DoorError>;
 	/** One read of one door's bolt position: never retried, never an

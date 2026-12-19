@@ -12,8 +12,11 @@ import {
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { setDoorProviderForTests } from "../lib/doorProvider.ts";
-import { FakeDoorProvider } from "../lib/fakeDoorProvider.ts";
-import { DOOR_UNRESPONSIVE_ALERT_KEY, RENAG_MS } from "../opsAlerts.ts";
+import {
+	FAKE_SLOT_LOCK_IDS,
+	FakeDoorProvider,
+} from "../lib/fakeDoorProvider.ts";
+import { doorAlertKey, RENAG_MS } from "../opsAlerts.ts";
 import schema from "../schema.ts";
 
 import {
@@ -50,8 +53,8 @@ vi.mock("./notify.ts", async (importOriginal) => {
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
-const DOWN = "1";
-const UP = "2";
+const DOWN = FAKE_SLOT_LOCK_IDS.downstairs;
+const UP = FAKE_SLOT_LOCK_IDS.upstairs;
 
 /** Inject a fake door provider with both locks, `offline` ones unreachable. */
 function stubLocks(offline: string[] = []) {
@@ -100,14 +103,13 @@ function alertsSent(): number {
 	).length;
 }
 
-async function fingerprint(
-	backend: TestConvex<typeof schema>,
-	key = "door-online"
-) {
+async function fingerprint(backend: TestConvex<typeof schema>, lockId = UP) {
 	const row = await backend.run((context) =>
 		context.db
 			.query("opsAlerts")
-			.withIndex("by_key", (range) => range.eq("key", key))
+			.withIndex("by_key", (range) =>
+				range.eq("key", doorAlertKey(lockId))
+			)
 			.unique()
 	);
 	return row?.fingerprint;
@@ -124,7 +126,7 @@ describe("door poll", () => {
 
 		stubLocks([UP]);
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("2");
+		expect(await fingerprint(backend)).toBe("check");
 		expect(alertsSent()).toBe(1);
 
 		await backend.action(internal.notify.doorPoll.poll, {});
@@ -135,36 +137,32 @@ describe("door poll", () => {
 		expect(await fingerprint(backend)).toBe("");
 		expect(alertsSent()).toBe(2);
 		expect(dispatchFailure.headlines.at(-1)).toBe(
-			"Every door lock is back online."
+			"Upstairs is back online."
 		);
 	});
 
-	it("announces every change of the offline set and names the current one", async () => {
+	it("tells the board about each lock on its own", async () => {
 		const backend = await setup();
 
 		stubLocks([UP]);
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("2");
+		expect(await fingerprint(backend)).toBe("check");
 		expect(alertsSent()).toBe(1);
 
 		stubLocks([DOWN, UP]);
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("1,2");
+		expect(await fingerprint(backend)).toBe("check");
 		expect(alertsSent()).toBe(2);
-		expect(dispatchFailure.headlines.at(-1)).toBe(
-			"Downstairs, Upstairs offline."
-		);
+		expect(dispatchFailure.headlines.at(-1)).toBe("Downstairs offline.");
 		expect(dispatchFailure.details.at(-1)).toBe(
-			"These locks have dropped off the door provider, so the app cannot open them."
+			"The lock has dropped off the door provider, so the app cannot open it."
 		);
 
 		stubLocks([DOWN]);
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("1");
 		expect(alertsSent()).toBe(3);
-		expect(dispatchFailure.headlines.at(-1)).toBe("Downstairs offline.");
-		expect(dispatchFailure.details.at(-1)).toBe(
-			"The lock has dropped off the door provider, so the app cannot open it."
+		expect(dispatchFailure.headlines.at(-1)).toBe(
+			"Upstairs is back online."
 		);
 	});
 
@@ -172,7 +170,7 @@ describe("door poll", () => {
 		const backend = await setup();
 		stubLocks([UP]);
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("2");
+		expect(await fingerprint(backend)).toBe("check");
 		expect(alertsSent()).toBe(1);
 	});
 });
@@ -221,7 +219,7 @@ async function alertRow(backend: TestConvex<typeof schema>) {
 	return backend.run((context) =>
 		context.db
 			.query("opsAlerts")
-			.withIndex("by_key", (range) => range.eq("key", "door-online"))
+			.withIndex("by_key", (range) => range.eq("key", doorAlertKey(UP)))
 			.unique()
 	);
 }
@@ -260,7 +258,7 @@ describe("door poll delivery", () => {
 		expect(sender).toHaveBeenCalledOnce();
 	});
 
-	it("re-sends the offline alert after a week with the same offline set", async () => {
+	it("re-sends the offline alert after a week while the lock stays offline", async () => {
 		const backend = await pushOnlyBoard();
 		const sender = vi.fn<PushSender>(() => Promise.resolve());
 		setPushSenderForTests(sender);
@@ -272,7 +270,9 @@ describe("door poll delivery", () => {
 		await backend.run(async (context) => {
 			const row = await context.db
 				.query("opsAlerts")
-				.withIndex("by_key", (range) => range.eq("key", "door-online"))
+				.withIndex("by_key", (range) =>
+					range.eq("key", doorAlertKey(UP))
+				)
 				.unique();
 			if (row)
 				await context.db.patch(row._id, {
@@ -295,7 +295,7 @@ describe("door poll delivery", () => {
 			backend.action(internal.notify.doorPoll.poll, {})
 		).toBeRefusedAs("AlertNotSent");
 		expect(logged).toHaveBeenCalledWith(
-			"[alert] door-online not sent",
+			`[alert] ${doorAlertKey(UP)} not sent`,
 			expect.objectContaining({ message: "dispatch down" })
 		);
 		logged.mockRestore();
@@ -376,32 +376,33 @@ async function seedAttempt(
 	});
 }
 
-/** The streak that alerts: three unconfirmed downstairs attempts, from the board person and the member. */
+/** The streak that alerts: three unconfirmed attempts on one door, from the board person and the member. */
 async function seedStreak(
 	backend: TestConvex<typeof schema>,
 	board: Id<"people">,
 	member: Id<"people">,
-	oldestLockName = "Downstairs"
+	slot: "downstairs" | "upstairs" = "downstairs"
 ) {
+	const lockName = slot === "upstairs" ? "Upstairs" : "Downstairs";
 	await seedAttempt(backend, {
 		at: T0,
 		personId: board,
-		slot: "downstairs",
-		lockName: oldestLockName,
+		slot,
+		lockName,
 		actuation: "unconfirmed",
 	});
 	await seedAttempt(backend, {
 		at: T0 + 1000,
 		personId: member,
-		slot: "downstairs",
-		lockName: "Downstairs",
+		slot,
+		lockName,
 		actuation: "unconfirmed",
 	});
 	await seedAttempt(backend, {
 		at: T0 + 2000,
 		personId: board,
-		slot: "downstairs",
-		lockName: "Downstairs",
+		slot,
+		lockName,
 		actuation: "unconfirmed",
 	});
 }
@@ -418,12 +419,10 @@ describe("unresponsive door alert", () => {
 	it("alerts once when a lock's last three attempts never moved it, from two people", async () => {
 		const { backend, board, member } = await twoPeople();
 		stubLocks();
-		await seedStreak(backend, board, member, "Old door");
+		await seedStreak(backend, board, member);
 
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend, DOOR_UNRESPONSIVE_ALERT_KEY)).toBe(
-			"downstairs"
-		);
+		expect(await fingerprint(backend, DOWN)).toBe("check");
 		expect(alertsSent()).toBe(1);
 		expect(dispatchFailure.headlines.at(-1)).toBe(
 			"Downstairs not responding."
@@ -436,7 +435,7 @@ describe("unresponsive door alert", () => {
 		expect(alertsSent()).toBe(1);
 	});
 
-	it("announces that every door responds again once the lock moves", async () => {
+	it("announces that the lock responds again once it moves", async () => {
 		const { backend, board, member } = await twoPeople();
 		stubLocks();
 		await seedStreak(backend, board, member);
@@ -451,12 +450,10 @@ describe("unresponsive door alert", () => {
 			actuation: "actuated",
 		});
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend, DOOR_UNRESPONSIVE_ALERT_KEY)).toBe(
-			""
-		);
+		expect(await fingerprint(backend, DOWN)).toBe("");
 		expect(alertsSent()).toBe(2);
 		expect(dispatchFailure.headlines.at(-1)).toBe(
-			"Every door responds again."
+			"Downstairs responds again."
 		);
 	});
 
@@ -473,15 +470,15 @@ describe("unresponsive door alert", () => {
 			});
 
 		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend, DOOR_UNRESPONSIVE_ALERT_KEY)).toBe(
-			""
-		);
+		expect(await fingerprint(backend, DOWN)).toBe("");
 		expect(alertsSent()).toBe(0);
 	});
 
 	it("records the unresponsive alert before a failed provider read fails the poll", async () => {
 		const { backend, board, member } = await twoPeople();
 		const provider = stubLocks();
+		await backend.action(internal.notify.doorPoll.poll, {});
+		vi.spyOn(console, "warn").mockImplementation(() => {});
 		await seedStreak(backend, board, member);
 		provider.failure = {
 			type: "DoorProviderFailed",
@@ -491,9 +488,233 @@ describe("unresponsive door alert", () => {
 		await expect(
 			backend.action(internal.notify.doorPoll.poll, {})
 		).toBeRefusedAs("DoorProviderFailed");
-		expect(await fingerprint(backend, DOOR_UNRESPONSIVE_ALERT_KEY)).toBe(
-			"downstairs"
-		);
+		expect(await fingerprint(backend, DOWN)).toBe("check");
 		expect(alertsSent()).toBe(1);
+	});
+});
+
+async function poll(backend: TestConvex<typeof schema>, minutes = 10) {
+	vi.setSystemTime(Date.now() + minutes * 60_000);
+	await backend.action(internal.notify.doorPoll.poll, {});
+}
+
+describe("one alert per broken lock", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+		dispatchFailure.headlines = [];
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("warns about a low battery, then once more when that lock dies", async () => {
+		const backend = await setup();
+		const provider = stubLocks();
+		provider.batteries.set(UP, { low: true, percent: 12 });
+		await poll(backend);
+		provider.offline.add(UP);
+		await poll(backend);
+		provider.offline.clear();
+		await poll(backend);
+		provider.offline.add(UP);
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs battery low.",
+			"Upstairs stopped working, battery low.",
+		]);
+	});
+
+	it("says once that a changed battery is fine, after an hour", async () => {
+		const backend = await setup();
+		const provider = stubLocks();
+		provider.batteries.set(UP, { low: true });
+		await poll(backend);
+		provider.batteries.set(UP, { low: false });
+		for (let tick = 0; tick < 8; tick++) await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs battery low.",
+			"Upstairs battery is fine again.",
+		]);
+	});
+
+	it("does not alert again when a lock that stopped responding goes offline and returns", async () => {
+		const { backend, board, member } = await twoPeople();
+		const provider = stubLocks();
+		await seedStreak(backend, board, member);
+		await poll(backend);
+		provider.offline.add(DOWN);
+		await poll(backend);
+		provider.offline.clear();
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Downstairs not responding.",
+		]);
+	});
+
+	it("tells the board the cause when a dead lock turns out to have a low battery", async () => {
+		const backend = await setup();
+		const provider = stubLocks([UP]);
+		await poll(backend);
+		provider.batteries.set(UP, { low: true });
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs offline.",
+			"Upstairs stopped working, battery low.",
+		]);
+	});
+
+	it("sends one message for two locks that fail together", async () => {
+		const backend = await setup();
+		stubLocks([DOWN, UP]);
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Downstairs, Upstairs offline.",
+		]);
+		expect(await fingerprint(backend, DOWN)).toBe("check");
+		expect(await fingerprint(backend, UP)).toBe("check");
+	});
+
+	it("sends both messages when two locks have different news", async () => {
+		const backend = await setup();
+		const provider = stubLocks([UP]);
+		provider.batteries.set(DOWN, { low: true });
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Downstairs battery low.",
+			"Upstairs offline.",
+		]);
+	});
+
+	it("a message that fails does not stop the other one", async () => {
+		const backend = await setup();
+		const provider = stubLocks([UP]);
+		provider.batteries.set(DOWN, { low: true });
+		dispatchFailure.failNext = true;
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		await expect(
+			backend.action(internal.notify.doorPoll.poll, {})
+		).toBeRefusedAs("AlertNotSent");
+		logged.mockRestore();
+		expect(dispatchFailure.headlines).toEqual(["Upstairs offline."]);
+
+		dispatchFailure.headlines = [];
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual(["Downstairs battery low."]);
+	});
+
+	it("the weekly reminder names what is wrong now", async () => {
+		const { backend, board, member } = await twoPeople();
+		const provider = stubLocks([UP]);
+		await poll(backend);
+		const announced = Date.now();
+		provider.offline.clear();
+		await seedStreak(backend, board, member, "upstairs");
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual(["Upstairs offline."]);
+
+		vi.setSystemTime(announced + RENAG_MS + 1000);
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs offline.",
+			"Upstairs not responding.",
+		]);
+	});
+
+	it("says once that the battery is fine after a lock that died gets a new one", async () => {
+		const backend = await setup();
+		const provider = stubLocks();
+		provider.batteries.set(UP, { low: true });
+		provider.offline.add(UP);
+		await poll(backend);
+		provider.offline.clear();
+		provider.batteries.set(UP, { low: false });
+		for (let tick = 0; tick < 8; tick++) await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs stopped working, battery low.",
+			"Upstairs battery is fine again.",
+		]);
+	});
+
+	it("still gives the all-clear when the poll that saw the recovery died", async () => {
+		const backend = await setup();
+		const provider = stubLocks([UP]);
+		await poll(backend);
+		provider.offline.clear();
+		const read = await provider.readLockStatus();
+		if (read.isOk())
+			await backend.mutation(internal.lockFaults.advance, {
+				locks: read.value,
+				at: Date.now(),
+			});
+		await poll(backend);
+		expect(dispatchFailure.headlines.at(-1)).toBe(
+			"Upstairs is working again."
+		);
+	});
+
+	it("a dead lock on a flat battery stays silent while it is online but not moving", async () => {
+		const { backend, board, member } = await twoPeople();
+		const provider = stubLocks([UP]);
+		provider.batteries.set(UP, { low: true });
+		await poll(backend);
+		provider.offline.clear();
+		await seedStreak(backend, board, member, "upstairs");
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Upstairs stopped working, battery low.",
+		]);
+	});
+
+	it("tells the board the cause when a lock that does not respond reports a low battery", async () => {
+		const { backend, board, member } = await twoPeople();
+		const provider = stubLocks();
+		await seedStreak(backend, board, member);
+		await poll(backend);
+		provider.batteries.set(DOWN, { low: true });
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Downstairs not responding.",
+			"Downstairs stopped working, battery low.",
+		]);
+	});
+
+	it("still tells the board about one lock when another lock's claim fails", async () => {
+		const backend = await setup();
+		stubLocks([DOWN, UP]);
+		// Two rows under one key make the upstairs claim throw.
+		const row = { key: doorAlertKey(UP), fingerprint: "", lastSentAt: T0 };
+		const extra = await backend.run(async (context) => {
+			await context.db.insert("opsAlerts", row);
+			return context.db.insert("opsAlerts", row);
+		});
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		await expect(poll(backend)).toBeRefusedAs("AlertNotSent");
+		expect(logged).toHaveBeenCalledWith(
+			expect.stringContaining(`[alert] ${doorAlertKey(UP)} not claimed`)
+		);
+		logged.mockRestore();
+		expect(dispatchFailure.headlines).toEqual(["Downstairs offline."]);
+
+		await backend.run((context) => context.db.delete(extra));
+		await poll(backend);
+		expect(dispatchFailure.headlines).toEqual([
+			"Downstairs offline.",
+			"Upstairs offline.",
+		]);
+	});
+
+	it("names two locks that recover together in one sentence", async () => {
+		const backend = await setup();
+		const provider = stubLocks([DOWN, UP]);
+		await poll(backend);
+		provider.offline.clear();
+		await poll(backend);
+		expect(dispatchFailure.headlines.at(-1)).toBe(
+			"Downstairs, Upstairs are back online."
+		);
+		expect(dispatchFailure.details.at(-1)).toBe(
+			"The app can reach these locks again."
+		);
 	});
 });

@@ -55,6 +55,19 @@
 	text-align: center;
 }
 
-.lock[data-online="false"] {
+.lock[data-tone="warning"] {
+	color: var(--jf-warning-fg);
+}
+
+/* The muted grey and the warning amber are too faint on the red card. */
+.stack[data-tone="error"] {
+	.label,
+	.locks,
+	.lock[data-tone="warning"] {
+		color: var(--jf-fg-default);
+	}
+}
+
+.lock[data-tone="error"] {
 	color: var(--jf-error-fg);
 }

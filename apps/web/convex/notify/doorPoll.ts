@@ -1,95 +1,104 @@
+import { ResultAsync } from "neverthrow";
+
 import { internal } from "../_generated/api";
 import { internalAction, type ActionCtx } from "../_generated/server";
-import {
-	UNRESPONSIVE_MIN_PEOPLE,
-	UNRESPONSIVE_STREAK,
-	unresponsiveSlots,
-} from "../lib/doorActuation.ts";
-import type { LockStatus } from "../lib/doorProvider.ts";
 import {
 	doorProvider,
 	doorProviderConfigured,
 } from "../lib/doorProviderEnv.ts";
-import { unwrap } from "../lib/result.ts";
+import { errorMessage } from "../lib/errors/caught.ts";
+import { doorErrorDetail } from "../lib/errors/door.ts";
+import type { NotifyError } from "../lib/errors/notify.ts";
+import type { LockFaultPhase } from "../lib/lockFault.ts";
+import { refuse, unwrap } from "../lib/result.ts";
+import type { LockFaultChange } from "../lockFaults.ts";
+import { doorAlertKey } from "../opsAlerts.ts";
+
+import { claimAlert, sendClaimed, type NewsClaim } from "./alertOnChange.ts";
 import {
-	DOOR_ONLINE_ALERT_KEY,
-	DOOR_UNRESPONSIVE_ALERT_KEY,
-} from "../opsAlerts.ts";
+	ALL_CLEAR_COPY,
+	FAULT_COPY,
+	type DoorAlertCopy,
+} from "./doorAlertCopy.ts";
 
-import { alertOnChange } from "./alertOnChange.ts";
-
-function offlineAlert(offline: LockStatus[]) {
-	const names = offline.map((lock) => lock.name).join(", ");
-	return {
-		headline: `${names} offline.`,
-		detail:
-			offline.length === 1
-				? "The lock has dropped off the door provider, so the app cannot open it."
-				: "These locks have dropped off the door provider, so the app cannot open them.",
-		consequence:
-			"Check the lock's power and its Wi-Fi bridge. You will be told when it is back.",
-		tag: DOOR_ONLINE_ALERT_KEY,
-	};
-}
-
-const BACK_ONLINE = {
-	headline: "Every door lock is back online.",
-	detail: "All configured locks are reachable again.",
-	consequence: "Nothing to do.",
-	tag: DOOR_ONLINE_ALERT_KEY,
+/** What the board has to do about a lock in this phase, as its `opsAlerts`
+ *  fingerprint: a lock that moves between phases with the same one does not
+ *  alert again. */
+const FINGERPRINT: Record<LockFaultPhase, string> = {
+	healthy: "",
+	batteryLow: "battery-low",
+	batteryDead: "battery-dead",
+	offline: "check",
+	unresponsive: "check",
 };
 
-function unresponsiveAlert(names: string[]) {
-	return {
-		headline: `${names.join(", ")} not responding.`,
-		detail: `The door provider accepts the app's commands, but the lock has not moved for its last ${UNRESPONSIVE_STREAK} attempts, from ${UNRESPONSIVE_MIN_PEOPLE} or more people. The provider may still report it online.`,
-		consequence:
-			"Check the lock's power and its Wi-Fi bridge, and try it from the lock's own app over Bluetooth.",
-		tag: DOOR_UNRESPONSIVE_ALERT_KEY,
-	};
+function copyFor({ before, after }: LockFaultChange): DoorAlertCopy {
+	return after === "healthy" ? ALL_CLEAR_COPY[before] : FAULT_COPY[after];
 }
 
-const RESPONDS_AGAIN = {
-	headline: "Every door responds again.",
-	detail: "The app's commands move the locks again.",
-	consequence: "Nothing to do.",
-	tag: DOOR_UNRESPONSIVE_ALERT_KEY,
-};
+/** Claims the alert of each lock in a group. A claim that fails is logged and
+ *  left out, so the locks already claimed still get their message; the next
+ *  poll claims it again. */
+async function claimGroup(context: ActionCtx, group: LockFaultChange[]) {
+	const claims: NewsClaim[] = [];
+	const names: string[] = [];
+	let hasFailed = false;
+	for (const { lockId, name, after } of group) {
+		const key = doorAlertKey(lockId);
+		const claim = await ResultAsync.fromPromise(
+			claimAlert(context, { key, fingerprint: FINGERPRINT[after] }),
+			errorMessage
+		);
+		if (claim.isErr()) {
+			// oxlint-disable-next-line eslint/no-console -- the operator reads why a lock's alert did not go out in the Convex logs
+			console.error(`[alert] ${key} not claimed: ${claim.error}`);
+			hasFailed = true;
+			continue;
+		}
+		if (claim.value.decision === "silent") continue;
+		claims.push(claim.value);
+		names.push(name);
+	}
+	return { claims, names, hasFailed };
+}
 
-/** Alerts on locks whose last attempts never moved them
- *  (`unresponsiveSlots`), named as their newest attempt names them. */
-async function checkUnresponsive(context: ActionCtx) {
-	const attempts = await context.runQuery(
-		internal.doorLog.recentAttempts,
-		{}
-	);
-	const slots = unresponsiveSlots(attempts);
-	const names = slots.map(
-		(slot) =>
-			attempts.find((attempt) => attempt.slot === slot)?.lockName ?? slot
-	);
-	unwrap(
-		await alertOnChange(context, {
-			key: DOOR_UNRESPONSIVE_ALERT_KEY,
-			fingerprint: slots.join(","),
+/** Sends one message per copy, so locks with the same news share it. Every
+ *  message has its try before a failure fails the poll. */
+async function tellBoard(
+	context: ActionCtx,
+	changes: LockFaultChange[]
+): Promise<void> {
+	const groups = new Map<DoorAlertCopy, LockFaultChange[]>();
+	for (const change of changes) {
+		const copy = copyFor(change);
+		groups.set(copy, [...(groups.get(copy) ?? []), change]);
+	}
+	let failure: NotifyError | undefined;
+	for (const [copy, group] of groups) {
+		const { claims, names, hasFailed } = await claimGroup(context, group);
+		if (hasFailed) failure = { type: "AlertNotSent" };
+		if (claims.length === 0) continue;
+		const sent = await sendClaimed(context, {
+			claims,
 			kind: "doorAlert",
-			payloadFor: (decision) =>
-				decision === "resolved"
-					? RESPONDS_AGAIN
-					: unresponsiveAlert(names),
-		})
-	);
+			payload: {
+				...copy(names),
+				tag: claims.map((claim) => claim.key).join(","),
+			},
+		});
+		if (sent.isErr()) failure = sent.error;
+	}
+	if (failure) refuse(failure);
 }
 
 /**
- * Two checks on each 10-minute tick. The unresponsive check runs first, so a
- * failed provider read does not hide it. Then one door-provider list call:
- * `opsAlerts.claim` with the sorted offline lock ids as fingerprint decides:
- * `changed` → name the locks that are offline now; `renag` → the same reminder
- * after a week unfixed; `resolved` → all clear; `silent` → nothing. An alert
- * that reached nobody releases the claim, so the next poll retries it. A first
- * run with every lock online records silence, so a fresh deployment does not
- * announce health.
+ * Every 10 minutes: one door-provider list call, one step of each lock's
+ * fault machine (`lockFaults.advance`), and a message about each lock whose
+ * step asks the board for something new. `opsAlerts.claim` decides that per
+ * lock, with the reminder after a week unfixed and the all-clear. An alert
+ * that reached nobody releases its claim, so the next poll retries it. A
+ * failed read still steps the machine on the app's own attempts, then fails
+ * the poll.
  */
 export const poll = internalAction({
 	args: {},
@@ -99,24 +108,18 @@ export const poll = internalAction({
 			console.log("[door-poll] door provider is not configured; skipped");
 			return null;
 		}
-		await checkUnresponsive(context);
 		const provider = unwrap(doorProvider({ requireWrites: false }));
-		const locks = unwrap(await provider.readLockStatus());
-		const offline = locks
-			.filter((lock) => !lock.online)
-			// oxlint-disable-next-line eslint/id-length -- conventional comparator parameter names
-			.sort((a, b) => a.lockId.localeCompare(b.lockId));
-		unwrap(
-			await alertOnChange(context, {
-				key: DOOR_ONLINE_ALERT_KEY,
-				fingerprint: offline.map((lock) => lock.lockId).join(","),
-				kind: "doorAlert",
-				payloadFor: (decision) =>
-					decision === "resolved"
-						? BACK_ONLINE
-						: offlineAlert(offline),
-			})
-		);
+		const read = await provider.readLockStatus();
+		if (read.isErr()) {
+			// oxlint-disable-next-line eslint/no-console -- a failed send below would otherwise hide why the read failed
+			console.warn(`[door-poll] ${doorErrorDetail(read.error)}`);
+		}
+		const changes = await context.runMutation(internal.lockFaults.advance, {
+			locks: read.isOk() ? read.value : null,
+			at: Date.now(),
+		});
+		await tellBoard(context, changes);
+		unwrap(read);
 		return null;
 	},
 });

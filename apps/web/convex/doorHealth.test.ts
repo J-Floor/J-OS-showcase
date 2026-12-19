@@ -67,6 +67,35 @@ function twoLocks(): FakeDoorProvider {
 	});
 }
 
+async function healthOf(
+	provider: FakeDoorProvider,
+	unresponsive: string[] = []
+) {
+	const backend = convexTest(schema, modules);
+	setDoorProviderForTests(provider);
+	await backend.run(async (context) => {
+		for (const lockId of unresponsive)
+			await context.db.insert("lockFaults", {
+				lockId,
+				name: lockId,
+				fault: { phase: "unresponsive" },
+				responding: false,
+			});
+	});
+	const board = await someoneIn("board").signsInTo(backend);
+	const first = await board.action(api.doorHealth.doorHealth, {});
+	const cached = await board.action(api.doorHealth.doorHealth, {});
+	expect(cached).toEqual(first);
+	return first;
+}
+
+function withBatteries() {
+	const provider = twoLocks();
+	provider.batteries.set("lock-downstairs", { low: true });
+	provider.batteries.set("lock-upstairs", { low: false, percent: 56 });
+	return provider;
+}
+
 describe("doorHealth caching", () => {
 	afterEach(() => {
 		setDoorProviderForTests(undefined);
@@ -125,12 +154,14 @@ describe("doorHealth caching", () => {
 				name: "Downstairs",
 				online: true,
 				serverState: 0,
+				condition: "online" as const,
 			},
 			{
 				lockId: "2",
 				name: "Upstairs",
 				online: true,
 				serverState: 0,
+				condition: "online" as const,
 			},
 		];
 		await backend.run(async (context) => {
@@ -169,5 +200,64 @@ describe("doorHealth caching", () => {
 				freshSince: 0,
 			})
 		).toBeNull();
+	});
+
+	it("readDoorHealthCache ignores a row cached before locks had a condition", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.run(async (context) => {
+			await context.db.insert("doorHealthCache", {
+				key: "doors",
+				configured: 1,
+				unavailable: [],
+				locks: [
+					{ lockId: "1", name: "Up", online: true, serverState: 0 },
+				],
+				checkedAt: Date.now(),
+			});
+		});
+		expect(
+			await backend.query(internal.doorHealth.readDoorHealthCache, {
+				freshSince: 0,
+			})
+		).toBeNull();
+	});
+});
+
+describe("doorHealth conditions", () => {
+	afterEach(() => {
+		setDoorProviderForTests(undefined);
+	});
+
+	it("shows the battery of locks that work, with a neutral tone", async () => {
+		const { locks, tone } = await healthOf(withBatteries());
+		expect(locks).toMatchObject([
+			{ condition: "online", battery: { low: true } },
+			{ condition: "online", battery: { low: false, percent: 56 } },
+		]);
+		expect(tone).toBe("neutral");
+	});
+
+	it("leaves out the old battery of an offline lock", async () => {
+		const provider = withBatteries();
+		provider.offline.add("lock-upstairs");
+		const { locks, tone } = await healthOf(provider);
+		expect(locks[1].condition).toBe("offline");
+		expect(locks[1]).not.toHaveProperty("battery");
+		expect(tone).toBe("error");
+	});
+
+	it("calls an online lock that does not move unresponsive, without its battery", async () => {
+		const health = await healthOf(withBatteries(), ["lock-downstairs"]);
+		expect(health.locks[0].condition).toBe("unresponsive");
+		expect(health.locks[0]).not.toHaveProperty("battery");
+		expect(health.unavailable).toEqual([]);
+		expect(health.tone).toBe("error");
+	});
+
+	it("calls a lock that is both offline", async () => {
+		const provider = withBatteries();
+		provider.offline.add("lock-upstairs");
+		const { locks } = await healthOf(provider, ["lock-upstairs"]);
+		expect(locks[1].condition).toBe("offline");
 	});
 });

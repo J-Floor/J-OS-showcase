@@ -5,11 +5,10 @@ import { internalMutation } from "./lib/functions.ts";
 /** How long a fault that has not changed stays quiet before it re-nags. */
 export const RENAG_MS = 604_800_000;
 
-/** Lock reachability seen by the 10-minute poll. */
-export const DOOR_ONLINE_ALERT_KEY = "door-online";
-
-/** Locks that accept the app's commands but do not move (10-minute poll). */
-export const DOOR_UNRESPONSIVE_ALERT_KEY = "door-unresponsive";
+/** What the board was told about one lock (10-minute door poll). */
+export function doorAlertKey(lockId: string): string {
+	return `door:${lockId}`;
+}
 
 /** Occupancy counter silence seen by the 5-minute poll. */
 export const OCCUPANCY_ONLINE_ALERT_KEY = "occupancy-online";

@@ -148,15 +148,40 @@ describe("FakeDoorProvider.readLockStatus", () => {
 				name: "Upstairs",
 				online: true,
 				serverState: 0,
+				slot: "upstairs",
 			},
 			{
 				lockId: FAKE_SLOT_LOCK_IDS.downstairs,
 				name: "Downstairs",
 				online: false,
 				serverState: 1,
+				slot: "downstairs",
 			},
 		]);
 		expect(fake.calls.lockStatusReads).toBe(1);
+	});
+
+	it("readLockStatus reports each lock's door and the battery a test set", async () => {
+		const provider = new FakeDoorProvider({
+			identities: [],
+			locks: [
+				{ lockId: FAKE_SLOT_LOCK_IDS.downstairs, name: "Downstairs" },
+				{ lockId: "other", name: "Other" },
+			],
+		});
+		provider.batteries.set(FAKE_SLOT_LOCK_IDS.downstairs, { low: true });
+		const statuses = await valueOf(provider.readLockStatus());
+		expect(statuses).toEqual([
+			{
+				lockId: FAKE_SLOT_LOCK_IDS.downstairs,
+				name: "Downstairs",
+				online: true,
+				serverState: 0,
+				slot: "downstairs",
+				battery: { low: true },
+			},
+			{ lockId: "other", name: "Other", online: true, serverState: 0 },
+		]);
 	});
 });
 

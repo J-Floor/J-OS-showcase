@@ -13,7 +13,7 @@ import { LockHealthCard } from "./LockHealthCard.tsx";
 const DOOR_LOG: LogUrlFilter = { module: "door" };
 
 /**
- * Board-only door ops view: per-lock reachability, then the shared activity
+ * Board-only door ops view: how each lock is doing, then the shared activity
  * log pinned to the door module (grants, revokes, app unlocks and locks, and
  * the door's reaction to each), behind the Log page's own filter bar without
  * its module chips. The filters live in this tab's state, not the URL; "Open
