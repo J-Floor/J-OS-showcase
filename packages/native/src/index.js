@@ -1,16 +1,20 @@
 /**
- * Loads the native addons the build uses, and only after checking them.
+ * Loads the native addons the build uses, and only after checking them, and
+ * finds the binary of every source tool.
  *
  * A released addon (the Solid compiler, Sass) comes from a J-Floor fork
  * release, pinned in pin.json by the archive's SHA-256, the addon binary's
- * SHA-256 and a digest of every file in the extracted distribution. A source
- * addon (the web app's Vite hooks) is built from this repository's crates;
- * it is found by a digest of its sources, so a binary built from other
- * sources is never loaded, and its bytes must match the digest recorded when
- * it was built.
+ * SHA-256 and a digest of every file in the extracted distribution.
  *
- * There is no fallback: a missing or mismatched addon is an error naming the
- * command that installs it. Nothing reads an environment variable.
+ * A source tool is built from this repository's crates: the Vite hooks addon
+ * and the Rust binaries (jos-quality, jos-coverage). It is found by a digest
+ * of its sources, so a build of other sources is never used. Its build is
+ * either the prebuilt file of the pinned release, downloaded by `native:fetch`
+ * or at install and checked against the pinned SHA-256 each time it is used,
+ * or a local build (`native:build`) checked against its own recorded SHA-256.
+ *
+ * There is no fallback: a missing or mismatched file is an error naming the
+ * command that fixes it. Nothing reads an environment variable.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,6 +30,9 @@ import pinFile from "../pin.json" with { type: "json" };
 /** @typedef {import("./index.d.ts").NativeContext} NativeContext */
 /** @typedef {import("./index.d.ts").ReleasePin} ReleasePin */
 /** @typedef {import("./index.d.ts").ReleasePlatform} ReleasePlatform */
+/** @typedef {import("./index.d.ts").SourcePin} SourcePin */
+/** @typedef {import("./index.d.ts").PinnedBuild} PinnedBuild */
+/** @typedef {import("./index.d.ts").PinGap} PinGap */
 
 // `import.meta.dirname`, not `import.meta.url`: Vitest gives browser-like
 // environments (jsdom) a non-file `import.meta.url`.
@@ -41,11 +48,33 @@ export function platformKey() {
 
 /** This checkout, its pin.json and this machine. @type {NativeContext} */
 export const DEFAULT_CONTEXT = {
-	pins: pinFile,
+	pins: /** @type {Pins} */ (pinFile),
 	repositoryRoot: REPO_ROOT,
 	cacheRoot: CACHE_ROOT,
 	platform: platformKey(),
 };
+
+/** The mode of a file a tool runs from: readable and executable. */
+export const EXECUTABLE_MODE = 0o755;
+
+/**
+ * Whether `platform` (a pin.json key such as `win32-x64`) is Windows.
+ * @param {string} platform
+ */
+export function isWindows(platform) {
+	return platform.startsWith("win32-");
+}
+
+/**
+ * The suffix of a source tool's build and of its published asset: `.node`
+ * for an addon, `.exe` for a Windows binary, nothing for any other binary.
+ * @param {"addon" | "binary" | undefined} kind
+ * @param {string} platform
+ */
+export function buildSuffix(kind, platform) {
+	if (kind !== "binary") return ".node";
+	return isWindows(platform) ? ".exe" : "";
+}
 
 /** @param {Uint8Array} bytes */
 export function sha256Hex(bytes) {
@@ -87,7 +116,7 @@ export function directoryDigest(directory) {
 }
 
 /**
- * The files a source addon is built from: git's tracked and untracked,
+ * The files a source tool is built from: git's tracked and untracked,
  * not ignored files under `sources`, so editor and build leftovers that git
  * ignores never change the digest.
  * @param {string} repositoryRoot
@@ -227,34 +256,215 @@ export function loadReleased(name) {
 		});
 }
 
+export const DOWNLOAD_TIMEOUT_MS = 120_000;
+
 /**
- * Where a source addon built from sources with digest `digest` lives.
+ * The rebuild instruction shared by the messages about a source tool.
+ * @param {string} name
+ */
+function rebuildHint(name) {
+	return `run 'bun run native:build ${name}' (requires Rust), or push: CI builds and pins it.`;
+}
+
+/**
+ * The pinned release was made from other sources than these.
+ * @param {string} name
+ */
+export function sourcesChangedMessage(name) {
+	return `${name} sources changed since pinned release; ${rebuildHint(name)}`;
+}
+
+/**
+ * The tool has no pinned release yet.
+ * @param {string} name
+ */
+export function noReleaseMessage(name) {
+	return `${name} has no pinned release yet; ${rebuildHint(name)}`;
+}
+
+/**
+ * The pinned release has no build for `platform`. CI builds only its fixed
+ * platforms, so the message names only the local build.
+ * @param {string} name
+ * @param {string} platform
+ */
+export function noPlatformBuildMessage(name, platform) {
+	return `${name} has no pinned build for ${platform}; run 'bun run native:build ${name}' (requires Rust)`;
+}
+
+/**
+ * The pinned build of these sources is not downloaded yet.
+ * @param {string} name
+ */
+export function notInstalledMessage(name) {
+	return `${name} is not installed; run 'bun run native:fetch'`;
+}
+
+/**
+ * The pin.json entry of source tool `name`.
+ * @param {string} name
+ * @param {NativeContext} context
+ * @returns {import("neverthrow").Result<SourcePin, string>}
+ */
+export function sourceEntry(name, context = DEFAULT_CONTEXT) {
+	const entry = context.pins.source[name];
+	if (entry === undefined) {
+		return err(`@j-os/native: no source tool "${name}" in pin.json`);
+	}
+	return ok(entry);
+}
+
+/**
+ * The file name of a source tool's build: `<name>.node` for an addon, `<name>`
+ * (`<name>.exe` on Windows) for a binary.
+ * @param {string} name
+ * @param {NativeContext} context
+ */
+function buildFileName(name, context) {
+	const kind = context.pins.source[name]?.kind;
+	return `${name}${buildSuffix(kind, context.platform)}`;
+}
+
+/**
+ * Where a local build of a source tool lives, from sources with digest
+ * `digest`. Written by build.ts, with its `.sha256` record beside it.
  * @param {string} name
  * @param {string} digest
  * @param {NativeContext} context
  */
 export function sourceBuildPath(name, digest, context = DEFAULT_CONTEXT) {
-	return join(context.cacheRoot, name, digest, `${name}.node`);
+	return join(context.cacheRoot, name, digest, buildFileName(name, context));
 }
 
 /**
- * The digest of the sources a source addon is built from.
+ * Where a download of the pinned release of a source tool lives. No record
+ * is written beside it: it is always checked against pin.json.
+ * @param {string} name
+ * @param {string} digest
+ * @param {NativeContext} context
+ */
+export function pinnedBuildPath(name, digest, context = DEFAULT_CONTEXT) {
+	return join(
+		context.cacheRoot,
+		name,
+		digest,
+		"pinned",
+		buildFileName(name, context)
+	);
+}
+
+/**
+ * The bytes of a file, or why it cannot be read (missing, or a directory).
+ * @param {string} path
+ */
+function readBytes(path) {
+	return Result.fromThrowable(
+		() => readFileSync(path),
+		(cause) => String(cause)
+	)();
+}
+
+/**
+ * Whether a file exists and its bytes hash to `expected`.
+ * @param {string} path
+ * @param {string} expected
+ */
+function hashesTo(path, expected) {
+	const bytes = readBytes(path);
+	return bytes.isOk() && sha256Hex(bytes.value) === expected;
+}
+
+/**
+ * The local build of a source tool, once its bytes match its record.
+ * @param {string} name
+ * @param {string} digest
+ * @param {NativeContext} context
+ * @returns {import("neverthrow").Result<string, { kind: "missing" } | { kind: "mismatch"; message: string }>}
+ */
+function localBuild(name, digest, context) {
+	const binary = sourceBuildPath(name, digest, context);
+	const record = readBytes(`${binary}.sha256`);
+	const bytes = readBytes(binary);
+	if (record.isErr() || bytes.isErr()) return err({ kind: "missing" });
+	const recorded = record.value.toString("utf8").trim();
+	const actual = sha256Hex(bytes.value);
+	if (actual !== recorded) {
+		return err({
+			kind: "mismatch",
+			message: `${binary} hashes to ${actual}, but it was built as ${recorded}; run 'bun run native:build ${name}'`,
+		});
+	}
+	return ok(binary);
+}
+
+/**
+ * The digest of the sources a source tool is built from.
  * @param {string} name
  * @param {NativeContext} context
  * @returns {import("neverthrow").Result<string, string>}
  */
 export function sourceDigest(name, context = DEFAULT_CONTEXT) {
-	const entry = context.pins.source[name];
-	if (entry === undefined)
-		return err(`@j-os/native: no source addon "${name}" in pin.json`);
-	return sourceFiles(context.repositoryRoot, entry.sources).map((files) =>
-		treeDigest(context.repositoryRoot, files)
+	const entry = sourceEntry(name, context);
+	if (entry.isErr()) return err(entry.error);
+	return sourceFiles(context.repositoryRoot, entry.value.sources).map(
+		(files) => treeDigest(context.repositoryRoot, files)
 	);
 }
 
 /**
- * The binary of a source addon built from this checkout's sources, once it
- * matches the digest recorded when it was built.
+ * The pinned release's build for this platform, when the release was made
+ * from these sources: its repo, its tag and this platform's row. Otherwise
+ * the gap, with its message (naming the command that fixes it). A `platform`
+ * gap cannot be fixed by a retry: CI builds only its fixed platforms.
+ * @param {string} name
+ * @param {string} digest
+ * @param {NativeContext} context
+ * @returns {import("neverthrow").Result<PinnedBuild, PinGap>}
+ */
+export function pinnedBuildRow(name, digest, context = DEFAULT_CONTEXT) {
+	const release = context.pins.source[name]?.release;
+	if (release === undefined) {
+		return err({ kind: "release", message: noReleaseMessage(name) });
+	}
+	if (release.sourceDigest !== digest) {
+		return err({ kind: "sources", message: sourcesChangedMessage(name) });
+	}
+	const row = release.platforms[context.platform];
+	if (row === undefined) {
+		return err({
+			kind: "platform",
+			message: noPlatformBuildMessage(name, context.platform),
+		});
+	}
+	return ok({ repo: release.repo, tag: release.tag, ...row });
+}
+
+/**
+ * Why the pinned release gives no accepted file: the pinned build is not
+ * usable here (see `pinnedBuildRow`), a file with the wrong hash (named with
+ * both hashes), or a file not downloaded yet.
+ * @param {string} name
+ * @param {string} digest
+ * @param {NativeContext} context
+ * @returns {string}
+ */
+function pinnedFileReason(name, digest, context) {
+	const row = pinnedBuildRow(name, digest, context);
+	if (row.isErr()) return row.error.message;
+	const pinned = pinnedBuildPath(name, digest, context);
+	const bytes = readBytes(pinned);
+	if (bytes.isOk()) {
+		return `${pinned} hashes to ${sha256Hex(bytes.value)}, but pin.json pins ${row.value.sha256}; run 'bun run native:fetch'`;
+	}
+	return notInstalledMessage(name);
+}
+
+/**
+ * The binary of a source tool, if one is accepted for this checkout's
+ * sources: the pinned download when the pin matches these sources and the
+ * file hashes to the pinned SHA-256, else a local build that matches its
+ * record. Otherwise the reason, naming the command that fixes it. A local
+ * build with a mismatched record is named first: rebuilding it is the fix.
  * @param {string} name
  * @param {NativeContext} context
  * @returns {import("neverthrow").Result<string, string>}
@@ -262,21 +472,13 @@ export function sourceDigest(name, context = DEFAULT_CONTEXT) {
 export function checkedSourceBinary(name, context = DEFAULT_CONTEXT) {
 	const digest = sourceDigest(name, context);
 	if (digest.isErr()) return err(digest.error);
-	const binary = sourceBuildPath(name, digest.value, context);
-	const recordFile = `${binary}.sha256`;
-	if (!existsSync(binary) || !existsSync(recordFile)) {
-		return err(
-			`@j-os/native: ${name} is not built from these sources (${digest.value}). Run \`bun run native:build ${name}\`.`
-		);
-	}
-	const recorded = readFileSync(recordFile, "utf8").trim();
-	const actual = sha256Hex(readFileSync(binary));
-	if (actual !== recorded) {
-		return err(
-			`@j-os/native: ${binary} hashes to ${actual}, but it was built as ${recorded}`
-		);
-	}
-	return ok(binary);
+	const row = pinnedBuildRow(name, digest.value, context);
+	const pinned = pinnedBuildPath(name, digest.value, context);
+	if (row.isOk() && hashesTo(pinned, row.value.sha256)) return ok(pinned);
+	const local = localBuild(name, digest.value, context);
+	if (local.isOk()) return ok(local.value);
+	if (local.error.kind === "mismatch") return err(local.error.message);
+	return err(pinnedFileReason(name, digest.value, context));
 }
 
 /** @type {Map<string, unknown>} */

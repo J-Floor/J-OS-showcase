@@ -1,42 +1,64 @@
 /**
- * Builds a source addon from this checkout's crates and installs it where
- * `loadSourceAddon` looks for it: under the digest of its sources, with the
- * binary's own SHA-256 beside it.
+ * Builds a source tool from this checkout's crates and installs it where
+ * `checkedSourceBinary` looks for it: an addon under the digest of its
+ * sources, a binary the same way, each with its own SHA-256 beside it.
  *
  *   bun packages/native/src/build.ts vite-hooks
+ *   bun packages/native/src/build.ts jos-quality
  */
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+	chmodSync,
+	copyFileSync,
+	mkdirSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
-import pinFile from "../pin.json";
-
 import {
+	buildSuffix,
+	EXECUTABLE_MODE,
+	isWindows,
+	platformKey,
 	REPO_ROOT,
+	type SourcePin,
 	sha256Hex,
 	sourceBuildPath,
 	sourceDigest,
+	sourceEntry,
 } from "./index.js";
 
-const LIBRARY_FILE: Record<string, (crate: string) => string> = {
+const LIBRARY_FILE: Partial<Record<string, (crate: string) => string>> = {
 	linux: (crate) => `lib${crate}.so`,
 	darwin: (crate) => `lib${crate}.dylib`,
 	win32: (crate) => `${crate}.dll`,
 };
 
+/**
+ * The file cargo writes for `entry` in target/release, or undefined when this
+ * platform has no build of an addon.
+ */
+function cargoOutput(entry: SourcePin): string | undefined {
+	if (entry.kind === "binary") {
+		return `${entry.crate}${buildSuffix("binary", platformKey())}`;
+	}
+	const library = LIBRARY_FILE[process.platform];
+	return library?.(entry.crate.replaceAll("-", "_"));
+}
+
 const name = process.argv[2];
 if (name === undefined) {
-	console.error("usage: bun packages/native/src/build.ts <addon>");
+	console.error("usage: bun packages/native/src/build.ts <tool>");
 	process.exit(2);
 }
-const entry = pinFile.source[name as keyof typeof pinFile.source] as
-	| { crate: string }
-	| undefined;
-if (entry === undefined) {
-	console.error(`no source addon "${name}" in pin.json`);
+const entry = sourceEntry(name);
+if (entry.isErr()) {
+	console.error(entry.error);
 	process.exit(2);
 }
-const libraryFile = LIBRARY_FILE[process.platform];
-if (libraryFile === undefined) {
+const output = cargoOutput(entry.value);
+if (output === undefined) {
 	console.error(`no native build for ${process.platform}`);
 	process.exit(1);
 }
@@ -48,7 +70,7 @@ if (sources.isErr()) {
 }
 const digest = sources.value;
 const cargo = Bun.spawnSync(
-	["cargo", "build", "--release", "--locked", "-p", entry.crate],
+	["cargo", "build", "--release", "--locked", "-p", entry.value.crate],
 	{ cwd: REPO_ROOT, stdio: ["inherit", "inherit", "inherit"] }
 );
 if (cargo.exitCode !== 0) process.exit(cargo.exitCode);
@@ -61,14 +83,16 @@ const metadata = Bun.spawnSync(
 const { target_directory: targetDirectory } = JSON.parse(
 	metadata.stdout.toString()
 ) as { target_directory: string };
-const built = join(
-	targetDirectory,
-	"release",
-	libraryFile(entry.crate.replaceAll("-", "_"))
-);
+const built = join(targetDirectory, "release", output);
 const installed = sourceBuildPath(name, digest);
 mkdirSync(dirname(installed), { recursive: true });
-copyFileSync(built, installed);
+// Copied beside the final file, then renamed: no reader sees a half-written build.
+const staged = `${installed}.${randomUUID()}.tmp`;
+copyFileSync(built, staged);
+if (entry.value.kind === "binary" && !isWindows(platformKey())) {
+	chmodSync(staged, EXECUTABLE_MODE);
+}
+renameSync(staged, installed);
 const binaryDigest = sha256Hex(await Bun.file(installed).bytes());
 writeFileSync(`${installed}.sha256`, `${binaryDigest}\n`);
 console.log(`${name}: sources ${digest}, binary ${binaryDigest}`);

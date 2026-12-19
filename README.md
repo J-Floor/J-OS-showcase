@@ -27,6 +27,12 @@ bun install
 bun run --filter @j-os/web dev
 ```
 
+`bun install` downloads the prebuilt tools that the checks and builds use. On
+Linux (x64 and arm64) and on Macs with Apple silicon you need no Rust. An Intel
+Mac needs Rust to build the repository's own tools with
+`bun run native:build <tool>`. The web app does not build on Windows yet: the
+Solid compiler and Sass have no Windows build.
+
 [`apps/web/README.md`](apps/web/README.md) covers the rest: signing in, seeding
 fake users, impersonating roles, and the
 [operator commands](apps/web/README.md#operator-commands-cli-only) that have no
@@ -69,10 +75,16 @@ Vitest runs sharded in CI, with `convex-test` for backend functions.
 **Code health.** [fallow](https://github.com/fallow-rs/fallow) fails CI on
 dead code and duplication. A weekly sweep adds structural duplication
 (dryer), CRAP risk scores from coverage (crapper), and a fallow mutation
-report. The gate is one Rust binary (`crates/jos-quality`), built with
-`cargo build --release --locked -p jos-quality`. `bun run quality` runs fallow,
+report. The gate is one Rust binary (`crates/jos-quality`), which `bun install`
+downloads. `bun run quality` runs fallow,
 the duplication gate, and the coverage plus risk-score sweep locally, without
 the mutation report.
+
+**Rust tools.** The Rust crates in `crates/` are built in CI. When a pull
+request changes a crate, CI builds the tools, publishes them, and commits their
+hashes to `packages/native/pin.json` on that branch. After CI commits the pins,
+pull before you push again. To build a tool yourself, install Rust and run
+`bun run native:build <tool>`.
 
 **Security.** CI runs a dependency audit and gitleaks. `bun run leaks` runs
 the public-mirror leak gate, and the push hook runs it before every

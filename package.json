@@ -53,9 +53,10 @@
 		"leaks": "bun scripts/leaks.ts",
 		"native:build": "bun packages/native/src/build.ts",
 		"native:fetch": "bun packages/native/src/fetch.ts",
+		"postinstall": "bun scripts/install-tools.ts",
 		"fallow": "fallow dead-code && fallow dupes --fail-on-issues",
 		"rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked",
-		"quality": "bun run fallow && cargo run --quiet --release --locked -p jos-quality -- dry && bun scripts/quality/sweep.ts",
+		"quality": "bun run fallow && bun packages/native/src/run.ts jos-quality dry && bun scripts/quality/sweep.ts",
 		"format": "turbo format && oxfmt --write -c .oxfmtrc.json \"scripts/**/*.{ts,js,mjs}\" \"**/package.json\"",
 		"demo": "bun run --filter @j-os/design-system demo"
 	},

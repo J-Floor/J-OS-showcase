@@ -1,0 +1,232 @@
+/**
+ * The root `postinstall` hook: fetches every prebuilt tool at install. The
+ * released addons, the source tools, and the lint, style and test binaries
+ * (tsrs, tsrs-lint, gale, turbo-test) all run at the same time. One line is
+ * printed for each tool installed, and one for each tool with no build here
+ * or whose pin is out of date (the message says what to do). A failure is one
+ * warning on stderr. The exit code is always 0: `bun install` never fails here.
+ *
+ * Nothing runs with `JOS_SKIP_TOOL_FETCH=1`.
+ *
+ * In GitHub Actions it also sets the step output `tools-complete`, which the
+ * install action reads to decide whether the tools may be cached: `true` when
+ * every tool is in place or has no build for this platform, `false` when one
+ * failed or its pin is out of date, and nothing when the fetch was skipped.
+ *
+ * Why the exit code holds: at the top this file has only node builtins and
+ * type imports. Every package it fetches from is imported inside a step, so a
+ * missing dependency fails that step alone. Results are read with their
+ * methods and promises are handled with `then`, so the hook needs no
+ * `neverthrow` at run time. `runAtInstall` catches whatever is left, and the
+ * entry point never sets an exit code.
+ */
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type { Result } from "neverthrow";
+
+import type { ToolFetch, ToolOutcome } from "../packages/native/src/tools.ts";
+
+export type Log = {
+	out: (line: string) => void;
+	warn: (line: string) => void;
+};
+
+/** `skipped`: the variable is set. `complete`: every tool is in place or has no build here. `incomplete`: one failed or is out of date. */
+export type InstallResult = "skipped" | "complete" | "incomplete";
+
+const SKIP_VARIABLE = "JOS_SKIP_TOOL_FETCH";
+
+const REPO_ROOT = join(import.meta.dirname, "..");
+const NATIVE_FETCH = "bun run native:fetch";
+const NATIVE_TOOLS = "native tools";
+
+/** One tool's settled step: its outcome, or the failure it names. */
+type Settled =
+	| { tool: ToolFetch; outcome: ToolOutcome }
+	| { tool: ToolFetch; failure: string };
+
+/** Runs every tool at once. One tool's failure, even a throw or a rejection, never stops or hides another. */
+export function installAll(
+	tools: readonly ToolFetch[],
+	log: Log
+): Promise<"complete" | "incomplete"> {
+	return Promise.all(tools.map((tool) => settle(tool))).then((settled) => {
+		for (const step of settled) report(step, log);
+		return settled.every((step) => isInPlace(step))
+			? "complete"
+			: "incomplete";
+	});
+}
+
+function settle(tool: ToolFetch): Promise<Settled> {
+	return Promise.resolve()
+		.then(() => tool.fetch())
+		.then(
+			(result): Settled =>
+				result.isErr()
+					? { tool, failure: result.error }
+					: { tool, outcome: result.value },
+			(cause: unknown): Settled => ({
+				tool,
+				failure: `${tool.name}: ${String(cause)}`,
+			})
+		);
+}
+
+/** A tool is in place when it was found or fetched, or when it has no build here. A failure or an out-of-date pin is not. */
+function isInPlace(step: Settled): boolean {
+	if ("failure" in step) return false;
+	return step.outcome.status !== "skipped";
+}
+
+function report(step: Settled, log: Log): void {
+	if ("failure" in step) {
+		log.warn(`warning: ${step.failure}; run '${step.tool.command}'`);
+		return;
+	}
+	if (step.outcome.status !== "already there") log.out(step.outcome.line);
+}
+
+/**
+ * The install hook without its process: skipped when the variable is set,
+ * else the tools are loaded and installed. Never rejects.
+ */
+export function runAtInstall(
+	environment: Record<string, string | undefined>,
+	loadTools: () => Promise<ToolFetch[]>,
+	log: Log
+): Promise<InstallResult> {
+	if (environment[SKIP_VARIABLE] === "1") return Promise.resolve("skipped");
+	return Promise.resolve()
+		.then(loadTools)
+		.then((tools) => installAll(tools, log))
+		.catch((cause: unknown): InstallResult => {
+			log.warn(
+				`warning: tools were not fetched: ${String(cause)}; run '${NATIVE_FETCH}'`
+			);
+			return "incomplete";
+		});
+}
+
+/**
+ * The released addons and source tools. When they cannot load, that is one
+ * failing step, so the other tools still run and the result is incomplete.
+ */
+function nativeTools(): Promise<ToolFetch[]> {
+	return import("../packages/native/src/tools.ts").then(
+		(tools) => tools.nativeToolFetches(),
+		(cause: unknown): ToolFetch[] => [
+			{
+				name: NATIVE_TOOLS,
+				command: NATIVE_FETCH,
+				// Loaded lazily, so a missing neverthrow fails this step alone.
+				fetch: () =>
+					import("neverthrow").then(({ err }) =>
+						err(`could not load: ${String(cause)}`)
+					),
+			},
+		]
+	);
+}
+
+/**
+ * One package-owned binary. `run` loads the package's fetch module and
+ * reports through `onDownload` only when it downloads. The outcome is
+ * "installed" after a download, else "already there".
+ */
+function packageTool(
+	name: string,
+	command: string,
+	run: (onDownload: () => void) => PromiseLike<Result<unknown, string>>
+): ToolFetch {
+	return {
+		name,
+		command,
+		fetch: () => {
+			let isDownloaded = false;
+			return Promise.resolve(
+				run(() => {
+					isDownloaded = true;
+				})
+			).then((result) =>
+				result.map((): ToolOutcome =>
+					isDownloaded
+						? { status: "installed", line: `${name}: installed` }
+						: {
+								status: "already there",
+								line: `${name}: already installed`,
+							}
+				)
+			);
+		},
+	};
+}
+
+/** One of the two lint binaries, fetched by the lint package. */
+function lintBinary(name: "tsrs" | "tsrs-lint"): ToolFetch {
+	return packageTool(name, "bun run lint:typed", (onDownload) =>
+		import("../packages/lint-typed/src/fetch.ts").then((lint) =>
+			lint
+				.fetchBinary(REPO_ROOT, name, { report: onDownload })
+				.mapErr((cause) => `${name}: ${lint.describeFetchError(cause)}`)
+		)
+	);
+}
+
+function externalTools(): ToolFetch[] {
+	return [
+		lintBinary("tsrs"),
+		lintBinary("tsrs-lint"),
+		packageTool(
+			"gale",
+			"bun packages/config-stylelint/src/cli.ts",
+			(onDownload) =>
+				import("../packages/config-stylelint/src/fetch.ts").then(
+					(style) =>
+						style
+							.ensureGaleBinary(REPO_ROOT, { report: onDownload })
+							.mapErr(
+								(cause) =>
+									`gale: ${style.formatFetchError(cause)}`
+							)
+				)
+		),
+		packageTool("turbo-test", "bun run test", (onDownload) =>
+			import("../packages/config-vite/src/fetch.ts").then((vite) =>
+				vite
+					.ensureTurboTestBinary(REPO_ROOT, { onStatus: onDownload })
+					.mapErr(
+						(cause) =>
+							`turbo-test: ${vite.describeRunnerFetchError(cause)}`
+					)
+			)
+		),
+	];
+}
+
+/** Every tool the hook fetches. A native load failure is one failing step. */
+export function allTools(): Promise<ToolFetch[]> {
+	return nativeTools().then((native) => [...native, ...externalTools()]);
+}
+
+if (import.meta.main) {
+	const log: Log = {
+		out: (line) => {
+			console.log(line);
+		},
+		warn: (line) => {
+			console.error(line);
+		},
+	};
+	const stepOutput = process.env.GITHUB_OUTPUT;
+	runAtInstall(process.env, allTools, log)
+		.then((result) => {
+			if (!stepOutput || result === "skipped") return;
+			appendFileSync(
+				stepOutput,
+				`tools-complete=${result === "complete"}\n`
+			);
+		})
+		.catch(() => null);
+}

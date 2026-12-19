@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -127,6 +128,82 @@ describe("installArchive", () => {
 			/the extracted files hash to [0-9a-f]{64}, but pin\.json pins 0{64}/
 		);
 		expect(existsSync(installedDirectory(context))).toBe(false);
+	});
+
+	it("replaces a damaged installed folder with the checked archive", () => {
+		const { archive, context } = archiveFixture();
+		installArchive("fake", archive, context);
+		appendFileSync(join(installedDirectory(context), "addon.node"), "x");
+		expect(installArchive("fake", archive, context)._unsafeUnwrap()).toBe(
+			"installed"
+		);
+		expect(checkedReleaseEntry("fake", context).isOk()).toBe(true);
+	});
+
+	it("replaces an installed folder that has a file added beside the binary", () => {
+		const { archive, context } = archiveFixture();
+		installArchive("fake", archive, context);
+		writeFileSync(join(installedDirectory(context), "extra.js"), "");
+		expect(installArchive("fake", archive, context)._unsafeUnwrap()).toBe(
+			"installed"
+		);
+		expect(checkedReleaseEntry("fake", context).isOk()).toBe(true);
+		expect(existsSync(join(installedDirectory(context), "extra.js"))).toBe(
+			false
+		);
+	});
+
+	it("leaves the old folder untouched when the new archive fails its check", () => {
+		const { archive, context } = archiveFixture();
+		installArchive("fake", archive, context);
+		const directory = installedDirectory(context);
+		appendFileSync(join(directory, "addon.node"), "x");
+		const platform = context.pins.released.fake?.platforms["test-os"];
+		if (platform !== undefined) platform.treeSha256 = "0".repeat(64);
+		expect(
+			installArchive("fake", archive, context)._unsafeUnwrapErr()
+		).toMatch(/the extracted files hash to/);
+		expect(readFileSync(join(directory, "addon.node"), "utf8")).toBe(
+			"binaryx"
+		);
+	});
+
+	it("ends with a good folder when two installs of a damaged folder run at once", async () => {
+		const { archive, context } = archiveFixture();
+		installArchive("fake", archive, context);
+		appendFileSync(join(installedDirectory(context), "addon.node"), "x");
+		const contextPath = join(work, "context.json");
+		const archivePath = join(work, "fake.tar.gz");
+		writeFileSync(contextPath, JSON.stringify(context));
+		writeFileSync(archivePath, archive);
+		const script = join(work, "install-once.ts");
+		writeFileSync(
+			script,
+			[
+				'import { readFileSync } from "node:fs";',
+				`import { installArchive } from ${JSON.stringify(join(import.meta.dir, "install.ts"))};`,
+				"const [contextPath, archivePath] = process.argv.slice(2);",
+				'const context = JSON.parse(readFileSync(contextPath as string, "utf8"));',
+				"const bytes = new Uint8Array(readFileSync(archivePath as string));",
+				'const result = installArchive("fake", bytes, context);',
+				"console.log(result.isOk() ? `ok ${result.value}` : `err ${result.error}`);",
+			].join("\n")
+		);
+		const runs = [0, 1].map(() =>
+			Bun.spawn(["bun", script, contextPath, archivePath], {
+				stdout: "pipe",
+				stderr: "pipe",
+			})
+		);
+		const outputs = await Promise.all(
+			runs.map(async (run) => {
+				const text = await new Response(run.stdout).text();
+				return text.trim();
+			})
+		);
+		for (const output of outputs)
+			expect(output).toMatch(/^ok (installed|already installed)$/);
+		expect(checkedReleaseEntry("fake", context).isOk()).toBe(true);
 	});
 
 	it("fails on a platform with no pin, naming the local build", () => {

@@ -3,6 +3,10 @@
  * jos-coverage: runs every scored package with `CODE_HEALTH=1`, verifies
  * expected run units, merges LCOV + completeness manifests, and runs
  * `jos-quality sweep`.
+ *
+ * It never builds the Rust tools. `jos-quality` and `jos-coverage` are
+ * resolved with `checkedSourceBinary` before any work starts, so a missing or
+ * unchecked binary stops the sweep at once with the message that fixes it.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -16,8 +20,19 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { checkedSourceBinary } from "../../packages/native/src/index.js";
+
 const TOOL_ERROR_EXIT = 2;
 const repositoryRoot = process.cwd();
+
+function resolveOrExit(name: string): string {
+	const binary = checkedSourceBinary(name);
+	if (binary.isErr()) {
+		console.error(binary.error);
+		process.exit(TOOL_ERROR_EXIT);
+	}
+	return binary.value;
+}
 
 function runChecked(
 	command: string,
@@ -68,19 +83,8 @@ function stageUnits(packagesList: string[], unitsDirectory: string): void {
 	}
 }
 
-const buildStatus = runChecked("cargo", [
-	"build",
-	"--release",
-	"--locked",
-	"-p",
-	"jos-quality",
-	"-p",
-	"jos-coverage",
-]);
-if (buildStatus !== 0) process.exit(buildStatus);
-
-const qualityBinary = path.join(repositoryRoot, "target/release/jos-quality");
-const coverageBinary = path.join(repositoryRoot, "target/release/jos-coverage");
+const qualityBinary = resolveOrExit("jos-quality");
+const coverageBinary = resolveOrExit("jos-coverage");
 const coveragePackages = captureOutput(qualityBinary, [
 	"coverage-packages",
 ])?.trim();

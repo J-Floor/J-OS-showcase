@@ -10,13 +10,14 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { sha256Hex } from "@j-os/native";
+
 import {
 	cachedBinaryPath,
-	describeFetchError,
+	describeRunnerFetchError,
 	ensureTurboTestBinary,
 	resolvePlatformBinary,
 	type RunnerPin,
-	sha256Hex,
 } from "./fetch.ts";
 
 const temporaryRoots: string[] = [];
@@ -51,7 +52,9 @@ describe("turbo-test binary pin resolution", () => {
 		const missing = resolvePlatformBinary("freebsd", "x64", pin);
 		expect(missing.isErr()).toBe(true);
 		if (missing.isErr()) {
-			expect(describeFetchError(missing.error)).toContain("freebsd-x64");
+			expect(describeRunnerFetchError(missing.error)).toContain(
+				"freebsd-x64"
+			);
 		}
 
 		const badDigest = resolvePlatformBinary("linux", "x64", pin);

@@ -168,17 +168,8 @@ const STEPS: CheckStep[] = [
 	},
 	{
 		name: "duplication (jos-quality dry)",
-		command: "cargo",
-		arguments: [
-			"run",
-			"--quiet",
-			"--release",
-			"--locked",
-			"-p",
-			"jos-quality",
-			"--",
-			"dry",
-		],
+		command: "bun",
+		arguments: ["packages/native/src/run.ts", "jos-quality", "dry"],
 	},
 ];
 

@@ -29,10 +29,9 @@ on:
       - "turbo.json"
       - "scripts/quality/**"
       - "crates/**"
-      - ".github/actions/native/**"
-      - ".github/actions/quality-gate/**"
       - "patches/**"
       - "packages/native/**"
+      - ".github/actions/install/**"
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -62,10 +61,9 @@ on:
       - "turbo.json"
       - "scripts/quality/**"
       - "crates/**"
-      - ".github/actions/native/**"
-      - ".github/actions/quality-gate/**"
       - "patches/**"
       - "packages/native/**"
+      - ".github/actions/install/**"
       - "**.rs"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -106,15 +104,6 @@ jobs:
 
       - name: Install dependencies
         uses: ./.github/actions/install
-
-      - name: Native build tools
-        uses: ./.github/actions/native
-
-      - name: turbo-test binary cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/turbo-test
-          key: turbo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/config-vite/src/pin.json') }}
 
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
@@ -162,37 +151,10 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
-      - name: Native build tools
-        uses: ./.github/actions/native
-
-      - name: turbo-test binary cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/turbo-test
-          key: turbo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/config-vite/src/pin.json') }}
-
       - name: Turborepo remote cache
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           server-port: 0
-
-      # The pinned tsrs binaries (the compiler typecheck runs and the
-      # tsrs-lint runner); keyed by the pin, so they download once per release.
-      - name: tsrs binaries cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/tsrs
-            .cache/tsrs-lint
-          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
-
-      # The pinned Gale binary that config-stylelint and TV compat tests run;
-      # keyed by the pin, so it downloads once per release.
-      - name: Gale binary cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/gale
-          key: gale-${{ runner.os }}-${{ hashFiles('packages/config-stylelint/src/pin.json') }}
 
       # The agent-guard tests take under a second.
       - name: Agent-guard tests
@@ -241,9 +203,6 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
-      - name: Build quality gate and coverage merger
-        uses: ./.github/actions/quality-gate
-
       # The units this run must produce, derived from the exact tasks turbo
       # selected with the same filters and arguments as the test jobs.
       - name: Expected run units
@@ -261,7 +220,8 @@ jobs:
           done
           bunx --bun turbo run test --filter='!@j-os/web' --filter='!@j-os/design-system' $affected --dry=json >"$RUNNER_TEMP/dry-other.json"
           dry+=(--dry "1/1=$RUNNER_TEMP/dry-other.json")
-          target/release/jos-coverage expect --coverage-packages "$(target/release/jos-quality coverage-packages)" "${dry[@]}" --out "$RUNNER_TEMP/expected.json"
+          coverage_packages=$(bun packages/native/src/run.ts jos-quality coverage-packages)
+          bun packages/native/src/run.ts jos-coverage expect --coverage-packages "$coverage_packages" "${dry[@]}" --out "$RUNNER_TEMP/expected.json"
 
       # A pattern that matches nothing is not an error in this action. Keep each
       # shard artifact in its own subdirectory so shard run units never overwrite.
@@ -280,14 +240,14 @@ jobs:
         if: ${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.expected.outcome == 'success' }}
         run: |
           set -euo pipefail
-          target/release/jos-coverage check --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units"
-          target/release/jos-coverage report --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units" --root "$GITHUB_WORKSPACE"
+          bun packages/native/src/run.ts jos-coverage check --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units"
+          bun packages/native/src/run.ts jos-coverage report --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units" --root "$GITHUB_WORKSPACE"
 
       # Duplication runs whatever happened above. Risk scores only run from complete
       # coverage: green tests and a green jos-coverage merge.
       - name: Duplication and risk scores
         if: ${{ !cancelled() }}
         run: >-
-          target/release/jos-quality code-health
+          bun packages/native/src/run.ts jos-quality code-health
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
           "${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.merge.outcome == 'success' }}"

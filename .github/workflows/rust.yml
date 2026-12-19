@@ -10,7 +10,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
-      - ".github/actions/quality-gate/**"
+      - ".github/actions/rust-toolchain/**"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
@@ -19,7 +19,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
-      - ".github/actions/quality-gate/**"
+      - ".github/actions/rust-toolchain/**"
       - ".github/workflows/rust.yml"
 
 concurrency:
@@ -38,11 +38,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust toolchain and restore cache
-        uses: ./.github/actions/quality-gate
+      - name: Install Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+
+      # The key covers everything cargo builds from; the prefix restore only seeds
+      # the cache and cargo rebuilds whatever changed.
+      - name: Cache cargo registry and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          build: "false"
-          cache: rust-workspace
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-workspace-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**') }}
+          restore-keys: |
+            rust-workspace-${{ runner.os }}-
 
       - name: Format
         run: cargo fmt --all -- --check

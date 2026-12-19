@@ -81,7 +81,6 @@
 		},
 		"icons:check": {
 			"outputs": [],
-			"passThroughEnv": ["CI", "RUSTUP_HOME", "CARGO_HOME"],
 			"inputs": [
 				"package.json",
 				"scripts/**",
@@ -90,7 +89,8 @@
 				"$TURBO_ROOT$/apps/*/src/**",
 				"$TURBO_ROOT$/apps/web/convex/**",
 				"$TURBO_ROOT$/crates/jos-quality/**",
-				"$TURBO_ROOT$/scripts/quality/jos-quality.ts",
+				"$TURBO_ROOT$/packages/native/pin.json",
+				"$TURBO_ROOT$/packages/native/src/**",
 				"$TURBO_ROOT$/Cargo.toml",
 				"$TURBO_ROOT$/Cargo.lock",
 				"$TURBO_ROOT$/rust-toolchain.toml"
@@ -103,7 +103,8 @@
 				"$TURBO_ROOT$/packages/config-vite/**",
 				"$TURBO_ROOT$/packages/machine/*.ts",
 				"$TURBO_ROOT$/packages/machine/package.json",
-				"$TURBO_ROOT$/packages/result/**"
+				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/native/src/**"
 			],
 			"env": ["CODE_HEALTH"],
 			"passThroughEnv": [

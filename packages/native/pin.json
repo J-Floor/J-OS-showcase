@@ -78,7 +78,102 @@
 	"source": {
 		"vite-hooks": {
 			"crate": "jos-vite-hooks",
-			"sources": ["Cargo.toml", "Cargo.lock", "crates/jos-vite-hooks"]
+			"kind": "addon",
+			"sources": [
+				"Cargo.toml",
+				"Cargo.lock",
+				"rust-toolchain.toml",
+				"crates/jos-vite-hooks"
+			],
+			"release": {
+				"repo": "J-Floor/J-OS-showcase",
+				"tag": "rust-tools-0ec7619557b7",
+				"sourceDigest": "d37dc1944ac68c25c09de94c9abf991dd5f6b73464a320037d0159ca5df80603",
+				"platforms": {
+					"linux-x64": {
+						"asset": "vite-hooks-linux-x64.node",
+						"sha256": "8d21476adc1f2d2079f59007aa85f52aa7592f7fc399699e85108e16b888d271"
+					},
+					"linux-arm64": {
+						"asset": "vite-hooks-linux-arm64.node",
+						"sha256": "6a9a756944a7e26a994a116103b39519ffa8b4ab4fe3c13d35f308a627611845"
+					},
+					"darwin-arm64": {
+						"asset": "vite-hooks-darwin-arm64.node",
+						"sha256": "735d1ecfceefbd7edd76dda37fa1a61564e53eda434605842455c151fed6e890"
+					},
+					"win32-x64": {
+						"asset": "vite-hooks-win32-x64.node",
+						"sha256": "a92941e4c7a2503b868a41d3879f9d3c95c8f529e0df12baa53f2e31d6cc099b"
+					}
+				}
+			}
+		},
+		"jos-quality": {
+			"crate": "jos-quality",
+			"kind": "binary",
+			"sources": [
+				"Cargo.toml",
+				"Cargo.lock",
+				"rust-toolchain.toml",
+				"crates/jos-quality"
+			],
+			"release": {
+				"repo": "J-Floor/J-OS-showcase",
+				"tag": "rust-tools-0ec7619557b7",
+				"sourceDigest": "18f61250a6ff0f78ce27a78897ab46b0e11434559178deb4d04e15b0d2e14628",
+				"platforms": {
+					"linux-x64": {
+						"asset": "jos-quality-linux-x64",
+						"sha256": "d446ddd46f9663d957b0d8e10a9ac12a6bae07e1866c28dd21960f6d8014cef6"
+					},
+					"linux-arm64": {
+						"asset": "jos-quality-linux-arm64",
+						"sha256": "9519d5ba70c3a091df38b0538b765d43f2e44b04e5d4dbd745b5dd73756befe0"
+					},
+					"darwin-arm64": {
+						"asset": "jos-quality-darwin-arm64",
+						"sha256": "88d5b28ad5c62daccd8c90b3fb21c574d58c7cb572d38ef49c2c507812090178"
+					},
+					"win32-x64": {
+						"asset": "jos-quality-win32-x64.exe",
+						"sha256": "1db644d7cf969ab48eed24f74b2a427b3e0d5c9e97b6a624c9ddd563212ed415"
+					}
+				}
+			}
+		},
+		"jos-coverage": {
+			"crate": "jos-coverage",
+			"kind": "binary",
+			"sources": [
+				"Cargo.toml",
+				"Cargo.lock",
+				"rust-toolchain.toml",
+				"crates/jos-coverage"
+			],
+			"release": {
+				"repo": "J-Floor/J-OS-showcase",
+				"tag": "rust-tools-0ec7619557b7",
+				"sourceDigest": "91d5e91914143cf660cc2a9ac0d18bef2abaa6955a0ca10177fd8b054afecc4a",
+				"platforms": {
+					"linux-x64": {
+						"asset": "jos-coverage-linux-x64",
+						"sha256": "707829a3986d24393a4b1956f36a01536976e327720177f73484afbcdabaf4d3"
+					},
+					"linux-arm64": {
+						"asset": "jos-coverage-linux-arm64",
+						"sha256": "b221d813069d169b9e25974f0bf142f91fce3559c4fa461e9127fc3eed3b889e"
+					},
+					"darwin-arm64": {
+						"asset": "jos-coverage-darwin-arm64",
+						"sha256": "1b7a5926855f5f9a693aa1262fc64e1fb43348d63981f8b2dda5871ba1fb7701"
+					},
+					"win32-x64": {
+						"asset": "jos-coverage-win32-x64.exe",
+						"sha256": "5f1a7362db86283d56eb8ca13abf57992a6ea22fa98cd70ca0b62110cfa1ef11"
+					}
+				}
+			}
 		}
 	}
 }

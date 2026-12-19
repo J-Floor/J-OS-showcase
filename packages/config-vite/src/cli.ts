@@ -10,7 +10,7 @@ import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 
 import {
-	describeFetchError,
+	describeRunnerFetchError,
 	ensureTurboTestBinary,
 	REPOSITORY_ROOT,
 } from "./fetch.ts";
@@ -160,7 +160,9 @@ const binaryResult = await ensureTurboTestBinary(REPOSITORY_ROOT, {
 });
 
 if (binaryResult.isErr()) {
-	console.error(`turbo-test: ${describeFetchError(binaryResult.error)}`);
+	console.error(
+		`turbo-test: ${describeRunnerFetchError(binaryResult.error)}`
+	);
 	process.exit(TOOL_ERROR_EXIT);
 }
 

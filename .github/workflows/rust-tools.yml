@@ -1,0 +1,362 @@
+name: Rust tools
+
+# Builds the workspace's Rust tools (vite-hooks, jos-quality, jos-coverage)
+# for every platform when a PR changes their sources, publishes them as a
+# release on the public J-Floor/J-OS-showcase repository, and commits the new
+# SHA-256 pins to the PR's branch. The pin commit starts CI on the PR.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "packages/native/pin.json"
+      - "packages/native/src/**"
+      - ".github/workflows/rust-tools.yml"
+
+# Every job reads the showcase repository from here.
+env:
+  SHOWCASE_REPO: J-Floor/J-OS-showcase
+
+# A newer run for the same branch cancels an older one. A cancelled publish
+# leaves no pin behind, and a rerun finds the release and pins it.
+concurrency:
+  group: rust-tools-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+# The default token is read-only in every job. The two write tokens (app
+# tokens) are created in `publish` only, and each reaches only the step that
+# uses it.
+permissions:
+  contents: read
+
+jobs:
+  # Only this repository's branches: a fork's PR and Dependabot never get a
+  # write token. A manual run on main is refused, as main gets no pin commits.
+  plan:
+    name: Plan
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref_name != 'main') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "package.json"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Plan the release
+        id: plan
+        run: bun packages/native/src/release.ts plan >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Pinned to 24.04, not ubuntu-latest: the binary must run on glibc 2.39.
+          - platform: linux-x64
+            os: ubuntu-24.04
+          - platform: linux-arm64
+            os: ubuntu-24.04-arm
+          - platform: darwin-arm64
+            os: macos-latest
+          - platform: win32-x64
+            os: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "package.json"
+
+      # The build scripts import neverthrow. No token exists in this job.
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+
+      # The tools are the source tools of pin.json. On Windows, jq ends each
+      # line with CRLF, so the carriage returns are removed.
+      - name: Build the workspace tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(jq -r '.source | keys_unsorted[]' packages/native/pin.json | tr -d '\r')
+          test -n "$tools"
+          for tool in $tools; do
+            bun run native:build "$tool"
+          done
+
+      - name: Run each tool once
+        shell: bash
+        run: bun packages/native/src/release.ts smoke
+
+      - name: Stage the builds under their asset names
+        shell: bash
+        run: bun packages/native/src/release.ts stage --out dist
+
+      - name: Upload the builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-tools-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Pins the builds, or the release's files if the release exists. No app
+  # token and no private key exists in this job. The default token is passed
+  # to one read-only step, the release lookup. It ends with one artifact
+  # holding pin.json and every file to publish.
+  pin:
+    name: Pin the builds
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    outputs:
+      exists: ${{ steps.lookup.outputs.exists }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "package.json"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Download the builds
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: rust-tools-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/assets
+
+      # The one step given the default token, read-only, to read the public
+      # showcase. A missing release is the only error taken as "absent"; any
+      # other error fails the step. When the release exists, its files are downloaded and
+      # pinned, so a rerun never pins a second build.
+      - name: Look up the showcase release
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if message=$(gh release view "$TAG" --repo "$SHOWCASE_REPO" 2>&1 >/dev/null); then
+            gh release download "$TAG" --repo "$SHOWCASE_REPO" --dir "$RUNNER_TEMP/published" --clobber
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "files=$RUNNER_TEMP/published" >> "$GITHUB_OUTPUT"
+          elif grep -qi 'release not found' <<< "$message"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "files=$RUNNER_TEMP/assets" >> "$GITHUB_OUTPUT"
+          else
+            echo "$message" >&2
+            exit 1
+          fi
+
+      - name: Pin the files
+        shell: bash
+        env:
+          ASSETS_DIR: ${{ steps.lookup.outputs.files }}
+        run: bun packages/native/src/release.ts pin --assets "$ASSETS_DIR" --tag "$TAG"
+
+      - name: Stage the files to publish
+        shell: bash
+        env:
+          ASSETS_DIR: ${{ steps.lookup.outputs.files }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-files"
+          cp "$ASSETS_DIR"/* "$RUNNER_TEMP/release-files"/
+          cp packages/native/pin.json "$RUNNER_TEMP/release-files"/pin.json
+
+      - name: Upload the files to publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release-files
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the write tokens. It runs no Bun, no install and no repository
+  # script: only gh and git, and the files come from the artifact, outside
+  # the checkout.
+  publish:
+    name: Publish and commit the pins
+    needs: [plan, pin]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Download the files to publish
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release-files
+
+      # Every file must hash to what the new pin.json names, and every named
+      # file must be present. Fails before any token exists.
+      - name: Check the files against pin.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-files"
+          jq -e --arg tag "$TAG" \
+            '[.source[] | select(.release) | .release.tag] | length > 0 and all(. == $tag)' \
+            pin.json
+          expected=$(jq -r '.source[] | select(.release) | .release.platforms[] | "\(.sha256)  \(.asset)"' pin.json)
+          named=$(printf '%s\n' "$expected" | wc -l)
+          present=$(find . -maxdepth 1 -type f ! -name pin.json | wc -l)
+          test "$named" -eq "$present"
+          printf '%s\n' "$expected" | sha256sum --check --strict -
+
+      - name: Create showcase token
+        if: needs.pin.outputs.exists != 'true'
+        id: showcase-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.JOS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JOS_APP_PRIVATE_KEY }}
+          owner: J-Floor
+          repositories: J-OS-showcase
+          permission-contents: write
+
+      # The release holds every file before any pin reaches the branch. Only
+      # this step has the showcase token.
+      - name: Create the release on the showcase
+        if: needs.pin.outputs.exists != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.showcase-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          target=$(gh api "repos/$SHOWCASE_REPO" --jq .default_branch)
+          assets=()
+          for file in "$RUNNER_TEMP/release-files"/*; do
+            if [ "$(basename "$file")" != pin.json ]; then assets+=("$file"); fi
+          done
+          short_sha=${HEAD_SHA:0:12}
+          gh release create "$TAG" "${assets[@]}" \
+            --repo "$SHOWCASE_REPO" \
+            --target "$target" \
+            --title "$TAG" \
+            --notes "Rust tools built from commit $short_sha of the source repository."
+
+      - name: Create branch token
+        id: branch-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.JOS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JOS_APP_PRIVATE_KEY }}
+          owner: J-Floor
+          repositories: J-OS
+          permission-contents: write
+
+      # The only step with the branch token. A push with GITHUB_TOKEN starts no
+      # CI, so the bot's token pushes. The format bot may push to the branch
+      # while the tools build, so the pin goes on top of the branch tip, not on
+      # HEAD_SHA: a rejected push fetches the tip again, up to three attempts.
+      # The commit holds only packages/native/pin.json. No repository script or
+      # hook runs here, so every git call disables hooks.
+      - name: Commit and push the pins
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.branch-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [ "$BRANCH" = main ]; then
+            echo "::error::Refusing to commit pins to main."
+            exit 1
+          fi
+          gh auth setup-git
+          for attempt in 1 2 3; do
+            git -c core.hooksPath=/dev/null fetch --no-tags --depth=200 origin "$BRANCH"
+            tip=$(git rev-parse FETCH_HEAD)
+            pin_moved=false
+            if [ "$tip" != "$HEAD_SHA" ]; then
+              if ! sources=$(git diff --name-only "$HEAD_SHA" "$tip" -- crates Cargo.toml Cargo.lock rust-toolchain.toml); then
+                echo "::error::Cannot compare $HEAD_SHA with the branch tip $tip: the fetched history is too short."
+                exit 1
+              fi
+              if [ -n "$sources" ]; then
+                echo "::error::The branch changed the tool sources after $HEAD_SHA. A newer run owns the pins:"
+                echo "$sources"
+                exit 1
+              fi
+              if ! git diff --quiet "$HEAD_SHA" "$tip" -- packages/native/pin.json; then
+                pin_moved=true
+              fi
+            fi
+            git -c core.hooksPath=/dev/null checkout -q -B "$BRANCH" "$tip"
+            cp "$RUNNER_TEMP/release-files/pin.json" packages/native/pin.json
+            git add packages/native/pin.json
+            extra=$(git status --porcelain --untracked-files=all | grep -v '^M  packages/native/pin.json$' || true)
+            if [ -n "$extra" ]; then
+              echo "::error::Refusing to commit anything but packages/native/pin.json:"
+              echo "$extra"
+              exit 1
+            fi
+            if git diff --cached --quiet; then
+              echo "pin.json already holds these pins; nothing to push."
+              exit 0
+            fi
+            if [ "$pin_moved" = true ]; then
+              echo "::error::The branch pin.json changed after $HEAD_SHA to other pins. A newer run owns the pins."
+              exit 1
+            fi
+            short_sha=${HEAD_SHA:0:12}
+            git -c core.hooksPath=/dev/null -c user.name="GitHub Actions" -c user.email="actions@github.com" \
+              commit -q -m "build(native): pin the Rust tools built from $short_sha"
+            if git -c core.hooksPath=/dev/null push -q origin "HEAD:refs/heads/$BRANCH"; then
+              echo "pushed the pins to $BRANCH on attempt $attempt"
+              exit 0
+            fi
+            echo "push rejected on attempt $attempt; the branch moved, fetching it again"
+          done
+          echo "::error::The pins were not pushed after 3 attempts; the branch kept moving."
+          exit 1

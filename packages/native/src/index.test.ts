@@ -10,16 +10,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { gitCheckout, recordLocalBuild, withRelease } from "./sourceFixture.ts";
+
 import {
 	checkedReleaseEntry,
 	checkedSourceBinary,
 	directoryDigest,
 	type NativeContext,
+	noPlatformBuildMessage,
+	noReleaseMessage,
+	notInstalledMessage,
 	type Pins,
+	pinnedBuildPath,
 	releaseDirectory,
 	sha256Hex,
 	sourceBuildPath,
 	sourceDigest,
+	sourcesChangedMessage,
 } from "./index.js";
 
 const BINARY = "addon.node";
@@ -142,21 +149,18 @@ describe("released addons", () => {
 	});
 });
 
-/** A git checkout holding one crate, and pins naming it. */
+/** A git checkout holding one crate, and pins naming it as an addon `hooks`. */
 function sourceFixture(): NativeContext {
-	function git(...args: string[]): ReturnType<typeof spawnSync> {
-		// oxlint-disable-next-line no-os-command-from-path -- the developer's own git, as every repo script uses
-		return spawnSync("git", args, { cwd: work, encoding: "utf8" });
-	}
-	git("init", "-q");
-	mkdirSync(join(work, "crate", "src"), { recursive: true });
-	writeFileSync(join(work, "crate", "src", "lib.rs"), "pub fn f() {}\n");
-	writeFileSync(join(work, ".gitignore"), "*.swp\ncache/\n");
-	git("add", ".");
+	gitCheckout(work, {
+		"crate/src/lib.rs": "pub fn f() {}\n",
+		".gitignore": "*.swp\ncache/\n",
+	});
 	return {
 		pins: {
 			released: {},
-			source: { hooks: { crate: "hooks", sources: ["crate"] } },
+			source: {
+				hooks: { crate: "hooks", kind: "addon", sources: ["crate"] },
+			},
 		},
 		repositoryRoot: work,
 		cacheRoot: join(work, "cache"),
@@ -164,19 +168,12 @@ function sourceFixture(): NativeContext {
 	};
 }
 
+/** Writes a local build of `hooks` for `context`, with its record. */
 function installBuild(context: NativeContext, bytes: Uint8Array): string {
-	const binary = sourceBuildPath(
-		"hooks",
-		sourceDigest("hooks", context)._unsafeUnwrap(),
-		context
-	);
-	mkdirSync(join(binary, ".."), { recursive: true });
-	writeFileSync(binary, bytes);
-	writeFileSync(`${binary}.sha256`, `${sha256Hex(bytes)}\n`);
-	return binary;
+	return recordLocalBuild(context, "hooks", bytes);
 }
 
-describe("source addons", () => {
+describe("source tools", () => {
 	it("loads the build of these sources when its bytes match the record", () => {
 		const context = sourceFixture();
 		const binary = installBuild(context, BINARY_BYTES);
@@ -186,13 +183,31 @@ describe("source addons", () => {
 	});
 
 	it("is stale once a source changes", () => {
-		const context = sourceFixture();
-		installBuild(context, BINARY_BYTES);
+		const base = sourceFixture();
+		const digest = sourceDigest("hooks", base)._unsafeUnwrap();
+		installBuild(base, BINARY_BYTES);
+		const context: NativeContext = {
+			...base,
+			pins: {
+				released: {},
+				source: {
+					hooks: {
+						crate: "hooks",
+						kind: "addon",
+						sources: ["crate"],
+						release: {
+							repo: "example/hooks",
+							tag: "rust-tools-1",
+							sourceDigest: digest,
+							platforms: {},
+						},
+					},
+				},
+			},
+		};
 		appendFileSync(join(work, "crate", "src", "lib.rs"), "// changed\n");
-		expect(
-			checkedSourceBinary("hooks", context)._unsafeUnwrapErr()
-		).toMatch(
-			/hooks is not built from these sources .*Run `bun run native:build hooks`/
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			"hooks sources changed since pinned release; run 'bun run native:build hooks' (requires Rust), or push: CI builds and pins it."
 		);
 	});
 
@@ -211,15 +226,120 @@ describe("source addons", () => {
 		appendFileSync(binary, "x");
 		expect(
 			checkedSourceBinary("hooks", context)._unsafeUnwrapErr()
-		).toMatch(/hashes to [0-9a-f]{64}, but it was built as/);
+		).toMatch(
+			/hashes to [0-9a-f]{64}, but it was built as [0-9a-f]{64}; run 'bun run native:build hooks'$/
+		);
+	});
+
+	it("accepts a local build through its record when no pinned file exists", () => {
+		const context = withRelease(sourceFixture(), "hooks", {
+			"test-os": { asset: "hooks-test-os.node", sha256: ARCHIVE_SHA },
+		});
+		const binary = installBuild(context, BINARY_BYTES);
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrap()).toBe(
+			binary
+		);
+	});
+
+	it("names the rebuild command for a local build that does not match its record", () => {
+		const context = sourceFixture();
+		const binary = installBuild(context, BINARY_BYTES);
+		writeFileSync(`${binary}.sha256`, `${ARCHIVE_SHA}\n`);
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			`${binary} hashes to ${sha256Hex(BINARY_BYTES)}, but it was built as ${ARCHIVE_SHA}; run 'bun run native:build hooks'`
+		);
+	});
+
+	it("names the fetch command when the pinned file is not installed", () => {
+		const context = withRelease(sourceFixture(), "hooks", {
+			"test-os": { asset: "hooks-test-os.node", sha256: ARCHIVE_SHA },
+		});
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			notInstalledMessage("hooks")
+		);
+	});
+
+	it("names the rebuild when the sources differ from the pinned release", () => {
+		const context = withRelease(
+			sourceFixture(),
+			"hooks",
+			{ "test-os": { asset: "hooks-test-os.node", sha256: ARCHIVE_SHA } },
+			"f".repeat(64)
+		);
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			sourcesChangedMessage("hooks")
+		);
+	});
+
+	it("names the rebuild when the platform has no pinned build", () => {
+		const context = withRelease(sourceFixture(), "hooks", {});
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			noPlatformBuildMessage("hooks", "test-os")
+		);
+	});
+
+	it("names the release gap when the tool has no pinned release yet", () => {
+		expect(
+			checkedSourceBinary("hooks", sourceFixture())._unsafeUnwrapErr()
+		).toBe(noReleaseMessage("hooks"));
 	});
 
 	it("treats a build without its recorded digest as missing, not as a crash", () => {
 		const context = sourceFixture();
 		const binary = installBuild(context, BINARY_BYTES);
 		rmSync(`${binary}.sha256`);
-		expect(
-			checkedSourceBinary("hooks", context)._unsafeUnwrapErr()
-		).toMatch(/not built from these sources/);
+		expect(checkedSourceBinary("hooks", context)._unsafeUnwrapErr()).toBe(
+			"hooks has no pinned release yet; run 'bun run native:build hooks' (requires Rust), or push: CI builds and pins it."
+		);
+	});
+});
+
+/** The pins of one addon and one binary, for this machine's `platform`. */
+function buildPathContext(platform: string): NativeContext {
+	return {
+		pins: {
+			released: {},
+			source: {
+				addon: { crate: "addon", kind: "addon", sources: ["crate"] },
+				tool: { crate: "tool", kind: "binary", sources: ["crate"] },
+			},
+		},
+		repositoryRoot: work,
+		cacheRoot: join(work, "cache"),
+		platform,
+	};
+}
+
+describe("pinned build paths", () => {
+	it("keeps a download apart from the local build, under a pinned/ directory", () => {
+		const context = buildPathContext("linux-x64");
+		expect(pinnedBuildPath("tool", "d", context)).toBe(
+			join(work, "cache", "tool", "d", "pinned", "tool")
+		);
+		expect(pinnedBuildPath("addon", "d", context)).toBe(
+			join(work, "cache", "addon", "d", "pinned", "addon.node")
+		);
+	});
+});
+
+describe("source build paths", () => {
+	const context = buildPathContext;
+
+	it("names an addon's build <name>.node", () => {
+		expect(sourceBuildPath("addon", "d", context("linux-x64"))).toBe(
+			join(work, "cache", "addon", "d", "addon.node")
+		);
+	});
+
+	it("names a binary's build <name>", () => {
+		expect(sourceBuildPath("tool", "d", context("linux-x64"))).toBe(
+			join(work, "cache", "tool", "d", "tool")
+		);
+	});
+
+	it("names a Windows binary's build <name>.exe", () => {
+		expect(sourceBuildPath("tool", "d", context("win32-x64"))).toBe(
+			join(work, "cache", "tool", "d", "tool.exe")
+		);
 	});
 });

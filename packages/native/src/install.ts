@@ -2,8 +2,10 @@
  * Installs one released addon's archive: checked against the pinned archive
  * SHA-256, extracted, checked again (binary and file-tree digests), then
  * moved to where `checkedReleaseEntry` finds it. Nothing is installed on
- * any mismatch.
+ * any mismatch. A folder that is already there is kept only when
+ * `checkedReleaseEntry` accepts it; a damaged one is replaced.
  */
+import { randomUUID } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -16,9 +18,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, Result } from "neverthrow";
 
 import {
+	checkedReleaseEntry,
 	directoryDigest,
 	type NativeContext,
 	type ReleasePlatform,
@@ -45,17 +48,15 @@ type UnpackOptions = {
 	name: string;
 	bytes: Uint8Array;
 	platform: ReleasePlatform;
-	target: string;
 };
 
-/** Extracts the archive in `work`, checks it and moves it to `target`. */
+/** Extracts the archive in `work` and checks it. Nothing is moved into place here. */
 function unpackInto({
 	work,
 	name,
 	bytes,
 	platform,
-	target,
-}: UnpackOptions): Result<Installed, string> {
+}: UnpackOptions): Result<{ extracted: string }, string> {
 	const archive = join(work, platform.asset);
 	writeFileSync(archive, bytes);
 	const extractDirectory = join(work, "extract");
@@ -82,9 +83,59 @@ function unpackInto({
 			`${name}: the extracted files hash to ${tree}, but pin.json pins ${platform.treeSha256}`
 		);
 	}
+	return ok({ extracted: extracted.value });
+}
+
+const SWAP_ATTEMPTS = 3;
+
+/**
+ * Renames `from` to `to`. A missing `from` is not an error: another install
+ * may have moved it a moment ago.
+ */
+function renameIfPresent(from: string, to: string): Result<boolean, string> {
+	const renamed = Result.fromThrowable(
+		() => {
+			renameSync(from, to);
+		},
+		(cause) => cause as NodeJS.ErrnoException
+	)();
+	if (renamed.isOk()) return ok(true);
+	if (renamed.error.code === "ENOENT") return ok(false);
+	return err(`could not move ${from} to ${to}: ${String(renamed.error)}`);
+}
+
+/**
+ * Puts the checked folder `extracted` at `target`, in place of whatever is
+ * there: the old folder is renamed aside, the new one renamed in, the old one
+ * removed. When another install placed a folder first, the attempt is
+ * repeated, and an install that finds a good folder in place is done.
+ */
+function swapIn(
+	extracted: string,
+	target: string,
+	name: string,
+	context: NativeContext
+): Result<void, string> {
 	mkdirSync(dirname(target), { recursive: true });
-	renameSync(extracted.value, target);
-	return ok("installed");
+	for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+		const aside = `${target}.${randomUUID()}.old`;
+		const moved = renameIfPresent(target, aside);
+		if (moved.isErr()) return err(moved.error);
+		const placed = Result.fromThrowable(
+			() => {
+				renameSync(extracted, target);
+			},
+			(cause) => String(cause)
+		)();
+		if (placed.isOk()) {
+			rmSync(aside, { recursive: true, force: true });
+			return ok(undefined);
+		}
+		rmSync(aside, { recursive: true, force: true });
+		const present = checkedReleaseEntry(name, context);
+		if (present.isOk()) return ok(undefined);
+	}
+	return err(`could not put the installed folder at ${target}`);
 }
 
 /** Checks `bytes` against the pin of `name` and installs them. */
@@ -97,8 +148,8 @@ export function installArchive(
 	if (pinned.isErr()) return err(pinned.error);
 	const { platform } = pinned.value;
 	const target = releaseDirectory(name, platform, context);
-	if (existsSync(join(target, platform.binary)))
-		return ok("already installed");
+	const present = checkedReleaseEntry(name, context);
+	if (present.isOk()) return ok("already installed");
 	const archiveDigest = sha256Hex(bytes);
 	if (archiveDigest !== platform.sha256) {
 		return err(
@@ -107,7 +158,13 @@ export function installArchive(
 	}
 	mkdirSync(context.cacheRoot, { recursive: true });
 	const work = mkdtempSync(join(context.cacheRoot, `.${name}-`));
-	const result = unpackInto({ work, name, bytes, platform, target });
+	const unpacked = unpackInto({ work, name, bytes, platform });
+	if (unpacked.isErr()) {
+		rmSync(work, { recursive: true, force: true });
+		return err(unpacked.error);
+	}
+	const swapped = swapIn(unpacked.value.extracted, target, name, context);
 	rmSync(work, { recursive: true, force: true });
-	return result;
+	if (swapped.isErr()) return err(`${name}: ${swapped.error}`);
+	return ok("installed");
 }

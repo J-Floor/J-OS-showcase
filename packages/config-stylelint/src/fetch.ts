@@ -32,6 +32,7 @@ import pinFile from "./pin.json";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(HERE, "../../..");
 export const STYLELINT_VERSION = pinFile.stylelintVersion;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 
 const CACHE_SUBDIR = join(".cache", "gale");
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
@@ -206,7 +207,8 @@ export function ensureGaleBinary(
 	overrides: Partial<GaleFetchDeps> = {}
 ): ResultAsync<string, GaleFetchError> {
 	const deps: GaleFetchDeps = {
-		fetch: (url) => fetch(url),
+		fetch: (url) =>
+			fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }),
 		platform: process.platform,
 		arch: process.arch,
 		pin: pinFile,

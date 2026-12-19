@@ -28,7 +28,7 @@
 		"lint:style:ci": "bun run lint:style --formatter github",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"icons:build": "bun scripts/build-icons.ts",
-		"icons:check": "bun ../../scripts/quality/jos-quality.ts --repo ../.. icons-check",
+		"icons:check": "bun ../../packages/native/src/run.ts jos-quality --repo ../.. icons-check",
 		"demo": "vite --config demo/vite.config.ts",
 		"build:demo": "vite build --config demo/vite.config.ts"
 	},

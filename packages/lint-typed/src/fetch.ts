@@ -21,6 +21,7 @@ import { toError } from "./errors.ts";
 import pinFile from "./pin.json";
 
 const CACHE_DIRECTORY = ".cache";
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 const WINDOWS = "win32";
 const WINDOWS_SUFFIX = ".exe";
 
@@ -254,7 +255,8 @@ export function fetchBinary(
 function defaultDeps(tool: Tool): FetchDeps {
 	return {
 		tool,
-		fetch: (url) => fetch(url),
+		fetch: (url) =>
+			fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }),
 		platform: process.platform,
 		arch: process.arch,
 		pin: pinFile,

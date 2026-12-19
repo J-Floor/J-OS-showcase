@@ -4,8 +4,19 @@
 # no-op (about 50 ms, no network) that still fails on a lockfile out of step
 # with a package.json. The trees are saved straight after install, before any
 # build or test writes into them.
+#
+# The prebuilt tools (.cache/native, .cache/tsrs, .cache/tsrs-lint, .cache/gale,
+# .cache/turbo-test) are restored before the install, whose postinstall fetches
+# whatever is missing. Their key is the pin files alone. That is a correct key:
+# every use of a tool checks it, a download against its pin and a local build
+# against its own recorded SHA-256, so a cached file is never run unverified,
+# and the cache only saves downloads. The tools are saved only when
+# `tools-complete` is true: every tool is in place, or has no build for this
+# platform. A failed download, or a pin out of date with the sources, only
+# warns, so a partial set saved under the key would stay partial until the pins
+# change. A run that fetches everything saves it, and that run repairs the key.
 name: "Install dependencies"
-description: "Sets up Bun and runs bun install --frozen-lockfile, with node_modules cached on an exact key."
+description: "Sets up Bun and runs bun install --frozen-lockfile, with node_modules and the prebuilt tools cached on an exact key."
 
 inputs:
   working-directory:
@@ -39,6 +50,9 @@ runs:
         files=(bun.lock package.json bunfig.toml apps/*/package.json apps/*/bunfig.toml packages/*/package.json packages/*/bunfig.toml)
         while IFS= read -r -d '' patch; do files+=("$patch"); done < <(find patches -type f -print0 2>/dev/null | sort -z)
         echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        # The pin of every prebuilt tool.
+        pins=(packages/native/pin.json packages/lint-typed/src/pin.json packages/config-stylelint/src/pin.json packages/config-vite/src/pin.json)
+        echo "tools-hash=$(sha256sum "${pins[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
     - name: Restore node_modules
       id: restore
@@ -50,7 +64,22 @@ runs:
           ${{ inputs.working-directory }}/packages/*/node_modules
         key: node-modules-v1-${{ runner.os }}-${{ runner.arch }}-bun${{ steps.bun.outputs.bun-version }}-${{ steps.inputs.outputs.hash }}
 
+    - name: Restore the prebuilt tools
+      id: tools
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ inputs.working-directory }}/.cache/native
+          ${{ inputs.working-directory }}/.cache/tsrs
+          ${{ inputs.working-directory }}/.cache/tsrs-lint
+          ${{ inputs.working-directory }}/.cache/gale
+          ${{ inputs.working-directory }}/.cache/turbo-test
+        key: prebuilt-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.tools-hash }}
+
+    # The postinstall hook (scripts/install-tools.ts) sets this step's output
+    # `tools-complete`. Without it, the tools are not saved.
     - name: Install dependencies
+      id: install
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: bun install --frozen-lockfile
@@ -64,3 +93,15 @@ runs:
           ${{ inputs.working-directory }}/apps/*/node_modules
           ${{ inputs.working-directory }}/packages/*/node_modules
         key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    - name: Save the prebuilt tools
+      if: steps.tools.outputs.cache-hit != 'true' && steps.install.outputs.tools-complete == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ inputs.working-directory }}/.cache/native
+          ${{ inputs.working-directory }}/.cache/tsrs
+          ${{ inputs.working-directory }}/.cache/tsrs-lint
+          ${{ inputs.working-directory }}/.cache/gale
+          ${{ inputs.working-directory }}/.cache/turbo-test
+        key: ${{ steps.tools.outputs.cache-primary-key }}

@@ -36,8 +36,8 @@ jobs:
       STAGING_URL: https://staging.thejfloor.com
     steps:
       # Tooling (the shared actions) comes from this workflow's own commit, the
-      # app from the requested ref, so a branch cut before the actions existed
-      # still deploys.
+      # app from the requested ref. A ref cut before `bun install` fetched the
+      # prebuilt tools must merge main first.
       - name: Checkout workflow tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,9 +52,6 @@ jobs:
 
       - name: Install dependencies
         uses: ./.github/actions/install
-
-      - name: Native build tools
-        uses: ./.github/actions/native
         with:
           working-directory: target
 
@@ -65,16 +62,6 @@ jobs:
 
       # The build runs vite only; this step is the type gate. Turbo restores
       # it from the Checks run of the same commit when that run cached it.
-      # The pinned tsrs binaries (the compiler typecheck runs and the
-      # tsrs-lint runner); keyed by the pin, so they download once per release.
-      - name: tsrs binaries cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/tsrs
-            .cache/tsrs-lint
-          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
-
       - name: Typecheck
         working-directory: target
         run: bunx --bun turbo run typecheck --filter=@j-os/web

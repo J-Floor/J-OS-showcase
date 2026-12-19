@@ -105,15 +105,6 @@ jobs:
             git push origin HEAD:${{ github.ref_name }}
           fi
 
-      # The pinned Gale binary that lint:style downloads and checks;
-      # keyed by the pin, so it downloads once per release.
-      - name: Gale binary cache
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/gale
-          key: gale-${{ runner.os }}-${{ hashFiles('packages/config-stylelint/src/pin.json') }}
-
       # One turbo run so Gale, the design-system bundle check and the
       # generated-file checks execute concurrently. Typecheck and builds run
       # in their own jobs, so the three jobs execute in parallel. Lint runs in
@@ -126,10 +117,6 @@ jobs:
       # but scans the apps' sources for icon names, so a PR that only touches
       # an app must still run it (turbo caches it by those inputs). Under
       # --affected it was skipped there and failed on main after merge.
-      - name: Build quality gate
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/quality-gate
-
       - name: Icon font covers every icon name in use
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run icons:check
@@ -210,17 +197,6 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # The pinned tsrs binaries (the compiler typecheck runs and the
-      # tsrs-lint runner); keyed by the pin, so they download once per release.
-      - name: tsrs binaries cache
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/tsrs
-            .cache/tsrs-lint
-          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
-
       - name: Typecheck
         id: typecheck
         if: steps.scope.outputs.docs-only != 'true'
@@ -275,10 +251,6 @@ jobs:
       - name: Dead code + duplication (fallow)
         if: steps.scope.outputs.docs-only != 'true'
         run: bun run fallow
-
-      - name: Native build tools
-        if: steps.scope.outputs.docs-only != 'true'
-        uses: ./.github/actions/native
 
       # Builds run on every PR because Deploy only runs after merge: a broken
       # build would otherwise pass its PR and turn main red.

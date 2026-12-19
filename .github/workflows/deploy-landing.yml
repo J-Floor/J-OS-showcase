@@ -42,10 +42,6 @@ jobs:
         if: steps.scope.outputs.affected == 'true'
         uses: ./.github/actions/install
 
-      - name: Native build tools
-        if: steps.scope.outputs.affected == 'true'
-        uses: ./.github/actions/native
-
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
       - name: Turborepo remote cache
@@ -57,17 +53,6 @@ jobs:
 
       # The build runs vite only; this step is the type gate. Turbo restores
       # it from the Checks run of the same commit when that run cached it.
-      # The pinned tsrs binaries (the compiler typecheck runs and the
-      # tsrs-lint runner); keyed by the pin, so they download once per release.
-      - name: tsrs binaries cache
-        if: steps.scope.outputs.affected == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/tsrs
-            .cache/tsrs-lint
-          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
-
       - name: Typecheck
         if: steps.scope.outputs.affected == 'true'
         run: bunx --bun turbo run typecheck --filter=@j-os/landing-page

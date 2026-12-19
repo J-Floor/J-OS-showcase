@@ -5,7 +5,6 @@
  * its SHA-256 before placing it in the cache, and evicts stale versions.
  * Never falls back to an unverified binary or another test runner.
  */
-import { createHash } from "node:crypto";
 import {
 	chmod,
 	mkdir,
@@ -18,6 +17,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { DOWNLOAD_TIMEOUT_MS, sha256Hex } from "@j-os/native";
 import {
 	err,
 	errAsync,
@@ -66,11 +66,6 @@ function describeError(cause: unknown): string {
 	return cause instanceof Error ? cause.message : String(cause);
 }
 
-/** Lowercase SHA-256 hex digest of `payload`. */
-export function sha256Hex(payload: Uint8Array): string {
-	return createHash("sha256").update(payload).digest("hex");
-}
-
 /** Selects the pinned asset entry for `platform`-`arch`, rejecting malformed digests. */
 export function resolvePlatformBinary(
 	platform: string,
@@ -93,7 +88,7 @@ export function resolvePlatformBinary(
 }
 
 /** Human-readable error message for runner resolution failures. */
-export function describeFetchError(error: RunnerFetchError): string {
+export function describeRunnerFetchError(error: RunnerFetchError): string {
 	switch (error.kind) {
 		case "UnsupportedPlatform":
 			return `no pinned turbo-test binary for ${error.platformKey}`;
@@ -207,7 +202,8 @@ export function ensureTurboTestBinary(
 	overrides: Partial<RunnerFetchOptions> = {}
 ): ResultAsync<string, RunnerFetchError> {
 	const options: RunnerFetchOptions = {
-		fetch: (url) => fetch(url),
+		fetch: (url) =>
+			fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }),
 		platform: process.platform,
 		arch: process.arch,
 		pin: pinManifest,
