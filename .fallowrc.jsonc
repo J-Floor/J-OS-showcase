@@ -1,7 +1,11 @@
 {
 	"$schema": "./node_modules/fallow/schema.json",
 	// Canvas boards saved with a spec are design snapshots; their ./support.js loader lives in the canvas tool.
-	"ignorePatterns": ["legacy/**", "docs/superpowers/**/*.dc.html"],
+	"ignorePatterns": [
+		"legacy/**",
+		"docs/superpowers/**/*.dc.html",
+		"packages/config-stylelint/parity/**",
+	],
 	"entry": [
 		"apps/web/emails/templates/*.tsx",
 		"apps/web/vitest.mutation.config.ts",
@@ -14,18 +18,22 @@
 		"**/*.test-d.ts",
 		// Each package's lint scope, loaded by the lint-typed runner by path.
 		"**/lint-typed.config.ts",
+		// Gale CLI runner invoked by each package's lint:style script.
+		"packages/config-stylelint/src/cli.ts",
 	],
 	// Repo tooling run by `bun test scripts` and `bun scripts/...`; never
 	// deployed, so its dependencies may stay devDependencies.
 	"supportEntry": ["scripts/**/*.ts"],
-	"ignoreFindings": ["packages/design-system/scripts/morph-probe.js"],
+	"ignoreFindings": [
+		"packages/design-system/scripts/morph-probe.js",
+	],
 	"ignoreDependencies": [
-		// Used only through --custom-formatter in the lint:style:ci scripts.
-		"@csstools/stylelint-formatter-github",
 		// The icon font ships as a local subset file; nothing imports the package.
 		"@fontsource-variable/material-symbols-sharp",
 		// Each package's .oxlintrc.json extends it. Fallow does not read oxlint extends.
 		"@j-os/config-oxlint",
+		// Each package's gale.yaml extends it and lint:style invokes its CLI runner.
+		"@j-os/config-stylelint",
 	],
 	// The agreements build runs the typst system binary.
 	"ignoreBinaries": ["typst"],

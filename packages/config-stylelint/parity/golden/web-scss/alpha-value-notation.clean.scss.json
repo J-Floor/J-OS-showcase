@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0 / 50%)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.5\" of \"opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.4\" of \"fill-opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 18,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "hue-degree-notation",
+			"severity": "error",
+			"text": "Expected \"0\" to be \"0deg\" (hue-degree-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

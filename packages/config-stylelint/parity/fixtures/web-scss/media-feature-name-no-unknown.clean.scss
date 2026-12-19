@@ -1,0 +1,17 @@
+@media (min-width: 100px) and (hover: hover) {
+	.a {
+		color: red;
+	}
+}
+
+@media (width >= 100px) and (prefers-reduced-motion: reduce) {
+	.b {
+		color: red;
+	}
+}
+
+@media (-webkit-min-device-pixel-ratio: 2) {
+	.c {
+		color: red;
+	}
+}

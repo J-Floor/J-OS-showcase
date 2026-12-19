@@ -1,0 +1,18 @@
+.a {
+	margin: 0px;
+	padding: 0em 0px;
+	width: calc(0px + 1px);
+	--x: 0px;
+	transition: opacity 0s;
+	line-height: 0px;
+	flex: 0 0 0px;
+	top: -0px;
+}
+
+@mixin foo($a: 0px) {
+	margin: $a;
+}
+
+@function bar($a: 0px) {
+	@return $a;
+}

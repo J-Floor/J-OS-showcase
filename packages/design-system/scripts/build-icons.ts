@@ -82,9 +82,16 @@ function build(): ResultAsync<void, Error> {
 	);
 }
 
-const finished: Result<void, Error> = process.argv.includes("--check")
-	? check()
-	: await build();
+// `--check` moved to the Rust gate (`bun run icons:check`); never rebuild on a stale habit.
+const unknownArguments = process.argv.slice(2);
+const finished: Result<void, Error> =
+	unknownArguments.length > 0
+		? err(
+				new Error(
+					`Unknown argument ${unknownArguments.join(" ")}. Use \`bun run icons:check\` to check; this script only rebuilds.`
+				)
+			)
+		: await build();
 if (finished.isErr()) {
 	process.stderr.write(`${finished.error.message}\n`);
 	process.exitCode = 1;

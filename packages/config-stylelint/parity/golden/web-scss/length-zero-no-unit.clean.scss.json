@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 11,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

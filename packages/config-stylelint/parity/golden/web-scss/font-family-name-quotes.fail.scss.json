@@ -1,0 +1,116 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 41,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Helvetica\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 34,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"\"Arial\",\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 22,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"\"serif\"\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 39,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"sans-serif,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 6,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"font-family\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 6,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"font-family\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 2,
+			"column": 15,
+			"endLine": 2,
+			"endColumn": 29,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"Helvetica Neue\" (font-family-name-quotes)"
+		},
+		{
+			"line": 3,
+			"column": 15,
+			"endLine": 3,
+			"endColumn": 22,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"Arial\" (font-family-name-quotes)"
+		},
+		{
+			"line": 4,
+			"column": 15,
+			"endLine": 4,
+			"endColumn": 22,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"serif\" (font-family-name-quotes)"
+		},
+		{
+			"line": 6,
+			"column": 13,
+			"endLine": 6,
+			"endColumn": 22,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"Open Sans\" (font-family-name-quotes)"
+		},
+		{
+			"line": 7,
+			"column": 13,
+			"endLine": 7,
+			"endColumn": 20,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"Arial\" (font-family-name-quotes)"
+		},
+		{
+			"line": 4,
+			"column": 15,
+			"endLine": 4,
+			"endColumn": 22,
+			"rule": "font-family-no-missing-generic-family-keyword",
+			"severity": "error",
+			"text": "Missing generic font family (font-family-no-missing-generic-family-keyword)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

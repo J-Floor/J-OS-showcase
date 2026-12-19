@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, "..");
 
 it("lints through this package's own configs", () => {
 	expect(existsSync(`${root}/.oxlintrc.json`)).toBe(true);
-	expect(existsSync(`${root}/stylelint.config.js`)).toBe(true);
+	expect(existsSync(`${root}/gale.yaml`)).toBe(true);
 });
 describeChrome76Oxlint(root);
 describeChrome76Stylelint(root);

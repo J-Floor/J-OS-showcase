@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 13,
+			"endLine": 2,
+			"endColumn": 20,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 1,
+			"column": 9,
+			"endLine": 1,
+			"endColumn": 23,
+			"rule": "import-notation",
+			"severity": "error",
+			"text": "Expected \"url(\"foo.css\")\" to be \"\"foo.css\"\" (import-notation)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 21,
+			"rule": "import-notation",
+			"severity": "error",
+			"text": "Expected \"url(bar.css)\" to be \"\"bar.css\"\" (import-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,15 @@
+%myPlaceholder {
+	color: red;
+}
+
+%My_ph {
+	color: red;
+}
+
+%ok-ph {
+	color: red;
+}
+
+.a {
+	@extend %myPlaceholder;
+}

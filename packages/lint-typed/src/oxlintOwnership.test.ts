@@ -1,21 +1,52 @@
 import { describe, expect, test } from "bun:test";
-import { dirname, resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
-import { loadScope } from "./config.ts";
 import { ROOT } from "./constants.ts";
-import { typedRuleNames } from "./ownership.ts";
-import { runOxlint } from "./oxlint.ts";
+import { oxlintCommand } from "./oxlint.ts";
+import { resolveBinary } from "./run.ts";
+import { scopeDocument } from "./scope.ts";
 
 const INACTIVE_LEVELS = new Set(["off", "allow"]);
 const LINT_SCRIPT = /^lint(:|$)/u;
 
 type RuleListing = { scope: string; value: string; type_aware: boolean };
 
-/** oxlint's stdout, read whole (see runOxlint). */
+/** oxlint's stdout, read whole: written to a file, as the JS launcher run by
+ *  bun is cut off at 64 KiB when its stdout is a pipe. */
 async function run(args: string[], cwd: string): Promise<string> {
-	const printed = await runOxlint(args, cwd);
-	if (printed.isErr()) throw printed.error;
-	return printed.value.stdout;
+	const directory = mkdtempSync(join(tmpdir(), "oxlint-ownership-"));
+	const stdout = join(directory, "stdout");
+	const child = Bun.spawn([...oxlintCommand()._unsafeUnwrap(), ...args], {
+		cwd,
+		stdout: Bun.file(stdout),
+		stderr: "inherit",
+	});
+	await child.exited;
+	const printed = readFileSync(stdout, "utf8");
+	rmSync(directory, { recursive: true, force: true });
+	return printed;
+}
+
+/** The rule names lint:typed runs, as `tsrs-lint jos resolve` lists them. */
+async function typedRuleNames(): Promise<ReadonlySet<string>> {
+	const resolved = await resolveBinary(
+		ROOT,
+		"tsrs-lint",
+		process.env,
+		console.warn
+	);
+	const binary = resolved._unsafeUnwrap();
+	const loaded = await scopeDocument(ROOT);
+	const document = loaded._unsafeUnwrap();
+	const child = Bun.spawnSync([binary, "jos", "resolve", "--root", ROOT], {
+		stdin: new TextEncoder().encode(JSON.stringify(document)),
+		stderr: "inherit",
+	});
+	return new Set(
+		(JSON.parse(child.stdout.toString()) as { typed: string[] }).typed
+	);
 }
 
 /** Repo-relative directory of a repo-relative manifest ("" is the root). */
@@ -134,9 +165,7 @@ async function collisionsIn(
 
 describe("oxlint rules a package runs", () => {
 	test("none shares a bare name with a typed rule", async () => {
-		const scope = await loadScope(ROOT);
-		if (scope.isErr()) throw scope.error;
-		const typed = typedRuleNames(scope.value.groups);
+		const typed = await typedRuleNames();
 		const typeAware = await typeAwareByKey();
 		const configs = await configDirectories();
 		const packageDirectories = await packagesWithLint();

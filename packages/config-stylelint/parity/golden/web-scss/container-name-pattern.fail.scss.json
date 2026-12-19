@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 18,
+			"endLine": 2,
+			"endColumn": 23,
+			"rule": "container-name-pattern",
+			"severity": "error",
+			"text": "Expected container name \"myBox\" to be kebab-case (container-name-pattern)"
+		},
+		{
+			"line": 3,
+			"column": 13,
+			"endLine": 3,
+			"endColumn": 20,
+			"rule": "container-name-pattern",
+			"severity": "error",
+			"text": "Expected container name \"Foo_bar\" to be kebab-case (container-name-pattern)"
+		},
+		{
+			"line": 2,
+			"column": 18,
+			"endLine": 2,
+			"endColumn": 23,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"myBox\" to be \"mybox\" (value-keyword-case)"
+		},
+		{
+			"line": 3,
+			"column": 13,
+			"endLine": 3,
+			"endColumn": 20,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"Foo_bar\" to be \"foo_bar\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

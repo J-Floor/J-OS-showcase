@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 8,
+			"endLine": 13,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

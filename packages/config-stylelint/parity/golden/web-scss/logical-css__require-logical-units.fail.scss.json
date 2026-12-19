@@ -1,0 +1,179 @@
+{
+	"warnings": [
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 18,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"10cqw\" of \"font-size\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"3cqh\" of \"line-height\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property left. Please use the logical equivalent — inset-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 16,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vh. Please use the logical equivalent — vb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vw. Please use the logical equivalent — vi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 21,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit dvh. Please use the logical equivalent — dvb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit svw. Please use the logical equivalent — svi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 29,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit lvh. Please use the logical equivalent — lvb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 29,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit lvw. Please use the logical equivalent — lvi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 36,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vh. Please use the logical equivalent — vb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit cqw. Please use the logical equivalent — cqi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit cqh. Please use the logical equivalent — cqb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vh. Please use the logical equivalent — vb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vh. Please use the logical equivalent — vb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 16,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit vh. Please use the logical equivalent — vb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

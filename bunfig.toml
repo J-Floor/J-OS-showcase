@@ -6,4 +6,10 @@ bun = true
 # 7 days ago (value in seconds). Matches the Dependabot cooldown. To take an
 # urgent security fix sooner, add "name@version" to minimumReleaseAgeExcludes.
 minimumReleaseAge = 604800
+# No exclusion is needed for @swc/core 1.16.31 (TV modern-polyfill detection,
+# published 2026-12-15 with npm SLSA provenance from swc-project/swc's publish
+# workflow; bun.lock's sha512 equals the attested digest): Bun keeps a locked
+# version, and install and frozen install both pass with this list empty.
+# Re-resolving that version before 2026-12-22 (seven days) would need
+# "@swc/core" and its installed platform packages here for that one run only.
 minimumReleaseAgeExcludes = []

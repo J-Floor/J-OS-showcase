@@ -1,27 +1,63 @@
+/**
+ * The repo's lint scope as the runner resolves it: every package's
+ * lint-typed.config.ts loaded (scope.ts) and handed to `tsrs-lint jos
+ * resolve`, which prints the linted files and the payload a file gets.
+ */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { loadScope, missingRequiredFile, type Scope } from "./config.ts";
 import { ROOT } from "./constants.ts";
-import { buildPayload } from "./payload.ts";
+import { resolveBinary } from "./run.ts";
+import { scopeDocument } from "./scope.ts";
 
 const WEB_ROOT = join(ROOT, "apps/web");
 const WEB_CONSUMERS = "apps/web/convex/lib/result.ts";
 const SONAR_RULE = "no-ignored-return";
 
-const scope: Scope = await loadRepositoryScope();
+type RuleEntry = { name: string; options?: unknown };
+type Resolved = {
+	files: string[];
+	typed: string[];
+	payload: { configs: { file_paths: string[]; rules: RuleEntry[] }[] };
+};
 
-async function loadRepositoryScope(): Promise<Scope> {
-	const loaded = await loadScope(ROOT);
-	if (loaded.isErr()) throw loaded.error;
-	return loaded.value;
+const resolvedBinary = await resolveBinary(
+	ROOT,
+	"tsrs-lint",
+	process.env,
+	console.warn
+);
+const binary = resolvedBinary._unsafeUnwrap();
+const loaded = await scopeDocument(ROOT);
+const document = JSON.stringify(loaded._unsafeUnwrap());
+
+/** What `tsrs-lint jos resolve` prints for the repo-relative files. */
+function resolveFiles(files: string[]): {
+	exitCode: number;
+	resolved: Resolved;
+} {
+	const child = Bun.spawnSync(
+		[binary, "jos", "resolve", "--root", ROOT, ...files],
+		{ stdin: new TextEncoder().encode(document), stderr: "inherit" }
+	);
+	return {
+		exitCode: child.exitCode,
+		resolved: JSON.parse(child.stdout.toString()) as Resolved,
+	};
 }
 
+const scope = resolveFiles([]).resolved;
+const entries = new Map<string, RuleEntry[]>();
+
 /** The payload entry for one file: its rules, with their options. */
-function entryFor(file: string) {
-	return buildPayload([file], scope.groups, ROOT).configs.flatMap(
+function entryFor(file: string): RuleEntry[] {
+	const known = entries.get(file);
+	if (known !== undefined) return known;
+	const rules = resolveFiles([file]).resolved.payload.configs.flatMap(
 		(config) => config.rules
 	);
+	entries.set(file, rules);
+	return rules;
 }
 
 /** The rule names enabled for one file, as the payload sends them. */
@@ -369,19 +405,15 @@ describe("the rules every linted file gets", () => {
 });
 
 describe("the required files", () => {
-	test("passes when every required file exists", () => {
-		expect(
-			missingRequiredFile(["apps/web/src/lib/withTimeout.ts"], ROOT)
-		).toBe(undefined);
+	test("every file a rule option names exists, so the scope resolves", () => {
+		expect(resolveFiles([]).exitCode).toBe(0);
 	});
+});
 
-	test("names the first required file that is gone", () => {
-		expect(
-			missingRequiredFile(
-				["apps/web/src/lib/withTimeout.ts"],
-				ROOT,
-				() => false
-			)
-		).toBe("apps/web/src/lib/withTimeout.ts");
+describe("the typed rule names", () => {
+	test("hold every rule a group sets, and no oxlint-only rule", () => {
+		expect(scope.typed).toContain("must-use-result");
+		expect(scope.typed).toContain("no-floating-promises");
+		expect(scope.typed).not.toContain("no-console");
 	});
 });

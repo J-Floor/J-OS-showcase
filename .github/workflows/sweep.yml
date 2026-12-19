@@ -20,16 +20,27 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
-      - name: Install quality tools
-        uses: ./.github/actions/quality-tools
+      - name: Native build tools
+        uses: ./.github/actions/native
+
+      - name: Build quality gate
+        uses: ./.github/actions/quality-gate
+
+      - name: turbo-test binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/turbo-test
+          key: turbo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/config-vite/src/pin.json') }}
 
       - name: Structural duplication (dryer)
         if: ${{ !cancelled() }}
-        run: bash scripts/quality/duplication.sh
+        run: target/release/jos-quality dry
 
+      # Every package is scored before the step fails, so one red package does not
+      # hide the other. A package whose tests fail is not scored from partial coverage.
       - name: Coverage and risk scores (crapper)
         if: ${{ !cancelled() }}
-        run: bash scripts/quality/coverage-scores.sh
+        run: bun scripts/quality/sweep.ts
 
       - name: Mutation report (fallow)
         if: ${{ !cancelled() }}

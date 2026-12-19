@@ -1,0 +1,65 @@
+$a: 1;
+$b: foo;
+
+@include breakpoint($a);
+
+.x {
+	width: calc(100% - #{$a});
+	@media (min-width: $a) {
+		color: red;
+	}
+}
+
+@mixin m($p) {
+	@media screen and (min-width: $p) {
+		color: red;
+	}
+}
+
+.y {
+	grid-area: $a;
+	grid-template-areas: $b;
+}
+
+@include breakpoint(min-width $a);
+@include x($a);
+
+.z {
+	@extend $b;
+}
+
+$map: (
+	a: 1,
+);
+@media (min-width: $a) {
+	.w {
+		color: red;
+	}
+}
+@supports (display: $b) {
+	.v {
+		color: red;
+	}
+}
+
+.u {
+	animation-name: $a;
+	animation: $a 1s, #{$b} 2s;
+	will-change: $b;
+	counter-reset: $a $b;
+	list-style-type: $a;
+	--custom: $a;
+	--other: #{$a} $b;
+}
+
+@keyframes $a {
+	from {
+		color: red;
+	}
+}
+
+@keyframes #{$a} {
+	from {
+		color: red;
+	}
+}

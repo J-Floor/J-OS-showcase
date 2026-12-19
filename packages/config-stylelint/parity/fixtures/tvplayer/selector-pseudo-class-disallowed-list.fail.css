@@ -1,0 +1,27 @@
+:where(.a, .b) {
+	color: red;
+}
+
+.c:where(.d) {
+	color: red;
+}
+
+.e:hover {
+	color: red;
+}
+
+.f:WHERE(.g) {
+	color: red;
+}
+
+.h:is(.i, .j) {
+	color: red;
+}
+
+.k:not(:hover) {
+	color: red;
+}
+
+.l:Hover {
+	color: red;
+}

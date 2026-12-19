@@ -1,0 +1,17 @@
+@media tv {
+	.a {
+		color: red;
+	}
+}
+
+@media handheld, print {
+	.b {
+		color: red;
+	}
+}
+
+@media projection and (min-width: 1px) {
+	.c {
+		color: red;
+	}
+}

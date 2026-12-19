@@ -20,12 +20,13 @@ afterEach(() => {
 //
 // Rendering the real page components would need each module's own providers
 // (Convex, Ability, Router...) wired up — heavy, and beside the point of this
-// test. Instead this renders each `View` and asserts ONLY the synchronous
-// first paint, before the dynamic import's promise can resolve: at that
-// point the loading skeleton must be on screen and the real page must not
-// be. The promise is never awaited, so the real page component never
-// mounts and no module-specific providers are needed.
-test("every module view renders the loading skeleton first, not the real page", () => {
+// test. Instead this renders each `View`, asserts ONLY the synchronous first
+// paint (the loading skeleton is on screen and the real page is not), and
+// unmounts before the dynamic import can resolve — so the real page component
+// never mounts and no module-specific providers are needed. Afterwards we await
+// each in-flight `preload()` so no dynamic `import()` stays pending past test
+// teardown and poisons the shared worker's module cache for later suites.
+test("every module view renders the loading skeleton first, not the real page", async () => {
 	for (const entry of modules) {
 		const View = entry.view;
 		const { container, unmount } = render(() => <View />);
@@ -44,4 +45,5 @@ test("every module view renders the loading skeleton first, not the real page", 
 		).toBe(container.firstElementChild);
 		unmount();
 	}
+	await Promise.all(modules.map((entry) => entry.view.preload()));
 });

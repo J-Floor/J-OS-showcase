@@ -1,0 +1,25 @@
+color: red;
+
+@media print {
+	color: red;
+}
+
+.a {
+	color: red;
+}
+
+.b {
+	.c {
+		color: red;
+	}
+
+	color: blue;
+}
+
+@mixin foo {
+	color: red;
+}
+
+@include bar {
+	color: red;
+}

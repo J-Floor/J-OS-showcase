@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 5,
+			"column": 3,
+			"endLine": 5,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 3,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

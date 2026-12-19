@@ -1,0 +1,1 @@
+extends: ../../packages/config-stylelint/gale.base.yaml

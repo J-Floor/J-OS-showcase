@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

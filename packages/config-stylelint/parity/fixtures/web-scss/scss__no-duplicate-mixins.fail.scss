@@ -1,0 +1,21 @@
+@mixin a {
+	color: red;
+}
+
+@mixin b {
+	color: red;
+}
+
+@mixin a {
+	color: blue;
+}
+
+.x {
+	@mixin a {
+		color: green;
+	}
+}
+
+@mixin b($p) {
+	color: red;
+}

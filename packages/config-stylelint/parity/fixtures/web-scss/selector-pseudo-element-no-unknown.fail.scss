@@ -1,0 +1,31 @@
+a::foo {
+	color: red;
+}
+
+a::Beforee {
+	color: red;
+}
+
+a::-webkit-unknown-thing {
+	color: red;
+}
+
+a::before {
+	color: red;
+}
+
+a::part(foo) {
+	color: red;
+}
+
+a::slotted(b) {
+	color: red;
+}
+
+a::view-transition-old(root) {
+	color: red;
+}
+
+a::view-transition-new(foo) {
+	color: red;
+}

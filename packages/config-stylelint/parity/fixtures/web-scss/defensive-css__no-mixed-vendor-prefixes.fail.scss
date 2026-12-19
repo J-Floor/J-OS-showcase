@@ -1,0 +1,28 @@
+input::-webkit-input-placeholder,
+input::-moz-placeholder {
+	color: red;
+}
+
+a:-ms-input-placeholder, a::-moz-placeholder {
+	color: red;
+}
+
+.b::-webkit-scrollbar,
+.b::-webkit-scrollbar-thumb {
+	color: red;
+}
+
+.c:-o-prefocus, .c::-webkit-x, .c::-ms-x {
+	color: red;
+}
+
+.d-o-x {
+	color: red;
+}
+
+.e {
+	&::-moz-selection,
+	&::-webkit-selection {
+		color: red;
+	}
+}

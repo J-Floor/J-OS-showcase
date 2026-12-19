@@ -1,0 +1,6 @@
+.a {
+	width: quote("foo");
+	height: quote('bar');
+	width: quote(foo);
+	width: quote(#{$x});
+}

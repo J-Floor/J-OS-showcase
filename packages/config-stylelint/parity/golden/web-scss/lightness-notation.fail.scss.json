@@ -1,0 +1,71 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"lab(0.5 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"lch(50 50 0deg)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 29,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"oklch(0.5 0.1 90deg)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"oklab(50% 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 13,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "lightness-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"0.5%\" (lightness-notation)"
+		},
+		{
+			"line": 3,
+			"column": 13,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "lightness-notation",
+			"severity": "error",
+			"text": "Expected \"50\" to be \"50%\" (lightness-notation)"
+		},
+		{
+			"line": 4,
+			"column": 15,
+			"endLine": 4,
+			"endColumn": 18,
+			"rule": "lightness-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (lightness-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

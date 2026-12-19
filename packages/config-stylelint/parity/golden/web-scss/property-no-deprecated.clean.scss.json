@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 10,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"gap\" (scale-unlimited/declaration-strict-value)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

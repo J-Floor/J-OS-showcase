@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

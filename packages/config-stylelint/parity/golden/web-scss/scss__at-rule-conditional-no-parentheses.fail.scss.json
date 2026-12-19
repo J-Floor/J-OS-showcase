@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 3,
+			"endLine": 7,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 3,
+			"endLine": 13,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 19,
+			"column": 3,
+			"endLine": 19,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 5,
+			"endLine": 1,
+			"endColumn": 14,
+			"rule": "scss/at-rule-conditional-no-parentheses",
+			"severity": "error",
+			"text": "Unexpected () used to surround statements for @-rules (scss/at-rule-conditional-no-parentheses)"
+		},
+		{
+			"line": 5,
+			"column": 11,
+			"endLine": 5,
+			"endColumn": 16,
+			"rule": "scss/at-rule-conditional-no-parentheses",
+			"severity": "error",
+			"text": "Unexpected () used to surround statements for @-rules (scss/at-rule-conditional-no-parentheses)"
+		},
+		{
+			"line": 11,
+			"column": 8,
+			"endLine": 11,
+			"endColumn": 16,
+			"rule": "scss/at-rule-conditional-no-parentheses",
+			"severity": "error",
+			"text": "Unexpected () used to surround statements for @-rules (scss/at-rule-conditional-no-parentheses)"
+		},
+		{
+			"line": 17,
+			"column": 5,
+			"endLine": 17,
+			"endColumn": 18,
+			"rule": "scss/at-rule-conditional-no-parentheses",
+			"severity": "error",
+			"text": "Unexpected () used to surround statements for @-rules (scss/at-rule-conditional-no-parentheses)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

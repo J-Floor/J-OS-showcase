@@ -1,0 +1,206 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword right. Please use the logical equivalent — inline-end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword right. Please use the logical equivalent — end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 24,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword top. Please use the logical equivalent — block-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 23,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword bottom. Please use the logical equivalent — block-end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 21,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword horizontal. Please use the logical equivalent — inline (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword vertical. Please use the logical equivalent — block (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword horizontal. Please use the logical equivalent — inline-axis (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 26,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 26,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword top. Please use the logical equivalent — block-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 32,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword right. Please use the logical equivalent — inline-end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 32,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword bottom. Please use the logical equivalent — block-end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 23,
+			"column": 2,
+			"endLine": 23,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"float\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"float\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"text-align\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 22,
+			"column": 2,
+			"endLine": 22,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"float\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 24,
+			"column": 9,
+			"endLine": 24,
+			"endColumn": 13,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"LEFT\" to be \"left\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

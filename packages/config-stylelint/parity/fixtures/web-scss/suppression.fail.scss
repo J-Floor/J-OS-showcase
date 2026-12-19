@@ -1,0 +1,43 @@
+/* stylelint-disable */
+.a { color: red !important; }
+/* stylelint-enable */
+
+/* stylelint-disable declaration-no-important */
+.b { color: red !important; }
+/* stylelint-enable declaration-no-important */
+
+/* stylelint-disable declaration-no-important -- reason given */
+.c {
+	color: red !important;
+}
+/* stylelint-enable declaration-no-important */
+
+.d {
+	color: red !important; /* stylelint-disable-line declaration-no-important */
+	color: blue !important; /* stylelint-disable-line declaration-no-important -- why */
+}
+
+.e {
+	/* stylelint-disable-next-line declaration-no-important */
+	color: red !important;
+	/* stylelint-disable-next-line declaration-no-important -- ok */
+	color: blue !important;
+	/* stylelint-disable-next-line block-no-empty, declaration-no-important -- both */
+	margin: 0 !important;
+	/* stylelint-disable-next-line  -- nothing named */
+	padding: 0 !important;
+}
+
+/* stylelint-disable-next-line */
+.f {
+	color: red !important;
+}
+
+/* stylelint-disable no-such-rule -- reason */
+.g {
+	color: red !important;
+}
+/* stylelint-enable no-such-rule */
+
+/* stylelint-disable-next-line scss/dollar-variable-pattern, selector-id-pattern -- two */
+#BadId { color: red !important; }

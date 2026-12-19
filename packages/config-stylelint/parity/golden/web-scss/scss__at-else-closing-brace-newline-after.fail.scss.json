@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 3,
+			"endLine": 8,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 3,
+			"endLine": 14,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 18,
+			"column": 3,
+			"endLine": 18,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 22,
+			"column": 3,
+			"endLine": 22,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 25,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 3,
+			"rule": "scss/at-else-closing-brace-newline-after",
+			"severity": "error",
+			"text": "Expected newline after \"}\" of @else statement (scss/at-else-closing-brace-newline-after)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 3,
+			"rule": "scss/at-if-closing-brace-newline-after",
+			"severity": "error",
+			"text": "Unexpected newline after \"}\" of @if statement (scss/at-if-closing-brace-newline-after)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 3,
+			"rule": "scss/at-if-closing-brace-space-after",
+			"severity": "error",
+			"text": "Expected single space after \"}\" of @if statement (scss/at-if-closing-brace-space-after)"
+		},
+		{
+			"line": 24,
+			"column": 3,
+			"endLine": 26,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

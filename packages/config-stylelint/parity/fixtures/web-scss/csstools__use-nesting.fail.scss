@@ -1,0 +1,75 @@
+.a {
+	color: red;
+}
+
+.a:hover {
+	color: blue;
+}
+
+.b {
+	color: red;
+}
+
+.c .b {
+	color: blue;
+}
+
+.d {
+	color: red;
+}
+
+@media (min-width: 1px) {
+	.d {
+		color: blue;
+	}
+}
+
+.e,
+.f {
+	color: red;
+}
+
+.e:focus,
+.f:focus {
+	color: blue;
+}
+
+.g {
+	color: red;
+}
+
+.h .g {
+	color: blue;
+}
+
+.i {
+	color: red;
+}
+
+.i::before {
+	color: blue;
+}
+
+.j {
+	color: red;
+}
+
+.j > .k {
+	color: blue;
+}
+
+.l-m {
+	color: red;
+}
+
+.l {
+	color: blue;
+}
+
+.n {
+	color: red;
+}
+
+.n.o {
+	color: blue;
+}

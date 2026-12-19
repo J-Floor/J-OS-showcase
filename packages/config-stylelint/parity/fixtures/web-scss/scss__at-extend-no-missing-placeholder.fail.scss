@@ -1,0 +1,10 @@
+.a {
+	@extend .b;
+}
+
+.c {
+	@extend #d;
+	@extend a;
+	@extend %ok;
+	@extend .e !optional;
+}

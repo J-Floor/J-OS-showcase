@@ -1,0 +1,28 @@
+a:unknown {
+	color: red;
+}
+
+a:hoverr,
+a:Focuss {
+	color: red;
+}
+
+a:global(.x) {
+	color: red;
+}
+
+a:ok:focus {
+	color: red;
+}
+
+:root {
+	color: red;
+}
+
+a:-webkit-any(b) {
+	color: red;
+}
+
+a:-foo-bar {
+	color: red;
+}

@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 11,
+			"column": 19,
+			"endLine": 11,
+			"endColumn": 22,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (alpha-value-notation)"
+		},
+		{
+			"line": 11,
+			"column": 5,
+			"endLine": 11,
+			"endColumn": 9,
+			"rule": "color-function-alias-notation",
+			"severity": "error",
+			"text": "Expected \"rgba\" to be \"rgb\" (color-function-alias-notation)"
+		},
+		{
+			"line": 11,
+			"column": 5,
+			"endLine": 11,
+			"endColumn": 23,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

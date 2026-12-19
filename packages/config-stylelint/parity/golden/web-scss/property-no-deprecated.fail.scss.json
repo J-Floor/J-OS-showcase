@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"grid-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 6,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Deprecated property \"clip\" (property-no-deprecated)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 10,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"grid-gap\" to be \"gap\" (property-no-deprecated)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 11,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"word-wrap\" to be \"overflow-wrap\" (property-no-deprecated)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"page-break-before\" to be \"break-before\" (property-no-deprecated)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 18,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"-webkit-box-flex\" to be \"flex-grow\" (property-no-deprecated)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

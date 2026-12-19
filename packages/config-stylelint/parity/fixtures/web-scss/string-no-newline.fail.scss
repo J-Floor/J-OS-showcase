@@ -1,0 +1,11 @@
+.a {
+	content: "line1
+line2";
+	background: url("a
+b.png");
+}
+
+.b::before {
+	content: 'x
+y';
+}

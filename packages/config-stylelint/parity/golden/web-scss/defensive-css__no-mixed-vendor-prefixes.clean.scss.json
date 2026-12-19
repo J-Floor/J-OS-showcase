@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 6,
+			"endLine": 1,
+			"endColumn": 33,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-webkit-input-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 5,
+			"column": 6,
+			"endLine": 5,
+			"endColumn": 24,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-moz-placeholder\" (selector-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

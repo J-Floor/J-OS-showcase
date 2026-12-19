@@ -1,0 +1,62 @@
+.a {
+	overflow: auto;
+}
+
+.b {
+	overflow-x: scroll;
+}
+
+.c {
+	overflow-y: auto;
+}
+
+.d {
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.e {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+
+.f {
+	overflow-y: auto;
+	overscroll-behavior-x: contain;
+}
+
+.g {
+	overflow: auto;
+	overscroll-behavior-y: contain;
+}
+
+.h {
+	overflow: hidden;
+}
+
+.i {
+	overflow-inline: auto;
+}
+
+.j {
+	overflow-block: scroll;
+	overscroll-behavior-block: contain;
+}
+
+.k {
+	overflow: auto auto;
+	overflow: hidden;
+}
+
+.l {
+	overflow: auto;
+
+	.m {
+		overscroll-behavior: contain;
+	}
+}
+
+.n {
+	overflow: overlay;
+	overflow-y: hidden scroll;
+}

@@ -1,0 +1,17 @@
+@use "sass:math";
+@use "sass:map";
+
+.a {
+	@include foo;
+
+	color: red;
+
+	@include bar;
+}
+
+/* comment */
+@media (min-width: 1px) {
+	.c {
+		color: red;
+	}
+}

@@ -1,0 +1,10 @@
+.a {
+	margin: 0;
+	--x: 0px;
+	transition: opacity 0s;
+	flex: 1 1 0px;
+}
+
+@mixin foo($a: 0px) {
+	margin: $a;
+}

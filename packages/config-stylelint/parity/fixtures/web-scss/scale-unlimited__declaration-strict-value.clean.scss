@@ -1,0 +1,10 @@
+.a {
+	color: var(--jf-color);
+	margin: $a auto;
+	padding: 0;
+	outline: 1px solid var(--c);
+	width: 10px;
+	opacity: var(--o);
+	box-shadow: none;
+	line-height: calc(1 + 1);
+}

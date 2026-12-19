@@ -1,0 +1,125 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 23,
+			"column": 6,
+			"endLine": 23,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 27,
+			"column": 2,
+			"endLine": 27,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 15,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 28,
+			"column": 2,
+			"endLine": 28,
+			"endColumn": 14,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 23,
+			"column": 4,
+			"endLine": 23,
+			"endColumn": 37,
+			"rule": "declaration-block-single-line-max-declarations",
+			"severity": "error",
+			"text": "Too many declarations, maximum 1 (declaration-block-single-line-max-declarations)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 19,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected no empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected no empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 27,
+			"column": 2,
+			"endLine": 27,
+			"endColumn": 13,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 19,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

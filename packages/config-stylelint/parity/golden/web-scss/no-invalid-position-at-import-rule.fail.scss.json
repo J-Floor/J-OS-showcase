@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 16,
+			"rule": "no-invalid-position-at-import-rule",
+			"severity": "error",
+			"text": "Invalid position for @import rule (no-invalid-position-at-import-rule)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

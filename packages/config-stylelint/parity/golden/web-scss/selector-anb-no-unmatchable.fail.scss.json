@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 22,
+			"column": 2,
+			"endLine": 22,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 26,
+			"column": 2,
+			"endLine": 26,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 2,
+			"endLine": 1,
+			"endColumn": 15,
+			"rule": "selector-anb-no-unmatchable",
+			"severity": "error",
+			"text": "Unmatchable An+B selector \":nth-child(0)\" (selector-anb-no-unmatchable)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 23,
+			"rule": "selector-anb-no-unmatchable",
+			"severity": "error",
+			"text": "Unmatchable An+B selector \":nth-last-of-type(0n)\" (selector-anb-no-unmatchable)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 18,
+			"rule": "selector-anb-no-unmatchable",
+			"severity": "error",
+			"text": "Unmatchable An+B selector \":nth-child(0n+0)\" (selector-anb-no-unmatchable)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

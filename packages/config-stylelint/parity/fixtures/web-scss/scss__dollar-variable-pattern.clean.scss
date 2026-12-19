@@ -1,0 +1,7 @@
+$my-var: 1;
+$-private: 2;
+$a1-b2: 3;
+
+.a {
+	$local-var: 1;
+}

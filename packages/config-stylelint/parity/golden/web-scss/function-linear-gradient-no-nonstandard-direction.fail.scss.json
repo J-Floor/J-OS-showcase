@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 30,
+			"endLine": 2,
+			"endColumn": 33,
+			"rule": "function-linear-gradient-no-nonstandard-direction",
+			"severity": "error",
+			"text": "Nonstandard direction (function-linear-gradient-no-nonstandard-direction)"
+		},
+		{
+			"line": 3,
+			"column": 30,
+			"endLine": 3,
+			"endColumn": 34,
+			"rule": "function-linear-gradient-no-nonstandard-direction",
+			"severity": "error",
+			"text": "Nonstandard direction (function-linear-gradient-no-nonstandard-direction)"
+		},
+		{
+			"line": 7,
+			"column": 30,
+			"endLine": 7,
+			"endColumn": 39,
+			"rule": "function-linear-gradient-no-nonstandard-direction",
+			"severity": "error",
+			"text": "Nonstandard direction (function-linear-gradient-no-nonstandard-direction)"
+		},
+		{
+			"line": 10,
+			"column": 30,
+			"endLine": 10,
+			"endColumn": 38,
+			"rule": "function-linear-gradient-no-nonstandard-direction",
+			"severity": "error",
+			"text": "Nonstandard direction (function-linear-gradient-no-nonstandard-direction)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

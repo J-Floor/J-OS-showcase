@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 9,
+			"endLine": 4,
+			"endColumn": 21,
+			"rule": "import-notation",
+			"severity": "error",
+			"text": "Expected \"url(\"b.css\")\" to be \"\"b.css\"\" (import-notation)"
+		},
+		{
+			"line": 3,
+			"column": 1,
+			"endLine": 3,
+			"endColumn": 16,
+			"rule": "no-duplicate-at-import-rules",
+			"severity": "error",
+			"text": "Duplicate @import rule a.css (no-duplicate-at-import-rules)"
+		},
+		{
+			"line": 4,
+			"column": 1,
+			"endLine": 4,
+			"endColumn": 21,
+			"rule": "no-duplicate-at-import-rules",
+			"severity": "error",
+			"text": "Duplicate @import rule b.css (no-duplicate-at-import-rules)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

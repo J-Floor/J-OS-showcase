@@ -1,0 +1,89 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0 / 0.5)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0 / 50%)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.5\" of \"opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.2\" of \"stroke-opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 21,
+			"endLine": 2,
+			"endColumn": 24,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (alpha-value-notation)"
+		},
+		{
+			"line": 3,
+			"column": 28,
+			"endLine": 3,
+			"endColumn": 30,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"50\" to be \"5000%\" (alpha-value-notation)"
+		},
+		{
+			"line": 4,
+			"column": 11,
+			"endLine": 4,
+			"endColumn": 14,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"50%\" to be \"0.5\" (alpha-value-notation)"
+		},
+		{
+			"line": 5,
+			"column": 16,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"50%\" to be \"0.5\" (alpha-value-notation)"
+		},
+		{
+			"line": 3,
+			"column": 18,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "hue-degree-notation",
+			"severity": "error",
+			"text": "Expected \"0\" to be \"0deg\" (hue-degree-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,89 @@
+{
+	"warnings": [
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"font-size\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 12,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 19,
+			"column": 3,
+			"endLine": 19,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property bottom. Please use the logical equivalent — inset-block-end (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 6,
+			"rule": "scss/declaration-nested-properties-no-divided-groups",
+			"severity": "error",
+			"text": "Expected all nested properties of \"font\" namespace to be in one nested group (scss/declaration-nested-properties-no-divided-groups)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 6,
+			"rule": "scss/declaration-nested-properties-no-divided-groups",
+			"severity": "error",
+			"text": "Expected all nested properties of \"font\" namespace to be in one nested group (scss/declaration-nested-properties-no-divided-groups)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 8,
+			"rule": "scss/declaration-nested-properties-no-divided-groups",
+			"severity": "error",
+			"text": "Expected all nested properties of \"margin\" namespace to be in one nested group (scss/declaration-nested-properties-no-divided-groups)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 8,
+			"rule": "scss/declaration-nested-properties-no-divided-groups",
+			"severity": "error",
+			"text": "Expected all nested properties of \"margin\" namespace to be in one nested group (scss/declaration-nested-properties-no-divided-groups)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 13,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 9,
+			"rule": "defensive-css/no-accidental-hover",
+			"severity": "warning",
+			"text": "Unexpected :hover selector \".a:hover\" not wrapped in a \"(hover: hover)\" media query. Learn more: https://defensivecss.dev/tip/hover-media/ (defensive-css/no-accidental-hover)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 26,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 18,
+			"column": 7,
+			"endLine": 18,
+			"endColumn": 11,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Disallowed value \"#fff\" for property \"--c\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 19,
+			"column": 9,
+			"endLine": 19,
+			"endColumn": 25,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Disallowed value \"var(--jf-x, red)\" for property \"color\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 13,
+			"column": 3,
+			"endLine": 13,
+			"endColumn": 11,
+			"rule": "selector-pseudo-class-no-unknown",
+			"severity": "error",
+			"text": "Unknown pseudo-class selector \":unknown\" (selector-pseudo-class-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

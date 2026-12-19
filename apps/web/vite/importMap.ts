@@ -1,26 +1,23 @@
-import { createHash } from "node:crypto";
-
 import { err, ok, type Result } from "neverthrow";
 import type { Plugin, Rollup } from "vite";
+
+import { viteHooks } from "./viteHooks.ts";
 
 const IMPORT_MAP_CSP_FILE = ".importmap-csp";
 
 const IMPORT_MAP_ASSET = "importmap.json";
 const HTML_ASSET = "index.html";
-const FIRST_MODULE_TAG = /<script\s+type="module"|<link\s+rel="modulepreload"/;
 
+/** Inserts the import map before the page's first module script or
+ *  modulepreload, with the CSP source of the exact inserted text
+ *  (crates/jos-vite-hooks). */
 export function injectImportMap(
 	html: string,
 	importMapJson: string
 ): Result<{ html: string; cspSource: string }, string> {
-	const match = FIRST_MODULE_TAG.exec(html);
-	if (!match) return err("index.html has no module script or modulepreload");
-	const hash = createHash("sha256").update(importMapJson).digest("base64");
-	const tag = `<script type="importmap">${importMapJson}</script>`;
-	return ok({
-		html: html.slice(0, match.index) + tag + html.slice(match.index),
-		cspSource: `'sha256-${hash}'`,
-	});
+	const injected = viteHooks().injectImportMap(html, importMapJson);
+	if ("error" in injected) return err(injected.error);
+	return ok({ html: injected.html, cspSource: injected.cspSource });
 }
 
 function assetNamed(bundle: Rollup.OutputBundle, name: string) {

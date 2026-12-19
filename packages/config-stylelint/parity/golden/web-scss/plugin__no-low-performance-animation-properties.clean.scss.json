@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"transition-property\" by shorthand \"transition\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"transition-property\" by shorthand \"transition\" (declaration-block-no-shorthand-property-overrides)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

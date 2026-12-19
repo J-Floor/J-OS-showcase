@@ -7,10 +7,16 @@
 		"test": "bun test",
 		"lint": "bun run lint:logic",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun ../../packages/lint-typed/src/cli.ts",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
 	},
 	"devDependencies": {
 		"@types/bun": "1.4.5",
 		"typescript": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
 	}
 }

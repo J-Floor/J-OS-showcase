@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 3,
+			"endLine": 13,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 5,
+			"endLine": 1,
+			"endColumn": 15,
+			"rule": "scss/at-if-no-null",
+			"severity": "error",
+			"text": "Expected @if not statement rather than @if statement == null (scss/at-if-no-null)"
+		},
+		{
+			"line": 7,
+			"column": 5,
+			"endLine": 7,
+			"endColumn": 15,
+			"rule": "scss/at-if-no-null",
+			"severity": "error",
+			"text": "Expected @if statement rather than @if statement != null (scss/at-if-no-null)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

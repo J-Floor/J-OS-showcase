@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Arial,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"system-ui\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 59,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"-apple-system,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 20,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"\"Foo\"\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 13,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"font-family\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 6,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"font-family\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 6,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"font-family\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 12,
+			"column": 15,
+			"endLine": 12,
+			"endColumn": 20,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"Foo\" (font-family-name-quotes)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

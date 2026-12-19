@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-top. Please use the logical equivalent — margin-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-right. Please use the logical equivalent — margin-inline-end (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 21,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-bottom. Please use the logical equivalent — margin-block-end (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-left. Please use the logical equivalent — margin-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"margin\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 23,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"transition\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 23,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"inset-block\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 22,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 28,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"grid-template\" (declaration-block-no-redundant-longhand-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

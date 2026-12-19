@@ -1,0 +1,9 @@
+.a {
+	width: calc(1px+2px);
+	width: calc(1px +2px);
+	width: calc(1px+ 2px);
+	height: calc(100% -10px);
+	margin: calc(1px*2);
+	margin: calc((1px + 2px)*3);
+	margin: calc(1px/2);
+}

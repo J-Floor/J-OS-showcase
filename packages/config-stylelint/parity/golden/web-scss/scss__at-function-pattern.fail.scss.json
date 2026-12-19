@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 11,
+			"endLine": 1,
+			"endColumn": 17,
+			"rule": "scss/at-function-pattern",
+			"severity": "error",
+			"text": "Expected function name \"myFunc\" to be kebab-case (scss/at-function-pattern)"
+		},
+		{
+			"line": 5,
+			"column": 11,
+			"endLine": 5,
+			"endColumn": 18,
+			"rule": "scss/at-function-pattern",
+			"severity": "error",
+			"text": "Expected function name \"My_func\" to be kebab-case (scss/at-function-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,19 @@
+.a {
+	width: 10pixels;
+	height: 1x2;
+	margin: 1.5foo;
+	padding: 2PX;
+	transition: opacity 1ss;
+	width: 1e3px;
+	width: calc(1px + 2foo);
+	width: 10Q;
+	height: 1dvh;
+	height: 1cqw;
+	font-size: 1lh;
+}
+
+@media (min-width: 10foo) {
+	.b {
+		color: red;
+	}
+}

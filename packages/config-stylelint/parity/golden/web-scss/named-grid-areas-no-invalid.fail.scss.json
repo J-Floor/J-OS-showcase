@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 3,
+			"endLine": 4,
+			"endColumn": 9,
+			"rule": "named-grid-areas-no-invalid",
+			"severity": "error",
+			"text": "Expected same number of cell tokens in each string (named-grid-areas-no-invalid)"
+		},
+		{
+			"line": 8,
+			"column": 35,
+			"endLine": 8,
+			"endColumn": 38,
+			"rule": "named-grid-areas-no-invalid",
+			"severity": "error",
+			"text": "Expected same number of cell tokens in each string (named-grid-areas-no-invalid)"
+		},
+		{
+			"line": 12,
+			"column": 23,
+			"endLine": 12,
+			"endColumn": 25,
+			"rule": "named-grid-areas-no-invalid",
+			"severity": "error",
+			"text": "Expected cell token within string (named-grid-areas-no-invalid)"
+		},
+		{
+			"line": 17,
+			"column": 3,
+			"endLine": 17,
+			"endColumn": 8,
+			"rule": "named-grid-areas-no-invalid",
+			"severity": "error",
+			"text": "Expected single filled-in rectangle for \"a\" (named-grid-areas-no-invalid)"
+		},
+		{
+			"line": 23,
+			"column": 3,
+			"endLine": 23,
+			"endColumn": 8,
+			"rule": "named-grid-areas-no-invalid",
+			"severity": "error",
+			"text": "Expected single filled-in rectangle for \"a\" (named-grid-areas-no-invalid)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

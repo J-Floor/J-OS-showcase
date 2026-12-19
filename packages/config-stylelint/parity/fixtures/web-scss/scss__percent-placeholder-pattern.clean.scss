@@ -1,0 +1,11 @@
+%ok-ph {
+	color: red;
+}
+
+%-private {
+	color: red;
+}
+
+.a {
+	@extend %ok-ph;
+}

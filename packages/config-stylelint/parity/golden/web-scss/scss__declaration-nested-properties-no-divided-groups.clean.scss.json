@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"font-size\" (scale-unlimited/declaration-strict-value)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

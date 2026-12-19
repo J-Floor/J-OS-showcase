@@ -1,0 +1,9 @@
+@charset "utf-8";
+@use "sass:math";
+@forward "src/list";
+@import "a.css";
+@import "b.css";
+
+.a {
+	color: red;
+}

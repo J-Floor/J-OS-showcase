@@ -1,0 +1,17 @@
+.a {
+	color: red;
+	background: blue;
+}
+
+.b {
+	@include foo;
+
+	color: red;
+}
+
+.c {
+	/* c */
+	color: red;
+}
+
+.d { color: red; }

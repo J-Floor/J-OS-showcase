@@ -1,0 +1,5 @@
+.a {
+	color: hsl(180deg 0% 0%);
+	color: oklch(50% 0.2 90deg);
+	color: hsl(var(--h) 0% 0%);
+}

@@ -1,0 +1,17 @@
+extends: ../../packages/config-stylelint/gale.base.yaml
+rules:
+  # The website is standalone: it does not depend on the design system, so it
+  # has no breakpoint or hover mixins to use and keeps its own queries.
+  "media-feature-name-disallowed-list": null
+  "selector-pseudo-class-disallowed-list": null
+  "scale-unlimited/declaration-strict-value": null
+  "selector-pseudo-class-no-unknown": [true, {"ignorePseudoClasses": ["global"]}]
+overrides:
+  # The base config's override turns the breakpoint rule back on for modules.
+  - files: ["**/*.module.scss"]
+    rules:
+      "media-feature-name-disallowed-list": null
+  - files: ["**/tokens.scss"]
+    rules:
+      "declaration-property-value-disallowed-list": null
+      "scale-unlimited/declaration-strict-value": null

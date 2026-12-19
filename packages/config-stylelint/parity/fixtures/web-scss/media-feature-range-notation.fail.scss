@@ -1,0 +1,29 @@
+@media (min-width: 600px) {
+	.a {
+		color: red;
+	}
+}
+
+@media (max-width: 600px) and (min-width: 100px) {
+	.b {
+		color: red;
+	}
+}
+
+@media (width >= 600px) {
+	.c {
+		color: red;
+	}
+}
+
+@media (400px <= width <= 700px) {
+	.d {
+		color: red;
+	}
+}
+
+@media (min-resolution: 2dppx) {
+	.e {
+		color: red;
+	}
+}

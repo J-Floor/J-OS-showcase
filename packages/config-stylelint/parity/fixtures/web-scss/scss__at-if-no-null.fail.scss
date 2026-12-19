@@ -1,0 +1,15 @@
+@if $a == null {
+	.a {
+		color: red;
+	}
+}
+
+@if $a != null {
+	.b {
+		color: red;
+	}
+} @else if $b == null {
+	.c {
+		color: red;
+	}
+}

@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 27,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(-1px + 2px)\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px * 2)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 28,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(var(--a) / 2)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 29,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(-1 * var(--a))\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 28,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

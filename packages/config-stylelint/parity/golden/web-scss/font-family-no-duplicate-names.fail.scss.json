@@ -1,0 +1,107 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 27,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"serif,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 41,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Arial,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 36,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"\"Times\",\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 6,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"font-family\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 3,
+			"column": 22,
+			"endLine": 3,
+			"endColumn": 29,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"Arial\" (font-family-name-quotes)"
+		},
+		{
+			"line": 4,
+			"column": 15,
+			"endLine": 4,
+			"endColumn": 22,
+			"rule": "font-family-name-quotes",
+			"severity": "error",
+			"text": "Expected no quotes around \"Times\" (font-family-name-quotes)"
+		},
+		{
+			"line": 2,
+			"column": 22,
+			"endLine": 2,
+			"endColumn": 27,
+			"rule": "font-family-no-duplicate-names",
+			"severity": "error",
+			"text": "Duplicate font-family name \"serif\" (font-family-no-duplicate-names)"
+		},
+		{
+			"line": 3,
+			"column": 22,
+			"endLine": 3,
+			"endColumn": 29,
+			"rule": "font-family-no-duplicate-names",
+			"severity": "error",
+			"text": "Duplicate font-family name \"Arial\" (font-family-no-duplicate-names)"
+		},
+		{
+			"line": 4,
+			"column": 24,
+			"endLine": 4,
+			"endColumn": 29,
+			"rule": "font-family-no-duplicate-names",
+			"severity": "error",
+			"text": "Duplicate font-family name \"Times\" (font-family-no-duplicate-names)"
+		},
+		{
+			"line": 5,
+			"column": 31,
+			"endLine": 5,
+			"endColumn": 36,
+			"rule": "font-family-no-duplicate-names",
+			"severity": "error",
+			"text": "Duplicate font-family name \"Arial\" (font-family-no-duplicate-names)"
+		},
+		{
+			"line": 5,
+			"column": 31,
+			"endLine": 5,
+			"endColumn": 36,
+			"rule": "font-family-no-missing-generic-family-keyword",
+			"severity": "error",
+			"text": "Missing generic font family (font-family-no-missing-generic-family-keyword)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

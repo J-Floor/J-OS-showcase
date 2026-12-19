@@ -1,0 +1,16 @@
+.a:before {
+	content: "";
+}
+
+.b:after,
+.c:first-line {
+	content: "";
+}
+
+.d::before {
+	content: "";
+}
+
+.e:hover::after {
+	content: "";
+}

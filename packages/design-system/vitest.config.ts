@@ -2,10 +2,9 @@ import { fileURLToPath } from "node:url";
 
 import {
 	codeHealthCoverage,
-	codeHealthReporting,
 	sharedWorkerProjects,
+	solidPlugin,
 } from "@j-os/config-vite";
-import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
 // A bare specifier: Vite's config loader cannot run `import.meta.resolve` under
@@ -20,11 +19,10 @@ const domStorageSetup = fileURLToPath(
 );
 
 export default defineConfig({
-	plugins: [solid({ hot: false })],
+	plugins: [solidPlugin("test")],
 	resolve: { conditions: ["development", "browser"] },
 	test: {
 		environment: "jsdom",
-		...codeHealthReporting,
 		maxWorkers: "100%",
 		projects: sharedWorkerProjects({
 			root: import.meta.dirname,

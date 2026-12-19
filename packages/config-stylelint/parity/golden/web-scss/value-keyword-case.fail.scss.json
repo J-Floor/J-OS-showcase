@@ -1,0 +1,107 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"RED\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"CurrentColor\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Arial,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 14,
+			"endLine": 5,
+			"endColumn": 17,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (all). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 2,
+			"column": 11,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"Block\" to be \"block\" (value-keyword-case)"
+		},
+		{
+			"line": 3,
+			"column": 9,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"RED\" to be \"red\" (value-keyword-case)"
+		},
+		{
+			"line": 4,
+			"column": 12,
+			"endLine": 4,
+			"endColumn": 20,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"ABSOLUTE\" to be \"absolute\" (value-keyword-case)"
+		},
+		{
+			"line": 5,
+			"column": 21,
+			"endLine": 5,
+			"endColumn": 28,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"EASE-IN\" to be \"ease-in\" (value-keyword-case)"
+		},
+		{
+			"line": 6,
+			"column": 9,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"CurrentColor\" to be \"currentcolor\" (value-keyword-case)"
+		},
+		{
+			"line": 7,
+			"column": 22,
+			"endLine": 7,
+			"endColumn": 32,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"SANS-SERIF\" to be \"sans-serif\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

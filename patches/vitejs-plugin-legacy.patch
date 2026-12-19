@@ -1,0 +1,50 @@
+diff --git a/dist/index.js b/dist/index.js
+index ac01ab3c9f594ee436f0d4d4b15caab08602c45d..20e0782ea3bbde7479fcd40e041820aa626a7242 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -334,7 +334,7 @@ function viteLegacyPlugin(options = {}) {
+ 				const polyfillsDiscovered = chunkFileNameToPolyfills.get(chunk.fileName);
+ 				if (polyfillsDiscovered == null) throw new Error(`Internal @vitejs/plugin-legacy error: discovered polyfills for ${chunk.fileName} should exist`);
+ 				if (!isLegacyChunk(chunk)) {
+-					if (options.modernPolyfills && !Array.isArray(options.modernPolyfills) && genModern) await detectPolyfills(raw, modernTargets, assumptions, polyfillsDiscovered.modern);
++					if (options.modernPolyfills && !Array.isArray(options.modernPolyfills) && genModern) await detectModernPolyfills(raw, modernTargets, polyfillsDiscovered.modern);
+ 					const ms = new MagicString(raw);
+ 					if (genLegacy && chunk.isEntry) ms.prepend(createModernChunkLegacyGuard(chunk.fileName));
+ 					if (raw.includes(legacyEnvVarMarker)) {
+@@ -515,6 +515,36 @@ async function detectPolyfills(code, targets, assumptions, list) {
+ 		if (source.startsWith("core-js/") || source.startsWith("regenerator-runtime/")) list.add(source);
+ 	}
+ }
++/**
++* J-OS patch: modern polyfill detection with SWC instead of Babel. SWC's
++* usage-based core-js analysis runs on the chunk; only the core-js and
++* regenerator-runtime imports it adds are kept, its transformed code is
++* discarded. Legacy chunks keep the Babel path above.
++*/
++async function detectModernPolyfills(code, targets, list) {
++	const swc = await import("@swc/core");
++	const analysed = await swc.transform(code, {
++		configFile: false,
++		swcrc: false,
++		isModule: true,
++		sourceMaps: false,
++		jsc: { parser: { syntax: "ecmascript" } },
++		env: {
++			mode: "usage",
++			coreJs: corejsPkg.version,
++			targets,
++			// Babel's `shippedProposals` adds only proposals browsers ship; SWC's
++			// adds every stage proposal core-js has (map.emplace, set.union, ...),
++			// which Babel never selected for these targets.
++			shippedProposals: false
++		}
++	});
++	const module = await swc.parse(analysed.code, { syntax: "ecmascript" });
++	for (const node of module.body) if (node.type === "ImportDeclaration") {
++		const source = node.source.value;
++		if (source.startsWith("core-js/") || source.startsWith("regenerator-runtime/")) list.add(source);
++	}
++}
+ async function buildPolyfillChunk(ctx, mode, imports, bundle, facadeToChunkMap, buildOptions, format, rollupOutputOptions, excludeSystemJS, prependModenChunkLegacyGuard, supportsLegacyOxcMinification, overrideMinifyCompressTarget) {
+ 	const { assetsDir, sourcemap, target } = buildOptions;
+ 	const minifyCompressTarget = overrideMinifyCompressTarget ?? target;

@@ -1,0 +1,10 @@
+.a {
+	background: url(image.png);
+	background: url( image.png );
+	background: url('image.png');
+	background: url(data:image/png;base64,AAAA);
+	background: url("ok.png");
+	background: url(#frag);
+}
+
+@import url(foo.css);

@@ -1,0 +1,170 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#00\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#fffff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#ggg\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#1234567\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#abcdefg\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#fff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 24,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".a\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "color-no-invalid-hex",
+			"severity": "error",
+			"text": "Invalid hex color \"#00\" (color-no-invalid-hex)"
+		},
+		{
+			"line": 3,
+			"column": 9,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "color-no-invalid-hex",
+			"severity": "error",
+			"text": "Invalid hex color \"#fffff\" (color-no-invalid-hex)"
+		},
+		{
+			"line": 4,
+			"column": 9,
+			"endLine": 4,
+			"endColumn": 13,
+			"rule": "color-no-invalid-hex",
+			"severity": "error",
+			"text": "Invalid hex color \"#ggg\" (color-no-invalid-hex)"
+		},
+		{
+			"line": 5,
+			"column": 9,
+			"endLine": 5,
+			"endColumn": 17,
+			"rule": "color-no-invalid-hex",
+			"severity": "error",
+			"text": "Invalid hex color \"#1234567\" (color-no-invalid-hex)"
+		},
+		{
+			"line": 6,
+			"column": 9,
+			"endLine": 6,
+			"endColumn": 17,
+			"rule": "color-no-invalid-hex",
+			"severity": "error",
+			"text": "Invalid hex color \"#abcdefg\" (color-no-invalid-hex)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 7,
+			"column": 18,
+			"endLine": 7,
+			"endColumn": 22,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

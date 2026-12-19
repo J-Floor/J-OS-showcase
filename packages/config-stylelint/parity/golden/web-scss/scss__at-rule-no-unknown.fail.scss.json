@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 3,
+			"endLine": 14,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 2,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 12,
+			"column": 1,
+			"endLine": 16,
+			"endColumn": 2,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 5,
+			"rule": "scss/at-rule-no-unknown",
+			"severity": "error",
+			"text": "Unexpected unknown at-rule \"@foo\" (scss/at-rule-no-unknown)"
+		},
+		{
+			"line": 3,
+			"column": 1,
+			"endLine": 3,
+			"endColumn": 7,
+			"rule": "scss/at-rule-no-unknown",
+			"severity": "error",
+			"text": "Unexpected unknown at-rule \"@Mixin\" (scss/at-rule-no-unknown)"
+		},
+		{
+			"line": 7,
+			"column": 1,
+			"endLine": 7,
+			"endColumn": 14,
+			"rule": "scss/at-rule-no-unknown",
+			"severity": "error",
+			"text": "Unexpected unknown at-rule \"@custom-thing\" (scss/at-rule-no-unknown)"
+		},
+		{
+			"line": 18,
+			"column": 1,
+			"endLine": 18,
+			"endColumn": 10,
+			"rule": "scss/at-rule-no-unknown",
+			"severity": "error",
+			"text": "Unexpected unknown at-rule \"@tailwind\" (scss/at-rule-no-unknown)"
+		},
+		{
+			"line": 20,
+			"column": 1,
+			"endLine": 20,
+			"endColumn": 8,
+			"rule": "scss/at-rule-no-unknown",
+			"severity": "error",
+			"text": "Unexpected unknown at-rule \"@plugin\" (scss/at-rule-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

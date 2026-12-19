@@ -1,0 +1,56 @@
+.a:hover {
+	color: red;
+}
+
+.b:not(:hover) {
+	color: red;
+}
+
+.c:hover,
+.d:focus {
+	color: red;
+}
+
+@media (hover: hover) {
+	.e:hover {
+		color: red;
+	}
+}
+
+@media (min-width: 1px) {
+	.f:hover {
+		color: red;
+	}
+}
+
+@media (hover) {
+	.g:hover {
+		color: red;
+	}
+}
+
+.h {
+	&:hover {
+		color: red;
+	}
+
+	.i:hover & {
+		color: red;
+	}
+}
+
+@media screen and (hover: hover) and (pointer: fine) {
+	.j {
+		&:hover {
+			color: red;
+		}
+	}
+}
+
+.k:HOVER {
+	color: red;
+}
+
+.l:hover:not(.m) {
+	color: red;
+}

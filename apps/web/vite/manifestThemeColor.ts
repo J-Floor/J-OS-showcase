@@ -1,22 +1,19 @@
-import { type InvalidJson, parseJson } from "@j-os/result";
+import type { InvalidJson } from "@j-os/result";
 import { err, ok, type Result } from "neverthrow";
 import type { Plugin, Rollup } from "vite";
 
+import { viteHooks } from "./viteHooks.ts";
+
 const MANIFEST_ASSET = "manifest.webmanifest";
 
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The manifest JSON without its `theme_color` key. */
+/** The manifest JSON without its `theme_color` key, printed as
+ *  `JSON.stringify` prints the parsed object (crates/jos-vite-hooks). */
 export function withoutThemeColor(
 	manifestJson: string
 ): Result<string, InvalidJson | "NotAnObject"> {
-	return parseJson(manifestJson).andThen((manifest) => {
-		if (!isObject(manifest)) return err("NotAnObject" as const);
-		delete manifest["theme_color"];
-		return ok(JSON.stringify(manifest));
-	});
+	const result = viteHooks().withoutThemeColor(manifestJson);
+	if ("error" in result) return err(result.error);
+	return ok(result.json);
 }
 
 /**

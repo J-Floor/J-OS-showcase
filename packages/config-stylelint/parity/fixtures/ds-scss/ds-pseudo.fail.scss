@@ -1,0 +1,20 @@
+.a:hover {
+	color: red;
+}
+
+.b:global(.c) {
+	color: red;
+}
+
+:global(.d) .e {
+	color: red;
+}
+
+.f:unknown {
+	color: red;
+}
+
+.g {
+	--c: #fff;
+	color: var(--jf-x, red);
+}

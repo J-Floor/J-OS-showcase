@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 3,
+			"endLine": 7,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.5\" of \"opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 6,
+			"rule": "keyframe-selector-notation",
+			"severity": "error",
+			"text": "Expected \"from\" to be \"0%\" (keyframe-selector-notation)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 4,
+			"rule": "keyframe-selector-notation",
+			"severity": "error",
+			"text": "Expected \"to\" to be \"100%\" (keyframe-selector-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

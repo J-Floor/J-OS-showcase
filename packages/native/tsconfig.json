@@ -1,0 +1,14 @@
+{
+	"extends": "@j-os/config-typescript/base.json",
+	"compilerOptions": {
+		"types": ["bun"],
+		"noEmit": true,
+		"allowJs": true,
+		"checkJs": true,
+		"resolveJsonModule": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"noUncheckedIndexedAccess": true
+	},
+	"include": ["src/**/*.ts", "src/**/*.js"]
+}

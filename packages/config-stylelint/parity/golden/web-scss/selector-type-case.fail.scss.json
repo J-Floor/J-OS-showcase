@@ -1,0 +1,89 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 2,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"A\" to be \"a\" (selector-type-case)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 4,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"Div\" to be \"div\" (selector-type-case)"
+		},
+		{
+			"line": 5,
+			"column": 7,
+			"endLine": 5,
+			"endColumn": 11,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"Span\" to be \"span\" (selector-type-case)"
+		},
+		{
+			"line": 9,
+			"column": 1,
+			"endLine": 9,
+			"endColumn": 3,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"LI\" to be \"li\" (selector-type-case)"
+		},
+		{
+			"line": 13,
+			"column": 5,
+			"endLine": 13,
+			"endColumn": 6,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"A\" to be \"a\" (selector-type-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

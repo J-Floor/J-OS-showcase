@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 1,
+			"endLine": 6,
+			"endColumn": 3,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Unexpected empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -7,8 +7,8 @@
 	},
 	"type": "module",
 	"scripts": {
-		"test": "vitest run",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"lint": "bun run lint:logic",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts"
 	},
@@ -28,5 +28,12 @@
 		"oxlint": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": false,
+			"coverageReason": "Not risk-scored today: signInMain, readValue and groupLines score above 30 without tests. Add tests, then enable."
+		}
 	}
 }

@@ -6,14 +6,14 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build --mode check",
-		"build:release": "node node_modules/typescript/bin/tsc --noEmit && vite build",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-		"test": "vitest run",
+		"build:release": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit && vite build",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts",
-		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
-		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github"
+		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --formatter github"
 	},
 	"dependencies": {
 		"@j-os/result": "workspace:*",
@@ -23,18 +23,16 @@
 		"qrcode-generator": "2.0.4"
 	},
 	"devDependencies": {
-		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
+		"@swc/core": "1.16.31",
 		"@types/node": "^26.6.11",
 		"@vitejs/plugin-legacy": "catalog:",
-		"@vitest/coverage-v8": "catalog:",
 		"happy-dom": "catalog:",
 		"oxlint": "catalog:",
-		"stylelint": "catalog:",
 		"terser": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
@@ -42,5 +40,11 @@
 	},
 	"browserslist": [
 		"chrome 76"
-	]
+	],
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
+	}
 }

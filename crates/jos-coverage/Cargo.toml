@@ -1,0 +1,20 @@
+[package]
+name = "jos-coverage"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Validates the test run reports a CI run must produce and merges their V8 coverage into per-package LCOV"
+
+[lints]
+workspace = true
+
+[dependencies]
+oxc_coverage_instrument = { git = "https://github.com/J-Floor/oxc-coverage", rev = "9681fe0546392229c29279ea37fcf9afe1ae1351" }
+oxc_coverage_report = { git = "https://github.com/J-Floor/oxc-coverage", rev = "9681fe0546392229c29279ea37fcf9afe1ae1351" }
+oxc_coverage_reports = { git = "https://github.com/J-Floor/oxc-coverage", rev = "9681fe0546392229c29279ea37fcf9afe1ae1351", default-features = false }
+oxc_coverage_types = { git = "https://github.com/J-Floor/oxc-coverage", rev = "9681fe0546392229c29279ea37fcf9afe1ae1351" }
+oxc_coverage_v8 = { git = "https://github.com/J-Floor/oxc-coverage", rev = "9681fe0546392229c29279ea37fcf9afe1ae1351" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"

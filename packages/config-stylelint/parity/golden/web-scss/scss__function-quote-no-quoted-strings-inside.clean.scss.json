@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		},
+		{
+			"line": 3,
+			"column": 9,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

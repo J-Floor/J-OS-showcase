@@ -1,0 +1,15 @@
+@if $a == 1 {
+	.a {
+		color: red;
+	}
+} @else if $b {
+	.b {
+		color: red;
+	}
+}
+
+@if ($a + 1) * 2 == 4 {
+	.c {
+		color: red;
+	}
+}

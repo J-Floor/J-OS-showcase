@@ -1,0 +1,224 @@
+{
+	"warnings": [
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property padding-top. Please use the logical equivalent — padding-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 75,
+			"column": 2,
+			"endLine": 75,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 76,
+			"column": 2,
+			"endLine": 76,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 77,
+			"column": 2,
+			"endLine": 77,
+			"endColumn": 14,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Expected an empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		},
+		{
+			"line": 2,
+			"column": 1,
+			"endLine": 2,
+			"endColumn": 15,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 79,
+			"column": 2,
+			"endLine": 79,
+			"endColumn": 20,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 78,
+			"column": 2,
+			"endLine": 78,
+			"endColumn": 16,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"padding\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 35,
+			"column": 2,
+			"endLine": 35,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 21,
+			"column": 2,
+			"endLine": 21,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"opacity\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"padding\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 89,
+			"column": 2,
+			"endLine": 89,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 16,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"gap\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 23,
+			"column": 15,
+			"endLine": 23,
+			"endColumn": 26,
+			"rule": "font-family-no-missing-generic-family-keyword",
+			"severity": "error",
+			"text": "Missing generic font family (font-family-no-missing-generic-family-keyword)"
+		},
+		{
+			"line": 82,
+			"column": 8,
+			"endLine": 82,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 59,
+			"column": 10,
+			"endLine": 59,
+			"endColumn": 13,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"0 0\" to be \"0\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 33,
+			"column": 9,
+			"endLine": 33,
+			"endColumn": 12,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"RED\" to be \"red\" (value-keyword-case)"
+		},
+		{
+			"line": 34,
+			"column": 9,
+			"endLine": 34,
+			"endColumn": 16,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"Inherit\" to be \"inherit\" (value-keyword-case)"
+		},
+		{
+			"line": 53,
+			"column": 9,
+			"endLine": 53,
+			"endColumn": 21,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"currentColor\" to be \"currentcolor\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

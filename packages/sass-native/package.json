@@ -1,0 +1,38 @@
+{
+	"name": "sass",
+	"version": "0.0.0-jos",
+	"private": true,
+	"description": "J-OS: the `sass` module Vite and the tests load. It is sasso's native engine (J-Floor/sasso, pinned in @j-os/native), never Dart Sass, sass-embedded or Wasm.",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		}
+	},
+	"scripts": {
+		"test": "bun test",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun ../../packages/lint-typed/src/cli.ts",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts}\"",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
+	},
+	"dependencies": {
+		"@j-os/native": "workspace:*"
+	},
+	"devDependencies": {
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
+		"oxlint": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
+	}
+}

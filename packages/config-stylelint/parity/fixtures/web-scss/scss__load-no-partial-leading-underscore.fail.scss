@@ -1,0 +1,8 @@
+@use "_foo";
+@use "dir/_bar";
+@import "_baz";
+@forward "../_qux";
+@use "ok";
+@use "sass:math";
+@use "~pkg/_x";
+@use "https://example.com/_y";

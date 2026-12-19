@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 8,
+			"endLine": 1,
+			"endColumn": 15,
+			"rule": "scss/at-mixin-pattern",
+			"severity": "error",
+			"text": "Expected mixin name \"myMixin\" to be kebab-case (scss/at-mixin-pattern)"
+		},
+		{
+			"line": 5,
+			"column": 8,
+			"endLine": 5,
+			"endColumn": 16,
+			"rule": "scss/at-mixin-pattern",
+			"severity": "error",
+			"text": "Expected mixin name \"My_mixin\" to be kebab-case (scss/at-mixin-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

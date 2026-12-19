@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#fff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#ffff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#ffffff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 18,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#ffffffff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 28,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".a\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 4,
+			"column": 9,
+			"endLine": 4,
+			"endColumn": 16,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#ffffff\" to be \"#fff\" (color-hex-length)"
+		},
+		{
+			"line": 5,
+			"column": 9,
+			"endLine": 5,
+			"endColumn": 18,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#ffffffff\" to be \"#ffff\" (color-hex-length)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

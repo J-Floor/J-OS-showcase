@@ -1,31 +1,59 @@
 {
 	"repo": "J-Floor/tsrs",
-	"tag": "jos-v7.1.0-rc.4-5",
-	"typescript": "7.1.1-rc",
-	"platforms": {
-		"linux-x64": {
-			"asset": "tsrs-lint-linux-amd64",
-			"sha256": "461019018925bd8444a58b3dee32689d2fc3fdf9189485eecc7fddcd379b2235"
+	"tag": "jos-v7.1.0-rc.4-6",
+	"typescript": "7.0.2",
+	"tools": {
+		"tsrs": {
+			"linux-x64": {
+				"asset": "tsrs-linux-amd64",
+				"sha256": "e922c18308bcfe698da9c9c55df217903edaee4e6b622c3678b0421f2d030f02"
+			},
+			"linux-arm64": {
+				"asset": "tsrs-linux-arm64",
+				"sha256": "8d885cc864297cbf2c042769eb60e85262964b7ba27e72840e23d4265239cd96"
+			},
+			"darwin-arm64": {
+				"asset": "tsrs-darwin-arm64",
+				"sha256": "cea585427684726bc374d0e85cfe26d64922d4cc6139fbfc74959849aa595d57"
+			},
+			"darwin-x64": {
+				"asset": "tsrs-darwin-amd64",
+				"sha256": "30fc393941ba9cc14bb0bcc121974c7ac7474bf930d044a851e30cfa16dcc30e"
+			},
+			"win32-x64": {
+				"asset": "tsrs-windows-amd64.exe",
+				"sha256": "ba636c08f594d67199ff8742365722cba50e0a33706b61cb197304a7931e06b0"
+			},
+			"win32-arm64": {
+				"asset": "tsrs-windows-arm64.exe",
+				"sha256": "c82acbc6b159d02ae498e9751ec8fa1aeb8f68a5a1e72003463660b2d6911cce"
+			}
 		},
-		"linux-arm64": {
-			"asset": "tsrs-lint-linux-arm64",
-			"sha256": "a2d91d96271a98ceddbfed68c037bde411dc9cbe9fcaeeb205a5c474f213392e"
-		},
-		"darwin-arm64": {
-			"asset": "tsrs-lint-darwin-arm64",
-			"sha256": "76a17deaea733c48f8ae7d2243baf4de4d656cbbdfd6de472344ba61761d99eb"
-		},
-		"darwin-x64": {
-			"asset": "tsrs-lint-darwin-amd64",
-			"sha256": "83a41dff7931d647c0b849f2d6c0f0098724d6180b4d0485b3d36f06442675fe"
-		},
-		"win32-x64": {
-			"asset": "tsrs-lint-windows-amd64.exe",
-			"sha256": "e6eac5d9c99675ea7013af58747d2cc70644fac127c4c725155a5fc5edcbb2c1"
-		},
-		"win32-arm64": {
-			"asset": "tsrs-lint-windows-arm64.exe",
-			"sha256": "6c7d0b0bbdb29e58855596651b18b77a8c177d7b65d32c30fab4c6b64f974b33"
+		"tsrs-lint": {
+			"linux-x64": {
+				"asset": "tsrs-lint-linux-amd64",
+				"sha256": "63e441837a6b5b4ebd49ee508e68d2c43e2f2bc2747022df6e22cb3561c8d529"
+			},
+			"linux-arm64": {
+				"asset": "tsrs-lint-linux-arm64",
+				"sha256": "91c6d356ed174d340a1f8c656cccc5905e0d0c4ecf9169a160e1a0aa843701db"
+			},
+			"darwin-arm64": {
+				"asset": "tsrs-lint-darwin-arm64",
+				"sha256": "b84ea358f174c3fc65076bc57baac7ae24cfcf4a04d95bc6a9e95a82ce9c2229"
+			},
+			"darwin-x64": {
+				"asset": "tsrs-lint-darwin-amd64",
+				"sha256": "320c846598620646aaeadd0e771597d02b9c4e7ff4337d46877a292990dde7d9"
+			},
+			"win32-x64": {
+				"asset": "tsrs-lint-windows-amd64.exe",
+				"sha256": "ac3899878d33611b106be3ad6ec241faf085a4de7a19535c96db55cc00979473"
+			},
+			"win32-arm64": {
+				"asset": "tsrs-lint-windows-arm64.exe",
+				"sha256": "c053f9b01fa02178cc2abe8f36b0802f683cc74f572a84412936f6bb6311cdec"
+			}
 		}
 	}
 }

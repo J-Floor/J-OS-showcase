@@ -1,0 +1,27 @@
+{
+	"repo": "J-Floor/gale",
+	"tag": "jos-v0.4.3-1",
+	"stylelintVersion": "17.16.0",
+	"platforms": {
+		"darwin-arm64": {
+			"asset": "gale-darwin-arm64",
+			"sha256": "3c09745f2adc1152027425ebf14d0f8ee2f1af0d9110bd87178fa18689e68bd1"
+		},
+		"darwin-x64": {
+			"asset": "gale-darwin-amd64",
+			"sha256": "4fa1ec3e714369bd025aeb904cb22ddef51fbaa758701fe24a678d0f3321e3b1"
+		},
+		"linux-arm64": {
+			"asset": "gale-linux-arm64",
+			"sha256": "a28381a65ace476edbe10f4ea74c6601ff0d26208e6b8e5adf55f604bc650b76"
+		},
+		"linux-x64": {
+			"asset": "gale-linux-amd64",
+			"sha256": "f6421e5c79013d4b6242d8bc249e57905c3a86e10cc8ac8b67b45707e8a2cca1"
+		},
+		"win32-x64": {
+			"asset": "gale-windows-amd64.exe",
+			"sha256": "e57d99bacd22741c3492e88069227f81ba69952da4a20dc394b5645f601841f2"
+		}
+	}
+}

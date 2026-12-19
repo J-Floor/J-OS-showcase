@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 5,
+			"column": 14,
+			"endLine": 5,
+			"endColumn": 37,
+			"rule": "value-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed value \"-webkit-linear-gradient\" (value-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,6 @@
+.a {
+	width: unquote(foo);
+	height: unquote(foo bar);
+	width: unquote("foo");
+	width: unquote($x);
+}

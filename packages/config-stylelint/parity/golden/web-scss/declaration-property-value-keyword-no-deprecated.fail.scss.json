@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 12,
+			"endLine": 2,
+			"endColumn": 19,
+			"rule": "declaration-property-value-keyword-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"overlay\" to be \"auto\" (declaration-property-value-keyword-no-deprecated)"
+		},
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 24,
+			"rule": "declaration-property-value-keyword-no-deprecated",
+			"severity": "error",
+			"text": "Deprecated keyword \"break-word\" for property \"word-break\" (declaration-property-value-keyword-no-deprecated)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 18,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"page-break-after\" to be \"break-after\" (property-no-deprecated)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

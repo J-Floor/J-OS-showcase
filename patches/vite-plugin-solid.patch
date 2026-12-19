@@ -1,0 +1,324 @@
+diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
+index 4a7d7d8217d18fbb7f42ded2de92b0b5e725e928..fc5134a86561e29f928a71485adf3a4dfff8c9d5 100644
+--- a/dist/cjs/index.cjs
++++ b/dist/cjs/index.cjs
+@@ -1,9 +1,7 @@
+ 'use strict';
+ 
+ var babel = require('@babel/core');
+-var solid = require('babel-preset-solid');
+ var fs = require('fs');
+-var mergeAnything = require('merge-anything');
+ var module$1 = require('module');
+ var path = require('path');
+ var solidRefresh = require('solid-refresh/babel');
+@@ -157,7 +155,7 @@ function solidPlugin(options = {}) {
+   // get the `browser` condition (see `configResolved` below).
+   let domTestRuntimeInlined = false;
+   let ssrBrowserAdded = false;
+-  return {
++  const solidCompilePlugin = {
+     name: 'solid',
+     enforce: 'pre',
+     async config(userConfig, {
+@@ -409,7 +407,6 @@ function solidPlugin(options = {}) {
+       if (!(/\.[mc]?[tj]sx$/i.test(id) || allExtensions.includes(currentFileExtension))) {
+         return null;
+       }
+-      const inNodeModules = /node_modules/.test(id);
+       let solidOptions;
+       if (options.ssr) {
+         if (isSsr) {
+@@ -435,20 +432,6 @@ function solidPlugin(options = {}) {
+         };
+       }
+ 
+-      // We need to know if the current file extension has a typescript options tied to it
+-      const shouldBeProcessedWithTypescript = /\.[mc]?tsx$/i.test(id) || extensionsToWatch.some(extension => {
+-        if (typeof extension === 'string') {
+-          return extension.includes('tsx');
+-        }
+-        const [extensionName, extensionOptions] = extension;
+-        if (extensionName !== currentFileExtension) return false;
+-        return extensionOptions.typescript;
+-      });
+-      const plugins = ['jsx'];
+-      if (shouldBeProcessedWithTypescript) {
+-        plugins.push('typescript');
+-      }
+-
+       // babel-plugin-jsx-dom-expressions >= 0.40.10 omits the client template of
+       // `$ServerOnly` elements by default, so re-creating such an element outside
+       // of hydration throws "template is not a function". Solid Refresh does
+@@ -461,44 +444,75 @@ function solidPlugin(options = {}) {
+         } : {}),
+         ...(options.solid || {})
+       };
+-      const opts = {
++      // J-OS patch: the native Solid compiler (passed in as `compile`)
++      // replaces babel-preset-solid. HMR registration runs first, in the
++      // separate `solid:refresh` plugin below.
++      if (options.babel) {
++        throw new Error('vite-plugin-solid (J-OS): the `babel` option is not supported; Solid JSX compiles with the native compiler');
++      }
++      if (typeof options.compile !== 'function') {
++        throw new Error('vite-plugin-solid (J-OS): pass `compile` (the native Solid compiler); use solidPlugin from @j-os/config-vite');
++      }
++      const {
++        code,
++        map
++      } = await options.compile(source, id, presetOptions);
++      return {
++        code,
++        map
++      };
++    }
++  };
++
++  // solid-refresh 0.6.3's Babel plugin, alone, on the original source: the
++  // same pass that ran ahead of the JSX transform in one Babel run. Dev
++  // server only, client modules outside node_modules.
++  const solidRefreshPlugin = {
++    name: 'solid:refresh',
++    enforce: 'pre',
++    apply: 'serve',
++    async transform(source, id, transformOptions) {
++      const isSsr = this.environment ? this.environment.config.consumer === 'server' : Boolean(transformOptions?.ssr);
++      if (!needHmr || isSsr || !filter(id)) return null;
++      const extensionsToWatch = options.extensions || [];
++      const allExtensions = extensionsToWatch.map(extension => typeof extension === 'string' ? extension : extension[0]);
++      id = getTransformPath(id, path => /\.[mc]?[tj]sx$/i.test(path) || allExtensions.includes(getExtension(path)));
++      const currentFileExtension = getExtension(id);
++      if (!(/\.[mc]?[tj]sx$/i.test(id) || allExtensions.includes(currentFileExtension))) return null;
++      if (/node_modules/.test(id)) return null;
++      const shouldBeProcessedWithTypescript = /\.[mc]?tsx$/i.test(id) || extensionsToWatch.some(extension => {
++        if (typeof extension === 'string') {
++          return extension.includes('tsx');
++        }
++        const [extensionName, extensionOptions] = extension;
++        if (extensionName !== currentFileExtension) return false;
++        return extensionOptions.typescript;
++      });
++      const {
++        code,
++        map
++      } = await babel__namespace.transformAsync(source, {
+         root: projectRoot,
+         filename: id,
+         sourceFileName: id,
+-        presets: [[solid, presetOptions]],
+-        plugins: needHmr && !isSsr && !inNodeModules ? [[solidRefresh, {
++        plugins: [[solidRefresh, {
+           bundler: 'vite'
+-        }]] : [],
++        }]],
+         ast: false,
+         sourceMaps: true,
+         configFile: false,
+         babelrc: false,
+         parserOpts: {
+-          plugins
+-        }
+-      };
+-
+-      // Default value for babel user options
+-      let babelUserOptions = {};
+-      if (options.babel) {
+-        if (typeof options.babel === 'function') {
+-          const babelOptions = options.babel(source, id, isSsr);
+-          babelUserOptions = babelOptions instanceof Promise ? await babelOptions : babelOptions;
+-        } else {
+-          babelUserOptions = options.babel;
++          plugins: shouldBeProcessedWithTypescript ? ['jsx', 'typescript'] : ['jsx']
+         }
+-      }
+-      const babelOptions = mergeAnything.mergeAndConcat(babelUserOptions, opts);
+-      const {
+-        code,
+-        map
+-      } = await babel__namespace.transformAsync(source, babelOptions);
++      });
+       return {
+         code,
+         map
+       };
+     }
+   };
++  return [solidRefreshPlugin, solidCompilePlugin];
+ }
+ 
+ module.exports = solidPlugin;
+diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
+index c746153189bbb5a909bb95b84afa6ee97abb4e99..0c29c9fe54162f7c4bc474c4f28230f0ddd4d153 100644
+--- a/dist/esm/index.mjs
++++ b/dist/esm/index.mjs
+@@ -1,7 +1,5 @@
+ import * as babel from '@babel/core';
+-import solid from 'babel-preset-solid';
+ import { readFileSync, realpathSync, existsSync } from 'fs';
+-import { mergeAndConcat } from 'merge-anything';
+ import { createRequire } from 'module';
+ import path from 'path';
+ import solidRefresh from 'solid-refresh/babel';
+@@ -135,7 +133,7 @@ function solidPlugin(options = {}) {
+   // get the `browser` condition (see `configResolved` below).
+   let domTestRuntimeInlined = false;
+   let ssrBrowserAdded = false;
+-  return {
++  const solidCompilePlugin = {
+     name: 'solid',
+     enforce: 'pre',
+     async config(userConfig, {
+@@ -387,7 +385,6 @@ function solidPlugin(options = {}) {
+       if (!(/\.[mc]?[tj]sx$/i.test(id) || allExtensions.includes(currentFileExtension))) {
+         return null;
+       }
+-      const inNodeModules = /node_modules/.test(id);
+       let solidOptions;
+       if (options.ssr) {
+         if (isSsr) {
+@@ -413,20 +410,6 @@ function solidPlugin(options = {}) {
+         };
+       }
+ 
+-      // We need to know if the current file extension has a typescript options tied to it
+-      const shouldBeProcessedWithTypescript = /\.[mc]?tsx$/i.test(id) || extensionsToWatch.some(extension => {
+-        if (typeof extension === 'string') {
+-          return extension.includes('tsx');
+-        }
+-        const [extensionName, extensionOptions] = extension;
+-        if (extensionName !== currentFileExtension) return false;
+-        return extensionOptions.typescript;
+-      });
+-      const plugins = ['jsx'];
+-      if (shouldBeProcessedWithTypescript) {
+-        plugins.push('typescript');
+-      }
+-
+       // babel-plugin-jsx-dom-expressions >= 0.40.10 omits the client template of
+       // `$ServerOnly` elements by default, so re-creating such an element outside
+       // of hydration throws "template is not a function". Solid Refresh does
+@@ -439,44 +422,75 @@ function solidPlugin(options = {}) {
+         } : {}),
+         ...(options.solid || {})
+       };
+-      const opts = {
++      // J-OS patch: the native Solid compiler (passed in as `compile`)
++      // replaces babel-preset-solid. HMR registration runs first, in the
++      // separate `solid:refresh` plugin below.
++      if (options.babel) {
++        throw new Error('vite-plugin-solid (J-OS): the `babel` option is not supported; Solid JSX compiles with the native compiler');
++      }
++      if (typeof options.compile !== 'function') {
++        throw new Error('vite-plugin-solid (J-OS): pass `compile` (the native Solid compiler); use solidPlugin from @j-os/config-vite');
++      }
++      const {
++        code,
++        map
++      } = await options.compile(source, id, presetOptions);
++      return {
++        code,
++        map
++      };
++    }
++  };
++
++  // solid-refresh 0.6.3's Babel plugin, alone, on the original source: the
++  // same pass that ran ahead of the JSX transform in one Babel run. Dev
++  // server only, client modules outside node_modules.
++  const solidRefreshPlugin = {
++    name: 'solid:refresh',
++    enforce: 'pre',
++    apply: 'serve',
++    async transform(source, id, transformOptions) {
++      const isSsr = this.environment ? this.environment.config.consumer === 'server' : Boolean(transformOptions?.ssr);
++      if (!needHmr || isSsr || !filter(id)) return null;
++      const extensionsToWatch = options.extensions || [];
++      const allExtensions = extensionsToWatch.map(extension => typeof extension === 'string' ? extension : extension[0]);
++      id = getTransformPath(id, path => /\.[mc]?[tj]sx$/i.test(path) || allExtensions.includes(getExtension(path)));
++      const currentFileExtension = getExtension(id);
++      if (!(/\.[mc]?[tj]sx$/i.test(id) || allExtensions.includes(currentFileExtension))) return null;
++      if (/node_modules/.test(id)) return null;
++      const shouldBeProcessedWithTypescript = /\.[mc]?tsx$/i.test(id) || extensionsToWatch.some(extension => {
++        if (typeof extension === 'string') {
++          return extension.includes('tsx');
++        }
++        const [extensionName, extensionOptions] = extension;
++        if (extensionName !== currentFileExtension) return false;
++        return extensionOptions.typescript;
++      });
++      const {
++        code,
++        map
++      } = await babel.transformAsync(source, {
+         root: projectRoot,
+         filename: id,
+         sourceFileName: id,
+-        presets: [[solid, presetOptions]],
+-        plugins: needHmr && !isSsr && !inNodeModules ? [[solidRefresh, {
++        plugins: [[solidRefresh, {
+           bundler: 'vite'
+-        }]] : [],
++        }]],
+         ast: false,
+         sourceMaps: true,
+         configFile: false,
+         babelrc: false,
+         parserOpts: {
+-          plugins
+-        }
+-      };
+-
+-      // Default value for babel user options
+-      let babelUserOptions = {};
+-      if (options.babel) {
+-        if (typeof options.babel === 'function') {
+-          const babelOptions = options.babel(source, id, isSsr);
+-          babelUserOptions = babelOptions instanceof Promise ? await babelOptions : babelOptions;
+-        } else {
+-          babelUserOptions = options.babel;
++          plugins: shouldBeProcessedWithTypescript ? ['jsx', 'typescript'] : ['jsx']
+         }
+-      }
+-      const babelOptions = mergeAndConcat(babelUserOptions, opts);
+-      const {
+-        code,
+-        map
+-      } = await babel.transformAsync(source, babelOptions);
++      });
+       return {
+         code,
+         map
+       };
+     }
+   };
++  return [solidRefreshPlugin, solidCompilePlugin];
+ }
+ 
+ export { solidPlugin as default };
+diff --git a/dist/types/src/index.d.ts b/dist/types/src/index.d.ts
+index c1decebaae566609daec7fee1867027af285801e..3ccdac52b400dc5c425724b1b2ef489aad30da10 100644
+--- a/dist/types/src/index.d.ts
++++ b/dist/types/src/index.d.ts
+@@ -6,6 +6,15 @@ export interface ExtensionOptions {
+ }
+ /** Configuration options for vite-plugin-solid. */
+ export interface Options {
++    /**
++     * J-OS patch: compiles one module's JSX (the native Solid compiler).
++     * Receives the source, the module id and the babel-plugin-jsx-dom-expressions
++     * options chosen for it (generate, hydratable, ...).
++     */
++    compile: (source: string, id: string, options: Record<string, unknown>) => Promise<{
++        code: string;
++        map: unknown;
++    }>;
+     /**
+      * A [picomatch](https://github.com/micromatch/picomatch) pattern, or array of patterns, which specifies the files
+      * the plugin should operate on.
+@@ -147,4 +156,4 @@ export interface Options {
+         builtIns?: string[];
+     };
+ }
+-export default function solidPlugin(options?: Partial<Options>): Plugin;
++export default function solidPlugin(options?: Partial<Options>): Plugin[];

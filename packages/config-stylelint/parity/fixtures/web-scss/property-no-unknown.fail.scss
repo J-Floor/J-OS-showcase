@@ -1,0 +1,16 @@
+.a {
+	colr: red;
+	-foo-bar: 1;
+	margn: 0;
+	COLORR: red;
+	$sass-var: 1;
+	--custom-prop: 1;
+	foo: bar;
+	font-sizee: 1px;
+}
+
+.b {
+	nested: {
+		colr: red;
+	}
+}

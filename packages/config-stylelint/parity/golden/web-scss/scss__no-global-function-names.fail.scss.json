@@ -1,0 +1,152 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 5,
+			"endLine": 1,
+			"endColumn": 12,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected map.get instead of map-get (scss/no-global-function-names)"
+		},
+		{
+			"line": 2,
+			"column": 5,
+			"endLine": 2,
+			"endColumn": 11,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected color.adjust($color, $lightness: -$amount) instead of darken($color, $amount) (scss/no-global-function-names)"
+		},
+		{
+			"line": 3,
+			"column": 5,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected math.percentage instead of percentage (scss/no-global-function-names)"
+		},
+		{
+			"line": 4,
+			"column": 5,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected color.adjust($color, $lightness: $amount) instead of lighten($color, $amount) (scss/no-global-function-names)"
+		},
+		{
+			"line": 5,
+			"column": 5,
+			"endLine": 5,
+			"endColumn": 8,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected list.nth instead of nth (scss/no-global-function-names)"
+		},
+		{
+			"line": 6,
+			"column": 5,
+			"endLine": 6,
+			"endColumn": 15,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.length instead of str-length (scss/no-global-function-names)"
+		},
+		{
+			"line": 7,
+			"column": 5,
+			"endLine": 7,
+			"endColumn": 9,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected math.unit instead of unit (scss/no-global-function-names)"
+		},
+		{
+			"line": 8,
+			"column": 5,
+			"endLine": 8,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected map.merge instead of map-merge (scss/no-global-function-names)"
+		},
+		{
+			"line": 11,
+			"column": 5,
+			"endLine": 11,
+			"endColumn": 8,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected color.mix instead of mix (scss/no-global-function-names)"
+		},
+		{
+			"line": 12,
+			"column": 5,
+			"endLine": 12,
+			"endColumn": 13,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected math.is-unitless instead of unitless (scss/no-global-function-names)"
+		},
+		{
+			"line": 13,
+			"column": 5,
+			"endLine": 13,
+			"endColumn": 19,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected color.adjust($color, $alpha: -$amount) instead of transparentize($color, $amount) (scss/no-global-function-names)"
+		},
+		{
+			"line": 14,
+			"column": 5,
+			"endLine": 14,
+			"endColumn": 17,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected color.adjust instead of adjust-color (scss/no-global-function-names)"
+		},
+		{
+			"line": 15,
+			"column": 5,
+			"endLine": 15,
+			"endColumn": 15,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected math.compatible instead of comparable (scss/no-global-function-names)"
+		},
+		{
+			"line": 10,
+			"column": 19,
+			"endLine": 10,
+			"endColumn": 22,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (alpha-value-notation)"
+		},
+		{
+			"line": 10,
+			"column": 5,
+			"endLine": 10,
+			"endColumn": 9,
+			"rule": "color-function-alias-notation",
+			"severity": "error",
+			"text": "Expected \"rgba\" to be \"rgb\" (color-function-alias-notation)"
+		},
+		{
+			"line": 10,
+			"column": 5,
+			"endLine": 10,
+			"endColumn": 23,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

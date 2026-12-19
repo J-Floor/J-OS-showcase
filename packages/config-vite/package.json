@@ -13,13 +13,22 @@
 		}
 	},
 	"scripts": {
+		"test": "bun test",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"lint": "bun run lint:logic",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts index.js && bun ../../packages/lint-typed/src/cli.ts",
-		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts index.js src && bun ../../packages/lint-typed/src/cli.ts",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\" \"src/**/*.{ts,json}\""
+	},
+	"dependencies": {
+		"@j-os/native": "workspace:*",
+		"chai": "^6.3.0",
+		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
 		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
 		"oxlint": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
@@ -27,5 +36,11 @@
 	},
 	"peerDependencies": {
 		"vite-plugin-solid": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
 	}
 }

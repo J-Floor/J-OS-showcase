@@ -49,6 +49,10 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         uses: ./.github/actions/install
 
+      - name: Native build tools
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/native
+
       # agreements:check recompiles the committed PDFs; Typst versions differ byte for byte, so pin 0.15.0.
       - name: Install Typst
         if: steps.scope.outputs.docs-only != 'true'
@@ -105,18 +109,31 @@ jobs:
             git push origin HEAD:${{ github.ref_name }}
           fi
 
-      # One turbo run so Stylelint, the design-system bundle check and the
+      # The pinned Gale binary that lint:style downloads and checks;
+      # keyed by the pin, so it downloads once per release.
+      - name: Gale binary cache
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/gale
+          key: gale-${{ runner.os }}-${{ hashFiles('packages/config-stylelint/src/pin.json') }}
+
+      # One turbo run so Gale, the design-system bundle check and the
       # generated-file checks execute concurrently. Typecheck and builds run
       # in their own jobs, so the three jobs execute in parallel. Lint runs in
       # its own job too.
-      - name: Stylelint, bundle check, generated-file checks
+      - name: Style lint (Gale), bundle check, generated-file checks
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:style:ci lint:bundles email:check agreements:check${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+        run: bunx --bun turbo run lint:style:ci lint:bundles email:check agreements:check${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
 
       # Outside --affected on purpose: icons:check belongs to the design system
       # but scans the apps' sources for icon names, so a PR that only touches
       # an app must still run it (turbo caches it by those inputs). Under
       # --affected it was skipped there and failed on main after merge.
+      - name: Build quality gate
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/quality-gate
+
       - name: Icon font covers every icon name in use
         if: steps.scope.outputs.docs-only != 'true'
         run: bunx --bun turbo run icons:check
@@ -170,10 +187,21 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
+      # The pinned tsrs binaries (the compiler typecheck runs and the
+      # tsrs-lint runner); keyed by the pin, so they download once per release.
+      - name: tsrs binaries cache
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/tsrs
+            .cache/tsrs-lint
+          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+
       - name: Typecheck
         id: typecheck
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+        run: bunx --bun turbo run typecheck${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
 
       # --affected skips @j-os/web#typecheck when the PR does not touch the
       # web app, and the Typecheck step still reports success. Read the run summary:
@@ -235,6 +263,10 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         uses: ./.github/actions/install
 
+      - name: Native build tools
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/native
+
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
       - name: Turborepo remote cache
@@ -248,7 +280,7 @@ jobs:
       # build would otherwise pass its PR and turn main red.
       - name: Builds
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --summarize
+        run: bunx --bun turbo run build build:demo${{ github.event_name == 'pull_request' && ' --affected' || '' }} --summarize
 
       - name: Turbo task times
         if: always() && steps.scope.outputs.docs-only != 'true'
@@ -317,21 +349,23 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
-      # The pinned tsrs-lint binary that lint:typed downloads and checks;
-      # keyed by the pin, so it downloads once per release.
-      - name: tsrs-lint binary cache
+      # The pinned tsrs binaries (the compiler typecheck runs and the
+      # tsrs-lint runner); keyed by the pin, so they download once per release.
+      - name: tsrs binaries cache
         if: steps.scope.outputs.docs-only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .cache/tsrs-lint
-          key: tsrs-lint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+          path: |
+            .cache/tsrs
+            .cache/tsrs-lint
+          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
 
       # Two tasks at a time: each package's lint:typed leg peaks under 1 GB, so
-      # two fit the 7 GB runner. The typed rules run in tsrs-lint only, never a
-      # second program through oxlint.
+      # two fit the 7 GB runner. The typed rules run in tsrs-lint's jos runner
+      # only, never a second program through oxlint.
       - name: Lint (oxlint and lint:typed)
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue --concurrency=2
+        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --concurrency=2
 
       - name: Lint (root scripts)
         if: steps.scope.outputs.docs-only != 'true'

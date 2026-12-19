@@ -19,16 +19,16 @@
 		"./utils.scss": "./src/styles/utils.scss"
 	},
 	"scripts": {
-		"test": "vitest run",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,tsx,scss}\"",
 		"lint": "bun run lint:logic && bun run lint:style && bun run lint:bundles",
 		"lint:bundles": "bun scripts/check-bundles.ts",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src demo scripts && bun ../../packages/lint-typed/src/cli.ts",
-		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
-		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --formatter github",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"icons:build": "bun scripts/build-icons.ts",
-		"icons:check": "bun scripts/build-icons.ts --check",
+		"icons:check": "cargo run --quiet --release --locked -p jos-quality -- --repo ../.. icons-check",
 		"demo": "vite --config demo/vite.config.ts",
 		"build:demo": "vite build --config demo/vite.config.ts"
 	},
@@ -51,7 +51,6 @@
 		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
-		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@fontsource-variable/material-symbols-sharp": "^5.3.12",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
@@ -62,14 +61,12 @@
 		"@testing-library/jest-dom": "catalog:",
 		"@types/canvas-confetti": "^1.9.0",
 		"@types/fontkit": "^2.0.9",
-		"@vitest/coverage-v8": "catalog:",
 		"fontkit": "^3.0.0",
 		"happy-dom": "catalog:",
 		"jsdom": "catalog:",
 		"oxlint": "catalog:",
-		"sass": "catalog:",
+		"sass": "workspace:*",
 		"solid-js": "catalog:",
-		"stylelint": "catalog:",
 		"subset-font": "^2.10.0",
 		"typescript": "catalog:",
 		"vite": "catalog:",
@@ -78,5 +75,11 @@
 	},
 	"peerDependencies": {
 		"solid-js": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
 	}
 }

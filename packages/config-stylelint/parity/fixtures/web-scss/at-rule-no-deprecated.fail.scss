@@ -1,0 +1,9 @@
+@-moz-document url-prefix() {
+	.a {
+		color: red;
+	}
+}
+
+@viewport {
+	width: device-width;
+}

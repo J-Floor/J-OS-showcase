@@ -1,0 +1,71 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 1,
+			"column": 3,
+			"endLine": 1,
+			"endColumn": 30,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-webkit-input-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 18,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \":-moz-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 6,
+			"column": 1,
+			"endLine": 6,
+			"endColumn": 17,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-moz-selection\" (selector-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

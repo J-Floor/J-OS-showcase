@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"green\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 8,
+			"endLine": 9,
+			"endColumn": 9,
+			"rule": "scss/no-duplicate-mixins",
+			"severity": "error",
+			"text": "Unexpected duplicate mixin a (scss/no-duplicate-mixins)"
+		},
+		{
+			"line": 14,
+			"column": 9,
+			"endLine": 14,
+			"endColumn": 10,
+			"rule": "scss/no-duplicate-mixins",
+			"severity": "error",
+			"text": "Unexpected duplicate mixin a (scss/no-duplicate-mixins)"
+		},
+		{
+			"line": 19,
+			"column": 8,
+			"endLine": 19,
+			"endColumn": 9,
+			"rule": "scss/no-duplicate-mixins",
+			"severity": "error",
+			"text": "Unexpected duplicate mixin b (scss/no-duplicate-mixins)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

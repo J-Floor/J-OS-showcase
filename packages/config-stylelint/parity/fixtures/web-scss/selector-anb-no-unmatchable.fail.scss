@@ -1,0 +1,27 @@
+a:nth-child(0) {
+	color: red;
+}
+
+a:nth-last-of-type(0n) {
+	color: red;
+}
+
+a:nth-child(0n+0) {
+	color: red;
+}
+
+a:nth-child(-n) {
+	color: red;
+}
+
+a:nth-child(n+1) {
+	color: red;
+}
+
+a:nth-child(-1n+0) {
+	color: red;
+}
+
+a:nth-child(2n+1) {
+	color: red;
+}

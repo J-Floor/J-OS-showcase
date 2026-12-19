@@ -1,0 +1,22 @@
+{
+	"repo": "J-Floor/turbo-test",
+	"tag": "jos-v0.8.10-2",
+	"platforms": {
+		"darwin-arm64": {
+			"asset": "turbo-test-darwin-arm64",
+			"sha256": "02e8064576fece64d60bb2cd307167afdb28f846f049ea6ca1364eb260d76c63"
+		},
+		"linux-arm64": {
+			"asset": "turbo-test-linux-arm64",
+			"sha256": "5e0c5fb262d20c89d47438b16615b8bb3fe57149b77c1bb5a316033a37d442c9"
+		},
+		"linux-x64": {
+			"asset": "turbo-test-linux-x64",
+			"sha256": "d4032dbeec5f6fd6c32c75c491d755a244b8ff780a16143dfb0a8e6f5007e2ec"
+		},
+		"win32-x64": {
+			"asset": "turbo-test-win32-x64.exe",
+			"sha256": "0714a7521696edaacbc1c0c2cbd4324be162d1339b8fb7dca4a6330f345e98d1"
+		}
+	}
+}

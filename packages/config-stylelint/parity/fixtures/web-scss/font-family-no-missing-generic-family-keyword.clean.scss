@@ -1,0 +1,14 @@
+.a {
+	font-family: Arial, sans-serif;
+	font-family: var(--font);
+	font: 12px Arial, serif;
+	font: inherit;
+	font-family: inherit;
+	font-family: system-ui;
+	font-family: -apple-system, BlinkMacSystemFont, monospace;
+}
+
+@font-face {
+	font-family: "Foo";
+	src: url("foo.woff2");
+}

@@ -1,0 +1,13 @@
+@media (hover: hover) {
+	.a:hover {
+		color: red;
+	}
+}
+
+.b:focus-visible {
+	color: red;
+}
+
+.c:not(:hover) {
+	color: red;
+}

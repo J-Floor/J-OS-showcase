@@ -1,0 +1,15 @@
+@use "sass:map";
+@use "sass:math";
+@use "sass:color";
+@use "sass:list";
+
+$a: map.get($m, key);
+$b: color.adjust(red, $lightness: -10%);
+$c: math.percentage(0.5);
+$d: list.nth($list, 1);
+$e: if($x, 1, 2);
+$f: rgba(0, 0, 0, 0.5);
+$g: rgb(0 0 0);
+$h: calc(1px + 2px);
+$i: min(1px, 2px);
+$j: var(--a);

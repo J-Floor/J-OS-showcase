@@ -1,0 +1,7 @@
+@mixin ok-mixin($a) {
+	color: red;
+}
+
+@mixin -private {
+	color: red;
+}

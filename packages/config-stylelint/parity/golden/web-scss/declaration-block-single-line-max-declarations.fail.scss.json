@@ -1,0 +1,71 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 6,
+			"endLine": 1,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 6,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 6,
+			"endLine": 3,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 4,
+			"endLine": 1,
+			"endColumn": 37,
+			"rule": "declaration-block-single-line-max-declarations",
+			"severity": "error",
+			"text": "Too many declarations, maximum 1 (declaration-block-single-line-max-declarations)"
+		},
+		{
+			"line": 2,
+			"column": 4,
+			"endLine": 2,
+			"endColumn": 48,
+			"rule": "declaration-block-single-line-max-declarations",
+			"severity": "error",
+			"text": "Too many declarations, maximum 1 (declaration-block-single-line-max-declarations)"
+		},
+		{
+			"line": 4,
+			"column": 1,
+			"endLine": 7,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

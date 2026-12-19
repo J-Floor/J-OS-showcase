@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"--my-color\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 19,
+			"column": 7,
+			"endLine": 19,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(--gap * 2)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 11,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 8,
+			"column": 9,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "custom-property-no-missing-var-function",
+			"severity": "error",
+			"text": "Missing var function for \"--my-color\" (custom-property-no-missing-var-function)"
+		},
+		{
+			"line": 9,
+			"column": 15,
+			"endLine": 9,
+			"endColumn": 20,
+			"rule": "custom-property-no-missing-var-function",
+			"severity": "error",
+			"text": "Missing var function for \"--gap\" (custom-property-no-missing-var-function)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

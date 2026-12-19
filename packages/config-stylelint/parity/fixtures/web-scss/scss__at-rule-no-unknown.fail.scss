@@ -1,0 +1,20 @@
+@foo bar;
+@include ok;
+@Mixin baz {
+	color: red;
+}
+
+@custom-thing {
+	color: red;
+}
+
+@apply foo;
+@screen sm {
+	.a {
+		color: red;
+	}
+}
+
+@tailwind base;
+@use "sass:math";
+@plugin "x";

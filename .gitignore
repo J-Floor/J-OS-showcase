@@ -7,7 +7,7 @@ dist
 apps/web/.convex-tmp
 
 # Lint caches
-.stylelintcache
+.gale_cache
 .eslintcache*
 
 apps/web/agreements/*.pdf
@@ -24,3 +24,6 @@ coverage/
 # Written by `uv run` in local development; the server installs the sidecar from pyproject.toml
 apps/chat-ingest/sidecar/uv.lock
 **/lint-typed-scratch/
+/target
+
+.turbo-test

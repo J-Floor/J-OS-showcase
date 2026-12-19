@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 19,
+			"rule": "at-rule-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed at-rule \"@-webkit-keyframes\" (at-rule-no-vendor-prefix)"
+		},
+		{
+			"line": 7,
+			"column": 1,
+			"endLine": 7,
+			"endColumn": 15,
+			"rule": "at-rule-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed at-rule \"@-moz-document\" (at-rule-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

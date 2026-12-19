@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 7,
+			"rule": "scss/dollar-variable-pattern",
+			"severity": "error",
+			"text": "Expected variable name \"myVar\" to be kebab-case (scss/dollar-variable-pattern)"
+		},
+		{
+			"line": 2,
+			"column": 1,
+			"endLine": 2,
+			"endColumn": 8,
+			"rule": "scss/dollar-variable-pattern",
+			"severity": "error",
+			"text": "Expected variable name \"My_var\" to be kebab-case (scss/dollar-variable-pattern)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 8,
+			"rule": "scss/dollar-variable-pattern",
+			"severity": "error",
+			"text": "Expected variable name \"_under\" to be kebab-case (scss/dollar-variable-pattern)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 11,
+			"rule": "scss/dollar-variable-pattern",
+			"severity": "error",
+			"text": "Expected variable name \"localVar\" to be kebab-case (scss/dollar-variable-pattern)"
+		},
+		{
+			"line": 6,
+			"column": 1,
+			"endLine": 8,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

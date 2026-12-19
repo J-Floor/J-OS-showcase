@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 3,
+			"endLine": 1,
+			"endColumn": 4,
+			"rule": "scss/dollar-variable-colon-space-after",
+			"severity": "error",
+			"text": "Expected single space after \":\" with a single-line value (scss/dollar-variable-colon-space-after)"
+		},
+		{
+			"line": 2,
+			"column": 3,
+			"endLine": 2,
+			"endColumn": 4,
+			"rule": "scss/dollar-variable-colon-space-after",
+			"severity": "error",
+			"text": "Expected single space after \":\" with a single-line value (scss/dollar-variable-colon-space-after)"
+		},
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 4,
+			"rule": "scss/dollar-variable-colon-space-after",
+			"severity": "error",
+			"text": "Expected single space after \":\" with a single-line value (scss/dollar-variable-colon-space-after)"
+		},
+		{
+			"line": 7,
+			"column": 1,
+			"endLine": 9,
+			"endColumn": 3,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Unexpected empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		},
+		{
+			"line": 11,
+			"column": 1,
+			"endLine": 13,
+			"endColumn": 4,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Unexpected empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

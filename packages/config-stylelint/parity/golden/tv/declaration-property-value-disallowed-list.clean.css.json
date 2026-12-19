@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-x. Please use the logical equivalent — overflow-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword right. Please use the logical equivalent — inline-end (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 11,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

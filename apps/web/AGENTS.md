@@ -28,26 +28,26 @@ it next to the UI, and `typecheck:convex` checks it again with
 `convex/tsconfig.json`, the config `convex deploy` uses. `typecheck` runs both,
 so one command covers what a deploy checks.
 
-`typescript` is TS 7; the typecheck script runs its `tsc`. The build runs
-vite only, so `typecheck` is the type gate. The repo has no other
-TypeScript install.
+`typescript` is TS 7; `bun run typecheck` runs the pinned `tsrs` binary (with TS
+7.0 semantics via `packages/lint-typed/src/typecheck.ts`). The build runs vite
+only, so `typecheck` is the type gate.
 
 `convex/tsconfig.json` excludes `*.test.ts`, so test files are covered by
 `tsconfig.app.json` only.
 
-**`bun run lint` is oxlint + lint:typed + stylelint, not the formatter.** Run `bun run format` before
+**`bun run lint` is oxlint + lint:typed + Gale, not the formatter.** Run `bun run format` before
 pushing, or CI's format job commits on your branch — which carries a skip marker
 and suppresses checks on the new head.
 
-**Only a build compiles SCSS** (stylelint and vitest don't). The Checks
+**Only a build compiles SCSS** (Gale and tests don't). The Checks
 workflow runs the web, landing and playground builds on every PR that affects
 them; run
 `bun run build` locally to reproduce a failure there.
 
-**`tsc --noEmit -p .` checks nothing.** `apps/web/tsconfig.json` only lists
+**`typecheck -p .` checks nothing.** `apps/web/tsconfig.json` only lists
 project references. For a targeted type check run
-`tsc --noEmit -p tsconfig.app.json`; `bun run typecheck:convex` checks
-`convex/` with the deploy config.
+`bun ../../packages/lint-typed/src/typecheck.ts --noEmit -p tsconfig.app.json`;
+`bun run typecheck:convex` checks `convex/` with the deploy config.
 
 ## Tests
 

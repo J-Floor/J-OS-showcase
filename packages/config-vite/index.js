@@ -1,19 +1,22 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { compileSolid } from "@j-os/native/solid";
 import solid from "vite-plugin-solid";
 
 /**
- * The Solid plugin, with hot reload off under Vitest: solid-refresh breaks in
- * the jsdom and edge-runtime test environments. Dev and build keep it on.
+ * The Solid plugin, with hot reload off under test runs: solid-refresh breaks
+ * in the DOM and edge-runtime test environments. Dev and build keep it on.
+ * JSX compiles with the native Solid compiler (`@j-os/native/solid`); the
+ * patched vite-plugin-solid refuses to run without it.
  */
 export function solidPlugin(mode, options = {}) {
-	return solid({ hot: mode !== "test", ...options });
+	return solid({ hot: mode !== "test", compile: compileSolid, ...options });
 }
 
 /**
- * Solid libraries that Vitest must inline. A Solid library left external
- * loads Solid's server build, where listeners and effects silently do
+ * Solid libraries that Vite test transforms must inline. A Solid library left
+ * external loads Solid's server build, where listeners and effects silently do
  * nothing. vite-plugin-solid inlines only the libraries in the app's own
  * package.json, not those pulled in through the design system or another
  * dependency. Use it as `test.server.deps.inline`.
@@ -22,37 +25,18 @@ export const solidTestInline = [
 	/[\\/]node_modules[\\/](solid-js|@solidjs[\\/]|@solid-primitives[\\/]|@tanstack[\\/]solid-|@ark-ui[\\/]solid)/,
 ];
 
-const isCodeHealthRun = process.env.CODE_HEALTH === "1";
-
 /**
- * Test reporters for the sharded run that feeds the Code health job. Spread it
- * into `test`. Outside that run (`CODE_HEALTH=1`) it is empty, so Vitest keeps
- * its own default reporters.
- */
-export const codeHealthReporting = isCodeHealthRun
-	? {
-			reporters: [
-				"default",
-				...(process.env.GITHUB_ACTIONS === "true"
-					? ["github-actions"]
-					: []),
-				"blob",
-			],
-		}
-	: {};
-
-/**
- * The `test.coverage` block for a package. A Code health shard turns coverage
- * on without a reporter and only writes blobs; the Code health job merges them
- * into the report. Any other run writes lcov. Test files are always excluded.
+ * The `test.coverage` block for a package. `turbo-test` collects raw V8
+ * coverage via `TURBO_JOS_RUN` run units and `jos-coverage` reads `include`
+ * and `exclude` from this block to score source files. Test files are always
+ * excluded.
  * @param {{ include: string[], exclude?: string[] }} options
  */
 export function codeHealthCoverage({ include, exclude = [] }) {
 	return {
 		provider: "v8",
-		enabled: isCodeHealthRun,
-		reporter: isCodeHealthRun ? [] : ["lcov"],
-		reportOnFailure: true,
+		enabled: false,
+		reporter: [],
 		include,
 		exclude: ["**/*.test.*", ...exclude],
 	};
@@ -82,12 +66,12 @@ function mockingTestFiles(root, directories) {
 }
 
 /**
- * Vitest projects that share workers between test files. A worker keeps its
+ * Test projects that share workers between test files. A worker keeps its
  * module cache from one file to the next, which skips most per-file setup.
  * A file that calls `vi.mock` runs in its own worker: an earlier file may
  * already hold the real module, and the mock would never reach it. Files are
- * found by scanning `directories` (relative to `root`) on each run, so a new mocking
- * test needs no config change. Use it as `test.projects`.
+ * found by scanning `directories` (relative to `root`) on each run, so a new
+ * mocking test needs no config change. Use it as `test.projects`.
  * @param {{ root: string, directories: string[] }} options
  */
 export function sharedWorkerProjects({ root, directories }) {

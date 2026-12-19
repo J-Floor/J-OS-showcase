@@ -1,0 +1,6 @@
+@layer base, components;
+@layer my.nested {
+	.a {
+		color: red;
+	}
+}

@@ -1,0 +1,7 @@
+.a {
+	@include foo;
+	@include bar($x);
+	@include baz {
+		color: red;
+	}
+}

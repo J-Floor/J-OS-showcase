@@ -1,0 +1,25 @@
+.a {
+	margin-top: 1px;
+	margin-right: 1px;
+	margin-bottom: 1px;
+	margin-left: 1px;
+}
+
+.b {
+	transition-property: opacity;
+	transition-duration: 1s;
+	transition-timing-function: ease;
+	transition-delay: 0s;
+	transition-behavior: normal;
+}
+
+.c {
+	inset-block-start: 1px;
+	inset-block-end: 1px;
+}
+
+.d {
+	grid-template-rows: none;
+	grid-template-columns: none;
+	grid-template-areas: none;
+}

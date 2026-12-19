@@ -1,0 +1,25 @@
+.a {
+	grid-template-areas:
+		"header header"
+		"main";
+}
+
+.b {
+	grid-template-areas: "a b" "a c" "d";
+}
+
+.c {
+	grid-template-areas: "";
+}
+
+.d {
+	grid-template-areas:
+		"a b"
+		"c a";
+}
+
+.e {
+	grid-template-areas:
+		"a ."
+		". a";
+}

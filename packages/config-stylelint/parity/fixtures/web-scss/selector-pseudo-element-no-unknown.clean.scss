@@ -1,0 +1,14 @@
+a::before,
+a::after,
+a::placeholder,
+a::selection,
+a::backdrop,
+a::marker,
+a::file-selector-button,
+a::view-transition-group(x) {
+	color: red;
+}
+
+a::-webkit-scrollbar {
+	color: red;
+}

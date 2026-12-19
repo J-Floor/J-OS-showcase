@@ -5,8 +5,8 @@
 	"scripts": {
 		"listen": "bun src/listener/main.ts",
 		"extract": "bun src/extract/main.ts",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-		"test": "vitest run",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"lint": "bun run lint:logic",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\""
@@ -22,10 +22,15 @@
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
 		"@types/node": "^26.6.11",
-		"@vitest/coverage-v8": "catalog:",
 		"oxfmt": "catalog:",
 		"oxlint": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
 	}
 }

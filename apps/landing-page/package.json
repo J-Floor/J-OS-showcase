@@ -7,12 +7,12 @@
 		"dev": "vite --host 0.0.0.0 --port 5174 --strictPort",
 		"build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.mjs",
 		"preview": "vite preview --host 0.0.0.0 --port 5174 --strictPort",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-		"test": "vitest run",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"lint": "bun run lint:logic && bun run lint:style",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src functions scripts && bun ../../packages/lint-typed/src/cli.ts",
-		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
-		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
+		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --formatter github",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"{src,functions}/**/*.{ts,tsx,css,scss}\""
 	},
 	"dependencies": {
@@ -21,7 +21,6 @@
 		"solid-js": "catalog:"
 	},
 	"devDependencies": {
-		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-typescript": "workspace:*",
@@ -30,14 +29,18 @@
 		"@solidjs/testing-library": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
 		"@types/node": "^26.6.11",
-		"@vitest/coverage-v8": "catalog:",
 		"jsdom": "catalog:",
 		"oxlint": "catalog:",
-		"sass": "catalog:",
-		"stylelint": "catalog:",
+		"sass": "workspace:*",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vite-plugin-solid": "catalog:",
 		"vitest": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
 	}
 }

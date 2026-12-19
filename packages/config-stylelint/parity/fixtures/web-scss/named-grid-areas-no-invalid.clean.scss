@@ -1,0 +1,10 @@
+.a {
+	grid-template-areas:
+		"header header"
+		"main sidebar";
+}
+
+.b {
+	grid-template-areas: none;
+	grid-template-areas: var(--areas);
+}

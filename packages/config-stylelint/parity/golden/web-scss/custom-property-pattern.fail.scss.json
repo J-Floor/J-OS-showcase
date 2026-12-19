@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 11,
+			"rule": "custom-property-pattern",
+			"severity": "warning",
+			"text": "Expected \"--myColor\" to match pattern \"/^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*$/\" (custom-property-pattern)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 11,
+			"rule": "custom-property-pattern",
+			"severity": "warning",
+			"text": "Expected \"--My_Prop\" to match pattern \"/^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*$/\" (custom-property-pattern)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 9,
+			"rule": "custom-property-pattern",
+			"severity": "warning",
+			"text": "Expected \"--a---b\" to match pattern \"/^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*$/\" (custom-property-pattern)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 5,
+			"rule": "custom-property-pattern",
+			"severity": "warning",
+			"text": "Expected \"--Z\" to match pattern \"/^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*$/\" (custom-property-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

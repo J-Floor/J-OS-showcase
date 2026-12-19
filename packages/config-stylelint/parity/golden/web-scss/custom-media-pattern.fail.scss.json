@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 15,
+			"endLine": 1,
+			"endColumn": 24,
+			"rule": "custom-media-pattern",
+			"severity": "error",
+			"text": "Expected custom media query name \"--myQuery\" to be kebab-case (custom-media-pattern)"
+		},
+		{
+			"line": 2,
+			"column": 15,
+			"endLine": 2,
+			"endColumn": 25,
+			"rule": "custom-media-pattern",
+			"severity": "error",
+			"text": "Expected custom media query name \"--My_query\" to be kebab-case (custom-media-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

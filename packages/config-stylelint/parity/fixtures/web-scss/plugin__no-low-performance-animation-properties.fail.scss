@@ -1,0 +1,47 @@
+.a {
+	transition-property: width, color, opacity, transform;
+	transition-property: all;
+	transition-property: -webkit-transition, height;
+}
+
+.b {
+	transition: width 1s ease;
+	transition: opacity 1s, left 2s linear;
+	transition: all 1s;
+	transition: 1s ease-in;
+	transition: color 1s cubic-bezier(0, 0, 1, 1), transform 1s;
+	transition: -webkit-margin-left 1s;
+	transition: background-color 1s ease-out;
+}
+
+.c {
+	transition: width 1s;
+	transition-property: opacity;
+}
+
+@keyframes spin {
+	from {
+		top: 0;
+		opacity: 0;
+	}
+
+	to {
+		top: 10px;
+		transform: none;
+		left: 5px;
+		color: red;
+	}
+}
+
+@-webkit-keyframes spin2 {
+	from {
+		top: 0;
+	}
+}
+
+@keyframes spin3 {
+	50% {
+		box-shadow: none;
+		-webkit-width: 1px;
+	}
+}

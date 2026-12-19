@@ -1,0 +1,8 @@
+.a {
+	overflow: hidden;
+	overflow-x: auto;
+	float: left;
+	clear: right;
+	color: var(--jf-ok);
+	--c: red;
+}

@@ -1,0 +1,107 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 22,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 23,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 22,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "scss/function-quote-no-quoted-strings-inside",
+			"severity": "error",
+			"text": "Quote function used with an already-quoted string (scss/function-quote-no-quoted-strings-inside)"
+		},
+		{
+			"line": 3,
+			"column": 10,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "scss/function-quote-no-quoted-strings-inside",
+			"severity": "error",
+			"text": "Quote function used with an already-quoted string (scss/function-quote-no-quoted-strings-inside)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		},
+		{
+			"line": 3,
+			"column": 10,
+			"endLine": 3,
+			"endColumn": 15,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		},
+		{
+			"line": 4,
+			"column": 9,
+			"endLine": 4,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		},
+		{
+			"line": 5,
+			"column": 9,
+			"endLine": 5,
+			"endColumn": 14,
+			"rule": "scss/no-global-function-names",
+			"severity": "error",
+			"text": "Expected string.quote instead of quote (scss/no-global-function-names)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

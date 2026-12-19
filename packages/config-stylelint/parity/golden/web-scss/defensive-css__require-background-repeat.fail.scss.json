@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 33,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".a\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 42,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".b\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 27,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected mask-repeat when using mask-image with selector \".e\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 23,
+			"column": 2,
+			"endLine": 23,
+			"endColumn": 28,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected mask-repeat when using mask-image with selector \".f\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 31,
+			"column": 2,
+			"endLine": 31,
+			"endColumn": 47,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".h\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 35,
+			"column": 2,
+			"endLine": 35,
+			"endColumn": 33,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".i\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 36,
+			"column": 2,
+			"endLine": 36,
+			"endColumn": 27,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected mask-repeat when using mask-image with selector \".i\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 59,
+			"column": 3,
+			"endLine": 59,
+			"endColumn": 34,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".n\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 59,
+			"column": 3,
+			"endLine": 59,
+			"endColumn": 34,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".o\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 54,
+			"column": 18,
+			"endLine": 54,
+			"endColumn": 23,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

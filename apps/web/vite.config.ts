@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 
 import {
 	codeHealthCoverage,
-	codeHealthReporting,
 	sharedWorkerProjects,
 	solidPlugin,
 	solidTestInline,
@@ -163,7 +162,6 @@ export default defineConfig(({ mode }) => ({
 	},
 	test: {
 		environment: "edge-runtime",
-		...codeHealthReporting,
 		coverage: codeHealthCoverage({
 			include: ["convex/**/*.ts", "src/**/*.{ts,tsx}"],
 			exclude: ["**/_generated/**", "**/emails/generated/**"],

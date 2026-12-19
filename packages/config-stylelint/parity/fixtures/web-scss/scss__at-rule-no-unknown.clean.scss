@@ -1,0 +1,86 @@
+@use "sass:math";
+@forward "src/list";
+@mixin foo {
+	color: red;
+}
+
+@function f() {
+	@return 1;
+}
+
+@media print {
+	.a {
+		color: red;
+	}
+}
+
+@apply foo;
+@variants hover {
+	.b {
+		color: red;
+	}
+}
+
+@responsive {
+	.c {
+		color: red;
+	}
+}
+
+@screen sm {
+	.d {
+		color: red;
+	}
+}
+
+@container (min-width: 1px) {
+	.e {
+		color: red;
+	}
+}
+
+@layer base;
+@property --a {
+	syntax: "*";
+	inherits: false;
+}
+
+@starting-style {
+	.f {
+		color: red;
+	}
+}
+
+@scope (.a) {
+	.g {
+		color: red;
+	}
+}
+
+@at-root .h {
+	color: red;
+}
+
+@debug "x";
+@warn "x";
+@error "x";
+@each $a in $b {
+	.i {
+		color: red;
+	}
+}
+
+@for $i from 1 through 3 {
+	.j {
+		color: red;
+	}
+}
+
+@while false {
+	.k {
+		color: red;
+	}
+}
+
+@content;
+@extend %foo;

@@ -1,0 +1,242 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-x. Please use the logical equivalent — overflow-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 26,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-y. Please use the logical equivalent — overflow-block (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 12,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"float\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 10,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"overflow\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"float\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"clear\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Redundant longhand property \"overflow-x\" after shorthand property \"overflow\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 10,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"overflow-x\" by shorthand \"Overflow\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 10,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"overflow-y\" by shorthand \"Overflow\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 10,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"overflow-x\" by shorthand \"overflow\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 10,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"overflow-y\" by shorthand \"overflow\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 22,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 2,
+			"column": 12,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"overflow: clip\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 18,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"overflow-x: clip\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 4,
+			"column": 14,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"overflow-y: clip hidden\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 5,
+			"column": 9,
+			"endLine": 5,
+			"endColumn": 21,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"float: inline-start\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 6,
+			"column": 9,
+			"endLine": 6,
+			"endColumn": 19,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"clear: inline-end\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 7,
+			"column": 9,
+			"endLine": 7,
+			"endColumn": 19,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"float: inline-end\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 8,
+			"column": 14,
+			"endLine": 8,
+			"endColumn": 30,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Unexpected value \"var(--jf-x, red)\" for property \"background\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 9,
+			"column": 7,
+			"endLine": 9,
+			"endColumn": 11,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Unexpected value \"#fff\" for property \"--c\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 10,
+			"column": 7,
+			"endLine": 10,
+			"endColumn": 16,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Unexpected value \"#ABCDEF12\" for property \"--d\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 12,
+			"column": 9,
+			"endLine": 12,
+			"endColumn": 21,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Unexpected value \"var(--jf-a,)\" for property \"color\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 15,
+			"column": 12,
+			"endLine": 15,
+			"endColumn": 16,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"CLIP\" to be \"clip\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

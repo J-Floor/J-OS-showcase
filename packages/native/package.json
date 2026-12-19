@@ -1,0 +1,40 @@
+{
+	"name": "@j-os/native",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./src/index.d.ts",
+			"default": "./src/index.js"
+		},
+		"./solid": {
+			"types": "./src/solid.d.ts",
+			"default": "./src/solid.js"
+		}
+	},
+	"scripts": {
+		"test": "bun test",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun ../../packages/lint-typed/src/cli.ts",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{js,ts}\"",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
+	},
+	"dependencies": {
+		"neverthrow": "catalog:"
+	},
+	"devDependencies": {
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
+	}
+}

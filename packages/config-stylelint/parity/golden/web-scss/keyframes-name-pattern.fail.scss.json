@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 12,
+			"endLine": 1,
+			"endColumn": 19,
+			"rule": "keyframes-name-pattern",
+			"severity": "error",
+			"text": "Expected keyframe name \"slideIn\" to be kebab-case (keyframes-name-pattern)"
+		},
+		{
+			"line": 7,
+			"column": 12,
+			"endLine": 7,
+			"endColumn": 21,
+			"rule": "keyframes-name-pattern",
+			"severity": "error",
+			"text": "Expected keyframe name \"Slide_out\" to be kebab-case (keyframes-name-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

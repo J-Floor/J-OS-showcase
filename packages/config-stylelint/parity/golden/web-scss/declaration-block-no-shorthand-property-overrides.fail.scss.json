@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"border-top-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"background-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"2px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-left. Please use the logical equivalent — margin-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 24,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property border-top-color. Please use the logical equivalent — border-block-start-color (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 8,
+			"column": 14,
+			"endLine": 8,
+			"endColumn": 17,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (all). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 8,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"margin-left\" by shorthand \"margin\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 12,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"transition-property\" by shorthand \"transition\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 8,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"border-top-color\" by shorthand \"border\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 12,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"background-color\" by shorthand \"background\" (declaration-block-no-shorthand-property-overrides)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

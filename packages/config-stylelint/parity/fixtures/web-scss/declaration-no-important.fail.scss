@@ -1,0 +1,11 @@
+.a {
+	color: red !important;
+	background: blue ! important;
+	margin: 0 !IMPORTANT;
+}
+
+@media print {
+	.b {
+		color: red!important;
+	}
+}

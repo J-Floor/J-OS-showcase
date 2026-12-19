@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 2,
+			"rule": "no-empty-source",
+			"severity": "error",
+			"text": "Empty source (no-empty-source)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

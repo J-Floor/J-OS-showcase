@@ -1,0 +1,206 @@
+{
+	"warnings": [
+		{
+			"line": 17,
+			"column": 3,
+			"endLine": 17,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"2PX\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1.5foo\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1lh\" of \"font-size\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 26,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit dvh. Please use the logical equivalent — dvb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit cqw. Please use the logical equivalent — cqi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"height\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 15,
+			"column": 8,
+			"endLine": 15,
+			"endColumn": 26,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 15,
+			"column": 22,
+			"endLine": 15,
+			"endColumn": 25,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"foo\" (unit-no-unknown)"
+		},
+		{
+			"line": 2,
+			"column": 11,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"pixels\" (unit-no-unknown)"
+		},
+		{
+			"line": 3,
+			"column": 11,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"x2\" (unit-no-unknown)"
+		},
+		{
+			"line": 4,
+			"column": 13,
+			"endLine": 4,
+			"endColumn": 16,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"foo\" (unit-no-unknown)"
+		},
+		{
+			"line": 6,
+			"column": 23,
+			"endLine": 6,
+			"endColumn": 25,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"ss\" (unit-no-unknown)"
+		},
+		{
+			"line": 8,
+			"column": 21,
+			"endLine": 8,
+			"endColumn": 24,
+			"rule": "unit-no-unknown",
+			"severity": "error",
+			"text": "Unknown unit \"foo\" (unit-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,11 @@
+@mixin myMixin {
+	color: red;
+}
+
+@mixin My_mixin($a) {
+	color: red;
+}
+
+@mixin ok-mixin {
+	color: red;
+}

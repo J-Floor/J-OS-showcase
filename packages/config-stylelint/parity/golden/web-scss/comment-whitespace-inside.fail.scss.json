@@ -1,0 +1,116 @@
+{
+	"warnings": [
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 1,
+			"endLine": 2,
+			"endColumn": 9,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 3,
+			"column": 1,
+			"endLine": 3,
+			"endColumn": 9,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 10,
+			"column": 1,
+			"endLine": 12,
+			"endColumn": 3,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 13,
+			"column": 1,
+			"endLine": 13,
+			"endColumn": 11,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 1,
+			"column": 3,
+			"endLine": 1,
+			"endColumn": 4,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace after \"/*\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 1,
+			"column": 5,
+			"endLine": 1,
+			"endColumn": 6,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace before \"*/\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 2,
+			"column": 6,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace before \"*/\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 4,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace after \"/*\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 5,
+			"column": 4,
+			"endLine": 5,
+			"endColumn": 5,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace after \"/*\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 5,
+			"column": 6,
+			"endLine": 5,
+			"endColumn": 7,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace before \"*/\" (comment-whitespace-inside)"
+		},
+		{
+			"line": 9,
+			"column": 4,
+			"endLine": 9,
+			"endColumn": 5,
+			"rule": "comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected whitespace after \"/*\" (comment-whitespace-inside)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

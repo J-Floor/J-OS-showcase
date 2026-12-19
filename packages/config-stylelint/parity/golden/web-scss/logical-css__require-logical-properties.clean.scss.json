@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 14,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Expected an empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 14,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,32 @@
+.a {
+	gap: 1px;
+	row-gap: 1px;
+	column-gap: 1px;
+	aspect-ratio: 1;
+	translate: 1px;
+	rotate: 1deg;
+	scale: 2;
+	accent-color: red;
+	contain-intrinsic-size: 1px;
+	contain-intrinsic-inline-size: 1px;
+	contain-intrinsic-block-size: 1px;
+	overscroll-behavior-inline: contain;
+	overscroll-behavior-block: contain;
+	overflow-inline: hidden;
+	overflow-block: hidden;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 2px;
+	GAP: 1px;
+	-webkit-gap: 1px;
+}
+
+.b {
+	inset: 0;
+	margin-inline: 1px;
+	padding-block: 1px;
+	inline-size: 1px;
+	margin-block-start: 1px;
+	overflow: hidden;
+	float: left;
+	text-decoration: underline;
+}

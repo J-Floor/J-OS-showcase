@@ -1,0 +1,7 @@
+@mixin foo($a) {
+	color: $a;
+}
+
+.a {
+	@include foo($x);
+}

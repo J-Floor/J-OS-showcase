@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 4,
+			"endLine": 1,
+			"endColumn": 6,
+			"rule": "block-no-empty",
+			"severity": "error",
+			"text": "Empty block (block-no-empty)"
+		},
+		{
+			"line": 3,
+			"column": 4,
+			"endLine": 4,
+			"endColumn": 2,
+			"rule": "block-no-empty",
+			"severity": "error",
+			"text": "Empty block (block-no-empty)"
+		},
+		{
+			"line": 10,
+			"column": 14,
+			"endLine": 10,
+			"endColumn": 16,
+			"rule": "block-no-empty",
+			"severity": "error",
+			"text": "Empty block (block-no-empty)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

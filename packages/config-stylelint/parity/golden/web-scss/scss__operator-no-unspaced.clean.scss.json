@@ -1,0 +1,89 @@
+{
+	"warnings": [
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 27,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"math.div($a, $b)\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"*\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 29,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".x\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property left. Please use the logical equivalent — inset-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 1,
+			"endLine": 13,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

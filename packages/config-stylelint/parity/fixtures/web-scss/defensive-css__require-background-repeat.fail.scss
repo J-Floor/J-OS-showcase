@@ -1,0 +1,65 @@
+.a {
+	background-image: url("a.png");
+}
+
+.b {
+	background: url("a.png") center / cover;
+}
+
+.c {
+	background: url("a.png") no-repeat;
+}
+
+.d {
+	background-image: url("a.png");
+	background-repeat: no-repeat;
+}
+
+.e {
+	mask-image: url("a.svg");
+}
+
+.f {
+	mask: url("a.svg") center;
+}
+
+.g {
+	mask: url("a.svg") no-repeat;
+}
+
+.h {
+	background-image: linear-gradient(red, blue);
+}
+
+.i {
+	background-image: url("a.png");
+	mask-image: url("a.svg");
+}
+
+.j {
+	background: url("a.png") repeat-x;
+	mask-image: url("a.svg");
+	mask-repeat: no-repeat;
+}
+
+.k {
+	background: red;
+}
+
+.l {
+	background: url("a.png") 0 0 /cover space;
+}
+
+.m {
+	background: url(a.png) top center round;
+}
+
+.n {
+	.o {
+		background-image: url("a.png");
+	}
+}
+
+.p {
+	BACKGROUND-IMAGE: url("a.png");
+}

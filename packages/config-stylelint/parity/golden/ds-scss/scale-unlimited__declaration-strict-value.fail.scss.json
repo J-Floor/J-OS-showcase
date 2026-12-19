@@ -1,0 +1,530 @@
+{
+	"warnings": [
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 10,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"8px\" of \"gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#fff\" of \"background-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 20,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"border-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 31,
+			"column": 2,
+			"endLine": 31,
+			"endColumn": 20,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"outline-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 33,
+			"column": 2,
+			"endLine": 33,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"RED\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 34,
+			"column": 2,
+			"endLine": 34,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Inherit\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 51,
+			"column": 2,
+			"endLine": 51,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 52,
+			"column": 2,
+			"endLine": 52,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px + 2px)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 84,
+			"column": 3,
+			"endLine": 84,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"4px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1.0rem\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 91,
+			"column": 2,
+			"endLine": 92,
+			"endColumn": 6,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 90,
+			"column": 2,
+			"endLine": 90,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"-1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 93,
+			"column": 2,
+			"endLine": 93,
+			"endColumn": 35,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px + 2px)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 94,
+			"column": 2,
+			"endLine": 94,
+			"endColumn": 34,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 20,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"4px\" of \"border-radius\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"border-width\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 21,
+			"column": 2,
+			"endLine": 21,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.5\" of \"opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 22,
+			"column": 2,
+			"endLine": 22,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Arial,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 23,
+			"column": 2,
+			"endLine": 23,
+			"endColumn": 26,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"\"Open Sans\"\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"12px\" of \"font-size\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 25,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"bold\" of \"font-weight\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 26,
+			"column": 2,
+			"endLine": 26,
+			"endColumn": 18,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1.5\" of \"line-height\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 27,
+			"column": 2,
+			"endLine": 27,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"letter-spacing\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 28,
+			"column": 2,
+			"endLine": 28,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"box-shadow\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"outline\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 70,
+			"column": 2,
+			"endLine": 70,
+			"endColumn": 20,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"outline\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 20,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property padding-top. Please use the logical equivalent — padding-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 75,
+			"column": 2,
+			"endLine": 75,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 76,
+			"column": 2,
+			"endLine": 76,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 77,
+			"column": 2,
+			"endLine": 77,
+			"endColumn": 14,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Expected an empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		},
+		{
+			"line": 2,
+			"column": 1,
+			"endLine": 2,
+			"endColumn": 15,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 79,
+			"column": 2,
+			"endLine": 79,
+			"endColumn": 20,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 78,
+			"column": 2,
+			"endLine": 78,
+			"endColumn": 16,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"padding\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 35,
+			"column": 2,
+			"endLine": 35,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 21,
+			"column": 2,
+			"endLine": 21,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"opacity\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"padding\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 89,
+			"column": 2,
+			"endLine": 89,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 16,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Expected shorthand property \"gap\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 9,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"padding-top\" by shorthand \"padding\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 23,
+			"column": 15,
+			"endLine": 23,
+			"endColumn": 26,
+			"rule": "font-family-no-missing-generic-family-keyword",
+			"severity": "error",
+			"text": "Missing generic font family (font-family-no-missing-generic-family-keyword)"
+		},
+		{
+			"line": 82,
+			"column": 8,
+			"endLine": 82,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 59,
+			"column": 10,
+			"endLine": 59,
+			"endColumn": 13,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"0 0\" to be \"0\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 33,
+			"column": 9,
+			"endLine": 33,
+			"endColumn": 12,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"RED\" to be \"red\" (value-keyword-case)"
+		},
+		{
+			"line": 34,
+			"column": 9,
+			"endLine": 34,
+			"endColumn": 16,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"Inherit\" to be \"inherit\" (value-keyword-case)"
+		},
+		{
+			"line": 53,
+			"column": 9,
+			"endLine": 53,
+			"endColumn": 21,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"currentColor\" to be \"currentcolor\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 22,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 7,
+			"column": 1,
+			"endLine": 7,
+			"endColumn": 10,
+			"rule": "at-rule-no-deprecated",
+			"severity": "error",
+			"text": "Deprecated at-rule \"@viewport\" (at-rule-no-deprecated)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 15,
+			"rule": "at-rule-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed at-rule \"@-moz-document\" (at-rule-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

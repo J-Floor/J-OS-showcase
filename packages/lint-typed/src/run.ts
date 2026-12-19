@@ -1,65 +1,68 @@
+/**
+ * Finds a binary of the pinned tsrs release and runs it: the local build when
+ * its override variable is set (JOS_TSRS for the compiler, JOS_TSRS_LINT for
+ * the lint runner), else the pinned release, fetched and verified by hash.
+ */
 import { okAsync, ResultAsync } from "neverthrow";
 
-/**
- * Finds the tsrs-lint binary and runs it headless on a payload: the local
- * build when JOS_TSRS_LINT is set, else the pinned release.
- */
 import { toError } from "./errors.ts";
-import { describeFetchError, fetchBinary } from "./fetch.ts";
-import type { Payload } from "./payload.ts";
+import { describeFetchError, fetchBinary, type Tool } from "./fetch.ts";
 
-/** Names a local tsrs-lint build to run instead of the pinned release. */
-const BINARY_ENV = "JOS_TSRS_LINT";
-
-/** What the binary wrote, and how it ended. */
-export type BinaryOutput = {
-	stdout: Uint8Array;
-	stderr: string;
-	exitCode: number;
+/** Names a local build to run instead of the pinned release, per tool. */
+const OVERRIDE_ENV: Record<Tool, string> = {
+	tsrs: "JOS_TSRS",
+	"tsrs-lint": "JOS_TSRS_LINT",
 };
 
-/** The binary path: JOS_TSRS_LINT when set and non-empty, else the pinned download. */
+/** The binary path: the tool's override when set and non-empty, else the pinned download. */
 export function resolveBinary(
 	root: string,
+	tool: Tool,
 	environment: Record<string, string | undefined>,
 	report: (line: string) => void
 ): ResultAsync<string, Error> {
-	const override = environment[BINARY_ENV];
+	const override = environment[OVERRIDE_ENV[tool]];
 	if (override !== undefined && override !== "") return okAsync(override);
-	return fetchBinary(root, { report }).mapErr(
+	return fetchBinary(root, tool, { report }).mapErr(
 		(error) => new Error(describeFetchError(error))
 	);
 }
 
-async function spawnBinary(
+/** Spawns `binary` with `args` in `cwd`, its stdout and stderr the caller's,
+ *  and `stdin` written to it when given; resolves to its exit code. */
+async function spawnInherited(
 	binary: string,
-	payload: Payload,
-	root: string
-): Promise<BinaryOutput> {
-	const child = Bun.spawn([binary, "headless"], {
-		cwd: root,
+	args: string[],
+	{ cwd, stdin }: { cwd: string; stdin?: string }
+): Promise<number> {
+	if (stdin === undefined) {
+		return Bun.spawn([binary, ...args], {
+			cwd,
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
+		}).exited;
+	}
+	const child = Bun.spawn([binary, ...args], {
+		cwd,
 		stdin: "pipe",
-		stdout: "pipe",
-		stderr: "pipe",
+		stdout: "inherit",
+		stderr: "inherit",
 	});
-	await child.stdin.write(JSON.stringify(payload));
+	await child.stdin.write(stdin);
 	await child.stdin.end();
-	const [stdout, stderr, exitCode] = await Promise.all([
-		new Response(child.stdout).arrayBuffer(),
-		new Response(child.stderr).text(),
-		child.exited,
-	]);
-	return { stdout: new Uint8Array(stdout), stderr, exitCode };
+	return child.exited;
 }
 
-/** Runs `binary headless` with the payload on stdin. */
-export function runBinary(
+/** Runs `binary` with `args` in `cwd`, its stdout and stderr the caller's, and
+ *  `stdin` written to it when given. Resolves to its exit code. */
+export function runInherited(
 	binary: string,
-	payload: Payload,
-	root: string
-): ResultAsync<BinaryOutput, Error> {
+	args: string[],
+	options: { cwd: string; stdin?: string }
+): ResultAsync<number, Error> {
 	return ResultAsync.fromPromise(
-		spawnBinary(binary, payload, root),
+		spawnInherited(binary, args, options),
 		toError
 	).mapErr((cause) => new Error(`could not run ${binary}: ${cause.message}`));
 }

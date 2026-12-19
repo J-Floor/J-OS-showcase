@@ -1,0 +1,278 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".b\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 19,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".c\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 19,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".f\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 17,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".g\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 24,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".i\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 47,
+			"column": 2,
+			"endLine": 47,
+			"endColumn": 22,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".k\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 28,
+			"rule": "defensive-css/require-overscroll-behavior",
+			"severity": "warning",
+			"text": "Expected overscroll-behavior property when using scrollable overflow at selector \".n\". Learn more: https://defensivecss.dev/tip/scroll-chain (defensive-css/require-overscroll-behavior)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".a\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".b\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 19,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".c\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 17,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".d\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 19,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".e\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 19,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".f\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 17,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".g\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 24,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".i\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 42,
+			"column": 2,
+			"endLine": 42,
+			"endColumn": 25,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".j\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 47,
+			"column": 2,
+			"endLine": 47,
+			"endColumn": 22,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".k\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 52,
+			"column": 2,
+			"endLine": 52,
+			"endColumn": 17,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".l\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 28,
+			"rule": "defensive-css/require-scrollbar-gutter",
+			"severity": "warning",
+			"text": "Expected scrollbar-gutter property when using scrollable overflow at selector \".n\". Learn more: https://defensivecss.dev/tip/scrollbar-gutter (defensive-css/require-scrollbar-gutter)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-x. Please use the logical equivalent — overflow-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-y. Please use the logical equivalent — overflow-block (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-x. Please use the logical equivalent — overflow-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 33,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overscroll-behavior-x. Please use the logical equivalent — overscroll-behavior-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 24,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-y. Please use the logical equivalent — overflow-block (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 25,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 33,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overscroll-behavior-x. Please use the logical equivalent — overscroll-behavior-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 30,
+			"column": 2,
+			"endLine": 30,
+			"endColumn": 33,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overscroll-behavior-y. Please use the logical equivalent — overscroll-behavior-block (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 28,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-y. Please use the logical equivalent — overflow-block (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 60,
+			"column": 12,
+			"endLine": 60,
+			"endColumn": 19,
+			"rule": "declaration-property-value-keyword-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"overlay\" to be \"auto\" (declaration-property-value-keyword-no-deprecated)"
+		},
+		{
+			"line": 47,
+			"column": 12,
+			"endLine": 47,
+			"endColumn": 21,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"auto auto\" to be \"auto\" (shorthand-property-no-redundant-values)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

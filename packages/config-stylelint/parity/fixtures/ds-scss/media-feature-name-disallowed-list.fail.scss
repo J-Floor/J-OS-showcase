@@ -1,0 +1,41 @@
+@media (min-width: 1px) {
+	.a {
+		color: red;
+	}
+}
+
+@media (width >= 1px) {
+	.b {
+		color: red;
+	}
+}
+
+@media (max-width: 1px) and (min-width: 2px) {
+	.c {
+		color: red;
+	}
+}
+
+@media (width: 1px), (min-height: 2px) {
+	.d {
+		color: red;
+	}
+}
+
+@media (MIN-WIDTH: 1px) {
+	.e {
+		color: red;
+	}
+}
+
+@media screen and (orientation: portrait) {
+	.f {
+		color: red;
+	}
+}
+
+@media (400px <= width <= 700px) {
+	.g {
+		color: red;
+	}
+}

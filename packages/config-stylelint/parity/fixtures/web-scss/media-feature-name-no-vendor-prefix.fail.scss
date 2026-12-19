@@ -1,0 +1,11 @@
+@media (-webkit-min-device-pixel-ratio: 2) {
+	.a {
+		color: red;
+	}
+}
+
+@media (-moz-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
+	.a {
+		color: red;
+	}
+}

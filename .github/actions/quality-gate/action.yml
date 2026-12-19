@@ -1,0 +1,49 @@
+# Installs the pinned Rust toolchain and builds the quality gate (jos-quality: dryer, crapper and
+# the icon check, all as Rust libraries) from the locked workspace. Any failure fails the job, so
+# a missing or stale binary can never pass a gate silently.
+name: "Build quality gate"
+description: "Installs the Rust version from rust-toolchain.toml, restores the cargo cache and builds target/release/jos-quality."
+
+inputs:
+  build:
+    description: "Build target/release/jos-quality. Set to false for jobs that only run cargo checks."
+    default: "true"
+  cache:
+    description: "Cache name. Each set of cargo builds needs its own: a cache is never overwritten, so the first job to save would leave the others without their build."
+    default: "quality-gate"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+        test -n "$channel"
+        rustup toolchain install "$channel" --profile minimal --component clippy,rustfmt --no-self-update
+        rustup default "$channel"
+        rustc --version
+
+    # The key covers everything cargo builds from; the prefix restore only seeds the cache and
+    # cargo rebuilds whatever changed.
+    - name: Cache cargo registry and build
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: ${{ inputs.cache }}-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**') }}
+        restore-keys: |
+          ${{ inputs.cache }}-${{ runner.os }}-
+
+    # Two commands: building both crates at once selects other dependency features than
+    # `cargo run -p jos-quality` (icons:check), which would then rebuild them.
+    - name: Build jos-quality and jos-coverage
+      if: ${{ inputs.build == 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        cargo build --release --locked -p jos-quality
+        cargo build --release --locked -p jos-coverage

@@ -4,7 +4,13 @@
 	"globalDependencies": [
 		"bunfig.toml",
 		"apps/*/bunfig.toml",
-		"packages/*/bunfig.toml"
+		"packages/*/bunfig.toml",
+		"patches/**",
+		"packages/native/pin.json",
+		"crates/jos-vite-hooks/**",
+		"Cargo.toml",
+		"Cargo.lock",
+		"rust-toolchain.toml"
 	],
 	"tasks": {
 		"transit": { "dependsOn": ["^transit"] },
@@ -58,22 +64,46 @@
 				"$TURBO_ROOT$/packages/config-stylelint/**"
 			]
 		},
-		"typecheck": { "dependsOn": ["transit"], "outputs": [] },
+		"typecheck": {
+			"dependsOn": ["transit"],
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/lint-typed/src/pin.json",
+				"$TURBO_ROOT$/packages/lint-typed/src/typecheck.ts",
+				"$TURBO_ROOT$/packages/lint-typed/src/run.ts",
+				"$TURBO_ROOT$/packages/lint-typed/src/fetch.ts"
+			]
+		},
 		"icons:check": {
 			"outputs": [],
+			"passThroughEnv": ["RUSTUP_HOME", "CARGO_HOME"],
 			"inputs": [
 				"package.json",
 				"scripts/**",
 				"src/styles/icons.txt",
 				"src/styles/*.woff2",
 				"$TURBO_ROOT$/apps/*/src/**",
-				"$TURBO_ROOT$/apps/web/convex/**"
+				"$TURBO_ROOT$/apps/web/convex/**",
+				"$TURBO_ROOT$/crates/jos-quality/**",
+				"$TURBO_ROOT$/Cargo.toml",
+				"$TURBO_ROOT$/Cargo.lock",
+				"$TURBO_ROOT$/rust-toolchain.toml"
 			]
 		},
 		"test": {
-			"outputs": [".vitest/blob/**"],
+			"outputs": [".turbo-test/run/**"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/config-vite/**"
+			],
 			"env": ["CODE_HEALTH"],
-			"passThroughEnv": ["GITHUB_ACTIONS"]
+			"passThroughEnv": [
+				"GITHUB_ACTIONS",
+				"TURBO_JOS_ATTEMPT",
+				"TURBO_JOS_GIT_SHA",
+				"TURBO_JOS_RUN"
+			]
 		},
 		"format": { "outputs": [] },
 		"email:check": {

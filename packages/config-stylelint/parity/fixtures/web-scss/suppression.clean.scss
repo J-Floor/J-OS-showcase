@@ -1,0 +1,10 @@
+/* stylelint-disable declaration-no-important -- reason */
+.a {
+	color: red !important;
+}
+/* stylelint-enable declaration-no-important */
+
+.b {
+	/* stylelint-disable-next-line declaration-no-important -- reason */
+	color: red !important;
+}

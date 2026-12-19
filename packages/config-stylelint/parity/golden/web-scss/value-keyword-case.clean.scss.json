@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Arial,\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

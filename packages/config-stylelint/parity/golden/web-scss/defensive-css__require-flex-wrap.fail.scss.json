@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".a\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 23,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".b\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 35,
+			"column": 2,
+			"endLine": 35,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".h\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 50,
+			"column": 2,
+			"endLine": 50,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".k\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 66,
+			"column": 2,
+			"endLine": 66,
+			"endColumn": 27,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".o\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 66,
+			"column": 16,
+			"endLine": 66,
+			"endColumn": 26,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

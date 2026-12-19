@@ -1,0 +1,11 @@
+.a:is(.b, .c) {
+	color: red;
+}
+
+.d:focus {
+	color: red;
+}
+
+.e:not(.f, .g) {
+	color: red;
+}

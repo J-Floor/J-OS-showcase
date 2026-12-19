@@ -1,0 +1,11 @@
+.a {
+	color: rgb(0, 0, 0);
+	background: hsl(0, 0%, 0%);
+	border-color: rgba(0, 0, 0, 0.5);
+	outline-color: hsla(0, 0%, 0%, 50%);
+}
+
+.b {
+	color: rgb(0 0 0 / 0.5);
+	color: hwb(0 0% 0%);
+}

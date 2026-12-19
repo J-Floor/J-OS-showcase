@@ -1,0 +1,86 @@
+.a {
+	display: inline;
+	width: 1px;
+	margin: 0;
+	margin-left: 1px;
+	height: 1px;
+	vertical-align: top;
+}
+
+.b {
+	display: block;
+	vertical-align: middle;
+}
+
+.c {
+	display: table-row;
+	margin: 1px;
+	padding: 1px;
+	width: 1px;
+	vertical-align: top;
+}
+
+.d {
+	display: table-column;
+	height: 1px;
+	margin-top: 1px;
+}
+
+.e {
+	float: left;
+	vertical-align: top;
+}
+
+.f {
+	position: static;
+	top: 0;
+	z-index: 1;
+}
+
+.g {
+	position: absolute;
+	float: left;
+	clear: both;
+}
+
+.h {
+	list-style-type: none;
+	list-style-image: url("a.png");
+}
+
+.i {
+	overflow: visible;
+	resize: both;
+}
+
+.j {
+	DISPLAY: Inline;
+	Width: 1px;
+}
+
+.k {
+	-webkit-box-pack: start;
+	display: -webkit-inline;
+	width: 1px;
+}
+
+.l {
+	display: inline;
+	width: 1px;
+
+	.m {
+		height: 1px;
+	}
+}
+
+.n {
+	display: table-cell;
+	margin: 0;
+	padding: 0;
+}
+
+.o {
+	width: 1px;
+	display: inline;
+	display: block;
+}

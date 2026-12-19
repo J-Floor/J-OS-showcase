@@ -1,0 +1,17 @@
+@media (orientation: portrait) {
+	.a {
+		color: red;
+	}
+}
+
+@include bp.phone {
+	.b {
+		color: red;
+	}
+}
+
+@media (min-height: 1px) {
+	.c {
+		color: red;
+	}
+}

@@ -1,0 +1,42 @@
+.a {
+	overflow: auto;
+}
+
+.b {
+	overflow-x: scroll;
+}
+
+.c {
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+
+.d {
+	overflow: auto;
+	scrollbar-gutter: stable both-edges;
+}
+
+.e {
+	overflow: hidden;
+}
+
+.f {
+	overflow-block: scroll;
+}
+
+.g {
+	overflow: auto;
+
+	.h {
+		scrollbar-gutter: stable;
+	}
+}
+
+.i {
+	overflow: scroll;
+	overflow-x: hidden;
+}
+
+.j {
+	OVERFLOW: auto;
+}

@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 33,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"-webkit-box-shadow\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 20,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-webkit-transition\" (property-no-vendor-prefix)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 17,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-moz-appearance\" (property-no-vendor-prefix)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 21,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-webkit-user-select\" (property-no-vendor-prefix)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-ms-filter\" (property-no-vendor-prefix)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 20,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-webkit-box-shadow\" (property-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

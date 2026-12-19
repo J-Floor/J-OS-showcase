@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 9,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 11,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected no empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 17,
+			"column": 4,
+			"endLine": 17,
+			"endColumn": 34,
+			"rule": "declaration-block-single-line-max-declarations",
+			"severity": "error",
+			"text": "Too many declarations, maximum 1 (declaration-block-single-line-max-declarations)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

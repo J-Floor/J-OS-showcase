@@ -1,0 +1,11 @@
+.a {
+	background: linear-gradient(top, red, blue);
+	background: linear-gradient(left, red, blue);
+	background: linear-gradient(45deg, red, blue);
+	background: linear-gradient(to top, red, blue);
+	background: linear-gradient(to bottom right, red, blue);
+	background: linear-gradient(top right, red, blue);
+	background: repeating-linear-gradient(bottom, red, blue);
+	background: linear-gradient(to top left, red, blue);
+	background: linear-gradient(top left, red, blue);
+}

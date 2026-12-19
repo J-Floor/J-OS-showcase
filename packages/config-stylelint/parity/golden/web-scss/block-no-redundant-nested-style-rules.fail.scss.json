@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 3,
+			"endLine": 7,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 4,
+			"endLine": 14,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 3,
+			"rule": "block-no-redundant-nested-style-rules",
+			"severity": "error",
+			"text": "Redundant nested style rule (block-no-redundant-nested-style-rules)"
+		},
+		{
+			"line": 13,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 4,
+			"rule": "block-no-redundant-nested-style-rules",
+			"severity": "error",
+			"text": "Redundant nested style rule (block-no-redundant-nested-style-rules)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

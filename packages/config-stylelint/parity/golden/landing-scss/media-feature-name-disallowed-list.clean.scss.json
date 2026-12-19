@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 13,
+			"column": 8,
+			"endLine": 13,
+			"endColumn": 25,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

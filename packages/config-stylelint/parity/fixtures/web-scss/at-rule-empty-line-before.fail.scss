@@ -1,0 +1,24 @@
+@use "sass:math";
+@use "sass:map";
+.a {
+	color: red;
+	@include foo;
+	@include bar;
+}
+.b {
+	color: red;
+}
+@media (min-width: 1px) {
+	.c {
+		color: red;
+	}
+}
+@if $x {
+	.d {
+		color: red;
+	}
+} @else {
+	.e {
+		color: red;
+	}
+}

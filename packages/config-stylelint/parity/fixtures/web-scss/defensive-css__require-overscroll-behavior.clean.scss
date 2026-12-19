@@ -1,0 +1,13 @@
+.a {
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.b {
+	overflow: hidden;
+}
+
+.c {
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
+}

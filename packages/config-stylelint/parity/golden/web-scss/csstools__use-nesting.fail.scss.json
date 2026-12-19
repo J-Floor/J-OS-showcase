@@ -1,0 +1,251 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 23,
+			"column": 3,
+			"endLine": 23,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 34,
+			"column": 2,
+			"endLine": 34,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 38,
+			"column": 2,
+			"endLine": 38,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 42,
+			"column": 2,
+			"endLine": 42,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 46,
+			"column": 2,
+			"endLine": 46,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 50,
+			"column": 2,
+			"endLine": 50,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 54,
+			"column": 2,
+			"endLine": 54,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 58,
+			"column": 2,
+			"endLine": 58,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 62,
+			"column": 2,
+			"endLine": 62,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 66,
+			"column": 2,
+			"endLine": 66,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 70,
+			"column": 2,
+			"endLine": 70,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 74,
+			"column": 2,
+			"endLine": 74,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"blue\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 5,
+			"endColumn": 9,
+			"rule": "defensive-css/no-accidental-hover",
+			"severity": "warning",
+			"text": "Unexpected :hover selector \".a:hover\" not wrapped in a \"(hover: hover)\" media query. Learn more: https://defensivecss.dev/tip/hover-media/ (defensive-css/no-accidental-hover)"
+		},
+		{
+			"line": 5,
+			"column": 1,
+			"endLine": 7,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \".a:hover\" inside \".a\". (csstools/use-nesting)"
+		},
+		{
+			"line": 13,
+			"column": 1,
+			"endLine": 15,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \".c .b\" inside \".b\". (csstools/use-nesting)"
+		},
+		{
+			"line": 17,
+			"column": 1,
+			"endLine": 19,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \"@media (min-width: 1px)\" inside \".d\". (csstools/use-nesting)"
+		},
+		{
+			"line": 41,
+			"column": 1,
+			"endLine": 43,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \".h .g\" inside \".g\". (csstools/use-nesting)"
+		},
+		{
+			"line": 57,
+			"column": 1,
+			"endLine": 59,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \".j > .k\" inside \".j\". (csstools/use-nesting)"
+		},
+		{
+			"line": 73,
+			"column": 1,
+			"endLine": 75,
+			"endColumn": 2,
+			"rule": "csstools/use-nesting",
+			"severity": "warning",
+			"text": "Expected \".n.o\" inside \".n\". (csstools/use-nesting)"
+		},
+		{
+			"line": 21,
+			"column": 8,
+			"endLine": 21,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 5,
+			"column": 3,
+			"endLine": 5,
+			"endColumn": 9,
+			"rule": "selector-pseudo-class-disallowed-list",
+			"severity": "error",
+			"text": "Write hover looks with `@include hover` from @j-os/design-system/hover: it also keeps the look while a morph holds the element. (selector-pseudo-class-disallowed-list)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

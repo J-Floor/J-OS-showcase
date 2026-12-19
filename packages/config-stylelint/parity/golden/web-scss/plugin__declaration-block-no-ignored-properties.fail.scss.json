@@ -1,0 +1,359 @@
+{
+	"warnings": [
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-left. Please use the logical equivalent — margin-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 25,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 26,
+			"column": 2,
+			"endLine": 26,
+			"endColumn": 18,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property margin-top. Please use the logical equivalent — margin-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 36,
+			"column": 2,
+			"endLine": 36,
+			"endColumn": 9,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 58,
+			"column": 2,
+			"endLine": 58,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property Width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 64,
+			"column": 2,
+			"endLine": 64,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 69,
+			"column": 2,
+			"endLine": 69,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 72,
+			"column": 3,
+			"endLine": 72,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 83,
+			"column": 2,
+			"endLine": 83,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 30,
+			"column": 2,
+			"endLine": 30,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 42,
+			"column": 2,
+			"endLine": 42,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"width\" with \"display: inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"margin\" with \"display: inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 14,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"height\" with \"display: inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 25,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"vertical-align\" with \"display: block\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 14,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"margin\" with \"display: table-row\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 15,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"padding\" with \"display: table-row\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 22,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"vertical-align\" with \"display: table-row\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"width\" with \"display: table-row\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 26,
+			"column": 2,
+			"endLine": 26,
+			"endColumn": 18,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"margin-top\" with \"display: table-column\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 25,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 14,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"height\" with \"display: table-column\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 31,
+			"column": 2,
+			"endLine": 31,
+			"endColumn": 22,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"vertical-align\" with \"float: left\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 36,
+			"column": 2,
+			"endLine": 36,
+			"endColumn": 9,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"top\" with \"position: static\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 37,
+			"column": 2,
+			"endLine": 37,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"z-index\" with \"position: static\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 42,
+			"column": 2,
+			"endLine": 42,
+			"endColumn": 14,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"float\" with \"position: absolute\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 43,
+			"column": 2,
+			"endLine": 43,
+			"endColumn": 14,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"clear\" with \"position: absolute\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 48,
+			"column": 2,
+			"endLine": 48,
+			"endColumn": 33,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"list-style-image\" with \"list-style-type: none\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 53,
+			"column": 2,
+			"endLine": 53,
+			"endColumn": 15,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"resize\" with \"overflow: visible\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 58,
+			"column": 2,
+			"endLine": 58,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"Width\" with \"DISPLAY: Inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 64,
+			"column": 2,
+			"endLine": 64,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"width\" with \"display: -webkit-inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 69,
+			"column": 2,
+			"endLine": 69,
+			"endColumn": 13,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"width\" with \"display: inline\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 78,
+			"column": 2,
+			"endLine": 78,
+			"endColumn": 12,
+			"rule": "plugin/declaration-block-no-ignored-properties",
+			"severity": "warning",
+			"text": "Unexpected \"margin\" with \"display: table-cell\" (plugin/declaration-block-no-ignored-properties)"
+		},
+		{
+			"line": 62,
+			"column": 2,
+			"endLine": 62,
+			"endColumn": 18,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Deprecated property \"-webkit-box-pack\" (property-no-deprecated)"
+		},
+		{
+			"line": 57,
+			"column": 11,
+			"endLine": 57,
+			"endColumn": 17,
+			"rule": "value-keyword-case",
+			"severity": "error",
+			"text": "Expected \"Inline\" to be \"inline\" (value-keyword-case)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

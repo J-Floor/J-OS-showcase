@@ -1,0 +1,11 @@
+{
+	"web-scss": { "package": "apps/web", "extension": ".scss" },
+	"web-module": { "package": "apps/web", "extension": ".module.scss" },
+	"ds-scss": { "package": "packages/design-system", "extension": ".scss" },
+	"ds-module": { "package": "packages/design-system", "extension": ".module.scss" },
+	"landing-scss": { "package": "apps/landing-page", "extension": ".scss" },
+	"landing-module": { "package": "apps/landing-page", "extension": ".module.scss" },
+	"landing-tokens": { "package": "apps/landing-page", "extension": ".scss" },
+	"tv": { "package": "apps/tv", "extension": ".css" },
+	"tvplayer": { "package": "packages/tv-player", "extension": ".css" }
+}

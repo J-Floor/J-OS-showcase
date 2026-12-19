@@ -1,0 +1,30 @@
+.a {
+	color: red;
+
+	background: blue;
+}
+
+.b {
+
+	color: red;
+}
+
+.c {
+	margin: 0;
+	@include foo;
+	padding: 0;
+}
+
+.d {
+	/* comment */
+	color: red;
+}
+
+.e { color: red; background: blue; }
+
+.f {
+	$var: 1;
+	color: red;
+	--custom: 1;
+	background: blue;
+}

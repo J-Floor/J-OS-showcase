@@ -41,19 +41,6 @@ cron maintenance, deployment inspection).
 
 ## Harness
 
-Most code here is written by AI agents. The repo is set up so that an agent
-cannot skip the process, and so that the checks catch what a reviewer would.
-
-**Process.** Every change goes through the
-[superpowers-custom](https://github.com/stanlrt/cc-superpowers-parallelised)
-plugin, a fork of [obra/superpowers](https://github.com/obra/superpowers): a
-spec, then a plan, then subagents that implement disjoint tasks in parallel.
-Subagents never commit. The controller reviews each task against a tree
-snapshot, commits it, and runs a whole-branch correctness review plus a
-separate refactor review before the PR opens. A hook blocks edits, commits
-and pushes until the plugin is installed and an entry skill has run, and CI
-fails a PR that adds no dated spec or plan.
-
 **Formatting.** [oxfmt](https://oxc.rs/docs/guide/usage/formatter) formats
 every package and sorts `package.json` keys. CI runs it and commits the fix.
 
@@ -62,7 +49,8 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
 - oxlint: the native rules in each package's `.oxlintrc.json`, which extends
   `packages/config-oxlint/base.json`. oxlint runs no type-aware rules.
 - `lint:typed`: a Rust port of tsgolint (J-Floor/tsrs `tsrs-lint`), one type
-  program per package. It runs the type-aware `typescript/*` rules
+  program per package. The runner itself is Rust too (`tsrs-lint jos`); a small
+  bun loader only imports each package's `lint-typed.config.ts`. It runs the type-aware `typescript/*` rules
   (`packages/lint-typed/src/presets.ts`) and the rules ported from the old
   ESLint setup (`sonarjs`, `solid`, `unicorn`, `boundaries`, `compat`).
 - Disables: both linters take the one `oxlint-disable…` prefix, with a reason
@@ -74,14 +62,17 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
   strict-value (colors, spacing, type and shadows must use tokens), and
   high-performance-animation plugins.
 
-**Types and tests.** `tsc` (TypeScript 7) type-checks every package, and
+**Types and tests.** The pinned J-Floor/tsrs compiler type-checks every
+package exactly as `tsc` 7.0.2 does (`packages/lint-typed/src/typecheck.ts`), and
 Vitest runs sharded in CI, with `convex-test` for backend functions.
 
 **Code health.** [fallow](https://github.com/fallow-rs/fallow) fails CI on
 dead code and duplication. A weekly sweep adds structural duplication
 (dryer), CRAP risk scores from coverage (crapper), and a fallow mutation
-report. `bun run quality` runs the same checks locally, without the mutation
-report.
+report. The gate is one Rust binary (`crates/jos-quality`), built with
+`cargo build --release --locked -p jos-quality`. `bun run quality` runs fallow,
+the duplication gate, and the coverage plus risk-score sweep locally, without
+the mutation report.
 
 **Security.** CI runs a dependency audit and gitleaks. `bun run leaks` runs
 the public-mirror leak gate, and the push hook runs it before every

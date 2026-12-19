@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 1,
+			"endLine": 9,
+			"endColumn": 8,
+			"rule": "scss/double-slash-comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (scss/double-slash-comment-empty-line-before)"
+		},
+		{
+			"line": 1,
+			"column": 3,
+			"endLine": 1,
+			"endColumn": 4,
+			"rule": "scss/double-slash-comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected a space after // (scss/double-slash-comment-whitespace-inside)"
+		},
+		{
+			"line": 3,
+			"column": 4,
+			"endLine": 3,
+			"endColumn": 5,
+			"rule": "scss/double-slash-comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected a space after // (scss/double-slash-comment-whitespace-inside)"
+		},
+		{
+			"line": 7,
+			"column": 16,
+			"endLine": 7,
+			"endColumn": 17,
+			"rule": "scss/double-slash-comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected a space after // (scss/double-slash-comment-whitespace-inside)"
+		},
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 4,
+			"rule": "scss/double-slash-comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected a space after // (scss/double-slash-comment-whitespace-inside)"
+		},
+		{
+			"line": 10,
+			"column": 3,
+			"endLine": 10,
+			"endColumn": 4,
+			"rule": "scss/double-slash-comment-whitespace-inside",
+			"severity": "error",
+			"text": "Expected a space after // (scss/double-slash-comment-whitespace-inside)"
+		},
+		{
+			"line": 4,
+			"column": 1,
+			"endLine": 4,
+			"endColumn": 3,
+			"rule": "scss/comment-no-empty",
+			"severity": "error",
+			"text": "Unexpected empty comment (scss/comment-no-empty)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

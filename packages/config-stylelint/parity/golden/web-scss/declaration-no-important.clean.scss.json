@@ -1,0 +1,26 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 37,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".a\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

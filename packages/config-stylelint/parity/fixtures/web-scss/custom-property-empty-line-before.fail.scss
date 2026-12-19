@@ -1,0 +1,17 @@
+.a {
+	color: red;
+	--foo: 1px;
+	--bar: 2px;
+	margin: 0;
+}
+
+.b {
+	--first: 1px;
+	/* c */
+	--after-comment: 2px;
+	--next: 3px;
+
+	--x: 1px;
+}
+
+.c { --single: 1px; --two: 2px; }

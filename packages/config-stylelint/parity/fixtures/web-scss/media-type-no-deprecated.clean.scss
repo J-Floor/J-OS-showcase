@@ -1,0 +1,11 @@
+@media screen {
+	.a {
+		color: red;
+	}
+}
+
+@media print, screen {
+	.b {
+		color: red;
+	}
+}

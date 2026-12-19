@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 26,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

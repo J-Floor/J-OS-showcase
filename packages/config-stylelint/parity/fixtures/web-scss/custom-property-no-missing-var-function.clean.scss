@@ -1,0 +1,5 @@
+.a {
+	color: var(--my-color);
+	margin: calc(var(--gap) * 2);
+	view-transition-name: --foo;
+}

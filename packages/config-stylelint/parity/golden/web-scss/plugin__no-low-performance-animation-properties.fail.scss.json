@@ -1,0 +1,224 @@
+{
+	"warnings": [
+		{
+			"line": 32,
+			"column": 3,
+			"endLine": 32,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 24,
+			"column": 3,
+			"endLine": 24,
+			"endColumn": 10,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 29,
+			"column": 3,
+			"endLine": 29,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 31,
+			"column": 3,
+			"endLine": 31,
+			"endColumn": 13,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property left. Please use the logical equivalent — inset-inline-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 38,
+			"column": 3,
+			"endLine": 38,
+			"endColumn": 10,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property top. Please use the logical equivalent — inset-block-start (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 45,
+			"column": 3,
+			"endLine": 45,
+			"endColumn": 22,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property -webkit-width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 23,
+			"endLine": 2,
+			"endColumn": 28,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (width). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 2,
+			"column": 30,
+			"endLine": 2,
+			"endColumn": 35,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 3,
+			"column": 23,
+			"endLine": 3,
+			"endColumn": 26,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (all). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 4,
+			"column": 43,
+			"endLine": 4,
+			"endColumn": 49,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (height). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 8,
+			"column": 14,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (width). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 9,
+			"column": 26,
+			"endLine": 9,
+			"endColumn": 30,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (left). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 10,
+			"column": 14,
+			"endLine": 10,
+			"endColumn": 17,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (all). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 11,
+			"column": 14,
+			"endLine": 11,
+			"endColumn": 16,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (all). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 12,
+			"column": 14,
+			"endLine": 12,
+			"endColumn": 19,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 13,
+			"column": 14,
+			"endLine": 13,
+			"endColumn": 33,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (-webkit-margin-left). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 14,
+			"column": 14,
+			"endLine": 14,
+			"endColumn": 30,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance transition property (background-color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 24,
+			"column": 3,
+			"endLine": 24,
+			"endColumn": 10,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (top). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 29,
+			"column": 3,
+			"endLine": 29,
+			"endColumn": 13,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (top). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 31,
+			"column": 3,
+			"endLine": 31,
+			"endColumn": 13,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (left). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 32,
+			"column": 3,
+			"endLine": 32,
+			"endColumn": 14,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 44,
+			"column": 3,
+			"endLine": 44,
+			"endColumn": 20,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (box-shadow). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 45,
+			"column": 3,
+			"endLine": 45,
+			"endColumn": 22,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (-webkit-width). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 36,
+			"column": 1,
+			"endLine": 36,
+			"endColumn": 19,
+			"rule": "at-rule-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed at-rule \"@-webkit-keyframes\" (at-rule-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

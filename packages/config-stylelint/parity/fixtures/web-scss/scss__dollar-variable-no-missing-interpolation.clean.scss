@@ -1,0 +1,13 @@
+$a: 1;
+
+.x {
+	width: calc(100% - #{$a});
+	margin: $a;
+	@include foo($a);
+}
+
+@media (min-width: $a) {
+	.y {
+		color: red;
+	}
+}

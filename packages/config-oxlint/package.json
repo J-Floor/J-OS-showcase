@@ -14,7 +14,7 @@
 	},
 	"scripts": {
 		"test": "bun test",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"lint": "bun run lint:logic",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts -c .oxlintrc.json . && bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{cjs,ts,json}\""
@@ -27,5 +27,11 @@
 		"@types/bun": "1.4.5",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
 	}
 }

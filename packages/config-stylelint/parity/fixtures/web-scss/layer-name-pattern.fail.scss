@@ -1,0 +1,7 @@
+@layer myLayer;
+@layer base, Components;
+@layer my.Nested {
+	.a {
+		color: red;
+	}
+}

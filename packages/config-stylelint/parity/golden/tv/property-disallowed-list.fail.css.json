@@ -1,0 +1,269 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 10,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"row-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"column-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 18,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"-webkit-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"accent-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 30,
+			"column": 2,
+			"endLine": 30,
+			"endColumn": 14,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 18,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 5,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"gap\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 9,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Redundant longhand property \"row-gap\" after shorthand property \"gap\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "declaration-block-no-redundant-longhand-properties",
+			"severity": "error",
+			"text": "Redundant longhand property \"column-gap\" after shorthand property \"gap\" (declaration-block-no-redundant-longhand-properties)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 5,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"row-gap\" by shorthand \"GAP\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 5,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"column-gap\" by shorthand \"GAP\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 5,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 9,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 14,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"aspect-ratio\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 11,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"translate\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 8,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"rotate\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 7,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"scale\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 14,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"accent-color\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 24,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"contain-intrinsic-size\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 11,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 31,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"contain-intrinsic-inline-size\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 30,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"contain-intrinsic-block-size\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 28,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"overscroll-behavior-inline\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 27,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"overscroll-behavior-block\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 15,
+			"column": 2,
+			"endLine": 15,
+			"endColumn": 17,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"overflow-inline\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 16,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"overflow-block\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 27,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"text-decoration-thickness\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 18,
+			"column": 2,
+			"endLine": 18,
+			"endColumn": 23,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"text-underline-offset\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

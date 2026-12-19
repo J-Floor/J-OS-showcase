@@ -1,0 +1,143 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 3,
+			"endLine": 7,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 3,
+			"endLine": 10,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 6,
+			"endLine": 13,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 6,
+			"endLine": 14,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 17,
+			"column": 2,
+			"endLine": 17,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 21,
+			"column": 3,
+			"endLine": 21,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 9,
+			"rule": "defensive-css/no-accidental-hover",
+			"severity": "warning",
+			"text": "Unexpected :hover selector \"&:hover\" not wrapped in a \"(hover: hover)\" media query. Learn more: https://defensivecss.dev/tip/hover-media/ (defensive-css/no-accidental-hover)"
+		},
+		{
+			"line": 15,
+			"column": 1,
+			"endLine": 15,
+			"endColumn": 14,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 4,
+			"column": 1,
+			"endLine": 12,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 3,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 11,
+			"endColumn": 3,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		},
+		{
+			"line": 19,
+			"column": 1,
+			"endLine": 23,
+			"endColumn": 2,
+			"rule": "rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before rule (rule-empty-line-before)"
+		},
+		{
+			"line": 20,
+			"column": 3,
+			"endLine": 20,
+			"endColumn": 9,
+			"rule": "selector-pseudo-class-disallowed-list",
+			"severity": "error",
+			"text": "Write hover looks with `@include hover` from @j-os/design-system/hover: it also keeps the look while a morph holds the element. (selector-pseudo-class-disallowed-list)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

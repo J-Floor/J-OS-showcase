@@ -1,0 +1,13 @@
+.a {
+	margin-inline-start: 1px;
+	padding-block-start: 1px;
+	inline-size: 1px;
+	inset-inline-start: 0;
+	margin: 0;
+	padding: 1px;
+	border: 1px solid;
+	overflow: hidden;
+	max-inline-size: 1px;
+	--left: 1px;
+	$width: 1px;
+}

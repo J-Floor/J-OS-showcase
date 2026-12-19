@@ -1,0 +1,17 @@
+{
+	"warnings": [
+		{
+			"line": 4,
+			"column": 18,
+			"endLine": 4,
+			"endColumn": 20,
+			"rule": "length-zero-no-unit",
+			"severity": "error",
+			"text": "Disallowed unit (length-zero-no-unit)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

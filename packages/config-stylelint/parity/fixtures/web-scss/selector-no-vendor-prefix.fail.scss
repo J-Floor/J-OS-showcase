@@ -1,0 +1,16 @@
+.a::-webkit-input-placeholder {
+	color: red;
+}
+
+:-moz-placeholder,
+::-moz-selection {
+	color: red;
+}
+
+.b:-webkit-any(a, b) {
+	color: red;
+}
+
+::-webkit-scrollbar {
+	width: 1px;
+}

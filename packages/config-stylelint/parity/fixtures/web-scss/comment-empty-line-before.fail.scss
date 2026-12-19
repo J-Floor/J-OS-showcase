@@ -1,0 +1,23 @@
+.a {
+	color: red;
+	/* no blank */
+	background: blue;
+}
+.b {
+	/* first nested ok */
+	color: red;
+}
+/* top comment */
+.c {
+	color: red;
+
+	/* ok */
+	margin: 0;
+}
+/* stylelint-disable-next-line block-no-empty */
+.d {}
+.e {
+	color: red;
+	/* stylelint-disable-next-line color-named -- reason */
+	background: red;
+}

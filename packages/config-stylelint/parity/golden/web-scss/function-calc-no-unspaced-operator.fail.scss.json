@@ -1,0 +1,224 @@
+{
+	"warnings": [
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px*2)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 29,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc((1px + 2px)*3)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"calc(1px/2)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 23,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 24,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 24,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 27,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 17,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space before \"+\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 2,
+			"column": 17,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space after \"+\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 3,
+			"column": 18,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space after \"+\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 4,
+			"column": 17,
+			"endLine": 4,
+			"endColumn": 18,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space before \"+\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 6,
+			"column": 18,
+			"endLine": 6,
+			"endColumn": 19,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space before \"*\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 6,
+			"column": 18,
+			"endLine": 6,
+			"endColumn": 19,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space after \"*\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 7,
+			"column": 26,
+			"endLine": 7,
+			"endColumn": 27,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space before \"*\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 7,
+			"column": 26,
+			"endLine": 7,
+			"endColumn": 27,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space after \"*\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 8,
+			"column": 18,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space before \"/\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 8,
+			"column": 18,
+			"endLine": 8,
+			"endColumn": 19,
+			"rule": "scss/operator-no-unspaced",
+			"severity": "error",
+			"text": "Expected single space after \"/\" (scss/operator-no-unspaced)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 2,
+			"column": 17,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "function-calc-no-unspaced-operator",
+			"severity": "error",
+			"text": "Expected single space after \"+\" operator (function-calc-no-unspaced-operator)"
+		},
+		{
+			"line": 2,
+			"column": 17,
+			"endLine": 2,
+			"endColumn": 18,
+			"rule": "function-calc-no-unspaced-operator",
+			"severity": "error",
+			"text": "Expected single space before \"+\" operator (function-calc-no-unspaced-operator)"
+		},
+		{
+			"line": 3,
+			"column": 18,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "function-calc-no-unspaced-operator",
+			"severity": "error",
+			"text": "Expected single space after \"+\" operator (function-calc-no-unspaced-operator)"
+		},
+		{
+			"line": 4,
+			"column": 17,
+			"endLine": 4,
+			"endColumn": 18,
+			"rule": "function-calc-no-unspaced-operator",
+			"severity": "error",
+			"text": "Expected single space before \"+\" operator (function-calc-no-unspaced-operator)"
+		},
+		{
+			"line": 5,
+			"column": 20,
+			"endLine": 5,
+			"endColumn": 21,
+			"rule": "function-calc-no-unspaced-operator",
+			"severity": "error",
+			"text": "Expected single space after \"-\" operator (function-calc-no-unspaced-operator)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

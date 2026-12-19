@@ -1,0 +1,818 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 10,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"column-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"column-gap\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 40,
+			"column": 2,
+			"endLine": 40,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 44,
+			"column": 2,
+			"endLine": 44,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 48,
+			"column": 2,
+			"endLine": 48,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 52,
+			"column": 2,
+			"endLine": 52,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 56,
+			"column": 2,
+			"endLine": 56,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 70,
+			"column": 3,
+			"endLine": 70,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 76,
+			"column": 3,
+			"endLine": 76,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 82,
+			"column": 3,
+			"endLine": 82,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 88,
+			"column": 3,
+			"endLine": 88,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 94,
+			"column": 3,
+			"endLine": 94,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 98,
+			"column": 3,
+			"endLine": 98,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 102,
+			"column": 3,
+			"endLine": 102,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 107,
+			"column": 2,
+			"endLine": 107,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"color(display-p3 1 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 108,
+			"column": 2,
+			"endLine": 108,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"lab(50% 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 109,
+			"column": 2,
+			"endLine": 109,
+			"endColumn": 29,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"oklch(50% 0.1 90deg)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 110,
+			"column": 2,
+			"endLine": 110,
+			"endColumn": 28,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(from red r g b)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 126,
+			"column": 2,
+			"endLine": 126,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"revert\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 140,
+			"column": 2,
+			"endLine": 140,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 144,
+			"column": 2,
+			"endLine": 144,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 149,
+			"column": 3,
+			"endLine": 149,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 114,
+			"column": 2,
+			"endLine": 114,
+			"endColumn": 22,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"attr(data-y)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 112,
+			"column": 2,
+			"endLine": 112,
+			"endColumn": 28,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"ui-sans-serif\" of \"font-family\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 65,
+			"column": 2,
+			"endLine": 65,
+			"endColumn": 32,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".s\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 122,
+			"column": 2,
+			"endLine": 122,
+			"endColumn": 27,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected mask-repeat when using mask-image with selector \".aa\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".a\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 23,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".b\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 34,
+			"column": 2,
+			"endLine": 34,
+			"endColumn": 19,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property overflow-x. Please use the logical equivalent — overflow-inline (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 60,
+			"column": 2,
+			"endLine": 60,
+			"endColumn": 23,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 30,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 62,
+			"column": 2,
+			"endLine": 62,
+			"endColumn": 17,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property height. Please use the logical equivalent — block-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 63,
+			"column": 2,
+			"endLine": 63,
+			"endColumn": 26,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 64,
+			"column": 2,
+			"endLine": 64,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 62,
+			"column": 2,
+			"endLine": 62,
+			"endColumn": 17,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit dvh. Please use the logical equivalent — dvb (logical-css/require-logical-units)"
+		},
+		{
+			"line": 64,
+			"column": 2,
+			"endLine": 64,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-units",
+			"severity": "warning",
+			"text": "Unexpected physical CSS unit cqw. Please use the logical equivalent — cqi (logical-css/require-logical-units)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 4,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"flexbox-gap\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 6,
+			"column": 1,
+			"endLine": 9,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"flexbox-gap\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 18,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 13,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 18,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 22,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 35,
+			"column": 2,
+			"endLine": 35,
+			"endColumn": 19,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-sticky\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 51,
+			"column": 1,
+			"endLine": 53,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-focus-visible\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 55,
+			"column": 1,
+			"endLine": 57,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-has\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 60,
+			"column": 2,
+			"endLine": 60,
+			"endColumn": 23,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-math-functions\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 61,
+			"column": 2,
+			"endLine": 61,
+			"endColumn": 30,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-math-functions\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 62,
+			"column": 2,
+			"endLine": 62,
+			"endColumn": 17,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"viewport-unit-variants\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 64,
+			"column": 2,
+			"endLine": 64,
+			"endColumn": 15,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-container-query-units\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 80,
+			"column": 1,
+			"endLine": 84,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-cascade-layers\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 86,
+			"column": 1,
+			"endLine": 90,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-container-queries\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 107,
+			"column": 2,
+			"endLine": 107,
+			"endColumn": 33,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-color-function\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 108,
+			"column": 2,
+			"endLine": 108,
+			"endColumn": 22,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-lch-lab\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 109,
+			"column": 2,
+			"endLine": 109,
+			"endColumn": 30,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-lch-lab\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 110,
+			"column": 2,
+			"endLine": 110,
+			"endColumn": 29,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-relative-colors\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 111,
+			"column": 2,
+			"endLine": 111,
+			"endColumn": 36,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-image-set\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 112,
+			"column": 2,
+			"endLine": 112,
+			"endColumn": 29,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"extended-system-fonts\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 114,
+			"column": 2,
+			"endLine": 114,
+			"endColumn": 23,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css3-attr\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 115,
+			"column": 2,
+			"endLine": 115,
+			"endColumn": 24,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-scrollbar\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 116,
+			"column": 2,
+			"endLine": 116,
+			"endColumn": 20,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-display-contents\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 117,
+			"column": 2,
+			"endLine": 117,
+			"endColumn": 39,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-grid-animation\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 118,
+			"column": 2,
+			"endLine": 118,
+			"endColumn": 19,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-text-indent\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 119,
+			"column": 2,
+			"endLine": 119,
+			"endColumn": 24,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"font-size-adjust\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 120,
+			"column": 2,
+			"endLine": 120,
+			"endColumn": 16,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-hyphens\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 121,
+			"column": 2,
+			"endLine": 121,
+			"endColumn": 25,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-clip-path\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 121,
+			"column": 2,
+			"endLine": 121,
+			"endColumn": 25,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-masks\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 122,
+			"column": 2,
+			"endLine": 122,
+			"endColumn": 27,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-masks\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 123,
+			"column": 2,
+			"endLine": 123,
+			"endColumn": 19,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-appearance\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 124,
+			"column": 2,
+			"endLine": 124,
+			"endColumn": 27,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-appearance\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 125,
+			"column": 2,
+			"endLine": 125,
+			"endColumn": 27,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-page-break\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 126,
+			"column": 2,
+			"endLine": 126,
+			"endColumn": 16,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-revert-value\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 127,
+			"column": 2,
+			"endLine": 127,
+			"endColumn": 30,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-subgrid\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 136,
+			"column": 2,
+			"endLine": 136,
+			"endColumn": 13,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"multicolumn\" is only partially supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 139,
+			"column": 1,
+			"endLine": 141,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-marker-pseudo\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 143,
+			"column": 1,
+			"endLine": 145,
+			"endColumn": 2,
+			"rule": "plugin/no-unsupported-browser-features",
+			"severity": "error",
+			"text": "Unexpected browser feature \"css-descendant-gtgt\" is not supported by Chrome 76 (plugin/no-unsupported-browser-features)"
+		},
+		{
+			"line": 134,
+			"column": 1,
+			"endLine": 134,
+			"endColumn": 20,
+			"rule": "comment-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before comment (comment-empty-line-before)"
+		},
+		{
+			"line": 60,
+			"column": 2,
+			"endLine": 60,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"width\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 107,
+			"column": 2,
+			"endLine": 107,
+			"endColumn": 7,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"color\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 34,
+			"column": 14,
+			"endLine": 34,
+			"endColumn": 18,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "The Tizen TV runs Chrome 76. \"overflow-x: clip\" needs a newer Chrome (clip 90, inline-start|end 118). Use hidden, left or right. (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 74,
+			"column": 8,
+			"endLine": 74,
+			"endColumn": 26,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 5,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 12,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 13,
+			"column": 2,
+			"endLine": 13,
+			"endColumn": 12,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. It has no flex gap: space the items with margins. (property-disallowed-list)"
+		},
+		{
+			"line": 28,
+			"column": 2,
+			"endLine": 28,
+			"endColumn": 27,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"text-decoration-thickness\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 29,
+			"column": 2,
+			"endLine": 29,
+			"endColumn": 23,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"text-underline-offset\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 36,
+			"column": 2,
+			"endLine": 36,
+			"endColumn": 14,
+			"rule": "property-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. \"aspect-ratio\" is newer and neither the build lowers it nor the browserslist data reports it. (property-disallowed-list)"
+		},
+		{
+			"line": 125,
+			"column": 2,
+			"endLine": 125,
+			"endColumn": 18,
+			"rule": "property-no-deprecated",
+			"severity": "error",
+			"text": "Expected \"page-break-after\" to be \"break-after\" (property-no-deprecated)"
+		},
+		{
+			"line": 124,
+			"column": 2,
+			"endLine": 124,
+			"endColumn": 20,
+			"rule": "property-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed property \"-webkit-appearance\" (property-no-vendor-prefix)"
+		},
+		{
+			"line": 39,
+			"column": 14,
+			"endLine": 39,
+			"endColumn": 20,
+			"rule": "selector-pseudo-class-disallowed-list",
+			"severity": "error",
+			"text": "The Tizen TV runs Chrome 76. :where() needs Chrome 88. Use a class or :is(). (selector-pseudo-class-disallowed-list)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

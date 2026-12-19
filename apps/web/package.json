@@ -11,14 +11,14 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"icons:gen": "bun scripts/gen-icons.mjs",
-		"typecheck": "node node_modules/typescript/bin/tsc -b --noEmit && bun run typecheck:convex",
-		"typecheck:convex": "node node_modules/typescript/bin/tsc -p convex/tsconfig.json --noEmit",
-		"test": "vitest run",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts -b --noEmit && bun run typecheck:convex",
+		"typecheck:convex": "bun ../../packages/lint-typed/src/typecheck.ts -p convex/tsconfig.json --noEmit",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"lint": "bun run lint:logic:convex && bun run lint:logic:app && bun run lint:style",
 		"lint:logic:convex": "bun ../../packages/lint-typed/src/oxlint.ts convex",
 		"lint:logic:app": "bun ../../packages/lint-typed/src/oxlint.ts src emails agreements test-stubs scripts && bun ../../packages/lint-typed/src/cli.ts",
-		"lint:style": "stylelint \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
-		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
+		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --formatter github",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"{src,convex,emails,agreements}/**/*.{ts,tsx,css,scss}\"",
 		"email:logo": "bun emails/rasterize-logo.ts",
 		"email:build": "bun emails/build.ts",
@@ -65,7 +65,6 @@
 		"workbox-window": "^7.4.1"
 	},
 	"devDependencies": {
-		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@edge-runtime/vm": "^5.0.0",
 		"@fontsource-variable/azeret-mono": "^5.3.1",
 		"@fontsource-variable/manrope": "^5.3.2",
@@ -74,6 +73,7 @@
 		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
+		"@j-os/native": "workspace:*",
 		"@solidjs/testing-library": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
 		"@types/node": "^26.6.11",
@@ -81,7 +81,6 @@
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
 		"@types/web-push": "^3.6.4",
-		"@vitest/coverage-v8": "catalog:",
 		"concurrently": "^10.1.0",
 		"convex-test": "catalog:",
 		"happy-dom": "catalog:",
@@ -89,10 +88,9 @@
 		"oxlint": "catalog:",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
-		"sass": "catalog:",
+		"sass": "workspace:*",
 		"sharp": "^0.35.6",
 		"solid-devtools": "^0.34.5",
-		"stylelint": "catalog:",
 		"typescript": "catalog:",
 		"unpdf": "^2.2.3",
 		"vite": "catalog:",
@@ -102,5 +100,11 @@
 		"workbox-core": "^7.4.1",
 		"workbox-precaching": "^7.4.1",
 		"workbox-routing": "^7.4.1"
+	},
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
 	}
 }

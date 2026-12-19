@@ -1,0 +1,53 @@
+{
+	"warnings": [
+		{
+			"line": 1,
+			"column": 7,
+			"endLine": 1,
+			"endColumn": 11,
+			"rule": "scss/load-no-partial-leading-underscore",
+			"severity": "error",
+			"text": "Unexpected leading underscore in imported partial name (scss/load-no-partial-leading-underscore)"
+		},
+		{
+			"line": 2,
+			"column": 7,
+			"endLine": 2,
+			"endColumn": 15,
+			"rule": "scss/load-no-partial-leading-underscore",
+			"severity": "error",
+			"text": "Unexpected leading underscore in imported partial name (scss/load-no-partial-leading-underscore)"
+		},
+		{
+			"line": 3,
+			"column": 10,
+			"endLine": 3,
+			"endColumn": 14,
+			"rule": "scss/load-no-partial-leading-underscore",
+			"severity": "error",
+			"text": "Unexpected leading underscore in imported partial name (scss/load-no-partial-leading-underscore)"
+		},
+		{
+			"line": 4,
+			"column": 11,
+			"endLine": 4,
+			"endColumn": 18,
+			"rule": "scss/load-no-partial-leading-underscore",
+			"severity": "error",
+			"text": "Unexpected leading underscore in imported partial name (scss/load-no-partial-leading-underscore)"
+		},
+		{
+			"line": 7,
+			"column": 7,
+			"endLine": 7,
+			"endColumn": 14,
+			"rule": "scss/load-no-partial-leading-underscore",
+			"severity": "error",
+			"text": "Unexpected leading underscore in imported partial name (scss/load-no-partial-leading-underscore)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

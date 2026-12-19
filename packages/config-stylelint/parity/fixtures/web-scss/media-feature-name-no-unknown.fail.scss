@@ -1,0 +1,23 @@
+@media (min-wdth: 100px) {
+	.a {
+		color: red;
+	}
+}
+
+@media (hovr: hover) and (foo: bar) {
+	.a {
+		color: red;
+	}
+}
+
+@media (min-width: 100px) and (--custom) {
+	.a {
+		color: red;
+	}
+}
+
+@media (min-width: 100px) {
+	.b {
+		color: red;
+	}
+}

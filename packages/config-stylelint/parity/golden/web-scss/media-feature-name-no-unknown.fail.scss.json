@@ -1,0 +1,89 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 21,
+			"column": 3,
+			"endLine": 21,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 9,
+			"endLine": 1,
+			"endColumn": 17,
+			"rule": "media-feature-name-no-unknown",
+			"severity": "error",
+			"text": "Unknown media feature name \"min-wdth\" (media-feature-name-no-unknown)"
+		},
+		{
+			"line": 7,
+			"column": 9,
+			"endLine": 7,
+			"endColumn": 13,
+			"rule": "media-feature-name-no-unknown",
+			"severity": "error",
+			"text": "Unknown media feature name \"hovr\" (media-feature-name-no-unknown)"
+		},
+		{
+			"line": 7,
+			"column": 27,
+			"endLine": 7,
+			"endColumn": 30,
+			"rule": "media-feature-name-no-unknown",
+			"severity": "error",
+			"text": "Unknown media feature name \"foo\" (media-feature-name-no-unknown)"
+		},
+		{
+			"line": 13,
+			"column": 8,
+			"endLine": 13,
+			"endColumn": 26,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 19,
+			"column": 8,
+			"endLine": 19,
+			"endColumn": 26,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

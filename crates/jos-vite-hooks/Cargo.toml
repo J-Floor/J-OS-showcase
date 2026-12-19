@@ -1,0 +1,37 @@
+[package]
+name = "jos-vite-hooks"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The web app's Vite build transforms (import map, manifest) as a Node addon."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["node"]
+node = ["dep:napi", "dep:napi-derive"]
+
+[dependencies]
+base64 = "0.22.1"
+napi = { version = "3.8.6", default-features = false, features = ["napi4"], optional = true }
+napi-derive = { version = "3.5.5", optional = true }
+regex = "1.13.1"
+serde_json = { version = "1.0.154", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.10.9"
+
+[dev-dependencies]
+# `noop` stubs the Node-API symbols so the unit tests link without a Node host.
+napi = { version = "3.8.6", default-features = false, features = ["napi4", "noop"] }
+
+[build-dependencies]
+napi-build = "2.3.1"
+
+# Not the workspace lints: the Node-API glue napi-derive generates is unsafe.
+[lints.rust]
+unused_lifetimes = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -1,0 +1,33 @@
+div > span {
+	color: red;
+}
+
+my-element {
+	color: red;
+}
+
+x-foo,
+foreignObject,
+svg {
+	color: red;
+}
+
+@keyframes a {
+	from {
+		color: red;
+	}
+
+	50% {
+		color: red;
+	}
+}
+
+.a {
+	&-b {
+		color: red;
+	}
+
+	@at-root x {
+		color: red;
+	}
+}

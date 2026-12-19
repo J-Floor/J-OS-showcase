@@ -1,0 +1,71 @@
+{
+	"warnings": [
+		{
+			"line": 27,
+			"column": 3,
+			"endLine": 27,
+			"endColumn": 15,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"0.5\" of \"opacity\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 4,
+			"rule": "keyframe-selector-notation",
+			"severity": "error",
+			"text": "Expected \"to\" to be \"100%\" (keyframe-selector-notation)"
+		},
+		{
+			"line": 22,
+			"column": 2,
+			"endLine": 22,
+			"endColumn": 6,
+			"rule": "keyframe-selector-notation",
+			"severity": "error",
+			"text": "Expected \"from\" to be \"0%\" (keyframe-selector-notation)"
+		},
+		{
+			"line": 46,
+			"column": 2,
+			"endLine": 46,
+			"endColumn": 6,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"FROM\" to be \"from\" (selector-type-case)"
+		},
+		{
+			"line": 50,
+			"column": 2,
+			"endLine": 50,
+			"endColumn": 4,
+			"rule": "selector-type-case",
+			"severity": "error",
+			"text": "Expected \"TO\" to be \"to\" (selector-type-case)"
+		},
+		{
+			"line": 46,
+			"column": 2,
+			"endLine": 46,
+			"endColumn": 6,
+			"rule": "selector-type-no-unknown",
+			"severity": "error",
+			"text": "Unknown type selector \"FROM\" (selector-type-no-unknown)"
+		},
+		{
+			"line": 50,
+			"column": 2,
+			"endLine": 50,
+			"endColumn": 4,
+			"rule": "selector-type-no-unknown",
+			"severity": "error",
+			"text": "Unknown type selector \"TO\" (selector-type-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

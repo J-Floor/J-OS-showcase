@@ -164,7 +164,12 @@ async function runFor(directory: string, binary: string): Promise<Finding[]> {
 	return JSON.parse(stdout) as Finding[];
 }
 
-const binary = await resolveBinary(ROOT, process.env, console.warn);
+const binary = await resolveBinary(
+	ROOT,
+	"tsrs-lint",
+	process.env,
+	console.warn
+);
 
 describe("every wired rule fires in its package", () => {
 	beforeAll(writeSeeds);

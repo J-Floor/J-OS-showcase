@@ -1,0 +1,143 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 12,
+			"column": 2,
+			"endLine": 12,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 16,
+			"column": 2,
+			"endLine": 16,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 20,
+			"column": 2,
+			"endLine": 20,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 26,
+			"column": 3,
+			"endLine": 26,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 2,
+			"endColumn": 24,
+			"rule": "defensive-css/no-mixed-vendor-prefixes",
+			"severity": "warning",
+			"text": "Multiple vendor prefixes found in selector \"input::-webkit-input-placeholder,\ninput::-moz-placeholder\". Split each vendor prefix into its own, individual rule. Learn more: https://defensivecss.dev/tip/grouping-selectors (defensive-css/no-mixed-vendor-prefixes)"
+		},
+		{
+			"line": 6,
+			"column": 1,
+			"endLine": 6,
+			"endColumn": 45,
+			"rule": "defensive-css/no-mixed-vendor-prefixes",
+			"severity": "warning",
+			"text": "Multiple vendor prefixes found in selector \"a:-ms-input-placeholder, a::-moz-placeholder\". Split each vendor prefix into its own, individual rule. Learn more: https://defensivecss.dev/tip/grouping-selectors (defensive-css/no-mixed-vendor-prefixes)"
+		},
+		{
+			"line": 15,
+			"column": 1,
+			"endLine": 15,
+			"endColumn": 41,
+			"rule": "defensive-css/no-mixed-vendor-prefixes",
+			"severity": "warning",
+			"text": "Multiple vendor prefixes found in selector \".c:-o-prefocus, .c::-webkit-x, .c::-ms-x\". Split each vendor prefix into its own, individual rule. Learn more: https://defensivecss.dev/tip/grouping-selectors (defensive-css/no-mixed-vendor-prefixes)"
+		},
+		{
+			"line": 24,
+			"column": 2,
+			"endLine": 25,
+			"endColumn": 22,
+			"rule": "defensive-css/no-mixed-vendor-prefixes",
+			"severity": "warning",
+			"text": "Multiple vendor prefixes found in selector \"&::-moz-selection,\n\t&::-webkit-selection\". Split each vendor prefix into its own, individual rule. Learn more: https://defensivecss.dev/tip/grouping-selectors (defensive-css/no-mixed-vendor-prefixes)"
+		},
+		{
+			"line": 1,
+			"column": 6,
+			"endLine": 1,
+			"endColumn": 33,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-webkit-input-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 2,
+			"column": 6,
+			"endLine": 2,
+			"endColumn": 24,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-moz-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 24,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \":-ms-input-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 6,
+			"column": 27,
+			"endLine": 6,
+			"endColumn": 45,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-moz-placeholder\" (selector-no-vendor-prefix)"
+		},
+		{
+			"line": 24,
+			"column": 3,
+			"endLine": 24,
+			"endColumn": 19,
+			"rule": "selector-no-vendor-prefix",
+			"severity": "error",
+			"text": "Vendor-prefixed selector \"::-moz-selection\" (selector-no-vendor-prefix)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

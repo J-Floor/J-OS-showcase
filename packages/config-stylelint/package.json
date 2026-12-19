@@ -3,32 +3,40 @@
 	"version": "0.1.0",
 	"private": true,
 	"files": [
-		"stylelint.config.js",
-		"chrome76.js"
+		"chrome76.testing.ts",
+		"gale.base.yaml",
+		"gale.chrome76.yaml",
+		"src"
 	],
 	"type": "module",
-	"main": "stylelint.config.js",
 	"exports": {
-		".": "./stylelint.config.js",
-		"./chrome76.js": "./chrome76.js",
+		"./gale.base.yaml": "./gale.base.yaml",
+		"./gale.chrome76.yaml": "./gale.chrome76.yaml",
 		"./chrome76.testing.ts": "./chrome76.testing.ts"
 	},
 	"scripts": {
-		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\""
+		"test": "bun test --timeout 60000",
+		"lint": "bun run lint:logic",
+		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src chrome76.testing.ts && bun ../../packages/lint-typed/src/cli.ts",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\" \"*.ts\""
 	},
 	"dependencies": {
-		"stylelint-config-recess-order": "catalog:",
-		"stylelint-config-standard-scss": "catalog:",
-		"stylelint-declaration-block-no-ignored-properties": "catalog:",
-		"stylelint-declaration-strict-value": "catalog:",
-		"stylelint-high-performance-animation": "catalog:",
-		"stylelint-no-unsupported-browser-features": "catalog:",
-		"stylelint-plugin-defensive-css": "catalog:",
-		"stylelint-plugin-logical-css": "catalog:",
-		"stylelint-scss": "catalog:",
-		"stylelint-use-nesting": "catalog:"
+		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
-		"stylelint": "catalog:"
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
+		"oxlint": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
 	}
 }

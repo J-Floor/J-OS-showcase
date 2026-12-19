@@ -1,0 +1,7 @@
+@function ok-name($a) {
+	@return $a;
+}
+
+@function -private-fn($a) {
+	@return $a;
+}

@@ -1,0 +1,27 @@
+a:focus-visible {
+	color: red;
+}
+
+a:is(.x, .y):not(.z) {
+	color: red;
+}
+
+a:nth-child(2n) {
+	color: red;
+}
+
+a:has(> b) {
+	color: red;
+}
+
+a:-webkit-any-link {
+	color: red;
+}
+
+:host(.x) {
+	color: red;
+}
+
+a:where(.x) {
+	color: red;
+}

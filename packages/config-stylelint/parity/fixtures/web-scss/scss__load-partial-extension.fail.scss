@@ -1,0 +1,8 @@
+@use "foo.scss";
+@use "dir/bar.sass";
+@import "baz.scss";
+@forward "qux.scss";
+@use "ok";
+@use "x.css";
+@import "y.css";
+@use "sass:math";

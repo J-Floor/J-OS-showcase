@@ -1,0 +1,25 @@
+.a {
+	float: left;
+	clear: right;
+	text-align: left;
+	text-align: right;
+	text-align-last: left;
+	caption-side: top;
+	caption-side: bottom;
+	resize: horizontal;
+	resize: vertical;
+	box-orient: horizontal;
+	offset-anchor: left top;
+	offset-position: right bottom;
+	float: left;
+}
+
+.b {
+	text-align: center;
+	float: top;
+	clear: both;
+	resize: both;
+	float: inline-start;
+	text-align: left, left;
+	float: LEFT;
+}

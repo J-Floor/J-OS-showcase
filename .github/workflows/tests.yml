@@ -12,6 +12,10 @@ on:
       - "**.js"
       - "**.jsx"
       - "**.scss"
+      - "**.css"
+      - "**/gale.yaml"
+      - "packages/config-stylelint/**"
+      - "packages/config-vite/**"
       - "**.json"
       - "**.mjs"
       - "**.cjs"
@@ -24,6 +28,14 @@ on:
       - "**/bunfig.toml"
       - "turbo.json"
       - "scripts/quality/**"
+      - "crates/**"
+      - ".github/actions/quality-gate/**"
+      - "patches/**"
+      - "packages/native/**"
+      - "**.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - ".github/workflows/tests.yml"
   pull_request:
     paths:
@@ -32,6 +44,10 @@ on:
       - "**.js"
       - "**.jsx"
       - "**.scss"
+      - "**.css"
+      - "**/gale.yaml"
+      - "packages/config-stylelint/**"
+      - "packages/config-vite/**"
       - "**.json"
       - "**.mjs"
       - "**.cjs"
@@ -44,6 +60,14 @@ on:
       - "**/bunfig.toml"
       - "turbo.json"
       - "scripts/quality/**"
+      - "crates/**"
+      - ".github/actions/quality-gate/**"
+      - "patches/**"
+      - "packages/native/**"
+      - "**.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - ".github/workflows/tests.yml"
 
 concurrency:
@@ -68,8 +92,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      # One red shard must not cancel the others and hide their failures.
-      fail-fast: false
+      # CI stops on first red; Turbo only caches exit-0 tasks, so a failing run never hides errors.
+      fail-fast: true
       matrix:
         shard: [1, 2, 3]
     steps:
@@ -81,6 +105,15 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
+      - name: Native build tools
+        uses: ./.github/actions/native
+
+      - name: turbo-test binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/turbo-test
+          key: turbo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/config-vite/src/pin.json') }}
+
       # Turborepo remote cache backed by the GitHub Actions cache: one cache
       # shared by every job, workflow and branch, keyed by turbo's task hash.
       - name: Turborepo remote cache
@@ -89,21 +122,26 @@ jobs:
           # A fixed port fails the job when the runner already holds it (EADDRINUSE).
           server-port: 0
 
+      # Each package test task writes one run unit (jos-test-run/2: test
+      # results, raw V8 coverage, compiled module bytes and source maps bound
+      # to the task hash, shard and attempt) under .turbo-test/run/.
       - name: Run tests
         env:
           CODE_HEALTH: "1"
-        run: bunx --bun turbo run test --filter=@j-os/web --filter=@j-os/design-system${{ github.event_name == 'pull_request' && ' --affected' || '' }} -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          TURBO_JOS_ATTEMPT: ${{ github.run_attempt }}
+          TURBO_JOS_GIT_SHA: ${{ github.sha }}
+        run: bunx --bun turbo run test --concurrency=1 --filter=@j-os/web --filter=@j-os/design-system${{ github.event_name == 'pull_request' && ' --affected' || '' }} -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --bail=1
 
-      # The Code health job merges these into coverage for crapper. Only a green
-      # attempt uploads, and a re-run replaces the earlier blob.
-      - name: Upload coverage blobs
-        if: success()
+      # Uploaded after a red run too: the Code health job checks every expected
+      # unit so a missing unit fails loudly rather than silently shrinking scope.
+      - name: Upload run units
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-shard-${{ matrix.shard }}
+          name: run-units-shard-${{ matrix.shard }}
           path: |
-            apps/*/.vitest/blob/
-            packages/*/.vitest/blob/
+            apps/*/.turbo-test/run/
+            packages/*/.turbo-test/run/
           include-hidden-files: true
           overwrite: true
           if-no-files-found: ignore
@@ -122,49 +160,93 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/install
 
+      - name: Native build tools
+        uses: ./.github/actions/native
+
+      - name: turbo-test binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/turbo-test
+          key: turbo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/config-vite/src/pin.json') }}
+
       - name: Turborepo remote cache
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
         with:
           server-port: 0
 
-      # The pinned tsrs-lint binary that the lint-typed integration suite runs;
-      # keyed by the pin, so it downloads once per release.
-      - name: tsrs-lint binary cache
+      # The pinned tsrs binaries (the compiler typecheck runs and the
+      # tsrs-lint runner); keyed by the pin, so they download once per release.
+      - name: tsrs binaries cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .cache/tsrs-lint
-          key: tsrs-lint-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+          path: |
+            .cache/tsrs
+            .cache/tsrs-lint
+          key: tsrs-${{ runner.os }}-${{ hashFiles('packages/lint-typed/src/pin.json') }}
+
+      # The pinned Gale binary that config-stylelint and TV compat tests run;
+      # keyed by the pin, so it downloads once per release.
+      - name: Gale binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/gale
+          key: gale-${{ runner.os }}-${{ hashFiles('packages/config-stylelint/src/pin.json') }}
 
       # The agent-guard tests take under a second.
       - name: Agent-guard tests
         run: bun test scripts
 
-      - name: Run tests
-        if: ${{ !cancelled() }}
-        env:
-          CODE_HEALTH: "1"
-        run: bunx --bun turbo run test --filter='!@j-os/web' --filter='!@j-os/design-system'${{ github.event_name == 'pull_request' && ' --affected' || '' }} --continue
-
       # Outside --affected on purpose: the tsconfig guard belongs to
       # config-typescript but reads every package's tsconfig, so a PR that only
       # changes an app's tsconfig must still run it (turbo caches it by those
-      # inputs).
+      # inputs). Runs before the heavier suites for fast fail-first feedback.
       - name: Every tsconfig extends the strict base
-        if: ${{ !cancelled() }}
         run: bunx --bun turbo run test --filter=@j-os/config-typescript
 
-      - name: Upload coverage blobs
-        if: success()
+      - name: Run tests
+        env:
+          CODE_HEALTH: "1"
+          TURBO_JOS_ATTEMPT: ${{ github.run_attempt }}
+          TURBO_JOS_GIT_SHA: ${{ github.sha }}
+        run: bunx --bun turbo run test --concurrency=4 --filter='!@j-os/web' --filter='!@j-os/design-system'${{ github.event_name == 'pull_request' && ' --affected' || '' }}
+
+      - name: Upload run units
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-shard-rest
+          name: run-units-other
           path: |
-            apps/*/.vitest/blob/
-            packages/*/.vitest/blob/
+            apps/*/.turbo-test/run/
+            packages/*/.turbo-test/run/
           include-hidden-files: true
           overwrite: true
           if-no-files-found: ignore
           retention-days: 1
+
+  # The gate's own tests, formatting and lints: they replace gate.test.ts, which ran in
+  # `bun test scripts`. Runs on every change to the Rust workspace (see `paths`).
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain and restore cache
+        uses: ./.github/actions/quality-gate
+        with:
+          build: "false"
+          cache: rust-workspace
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --locked
 
   code-health:
     name: Code health
@@ -178,19 +260,60 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
       - name: Install dependencies
         uses: ./.github/actions/install
-      - name: Install quality tools
-        uses: ./.github/actions/quality-tools
-      # A pattern that matches nothing is not an error in this action.
-      - name: Download coverage blobs
+
+      - name: Native build tools
+        uses: ./.github/actions/native
+
+      - name: Build quality gate and coverage merger
+        uses: ./.github/actions/quality-gate
+
+      # The units this run must produce, derived from the exact tasks turbo
+      # selected with the same filters and arguments as the test jobs.
+      - name: Expected run units
+        id: expected
+        if: ${{ needs.test.result == 'success' && needs.other.result == 'success' }}
+        env:
+          CODE_HEALTH: "1"
+        run: |
+          set -euo pipefail
+          affected="${{ github.event_name == 'pull_request' && '--affected' || '' }}"
+          dry=()
+          for shard in 1 2 3; do
+            bunx --bun turbo run test --filter=@j-os/web --filter=@j-os/design-system $affected --dry=json -- --shard=$shard/3 --bail=1 >"$RUNNER_TEMP/dry-$shard.json"
+            dry+=(--dry "$shard/3=$RUNNER_TEMP/dry-$shard.json")
+          done
+          bunx --bun turbo run test --filter='!@j-os/web' --filter='!@j-os/design-system' $affected --dry=json >"$RUNNER_TEMP/dry-other.json"
+          dry+=(--dry "1/1=$RUNNER_TEMP/dry-other.json")
+          target/release/jos-coverage expect --coverage-packages "$(target/release/jos-quality coverage-packages)" "${dry[@]}" --out "$RUNNER_TEMP/expected.json"
+
+      # A pattern that matches nothing is not an error in this action. Keep each
+      # shard artifact in its own subdirectory so shard run units never overwrite.
+      - name: Download run units
+        if: ${{ needs.test.result == 'success' && needs.other.result == 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: coverage-shard-*
-          merge-multiple: true
-      # Partial coverage gives wrong scores, so a red test job skips crapper.
+          pattern: run-units-*
+          path: ${{ runner.temp }}/units
+
+      # Missing, duplicate, stale, corrupt, mismatched or unexpected units fail
+      # here. On a green run the merger writes each package's lcov.info and
+      # completeness.json; a red or failed merge never scores partial coverage.
+      - name: Check and merge coverage
+        id: merge
+        if: ${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.expected.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          target/release/jos-coverage check --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units"
+          target/release/jos-coverage report --expected "$RUNNER_TEMP/expected.json" --units "$RUNNER_TEMP/units" --root "$GITHUB_WORKSPACE"
+
+      # Duplication runs whatever happened above. Risk scores only run from complete
+      # coverage: green tests and a green jos-coverage merge.
       - name: Duplication and risk scores
+        if: ${{ !cancelled() }}
         run: >-
-          bash scripts/quality/code-health.sh
+          target/release/jos-quality code-health
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
-          "${{ needs.test.result == 'success' && needs.other.result == 'success' }}"
+          "${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.merge.outcome == 'success' }}"

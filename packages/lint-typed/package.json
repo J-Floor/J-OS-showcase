@@ -11,11 +11,10 @@
 		"lint": "bun run lint:logic",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\" \"*.ts\"",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
+		"typecheck": "bun src/typecheck.ts --noEmit"
 	},
 	"dependencies": {
-		"neverthrow": "catalog:",
-		"oxc-parser": "catalog:"
+		"neverthrow": "catalog:"
 	},
 	"devDependencies": {
 		"@j-os/config-oxlint": "workspace:*",
@@ -23,5 +22,11 @@
 		"@types/bun": "1.4.5",
 		"oxlint": "catalog:",
 		"typescript": "catalog:"
+	},
+	"jos": {
+		"tests": {
+			"runner": "bun",
+			"coverage": false
+		}
 	}
 }

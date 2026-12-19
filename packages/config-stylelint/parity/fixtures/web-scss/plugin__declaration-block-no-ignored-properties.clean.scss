@@ -1,0 +1,19 @@
+.a {
+	display: inline-block;
+	width: 1px;
+}
+
+.b {
+	display: block;
+	width: 1px;
+}
+
+.c {
+	display: flex;
+	vertical-align: baseline;
+}
+
+.d {
+	position: relative;
+	top: 0;
+}

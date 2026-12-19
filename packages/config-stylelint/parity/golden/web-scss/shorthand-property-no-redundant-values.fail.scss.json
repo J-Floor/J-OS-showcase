@@ -1,0 +1,161 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 26,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 26,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"padding\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 32,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"border-radius\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 27,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"1px\" of \"border-width\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"padding\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 8,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"margin\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 2,
+			"column": 10,
+			"endLine": 2,
+			"endColumn": 17,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 1px\" to be \"1px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 3,
+			"column": 11,
+			"endLine": 3,
+			"endColumn": 26,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 2px 1px 2px\" to be \"1px 2px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 4,
+			"column": 10,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 2px 3px 2px\" to be \"1px 2px 3px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 5,
+			"column": 11,
+			"endLine": 5,
+			"endColumn": 26,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 1px 1px 1px\" to be \"1px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 6,
+			"column": 16,
+			"endLine": 6,
+			"endColumn": 27,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 1px 1px\" to be \"1px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 7,
+			"column": 17,
+			"endLine": 7,
+			"endColumn": 32,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 2px 1px 2px\" to be \"1px 2px\" (shorthand-property-no-redundant-values)"
+		},
+		{
+			"line": 8,
+			"column": 10,
+			"endLine": 8,
+			"endColumn": 21,
+			"rule": "shorthand-property-no-redundant-values",
+			"severity": "error",
+			"text": "Expected \"1px 1px 1px\" to be \"1px\" (shorthand-property-no-redundant-values)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

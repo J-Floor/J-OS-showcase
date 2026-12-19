@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 23,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 13,
+			"endLine": 2,
+			"endColumn": 23,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 3,
+			"column": 19,
+			"endLine": 3,
+			"endColumn": 30,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 4,
+			"column": 12,
+			"endLine": 4,
+			"endColumn": 22,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 9,
+			"column": 13,
+			"endLine": 9,
+			"endColumn": 23,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": false
+}

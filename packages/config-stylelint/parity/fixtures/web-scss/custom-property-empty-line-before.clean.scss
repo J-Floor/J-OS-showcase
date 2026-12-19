@@ -1,0 +1,11 @@
+.a {
+	--foo: 1px;
+	--bar: 2px;
+
+	color: red;
+}
+
+:root {
+	--first: 1px;
+	--second: 2px;
+}

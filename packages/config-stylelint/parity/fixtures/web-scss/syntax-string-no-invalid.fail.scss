@@ -1,0 +1,21 @@
+@property --a {
+	syntax: "<length>|";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@property --b {
+	syntax: "<foo>";
+	inherits: false;
+}
+
+@property --c {
+	syntax: "length";
+	inherits: false;
+}
+
+@property --d {
+	syntax: "<length> | <percentage>";
+	inherits: false;
+	initial-value: 0px;
+}

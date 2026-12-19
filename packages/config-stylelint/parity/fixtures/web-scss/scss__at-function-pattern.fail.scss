@@ -1,0 +1,15 @@
+@function myFunc($a) {
+	@return $a;
+}
+
+@function My_func($a) {
+	@return $a;
+}
+
+@function -ok-name($a) {
+	@return $a;
+}
+
+@function ok-name2($a) {
+	@return $a;
+}

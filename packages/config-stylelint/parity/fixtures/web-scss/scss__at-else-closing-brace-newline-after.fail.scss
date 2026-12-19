@@ -1,0 +1,26 @@
+@if $a {
+	.a {
+		color: red;
+	}
+}
+@else {
+	.b {
+		color: red;
+	}
+}
+
+@if $a {
+	.a {
+		color: red;
+	}
+} @else if $b {
+	.b {
+		color: red;
+	}
+} @else {
+	.c {
+		color: red;
+	}
+} .d {
+	color: red;
+}

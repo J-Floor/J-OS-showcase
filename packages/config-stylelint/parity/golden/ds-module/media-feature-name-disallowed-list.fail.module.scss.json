@@ -1,0 +1,170 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 3,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 21,
+			"column": 3,
+			"endLine": 21,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 27,
+			"column": 3,
+			"endLine": 27,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 33,
+			"column": 3,
+			"endLine": 33,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 39,
+			"column": 3,
+			"endLine": 39,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 9,
+			"endLine": 1,
+			"endColumn": 18,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 7,
+			"column": 9,
+			"endLine": 7,
+			"endColumn": 14,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 13,
+			"column": 9,
+			"endLine": 13,
+			"endColumn": 18,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 13,
+			"column": 30,
+			"endLine": 13,
+			"endColumn": 39,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 19,
+			"column": 9,
+			"endLine": 19,
+			"endColumn": 14,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 37,
+			"column": 18,
+			"endLine": 37,
+			"endColumn": 23,
+			"rule": "media-feature-name-disallowed-list",
+			"severity": "error",
+			"text": "Use a breakpoint mixin from @j-os/design-system/breakpoints (`@include bp.phone`) instead of a raw width media query. (media-feature-name-disallowed-list)"
+		},
+		{
+			"line": 1,
+			"column": 8,
+			"endLine": 1,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 13,
+			"column": 8,
+			"endLine": 13,
+			"endColumn": 24,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 13,
+			"column": 29,
+			"endLine": 13,
+			"endColumn": 45,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 19,
+			"column": 8,
+			"endLine": 19,
+			"endColumn": 20,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		},
+		{
+			"line": 19,
+			"column": 22,
+			"endLine": 19,
+			"endColumn": 39,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

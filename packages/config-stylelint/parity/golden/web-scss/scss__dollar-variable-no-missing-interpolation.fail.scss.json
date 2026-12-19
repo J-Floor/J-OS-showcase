@@ -1,0 +1,179 @@
+{
+	"warnings": [
+		{
+			"line": 9,
+			"column": 3,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 15,
+			"column": 3,
+			"endLine": 15,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 36,
+			"column": 3,
+			"endLine": 36,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 41,
+			"column": 3,
+			"endLine": 41,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 57,
+			"column": 3,
+			"endLine": 57,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 63,
+			"column": 3,
+			"endLine": 63,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 28,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 57,
+			"column": 3,
+			"endLine": 57,
+			"endColumn": 14,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 63,
+			"column": 3,
+			"endLine": 63,
+			"endColumn": 14,
+			"rule": "plugin/no-low-performance-animation-properties",
+			"severity": "warning",
+			"text": "Unexpected use of low performance animation property (color). (plugin/no-low-performance-animation-properties)"
+		},
+		{
+			"line": 28,
+			"column": 10,
+			"endLine": 28,
+			"endColumn": 12,
+			"rule": "scss/at-extend-no-missing-placeholder",
+			"severity": "error",
+			"text": "Expected a placeholder selector (e.g. %placeholder) to be used in @extend (scss/at-extend-no-missing-placeholder)"
+		},
+		{
+			"line": 51,
+			"column": 12,
+			"endLine": 51,
+			"endColumn": 14,
+			"rule": "scss/dollar-variable-no-missing-interpolation",
+			"severity": "error",
+			"text": "Expected variable $a to be interpolated when using it with --custom (scss/dollar-variable-no-missing-interpolation)"
+		},
+		{
+			"line": 52,
+			"column": 17,
+			"endLine": 52,
+			"endColumn": 19,
+			"rule": "scss/dollar-variable-no-missing-interpolation",
+			"severity": "error",
+			"text": "Expected variable $b to be interpolated when using it with --other (scss/dollar-variable-no-missing-interpolation)"
+		},
+		{
+			"line": 55,
+			"column": 12,
+			"endLine": 55,
+			"endColumn": 14,
+			"rule": "scss/dollar-variable-no-missing-interpolation",
+			"severity": "error",
+			"text": "Expected variable $a to be interpolated when using it with @keyframes (scss/dollar-variable-no-missing-interpolation)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 3,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 34,
+			"column": 1,
+			"endLine": 38,
+			"endColumn": 2,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 39,
+			"column": 1,
+			"endLine": 43,
+			"endColumn": 2,
+			"rule": "at-rule-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before at-rule (at-rule-empty-line-before)"
+		},
+		{
+			"line": 51,
+			"column": 2,
+			"endLine": 51,
+			"endColumn": 15,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 47,
+			"column": 2,
+			"endLine": 47,
+			"endColumn": 11,
+			"rule": "declaration-block-no-shorthand-property-overrides",
+			"severity": "error",
+			"text": "Overridden property \"animation-name\" by shorthand \"animation\" (declaration-block-no-shorthand-property-overrides)"
+		},
+		{
+			"line": 55,
+			"column": 12,
+			"endLine": 55,
+			"endColumn": 14,
+			"rule": "keyframes-name-pattern",
+			"severity": "error",
+			"text": "Expected keyframe name \"$a\" to be kebab-case (keyframes-name-pattern)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

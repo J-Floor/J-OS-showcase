@@ -1,0 +1,7 @@
+.a {
+	background: linear-gradient(to top, red, blue);
+	background: linear-gradient(45deg, red, blue);
+	background: linear-gradient(red, blue);
+	background: -webkit-linear-gradient(top, red, blue);
+	background: linear-gradient(var(--dir), red, blue);
+}

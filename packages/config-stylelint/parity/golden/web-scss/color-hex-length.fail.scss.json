@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#ffffff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#aabbccdd\" of \"border-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 24,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#000000\" of \"outline-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 13,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"#fff\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#ffffff\" to be \"#fff\" (color-hex-length)"
+		},
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 21,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#AABBCC\" to be \"#ABC\" (color-hex-length)"
+		},
+		{
+			"line": 4,
+			"column": 16,
+			"endLine": 4,
+			"endColumn": 25,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#aabbccdd\" to be \"#abcd\" (color-hex-length)"
+		},
+		{
+			"line": 5,
+			"column": 17,
+			"endLine": 5,
+			"endColumn": 24,
+			"rule": "color-hex-length",
+			"severity": "error",
+			"text": "Expected \"#000000\" to be \"#000\" (color-hex-length)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

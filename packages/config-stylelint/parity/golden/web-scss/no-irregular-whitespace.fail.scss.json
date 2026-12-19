@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \" red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"  0\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 3,
+			"endLine": 7,
+			"endColumn": 4,
+			"rule": "no-irregular-whitespace",
+			"severity": "error",
+			"text": "Irregular whitespace (no-irregular-whitespace)"
+		},
+		{
+			"line": 2,
+			"column": 8,
+			"endLine": 2,
+			"endColumn": 9,
+			"rule": "no-irregular-whitespace",
+			"severity": "error",
+			"text": "Irregular whitespace (no-irregular-whitespace)"
+		},
+		{
+			"line": 3,
+			"column": 9,
+			"endLine": 3,
+			"endColumn": 10,
+			"rule": "no-irregular-whitespace",
+			"severity": "error",
+			"text": "Irregular whitespace (no-irregular-whitespace)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

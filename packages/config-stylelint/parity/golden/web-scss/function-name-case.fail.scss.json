@@ -1,0 +1,98 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 19,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"RGB(0 0 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 18,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"Var(--x)\" of \"margin\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 25,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"RGB\" to be \"rgb\" (function-name-case)"
+		},
+		{
+			"line": 3,
+			"column": 9,
+			"endLine": 3,
+			"endColumn": 13,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"Calc\" to be \"calc\" (function-name-case)"
+		},
+		{
+			"line": 4,
+			"column": 14,
+			"endLine": 4,
+			"endColumn": 17,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"URL\" to be \"url\" (function-name-case)"
+		},
+		{
+			"line": 5,
+			"column": 29,
+			"endLine": 5,
+			"endColumn": 35,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"ROTATE\" to be \"rotate\" (function-name-case)"
+		},
+		{
+			"line": 6,
+			"column": 10,
+			"endLine": 6,
+			"endColumn": 20,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"dropShadow\" to be \"dropshadow\" (function-name-case)"
+		},
+		{
+			"line": 7,
+			"column": 10,
+			"endLine": 7,
+			"endColumn": 13,
+			"rule": "function-name-case",
+			"severity": "error",
+			"text": "Expected \"Var\" to be \"var\" (function-name-case)"
+		},
+		{
+			"line": 4,
+			"column": 18,
+			"endLine": 4,
+			"endColumn": 23,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

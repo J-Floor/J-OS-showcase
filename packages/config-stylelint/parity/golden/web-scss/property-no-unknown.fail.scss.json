@@ -1,0 +1,80 @@
+{
+	"warnings": [
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 15,
+			"rule": "scss/dollar-variable-empty-line-before",
+			"severity": "error",
+			"text": "Expected an empty line before $-variable (scss/dollar-variable-empty-line-before)"
+		},
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 19,
+			"rule": "custom-property-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before custom property (custom-property-empty-line-before)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 11,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 6,
+			"rule": "property-no-unknown",
+			"severity": "error",
+			"text": "Unknown property \"colr\" (property-no-unknown)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 7,
+			"rule": "property-no-unknown",
+			"severity": "error",
+			"text": "Unknown property \"margn\" (property-no-unknown)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 8,
+			"rule": "property-no-unknown",
+			"severity": "error",
+			"text": "Unknown property \"COLORR\" (property-no-unknown)"
+		},
+		{
+			"line": 8,
+			"column": 2,
+			"endLine": 8,
+			"endColumn": 5,
+			"rule": "property-no-unknown",
+			"severity": "error",
+			"text": "Unknown property \"foo\" (property-no-unknown)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 12,
+			"rule": "property-no-unknown",
+			"severity": "error",
+			"text": "Unknown property \"font-sizee\" (property-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

@@ -1,0 +1,152 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0, 0, 0)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 34,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgba(0, 0, 0, 0.5)\" of \"border-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 37,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"hsla(0, 0%, 0%, 50%)\" of \"outline-color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 9,
+			"column": 2,
+			"endLine": 9,
+			"endColumn": 25,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"rgb(0 0 0 / 0.5)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 21,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"hwb(0 0% 0%)\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 4,
+			"column": 30,
+			"endLine": 4,
+			"endColumn": 33,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (alpha-value-notation)"
+		},
+		{
+			"line": 9,
+			"column": 21,
+			"endLine": 9,
+			"endColumn": 24,
+			"rule": "alpha-value-notation",
+			"severity": "error",
+			"text": "Expected \"0.5\" to be \"50%\" (alpha-value-notation)"
+		},
+		{
+			"line": 4,
+			"column": 16,
+			"endLine": 4,
+			"endColumn": 20,
+			"rule": "color-function-alias-notation",
+			"severity": "error",
+			"text": "Expected \"rgba\" to be \"rgb\" (color-function-alias-notation)"
+		},
+		{
+			"line": 5,
+			"column": 17,
+			"endLine": 5,
+			"endColumn": 21,
+			"rule": "color-function-alias-notation",
+			"severity": "error",
+			"text": "Expected \"hsla\" to be \"hsl\" (color-function-alias-notation)"
+		},
+		{
+			"line": 2,
+			"column": 9,
+			"endLine": 2,
+			"endColumn": 21,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		},
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 28,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		},
+		{
+			"line": 4,
+			"column": 16,
+			"endLine": 4,
+			"endColumn": 34,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		},
+		{
+			"line": 5,
+			"column": 17,
+			"endLine": 5,
+			"endColumn": 37,
+			"rule": "color-function-notation",
+			"severity": "error",
+			"text": "Expected modern color-function notation (color-function-notation)"
+		},
+		{
+			"line": 3,
+			"column": 18,
+			"endLine": 3,
+			"endColumn": 19,
+			"rule": "hue-degree-notation",
+			"severity": "error",
+			"text": "Expected \"0\" to be \"0deg\" (hue-degree-notation)"
+		},
+		{
+			"line": 5,
+			"column": 22,
+			"endLine": 5,
+			"endColumn": 23,
+			"rule": "hue-degree-notation",
+			"severity": "error",
+			"text": "Expected \"0\" to be \"0deg\" (hue-degree-notation)"
+		},
+		{
+			"line": 10,
+			"column": 13,
+			"endLine": 10,
+			"endColumn": 14,
+			"rule": "hue-degree-notation",
+			"severity": "error",
+			"text": "Expected \"0\" to be \"0deg\" (hue-degree-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

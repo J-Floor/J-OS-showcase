@@ -1,0 +1,19 @@
+.a:not(.b, .c) {
+	color: red;
+}
+
+.d:not(.e):not(.f) {
+	color: red;
+}
+
+.g:not(.h) {
+	color: red;
+}
+
+.i:not(.j .k) {
+	color: red;
+}
+
+.l:not(:hover, .m) {
+	color: red;
+}

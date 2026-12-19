@@ -1,0 +1,15 @@
+$a: map-get($m, key);
+$b: darken(red, 10%);
+$c: percentage(0.5);
+$d: lighten(#fff, 5%);
+$e: nth($list, 1);
+$f: str-length("x");
+$g: unit(1px);
+$h: map-merge($a, $b);
+$i: if($x, 1, 2);
+$j: rgba(0, 0, 0, 0.5);
+$k: mix(red, blue);
+$l: unitless(1);
+$m: transparentize(red, 0.5);
+$n: adjust-color(red, $lightness: 10%);
+$o: comparable(1px, 1em);

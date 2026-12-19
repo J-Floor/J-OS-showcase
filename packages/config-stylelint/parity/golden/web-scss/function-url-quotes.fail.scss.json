@@ -1,0 +1,125 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 25,
+			"rule": "defensive-css/require-background-repeat",
+			"severity": "warning",
+			"text": "Expected background-repeat when using background-image with selector \".a\". Learn more: https://defensivecss.dev/tip/bg-repeat (defensive-css/require-background-repeat)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"background\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"background\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 4,
+			"column": 2,
+			"endLine": 4,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"background\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 5,
+			"column": 2,
+			"endLine": 5,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"background\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"background\" (declaration-block-no-duplicate-properties)"
+		},
+		{
+			"line": 10,
+			"column": 13,
+			"endLine": 10,
+			"endColumn": 20,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 2,
+			"column": 18,
+			"endLine": 2,
+			"endColumn": 27,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 3,
+			"column": 19,
+			"endLine": 3,
+			"endColumn": 29,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 5,
+			"column": 18,
+			"endLine": 5,
+			"endColumn": 44,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 7,
+			"column": 18,
+			"endLine": 7,
+			"endColumn": 23,
+			"rule": "function-url-quotes",
+			"severity": "error",
+			"text": "Expected quotes around \"url\" function argument (function-url-quotes)"
+		},
+		{
+			"line": 10,
+			"column": 9,
+			"endLine": 10,
+			"endColumn": 21,
+			"rule": "import-notation",
+			"severity": "error",
+			"text": "Expected \"url(foo.css)\" to be \"\"foo.css\"\" (import-notation)"
+		},
+		{
+			"line": 10,
+			"column": 1,
+			"endLine": 10,
+			"endColumn": 21,
+			"rule": "no-invalid-position-at-import-rule",
+			"severity": "error",
+			"text": "Invalid position for @import rule (no-invalid-position-at-import-rule)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

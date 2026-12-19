@@ -1,0 +1,19 @@
+.a {
+	overflow: clip;
+	overflow-x: clip;
+	overflow-y: clip hidden;
+	float: inline-start;
+	clear: inline-end;
+	float: inline-end;
+	background: var(--jf-x, red);
+	--c: #fff;
+	--d: #ABCDEF12;
+	--e: red;
+	color: var(--jf-a,);
+	color: var(--other, red);
+	color: var(--jf-ok);
+	Overflow: CLIP;
+	overflow: hidden;
+	float: left;
+	clear: both;
+}

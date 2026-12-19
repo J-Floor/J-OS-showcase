@@ -1,0 +1,44 @@
+{
+	"warnings": [
+		{
+			"line": 7,
+			"column": 2,
+			"endLine": 7,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".a\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 12,
+			"column": 3,
+			"endLine": 12,
+			"endColumn": 15,
+			"rule": "logical-css/require-logical-keywords",
+			"severity": "warning",
+			"text": "Unexpected physical CSS directional keyword left. Please use the logical equivalent — inline-start (logical-css/require-logical-keywords)"
+		},
+		{
+			"line": 10,
+			"column": 8,
+			"endLine": 10,
+			"endColumn": 26,
+			"rule": "media-feature-range-notation",
+			"severity": "error",
+			"text": "Expected \"context\" media feature range notation (media-feature-range-notation)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

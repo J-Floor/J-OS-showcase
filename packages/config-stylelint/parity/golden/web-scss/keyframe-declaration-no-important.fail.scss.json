@@ -1,0 +1,62 @@
+{
+	"warnings": [
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 24,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 7,
+			"column": 14,
+			"endLine": 7,
+			"endColumn": 25,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 8,
+			"column": 19,
+			"endLine": 8,
+			"endColumn": 29,
+			"rule": "declaration-no-important",
+			"severity": "warning",
+			"text": "Disallowed !important (declaration-no-important)"
+		},
+		{
+			"line": 3,
+			"column": 14,
+			"endLine": 3,
+			"endColumn": 24,
+			"rule": "keyframe-declaration-no-important",
+			"severity": "error",
+			"text": "Disallowed !important (keyframe-declaration-no-important)"
+		},
+		{
+			"line": 7,
+			"column": 14,
+			"endLine": 7,
+			"endColumn": 25,
+			"rule": "keyframe-declaration-no-important",
+			"severity": "error",
+			"text": "Disallowed !important (keyframe-declaration-no-important)"
+		},
+		{
+			"line": 8,
+			"column": 19,
+			"endLine": 8,
+			"endColumn": 29,
+			"rule": "keyframe-declaration-no-important",
+			"severity": "error",
+			"text": "Disallowed !important (keyframe-declaration-no-important)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

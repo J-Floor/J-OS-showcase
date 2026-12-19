@@ -1,0 +1,22 @@
+$a: 1+2;
+$b: (1*2);
+$c: $x/2;
+$d: $x+$y;
+$e: $x -$y;
+$f: $x- $y;
+.x {
+	width: 1px+2px;
+	margin: $a*2;
+	height: calc(1px+2px);
+	padding: $a/$b;
+	width: 10px/2;
+	left: -$a;
+	top: $a - 1;
+	width: $a==$b;
+	z-index: $a>=1;
+}
+@if $a==1 {
+	.y {
+		color: red;
+	}
+}

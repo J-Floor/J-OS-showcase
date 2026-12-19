@@ -1,0 +1,17 @@
+.a {
+	background-image: url("a.png");
+	background-repeat: no-repeat;
+}
+
+.b {
+	background: url("a.png") no-repeat center;
+}
+
+.c {
+	mask-image: url("a.svg");
+	mask-repeat: no-repeat;
+}
+
+.d {
+	background: red;
+}

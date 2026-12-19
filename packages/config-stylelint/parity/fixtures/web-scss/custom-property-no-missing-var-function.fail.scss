@@ -1,0 +1,20 @@
+:root {
+	--my-color: red;
+	--gap: 1px;
+	--foo: 1px;
+}
+
+.a {
+	color: --my-color;
+	margin: calc(--gap * 2);
+	transition: --foo 1s;
+}
+
+.b {
+	color: var(--my-color);
+	--x: --y;
+}
+
+@container --foo (width > 1px) {
+	.c { color: red; }
+}

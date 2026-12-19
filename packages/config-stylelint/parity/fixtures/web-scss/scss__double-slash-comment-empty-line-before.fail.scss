@@ -1,0 +1,24 @@
+.a {
+	color: red;
+	// no blank
+	background: blue;
+}
+
+.b {
+	// first nested ok
+	color: red;
+}
+// between a
+// between b
+.c {
+	color: red;
+}
+.d {
+	color: red;
+
+	// ok
+	margin: 0;
+}
+
+// stylelint-disable-next-line block-no-empty
+.e {}

@@ -1,0 +1,116 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 6,
+			"column": 2,
+			"endLine": 6,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 10,
+			"column": 2,
+			"endLine": 10,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 14,
+			"column": 2,
+			"endLine": 14,
+			"endColumn": 12,
+			"rule": "scale-unlimited/declaration-strict-value",
+			"severity": "warning",
+			"text": "Expected variable or keyword for \"red\" of \"color\" (scale-unlimited/declaration-strict-value)"
+		},
+		{
+			"line": 1,
+			"column": 1,
+			"endLine": 1,
+			"endColumn": 9,
+			"rule": "defensive-css/no-accidental-hover",
+			"severity": "warning",
+			"text": "Unexpected :hover selector \".a:hover\" not wrapped in a \"(hover: hover)\" media query. Learn more: https://defensivecss.dev/tip/hover-media/ (defensive-css/no-accidental-hover)"
+		},
+		{
+			"line": 19,
+			"column": 2,
+			"endLine": 19,
+			"endColumn": 26,
+			"rule": "declaration-empty-line-before",
+			"severity": "error",
+			"text": "Expected empty line before declaration (declaration-empty-line-before)"
+		},
+		{
+			"line": 18,
+			"column": 7,
+			"endLine": 18,
+			"endColumn": 11,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Disallowed value \"#fff\" for property \"--c\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 19,
+			"column": 9,
+			"endLine": 19,
+			"endColumn": 25,
+			"rule": "declaration-property-value-disallowed-list",
+			"severity": "warning",
+			"text": "Disallowed value \"var(--jf-x, red)\" for property \"color\" (declaration-property-value-disallowed-list)"
+		},
+		{
+			"line": 1,
+			"column": 3,
+			"endLine": 1,
+			"endColumn": 9,
+			"rule": "selector-pseudo-class-disallowed-list",
+			"severity": "error",
+			"text": "Write hover looks with `@include hover` from @j-os/design-system/hover: it also keeps the look while a morph holds the element. (selector-pseudo-class-disallowed-list)"
+		},
+		{
+			"line": 5,
+			"column": 3,
+			"endLine": 5,
+			"endColumn": 10,
+			"rule": "selector-pseudo-class-no-unknown",
+			"severity": "error",
+			"text": "Unknown pseudo-class selector \":global\" (selector-pseudo-class-no-unknown)"
+		},
+		{
+			"line": 9,
+			"column": 1,
+			"endLine": 9,
+			"endColumn": 8,
+			"rule": "selector-pseudo-class-no-unknown",
+			"severity": "error",
+			"text": "Unknown pseudo-class selector \":global\" (selector-pseudo-class-no-unknown)"
+		},
+		{
+			"line": 13,
+			"column": 3,
+			"endLine": 13,
+			"endColumn": 11,
+			"rule": "selector-pseudo-class-no-unknown",
+			"severity": "error",
+			"text": "Unknown pseudo-class selector \":unknown\" (selector-pseudo-class-no-unknown)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}

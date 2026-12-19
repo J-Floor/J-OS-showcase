@@ -1,0 +1,14 @@
+.a {
+	display: flex;
+	margin: 0;
+}
+
+.b > .c {
+	color: red;
+}
+
+@media (min-width: 600px) {
+	.d {
+		float: left;
+	}
+}

@@ -1,0 +1,8 @@
+.a {
+	$sass-var: 1;
+	--custom-prop: 1;
+	color: red;
+	-webkit-box-shadow: none;
+	container-type: inline-size;
+	interpolate-#{$x}: 1;
+}

@@ -1,0 +1,11 @@
+@-webkit-keyframes spin {
+	from {
+		opacity: 0;
+	}
+}
+
+@-moz-document url-prefix() {
+	.a {
+		color: red;
+	}
+}

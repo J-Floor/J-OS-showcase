@@ -8,29 +8,32 @@
 		"./player.css": "./src/player.css"
 	},
 	"scripts": {
-		"test": "vitest run",
+		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
 		"lint": "bun run lint:logic && bun run lint:style",
 		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts",
-		"lint:style": "stylelint \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
-		"lint:style:ci": "bun run lint:style --custom-formatter @csstools/stylelint-formatter-github",
-		"typecheck": "node node_modules/typescript/bin/tsc --noEmit"
+		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
+		"lint:style:ci": "bun run lint:style --formatter github",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
 	},
 	"devDependencies": {
-		"@csstools/stylelint-formatter-github": "^2.0.0",
 		"@j-os/config-oxlint": "workspace:*",
 		"@j-os/config-stylelint": "workspace:*",
 		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
-		"@vitest/coverage-v8": "catalog:",
 		"happy-dom": "catalog:",
 		"oxlint": "catalog:",
-		"stylelint": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},
 	"browserslist": [
 		"chrome 76"
-	]
+	],
+	"jos": {
+		"tests": {
+			"runner": "turbo-test",
+			"coverage": true
+		}
+	}
 }

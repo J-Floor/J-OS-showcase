@@ -1,0 +1,35 @@
+{
+	"warnings": [
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 16,
+			"rule": "defensive-css/require-flex-wrap",
+			"severity": "warning",
+			"text": "Expected flex-wrap or flex-flow with wrap value when using display: flex at selector \".a\". Learn more: https://defensivecss.dev/tip/flexbox-wrapping (defensive-css/require-flex-wrap)"
+		},
+		{
+			"line": 3,
+			"column": 2,
+			"endLine": 3,
+			"endColumn": 21,
+			"rule": "logical-css/require-logical-properties",
+			"severity": "warning",
+			"text": "Unexpected physical CSS property width. Please use the logical equivalent — inline-size (logical-css/require-logical-properties)"
+		},
+		{
+			"line": 2,
+			"column": 2,
+			"endLine": 2,
+			"endColumn": 9,
+			"rule": "declaration-block-no-duplicate-properties",
+			"severity": "error",
+			"text": "Duplicate property \"display\" (declaration-block-no-duplicate-properties)"
+		}
+	],
+	"parseErrors": [],
+	"invalidOptionWarnings": [],
+	"deprecations": [],
+	"errored": true
+}
