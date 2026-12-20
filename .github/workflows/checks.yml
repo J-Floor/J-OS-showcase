@@ -238,7 +238,7 @@ jobs:
       # only, never a second program through oxlint.
       - name: Lint (oxlint and lint:typed)
         if: steps.scope.outputs.docs-only != 'true'
-        run: bunx --bun turbo run lint:logic${{ github.event_name == 'pull_request' && ' --affected' || '' }} --concurrency=2
+        run: bunx --bun turbo run lint:oxlint lint:typed${{ github.event_name == 'pull_request' && ' --affected' || '' }} --concurrency=2
 
       - name: Lint (root scripts)
         if: steps.scope.outputs.docs-only != 'true'

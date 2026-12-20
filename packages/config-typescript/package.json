@@ -5,8 +5,9 @@
 	"license": "MIT",
 	"scripts": {
 		"test": "bun test",
-		"lint": "bun run lint:logic",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun ../../packages/lint-typed/src/cli.ts",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts .",
+		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
 	},
 	"devDependencies": {

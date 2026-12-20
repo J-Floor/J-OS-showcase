@@ -13,7 +13,10 @@
 		"rust-toolchain.toml"
 	],
 	"tasks": {
-		"transit": { "dependsOn": ["^transit"] },
+		"transit": {
+			"dependsOn": ["^transit"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.scss", "!**/*.css"]
+		},
 		"build": {
 			"dependsOn": ["^build"],
 			"outputs": ["dist/**"],
@@ -29,7 +32,7 @@
 		"build:demo": { "outputs": ["demo/dist/**"] },
 		"dev": { "cache": false, "persistent": true },
 		"lint": {
-			"dependsOn": ["transit"],
+			"dependsOn": ["^transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
@@ -41,11 +44,27 @@
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]
 		},
-		"lint:logic": {
-			"dependsOn": ["transit"],
+		"lint:oxlint": {
+			"dependsOn": ["^transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
+				"!**/*.scss",
+				"!**/*.css",
+				"$TURBO_ROOT$/packages/config-oxlint/**",
+				"$TURBO_ROOT$/packages/lint-typed/**",
+				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/machine/*.ts",
+				"$TURBO_ROOT$/packages/machine/package.json"
+			]
+		},
+		"lint:typed": {
+			"dependsOn": ["^transit"],
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!**/*.scss",
+				"!**/*.css",
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",
@@ -69,10 +88,12 @@
 			]
 		},
 		"typecheck": {
-			"dependsOn": ["transit"],
+			"dependsOn": ["^transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
+				"!**/*.scss",
+				"!**/*.css",
 				"$TURBO_ROOT$/packages/lint-typed/src/pin.json",
 				"$TURBO_ROOT$/packages/lint-typed/src/typecheck.ts",
 				"$TURBO_ROOT$/packages/lint-typed/src/run.ts",
@@ -97,6 +118,7 @@
 			]
 		},
 		"test": {
+			"dependsOn": ["^transit"],
 			"outputs": [".turbo-test/run/**"],
 			"inputs": [
 				"$TURBO_DEFAULT$",

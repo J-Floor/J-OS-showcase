@@ -15,8 +15,9 @@
 	"scripts": {
 		"test": "bun test",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
-		"lint": "bun run lint:logic",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts index.js src && bun ../../packages/lint-typed/src/cli.ts",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts index.js src",
+		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.{js,ts,tsx}\" \"src/**/*.{ts,json}\""
 	},
 	"dependencies": {

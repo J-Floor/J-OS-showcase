@@ -8,8 +8,9 @@
 	},
 	"scripts": {
 		"test": "bun test --timeout 60000",
-		"lint": "bun run lint:logic",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts . && bun src/cli.ts",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts .",
+		"lint:typed": "bun src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\" \"*.ts\"",
 		"typecheck": "bun src/typecheck.ts --noEmit"
 	},

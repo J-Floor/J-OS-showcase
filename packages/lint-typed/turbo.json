@@ -1,0 +1,18 @@
+{
+	"$schema": "https://turbo.build/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		// oxlintOwnership.test.ts reads the lint configs and manifests of every package.
+		"test": {
+			"inputs": [
+				"$TURBO_EXTENDS$",
+				"$TURBO_ROOT$/{apps,packages,legacy}/**/.oxlintrc.json",
+				"$TURBO_ROOT$/{apps,packages,legacy}/*/package.json",
+				"$TURBO_ROOT$/{apps,packages}/*/lint-typed.config.ts",
+				"$TURBO_ROOT$/scripts/**/.oxlintrc.json",
+				"$TURBO_ROOT$/scripts/lint-typed.config.ts",
+				"!$TURBO_ROOT$/**/node_modules/**"
+			]
+		}
+	}
+}

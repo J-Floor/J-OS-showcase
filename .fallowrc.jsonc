@@ -36,6 +36,9 @@
 		"@j-os/config-oxlint",
 		// Each package's gale.yaml extends it and lint:style invokes its CLI runner.
 		"@j-os/config-stylelint",
+		// apps/cli imports web files by path (the generated manifest and the spec), never by
+		// the package name. The dev dependency is what makes turbo run the CLI's tasks on web edits.
+		"@j-os/web",
 	],
 	// The agreements build runs the typst system binary.
 	"ignoreBinaries": ["typst"],

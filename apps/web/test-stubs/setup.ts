@@ -7,6 +7,27 @@ import { linkLogin } from "../convex/lib/authRecords.ts";
 import { normalizeEmail } from "../convex/lib/emailAddress.ts";
 
 import "./toBeRefusedAs.ts";
+import {
+	RefusedEventSource,
+	RefusedWebSocket,
+	RefusedXMLHttpRequest,
+	refuseFetch,
+} from "./networkGuard.ts";
+
+// Web tests never reach the network. This file runs before every test file, and
+// the guard is put back after every test, so a test that replaces fetch or a
+// socket class does not leave the real one in place. A test that needs a
+// response stubs the call itself (see networkGuard.ts).
+function installNetworkGuard() {
+	globalThis.fetch = refuseFetch;
+	globalThis.WebSocket = RefusedWebSocket as unknown as typeof WebSocket;
+	globalThis.EventSource =
+		RefusedEventSource as unknown as typeof EventSource;
+	globalThis.XMLHttpRequest =
+		RefusedXMLHttpRequest as unknown as typeof XMLHttpRequest;
+}
+installNetworkGuard();
+afterEach(installNetworkGuard);
 
 // @solidjs/testing-library registers afterEach(cleanup) at import time, which
 // a cached module under isolate: false never does again. Register it here, per
@@ -145,6 +166,8 @@ if (typeof Element !== "undefined") {
 // the design-system barrel crashes (Solid's web runtime needs `window`), so
 // they must never load it.
 if (typeof document !== "undefined") {
-	const { setDeferredImmediate } = await import("@j-os/design-system");
+	// The Deferred module alone: the barrel would load every component for one flag.
+	const { setDeferredImmediate } =
+		await import("@j-os/design-system/testing/deferred");
 	setDeferredImmediate(true);
 }

@@ -10,8 +10,9 @@
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,css}\"",
-		"lint": "bun run lint:logic && bun run lint:style",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src && bun ../../packages/lint-typed/src/cli.ts",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed lint:style",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts src",
+		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
 		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.css\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --formatter github"
 	},

@@ -2,23 +2,30 @@
 	"$schema": "https://turbo.build/schema.json",
 	"extends": ["//"],
 	"tasks": {
-		"lint:logic": {
-			"dependsOn": ["lint:logic:convex", "lint:logic:app"]
+		// convex/legacy/registry.test.ts reads the styles of every package; the
+		// sources reach the key through ^transit, which leaves styles out.
+		"test": {
+			"inputs": [
+				"$TURBO_EXTENDS$",
+				"$TURBO_ROOT$/packages/**/*.scss",
+				"$TURBO_ROOT$/packages/**/*.css"
+			]
+		},
+		"lint:oxlint": {
+			"dependsOn": ["lint:oxlint:convex", "lint:oxlint:app"]
 		},
 		// Every package file except src's, which convex code never sees: convex/
 		// may not import src/ (boundaries/dependencies in .oxlintrc.json), and
 		// src's ambient declarations live in .d.ts files (types/ambient-in-dts),
 		// which stay in. The [!d] and [!.] classes drop every .ts but a .d.ts.
-		"lint:logic:convex": {
-			"dependsOn": ["transit"],
+		"lint:oxlint:convex": {
+			"dependsOn": ["^transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"!src/**/*.{tsx,scss,md,pdf,typ}",
 				"!src/**/*[!d].ts",
 				"!src/**/*[!.]d.ts",
-				"$TURBO_ROOT$/packages/design-system/src/**",
-				"$TURBO_ROOT$/packages/design-system/package.json",
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",
@@ -26,13 +33,27 @@
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]
 		},
-		"lint:logic:app": {
-			"dependsOn": ["transit"],
+		"lint:oxlint:app": {
+			"dependsOn": ["^transit"],
 			"outputs": [],
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"$TURBO_ROOT$/packages/design-system/src/**",
-				"$TURBO_ROOT$/packages/design-system/package.json",
+				"!src/**/*.scss",
+				"!src/**/*.css",
+				"$TURBO_ROOT$/packages/config-oxlint/**",
+				"$TURBO_ROOT$/packages/lint-typed/**",
+				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/machine/*.ts",
+				"$TURBO_ROOT$/packages/machine/package.json"
+			]
+		},
+		"lint:typed": {
+			"dependsOn": ["^transit"],
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!src/**/*.scss",
+				"!src/**/*.css",
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",

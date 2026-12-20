@@ -113,7 +113,7 @@ describe("doorLog.record", () => {
 				detail: "offline",
 			},
 		]);
-		expect(JSON.stringify(rows)).not.toContain("503");
+		expect(JSON.stringify(rows)).not.toContain("the provider said");
 		expect(JSON.stringify(rows)).not.toContain("demo night");
 	});
 });

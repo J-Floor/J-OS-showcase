@@ -1,196 +1,130 @@
 /**
- * Agentic green gate: runs affected lint and typecheck, then conservative
- * transitive affected tests (file-level when safe, full-package fallback on
- * config/setup/shared changes), dead-code/duplication (fallow), and Rust dryer
- * without short-circuiting so an agent sees every failure in one pass.
+ * Agentic green gate: runs the affected lint and typecheck, the scripts' checks,
+ * dead-code and duplication (fallow, jos-quality dry) at the same time, then the
+ * tests that could have changed their result since they last passed. Lint,
+ * typecheck and fallow report every failure in one pass; the tests run after them.
+ *
+ * Tests that a pass record vouches for are skipped (scripts/affected/passed.ts).
+ * `CHECK_ALL=1` runs every candidate and still records the passes.
  */
-import { spawnSync } from "node:child_process";
-import path from "node:path";
-
+import { buildGraph, type ImportGraph } from "./affected/graph.ts";
+import { buildTestJobs, readOnlySteps } from "./affected/jobs.ts";
+import { createPassRecord } from "./affected/passed.ts";
 import {
+	type AffectedTestPlan,
 	collectGitChanges,
 	planAffectedTests,
-	type PackageTestPlan,
 } from "./affected/plan.ts";
+import {
+	installInterruptHandler,
+	interruption,
+	spawnCommand,
+	turboBaseReference,
+} from "./affected/process.ts";
+import {
+	isFailure,
+	type JobDependencies,
+	type JobResult,
+	runPlainJob,
+	runReadOnlySteps,
+	runSelectedJob,
+	summaryLines,
+} from "./affected/run.ts";
+import {
+	discoverWorkspaces,
+	type WorkspacePackage,
+} from "./affected/workspaces.ts";
 
-const TOOL_ERROR_EXIT = 2;
-
-type CheckStep = {
-	name: string;
-	command: string;
-	arguments: string[];
-	cwd?: string;
-};
+const FAILED_EXIT = 1;
 
 const repositoryRoot = process.cwd();
-const baseReference = process.env.TURBO_SCM_BASE ?? "origin/main";
-const environment: NodeJS.ProcessEnv = {
-	...process.env,
-	TURBO_SCM_BASE: baseReference,
-};
+const baseReference = turboBaseReference();
 
-function scriptCheckSteps(): CheckStep[] {
-	return [
-		{
-			name: "lint scripts",
-			command: "bun",
-			arguments: ["run", "lint:scripts"],
-		},
-		{
-			name: "typecheck scripts",
-			command: "bun",
-			arguments: ["run", "typecheck:scripts"],
-		},
-		{
-			name: "test scripts",
-			command: "bun",
-			arguments: ["test", "scripts"],
-		},
-	];
+function print(text: string): void {
+	process.stdout.write(text);
 }
 
-function stepForPackage(packagePlan: PackageTestPlan): CheckStep {
-	if (packagePlan.mode === "full") {
-		console.log(
-			`check:affected: ${packagePlan.pkgName} -> full suite (${packagePlan.reason})`
-		);
-		return {
-			name: `tests (${packagePlan.pkgName} full)`,
-			command: "bunx",
-			arguments: [
-				"--bun",
-				"turbo",
-				"run",
-				"test",
-				`--filter=${packagePlan.pkgName}`,
-				"--continue",
-			],
-		};
-	}
-	console.log(
-		`check:affected: ${packagePlan.pkgName} -> ${packagePlan.files.length} transitive test file(s)`
-	);
-	return {
-		name: `tests (${packagePlan.pkgName}: ${packagePlan.files.length} file(s))`,
-		command: "bun",
-		arguments: ["run", "test", ...packagePlan.files],
-		cwd: path.join(repositoryRoot, packagePlan.pkgDir),
-	};
-}
-
-function turboAffectedTestSteps(label: string): CheckStep[] {
-	return [
-		{
-			name: label,
-			command: "bunx",
-			arguments: [
-				"--bun",
-				"turbo",
-				"run",
-				"test",
-				"--concurrency=1",
-				"--affected",
-				"--filter=!@j-os/lint-typed",
-				"--continue",
-			],
-		},
-		{
-			name: `${label} (@j-os/lint-typed)`,
-			command: "bunx",
-			arguments: [
-				"--bun",
-				"turbo",
-				"run",
-				"test",
-				"--affected",
-				"--filter=@j-os/lint-typed",
-				"--continue",
-			],
-		},
-	];
-}
-
-function buildTestSteps(): CheckStep[] {
+function planFor(
+	workspaces: WorkspacePackage[],
+	graph: ImportGraph
+): AffectedTestPlan | undefined {
 	const changes = collectGitChanges(repositoryRoot, baseReference);
 	if (!changes.ok) {
 		console.log(
 			`check:affected: ${changes.reason}; falling back to turbo affected tests`
 		);
-		return turboAffectedTestSteps("affected tests (turbo fallback)");
+		return undefined;
 	}
-
-	const plan = planAffectedTests({
+	return planAffectedTests({
 		repoRoot: repositoryRoot,
 		changedFiles: changes.changedFiles,
 		deletedFiles: changes.deletedFiles,
+		workspaces,
+		graph,
 	});
-	const steps: CheckStep[] = plan.scriptsChanged ? scriptCheckSteps() : [];
-
-	if (plan.mode === "fallback-all") {
-		console.log(
-			`check:affected: ${plan.reason}; running turbo affected tests`
-		);
-		steps.push(...turboAffectedTestSteps("affected tests (turbo)"));
-		return steps;
-	}
-
-	if (plan.packages.length === 0) {
-		console.log("check:affected: no affected package tests");
-		return steps;
-	}
-	for (const packagePlan of plan.packages) {
-		steps.push(stepForPackage(packagePlan));
-	}
-	return steps;
 }
 
-// Lint and typecheck run before tests so read-only static checks never race
-// with tests that create temporary fixtures inside a package's src/ tree.
-const STEPS: CheckStep[] = [
-	{
-		name: "affected lint + typecheck",
-		command: "bunx",
-		arguments: [
-			"--bun",
-			"turbo",
-			"run",
-			"lint",
-			"typecheck",
-			"--affected",
-			"--continue",
-		],
-	},
-	...buildTestSteps(),
-	{
-		name: "dead code + duplication (fallow)",
-		command: "bun",
-		arguments: ["run", "fallow"],
-	},
-	{
-		name: "duplication (jos-quality dry)",
-		command: "bun",
-		arguments: ["packages/native/src/run.ts", "jos-quality", "dry"],
-	},
-];
-
-let hasFailure = false;
-
-for (const step of STEPS) {
-	const outcome = spawnSync(step.command, step.arguments, {
-		cwd: step.cwd ?? repositoryRoot,
-		stdio: "inherit",
-		env: environment,
+async function main(): Promise<number> {
+	const isCheckAll = process.env.CHECK_ALL === "1";
+	const workspaces = discoverWorkspaces(repositoryRoot);
+	const graph = buildGraph(repositoryRoot, workspaces);
+	const record = createPassRecord({
+		repositoryRoot,
+		dependencies: graph.dependencies,
+		globDependencies: graph.globDependencies,
+		workspaces,
+		barrels: graph.barrels,
+		broadDependencies: graph.broadDependencies,
+		mockCandidates: graph.mockCandidates,
 	});
-	const status = outcome.status ?? TOOL_ERROR_EXIT;
-	if (outcome.error !== undefined) {
-		console.error(
-			`check:affected: ${step.name} failed to start: ${outcome.error.message}`
+	const plan = planFor(workspaces, graph);
+	const jobs = buildTestJobs(repositoryRoot, plan);
+	const dependencies: JobDependencies = {
+		spawn: spawnCommand,
+		record,
+		checkAll: isCheckAll,
+		isAborted: () => interruption.isInterrupted,
+		print,
+	};
+
+	const steps = readOnlySteps(repositoryRoot, plan);
+	const stepOutcomes = await runReadOnlySteps(steps, spawnCommand, print);
+	const results: JobResult[] = [];
+	for (const job of jobs) {
+		if (interruption.isInterrupted) break;
+		results.push(
+			job.kind === "selected"
+				? await runSelectedJob(job, dependencies)
+				: await runPlainJob(job, dependencies)
 		);
-		hasFailure = true;
-	} else if (status !== 0) {
-		console.error(`check:affected: ${step.name} failed (exit ${status})`);
-		hasFailure = true;
 	}
+	if (!interruption.isInterrupted) record.prune();
+
+	const hasStepFailed = stepOutcomes.some((outcome) => isFailure(outcome));
+	const hasTestFailed = results.some((result) => result.failed);
+	const timed = [
+		...steps.map((step, index) => ({
+			name: step.name,
+			milliseconds: stepOutcomes[index]?.milliseconds ?? 0,
+		})),
+		...results.map((result) => ({
+			name: result.name,
+			milliseconds: result.milliseconds,
+		})),
+	];
+	const summary = summaryLines({
+		steps: timed,
+		filesRun: results.reduce((total, result) => total + result.ran, 0),
+		filesSkipped: results.reduce(
+			(total, result) => total + result.skipped,
+			0
+		),
+		aborted: interruption.isInterrupted,
+	});
+	for (const line of summary) console.log(line);
+	if (interruption.isInterrupted) return interruption.exitCode;
+	return hasStepFailed || hasTestFailed ? FAILED_EXIT : 0;
 }
 
-process.exit(hasFailure ? 1 : 0);
+installInterruptHandler();
+process.exitCode = await main();

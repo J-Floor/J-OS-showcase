@@ -1,0 +1,14 @@
+{
+	"$schema": "https://turbo.build/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		// parity.test.ts runs the style linter with the configs of other packages.
+		"test": {
+			"inputs": [
+				"$TURBO_EXTENDS$",
+				"$TURBO_ROOT$/{apps,packages}/*/gale.yaml",
+				"!$TURBO_ROOT$/**/node_modules/**"
+			]
+		}
+	}
+}

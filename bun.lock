@@ -54,6 +54,7 @@
         "@j-os/config-oxlint": "workspace:*",
         "@j-os/config-typescript": "workspace:*",
         "@j-os/lint-typed": "workspace:*",
+        "@j-os/web": "workspace:*",
         "@types/node": "^26.6.11",
         "oxlint": "catalog:",
         "typescript": "catalog:",

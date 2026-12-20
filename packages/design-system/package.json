@@ -16,14 +16,16 @@
 		"./typography": "./src/styles/typography.scss",
 		"./typography.scss": "./src/styles/typography.scss",
 		"./utils": "./src/styles/utils.scss",
-		"./utils.scss": "./src/styles/utils.scss"
+		"./utils.scss": "./src/styles/utils.scss",
+		"./testing/deferred": "./src/components/Deferred/Deferred.tsx"
 	},
 	"scripts": {
 		"test": "bun ../../packages/config-vite/src/cli.ts",
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.{ts,tsx,scss}\"",
-		"lint": "bun run lint:logic && bun run lint:style && bun run lint:bundles",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed lint:style lint:bundles",
 		"lint:bundles": "bun scripts/check-bundles.ts",
-		"lint:logic": "bun ../../packages/lint-typed/src/oxlint.ts src demo scripts && bun ../../packages/lint-typed/src/cli.ts",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts src demo scripts",
+		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
 		"lint:style": "bun ../../packages/config-stylelint/src/cli.ts \"src/**/*.scss\" --cache --allow-empty-input --max-warnings 0",
 		"lint:style:ci": "bun run lint:style --formatter github",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
