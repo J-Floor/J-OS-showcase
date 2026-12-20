@@ -47,11 +47,21 @@ export function parseJsonOrUndefined(text: string): unknown {
 	return valueOrUndefined(() => JSON.parse(text) as unknown);
 }
 
+/** True for an array of strings only: the shape of a list read from disk. */
+export function isStringArray(value: unknown): value is string[] {
+	return (
+		Array.isArray(value) && value.every((item) => typeof item === "string")
+	);
+}
+
 /** The parsed turbo.json of a repository, or undefined when it cannot be read or parsed. */
 export function turboConfigOf(repositoryRoot: string): unknown {
 	const text = readTextOrUndefined(path.join(repositoryRoot, "turbo.json"));
 	return text === undefined ? undefined : parseJsonOrUndefined(text);
 }
+
+/** A listing of a large repository is above the default of 1 MB. */
+const GIT_MAX_BUFFER = 268_435_456;
 
 /** The stdout of git run in `cwd`, or undefined when git fails or cannot start. */
 export function gitStdout(
@@ -59,7 +69,11 @@ export function gitStdout(
 	args: readonly string[]
 ): string | undefined {
 	const gitBinary = Bun.which("git") ?? "/usr/bin/git";
-	const result = spawnSync(gitBinary, [...args], { cwd, encoding: "utf8" });
+	const result = spawnSync(gitBinary, [...args], {
+		cwd,
+		encoding: "utf8",
+		maxBuffer: GIT_MAX_BUFFER,
+	});
 	if (result.status !== 0 || result.error !== undefined) return undefined;
 	return result.stdout;
 }

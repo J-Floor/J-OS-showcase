@@ -6,8 +6,10 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { getPriority, tmpdir } from "node:os";
 import path from "node:path";
+
+import { spawnCommand } from "./process.ts";
 
 const PROCESS_MODULE = path.resolve(import.meta.dir, "process.ts");
 const directories: string[] = [];
@@ -104,4 +106,37 @@ describe("an interrupt stops the commands the runner started", () => {
 			expect(isAlive(childPid)).toBe(false);
 		}
 	);
+});
+
+describe("a background command", () => {
+	test("runs at a lower priority, and so does what it starts", async () => {
+		const outcome = await spawnCommand({
+			name: "priority",
+			command: "sh",
+			args: ["-c", "sleep 0.1; nice; sh -c nice"],
+			cwd: process.cwd(),
+			capture: true,
+			isBackground: true,
+		});
+		const own = getPriority();
+		const [direct, nested] = outcome.output.trim().split("\n").map(Number);
+		expect(direct).toBeGreaterThan(own);
+		expect(nested).toBe(direct);
+	});
+});
+
+describe("a command that cannot start", () => {
+	test.each([
+		["a missing command", "jos-no-such-command", "x"],
+		["a too long argument", "echo", "x".repeat(300_000)],
+	])("%s resolves with an error", async (_label, command, argument) => {
+		const outcome = await spawnCommand({
+			name: "broken",
+			command,
+			args: [argument],
+			cwd: process.cwd(),
+			capture: true,
+		});
+		expect(outcome.error).toBeDefined();
+	});
 });

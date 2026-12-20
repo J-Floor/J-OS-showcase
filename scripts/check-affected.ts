@@ -21,15 +21,12 @@ import {
 	spawnCommand,
 	turboBaseReference,
 } from "./affected/process.ts";
+import { isFailure, runAffectedChecks, summaryLines } from "./affected/run.ts";
 import {
-	isFailure,
-	type JobDependencies,
-	type JobResult,
-	runPlainJob,
-	runReadOnlySteps,
-	runSelectedJob,
-	summaryLines,
-} from "./affected/run.ts";
+	openRepositoryScanCache,
+	saveScanCache,
+} from "./affected/scanCache.ts";
+import { typedLintFilesOf } from "./affected/typeReach.ts";
 import {
 	discoverWorkspaces,
 	type WorkspacePackage,
@@ -44,11 +41,13 @@ function print(text: string): void {
 	process.stdout.write(text);
 }
 
+type GitChanges = ReturnType<typeof collectGitChanges>;
+
 function planFor(
+	changes: GitChanges,
 	workspaces: WorkspacePackage[],
 	graph: ImportGraph
 ): AffectedTestPlan | undefined {
-	const changes = collectGitChanges(repositoryRoot, baseReference);
 	if (!changes.ok) {
 		console.log(
 			`check:affected: ${changes.reason}; falling back to turbo affected tests`
@@ -64,58 +63,98 @@ function planFor(
 	});
 }
 
+/** True when a file under `scripts/` changed, or when git cannot tell: then the scripts' steps run. */
+function hasScriptsChangedIn(changes: GitChanges): boolean {
+	if (!changes.ok) return true;
+	return [...changes.changedFiles, ...changes.deletedFiles].some(
+		(file) => file === "scripts" || file.startsWith("scripts/")
+	);
+}
+
+/** The files the typed lint reads, or `undefined` for all of them (git failed, a change needs every file, or CHECK_ALL). */
+async function typedLintFilesFor(
+	changes: GitChanges,
+	isCheckAll: boolean
+): Promise<string[] | undefined> {
+	if (isCheckAll || !changes.ok) return undefined;
+	return typedLintFilesOf({
+		repositoryRoot,
+		changedFiles: changes.changedFiles,
+		deletedFiles: changes.deletedFiles,
+		workspaces: discoverWorkspaces(repositoryRoot),
+		baseReference,
+	});
+}
+
 async function main(): Promise<number> {
 	const isCheckAll = process.env.CHECK_ALL === "1";
-	const workspaces = discoverWorkspaces(repositoryRoot);
-	const graph = buildGraph(repositoryRoot, workspaces);
-	const record = createPassRecord({
-		repositoryRoot,
-		dependencies: graph.dependencies,
-		globDependencies: graph.globDependencies,
-		workspaces,
-		barrels: graph.barrels,
-		broadDependencies: graph.broadDependencies,
-		mockCandidates: graph.mockCandidates,
+	// Git answers in about 0.1 s. The read-only steps need only this, so they start before planning.
+	const changes = collectGitChanges(repositoryRoot, baseReference);
+	const typedLintFiles = await typedLintFilesFor(changes, isCheckAll);
+	const steps = readOnlySteps(repositoryRoot, {
+		hasScriptsChanged: hasScriptsChangedIn(changes),
+		typedLintFiles,
 	});
-	const plan = planFor(workspaces, graph);
-	const jobs = buildTestJobs(repositoryRoot, plan);
-	const dependencies: JobDependencies = {
+	const checks = await runAffectedChecks({
+		steps,
+		plan: async () => {
+			const workspaces = discoverWorkspaces(repositoryRoot);
+			await Bun.sleep(0);
+			const scanCache = openRepositoryScanCache(repositoryRoot);
+			const graph = buildGraph(repositoryRoot, workspaces, scanCache);
+			await Bun.sleep(0);
+			const record = createPassRecord({
+				repositoryRoot,
+				dependencies: graph.dependencies,
+				globDependencies: graph.globDependencies,
+				onDemandDependencies: graph.onDemandDependencies,
+				workspaces,
+				barrels: graph.barrels,
+				broadDependencies: graph.broadDependencies,
+				mockCandidates: graph.mockCandidates,
+				scanCache,
+				keepsReads: true,
+			});
+			await Bun.sleep(0);
+			const plan = planFor(changes, workspaces, graph);
+			await Bun.sleep(0);
+			return {
+				record,
+				jobs: buildTestJobs(repositoryRoot, plan),
+				finish: () => {
+					record.prune();
+					// The decisions and the records parse files too, so the cache is saved last.
+					if (scanCache !== undefined) saveScanCache(scanCache);
+				},
+			};
+		},
 		spawn: spawnCommand,
-		record,
+		print,
 		checkAll: isCheckAll,
 		isAborted: () => interruption.isInterrupted,
-		print,
-	};
+	});
 
-	const steps = readOnlySteps(repositoryRoot, plan);
-	const stepOutcomes = await runReadOnlySteps(steps, spawnCommand, print);
-	const results: JobResult[] = [];
-	for (const job of jobs) {
-		if (interruption.isInterrupted) break;
-		results.push(
-			job.kind === "selected"
-				? await runSelectedJob(job, dependencies)
-				: await runPlainJob(job, dependencies)
-		);
-	}
-	if (!interruption.isInterrupted) record.prune();
-
-	const hasStepFailed = stepOutcomes.some((outcome) => isFailure(outcome));
-	const hasTestFailed = results.some((result) => result.failed);
+	const hasStepFailed = checks.stepOutcomes.some((outcome) =>
+		isFailure(outcome)
+	);
+	const hasTestFailed = checks.results.some((result) => result.failed);
 	const timed = [
 		...steps.map((step, index) => ({
 			name: step.name,
-			milliseconds: stepOutcomes[index]?.milliseconds ?? 0,
+			milliseconds: checks.stepOutcomes[index]?.milliseconds ?? 0,
 		})),
-		...results.map((result) => ({
+		...checks.results.map((result) => ({
 			name: result.name,
 			milliseconds: result.milliseconds,
 		})),
 	];
 	const summary = summaryLines({
 		steps: timed,
-		filesRun: results.reduce((total, result) => total + result.ran, 0),
-		filesSkipped: results.reduce(
+		filesRun: checks.results.reduce(
+			(total, result) => total + result.ran,
+			0
+		),
+		filesSkipped: checks.results.reduce(
 			(total, result) => total + result.skipped,
 			0
 		),

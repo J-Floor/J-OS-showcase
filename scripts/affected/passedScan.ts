@@ -8,6 +8,9 @@ import path from "node:path";
 
 import { Result } from "neverthrow";
 
+import { isRecord } from "./scanCache.ts";
+import { isStringArray } from "./shared.ts";
+
 /** A relative string literal: an import, a setup file or an alias. */
 export const RELATIVE_SPECIFIER = /(["'`])(\.{1,2}\/[^"'`\n]+?)\1/g;
 /** Any string literal: a config names its setup files this way, with or without a leading `./`. */
@@ -31,17 +34,11 @@ export type Scan = {
 	globPatterns: string[];
 };
 
-const NODE_IO_MODULES = new Set([
+/** Node modules that read or write files, or run processes. */
+const NODE_FILE_MODULES = new Set([
 	"fs",
 	"fs/promises",
 	"child_process",
-	"net",
-	"http",
-	"https",
-	"http2",
-	"dns",
-	"tls",
-	"dgram",
 	"os",
 	"worker_threads",
 	"cluster",
@@ -50,8 +47,18 @@ const NODE_IO_MODULES = new Set([
 	"sqlite",
 	"process",
 ]);
+/** Node modules that open network connections. A test that opens one has an input no file shows. */
+const NODE_NETWORK_MODULES = new Set([
+	"net",
+	"http",
+	"https",
+	"http2",
+	"dns",
+	"tls",
+	"dgram",
+]);
 /** Names of Bun's `bun` module that read or write files, or run processes. */
-const BUN_IO_NAMES = new Set([
+const BUN_FILE_NAMES = new Set([
 	"$",
 	"file",
 	"write",
@@ -59,6 +66,9 @@ const BUN_IO_NAMES = new Set([
 	"spawn",
 	"spawnSync",
 	"which",
+]);
+/** Names of Bun's `bun` module that serve, open sockets, run SQL, or read the whole environment. */
+const BUN_SOCKET_OR_ENV_NAMES = new Set([
 	"serve",
 	"listen",
 	"connect",
@@ -71,8 +81,9 @@ const BUN_DYNAMIC_IMPORT = /\b(?:import|require)\(\s*["']bun(?::\w+)?["']\s*\)/;
 const MODULE_REFERENCE =
 	/\b(?:from|import|require|mock\w*)\b[^\w"'\n]{0,4}["']([^"'\n]+)["']/g;
 const IMPORT_CLAUSE = /\{([^}\n]{0,300})\} from ["']([^"'\n]{0,300})["']/g;
-const BUN_IO =
-	/\bBun\.(?:file|spawn|spawnSync|Glob|write|serve|connect|listen|which|sql)\b|\bBun\.\$/;
+const BUN_FILE_IO =
+	/\bBun\.(?:file|spawn|spawnSync|Glob|write|which)\b|\bBun\.\$/;
+const BUN_SOCKET_OR_ENV_IO = /\bBun\.(?:serve|connect|listen|sql)\b/;
 const RAW_SPECIFIER = /(["'`])([^"'`\n]+?\?(?:raw|url)(?:&[^"'`\n]*)?)\1/g;
 const WHOLE_ENVIRONMENT = "reads the whole environment";
 const WHOLE_ENVIRONMENT_READ =
@@ -107,24 +118,34 @@ const GENERATED_SERVER = /_generated\/server\.[cm]?[jt]s$/;
 /** The generated Convex server only aliases process.env. Reading the alias is what counts. */
 const GENERATED_ENV_ALIAS = /^export const env = process\.env;$/m;
 
-function importsNodeIo(reads: string): boolean {
+function importsNodeModule(
+	reads: string,
+	modules: ReadonlySet<string>
+): boolean {
 	return [...reads.matchAll(MODULE_REFERENCE)].some((match) =>
-		NODE_IO_MODULES.has((match.at(1) ?? "").replace(/^node:/, ""))
+		modules.has((match.at(1) ?? "").replace(/^node:/, ""))
 	);
 }
 
-/** A named import of a Bun file or process function, a namespace or default import, or a dynamic import of `bun`. */
-function importsBunIo(code: string): boolean {
-	if (BUN_DYNAMIC_IMPORT.test(code)) return true;
-	return [...code.matchAll(BUN_IMPORT)].some((match) => {
+/** The names of a named Bun import (`import { a, b as c } from "bun"`). A namespace or default import has none. */
+function namedBunImports(code: string): string[] {
+	return [...code.matchAll(BUN_IMPORT)].flatMap((match) => {
 		const clause = (match.at(1) ?? "").trim();
 		const isNamedList = clause.startsWith("{") && clause.endsWith("}");
-		if (!isNamedList) return true;
+		if (!isNamedList) return [];
 		return clause
 			.slice(1, -1)
 			.split(",")
-			.map((name) => name.trim().split(/\s+/)[0] ?? "")
-			.some((name) => BUN_IO_NAMES.has(name));
+			.map((name) => name.trim().split(/\s+/)[0] ?? "");
+	});
+}
+
+/** A namespace or default import of `bun`, or a dynamic import of it: its names are not listed, so any of them may be used. */
+function importsWholeBun(code: string): boolean {
+	if (BUN_DYNAMIC_IMPORT.test(code)) return true;
+	return [...code.matchAll(BUN_IMPORT)].some((match) => {
+		const clause = (match.at(1) ?? "").trim();
+		return !(clause.startsWith("{") && clause.endsWith("}"));
 	});
 }
 
@@ -184,27 +205,56 @@ type Check = {
 };
 
 const READS_FILES_BY_IMPORT =
-	"imports a module that reads files, runs processes or opens sockets";
+	"imports a module that reads files or runs processes";
+const OPENS_NETWORK_BY_IMPORT =
+	"imports a module that opens network connections";
 const READS_FILES_WITH_BUN = "reads files or runs processes with Bun";
 const IMPORTS_BUN_IO =
 	"imports a Bun module that reads files or runs processes";
+const BUN_SOCKET_OR_ENV =
+	"uses Bun to serve, open sockets, run SQL, or read the environment";
+const IMPORTS_WHOLE_BUN =
+	"imports all of Bun, which can serve, open sockets or read the environment";
 const READS_WORKING_DIRECTORY = "reads the working directory";
 const COMPILES_SASS = "compiles Sass, which reads the files it imports";
 const CREATES_REQUIRE = "creates a require function, which loads any module";
+const IMPORTS_COMPUTED_PATH = "imports a path that is put together";
 
-/** The hazards of a test that reads repository files or runs processes by itself. */
+/** The hazards of a test that reads files, runs processes or loads modules by itself: its inputs are not in the graph. */
 const FILE_READING_HAZARDS: ReadonlySet<string> = new Set([
+	READS_FILES_BY_IMPORT,
+	OPENS_NETWORK_BY_IMPORT,
+	READS_FILES_WITH_BUN,
+	IMPORTS_BUN_IO,
+	BUN_SOCKET_OR_ENV,
+	IMPORTS_WHOLE_BUN,
+	READS_WORKING_DIRECTORY,
+	COMPILES_SASS,
+	CREATES_REQUIRE,
+]);
+
+/**
+ * The hazards that a repository record can hold for: the test reads files of the repository
+ * or runs processes, and nothing else. A network or environment reader is not among them.
+ */
+const REPOSITORY_HAZARDS: ReadonlySet<string> = new Set([
 	READS_FILES_BY_IMPORT,
 	READS_FILES_WITH_BUN,
 	IMPORTS_BUN_IO,
 	READS_WORKING_DIRECTORY,
 	COMPILES_SASS,
 	CREATES_REQUIRE,
+	IMPORTS_COMPUTED_PATH,
 ]);
 
 /** True when the file itself reads files, runs processes or loads modules by name: its inputs are not in the graph. */
 export function readsFiles(scan: Scan): boolean {
 	return scan.hazards.some((hazard) => FILE_READING_HAZARDS.has(hazard));
+}
+
+/** True when a hazard of a scan can be held by a repository record: see `REPOSITORY_HAZARDS`. */
+export function isRepositoryHazard(hazard: string): boolean {
+	return REPOSITORY_HAZARDS.has(hazard);
 }
 
 /** The start of a dynamic import, and one whose whole argument is a plain literal. */
@@ -218,20 +268,37 @@ function importsComputedPath(code: string): boolean {
 
 const CHECKS: Check[] = [
 	{
-		reason: "imports a path that is put together",
+		reason: IMPORTS_COMPUTED_PATH,
 		fails: (_reads, code) => importsComputedPath(code),
 	},
 	{
 		reason: READS_FILES_BY_IMPORT,
-		fails: (reads) => importsNodeIo(reads),
+		fails: (reads) => importsNodeModule(reads, NODE_FILE_MODULES),
+	},
+	{
+		reason: OPENS_NETWORK_BY_IMPORT,
+		fails: (reads) => importsNodeModule(reads, NODE_NETWORK_MODULES),
 	},
 	{
 		reason: READS_FILES_WITH_BUN,
-		fails: (reads) => BUN_IO.test(reads),
+		fails: (reads) => BUN_FILE_IO.test(reads),
 	},
 	{
 		reason: IMPORTS_BUN_IO,
-		fails: (_reads, code) => importsBunIo(code),
+		fails: (_reads, code) =>
+			namedBunImports(code).some((name) => BUN_FILE_NAMES.has(name)),
+	},
+	{
+		reason: BUN_SOCKET_OR_ENV,
+		fails: (reads, code) =>
+			BUN_SOCKET_OR_ENV_IO.test(reads) ||
+			namedBunImports(code).some((name) =>
+				BUN_SOCKET_OR_ENV_NAMES.has(name)
+			),
+	},
+	{
+		reason: IMPORTS_WHOLE_BUN,
+		fails: (_reads, code) => importsWholeBun(code),
 	},
 	{
 		reason: WHOLE_ENVIRONMENT,
@@ -313,6 +380,33 @@ export function codeOf(source: string, file: string): string | undefined {
 	return Result.fromThrowable(() =>
 		transpilerFor(loader).transformSync(source)
 	)().unwrapOr(undefined);
+}
+
+/**
+ * The facts of a path that `scanSource` reads (the loader, a generated server file, a
+ * declaration file). The scan cache keys a scan by them, so they must list every one.
+ */
+export function scanPathFactsOf(file: string): string {
+	return [
+		path.posix.extname(file),
+		GENERATED_SERVER.test(file),
+		file.endsWith(".d.ts"),
+	].join(" ");
+}
+
+/** Whether a value has the shape of a `Scan`: a cached one is used only when it does. */
+export function isScan(value: unknown): value is Scan {
+	return (
+		isRecord(value) &&
+		isStringArray(value.hazards) &&
+		isStringArray(value.environmentNames) &&
+		typeof value.hasFetchCall === "boolean" &&
+		typeof value.hasFetchStub === "boolean" &&
+		typeof value.hasSocketOpen === "boolean" &&
+		typeof value.hasSocketStub === "boolean" &&
+		isStringArray(value.rawSpecifiers) &&
+		isStringArray(value.globPatterns)
+	);
 }
 
 export function scanSource(source: string, file: string): Scan {

@@ -28,3 +28,5 @@ export function sharedWorkerProjects(options: {
 		exclude?: string[];
 	};
 }[];
+
+export function usedFilesPlugin(options: { repositoryRoot: string }): Plugin;

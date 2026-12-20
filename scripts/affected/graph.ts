@@ -16,6 +16,8 @@ import {
 	namesOnlyTypes,
 	tokenize,
 } from "./barrels.ts";
+import { cachedValue, isRecord, type ScanCache } from "./scanCache.ts";
+import { isStringArray, sha256, TEST_FILE_PATTERN } from "./shared.ts";
 import type { WorkspacePackage } from "./workspaces.ts";
 
 export const CODE_EXTENSIONS = new Set([
@@ -56,6 +58,8 @@ const EXTENSION_CANDIDATES = [
 
 type ExtractedDependencies = {
 	specifiers: string[];
+	/** The literal paths of `import("…")` calls: on-demand targets unless the file reaches them statically. */
+	onDemand: string[];
 	globs: string[];
 	/** The specifiers that `vi.mock`-family calls name: their `__mocks__` siblings are inputs too. */
 	mocks: string[];
@@ -145,18 +149,33 @@ function inlineTypeSpecifiersOf(source: string): string[] {
 		.map(([, , specifier]) => specifier);
 }
 
+/** One transpiler per loader: making one takes about 0.1 ms, and there are thousands of files. */
+const transpilers = new Map<string, Bun.Transpiler>();
+
+function transpilerFor(loader: "ts" | "tsx" | "js" | "jsx"): Bun.Transpiler {
+	const known = transpilers.get(loader);
+	if (known !== undefined) return known;
+	const created = new Bun.Transpiler({ loader });
+	transpilers.set(loader, created);
+	return created;
+}
+
 function scanScriptSpecifiers(
 	source: string,
 	loader: "ts" | "tsx" | "js" | "jsx"
-): string[] {
+): { specifiers: string[]; onDemand: string[] } {
 	const specifiers: string[] = [];
-	const transpiler = new Bun.Transpiler({ loader });
+	const onDemand: string[] = [];
+	const transpiler = transpilerFor(loader);
 	const scanned = Result.fromThrowable(() =>
 		// The parser rejects the first line of an executable script.
 		transpiler.scanImports(source.replace(HASHBANG, ""))
 	)();
 	if (scanned.isOk()) {
-		for (const entry of scanned.value) specifiers.push(entry.path);
+		for (const entry of scanned.value) {
+			if (entry.kind === "dynamic-import") onDemand.push(entry.path);
+			else specifiers.push(entry.path);
+		}
 	} else {
 		specifiers.push(
 			...collectMatches(
@@ -169,7 +188,7 @@ function scanScriptSpecifiers(
 		...inlineTypeSpecifiersOf(source),
 		...mockSpecifiersOf(source)
 	);
-	return specifiers;
+	return { specifiers, onDemand };
 }
 
 function scanViteGlobs(source: string): string[] {
@@ -229,12 +248,21 @@ export function extractDependencies(
 	extension: string
 ): ExtractedDependencies {
 	if (STYLE_EXTENSIONS.has(extension)) {
-		return { specifiers: styleSpecifiersOf(source), globs: [], mocks: [] };
+		return {
+			specifiers: styleSpecifiersOf(source),
+			onDemand: [],
+			globs: [],
+			mocks: [],
+		};
 	}
 	const loader = loaderForExtension(extension);
-	if (loader === undefined) return { specifiers: [], globs: [], mocks: [] };
+	if (loader === undefined) {
+		return { specifiers: [], onDemand: [], globs: [], mocks: [] };
+	}
+	const { specifiers, onDemand } = scanScriptSpecifiers(source, loader);
 	return {
-		specifiers: scanScriptSpecifiers(source, loader),
+		specifiers,
+		onDemand,
 		globs: scanViteGlobs(source),
 		mocks: mockSpecifiersOf(source),
 	};
@@ -386,6 +414,12 @@ export type ImportGraph = {
 	dependencies: Map<string, Set<string>>;
 	/** File -> files it reaches only through `import.meta.glob`. */
 	globDependencies: Map<string, Set<string>>;
+	/**
+	 * File -> the files it loads with a literal `import("…")` that its module does not also reach
+	 * statically: a subset of `globDependencies`. A test loads such a file only when its code runs
+	 * the import, so the pass record counts it as an input only when the run used it.
+	 */
+	onDemandDependencies: Map<string, Set<string>>;
 	/** File -> files that depend on it: `dependencies` and `globDependencies` reversed. */
 	dependents: Map<string, Set<string>>;
 	/** Like `dependents`, but a named import of a barrel reaches the whole barrel. */
@@ -395,6 +429,8 @@ export type ImportGraph = {
 	barrels: Set<string>;
 	/** File -> every path its mocks may be at (present or not): the record hashes each one. */
 	mockCandidates: Map<string, Set<string>>;
+	/** The disk cache of this graph's parses, when one was given (see `scanCache.ts`). */
+	scanCache: ScanCache | undefined;
 };
 
 type FileRecord = {
@@ -402,6 +438,8 @@ type FileRecord = {
 	packageDirectory: string;
 	source: string;
 	specifiers: string[];
+	/** The literal paths of the file's `import("…")` calls (see `ExtractedDependencies`). */
+	onDemand: string[];
 	globs: string[];
 	mocks: string[];
 	info: ModuleInfo | undefined;
@@ -416,6 +454,7 @@ type GraphContext = {
 	workspaces: WorkspacePackage[];
 	existingFiles: Set<string>;
 	infos: Map<string, ModuleInfo>;
+	scanCache: ScanCache | undefined;
 };
 
 function addEdge(
@@ -524,9 +563,10 @@ function addSpecifierTargets(
 		return;
 	}
 	const count = record.specifiers.filter((item) => item === specifier).length;
-	const statements = moduleInfoOf(record).statements.filter(
-		(statement) => statement.spec === specifier
-	);
+	const statements = moduleInfoOf(
+		record,
+		context.scanCache
+	).statements.filter((statement) => statement.spec === specifier);
 	const isExact =
 		statements.length > 0 &&
 		statements.length === count &&
@@ -663,9 +703,54 @@ function globMatches(record: FileRecord, packageFiles: string[]): Set<string> {
 	return matches;
 }
 
-function moduleInfoOf(record: FileRecord): ModuleInfo {
-	record.info ??= parseModuleInfo(record.source);
+function moduleInfoOf(
+	record: FileRecord,
+	scanCache: ScanCache | undefined
+): ModuleInfo {
+	record.info ??= cachedValue({
+		cache: scanCache,
+		kind: "moduleInfo",
+		fields: () => [sha256(record.source)],
+		isValid: isModuleInfo,
+		compute: () => parseModuleInfo(record.source),
+	});
 	return record.info;
+}
+
+function isExtractedDependencies(
+	value: unknown
+): value is ExtractedDependencies {
+	return (
+		isRecord(value) &&
+		isStringArray(value.specifiers) &&
+		isStringArray(value.onDemand) &&
+		isStringArray(value.globs) &&
+		isStringArray(value.mocks)
+	);
+}
+
+function isModuleInfo(value: unknown): value is ModuleInfo {
+	if (!isRecord(value) || !Array.isArray(value.statements)) return false;
+	const hasValidStatements = value.statements.every(
+		(statement: unknown) =>
+			isRecord(statement) &&
+			typeof statement.spec === "string" &&
+			typeof statement.precise === "boolean" &&
+			isStringArray(statement.names)
+	);
+	if (!hasValidStatements) return false;
+	// JSON drops an undefined field, so a barrel without entries has none.
+	if (value.barrelEntries === undefined) return true;
+	return (
+		Array.isArray(value.barrelEntries) &&
+		value.barrelEntries.every(
+			(entry: unknown) =>
+				isRecord(entry) &&
+				typeof entry.exported === "string" &&
+				typeof entry.imported === "string" &&
+				typeof entry.spec === "string"
+		)
+	);
 }
 
 function readRecord(
@@ -681,18 +766,25 @@ function readRecord(
 		path.join(context.repositoryRoot, file),
 		"utf8"
 	);
-	const { specifiers, globs, mocks } = extractDependencies(source, extension);
+	const { specifiers, onDemand, globs, mocks } = cachedValue({
+		cache: context.scanCache,
+		kind: "dependencies",
+		fields: () => [sha256(source), extension],
+		isValid: isExtractedDependencies,
+		compute: () => extractDependencies(source, extension),
+	});
 	const record: FileRecord = {
 		file,
 		packageDirectory,
 		source,
 		specifiers,
+		onDemand,
 		globs,
 		mocks,
 		info: undefined,
 	};
 	if (!STYLE_EXTENSIONS.has(extension) && EXPORT_LIST_PATTERN.test(source)) {
-		const info = moduleInfoOf(record);
+		const info = moduleInfoOf(record, context.scanCache);
 		if (info.barrelEntries !== undefined) context.infos.set(file, info);
 	}
 	return record;
@@ -715,13 +807,160 @@ function readAllRecords(
 }
 
 /**
+ * True when a dynamic import of `specifier` loads a module of the repository on demand: a relative
+ * path to a file that is not a barrel, from a file that is not a test (a test's own imports are static).
+ */
+function isOnDemandSpecifier(
+	record: FileRecord,
+	specifier: string,
+	context: GraphContext
+): boolean {
+	if (!specifier.startsWith(".") || TEST_FILE_PATTERN.test(record.file)) {
+		return false;
+	}
+	const target = resolveSpecifier(
+		record.file,
+		specifier,
+		context.workspaces,
+		context.existingFiles
+	);
+	// The exact name of the file: the marker plugin then finds the same one. Any other form (no
+	// ending, `.js` for `.ts`, a hash) stays static, which holds the file for every test.
+	const named = path.posix.normalize(
+		path.posix.join(path.posix.dirname(record.file), specifier)
+	);
+	return (
+		target !== undefined &&
+		target === named &&
+		target !== record.file &&
+		!context.infos.has(target)
+	);
+}
+
+/** The edge maps of the whole graph, filled one file at a time. */
+type Edges = {
+	dependencies: Map<string, Set<string>>;
+	globDependencies: Map<string, Set<string>>;
+	onDemandDependencies: Map<string, Set<string>>;
+	fallbackStatic: Map<string, Set<string>>;
+	fallbackGlobs: Map<string, Set<string>>;
+};
+
+/** The targets of one file, by kind (see `ImportGraph`). */
+type RecordTargets = {
+	precise: Set<string>;
+	broad: Set<string>;
+	onDemand: Set<string>;
+	matches: Set<string>;
+};
+
+/**
+ * The dynamic imports of a file that load a module on demand. One that the file also reaches
+ * statically, or that names a barrel or a package, stays an ordinary static import: it is
+ * moved into the file's specifiers. Returns the on-demand ones.
+ */
+function splitDynamicImports(
+	record: FileRecord,
+	context: GraphContext
+): Set<string> {
+	const onDemand = new Set(
+		record.onDemand.filter((specifier) =>
+			isOnDemandSpecifier(record, specifier, context)
+		)
+	);
+	record.specifiers = [
+		...record.specifiers,
+		...record.onDemand.filter((specifier) => !onDemand.has(specifier)),
+	];
+	return onDemand;
+}
+
+/**
+ * The on-demand targets of a file: the resolved paths of its on-demand specifiers that its static
+ * targets do not reach already.
+ */
+function onDemandTargetsOf(
+	record: FileRecord,
+	specifiers: ReadonlySet<string>,
+	context: GraphContext,
+	statics: { precise: Set<string>; broad: Set<string> }
+): Set<string> {
+	const targets = new Set<string>();
+	for (const specifier of specifiers) {
+		const target = resolveSpecifier(
+			record.file,
+			specifier,
+			context.workspaces,
+			context.existingFiles
+		);
+		if (
+			target === undefined ||
+			statics.precise.has(target) ||
+			statics.broad.has(target)
+		) {
+			continue;
+		}
+		targets.add(target);
+	}
+	return targets;
+}
+
+/** Every target of one file, by kind: static, on demand and glob matches. */
+function targetsOfRecord(
+	record: FileRecord,
+	packageFiles: string[],
+	context: GraphContext,
+	mockCandidates: Map<string, Set<string>>
+): RecordTargets {
+	const onDemandSpecifiers = splitDynamicImports(record, context);
+	const { precise, broad } = staticTargets(record, context);
+	for (const target of mockTargetsOf(record, context, mockCandidates)) {
+		precise.add(target);
+		broad.add(target);
+	}
+	const onDemand = onDemandTargetsOf(record, onDemandSpecifiers, context, {
+		precise,
+		broad,
+	});
+	// The broad graph keeps every edge: a barrel's whole-file edges reach an on-demand target too.
+	for (const target of onDemand) broad.add(target);
+	return {
+		precise,
+		broad,
+		onDemand,
+		matches: globMatches(record, packageFiles),
+	};
+}
+
+function addRecordEdges(
+	edges: Edges,
+	file: string,
+	targets: RecordTargets
+): void {
+	const { precise, broad, onDemand, matches } = targets;
+	for (const target of precise) addEdge(edges.dependencies, file, target);
+	for (const target of onDemand) {
+		addEdge(edges.globDependencies, file, target);
+		addEdge(edges.onDemandDependencies, file, target);
+	}
+	for (const match of matches) {
+		if (!precise.has(match) && !onDemand.has(match)) {
+			addEdge(edges.globDependencies, file, match);
+		}
+		addEdge(edges.fallbackGlobs, file, match);
+	}
+	for (const target of broad) addEdge(edges.fallbackStatic, file, target);
+}
+
+/**
  * Builds the import graph of every workspace package. Test selection uses
  * `dependents`; `fallbackDependents` is the broader graph used when the precise
  * one cannot tell.
  */
 export function buildGraph(
 	repositoryRoot: string,
-	workspaces: WorkspacePackage[]
+	workspaces: WorkspacePackage[],
+	scanCache?: ScanCache
 ): ImportGraph {
 	const existingFiles = new Set<string>();
 	const packageFilesMap = new Map<string, string[]>();
@@ -739,40 +978,40 @@ export function buildGraph(
 		workspaces,
 		existingFiles,
 		infos: new Map<string, ModuleInfo>(),
+		scanCache,
 	};
 	const records = readAllRecords(context, directories, packageFilesMap);
 
-	const dependencies = new Map<string, Set<string>>();
-	const globDependencies = new Map<string, Set<string>>();
-	const fallbackStatic = new Map<string, Set<string>>();
-	const fallbackGlobs = new Map<string, Set<string>>();
+	const edges: Edges = {
+		dependencies: new Map(),
+		globDependencies: new Map(),
+		onDemandDependencies: new Map(),
+		fallbackStatic: new Map(),
+		fallbackGlobs: new Map(),
+	};
 	const mockCandidates = new Map<string, Set<string>>();
 	for (const { record, packageFiles } of records) {
-		const { precise, broad } = staticTargets(record, context);
-		const mockTargets = mockTargetsOf(record, context, mockCandidates);
-		for (const target of mockTargets) {
-			precise.add(target);
-			broad.add(target);
-		}
-		const matches = globMatches(record, packageFiles);
-		for (const target of precise)
-			addEdge(dependencies, record.file, target);
-		for (const match of matches) {
-			if (!precise.has(match))
-				addEdge(globDependencies, record.file, match);
-			addEdge(fallbackGlobs, record.file, match);
-		}
-		for (const target of broad)
-			addEdge(fallbackStatic, record.file, target);
+		const targets = targetsOfRecord(
+			record,
+			packageFiles,
+			context,
+			mockCandidates
+		);
+		addRecordEdges(edges, record.file, targets);
 	}
+	const { dependencies, globDependencies, onDemandDependencies } = edges;
+	const fallbackStatic = edges.fallbackStatic;
+	const fallbackGlobs = edges.fallbackGlobs;
 
 	return {
 		dependencies,
 		globDependencies,
+		onDemandDependencies,
 		dependents: reverseEdges([dependencies, globDependencies]),
 		fallbackDependents: reverseEdges([fallbackStatic, fallbackGlobs]),
 		broadDependencies: fallbackStatic,
 		barrels: new Set(context.infos.keys()),
 		mockCandidates,
+		scanCache,
 	};
 }

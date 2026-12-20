@@ -50,7 +50,7 @@
 		"lint:style": "turbo run lint:style --continue",
 		"typecheck": "turbo run typecheck --continue",
 		"test": "turbo run test --concurrency=1 --continue --filter=!@j-os/lint-typed && turbo run test --filter=@j-os/lint-typed && bun test scripts",
-		"check:affected": "bun scripts/check-affected.ts",
+		"check:affected": "bun --no-env-file scripts/check-affected.ts",
 		"leaks": "bun scripts/leaks.ts",
 		"native:build": "bun packages/native/src/build.ts",
 		"native:fetch": "bun packages/native/src/fetch.ts",

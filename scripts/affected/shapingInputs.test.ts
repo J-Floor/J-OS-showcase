@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { createPassRecord } from "./passed.ts";
@@ -73,7 +73,7 @@ const PACKAGE_TRIGGERS = [
 	"pkg/convex/_generated/api.ts",
 ];
 /** Files the record hashes without the planner running anything for them. */
-const RECORD_ONLY = [".npmrc", "pkg/bunfig.toml", "pkg/.env.local"];
+const RECORD_ONLY = [".npmrc", "pkg/bunfig.toml", "pkg/.env.test"];
 
 function recordFor(root: string) {
 	return createPassRecord({
@@ -131,4 +131,49 @@ describe("the planner's triggers are declared once and every one shapes the reco
 			expect(recordFor(root).hasPassed(TEST_FILE)).toBe(false);
 		});
 	}
+});
+
+describe("the test runner does not load .env files", () => {
+	test("the check starts without them, so it hands none to its tests", () => {
+		const root = path.resolve(import.meta.dir, "../..");
+		const manifest = JSON.parse(
+			readFileSync(path.join(root, "package.json"), "utf8")
+		) as { scripts: Record<string, string> };
+		expect(manifest.scripts["check:affected"]).toBe(
+			"bun --no-env-file scripts/check-affected.ts"
+		);
+	});
+
+	test("a workspace test script that runs the config-vite runner passes --no-env-file to bun", () => {
+		const root = path.resolve(import.meta.dir, "../..");
+		const runners = [
+			...new Bun.Glob("{apps,packages}/*/package.json").scanSync({
+				cwd: root,
+			}),
+		]
+			.map((manifest) => {
+				const parsed = JSON.parse(
+					readFileSync(path.join(root, manifest), "utf8")
+				) as { scripts?: { test?: unknown } };
+				return { manifest, script: parsed.scripts?.test };
+			})
+			.filter(
+				(entry) =>
+					typeof entry.script === "string" &&
+					entry.script.includes("packages/config-vite/src/cli.ts")
+			);
+		expect(runners.length).toBeGreaterThan(0);
+		const unflagged = runners
+			.filter(
+				({ script }) =>
+					!/^bun --no-env-file \.\.\/\.\.\/packages\/config-vite\/src\/cli\.ts$/.test(
+						String(script)
+					)
+			)
+			.map(({ manifest }) => manifest);
+		expect(unflagged).toEqual([]);
+		expect(
+			existsSync(path.join(root, "packages/config-vite/src/cli.ts"))
+		).toBe(true);
+	});
 });

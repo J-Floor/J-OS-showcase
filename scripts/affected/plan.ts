@@ -58,14 +58,12 @@ export type AffectedTestPlan =
 	| {
 			mode: "fallback-all";
 			reason: string;
-			scriptsChanged: boolean;
 			packages: PackageTestPlan[];
 			untrustedPackageDirs: string[];
 			scriptTests: string[];
 	  }
 	| {
 			mode: "planned";
-			scriptsChanged: boolean;
 			packages: PackageTestPlan[];
 			untrustedPackageDirs: string[];
 			scriptTests: string[];
@@ -431,7 +429,6 @@ export function planAffectedTests(options: {
 		return {
 			mode: "fallback-all",
 			reason,
-			scriptsChanged: hasScriptsChanged,
 			packages: buildPackagePlans(
 				options.repoRoot,
 				workspaces,
@@ -450,8 +447,10 @@ export function planAffectedTests(options: {
 		workspaces,
 		graph.dependents
 	);
+	// One reader for both steps: they run in this one synchronous call, so the files cannot change between them.
+	const reader = planReaderOf(options.repoRoot, graph, workspaces);
 	markConfigClosureChanges(
-		{ repositoryRoot: options.repoRoot, graph, workspaces },
+		{ workspaces, reader },
 		[...changedFiles, ...deletedFiles],
 		fullPackages
 	);
@@ -464,7 +463,7 @@ export function planAffectedTests(options: {
 	);
 	const packageFiles = collectReachableTests(bfsSeeds, workspaces, graph);
 	addFileReadingTests(
-		{ repositoryRoot: options.repoRoot, graph, workspaces },
+		{ repositoryRoot: options.repoRoot, graph, workspaces, reader },
 		allTouched,
 		fullPackages,
 		packageFiles
@@ -472,7 +471,6 @@ export function planAffectedTests(options: {
 
 	return {
 		mode: "planned",
-		scriptsChanged: hasScriptsChanged,
 		packages: buildPackagePlans(
 			options.repoRoot,
 			workspaces,
@@ -503,28 +501,20 @@ function listsDirectories(text: string): boolean {
  * Adds the tests of each package that read files or run processes, by themselves or in a
  * file they import directly, to the candidates of that package. Such a test is a candidate when a changed file of its package
  * has its name in the test or in a file the test imports directly, or when the test lists
- * directories. Its inputs are not in the graph, so the record never keeps it.
+ * directories. Its inputs are not in the graph, so its record holds the whole repository.
  */
 function addFileReadingTests(
 	scope: {
 		repositoryRoot: string;
 		graph: ImportGraph;
 		workspaces: WorkspacePackage[];
+		reader: FileReader;
 	},
 	touched: string[],
 	fullPackages: Map<string, string>,
 	packageFiles: Map<string, Set<string>>
 ): void {
-	const { repositoryRoot, graph, workspaces } = scope;
-	const reader = createFileReader({
-		repositoryRoot,
-		dependencies: graph.dependencies,
-		globDependencies: graph.globDependencies,
-		workspaces,
-		barrels: graph.barrels,
-		broadDependencies: graph.broadDependencies,
-		mockCandidates: graph.mockCandidates,
-	});
+	const { repositoryRoot, graph, workspaces, reader } = scope;
 	for (const ws of workspaces) {
 		if (ws.testScript === undefined || fullPackages.has(ws.dir)) continue;
 		const isCandidate = fileReadingRule(
@@ -783,21 +773,13 @@ function listsOwnTree(
 	);
 }
 
-/**
- * Marks every package whose test config reaches one of the touched files: a change
- * to such a file changes every run of that package.
- */
-function markConfigClosureChanges(
-	scope: {
-		repositoryRoot: string;
-		graph: ImportGraph;
-		workspaces: WorkspacePackage[];
-	},
-	touched: string[],
-	fullPackages: Map<string, string>
-): void {
-	const { repositoryRoot, graph, workspaces } = scope;
-	const reader = createFileReader({
+/** The reader that the planner's file steps share: it reads each file once per planning call. */
+function planReaderOf(
+	repositoryRoot: string,
+	graph: ImportGraph,
+	workspaces: WorkspacePackage[]
+): FileReader {
+	return createFileReader({
 		repositoryRoot,
 		dependencies: graph.dependencies,
 		globDependencies: graph.globDependencies,
@@ -805,7 +787,23 @@ function markConfigClosureChanges(
 		barrels: graph.barrels,
 		broadDependencies: graph.broadDependencies,
 		mockCandidates: graph.mockCandidates,
+		scanCache: graph.scanCache,
 	});
+}
+
+/**
+ * Marks every package whose test config reaches one of the touched files: a change
+ * to such a file changes every run of that package.
+ */
+function markConfigClosureChanges(
+	scope: {
+		workspaces: WorkspacePackage[];
+		reader: FileReader;
+	},
+	touched: string[],
+	fullPackages: Map<string, string>
+): void {
+	const { workspaces, reader } = scope;
 	const owners = configClosureOwners(reader, workspaces);
 	for (const ws of workspaces) {
 		// A package whose config names a file that does not exist has no closure to test against.

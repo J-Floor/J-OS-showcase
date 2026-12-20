@@ -10,16 +10,26 @@ import {
 	type CommandOutcome,
 	type CommandSpec,
 	type JobDependencies,
+	type PlainJob,
 	type PreparedRun,
+	planSelectedJob,
+	runAffectedChecks,
 	runPlainJob,
 	runReadOnlySteps,
-	RUN_LIST_MINIMUM,
 	runSelectedJob,
 	type SelectedJob,
 	selectFiles,
 	summaryLines,
+	type TestJob,
 } from "./run.ts";
-import { passesOfBunReport, passesOfUnit, readRunUnit } from "./runUnit.ts";
+import {
+	passesOfBunReport,
+	passesOfUsedFiles,
+	PARSE_FAILURE_FILE,
+	passedFilesOfFailedRun,
+	ranFileCountOf,
+	usedFileName,
+} from "./runUnit.ts";
 import { writeRepository } from "./testRepository.ts";
 
 /** Longer than the change-time tick of common file systems. */
@@ -64,96 +74,37 @@ function recordFor(root: string) {
 	});
 }
 
-function sha(text: string): string {
-	return createHash("sha256").update(text).digest("hex");
-}
-
 type FileSpec = {
 	file: string;
-	project?: string;
-	outcome?: "passed" | "failed";
 	ranFiles?: string[];
-	withoutCoverage?: boolean;
+	/** The list is not written: the run gave no list for this file. */
+	withoutList?: boolean;
+	/** The list is written, but it is not JSON. */
+	damaged?: boolean;
 };
 
-/** A run unit as the runner writes it, with correct hashes unless a test damages it. */
+/** The used-file lists of a run directory, as the plugin writes them. */
 function buildUnit(
 	files: FileSpec[],
-	options: { exitCode?: number } = {}
+	options: { parseFailure?: boolean } = {}
 ): Map<string, string> {
-	const lines: string[] = [];
-	const coverage = new Map<string, string>();
-	let sequence = 0;
+	const lists = new Map<string, string>();
 	for (const spec of files) {
-		const project = spec.project ?? "shared";
-		const outcome = spec.outcome ?? "passed";
-		const failures = outcome === "failed" ? ["boom"] : [];
-		lines.push(
-			JSON.stringify({
-				t: "file_start",
-				file: spec.file,
-				project,
-				environment: "node",
-			}),
-			JSON.stringify({
-				t: "test",
-				file: spec.file,
-				project,
-				name_path: ["suite", "case"],
-				occurrence: 0,
-				outcome,
-				failures,
-			}),
-			JSON.stringify({
-				t: "file_end",
-				file: spec.file,
-				project,
-				outcome,
-				failures,
-			})
-		);
-		if (spec.withoutCoverage !== true) {
-			const coveragePath = `coverage/${sequence}.json`;
-			const body = JSON.stringify({
-				seq: sequence,
-				file: spec.file,
-				project,
-				environment: "node",
-				scripts: (spec.ranFiles ?? []).map((scriptPath) => ({
-					script_id: "1",
-					url: `/somewhere/${scriptPath}`,
-					path: scriptPath,
-					transformed_sha256: "x",
-					functions: [],
-				})),
-			});
-			coverage.set(coveragePath, body);
-			lines.push(
-				JSON.stringify({
-					t: "coverage",
-					seq: sequence,
-					path: coveragePath,
-					sha256: sha(body),
-				})
-			);
-			sequence += 1;
-		}
+		if (spec.withoutList === true) continue;
+		const body =
+			spec.damaged === true
+				? "{not json"
+				: JSON.stringify({
+						file: spec.file,
+						used: spec.ranFiles ?? [],
+						asked: [],
+					});
+		lists.set(usedFileName(spec.file), body);
 	}
-	const events = `${lines.join("\n")}\n`;
-	const done = {
-		schema: "jos-test-run/2",
-		events_sha256: sha(events),
-		events: lines.length,
-		files: files.length,
-		exit_code:
-			options.exitCode ??
-			(files.some((spec) => spec.outcome === "failed") ? 1 : 0),
-	};
-	return new Map([
-		["DONE", JSON.stringify(done)],
-		["events.jsonl", events],
-		...coverage,
-	]);
+	if (options.parseFailure === true) {
+		lists.set(PARSE_FAILURE_FILE, "src/bad.ts: Parse failed\n");
+	}
+	return lists;
 }
 
 function readerOf(
@@ -167,91 +118,130 @@ function passesFor(
 	status: number | null,
 	candidates: string[]
 ): PassRun[] {
-	const read = readRunUnit(readerOf(unit), status);
-	return read.isOk() ? passesOfUnit(read.value, new Set(candidates)) : [];
+	return status === 0 ? passesOfUsedFiles(readerOf(unit), candidates) : [];
 }
 
-describe("readRunUnit and passesOfUnit", () => {
-	test("a failed file and a passed file in one run: only the passed one is recorded", () => {
+describe("passesOfUsedFiles", () => {
+	test("each candidate gets the files its test used, sorted and without repeats", () => {
 		const unit = buildUnit([
-			{ file: "a.test.ts", ranFiles: ["src/a.ts"] },
-			{ file: "b.test.ts", outcome: "failed", ranFiles: ["src/b.ts"] },
+			{
+				file: "a.test.ts",
+				ranFiles: ["src/b.ts", "src/a.ts", "src/a.ts"],
+			},
 		]);
-		const passes = passesFor(unit, 1, ["a.test.ts", "b.test.ts"]);
-		expect(passes).toEqual([
-			{ testFile: "a.test.ts", ranFiles: ["src/a.ts"] },
+		expect(passesFor(unit, 0, ["a.test.ts"])).toMatchObject([
+			{ testFile: "a.test.ts", ranFiles: ["src/a.ts", "src/b.ts"] },
 		]);
 	});
 
-	test("a run that crashed or was killed yields no passes", () => {
+	test("a run that exits 1 or was killed yields no passes", () => {
 		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
+		expect(passesFor(unit, 1, ["a.test.ts"])).toEqual([]);
 		expect(passesFor(unit, null, ["a.test.ts"])).toEqual([]);
 		expect(passesFor(unit, 2, ["a.test.ts"])).toEqual([]);
 	});
 
-	test("a unit whose exit code differs from DONE is damaged", () => {
-		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
-		expect(passesFor(unit, 1, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("a missing DONE file yields no passes", () => {
-		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
-		unit.delete("DONE");
-		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("an event file that no longer matches DONE is damaged", () => {
-		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
-		unit.set(
-			"events.jsonl",
-			`${unit.get("events.jsonl") ?? ""}{"t":"file_end"}\n`
-		);
-		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("a coverage file that does not match its event is damaged", () => {
-		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
-		unit.set(
-			"coverage/0.json",
-			'{"file":"a.test.ts","project":"shared","scripts":[]}'
-		);
-		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("a missing coverage file is damaged", () => {
-		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
-		unit.delete("coverage/0.json");
-		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("a file without a coverage entry is not recorded", () => {
-		const unit = buildUnit([{ file: "a.test.ts", withoutCoverage: true }]);
-		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
-	});
-
-	test("a file in two projects passes only when both passed", () => {
-		const bothPassed = buildUnit([
-			{ file: "a.test.ts", project: "shared", ranFiles: ["src/a.ts"] },
-			{ file: "a.test.ts", project: "isolated", ranFiles: ["src/x.ts"] },
+	test("a file without a list is no pass: every file that ran wrote one", () => {
+		const unit = buildUnit([
+			{ file: "a.test.ts", withoutList: true },
+			{ file: "b.test.ts", ranFiles: ["src/b.ts"] },
 		]);
-		expect(passesFor(bothPassed, 0, ["a.test.ts"])).toEqual([
-			{ testFile: "a.test.ts", ranFiles: ["src/a.ts", "src/x.ts"] },
+		expect(
+			passesFor(unit, 0, ["a.test.ts", "b.test.ts"]).map(
+				(pass) => pass.testFile
+			)
+		).toEqual(["b.test.ts"]);
+	});
+
+	test("a damaged list is no pass", () => {
+		const unit = buildUnit([{ file: "a.test.ts", damaged: true }]);
+		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
+	});
+
+	test("the files of which a function ran come with the list; without them every file is hashed whole", () => {
+		const withFunctions = new Map([
+			[
+				usedFileName("a.test.ts"),
+				JSON.stringify({
+					file: "a.test.ts",
+					used: ["src/b.ts", "src/a.ts"],
+					asked: [],
+					ran: ["src/a.ts", "src/a.ts"],
+				}),
+			],
 		]);
-		const oneFailed = buildUnit([
-			{ file: "a.test.ts", project: "shared", ranFiles: ["src/a.ts"] },
+		expect(passesFor(withFunctions, 0, ["a.test.ts"])).toMatchObject([
 			{
-				file: "a.test.ts",
-				project: "isolated",
-				outcome: "failed",
-				ranFiles: ["src/x.ts"],
+				testFile: "a.test.ts",
+				ranFiles: ["src/a.ts", "src/b.ts"],
+				ranFunctions: ["src/a.ts"],
 			},
 		]);
-		expect(passesFor(oneFailed, 1, ["a.test.ts"])).toEqual([]);
+		const notAList = new Map([
+			[
+				usedFileName("a.test.ts"),
+				JSON.stringify({
+					file: "a.test.ts",
+					used: ["src/a.ts"],
+					asked: [],
+					ran: "src/a.ts",
+				}),
+			],
+		]);
+		const [pass] = passesFor(notAList, 0, ["a.test.ts"]);
+		expect(pass.ranFiles).toEqual(["src/a.ts"]);
+		expect(pass.ranFunctions).toBeUndefined();
+	});
+
+	test("a list that names another test file is damaged", () => {
+		const unit = buildUnit([{ file: "b.test.ts", ranFiles: ["src/b.ts"] }]);
+		unit.set(
+			usedFileName("a.test.ts"),
+			JSON.stringify({ file: "b.test.ts", used: ["src/b.ts"] })
+		);
+		expect(passesFor(unit, 0, ["a.test.ts"])).toEqual([]);
+	});
+
+	test("a file that an import() asked for is an input, but not one that carried a marker", () => {
+		const unit = new Map([
+			[
+				usedFileName("a.test.ts"),
+				JSON.stringify({
+					file: "a.test.ts",
+					used: ["src/a.ts"],
+					ran: [],
+					asked: ["src/page.ts"],
+				}),
+			],
+		]);
+		const [pass] = passesFor(unit, 0, ["a.test.ts"]);
+		expect(pass.ranFiles).toEqual(["src/a.ts", "src/page.ts"]);
+		expect([...(pass.seenFiles ?? [])]).toEqual(["src/a.ts"]);
+	});
+
+	test("a run with a parse failure gives no list to any file", () => {
+		const unit = buildUnit(
+			[
+				{ file: "a.test.ts", ranFiles: ["src/a.ts"] },
+				{ file: "b.test.ts", ranFiles: ["src/b.ts"] },
+			],
+			{ parseFailure: true }
+		);
+		expect(passesFor(unit, 0, ["a.test.ts", "b.test.ts"])).toEqual([
+			{ testFile: "a.test.ts", ranFiles: undefined },
+			{ testFile: "b.test.ts", ranFiles: undefined },
+		]);
 	});
 
 	test("only candidates are returned", () => {
 		const unit = buildUnit([{ file: "a.test.ts", ranFiles: ["src/a.ts"] }]);
 		expect(passesFor(unit, 0, ["other.test.ts"])).toEqual([]);
+	});
+
+	test("the name of a list is the hash of the test file's repository path", () => {
+		expect(usedFileName("a.test.ts")).toBe(
+			`${createHash("sha256").update("a.test.ts").digest("hex")}.json`
+		);
 	});
 });
 
@@ -261,7 +251,7 @@ describe("passesOfBunReport", () => {
 			[bunSuite("a.test.ts", 0), bunSuite("b.test.ts", 1)].join("\n")
 		);
 		expect(passesOfBunReport(xml, 1, ["a.test.ts", "b.test.ts"])).toEqual([
-			{ testFile: "a.test.ts", ranFiles: [] },
+			{ testFile: "a.test.ts", ranFiles: undefined },
 		]);
 	});
 
@@ -428,7 +418,6 @@ function fakeRecord(passed: Set<string>): {
 			record: (passes) => {
 				seen.recorded.push([...passes]);
 			},
-			needsRunList: () => false,
 		},
 	};
 }
@@ -443,7 +432,7 @@ function jobWith(
 		name: "tests (fake)",
 		candidates,
 		trusted: true,
-		canListFiles: false,
+		canRunBeside: false,
 		prepare(files: string[]): PreparedRun {
 			const unit = unitFor(files);
 			return {
@@ -471,7 +460,7 @@ function outcomeWith(
 }
 
 describe("runSelectedJob", () => {
-	test("a failed run records nothing, so the files that passed run again next time", async () => {
+	test("a failed run fails the job, and the job decides which passes it still vouches for", async () => {
 		const { port, seen } = fakeRecord(new Set(["b.test.ts"]));
 		const cleanups: string[] = [];
 		const job = jobWith(
@@ -481,73 +470,20 @@ describe("runSelectedJob", () => {
 					{ file: "a.test.ts", ranFiles: ["src/a.ts"] },
 					{
 						file: "c.test.ts",
-						outcome: "failed",
 						ranFiles: ["src/c.ts"],
 					},
 				]),
 			cleanups
 		);
-		const deps: JobDependencies = {
-			spawn: () => Promise.resolve(outcomeWith(1)),
-			record: port,
-			checkAll: false,
-			isAborted: () => false,
-			print: discardOutput,
-		};
-		const result = await runSelectedJob(job, deps);
-		expect(result).toMatchObject({ ran: 2, skipped: 1, failed: true });
-		expect(seen.snapshots).toEqual([["a.test.ts", "c.test.ts"]]);
-		expect(seen.recorded).toEqual([[]]);
-		expect(cleanups.length).toBe(1);
-	});
-
-	test("a run that exits 1 with every event passed records nothing: an unhandled error in a file that passed", async () => {
-		const { port, seen } = fakeRecord(new Set());
-		const job = jobWith(
-			["late.test.ts"],
-			() =>
-				buildUnit(
-					[{ file: "late.test.ts", ranFiles: ["src/late.ts"] }],
-					{ exitCode: 1 }
-				),
-			[]
-		);
-		const deps: JobDependencies = {
-			spawn: () => Promise.resolve(outcomeWith(1)),
-			record: port,
-			checkAll: false,
-			isAborted: () => false,
-			print: discardOutput,
-		};
-		const result = await runSelectedJob(job, deps);
-		expect(result).toMatchObject({ ran: 1, skipped: 0, failed: true });
-		expect(seen.recorded).toEqual([[]]);
-	});
-
-	test("a run that exits 1 with a bun report that passes every file records nothing", async () => {
-		const { port, seen } = fakeRecord(new Set());
-		const job: SelectedJob = {
-			kind: "selected",
-			name: "tests (fake bun)",
-			candidates: ["b.test.ts"],
-			trusted: true,
-			canListFiles: false,
-			prepare(): PreparedRun {
+		// This job vouches for the files that passed, also when the run failed.
+		const vouching: SelectedJob = {
+			...job,
+			prepare: (files) => {
+				const prepared = job.prepare(files);
 				return {
-					spec: {
-						name: "fake",
-						command: "true",
-						args: [],
-						cwd: "/",
-						capture: false,
-					},
+					...prepared,
 					passesOf: (outcome) =>
-						passesOfBunReport(
-							bunReport(bunSuite("b.test.ts", 0)),
-							outcome.status,
-							["b.test.ts"]
-						),
-					cleanup: discardOutput,
+						prepared.passesOf({ ...outcome, status: 0 }),
 				};
 			},
 		};
@@ -558,8 +494,17 @@ describe("runSelectedJob", () => {
 			isAborted: () => false,
 			print: discardOutput,
 		};
-		await runSelectedJob(job, deps);
-		expect(seen.recorded).toEqual([[]]);
+		const result = await runSelectedJob(
+			planSelectedJob(vouching, deps),
+			deps
+		);
+		expect(result).toMatchObject({ ran: 2, skipped: 1, failed: true });
+		expect(seen.snapshots).toEqual([["a.test.ts", "c.test.ts"]]);
+		expect(seen.recorded.flat().map((pass) => pass.testFile)).toEqual([
+			"a.test.ts",
+			"c.test.ts",
+		]);
+		expect(cleanups.length).toBe(1);
 	});
 
 	test("an interrupt records nothing", async () => {
@@ -580,7 +525,7 @@ describe("runSelectedJob", () => {
 			isAborted: () => wasInterrupted,
 			print: discardOutput,
 		};
-		await runSelectedJob(job, deps);
+		await runSelectedJob(planSelectedJob(job, deps), deps);
 		expect(seen.recorded).toEqual([]);
 	});
 
@@ -599,7 +544,7 @@ describe("runSelectedJob", () => {
 			isAborted: () => false,
 			print: discardOutput,
 		};
-		const result = await runSelectedJob(job, deps);
+		const result = await runSelectedJob(planSelectedJob(job, deps), deps);
 		expect(result.failed).toBe(true);
 		expect(seen.recorded).toEqual([[]]);
 		expect(cleanups.length).toBe(1);
@@ -619,9 +564,9 @@ describe("runSelectedJob", () => {
 			isAborted: () => false,
 			print: discardOutput,
 		};
-		const result = await runSelectedJob(job, deps);
+		const result = await runSelectedJob(planSelectedJob(job, deps), deps);
 		expect(result).toMatchObject({ ran: 1, skipped: 0 });
-		expect(seen.recorded).toEqual([
+		expect(seen.recorded).toMatchObject([
 			[{ testFile: "a.test.ts", ranFiles: [] }],
 		]);
 	});
@@ -648,7 +593,7 @@ describe("runSelectedJob", () => {
 			isAborted: () => false,
 			print: discardOutput,
 		};
-		const result = await runSelectedJob(job, deps);
+		const result = await runSelectedJob(planSelectedJob(job, deps), deps);
 		expect(lengths.length).toBeGreaterThan(1);
 		expect(Math.max(...lengths)).toBeLessThanOrEqual(64 * 1024);
 		expect(result.ran).toBe(2000);
@@ -761,61 +706,427 @@ describe("the real pass record, with a file edited during the run", () => {
 	});
 });
 
-async function groupsFor(count: number): Promise<[number, boolean][]> {
-	const groups: [number, boolean][] = [];
-	const globTests = Array.from(
-		{ length: count },
-		(_item, index) => `g${index}.test.ts`
-	);
-	await runSelectedJob(
-		{
-			kind: "selected",
-			name: "tests (fake)",
-			candidates: ["plain.test.ts", ...globTests],
-			trusted: true,
-			canListFiles: true,
-			prepare(files: string[], hasRunList: boolean): PreparedRun {
-				groups.push([files.length, hasRunList]);
-				return {
-					spec: {
-						name: "fake",
-						command: "true",
-						args: files,
-						cwd: "/",
-						capture: false,
-					},
-					passesOf: () => [],
-					cleanup: () => {},
-				};
-			},
+/** A selected job that needs no record: every run that exits 0 passes. */
+function fakeJob(
+	name: string,
+	files: string[],
+	canRunBeside: boolean
+): SelectedJob {
+	return {
+		kind: "selected",
+		name,
+		candidates: files,
+		trusted: true,
+		canRunBeside,
+		prepare(chunk: string[]): PreparedRun {
+			return {
+				spec: {
+					name,
+					command: "fake",
+					args: chunk,
+					cwd: "/",
+					capture: false,
+				},
+				passesOf: () => [],
+				cleanup: discardOutput,
+			};
 		},
-		{
-			spawn: () => Promise.resolve(outcomeWith(0)),
-			record: {
-				hasPassed: () => false,
-				snapshot: () => {},
-				record: () => {},
-				needsRunList: (file) => file.startsWith("g"),
-			},
-			checkAll: false,
-			isAborted: () => false,
-			print: () => {},
-		}
-	);
-	return groups;
+	};
 }
 
-describe("runSelectedJob: the list of files that a run loaded costs time", () => {
-	test("a few glob tests run plainly, in one run with the others", async () => {
-		expect(await groupsFor(RUN_LIST_MINIMUM - 1)).toEqual([
-			[RUN_LIST_MINIMUM, false],
+/** Counts the commands running at once and logs each start and end. */
+function fakeSpawn(options: {
+	delays?: Record<string, number>;
+	failing?: string[];
+	onStart?: (name: string) => void;
+}) {
+	const log: string[] = [];
+	let running = 0;
+	let peak = 0;
+	async function spawn(spec: CommandSpec): Promise<CommandOutcome> {
+		log.push(`start ${spec.name} capture=${spec.capture}`);
+		running += 1;
+		peak = Math.max(peak, running);
+		options.onStart?.(spec.name);
+		await Bun.sleep(options.delays?.[spec.name] ?? 0);
+		running -= 1;
+		log.push(`end ${spec.name}`);
+		const isFailing = options.failing?.includes(spec.name) ?? false;
+		return {
+			status: isFailing ? 1 : 0,
+			signal: null,
+			error: undefined,
+			output: `${spec.name} output\n`,
+			milliseconds: 1,
+		};
+	}
+	return { spawn, log, peak: () => peak };
+}
+
+function runChecks(input: {
+	steps?: CommandSpec[];
+	jobs: TestJob[];
+	fake: ReturnType<typeof fakeSpawn>;
+	isAborted?: () => boolean;
+	finish?: () => void;
+}): {
+	result: Promise<Awaited<ReturnType<typeof runAffectedChecks>>>;
+	printed: string[];
+} {
+	const printed: string[] = [];
+	const result = runAffectedChecks({
+		steps: input.steps ?? [],
+		plan: () => {
+			input.fake.log.push("plan");
+			return Promise.resolve({
+				record: undefined,
+				jobs: input.jobs,
+				...(input.finish ? { finish: input.finish } : {}),
+			});
+		},
+		spawn: input.fake.spawn,
+		print: (text) => printed.push(text),
+		checkAll: false,
+		isAborted: input.isAborted ?? (() => false),
+	});
+	return { result, printed };
+}
+
+function indexIn(log: string[], text: string): number {
+	return log.indexOf(text);
+}
+
+const FIVE = ["a.test.ts", "b.test.ts", "c.test.ts", "d.test.ts", "e.test.ts"];
+const TWO = ["x.test.ts", "y.test.ts"];
+
+describe("runAffectedChecks: the order of the steps, the planning and the tests", () => {
+	test("the steps start before planning, and a job that may write starts after they have ended", async () => {
+		const fake = fakeSpawn({ delays: { lint: 20 } });
+		const { result } = runChecks({
+			steps: [stepSpec("lint")],
+			jobs: [fakeJob("tests (a)", ["a.test.ts"], false)],
+			fake,
+		});
+		await result;
+		expect(indexIn(fake.log, "start lint capture=true")).toBeLessThan(
+			indexIn(fake.log, "plan")
+		);
+		expect(indexIn(fake.log, "end lint")).toBeLessThan(
+			indexIn(fake.log, "start tests (a) capture=true")
+		);
+	});
+
+	test("when planning throws, the started steps are awaited first and the error comes out", async () => {
+		const fake = fakeSpawn({ delays: { lint: 10 } });
+		const result = runAffectedChecks({
+			steps: [stepSpec("lint")],
+			plan: () => Promise.reject(new Error("boom")),
+			spawn: fake.spawn,
+			print: discardOutput,
+			checkAll: false,
+			isAborted: () => false,
+		});
+		const error = await result.catch((failure: unknown) => failure);
+		expect(error).toEqual(new Error("boom"));
+		expect(fake.log).toContain("end lint");
+	});
+
+	test("a small job overlaps the big one, and its output is one block", async () => {
+		const fake = fakeSpawn({
+			delays: { "tests (big)": 30, "tests (small)": 10 },
+		});
+		const { result, printed } = runChecks({
+			jobs: [
+				fakeJob("tests (big)", FIVE, true),
+				fakeJob("tests (small)", TWO, true),
+			],
+			fake,
+		});
+		await result;
+		expect(fake.peak()).toBe(2);
+		expect(fake.log).toContain("start tests (small) capture=true");
+		expect(fake.log).toContain("start tests (big) capture=true");
+		expect(
+			printed.filter((text) => text.includes("tests (small) output"))
+				.length
+		).toBe(1);
+		expect(
+			printed.filter((text) => text.includes("── tests (small) ·")).length
+		).toBe(1);
+	});
+
+	test("a failing small job fails its result, and the run reports it", async () => {
+		const fake = fakeSpawn({ failing: ["tests (small)"] });
+		const { result } = runChecks({
+			jobs: [
+				fakeJob("tests (big)", FIVE, true),
+				fakeJob("tests (small)", TWO, true),
+			],
+			fake,
+		});
+		const { results } = await result;
+		expect(
+			results.find((item) => item.name === "tests (small)")?.failed
+		).toBe(true);
+		expect(
+			results.find((item) => item.name === "tests (big)")?.failed
+		).toBe(false);
+	});
+
+	test("a job that may write into src/ runs alone, after the lanes and the steps", async () => {
+		const fake = fakeSpawn({
+			delays: { lint: 40, "tests (big)": 10, "tests (small)": 5 },
+		});
+		const { result } = runChecks({
+			steps: [stepSpec("lint")],
+			jobs: [
+				fakeJob("tests (writer)", FIVE, false),
+				fakeJob("tests (big)", FIVE, true),
+				fakeJob("tests (small)", TWO, true),
+			],
+			fake,
+		});
+		await result;
+		const writerStart = fake.log.indexOf(
+			"start tests (writer) capture=true"
+		);
+		for (const end of [
+			"end lint",
+			"end tests (big)",
+			"end tests (small)",
+		]) {
+			expect(fake.log).toContain(end);
+			expect(writerStart).toBeGreaterThan(fake.log.indexOf(end));
+		}
+	});
+
+	test("a job that writes nothing starts before the read-only steps have ended", async () => {
+		const fake = fakeSpawn({ delays: { lint: 40, "tests (big)": 5 } });
+		const { result } = runChecks({
+			steps: [stepSpec("lint")],
+			jobs: [fakeJob("tests (big)", FIVE, true)],
+			fake,
+		});
+		await result;
+		expect(fake.log).toContain("start tests (big) capture=true");
+		expect(fake.log.indexOf("start tests (big) capture=true")).toBeLessThan(
+			fake.log.indexOf("end lint")
+		);
+	});
+
+	test("an error in one lane comes out after the other lane has ended", async () => {
+		const fake = fakeSpawn({ delays: { "tests (big)": 30 } });
+		const broken: SelectedJob = {
+			...fakeJob("tests (small)", TWO, true),
+			prepare: () => {
+				throw new Error("no room for the run directory");
+			},
+		};
+		const { result } = runChecks({
+			jobs: [fakeJob("tests (big)", FIVE, true), broken],
+			fake,
+		});
+		const message = await result.then(
+			() => "no error",
+			(error: unknown) => String(error)
+		);
+		expect(message).toContain("no room for the run directory");
+		expect(fake.log).toContain("end tests (big)");
+	});
+
+	test("a job of more than four files is never small, even when it can share a lane", async () => {
+		const fake = fakeSpawn({ delays: { "tests (first)": 20 } });
+		const { result } = runChecks({
+			jobs: [
+				fakeJob("tests (first)", FIVE, true),
+				fakeJob("tests (second)", FIVE, true),
+			],
+			fake,
+		});
+		await result;
+		expect(fake.peak()).toBe(1);
+	});
+
+	test("results come in the order of the jobs, whichever lane ended first", async () => {
+		const plain: PlainJob = {
+			kind: "plain",
+			name: "plain",
+			spec: stepSpec("plain"),
+		};
+		const fake = fakeSpawn({
+			delays: { "tests (small)": 1, "tests (big)": 20 },
+		});
+		const { result } = runChecks({
+			jobs: [
+				fakeJob("tests (small)", TWO, true),
+				fakeJob("tests (big)", FIVE, true),
+				plain,
+			],
+			fake,
+		});
+		const { results } = await result;
+		expect(results.map((item) => item.name)).toEqual([
+			"tests (small)",
+			"tests (big)",
+			"plain",
 		]);
 	});
 
-	test("many glob tests run on their own, with the list", async () => {
-		expect(await groupsFor(RUN_LIST_MINIMUM)).toEqual([
-			[1, false],
-			[RUN_LIST_MINIMUM, true],
+	test("an interrupt stops both lanes: no job starts after it", async () => {
+		let hasAborted = false;
+		const fake = fakeSpawn({
+			delays: { "tests (big)": 20, "tests (small)": 5 },
+			onStart: (name) => {
+				if (name === "tests (small)") hasAborted = true;
+			},
+		});
+		const { result } = runChecks({
+			jobs: [
+				fakeJob("tests (big)", FIVE, true),
+				fakeJob("tests (after)", FIVE, true),
+				fakeJob("tests (small)", TWO, true),
+			],
+			fake,
+			isAborted: () => hasAborted,
+		});
+		const { results } = await result;
+		expect(fake.log).not.toContain("start tests (after) capture=true");
+		expect(results.map((item) => item.name)).not.toContain("tests (after)");
+	});
+
+	test("finish runs after the tests when nothing was interrupted", async () => {
+		const fake = fakeSpawn({});
+		let finished = 0;
+		const { result } = runChecks({
+			jobs: [fakeJob("tests (a)", ["a.test.ts"], false)],
+			fake,
+			finish: () => {
+				finished += 1;
+			},
+		});
+		await result;
+		expect(finished).toBe(1);
+	});
+});
+
+describe("planSelectedJob", () => {
+	test("leaves out the files that passed and keeps the others, in order", () => {
+		const { port } = fakeRecord(new Set(["b.test.ts"]));
+		const planned = planSelectedJob(
+			fakeJob(
+				"tests (x)",
+				["a.test.ts", "b.test.ts", "c.test.ts"],
+				false
+			),
+			{
+				spawn: () => Promise.resolve(outcomeWith(0)),
+				record: port,
+				checkAll: false,
+				isAborted: () => false,
+				print: discardOutput,
+			}
+		);
+		expect(planned.run).toEqual(["a.test.ts", "c.test.ts"]);
+		expect(planned.skipped).toEqual(["b.test.ts"]);
+	});
+});
+
+/** What the runner prints when one of three files failed. */
+function failedOutput(
+	summary = "1 failed | 2 passed (3)",
+	rest = " FAIL  src/b.test.tsx > shows a name > twice\n"
+): string {
+	return ` RUN  v4\n ❯ src/b.test.tsx (4 tests | 1 failed) 20ms\n\n Test Files  ${summary}\n      Tests  1 failed | 9 passed (10)\n${rest}AssertionError: no\n`;
+}
+
+describe("a runner that leaves out a file", () => {
+	test("fails the job, says so, and records nothing", async () => {
+		const { port, seen } = fakeRecord(new Set());
+		const printed: string[] = [];
+		const base = jobWith(["a.test.ts", "b.test.ts"], () => new Map(), []);
+		const job: SelectedJob = {
+			...base,
+			prepare: (files) => ({
+				...base.prepare(files),
+				passesOf: () =>
+					files.map((testFile) => ({ testFile, ranFiles: [] })),
+				leftOut: () => 1,
+			}),
+		};
+		const deps: JobDependencies = {
+			spawn: () => Promise.resolve(outcomeWith(0)),
+			record: port,
+			checkAll: false,
+			isAborted: () => false,
+			print: (text) => printed.push(text),
+		};
+		const result = await runSelectedJob(planSelectedJob(job, deps), deps);
+		expect(result.failed).toBe(true);
+		expect(seen.recorded).toEqual([[]]);
+		expect(printed.join("")).toContain("left out 1 of the test files");
+	});
+
+	test("the count comes from the runner's summary", () => {
+		expect(ranFileCountOf(" Test Files  2 passed | 1 skipped (3)\n")).toBe(
+			3
+		);
+		expect(ranFileCountOf(failedOutput())).toBe(3);
+		expect(ranFileCountOf("no summary\n")).toBeUndefined();
+	});
+});
+
+describe("the passes of a failed run", () => {
+	const FILES = ["src/a.test.ts", "src/b.test.tsx", "src/c.test.ts"];
+	const escape = String.fromCharCode(27);
+
+	test("the other files passed when the output explains the failure in full", () => {
+		expect(passedFilesOfFailedRun(failedOutput(), FILES)).toEqual([
+			"src/a.test.ts",
+			"src/c.test.ts",
 		]);
+	});
+
+	test("colours do not hide it, and several failed tests of one file count once", () => {
+		const rest = `${escape}[31m FAIL ${escape}[39m src/b.test.tsx > one\n FAIL  src/b.test.tsx > two\n`;
+		expect(
+			passedFilesOfFailedRun(failedOutput(undefined, rest), FILES)
+		).toEqual(["src/a.test.ts", "src/c.test.ts"]);
+	});
+
+	test("a file that fails while it loads is named too", () => {
+		const rest = " FAIL  src/b.test.tsx [ src/b.test.tsx ]\n";
+		expect(
+			passedFilesOfFailedRun(failedOutput(undefined, rest), FILES)
+		).toEqual(["src/a.test.ts", "src/c.test.ts"]);
+	});
+
+	test.each([
+		["no output", ""],
+		[
+			"more failed files than named ones",
+			failedOutput("2 failed | 1 passed (3)"),
+		],
+		[
+			"another number of files than started",
+			failedOutput("1 failed | 1 passed (2)"),
+		],
+		[
+			"a failed file that was not started",
+			failedOutput(undefined, " FAIL  src/x.test.ts > one\n"),
+		],
+		[
+			"every file passed, and the run still failed",
+			failedOutput("3 passed (3)", ""),
+		],
+		[
+			"an error outside a test",
+			`${failedOutput()}Unhandled error in src/a.test.ts:\nlate\n`,
+		],
+		[
+			"a test that prints a line like a failure",
+			` FAIL  src/a.test.ts > printed\n${failedOutput()}`,
+		],
+	])("none passed with %s", (_label, output) => {
+		expect(passedFilesOfFailedRun(output, FILES)).toEqual([]);
 	});
 });

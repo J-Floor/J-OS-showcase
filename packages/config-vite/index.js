@@ -93,3 +93,5 @@ export function sharedWorkerProjects({ root, directories }) {
 		},
 	];
 }
+
+export { usedFilesPlugin } from "./usedFiles.js";

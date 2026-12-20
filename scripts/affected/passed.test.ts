@@ -16,6 +16,7 @@ import path from "node:path";
 
 import { buildGraph } from "./graph.ts";
 import { createPassRecord, type PassRecordOptions } from "./passed.ts";
+import { removeLeftovers } from "./passedStore.ts";
 import {
 	temporaryDirectory,
 	writeRepository as writeRepositoryAt,
@@ -229,10 +230,21 @@ describe("a recorded pass stays valid until a file it depends on changes", () =>
 		expect(rootPackage.recorder.hasPassed(A_TEST)).toBe(false);
 	});
 
-	test("a local .env file that Vite loads", () => {
+	test("a .env file that bun test loads", () => {
 		const { root, recorder } = scenario();
-		writeFileSync(path.join(root, "pkg/.env.local"), "VITE_X=1\n");
+		writeFileSync(path.join(root, "pkg/.env.test"), "VITE_X=1\n");
 		expect(recorder.hasPassed(A_TEST)).toBe(false);
+	});
+
+	test("not an ignored .env.local: no test runner loads it", () => {
+		const root = writeRepository(
+			fixture({ ".gitignore": "node_modules\n.env.local\n" })
+		);
+		git(root, ["init", "-q"]);
+		const recorder = recorderFor(root);
+		passOnce(recorder, A_TEST);
+		writeFileSync(path.join(root, "pkg/.env.local"), "VITE_X=1\n");
+		expect(recorder.hasPassed(A_TEST)).toBe(true);
 	});
 
 	test("an environment variable the closure reads", () => {
@@ -307,20 +319,6 @@ describe("a recorded pass stays valid until a file it depends on changes", () =>
 describe("a test that can see outside state has no hash and is never recorded", () => {
 	const hazards: [string, Record<string, string>][] = [
 		[
-			"a node:fs import in a helper",
-			{
-				"pkg/src/a.ts":
-					'import { readFileSync } from "node:fs";\nexport const x = readFileSync("y");\n',
-			},
-		],
-		[
-			"Bun.file in the test",
-			{
-				[A_TEST]:
-					'import { a } from "./a.ts";\nexport const t = await Bun.file("y").text();\n',
-			},
-		],
-		[
 			"a ?raw import of a file that does not exist",
 			{
 				[A_TEST]:
@@ -339,21 +337,10 @@ describe("a test that can see outside state has no hash and is never recorded", 
 			{ "pkg/src/a.ts": "export const e = Object.keys(process.env);\n" },
 		],
 		[
-			"process.cwd",
-			{ "pkg/src/a.ts": "export const c = process.cwd();\n" },
-		],
-		[
 			"a real fetch with no stub",
 			{
 				"pkg/src/a.ts":
 					'export const f = () => fetch("https://example.com/x");\n',
-			},
-		],
-		[
-			"a child process",
-			{
-				[A_TEST]:
-					'import { spawnSync } from "node:child_process";\nexport const t = spawnSync("ls");\n',
 			},
 		],
 		[
@@ -371,13 +358,6 @@ describe("a test that can see outside state has no hash and is never recorded", 
 			},
 		],
 		[
-			"a file import from bun",
-			{
-				"pkg/src/a.ts":
-					'import { file } from "bun";\nexport const f = file("y");\n',
-			},
-		],
-		[
 			"a namespace import of bun",
 			{
 				"pkg/src/a.ts":
@@ -385,24 +365,10 @@ describe("a test that can see outside state has no hash and is never recorded", 
 			},
 		],
 		[
-			"a default import of process",
-			{
-				"pkg/src/a.ts":
-					'import proc from "node:process";\nexport const c = proc.cwd();\n',
-			},
-		],
-		[
 			"a whole-environment read after a lone backtick in a trailing comment",
 			{
 				"pkg/src/a.ts":
 					"export const x = 1; // a lone ` in prose\nexport const e = Object.keys(process.env);\nexport const y = `t`;\n",
-			},
-		],
-		[
-			"a node:fs import in the package setup file",
-			{
-				"pkg/test-stubs/setup.ts":
-					'import { readdirSync } from "node:fs";\nexport const s = readdirSync(".");\n',
 			},
 		],
 		[
@@ -444,34 +410,6 @@ describe("a test that can see outside state has no hash and is never recorded", 
 			"process?.env, the optional-chained whole environment",
 			{
 				"pkg/src/a.ts": "export const e = Object.keys(process?.env);\n",
-			},
-		],
-		[
-			"node:sqlite",
-			{
-				"pkg/src/a.ts":
-					'import { DatabaseSync } from "node:sqlite";\nexport const d = DatabaseSync;\n',
-			},
-		],
-		[
-			"a require function made by createRequire",
-			{
-				"pkg/src/a.ts":
-					'import { createRequire } from "node:module";\nexport const r = createRequire(import.meta.url)("fs");\n',
-			},
-		],
-		[
-			"compile imported by name from sass",
-			{
-				"pkg/src/a.ts":
-					'import { compile } from "sass";\nexport const c = compile("x.scss");\n',
-			},
-		],
-		[
-			"sass.compile of a file",
-			{
-				"pkg/src/a.ts":
-					'import * as sass from "sass";\nexport const c = sass.compile("x.scss");\n',
 			},
 		],
 	];
@@ -1176,7 +1114,7 @@ describe("styles and imported assets are inputs of the tests that reach them, no
 });
 
 describe("installed packages are inputs of every pass", () => {
-	test("a package version added to node_modules/.bun invalidates the pass", () => {
+	test("a package that nothing uses does not end the pass", () => {
 		const root = writeRepository(fixture());
 		passOnce(recorderFor(root), A_TEST);
 		mkdirSync(path.join(root, "node_modules/.bun/new@2.0.0"), {
@@ -1186,21 +1124,32 @@ describe("installed packages are inputs of every pass", () => {
 			path.join(root, "node_modules/.bun/new@2.0.0/package.json"),
 			"{}\n"
 		);
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(true);
+	});
+
+	test("a package in use that moves to another installed version ends the pass", () => {
+		const root = writeRepository(
+			fixture({
+				"package.json": '{"name":"root","dependencies":{"zag":"1"}}\n',
+				"node_modules/.bun/zag@1.0.0/package.json": "{}\n",
+				"node_modules/.bun/zag@2.0.0/package.json": "{}\n",
+			})
+		);
+		mkdirSync(path.join(root, "node_modules"), { recursive: true });
+		symlinkSync(".bun/zag@1.0.0", path.join(root, "node_modules/zag"));
+		passOnce(recorderFor(root), A_TEST);
+		rmSync(path.join(root, "node_modules/zag"));
+		symlinkSync(".bun/zag@2.0.0", path.join(root, "node_modules/zag"));
 		expect(recorderFor(root).hasPassed(A_TEST)).toBe(false);
 	});
 
 	test.each([
-		[
-			"a root link",
-			"node_modules/zag",
-			"../.bun/zag@1.0.0",
-			"../.bun/zag@2.0.0",
-		],
+		["a root link", "node_modules/zag", ".bun/zag@1.0.0", ".bun/zag@2.0.0"],
 		[
 			"a scoped root link",
 			"node_modules/@zag-js/toast",
-			"../../.bun/zag@1.0.0",
-			"../../.bun/zag@2.0.0",
+			"../.bun/zag@1.0.0",
+			"../.bun/zag@2.0.0",
 		],
 		[
 			"a link in the package's node_modules",
@@ -1225,9 +1174,24 @@ describe("installed packages are inputs of every pass", () => {
 		(_label, link, before, after) => {
 			const root = writeRepository(
 				fixture({
+					"package.json": `${JSON.stringify({
+						name: "root",
+						dependencies: {
+							zag: "1",
+							"@zag-js/toast": "1",
+							parent: "1",
+						},
+					})}\n`,
+					"pkg/package.json":
+						'{"name":"@t/pkg","dependencies":{"zag":"1"}}\n',
 					"node_modules/.bun/zag@1.0.0/package.json": "{}\n",
 					"node_modules/.bun/zag@2.0.0/package.json": "{}\n",
+					"node_modules/.bun/parent@1.0.0/node_modules/.keep": "\n",
 				})
+			);
+			symlinkSync(
+				".bun/parent@1.0.0/node_modules/parent",
+				path.join(root, "node_modules/parent")
 			);
 			mkdirSync(path.dirname(path.join(root, link)), { recursive: true });
 			symlinkSync(before, path.join(root, link));
@@ -1532,13 +1496,18 @@ describe("a file that the run loaded, and the static closure does not hold, is a
 		expect(recorderOverGraph(root).hasPassed(A_TEST)).toBe(false);
 	});
 
-	test("a hoisted link that moves to another installed version ends the pass", () => {
+	test("a hoisted link that points to another version keeps the pass: two installs of one lockfile differ there", () => {
 		const root = writeRepository(
 			fixture({
+				"package.json": '{"name":"root","dependencies":{"dep":"1"}}\n',
 				"node_modules/.bun/dep@1.0.0/node_modules/dep/index.js": "1;\n",
 				"node_modules/.bun/dep@2.0.0/node_modules/dep/index.js": "2;\n",
 				"node_modules/.bun/node_modules/.keep": "\n",
 			})
+		);
+		symlinkSync(
+			".bun/dep@1.0.0/node_modules/dep",
+			path.join(root, "node_modules/dep")
 		);
 		const link = path.join(root, "node_modules/.bun/node_modules/dep");
 		symlinkSync("../dep@1.0.0/node_modules/dep", link);
@@ -1546,7 +1515,7 @@ describe("a file that the run loaded, and the static closure does not hold, is a
 		expect(recorderOverGraph(root).hasPassed(A_TEST)).toBe(true);
 		rmSync(link);
 		symlinkSync("../dep@2.0.0/node_modules/dep", link);
-		expect(recorderOverGraph(root).hasPassed(A_TEST)).toBe(false);
+		expect(recorderOverGraph(root).hasPassed(A_TEST)).toBe(true);
 	});
 
 	test("a loaded file that is deleted ends the pass", () => {
@@ -1575,6 +1544,87 @@ describe("a file that the run loaded, and the static closure does not hold, is a
 	});
 });
 
+describe("a file that carried no marker in the run", () => {
+	test.each([
+		[
+			"is hashed whole: an edit in a body ends the pass",
+			new Set<string>(),
+			false,
+		],
+		[
+			"seen for another test is held by its skeleton",
+			new Set(["pkg/src/a.ts"]),
+			true,
+		],
+	])("%s", (_label, seenFiles, keeps) => {
+		const file = "pkg/src/a.ts";
+		const root = writeRepository(
+			fixture({ [file]: "export const a = () => 1;\n" })
+		);
+		const recorder = recorderFor(root);
+		recorder.snapshot([A_TEST]);
+		recorder.record([
+			{ testFile: A_TEST, ranFiles: [], ranFunctions: [], seenFiles },
+		]);
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(true);
+		writeFileSync(path.join(root, file), "export const a = () => 2;\n");
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(keeps);
+	});
+});
+
+describe("leftovers of a killed run", () => {
+	test("old ones go, new ones and other files stay", () => {
+		const directory = temporaryDirectory("jos-leftovers-");
+		const old = new Date(Date.now() - 2 * DAY_MS);
+		for (const name of ["own.1.tmp", "other.1.tmp", "own.json"]) {
+			writeFileSync(path.join(directory, name), "x");
+			utimesSync(path.join(directory, name), old, old);
+		}
+		writeFileSync(path.join(directory, "own.2.tmp"), "x");
+		removeLeftovers(directory, "own.", Date.now());
+		expect(readdirSync(directory).sort()).toEqual([
+			"other.1.tmp",
+			"own.2.tmp",
+			"own.json",
+		]);
+	});
+});
+
+describe("the reads of the decision as the picture before the run", () => {
+	const keep = { keepsReads: true };
+
+	test("a pass without an edit is recorded", () => {
+		const root = writeRepository(fixture());
+		const recorder = recorderFor(root, keep);
+		expect(recorder.hasPassed(A_TEST)).toBe(false);
+		passOnce(recorder, A_TEST);
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(true);
+	});
+
+	test.each([
+		["between the decision and the run", true],
+		["during the run", false],
+	])("an edit %s leaves no record", (_label, isBeforeRun) => {
+		const root = writeRepository(fixture());
+		passOnce(recorderFor(root), A_TEST);
+		function write(value: number): void {
+			writeFileSync(
+				path.join(root, "pkg/src/a.ts"),
+				`export const a = ${value};\n`
+			);
+		}
+		write(2);
+		const recorder = recorderFor(root, keep);
+		// The old entry makes the decision read the file.
+		expect(recorder.hasPassed(A_TEST)).toBe(false);
+		if (isBeforeRun) write(3);
+		recorder.snapshot([A_TEST]);
+		if (!isBeforeRun) write(3);
+		recorder.record([{ testFile: A_TEST, ranFiles: [] }]);
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(false);
+	});
+});
+
 describe("a script test that imports a package is an input: its manifest", () => {
 	test("a script test that imports a package holds the package's manifest: a change ends its pass", () => {
 		const script = "scripts/t.test.ts";
@@ -1591,6 +1641,29 @@ describe("a script test that imports a package is an input: its manifest", () =>
 			'{"name":"@t/pkg","version":"2.0.0"}\n'
 		);
 		expect(recorder.hasPassed(script)).toBe(false);
+	});
+
+	test("an installed package of the imported package that moves to another version ends its pass", () => {
+		const script = "scripts/t.test.ts";
+		const root = writeRepository(
+			fixture({
+				[script]:
+					'import { a } from "../pkg/src/a.ts";\nexport const t = a;\n',
+				"pkg/package.json":
+					'{"name":"@t/pkg","dependencies":{"dep":"*"}}\n',
+				"node_modules/.bun/dep@1.0.0/node_modules/dep/index.js": "1;\n",
+				"node_modules/.bun/dep@2.0.0/node_modules/dep/index.js": "2;\n",
+				"pkg/node_modules/.keep": "\n",
+			})
+		);
+		const link = path.join(root, "pkg/node_modules/dep");
+		const store = "../../node_modules/.bun";
+		symlinkSync(`${store}/dep@1.0.0/node_modules/dep`, link);
+		passOnce(recorderOverGraph(root), script);
+		expect(recorderOverGraph(root).hasPassed(script)).toBe(true);
+		rmSync(link);
+		symlinkSync(`${store}/dep@2.0.0/node_modules/dep`, link);
+		expect(recorderOverGraph(root).hasPassed(script)).toBe(false);
 	});
 });
 
@@ -1648,10 +1721,120 @@ describe("a pass of a run that did not list its files", () => {
 		writeFileSync(path.join(root, M2), "export const m2 = 99;\n");
 		expect(recorderFor(root).hasPassed(B_TEST)).toBe(true);
 	});
+});
 
-	test("only a test with globs needs the list", () => {
-		const recorder = recorderFor(writeRepository(fixture()));
-		expect(recorder.needsRunList(B_TEST)).toBe(true);
-		expect(recorder.needsRunList(A_TEST)).toBe(false);
+/** Replaces the first `from` of a file of the fixture with `to`. */
+function replaced(root: string, file: string, from: string, to: string) {
+	const text = readFileSync(path.join(root, file), "utf8");
+	writeFileSync(path.join(root, file), text.replace(from, to));
+}
+
+describe("the body of a function that did not run is no input of a pass", () => {
+	const LIB = "pkg/src/lib.ts";
+	const HELPER = "pkg/src/helper.ts";
+	const OTHER = "pkg/src/other.ts";
+	const LIB_TEST = "pkg/src/lib.test.ts";
+	const LIB_SOURCE = [
+		'import { helper } from "./helper.ts";',
+		"export const top = 1;",
+		"export function used() { return helper() + 1; }",
+		"export function unused() { return 2; }",
+		"",
+	].join("\n");
+	const LIB_TEST_SOURCE = [
+		'import { used, top } from "./lib.ts";',
+		"export const t = used() + top;",
+		"",
+	].join("\n");
+
+	function libraryFixture(
+		librarySource = LIB_SOURCE,
+		testSource = LIB_TEST_SOURCE
+	) {
+		return writeRepository({
+			...fixture(),
+			[LIB]: librarySource,
+			[LIB_TEST]: testSource,
+			[HELPER]: "export const helper = () => 1;\n",
+			[OTHER]: "export const other = 3;\n",
+		});
+	}
+
+	/** One pass with its list of loaded files and of the files of which a function ran. */
+	function passWith(
+		root: string,
+		ranFunctions: string[] | undefined,
+		testFile = LIB_TEST
+	): void {
+		const recorder = recorderOverGraph(root);
+		recorder.snapshot([testFile]);
+		recorder.record([{ testFile, ranFiles: [LIB], ranFunctions }]);
+	}
+
+	test("an edit inside a function that did not run keeps the pass", () => {
+		const root = libraryFixture();
+		passWith(root, []);
+		expect(recorderOverGraph(root).hasPassed(LIB_TEST)).toBe(true);
+		replaced(root, LIB, "return 2;", "return 22;");
+		expect(recorderOverGraph(root).hasPassed(LIB_TEST)).toBe(true);
+	});
+
+	test("an edit inside a function that ran ends the pass", () => {
+		const root = libraryFixture();
+		passWith(root, [LIB]);
+		replaced(root, LIB, "return helper() + 1;", "return helper() + 5;");
+		expect(recorderOverGraph(root).hasPassed(LIB_TEST)).toBe(false);
+	});
+
+	test.each([
+		{
+			name: "an edit at the top level ends the pass, though no function ran",
+			source: LIB_SOURCE,
+			test: LIB_TEST_SOURCE,
+			ranFunctions: [] as string[] | undefined,
+			from: "export const top = 1;",
+			to: "export const top = 7;",
+		},
+		{
+			name: "a new import inside the body of a function that did not run ends the pass",
+			source: LIB_SOURCE,
+			test: LIB_TEST_SOURCE,
+			ranFunctions: [] as string[] | undefined,
+			from: "export function unused() { return 2; }",
+			to: 'export function unused() { return import("./other.ts"); }',
+		},
+		{
+			name: "a file the test reads as text (?raw) is hashed whole, though no function of it ran",
+			source: LIB_SOURCE,
+			test: [
+				'import { used, top } from "./lib.ts";',
+				'import text from "./lib.ts?raw";',
+				"export const t = used() + top + text.length;",
+				"",
+			].join("\n"),
+			ranFunctions: [] as string[] | undefined,
+			from: "return 2;",
+			to: "return 22;",
+		},
+		{
+			name: "without a list of functions every file is hashed whole",
+			source: LIB_SOURCE,
+			test: LIB_TEST_SOURCE,
+			ranFunctions: undefined,
+			from: "return 2;",
+			to: "return 22;",
+		},
+	])("$name", ({ source, test: testSource, ranFunctions, from, to }) => {
+		const root = libraryFixture(source, testSource);
+		passWith(root, ranFunctions);
+		replaced(root, LIB, from, to);
+		expect(recorderOverGraph(root).hasPassed(LIB_TEST)).toBe(false);
+	});
+
+	test("a comment inside a function that did not run keeps the pass", () => {
+		const root = libraryFixture();
+		passWith(root, []);
+		replaced(root, LIB, "return 2;", "return 2; /* a note */");
+		expect(recorderOverGraph(root).hasPassed(LIB_TEST)).toBe(true);
 	});
 });

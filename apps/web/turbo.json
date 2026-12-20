@@ -33,6 +33,27 @@
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]
 		},
+		// The backend's own type check is a task of its own, so an edit of src/
+		// takes it from the cache. `typecheck` depends on it: through turbo, one
+		// command still checks both. The inputs are those of lint:oxlint:convex, without the
+		// lint packages.
+		"typecheck": {
+			"dependsOn": ["^transit", "typecheck:convex"]
+		},
+		"typecheck:convex": {
+			"dependsOn": ["^transit"],
+			"outputs": [],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!src/**/*.{tsx,scss,md,pdf,typ}",
+				"!src/**/*[!d].ts",
+				"!src/**/*[!.]d.ts",
+				"$TURBO_ROOT$/packages/lint-typed/src/pin.json",
+				"$TURBO_ROOT$/packages/lint-typed/src/typecheck.ts",
+				"$TURBO_ROOT$/packages/lint-typed/src/run.ts",
+				"$TURBO_ROOT$/packages/lint-typed/src/fetch.ts"
+			]
+		},
 		"lint:oxlint:app": {
 			"dependsOn": ["^transit"],
 			"outputs": [],

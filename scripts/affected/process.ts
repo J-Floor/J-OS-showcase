@@ -3,7 +3,7 @@
  * group, so an interrupt can stop everything it started. Nothing else runs here.
  */
 import { type ChildProcess, spawn as spawnChild } from "node:child_process";
-import { constants as osConstants } from "node:os";
+import { constants as osConstants, setPriority } from "node:os";
 
 import { Result } from "neverthrow";
 
@@ -40,6 +40,18 @@ export function commandEnvironment(): NodeJS.ProcessEnv {
 	};
 }
 
+/** Lowers the priority of a command that has just started: what it starts later inherits it. */
+function lowerPriority(child: ChildProcess): void {
+	const pid = child.pid;
+	if (pid === undefined) return;
+	Result.fromThrowable(
+		() => {
+			setPriority(pid, osConstants.priority.PRIORITY_LOW);
+		},
+		() => "already gone, or not allowed"
+	)().unwrapOr(undefined);
+}
+
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
 	const pid = child.pid;
 	if (pid === undefined) return;
@@ -65,21 +77,42 @@ export function installInterruptHandler(): void {
 	}
 }
 
+/** Starts a command in a process group of its own. An error for one that cannot start, such as a too long argument list. */
+function startChild(spec: CommandSpec): Result<ChildProcess, string> {
+	return Result.fromThrowable(
+		() =>
+			spawnChild(spec.command, spec.args, {
+				cwd: spec.cwd,
+				env: spec.env ?? commandEnvironment(),
+				stdio: spec.capture
+					? ["ignore", "pipe", "pipe"]
+					: ["ignore", "inherit", "inherit"],
+				detached: process.platform !== "win32",
+			}),
+		(failure) => String(failure)
+	)();
+}
+
 /** Runs one command and resolves with its outcome; it never rejects. */
 export function spawnCommand(spec: CommandSpec): Promise<CommandOutcome> {
 	const started = Date.now();
 	return new Promise((resolve) => {
+		const spawned = startChild(spec);
+		if (spawned.isErr()) {
+			resolve({
+				status: null,
+				signal: null,
+				error: spawned.error,
+				output: "",
+				milliseconds: Date.now() - started,
+			});
+			return;
+		}
+		const child = spawned.value;
 		let output = "";
 		let error: string | undefined;
-		const child = spawnChild(spec.command, spec.args, {
-			cwd: spec.cwd,
-			env: spec.env ?? commandEnvironment(),
-			stdio: spec.capture
-				? ["ignore", "pipe", "pipe"]
-				: ["ignore", "inherit", "inherit"],
-			detached: process.platform !== "win32",
-		});
 		liveChildren.add(child);
+		if (spec.isBackground === true) lowerPriority(child);
 		if (interruption.isInterrupted) signalGroup(child, "SIGTERM");
 		function collect(chunk: Buffer): void {
 			output += chunk.toString("utf8");

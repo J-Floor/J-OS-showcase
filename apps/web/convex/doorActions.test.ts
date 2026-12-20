@@ -30,9 +30,11 @@ async function thrownData(run: Promise<unknown>): Promise<string> {
 	return "";
 }
 
+/** Words, not a number alone: the digits of a timestamp can hold any number. */
+const PROVIDER_WORDS = "the provider said 503";
 const PROVIDER_FAILED: DoorError = {
 	type: "DoorProviderFailed",
-	detail: "the provider said 503",
+	detail: PROVIDER_WORDS,
 };
 const READ_FAILED: DoorError = {
 	type: "DoorProviderFailed",
@@ -453,7 +455,7 @@ describe("unlockDoor", () => {
 			})
 		);
 		expect(data).toContain('"code":"DoorProviderFailed"');
-		expect(data).not.toContain("503");
+		expect(data).not.toContain(PROVIDER_WORDS);
 		expect(await firstLogRow(backend)).toMatchObject({
 			operation: "unlock",
 			outcome: "failed",
@@ -462,7 +464,9 @@ describe("unlockDoor", () => {
 		});
 		// The provider's own words are never written to the row, only to the logs.
 		expect(await firstLogRow(backend)).not.toHaveProperty("detail");
-		expect(JSON.stringify(await logRows(backend))).not.toContain("503");
+		expect(JSON.stringify(await logRows(backend))).not.toContain(
+			PROVIDER_WORDS
+		);
 	});
 
 	it("lockDoor locks the upstairs door and logs a lock row", async () => {
@@ -669,7 +673,7 @@ describe("unlockDoor", () => {
 			})
 		);
 		expect(data).toContain('"code":"DoorProviderFailed"');
-		expect(data).not.toContain("503");
+		expect(data).not.toContain(PROVIDER_WORDS);
 		expect(await firstLogRow(backend)).toMatchObject({
 			operation: "lock",
 			outcome: "failed",

@@ -190,7 +190,6 @@ describe("planAffectedTests", () => {
 			deletedFiles: [],
 		});
 		expect(plan.mode).toBe("planned");
-		expect(plan.scriptsChanged).toBe(true);
 		expect(plan.packages).toEqual([]);
 	});
 
@@ -410,7 +409,6 @@ describe("pass record inputs to the planner", () => {
 			changedFiles: ["scripts/affected/one.ts"],
 			deletedFiles: [],
 		});
-		expect(plan.scriptsChanged).toBe(true);
 		expect(plan.scriptTests).toEqual(["scripts/affected/one.test.ts"]);
 	});
 });

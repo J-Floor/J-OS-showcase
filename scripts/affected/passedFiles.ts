@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the reader, its walks and the static neighbours share one index of files */
 /**
  * The files a test depends on: a reader that reads and hashes each file once, and
  * the closures that the graph and relative literals give. What shapes every run of
@@ -7,7 +8,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { CODE_EXTENSIONS, SKIPPED_DIRECTORIES } from "./graph.ts";
-import { RELATIVE_SPECIFIER, type Scan, scanSource } from "./passedScan.ts";
+import {
+	isScan,
+	RELATIVE_SPECIFIER,
+	type Scan,
+	scanPathFactsOf,
+	scanSource,
+} from "./passedScan.ts";
+import { cachedValue, type ScanCache } from "./scanCache.ts";
 import { sha256, sha256Fields, valueOrUndefined } from "./shared.ts";
 import type { WorkspacePackage } from "./workspaces.ts";
 
@@ -15,6 +23,8 @@ export type FileGraph = {
 	repositoryRoot: string;
 	dependencies: Map<string, Set<string>>;
 	globDependencies: Map<string, Set<string>>;
+	/** File -> the files it loads on demand (a subset of `globDependencies`, see `ImportGraph`). */
+	onDemandDependencies?: ReadonlyMap<string, ReadonlySet<string>>;
 	workspaces: WorkspacePackage[];
 	/** The barrels: files whose only statements re-export. */
 	barrels: ReadonlySet<string>;
@@ -22,6 +32,8 @@ export type FileGraph = {
 	broadDependencies: ReadonlyMap<string, ReadonlySet<string>>;
 	/** File -> every path its mocks may be at, present or not (see `ImportGraph`). */
 	mockCandidates: ReadonlyMap<string, ReadonlySet<string>>;
+	/** The disk cache of the scans of this graph's files, when one was given (see `scanCache.ts`). */
+	scanCache?: ScanCache | undefined;
 };
 
 type Facts = {
@@ -130,7 +142,11 @@ export function createFileReader(graph: FileGraph): FileReader {
  */
 const factsByContent = new Map<string, Facts>();
 
-function factsOfBuffer(file: string, buffer: Buffer): Facts {
+function factsOfBuffer(
+	file: string,
+	buffer: Buffer,
+	scanCache: ScanCache | undefined
+): Facts {
 	const hash = sha256(buffer);
 	const key = `${file}\0${hash}`;
 	const known = factsByContent.get(key);
@@ -141,7 +157,16 @@ function factsOfBuffer(file: string, buffer: Buffer): Facts {
 		hash,
 		pairDigest: sha256Fields([file, hash]),
 		source,
-		scan: source === undefined ? undefined : scanSource(source, file),
+		scan:
+			source === undefined
+				? undefined
+				: cachedValue({
+						cache: scanCache,
+						kind: "scan",
+						fields: () => [sha256(source), scanPathFactsOf(file)],
+						isValid: isScan,
+						compute: () => scanSource(source, file),
+					}),
 	};
 	factsByContent.set(key, facts);
 	return facts;
@@ -161,7 +186,10 @@ function factsOfId(reader: FileReader, id: number): Facts | null {
 	const buffer = existsSync(absolute)
 		? valueOrUndefined(() => readFileSync(absolute))
 		: undefined;
-	const facts = buffer === undefined ? null : factsOfBuffer(file, buffer);
+	const facts =
+		buffer === undefined
+			? null
+			: factsOfBuffer(file, buffer, reader.graph.scanCache);
 	reader.index.facts[id] = facts;
 	return facts;
 }
@@ -329,19 +357,87 @@ export function unhandedMatchesOf(reader: FileReader, file: string): string[] {
 	return matches;
 }
 
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+/** How many times each relative literal occurs in a source, quoted. */
+function literalCountsOf(source: string): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const match of source.matchAll(RELATIVE_SPECIFIER)) {
+		const literal = match.at(2);
+		if (literal !== undefined) {
+			counts.set(literal, (counts.get(literal) ?? 0) + 1);
+		}
+	}
+	return counts;
+}
+
+/** True when every quoted occurrence of `literal` in the source is the path of an `import(…)` call. */
+function onlyInDynamicImports(
+	source: string,
+	literal: string,
+	occurrences: number
+): boolean {
+	const escaped = literal.replaceAll(REGEX_SPECIAL, "\\$&");
+	const dynamic = new RegExp(`\\bimport\\(\\s*(["'\`])${escaped}\\1`, "g");
+	return [...source.matchAll(dynamic)].length === occurrences;
+}
+
+/**
+ * The relative literals of a file that name only its on-demand targets: each one occurs in the
+ * file only as the path of an `import(…)` call. A literal that also occurs elsewhere (an array,
+ * a static import) stays static.
+ */
+function onDemandLiteralsOf(
+	reader: FileReader,
+	file: string,
+	source: string
+): Set<string> {
+	const targets = reader.graph.onDemandDependencies?.get(file);
+	const literals = new Set<string>();
+	if (targets === undefined || targets.size === 0) return literals;
+	for (const [literal, count] of literalCountsOf(source)) {
+		const target = resolveSpecifier(reader, file, literal);
+		if (target === undefined || !targets.has(target)) continue;
+		if (onlyInDynamicImports(source, literal, count)) literals.add(literal);
+	}
+	return literals;
+}
+
+/**
+ * The files that the relative literals of a source name, except the ones that name an
+ * on-demand target only through `import(…)` (see `onDemandLiteralsOf`).
+ */
+function staticLiteralTargetsOf(reader: FileReader, file: string): string[] {
+	const source = factsOf(reader, file)?.source ?? "";
+	const skipped = onDemandLiteralsOf(reader, file, source);
+	const found = new Set<string>();
+	for (const match of source.matchAll(RELATIVE_SPECIFIER)) {
+		const literal = match.at(2);
+		if (literal === undefined || skipped.has(literal)) continue;
+		const resolved = resolveSpecifier(reader, file, literal);
+		if (resolved !== undefined) found.add(resolved);
+	}
+	return [...found];
+}
+
 /**
  * The neighbours of a file along static edges: imports, relative literals and unhanded glob matches.
  * A named import of a barrel reaches the barrel itself, and a barrel reaches every file it re-exports:
  * the barrel's exports are inputs of every test that imports it, whichever name it takes.
+ * An on-demand target is not a static neighbour, neither through a literal nor through a barrel.
  */
 function staticNeighboursOf(reader: FileReader, file: string): string[] {
 	const { barrels, broadDependencies } = reader.graph;
-	const broad = [...(broadDependencies.get(file) ?? [])];
+	const onDemand =
+		reader.graph.onDemandDependencies?.get(file) ?? new Set<string>();
+	const broad = [...(broadDependencies.get(file) ?? [])].filter(
+		(target) => !onDemand.has(target)
+	);
 	return [
 		...(reader.graph.dependencies.get(file) ?? []),
 		...(barrels.has(file) ? broad : []),
 		...broad.filter((target) => barrels.has(target)),
-		...referencesIn(reader, file, factsOf(reader, file)?.source ?? ""),
+		...staticLiteralTargetsOf(reader, file),
 		...unhandedMatchesOf(reader, file),
 	];
 }

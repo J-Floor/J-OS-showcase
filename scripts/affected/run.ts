@@ -22,6 +22,8 @@ export type CommandSpec = {
 	env?: NodeJS.ProcessEnv;
 	/** Read the output, so it can be printed whole later. Otherwise it goes to the terminal. */
 	capture: boolean;
+	/** Give way to the planning and the tests: they are the longest chain of a run. */
+	isBackground?: boolean;
 };
 
 export type CommandOutcome = {
@@ -34,15 +36,17 @@ export type CommandOutcome = {
 
 type Spawn = (spec: CommandSpec) => Promise<CommandOutcome>;
 
-type RecordPort = Pick<
-	PassRecord,
-	"hasPassed" | "snapshot" | "record" | "needsRunList"
->;
+type RecordPort = Pick<PassRecord, "hasPassed" | "snapshot" | "record">;
 
 export type PreparedRun = {
 	spec: CommandSpec;
 	/** The passes of this run, read after it ended. Empty when nothing can be trusted. */
 	passesOf(outcome: CommandOutcome): PassRun[];
+	/**
+	 * How many of the started test files the runner left out, for a run that ended well. A runner
+	 * says nothing about a file that its config excludes: the check would call it passed.
+	 */
+	leftOut?(outcome: CommandOutcome): number;
 	cleanup(): void;
 };
 
@@ -54,10 +58,13 @@ export type SelectedJob = {
 	candidates: string[];
 	/** False when the record cannot vouch for these inputs: every candidate runs and nothing is recorded. */
 	trusted: boolean;
-	/** True when the runner can list the files that each test loaded. */
-	canListFiles: boolean;
-	/** Starts one run over these repository-relative files, with the list of what each loaded or without. */
-	prepare(files: string[], hasRunList: boolean): PreparedRun;
+	/**
+	 * True when the job may run beside another job: its tests write nothing into the repository.
+	 * Every other job runs alone.
+	 */
+	canRunBeside: boolean;
+	/** Starts one run over these repository-relative files. */
+	prepare(files: string[]): PreparedRun;
 };
 
 export type PlainJob = { kind: "plain"; name: string; spec: CommandSpec };
@@ -79,6 +86,11 @@ export type JobResult = {
 	milliseconds: number;
 	failed: boolean;
 };
+
+/** The command did not start, or a signal ended it. */
+function wasStopped(outcome: CommandOutcome): boolean {
+	return outcome.error !== undefined || outcome.signal !== null;
+}
 
 export function isFailure(outcome: CommandOutcome): boolean {
 	return (
@@ -140,7 +152,8 @@ export function chunkArguments(
 	return chunks;
 }
 
-function stepBlock(spec: CommandSpec, outcome: CommandOutcome): string {
+/** The output of one captured command, as one block: its header, its output, and its failure line. */
+export function stepBlock(spec: CommandSpec, outcome: CommandOutcome): string {
 	const header = `── ${spec.name} · ${formatSeconds(outcome.milliseconds)} ──`;
 	const body = outcome.output.trimEnd();
 	const failure = isFailure(outcome)
@@ -178,81 +191,89 @@ export async function runReadOnlySteps(
 	);
 }
 
-/**
- * From how many glob tests on a run lists the files that each test loaded. The list takes
- * about 6 s a run and makes page tests a third slower. With it, a later edit of a module
- * reruns only the tests that loaded it, which pays when most backend tests run anyway.
- */
-export const RUN_LIST_MINIMUM = 60;
+/** A selected job with the candidates it runs now and the ones the record vouches for. */
+export type PlannedSelectedJob = {
+	job: SelectedJob;
+	run: string[];
+	skipped: string[];
+};
 
-type RunGroup = { files: string[]; hasRunList: boolean };
+/** A job of the run, in order: a selected one with its selection, or a plain step. */
+export type PlannedTestJob =
+	| { kind: "selected"; planned: PlannedSelectedJob }
+	| { kind: "plain"; job: PlainJob };
 
-/** One plain run, and one that lists loaded files when enough of the tests gain from it. */
-function groupsOf(
-	job: SelectedJob,
-	files: string[],
-	record: RecordPort | undefined
-): RunGroup[] {
-	const listed =
-		job.canListFiles && record !== undefined
-			? files.filter((file) => record.needsRunList(file))
-			: [];
-	if (listed.length < RUN_LIST_MINIMUM) {
-		return [{ files, hasRunList: false }];
-	}
-	const listedFiles = new Set(listed);
-	return [
-		{
-			files: files.filter((file) => !listedFiles.has(file)),
-			hasRunList: false,
-		},
-		{ files: listed, hasRunList: true },
-	];
-}
-
-/** Runs one selected job: its candidates minus the passed ones, in chunks, then records the passes. */
-export async function runSelectedJob(
+/** The candidates a selected job runs. It reads the record and starts nothing, so it can run early. */
+export function planSelectedJob(
 	job: SelectedJob,
 	dependencies: JobDependencies
-): Promise<JobResult> {
-	const started = Date.now();
+): PlannedSelectedJob {
 	const { record } = dependencies;
 	const selection = selectFiles(job.candidates, {
 		checkAll: dependencies.checkAll,
 		trusted: job.trusted,
 		hasPassed: (file) => record?.hasPassed(file) ?? false,
 	});
-	const recordingPort = job.trusted ? record : undefined;
+	return { job, run: selection.run, skipped: selection.skipped };
+}
+
+/** False, with a message, when a run that ended well left out test files. */
+function ranEveryFile(
+	prepared: PreparedRun,
+	outcome: CommandOutcome,
+	dependencies: JobDependencies
+): boolean {
+	const leftOut = isFailure(outcome) ? 0 : (prepared.leftOut?.(outcome) ?? 0);
+	if (leftOut === 0) return true;
+	dependencies.print(
+		`check:affected: ${prepared.spec.name} failed: the runner left out ${leftOut} of the test files it was given. Does the package's test config exclude them?\n`
+	);
+	return false;
+}
+
+/** One run over some test files: what it vouches for, and whether it failed. */
+async function runFiles(
+	job: SelectedJob,
+	files: string[],
+	dependencies: JobDependencies
+): Promise<boolean> {
+	const recordingPort = job.trusted ? dependencies.record : undefined;
+	const prepared = job.prepare(files);
+	recordingPort?.snapshot(files);
+	const outcome = await dependencies.spawn(prepared.spec);
+	const hasRunAll = ranEveryFile(prepared, outcome, dependencies);
+	// A run that was stopped vouches for nothing; the job decides what a failed one still
+	// vouches for. The passes are read before the run's directory is removed.
+	const canVouch = hasRunAll && !wasStopped(outcome);
+	const passes = canVouch ? prepared.passesOf(outcome) : [];
+	prepared.cleanup();
+	if (!dependencies.isAborted()) recordingPort?.record(passes);
+	return isFailure(outcome) || !hasRunAll;
+}
+
+/** Runs one planned selected job: its files to run, in chunks, then records the passes. */
+export async function runSelectedJob(
+	planned: PlannedSelectedJob,
+	dependencies: JobDependencies
+): Promise<JobResult> {
+	const started = Date.now();
+	const { job } = planned;
 	let ran = 0;
 	let hasFailed = false;
-	if (selection.run.length > 0) {
+	if (planned.run.length > 0) {
 		dependencies.print(
-			`check:affected: ${job.name}: ${selection.run.length} of ${job.candidates.length} candidate test file(s) to run\n`
+			`check:affected: ${job.name}: ${planned.run.length} of ${job.candidates.length} candidate test file(s) to run\n`
 		);
 	}
-	const runs = groupsOf(job, selection.run, recordingPort).flatMap((group) =>
-		chunkArguments(group.files, ARGUMENT_BUDGET).map((chunk) => ({
-			chunk,
-			hasRunList: group.hasRunList,
-		}))
-	);
-	for (const { chunk, hasRunList } of runs) {
+	for (const chunk of chunkArguments(planned.run, ARGUMENT_BUDGET)) {
 		if (dependencies.isAborted()) break;
-		const prepared = job.prepare(chunk, hasRunList);
-		recordingPort?.snapshot(chunk);
-		const outcome = await dependencies.spawn(prepared.spec);
-		// Only a run that exited 0 can vouch for a pass. The passes are read
-		// before the run's directory is removed.
-		const passes = isFailure(outcome) ? [] : prepared.passesOf(outcome);
-		prepared.cleanup();
+		if (await runFiles(job, chunk, dependencies)) hasFailed = true;
 		ran += chunk.length;
-		if (!dependencies.isAborted()) recordingPort?.record(passes);
-		if (isFailure(outcome)) hasFailed = true;
 	}
 	return {
 		name: job.name,
 		ran,
-		skipped: selection.skipped.length,
+		skipped: planned.skipped.length,
 		milliseconds: Date.now() - started,
 		failed: hasFailed,
 	};
@@ -300,4 +321,156 @@ export function summaryLines(options: {
 		lines.push("check:affected: interrupted, nothing recorded");
 	}
 	return lines;
+}
+
+/** A job with at most this many files to run may share the small lane. */
+export const SMALL_JOB_FILES = 4;
+
+/** The order of the jobs, by index: `main` and `small` side by side, then `alone`, one by one. */
+export type Lanes = { alone: number[]; main: number[]; small: number[] };
+
+/**
+ * Splits the jobs into lanes. A job that may not run beside another one (a runner that may write
+ * into a package's `src/`, or a plain step) runs alone. Of the others, the ones with few files
+ * form the small lane; the one with the most files is never among them.
+ */
+export function lanesOf(planned: readonly PlannedTestJob[]): Lanes {
+	const lanes: Lanes = { alone: [], main: [], small: [] };
+	const shared: { index: number; files: number }[] = [];
+	planned.forEach((item, index) => {
+		if (item.kind === "selected" && item.planned.job.canRunBeside) {
+			shared.push({ index, files: item.planned.run.length });
+		} else lanes.alone.push(index);
+	});
+	const mostFiles = Math.max(0, ...shared.map(({ files }) => files));
+	const biggest = shared.find(({ files }) => files === mostFiles);
+	for (const job of shared) {
+		const isSmall = job !== biggest && job.files <= SMALL_JOB_FILES;
+		(isSmall ? lanes.small : lanes.main).push(job.index);
+	}
+	return lanes;
+}
+
+/**
+ * Runs the test jobs in the lanes of `lanesOf`. The two lanes write nothing into the repository,
+ * so they start at once, next to the read-only steps. The jobs that run alone wait for both
+ * lanes and for `stepsDone`. The output of a test run is captured: it is printed in one block when the
+ * run ends, and it tells how many files ran. An interrupt stops every lane. The results come in the order of the jobs. An error in
+ * one lane comes out only after the other one and the steps have ended, so no run is left behind.
+ */
+export async function runTestJobs(
+	planned: PlannedTestJob[],
+	dependencies: JobDependencies,
+	stepsDone: Promise<unknown>
+): Promise<JobResult[]> {
+	const lanes = lanesOf(planned);
+	const capturing: JobDependencies = {
+		...dependencies,
+		spawn: async (spec) => {
+			const outcome = await dependencies.spawn({
+				...spec,
+				capture: true,
+			});
+			dependencies.print(stepBlock(spec, outcome));
+			return outcome;
+		},
+	};
+	const results = new Map<number, JobResult>();
+	async function runLane(indices: number[]): Promise<void> {
+		for (const index of indices) {
+			if (dependencies.isAborted()) break;
+			const item = planned[index];
+			results.set(
+				index,
+				item.kind === "selected"
+					? await runSelectedJob(item.planned, capturing)
+					: await runPlainJob(item.job, dependencies)
+			);
+		}
+	}
+	const main = runLane(lanes.main);
+	const small = runLane(lanes.small);
+	await Promise.allSettled([main, small, stepsDone]);
+	await main;
+	await small;
+	await runLane(lanes.alone);
+	return [...results.entries()]
+		.sort(([left], [right]) => left - right)
+		.map(([, result]) => result);
+}
+
+/** What a run plans after the read-only steps have started. */
+export type ChecksPlan = {
+	record: RecordPort | undefined;
+	jobs: TestJob[];
+	/** Runs after the tests, when no run was interrupted: the record's housekeeping. */
+	finish?: () => void;
+};
+
+export type ChecksOptions = {
+	steps: CommandSpec[];
+	plan: () => Promise<ChecksPlan>;
+	spawn: Spawn;
+	print: (text: string) => void;
+	checkAll: boolean;
+	isAborted: () => boolean;
+};
+
+/** The planned jobs with what runs them: the planning's record and its housekeeping. */
+type PlannedChecks = {
+	dependencies: JobDependencies;
+	planned: PlannedTestJob[];
+	finish: (() => void) | undefined;
+};
+
+/** The plan, then each job's selection, with a turn of the event loop between them. */
+async function planTests(options: ChecksOptions): Promise<PlannedChecks> {
+	const plan = await options.plan();
+	const dependencies: JobDependencies = {
+		spawn: options.spawn,
+		record: plan.record,
+		checkAll: options.checkAll,
+		isAborted: options.isAborted,
+		print: options.print,
+	};
+	const planned: PlannedTestJob[] = [];
+	for (const job of plan.jobs) {
+		await Bun.sleep(0);
+		planned.push(
+			job.kind === "selected"
+				? {
+						kind: "selected",
+						planned: planSelectedJob(job, dependencies),
+					}
+				: { kind: "plain", job }
+		);
+	}
+	return { dependencies, planned, finish: plan.finish };
+}
+
+/**
+ * The run after the steps are chosen. The read-only steps start first. Planning and each job's
+ * selection run meanwhile, with a turn of the event loop between them so that a child's end is
+ * seen in time. The tests start when the plan is ready (see `runTestJobs`): one long test file
+ * uses one core, and waiting for the steps would add their time to it. If planning throws, the
+ * steps are awaited before the error comes out.
+ */
+export async function runAffectedChecks(
+	options: ChecksOptions
+): Promise<{ stepOutcomes: CommandOutcome[]; results: JobResult[] }> {
+	const stepsDone = runReadOnlySteps(
+		options.steps,
+		options.spawn,
+		options.print
+	);
+	const planning = planTests(options);
+	const [plan] = await Promise.allSettled([planning]);
+	if (plan.status === "rejected") await stepsDone;
+	const planned = await planning;
+	const results = options.isAborted()
+		? []
+		: await runTestJobs(planned.planned, planned.dependencies, stepsDone);
+	const stepOutcomes = await stepsDone;
+	if (!options.isAborted()) planned.finish?.();
+	return { stepOutcomes, results };
 }

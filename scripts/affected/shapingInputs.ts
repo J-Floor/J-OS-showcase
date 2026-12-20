@@ -45,7 +45,8 @@ export const RECORD_ROOT_FILES: readonly string[] = [".npmrc"];
 /** Direct files of a package only the record hashes: they shape a run, but no change runs the package for them. */
 const RECORD_PACKAGE_PATTERNS: readonly RegExp[] = [
 	/^bunfig\.toml$/,
-	/^\.env(?:\.[^/]+)?$/,
+	// The test wrapper starts with --no-env-file, so a checkout's .env.local reaches no test. `bun test` reads these.
+	/^\.env(?:\.test(?:\.local)?)?$/,
 	/^tsconfig[^/]*\.json$/,
 ];
 

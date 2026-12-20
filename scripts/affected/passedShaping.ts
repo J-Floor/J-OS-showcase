@@ -4,10 +4,11 @@
  * root files every run reads. A test's record includes these, so a change to any
  * of them ends the record.
  */
-import { type Dirent, existsSync, readdirSync, readlinkSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { CODE_EXTENSIONS, STYLE_EXTENSIONS } from "./graph.ts";
+import { installedFieldsOf } from "./installed.ts";
 import {
 	factsOf,
 	type FileGraph,
@@ -45,10 +46,6 @@ const EXTENDS_VALUE = /"extends"\s*:\s*("[^"\n]*"|\[[^\]]*\])/g;
 const QUOTED = /"([^"\n]*)"/g;
 /** Docs the planner ignores, so they shape no run. */
 const DOC_ONLY_BASENAMES = new Set(["README.md", "AGENTS.md", "CHANGELOG.md"]);
-/** Installed packages: one entry per package and version, named `name@version`. */
-const INSTALLED_DIRECTORY = "node_modules/.bun";
-/** The store under `node_modules`: its entries are listed by name, not followed as links. */
-const LINK_STORE = ".bun";
 function directChildren(repositoryRoot: string, directory: string): string[] {
 	const entries = valueOrUndefined(() =>
 		readdirSync(path.join(repositoryRoot, directory), {
@@ -105,18 +102,45 @@ function shapingFilesOf(reader: FileReader, directory: string): string[] {
  * Files under a directory that git does not ignore: tracked and untracked.
  * Without git, every file under it, which is a superset.
  */
-function listedUnder(repositoryRoot: string, directory: string): string[] {
-	const stdout = gitStdout(repositoryRoot, [
+function listedUnder(reader: FileReader, directory: string): string[] {
+	const { repositoryRoot } = reader.graph;
+	const listing = listingOf(reader);
+	if (listing === undefined) return walkFiles(repositoryRoot, directory);
+	let byDirectory = listedByReader.get(reader);
+	if (byDirectory === undefined) {
+		byDirectory = new Map();
+		listedByReader.set(reader, byDirectory);
+	}
+	const known = byDirectory.get(directory);
+	if (known !== undefined) return known;
+	const found = listing.filter((file) => file.startsWith(`${directory}/`));
+	byDirectory.set(directory, found);
+	return found;
+}
+
+/** The listed files under each directory, per reader: a package's directory is asked for many times. */
+const listedByReader = new WeakMap<FileReader, Map<string, string[]>>();
+
+/** The files of the repository that git does not ignore, listed once per reader: each git call takes about 50 ms. */
+const listingByReader = new WeakMap<
+	FileReader,
+	{ files: string[] | undefined }
+>();
+
+function listingOf(reader: FileReader): string[] | undefined {
+	const known = listingByReader.get(reader);
+	if (known !== undefined) return known.files;
+	const files = gitStdout(reader.graph.repositoryRoot, [
 		"ls-files",
 		"--cached",
 		"--others",
 		"--exclude-standard",
 		"-z",
-		"--",
-		directory,
-	]);
-	if (stdout === undefined) return walkFiles(repositoryRoot, directory);
-	return stdout.split("\0").filter((file) => file !== "");
+	])
+		?.split("\0")
+		.filter((file) => file !== "");
+	listingByReader.set(reader, { files });
+	return files;
 }
 
 /** The package and its transitive workspace dependencies. */
@@ -229,7 +253,7 @@ function addPackageInputs(
 	);
 	addExtendsChain(reader, configs, files);
 	const imported = importedFilesOf(reader.graph);
-	const assets = listedUnder(repositoryRoot, workspace.dir);
+	const assets = listedUnder(reader, workspace.dir);
 	for (const file of assets) {
 		const extension = path.posix.extname(file);
 		const isCode = CODE_EXTENSIONS.has(extension);
@@ -245,118 +269,11 @@ function addPackageInputs(
 	}
 }
 
-/** The installed packages at the repository root, or undefined when there are none: nothing is recorded then. */
-function installedNamesOf(repositoryRoot: string): string[] | undefined {
-	const entries = valueOrUndefined(() =>
-		readdirSync(path.join(repositoryRoot, INSTALLED_DIRECTORY))
-	);
-	return entries === undefined ? undefined : [...entries].sort();
-}
-
-/** The entries of a folder, or none when it cannot be read. */
-function entriesOf(repositoryRoot: string, folder: string): Dirent[] {
-	return (
-		valueOrUndefined(() =>
-			readdirSync(path.join(repositoryRoot, folder), {
-				withFileTypes: true,
-			})
-		) ?? []
-	);
-}
-
-/** The links directly under a folder of a node_modules: the entries that are symbolic links. */
-function directLinksOf(repositoryRoot: string, folder: string): string[] {
-	const links: string[] = [];
-	for (const entry of entriesOf(repositoryRoot, folder)) {
-		if (entry.name !== LINK_STORE && entry.isSymbolicLink()) {
-			links.push(`${folder}/${entry.name}`);
-		}
-	}
-	return links;
-}
-
-/** The links inside the scope folders (`@scope`) of a node_modules folder. */
-function scopedLinksOf(repositoryRoot: string, folder: string): string[] {
-	const links: string[] = [];
-	for (const entry of entriesOf(repositoryRoot, folder)) {
-		if (entry.name.startsWith("@") && entry.isDirectory()) {
-			links.push(
-				...directLinksOf(repositoryRoot, `${folder}/${entry.name}`)
-			);
-		}
-	}
-	return links;
-}
-
-/**
- * The symbolic links of a node_modules folder, scoped ones included, each with the
- * path it points to. Which installed version a name is linked to is an input: a
- * lockfile switch can move a link to a version that was already installed.
- */
-function linkFieldsOf(repositoryRoot: string, nodeModules: string): string[] {
-	const links = [
-		...directLinksOf(repositoryRoot, nodeModules),
-		...scopedLinksOf(repositoryRoot, nodeModules),
-	].sort();
-	return links.flatMap((link) => [
-		link,
-		valueOrUndefined(() => readlinkSync(path.join(repositoryRoot, link))) ??
-			"unreadable",
-	]);
-}
-
-/** The links of the root's node_modules and of each package's, in the closure of the package. */
-function linksOf(reader: FileReader, closure: WorkspacePackage[]): string[] {
-	const { repositoryRoot } = reader.graph;
-	const folders = [
-		"node_modules",
-		...closure.map((ws) => `${ws.dir}/node_modules`),
-	];
-	const fields = [
-		...folders.flatMap((folder) => linkFieldsOf(repositoryRoot, folder)),
-		...installedLinkFieldsOf(reader),
-	];
-	return ["links", String(fields.length), ...fields];
-}
-
-/** The links inside the installed packages' own node_modules, read once per reader. */
-const installedLinksByReader = new WeakMap<FileReader, string[]>();
-
-/**
- * The links that an installed package makes to the others (`.bun/<name@version>/node_modules`),
- * scoped ones included. A transitive dependency is linked there, not in the root's folder.
- */
-function installedLinkFieldsOf(reader: FileReader): string[] {
-	const known = installedLinksByReader.get(reader);
-	if (known !== undefined) return known;
-	const { repositoryRoot } = reader.graph;
-	const fields = entriesOf(repositoryRoot, INSTALLED_DIRECTORY)
-		.filter((entry) => entry.name !== LINK_STORE && entry.isDirectory())
-		.flatMap((entry) =>
-			linkFieldsOf(
-				repositoryRoot,
-				`${INSTALLED_DIRECTORY}/${entry.name}/node_modules`
-			)
-		);
-	// Where a package finds one that it does not declare: the hoisted links.
-	fields.push(
-		...linkFieldsOf(repositoryRoot, `${INSTALLED_DIRECTORY}/node_modules`)
-	);
-	installedLinksByReader.set(reader, fields);
-	return fields;
-}
-
-/** What the installed packages show: the names in `.bun`, and the links that point to them. */
-type InstalledState = {
-	names: string[];
-	links: string[];
-};
-
 function buildShaping(
 	reader: FileReader,
 	files: string[],
 	setupRoots: string[],
-	installed: InstalledState
+	installed: readonly string[]
 ): Shaping {
 	const environmentNames = new Set<string>();
 	for (const file of files) {
@@ -375,9 +292,8 @@ function buildShaping(
 			String(files.length),
 			...entries,
 			"installed",
-			String(installed.names.length),
-			...installed.names,
-			...installed.links,
+			String(installed.length),
+			...installed,
 		]),
 		environmentNames: [...environmentNames],
 		setupRoots,
@@ -395,12 +311,14 @@ function shapingOf(reader: FileReader, directory: string): Shaping | undefined {
 	);
 	const configWalk = walk(reader, configs, false);
 	const configClosure = configWalk && new Set(configWalk.names);
-	const names = installedNamesOf(reader.graph.repositoryRoot);
-	const links = linksOf(reader, workspaceClosure(reader, directory));
+	const installed = installedFieldsOf(
+		reader,
+		workspaceClosure(reader, directory)
+	);
 	const setupFiles = setupFilesOf(reader, configs);
 	const built =
 		configClosure === undefined ||
-		names === undefined ||
+		installed === undefined ||
 		setupFiles === undefined
 			? undefined
 			: buildShaping(
@@ -412,7 +330,7 @@ function shapingOf(reader: FileReader, directory: string): Shaping | undefined {
 							setupReferencesOf(reader, config)
 						),
 					],
-					{ names, links }
+					installed
 				);
 	reader.shapingCache.set(directory, built);
 	return built;
@@ -674,7 +592,10 @@ function setupReferencesOf(reader: FileReader, config: string): string[] {
  * every package reaches (a script), with those of the packages they depend on. A
  * script runs against these, so a change to one ends its pass.
  */
-function importedManifestsOf(reader: FileReader, testFile: string): string[] {
+function importedManifestsOf(
+	reader: FileReader,
+	testFile: string
+): { manifests: string[]; closure: WorkspacePackage[] } {
 	const { repositoryRoot, workspaces } = reader.graph;
 	const reached = walk(reader, [testFile], true)?.names ?? [];
 	const owners = new Map<string, WorkspacePackage>();
@@ -683,8 +604,10 @@ function importedManifestsOf(reader: FileReader, testFile: string): string[] {
 		if (owner !== undefined) owners.set(owner.dir, owner);
 	}
 	const files = new Set<string>();
+	const closure = new Map<string, WorkspacePackage>();
 	for (const owner of owners.values()) {
 		for (const workspace of workspaceClosure(reader, owner.dir)) {
+			closure.set(workspace.dir, workspace);
 			files.add(`${workspace.dir}/package.json`);
 			const configs = directChildren(
 				repositoryRoot,
@@ -696,16 +619,18 @@ function importedManifestsOf(reader: FileReader, testFile: string): string[] {
 			addExtendsChain(reader, configs, files);
 		}
 	}
-	return [...files].sort();
+	return { manifests: [...files].sort(), closure: [...closure.values()] };
 }
 
-/** The shaping of a test outside every package, with the manifests of the packages it imports. */
+/** The shaping of a test outside every package, with the manifests and the installed packages of the packages it imports. */
 function withImportedManifests(
 	reader: FileReader,
 	testFile: string,
 	shaping: Shaping
-): Shaping {
-	const manifests = importedManifestsOf(reader, testFile);
+): Shaping | undefined {
+	const { manifests, closure } = importedManifestsOf(reader, testFile);
+	const installed = installedFieldsOf(reader, closure);
+	if (installed === undefined) return undefined;
 	const entries = manifests.flatMap((file) => [
 		file,
 		factsOf(reader, file)?.hash ?? "absent",
@@ -719,6 +644,9 @@ function withImportedManifests(
 			"imported",
 			String(manifests.length),
 			...entries,
+			"installed",
+			String(installed.length),
+			...installed,
 		]),
 	};
 }
@@ -736,5 +664,6 @@ export function testRootsOf(
 		owner === undefined
 			? withImportedManifests(reader, testFile, ownShaping)
 			: ownShaping;
+	if (shaping === undefined) return undefined;
 	return { directory, shaping, roots: [testFile, ...shaping.setupRoots] };
 }

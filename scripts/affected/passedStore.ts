@@ -21,6 +21,7 @@ import { Result } from "neverthrow";
 
 import {
 	gitStdout,
+	isStringArray,
 	parseJsonOrUndefined,
 	readTextOrUndefined,
 	sha256,
@@ -28,7 +29,7 @@ import {
 } from "./shared.ts";
 
 /** Bump when the entry format changes: old entries then count as absent. */
-export const ENTRY_VERSION = 3;
+export const ENTRY_VERSION = 5;
 const HASH_PATTERN = /^[0-9a-f]{64}$/;
 const STORE_NAME = "jos-check-affected-passed";
 const PRUNE_MARKER = ".pruned";
@@ -48,8 +49,15 @@ export type Entry = {
 	modules: string[];
 	/** The other repository files the run loaded that the static closure does not hold. */
 	loaded: string[];
+	/**
+	 * The files of which a function ran. The other code files of the closure are hashed by their
+	 * skeletons. Absent when the run did not say: every file is hashed whole.
+	 */
+	ran?: string[] | undefined;
 	/** The run did not list its files: the hash covers every glob target of the test. */
 	isWide: boolean;
+	/** The hash covers the whole checkout (see `repositoryState.ts`), not the files the test loads. */
+	isRepository: boolean;
 	hash: string;
 };
 
@@ -95,6 +103,16 @@ export function touchTest(store: string, testFile: string, now: number): void {
 	touchDirectory(testDirectoryOf(store, testFile), now);
 }
 
+/** The flags and the hash of an entry are well formed. */
+function hasEntryFlags(entry: Record<string, unknown>): boolean {
+	return (
+		typeof entry.isWide === "boolean" &&
+		typeof entry.isRepository === "boolean" &&
+		typeof entry.hash === "string" &&
+		HASH_PATTERN.test(entry.hash)
+	);
+}
+
 function isEntry(
 	value: unknown,
 	testFile: string,
@@ -105,18 +123,11 @@ function isEntry(
 	return (
 		entry.v === ENTRY_VERSION &&
 		entry.test === testFile &&
-		isStringList(entry.modules) &&
-		isStringList(entry.loaded) &&
-		typeof entry.isWide === "boolean" &&
-		typeof entry.hash === "string" &&
-		HASH_PATTERN.test(entry.hash) &&
-		fileName === fileNameOf(entry.hash, entry.isWide)
-	);
-}
-
-function isStringList(value: unknown): value is string[] {
-	return (
-		Array.isArray(value) && value.every((item) => typeof item === "string")
+		isStringArray(entry.modules) &&
+		isStringArray(entry.loaded) &&
+		(entry.ran === undefined || isStringArray(entry.ran)) &&
+		hasEntryFlags(entry) &&
+		fileName === fileNameOf(String(entry.hash), entry.isWide === true)
 	);
 }
 
@@ -190,7 +201,30 @@ export function writeEntry(store: string, entry: Entry, now: number): void {
 	keepNewest(directory);
 }
 
-/** Removes test directories untouched for 30 days, at most once a day. */
+/** Removes the temporary files with this prefix that a killed run left in a directory more than a day ago. */
+export function removeLeftovers(
+	directory: string,
+	prefix: string,
+	now: number
+): void {
+	const names = valueOrUndefined(() => readdirSync(directory)) ?? [];
+	const leftovers = names.filter(
+		(name) => name.startsWith(prefix) && name.endsWith(".tmp")
+	);
+	for (const name of leftovers) {
+		const full = path.join(directory, name);
+		const modified = valueOrUndefined(() => statSync(full).mtimeMs);
+		if (modified === undefined || now - modified < DAY_MS) continue;
+		attempt(() => {
+			unlinkSync(full);
+		});
+	}
+}
+
+/**
+ * Removes test directories untouched for 30 days, and the leftovers of killed runs in the others.
+ * At most once a day.
+ */
 export function prune(store: string, now: number): void {
 	const marker = path.join(store, PRUNE_MARKER);
 	const lastPrune = valueOrUndefined(() => statSync(marker).mtimeMs);
@@ -203,7 +237,7 @@ export function prune(store: string, now: number): void {
 			attempt(() => {
 				rmSync(full, { recursive: true, force: true });
 			});
-		}
+		} else removeLeftovers(full, "", now);
 	}
 	attempt(() => {
 		writeFileSync(marker, "");

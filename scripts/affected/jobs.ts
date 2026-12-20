@@ -7,9 +7,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import type { PassRun } from "./passed.ts";
 import type { AffectedTestPlan, PackageTestPlan } from "./plan.ts";
 import { commandEnvironment } from "./process.ts";
 import {
+	type CommandOutcome,
 	type CommandSpec,
 	type PlainJob,
 	type PreparedRun,
@@ -19,12 +21,15 @@ import {
 } from "./run.ts";
 import {
 	passesOfBunReport,
-	passesOfUnit,
-	readRunUnit,
+	passedFilesOfFailedRun,
+	passesOfUsedFiles,
+	ranFileCountOf,
 	type ReadFile,
 } from "./runUnit.ts";
 import { parseJsonOrUndefined, readTextOrUndefined } from "./shared.ts";
 
+/** The runner's exit status when tests failed. Any other one is a fault of the run itself. */
+const FAILED_TESTS_EXIT = 1;
 const SAFE_UNIT_NAME = /^[\w./-]+$/;
 
 /** A reader of the files in one run directory. Names that leave it read nothing. */
@@ -41,19 +46,65 @@ function readUnitFile(directory: string): ReadFile {
 	};
 }
 
-function isCoverageScored(
+type Manifest = { scripts?: { test?: unknown } };
+
+function readManifest(
 	repositoryRoot: string,
 	packageDirectory: string
-): boolean {
+): Manifest | undefined {
 	const text = readTextOrUndefined(
 		path.join(repositoryRoot, packageDirectory, "package.json")
 	);
-	if (text === undefined) return false;
-	const manifest = parseJsonOrUndefined(text) as
-		| { jos?: { tests?: { coverage?: unknown } } }
-		| undefined;
-	if (manifest === undefined) return false;
-	return manifest.jos?.tests?.coverage === true;
+	if (text === undefined) return undefined;
+	return parseJsonOrUndefined(text) as Manifest | undefined;
+}
+
+/** The config file whose text names the plugin that lists the files each test used. */
+const VITE_CONFIG_FILES = [
+	"vite.config.ts",
+	"vite.config.js",
+	"vite.config.mts",
+];
+const USED_FILES_PLUGIN = "usedFilesPlugin(";
+
+/** True when the package's Vite config uses the used-files plugin, so its runs list the files each test used. */
+function listsUsedFiles(
+	repositoryRoot: string,
+	packageDirectory: string
+): boolean {
+	return VITE_CONFIG_FILES.some(
+		(name) =>
+			readTextOrUndefined(
+				path.join(repositoryRoot, packageDirectory, name)
+			)?.includes(USED_FILES_PLUGIN) === true
+	);
+}
+
+/** The config-vite runner's wrapper, as the package's test script names it. */
+const CONFIG_VITE_RUNNER = "packages/config-vite/src/cli.ts";
+
+/** The shared suite that writes a fixture into the `src/` of the package that runs it. */
+const FIXTURE_WRITING_SUITE = "config-oxlint/chrome76.testing";
+
+/**
+ * True when the run writes nothing into the repository, so another run may go beside it: the
+ * package uses the config-vite wrapper, and none of the files runs the fixture-writing suite.
+ * The other runners (`bun test`) have tests that write into a package's `src/`.
+ */
+function writesNoSource(
+	repositoryRoot: string,
+	packageDirectory: string,
+	candidates: readonly string[]
+): boolean {
+	const test = readManifest(repositoryRoot, packageDirectory)?.scripts?.test;
+	if (typeof test !== "string" || !test.includes(CONFIG_VITE_RUNNER)) {
+		return false;
+	}
+	return !candidates.some((file) =>
+		readTextOrUndefined(path.join(repositoryRoot, file))?.includes(
+			FIXTURE_WRITING_SUITE
+		)
+	);
 }
 
 /** A run with no directory of its own has nothing to remove. */
@@ -65,9 +116,65 @@ function removeDirectory(directory: string): void {
 	rmSync(directory, { recursive: true, force: true });
 }
 
+/** A pass of every file, for a package whose runs do not list the files that each test used. */
+function passesWithoutLists(files: readonly string[]): PassRun[] {
+	return files.map((testFile) => ({ testFile, ranFiles: undefined }));
+}
+
 /**
- * A package's own test script over the given files. A coverage-scored package
- * writes a run unit (TURBO_JOS_RUN); its passes are what the record keeps.
+ * How many of the started files did not run. A file that ran wrote its list; without lists, the
+ * runner's summary has to do. Without a summary, nothing says that any file ran.
+ */
+function leftOutOf(
+	outcome: CommandOutcome,
+	files: readonly string[],
+	readList: ReadFile | undefined
+): number {
+	const uncounted = files.length - (ranFileCountOf(outcome.output) ?? 0);
+	const unlisted =
+		readList === undefined
+			? 0
+			: files.length - passesOfUsedFiles(readList, files).length;
+	return Math.max(0, uncounted, unlisted);
+}
+
+/** A run whose test files each write the list of the files that they used, into a directory of the run. */
+function listingRun(
+	spec: CommandSpec,
+	packageDirectory: string,
+	files: string[]
+): PreparedRun {
+	const listDirectory = mkdtempSync(path.join(tmpdir(), "jos-affected-run-"));
+	const readList = readUnitFile(listDirectory);
+	return {
+		spec: {
+			...spec,
+			env: { ...commandEnvironment(), JOS_USED_FILES_DIR: listDirectory },
+		},
+		passesOf: (outcome) => {
+			if (!isFailure(outcome)) return passesOfUsedFiles(readList, files);
+			if (outcome.status !== FAILED_TESTS_EXIT) return [];
+			const prefix = `${packageDirectory}/`;
+			const passed = passedFilesOfFailedRun(
+				outcome.output,
+				files.map((file) => file.slice(prefix.length))
+			).map((file) => prefix + file);
+			// Without trusted lists, a failed run vouches for nothing.
+			return passesOfUsedFiles(readList, passed).filter(
+				(pass) => pass.ranFiles !== undefined
+			);
+		},
+		leftOut: (outcome) => leftOutOf(outcome, files, readList),
+		cleanup: () => {
+			removeDirectory(listDirectory);
+		},
+	};
+}
+
+/**
+ * A package's own test script over the given files. A package whose Vite config
+ * uses the used-files plugin writes a list of the files each test used into a
+ * run directory; its passes are what the record keeps.
  */
 function packageRunner(
 	repositoryRoot: string,
@@ -75,14 +182,18 @@ function packageRunner(
 	packageName: string,
 	candidates: string[]
 ): SelectedJob {
-	const isScored = isCoverageScored(repositoryRoot, packageDirectory);
+	const isListing = listsUsedFiles(repositoryRoot, packageDirectory);
 	return {
 		kind: "selected",
 		name: `tests (${packageName})`,
 		candidates,
 		trusted: true,
-		canListFiles: isScored,
-		prepare(files: string[], hasRunList: boolean): PreparedRun {
+		canRunBeside: writesNoSource(
+			repositoryRoot,
+			packageDirectory,
+			candidates
+		),
+		prepare(files: string[]): PreparedRun {
 			const spec: CommandSpec = {
 				name: `tests (${packageName})`,
 				command: "bun",
@@ -98,47 +209,20 @@ function packageRunner(
 				cwd: path.join(repositoryRoot, packageDirectory),
 				capture: false,
 			};
-			if (!hasRunList) {
-				// A clean exit says that every file passed.
-				return {
-					spec,
-					passesOf: (outcome) =>
-						isFailure(outcome)
-							? []
-							: files.map((testFile) => ({
-									testFile,
-									ranFiles: undefined,
-								})),
-					cleanup: noCleanup,
-				};
-			}
-			const unitDirectory = mkdtempSync(
-				path.join(tmpdir(), "jos-affected-run-")
-			);
-			const environment = commandEnvironment();
-			spec.env = {
-				...environment,
-				CODE_HEALTH: "1",
-				TURBO_JOS_RUN: unitDirectory,
-				TURBO_JOS_REPO_ROOT: repositoryRoot,
-				TURBO_JOS_PACKAGE: packageName,
-				TURBO_JOS_ATTEMPT: environment.TURBO_JOS_ATTEMPT ?? "1",
-			};
-			return {
-				spec,
-				passesOf: (outcome) => {
-					const unit = readRunUnit(
-						readUnitFile(unitDirectory),
-						outcome.status
-					);
-					return unit.isOk()
-						? passesOfUnit(unit.value, new Set(files))
-						: [];
-				},
-				cleanup: () => {
-					removeDirectory(unitDirectory);
-				},
-			};
+			return isListing
+				? listingRun(spec, packageDirectory, files)
+				: {
+						spec,
+						// The summary must count exactly these files: a name can match a second file.
+						passesOf: (outcome) =>
+							!isFailure(outcome) &&
+							ranFileCountOf(outcome.output) === files.length
+								? passesWithoutLists(files)
+								: [],
+						leftOut: (outcome) =>
+							leftOutOf(outcome, files, undefined),
+						cleanup: noCleanup,
+					};
 		},
 	};
 }
@@ -150,7 +234,7 @@ function scriptTestJob(repositoryRoot: string, files: string[]): SelectedJob {
 		name: "tests (scripts)",
 		candidates: files,
 		trusted: true,
-		canListFiles: false,
+		canRunBeside: false,
 		prepare(chunk: string[]): PreparedRun {
 			const directory = mkdtempSync(
 				path.join(tmpdir(), "jos-affected-bun-")
@@ -169,11 +253,13 @@ function scriptTestJob(repositoryRoot: string, files: string[]): SelectedJob {
 					capture: false,
 				},
 				passesOf: (outcome) =>
-					passesOfBunReport(
-						readUnitFile(directory)("junit.xml"),
-						outcome.status,
-						chunk
-					),
+					isFailure(outcome)
+						? []
+						: passesOfBunReport(
+								readUnitFile(directory)("junit.xml"),
+								outcome.status,
+								chunk
+							),
 				cleanup: () => {
 					removeDirectory(directory);
 				},
@@ -293,14 +379,30 @@ export function buildTestJobs(
 	return jobs;
 }
 
-/** Lint, typecheck, fallow and jos-quality: read-only, so they run at the same time. */
+/**
+ * Lint, typecheck, fallow and jos-quality: read-only, so they run at the same time.
+ * `typedLintFiles` is the typed lint's narrowed list (scripts/affected/typeReach.ts):
+ * `undefined` lints every file through turbo's `lint:typed` task, as before.
+ */
 export function readOnlySteps(
 	repositoryRoot: string,
-	plan: AffectedTestPlan | undefined
+	options: {
+		hasScriptsChanged: boolean;
+		typedLintFiles: string[] | undefined;
+	}
 ): CommandSpec[] {
 	function step(name: string, command: string, args: string[]): CommandSpec {
-		return { name, command, args, cwd: repositoryRoot, capture: true };
+		return {
+			name,
+			command,
+			args,
+			cwd: repositoryRoot,
+			capture: true,
+			isBackground: true,
+		};
 	}
+	const turboLintTasks =
+		options.typedLintFiles === undefined ? ["lint:typed"] : [];
 	// The lint passes run as their own turbo tasks, so an edit of one SCSS file
 	// does not run the typed lint. The `lint` task would run all of them.
 	const steps: CommandSpec[] = [
@@ -309,7 +411,7 @@ export function readOnlySteps(
 			"turbo",
 			"run",
 			"lint:oxlint",
-			"lint:typed",
+			...turboLintTasks,
 			"lint:style",
 			"lint:bundles",
 			"typecheck",
@@ -317,7 +419,18 @@ export function readOnlySteps(
 			"--continue",
 		]),
 	];
-	if (plan === undefined || plan.scriptsChanged) {
+	if (
+		options.typedLintFiles !== undefined &&
+		options.typedLintFiles.length > 0
+	) {
+		steps.push(
+			step(`typed lint (${options.typedLintFiles.length} files)`, "bun", [
+				"packages/lint-typed/src/cli.ts",
+				...options.typedLintFiles,
+			])
+		);
+	}
+	if (options.hasScriptsChanged) {
 		steps.push(
 			step("lint scripts", "bun", ["run", "lint:scripts"]),
 			step("typecheck scripts", "bun", ["run", "typecheck:scripts"])

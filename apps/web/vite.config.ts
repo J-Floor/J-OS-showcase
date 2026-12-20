@@ -7,6 +7,7 @@ import {
 	sharedWorkerProjects,
 	solidPlugin,
 	solidTestInline,
+	usedFilesPlugin,
 } from "@j-os/config-vite";
 import devtools from "solid-devtools/vite";
 import { defineConfig } from "vite";
@@ -43,6 +44,11 @@ function buildIdFor(mode: string): string {
 
 export default defineConfig(({ mode }) => ({
 	plugins: [
+		// Lists the files each test used, for check:affected. It changes nothing
+		// unless that check sets JOS_USED_FILES_DIR.
+		usedFilesPlugin({
+			repositoryRoot: fileURLToPath(new URL("../..", import.meta.url)),
+		}),
 		// solid-devtools transforms are dev-only; skip under test to avoid touching
 		// the edge-runtime/jsdom test build.
 		...(mode === "test" ? [] : [devtools({ autoname: true })]),

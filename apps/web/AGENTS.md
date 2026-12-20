@@ -25,8 +25,11 @@ backend, `src/AGENTS.md` for the Solid frontend. Design-system rules are in
 
 **`bun run typecheck` checks `convex/` twice.** `tsconfig.app.json` includes
 it next to the UI, and `typecheck:convex` checks it again with
-`convex/tsconfig.json`, the config `convex deploy` uses. `typecheck` runs both,
-so one command covers what a deploy checks.
+`convex/tsconfig.json`, the config `convex deploy` uses. They are two turbo
+tasks, and `typecheck` depends on the other one, so `bun run typecheck` from the
+repository root covers what a deploy checks. Inside `apps/web` the script runs
+only the first check: after an edit of `convex/`, also run
+`bun run typecheck:convex`.
 
 `typescript` is TS 7; `bun run typecheck` runs the pinned `tsrs` binary (with TS
 7.0 semantics via `packages/lint-typed/src/typecheck.ts`). The build runs vite

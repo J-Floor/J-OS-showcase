@@ -8,7 +8,7 @@
 		"build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.mjs",
 		"preview": "vite preview --host 0.0.0.0 --port 5174 --strictPort",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
-		"test": "bun ../../packages/config-vite/src/cli.ts",
+		"test": "bun --no-env-file ../../packages/config-vite/src/cli.ts",
 		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed lint:style",
 		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts src functions scripts",
 		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
