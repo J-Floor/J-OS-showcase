@@ -4,29 +4,19 @@
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery } from "./_generated/server";
 import { DOOR_KIND } from "./lib/activity/doorDetail.ts";
-import { personForCurrentUser } from "./lib/currentPerson.ts";
-import { doorOpensFor } from "./lib/derive.ts";
+import { currentDoorPerson } from "./lib/currentPerson.ts";
 import type { LockSlot } from "./lib/doorLocks.ts";
 import type { DoorPosition } from "./lib/doorProvider.ts";
 import { internalMutation } from "./lib/functions.ts";
+import { storedLockCondition } from "./lib/lockFault.ts";
+import type { OfflineEvidence } from "./lib/offlineAnswer.ts";
+import { readLockFaults } from "./lockFaults.ts";
 import { doorAction, doorPosition, lockSlot } from "./schema.ts";
 
 type DoorPerson = { email: string; personId: Id<"people"> };
-
-/**
- * The signed-in caller's `people` row, or null unless they are authenticated,
- * have a matching row, AND the door opens for them
- * ({@link doorOpensFor}) — the whole gate on the app's door buttons.
- */
-async function currentDoorPerson(
-	context: QueryCtx
-): Promise<Doc<"people"> | null> {
-	const person = await personForCurrentUser(context);
-	return person && doorOpensFor(person, Date.now()) ? person : null;
-}
 
 type DoorActionWho = DoorPerson & {
 	/** Until when a repeat is blocked: when this person last successfully did
@@ -95,8 +85,8 @@ export const canSeeDoorPosition = internalQuery({
 		(await currentDoorPerson(context)) !== null,
 });
 
-/** The cached bolt position for a door, or null when there is none or it was
- *  checked before `freshSince`. */
+/** The cached bolt position for a door, or null when there is none, it was
+ *  checked before `freshSince`, or an accepted action cleared it. */
 export const readDoorPositionCache = internalQuery({
 	args: { slot: lockSlot, freshSince: v.number() },
 	handler: async (context, args): Promise<DoorPosition | null> => {
@@ -104,7 +94,45 @@ export const readDoorPositionCache = internalQuery({
 			.query("doorPositionCache")
 			.withIndex("by_slot", (range) => range.eq("slot", args.slot))
 			.first();
-		return row && row.checkedAt >= args.freshSince ? row.position : null;
+		return row && row.checkedAt >= args.freshSince && row.cleared !== true
+			? row.position
+			: null;
+	},
+});
+
+/** What the server knows about one door when its provider read fails, read
+ *  in one call so the facts are one snapshot: the stored condition and read
+ *  time of its lock (`lockFaults`), and the newest cached check of the door.
+ *  A cleared row counts, as `unknown`: it is newer than the poll's read. */
+export const offlineEvidence = internalQuery({
+	args: { slot: lockSlot },
+	handler: async (context, args): Promise<OfflineEvidence> => {
+		const lockRows = await readLockFaults(context);
+		const lockRow = lockRows.find((row) => row.slot === args.slot);
+		const cacheRow = await context.db
+			.query("doorPositionCache")
+			.withIndex("by_slot", (range) => range.eq("slot", args.slot))
+			.first();
+		return {
+			condition: storedLockCondition(lockRow),
+			readAt: lockRow?.readAt,
+			lastPosition: cacheRow
+				? { position: cacheRow.position, checkedAt: cacheRow.checkedAt }
+				: null,
+		};
+	},
+});
+
+/** When the provider last failed to read a door, if that was after
+ *  `newerThan`; null otherwise. */
+export const recentReadFailure = internalQuery({
+	args: { slot: lockSlot, newerThan: v.number() },
+	handler: async (context, args): Promise<number | null> => {
+		const row = await context.db
+			.query("doorReadFailures")
+			.withIndex("by_slot", (range) => range.eq("slot", args.slot))
+			.first();
+		return row && row.failedAt > args.newerThan ? row.failedAt : null;
 	},
 });
 
@@ -119,7 +147,29 @@ async function cachedPositionRow(
 		.unique();
 }
 
-/** Upserts the cached bolt position for a door: one row per slot. */
+/** Deletes a door's stored failure, if any: something newer (a read, an
+ *  accepted action, a later failure) answers for the door now. */
+async function forgetFailure(context: MutationCtx, slot: LockSlot) {
+	const row = await context.db
+		.query("doorReadFailures")
+		.withIndex("by_slot", (range) => range.eq("slot", slot))
+		.unique();
+	if (row) await context.db.delete(row._id);
+}
+
+/** Records that the provider failed to read a door just now, in place of the
+ *  door's earlier failure. */
+export const recordReadFailure = internalMutation({
+	args: { slot: lockSlot, failedAt: v.number() },
+	handler: async (context, args): Promise<null> => {
+		await forgetFailure(context, args.slot);
+		await context.db.insert("doorReadFailures", args);
+		return null;
+	},
+});
+
+/** Upserts the cached bolt position for a door: one row per slot. A read
+ *  that reached the provider also forgets the door's stored failure. */
 export const writeDoorPositionCache = internalMutation({
 	args: { slot: lockSlot, position: doorPosition, checkedAt: v.number() },
 	handler: async (context, args): Promise<null> => {
@@ -128,18 +178,33 @@ export const writeDoorPositionCache = internalMutation({
 			? context.db.patch(row._id, {
 					position: args.position,
 					checkedAt: args.checkedAt,
+					cleared: undefined,
 				})
 			: context.db.insert("doorPositionCache", args));
+		await forgetFailure(context, args.slot);
 		return null;
 	},
 });
 
-/** Drops a door's cached bolt position, so the next read asks the provider. */
+/** What an accepted action does to a door's cache: marks it cleared, stamped
+ *  now, so the next read asks the provider and a later failed read cannot be answered from a poll that
+ *  predates the action, and forgets the door's stored failure. */
 export const clearDoorPositionCache = internalMutation({
 	args: { slot: lockSlot },
 	handler: async (context, args): Promise<null> => {
+		const cleared = {
+			position: "unknown" as const,
+			checkedAt: Date.now(),
+			cleared: true,
+		};
 		const row = await cachedPositionRow(context, args.slot);
-		if (row) await context.db.delete(row._id);
+		await (row
+			? context.db.patch(row._id, cleared)
+			: context.db.insert("doorPositionCache", {
+					slot: args.slot,
+					...cleared,
+				}));
+		await forgetFailure(context, args.slot);
 		return null;
 	},
 });

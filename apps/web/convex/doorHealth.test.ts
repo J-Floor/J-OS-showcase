@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { someoneIn } from "../test-stubs/someoneIn.ts";
+import { storeLockFault } from "../test-stubs/storeLockFault.ts";
 
 import { api, internal } from "./_generated/api";
 import { setDoorProviderForTests } from "./lib/doorProvider.ts";
@@ -73,15 +74,13 @@ async function healthOf(
 ) {
 	const backend = convexTest(schema, modules);
 	setDoorProviderForTests(provider);
-	await backend.run(async (context) => {
-		for (const lockId of unresponsive)
-			await context.db.insert("lockFaults", {
-				lockId,
-				name: lockId,
-				fault: { phase: "unresponsive" },
-				responding: false,
-			});
-	});
+	for (const lockId of unresponsive)
+		await storeLockFault(backend, {
+			lockId,
+			name: lockId,
+			fault: { phase: "unresponsive" },
+			responding: false,
+		});
 	const board = await someoneIn("board").signsInTo(backend);
 	const first = await board.action(api.doorHealth.doorHealth, {});
 	const cached = await board.action(api.doorHealth.doorHealth, {});

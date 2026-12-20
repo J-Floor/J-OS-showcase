@@ -158,3 +158,19 @@
 		flex: 1;
 	}
 }
+
+/* The "not responding" warning above a door's buttons. Status sets the
+   warning tones on its parent; the padding and radius are the board's. */
+.trouble {
+	display: flex;
+	flex-flow: row nowrap;
+	gap: var(--jf-spacing-near);
+	align-items: flex-start;
+	margin-block-end: var(--jf-spacing-near);
+	padding: var(--jf-spacing-near) var(--jf-spacing-far);
+	border-radius: var(--jf-radius-button);
+	background: var(--jf-status-bg);
+	color: var(--jf-status-fg);
+
+	@include typo.jf-typo-body-regular;
+}

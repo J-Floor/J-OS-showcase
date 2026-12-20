@@ -23,6 +23,7 @@ import { doorProvider } from "./lib/doorProviderEnv.ts";
 import { errorMessage } from "./lib/errors/caught.ts";
 import { doorErrorDetail, type DoorError } from "./lib/errors/door.ts";
 import { gatedInHandler } from "./lib/functions.ts";
+import { mayAnswerOffline } from "./lib/offlineAnswer.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { lockSlot } from "./schema.ts";
 
@@ -329,11 +330,32 @@ export const lockDoor = gatedInHandler.asAction({
 const POSITION_TTL_MS = 15_000;
 
 /**
+ * What a failed read of a door answers: `offline` when the stored facts say
+ * the lock is offline (`mayAnswerOffline`), otherwise the refusal the read
+ * made. Never cached, so the next read asks again.
+ */
+async function answerFailedRead(
+	context: ActionCtx,
+	slot: LockSlot
+): Promise<"offline"> {
+	const evidence = await context.runQuery(
+		internal.doorInternal.offlineEvidence,
+		{ slot }
+	);
+	if (mayAnswerOffline(evidence, Date.now())) return "offline";
+	refuse({ type: "DoorProviderFailed", detail: "the position read failed" });
+}
+
+/**
  * Where a lockable door's bolt is right now, for the Doors card. A read, so no
  * presence token: gated only on the door opening for the caller. Cached per
  * door for {@link POSITION_TTL_MS} so every viewer's polling shares one
  * provider read; `fresh` skips the cache (after the app moves the bolt itself)
  * unless the cached read is under {@link FRESH_MIN_AGE_MS} old.
+ *
+ * A failed provider read is stored, and the reads of the next
+ * {@link FRESH_MIN_AGE_MS} answer from that failure without asking the provider
+ * again. What a failure answers is {@link answerFailedRead}.
  * Refused up front for a door the card shows no position for (the street
  * door, which only buzzes): the card has no use for it, and serving it would
  * only add polling load. An app action's attempt reads the door itself
@@ -361,10 +383,38 @@ export const doorPosition = gatedInHandler.asAction({
 			}
 		);
 		if (cached !== null) return cached;
+		const failedAt = await context.runQuery(
+			internal.doorInternal.recentReadFailure,
+			{ slot: args.lock, newerThan: Date.now() - FRESH_MIN_AGE_MS }
+		);
+		if (failedAt !== null) return answerFailedRead(context, args.lock);
 		// A read is harmless on the shared lock account, so it skips the
 		// door-writes opt-in.
 		const provider = unwrap(doorProvider({ requireWrites: false }));
-		const position = unwrap(await provider.position(args.lock));
+		const read = await provider.position(args.lock);
+		if (read.isErr()) {
+			// oxlint-disable-next-line eslint/no-console -- the only trace of a failed position read
+			console.warn(
+				`doorPosition: position read failed (${args.lock}): ${doorErrorDetail(read.error)}`
+			);
+			// Only a provider failure can be answered offline. Any other
+			// refusal (no lock id for the door, say) is the card's own answer.
+			if (read.error.type !== "DoorProviderFailed") refuse(read.error);
+			const stored = await ResultAsync.fromPromise(
+				context.runMutation(internal.doorInternal.recordReadFailure, {
+					slot: args.lock,
+					failedAt: Date.now(),
+				}),
+				errorMessage
+			);
+			if (stored.isErr())
+				// oxlint-disable-next-line eslint/no-console -- a lost failure note only costs a repeat provider read
+				console.error(
+					`doorPosition: failure note not stored (${args.lock}): ${stored.error}`
+				);
+			return answerFailedRead(context, args.lock);
+		}
+		const position = read.value;
 		const written = await ResultAsync.fromPromise(
 			context.runMutation(internal.doorInternal.writeDoorPositionCache, {
 				slot: args.lock,

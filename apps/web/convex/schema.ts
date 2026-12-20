@@ -734,6 +734,12 @@ export default defineSchema({
 		/** Attempts before this moment were made on a battery that has since
 		 *  been changed, so they say nothing about the lock now. */
 		attemptsSince: v.optional(v.number()),
+		/** What the provider said at the last poll that read the lock: whether
+		 *  it was online. Kept through a failed read. Absent on rows written
+		 *  before this was stored, which are not known to be offline. */
+		online: v.optional(v.boolean()),
+		/** When `online` was read. Absent with `online`. */
+		readAt: v.optional(v.number()),
 	}),
 
 	/**
@@ -850,6 +856,18 @@ export default defineSchema({
 		slot: lockSlot,
 		position: doorPosition,
 		checkedAt: v.number(),
+		/** An accepted action cleared the row: `checkedAt` still says when, but
+		 *  `position` is not a reading and is never served. */
+		cleared: v.optional(v.boolean()),
+	}).index("by_slot", ["slot"]),
+
+	// When the provider last failed to read a lockable door's bolt, one row per
+	// slot. The reads of the next `FRESH_MIN_AGE_MS` share that failure instead
+	// of asking again; a successful read deletes it. Its own table, not a field
+	// of `doorPositionCache`, because a failure can come with no cached position.
+	doorReadFailures: defineTable({
+		slot: lockSlot,
+		failedAt: v.number(),
 	}).index("by_slot", ["slot"]),
 
 	chatSuggestions: defineTable({

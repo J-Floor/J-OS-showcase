@@ -77,6 +77,16 @@ export function isBothState(state: SlotState): boolean {
 	return state.kind === "idle" && state.offer === "both";
 }
 
+/** Whether a slot shows the "not responding" warning: any state a person can
+ *  act on, or a result of it, so it stays through an action. Not while the
+ *  bolt is unread, nor while the offline or no-provider banner holds the slot
+ *  (the banner says the lock is out), nor on a result of a press refused as
+ *  offline (that result says it). */
+export function warningShown(state: SlotState): boolean {
+	if (state.kind === "result") return !state.lockOffline;
+	return state.kind !== "pending" && state.kind !== "notice";
+}
+
 /** The action a state is about, if it has one. */
 function actionOf(state: SlotState): DoorAction | undefined {
 	if (state.kind === "idle")
@@ -84,6 +94,12 @@ function actionOf(state: SlotState): DoorAction | undefined {
 	if (state.kind === "settling") return state.next;
 	if (state.kind === "open") return "unlock";
 	return "action" in state ? state.action : undefined;
+}
+
+/** Whether the warning reads "Try locking": Lock is the only offer, or the
+ *  action under way. */
+export function warningLockOnly(state: SlotState): boolean {
+	return actionOf(state) === "lock";
 }
 
 /** Which side renders a state that follows an unknown position's pair. */

@@ -1,6 +1,7 @@
 import {
 	createComputed,
 	createEffect,
+	createMemo,
 	createSignal,
 	on,
 	onCleanup,
@@ -27,47 +28,60 @@ function exitFallbackMs(): number {
 		: MORPH_MS;
 }
 
+/** One side sliding out. Each exit is its own object, so ending one exit never
+ *  ends a later exit of the same side. */
+type Leaving = { side: Side };
+
+type Sides = {
+	state: SlotState;
+	survivor: Side;
+	leaving: Leaving | undefined;
+};
+
+/** The sides after `state` arrives. Leaving `idle both` starts an exit; any
+ *  other state keeps the sides as they are. */
+function nextSides(before: Sides | undefined, state: SlotState): Sides {
+	if (isBothState(state) || state.kind === "pending" || before === undefined)
+		return { state, survivor: "first", leaving: undefined };
+	if (!isBothState(before.state)) return { ...before, state };
+	const survivor = sideOf(state);
+	return { state, survivor, leaving: { side: OTHER_SIDE[survivor] } };
+}
+
 /**
  * Which side is the survivor (renders the state) and which side is leaving
  * (slides out for one morph). Set on the transition out of `idle both`, from
  * the action the new state is about; back in `idle both` or `pending`, the
  * survivor resets to the first side. The leaving side ends when its
  * wrapper's width transition ends (`exited`), or at the fallback timer.
+ *
+ * The sides are memos, not signals written from a computation: a reader that
+ * runs first in an update would see the old sides and remount a button.
  */
 export function createSides(state: () => SlotState) {
-	const [survivor, setSurvivor] = createSignal<Side>("first");
-	const [leaving, setLeaving] = createSignal<Side | undefined>(undefined);
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	function endLeaving() {
-		clearTimeout(timer);
-		timer = undefined;
-		setLeaving(undefined);
-	}
-	onCleanup(endLeaving);
-
-	let previous: SlotState | undefined;
-	createComputed(() => {
-		const next = state();
-		const was = previous;
-		previous = next;
-		if (isBothState(next) || next.kind === "pending") {
-			endLeaving();
-			setSurvivor("first");
-			return;
-		}
-		if (was === undefined || !isBothState(was)) return;
-		const side = sideOf(next);
-		setSurvivor(side);
-		setLeaving(OTHER_SIDE[side]);
-		clearTimeout(timer);
-		timer = setTimeout(endLeaving, exitFallbackMs());
+	const sides = createMemo<Sides | undefined>((before) =>
+		nextSides(before, state())
+	);
+	const [ended, setEnded] = createSignal<Leaving | undefined>(undefined);
+	const started = createMemo(() => sides()?.leaving);
+	const survivor = createMemo((): Side => sides()?.survivor ?? "first");
+	const leaving = createMemo((): Side | undefined =>
+		started() === ended() ? undefined : started()?.side
+	);
+	createEffect(() => {
+		const exit = started();
+		if (exit === undefined) return;
+		const timer = setTimeout(() => setEnded(exit), exitFallbackMs());
+		onCleanup(() => {
+			clearTimeout(timer);
+		});
 	});
 	return {
 		survivor,
 		leaving,
 		/** Ends `side`'s exit, if it is the side leaving. */
 		exited(side: Side) {
-			if (leaving() === side) endLeaving();
+			if (leaving() === side) setEnded(started());
 		},
 	};
 }

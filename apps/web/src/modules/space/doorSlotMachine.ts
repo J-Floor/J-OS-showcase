@@ -13,12 +13,15 @@ type ResultTone = "neutral" | "warning" | "error";
 export type ResultLink = "wifi" | null;
 
 /** A slot's result once its action's flow ends. A result without `link` has
- *  none; one without `sticky` clears itself on its timer. */
+ *  none; one without `sticky` clears itself on its timer. `lockOffline`: the
+ *  press was refused because the lock is offline, so the result says so and
+ *  the "not responding" warning stays off the slot. */
 export type SlotResult = {
 	tone: ResultTone;
 	text: string;
 	link?: ResultLink;
 	sticky?: boolean;
+	lockOffline?: boolean;
 };
 
 /** One door's slot: what it shows and what it is waiting for. */
@@ -154,6 +157,7 @@ function finish(state: Flight, event: FinishedEvent): SlotState {
 		text: event.text,
 		link: event.link ?? null,
 		sticky: event.sticky ?? false,
+		lockOffline: event.lockOffline ?? false,
 	};
 }
 

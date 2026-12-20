@@ -71,6 +71,17 @@ export function offlineText(label: string, contacts: string | null): string {
 	return `${label} lock is disconnected — contact ${contacts ?? FALLBACK_CONTACTS} for the key box code.`;
 }
 
+/** The warning above a door that is not responding. `isLockOnly` when Lock is
+ *  the one offer: then there is nothing to unlock, so it says to lock. */
+export function troubleText(
+	label: string,
+	isLockOnly: boolean,
+	contacts: string | null
+): string {
+	if (isLockOnly) return `${label} door is having trouble. Try locking.`;
+	return `${label} door is having trouble. Try unlocking, or contact ${contacts ?? FALLBACK_CONTACTS} for the key box code.`;
+}
+
 /** Copy for the statuses the unlock and lock actions return besides "ok". */
 export function resultText(
 	status: RefusalStatus,

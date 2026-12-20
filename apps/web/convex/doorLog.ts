@@ -155,6 +155,10 @@ export const recordAttempt = internalMutation({
 				},
 			})
 		);
+		if (args.actuation === "actuated")
+			await context.runMutation(internal.lockFaults.markResponding, {
+				slot: args.slot,
+			});
 		if (args.actuation === "accepted") {
 			const chain: AttemptChain = {
 				id,
@@ -234,6 +238,11 @@ async function advanceAttempt(
 					actuatedAt: stored.actuatedAt,
 				}),
 			},
+		});
+	// The door reacted, so the lock responds now; the next poll agrees.
+	if (next.phase === "actuated" && state.phase !== "actuated")
+		await context.runMutation(internal.lockFaults.markResponding, {
+			slot: row.slot,
 		});
 	return {
 		phase: next.phase,

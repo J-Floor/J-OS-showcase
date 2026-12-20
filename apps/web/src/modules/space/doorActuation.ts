@@ -50,6 +50,7 @@ function refusalResult(
 	return {
 		tone: status === "debounced" ? "neutral" : "warning",
 		text: resultText(status, slotInfo(slot).label, action, contacts),
+		lockOffline: status === "offline",
 	};
 }
 

@@ -5,10 +5,13 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { logActivity } from "./lib/activity/log.ts";
-import { personForCurrentUser } from "./lib/currentPerson.ts";
-import { doorOpensFor, type DoorOverride } from "./lib/derive.ts";
+import { currentDoorPerson } from "./lib/currentPerson.ts";
+import type { DoorOverride } from "./lib/derive.ts";
+import { canLock, type LockSlot } from "./lib/doorLocks.ts";
 import { can, gatedInHandler } from "./lib/functions.ts";
+import { storedLockCondition } from "./lib/lockFault.ts";
 import { currentActorId } from "./lifecycle.ts";
+import { readLockFaults } from "./lockFaults.ts";
 import { doorOverride } from "./schema.ts";
 
 /**
@@ -95,10 +98,34 @@ export const setOverride = can("manage")
 export const doorContacts = gatedInHandler.asQuery({
 	args: {},
 	handler: async (context): Promise<string | null> => {
-		const person = await personForCurrentUser(context);
-		if (!person || !doorOpensFor(person, Date.now())) return null;
+		if (!(await currentDoorPerson(context))) return null;
 		const contacts = process.env.DOOR_CONTACTS?.trim();
 		if (!contacts) return null;
 		return contacts;
+	},
+});
+
+/**
+ * The doors to warn about on the Doors card, under the same rule as
+ * `doorContacts`: only to people whose door opens for them right now, and
+ * empty for everyone else. A door is listed when its lock does not respond to
+ * the app's commands, or when it is offline and shows no position, so it has
+ * no banner (the street door). It carries slots only, never a lock id, a name
+ * or a battery. A lock without a slot is left out, as the card has no door to
+ * show it on.
+ */
+export const notRespondingDoors = gatedInHandler.asQuery({
+	args: {},
+	handler: async (context): Promise<LockSlot[]> => {
+		if (!(await currentDoorPerson(context))) return [];
+		const rows = await readLockFaults(context);
+		return rows.flatMap((row) => {
+			if (row.slot === undefined) return [];
+			const condition = storedLockCondition(row);
+			const isWarned =
+				condition === "notResponding" ||
+				(condition === "offline" && !canLock(row.slot));
+			return isWarned ? [row.slot] : [];
+		});
 	},
 });

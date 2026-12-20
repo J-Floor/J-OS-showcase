@@ -62,6 +62,7 @@ const ADDED: Record<string, Gate> = {
 	"cli/sessions.ts:revoke": ["admin", "board"],
 	"cli/sessions.ts:logout": ["admin", "board"],
 	"door.ts:doorContacts": "handler",
+	"door.ts:notRespondingDoors": "handler",
 	"log.ts:attempt": "handler",
 	"log.ts:entityLabel": ["admin", "board"],
 	"log.ts:firstPageFloor": ["admin", "board"],

@@ -1,5 +1,6 @@
 import { Icon } from "@j-os/design-system";
-import { Show, type JSX } from "solid-js";
+import type { FunctionReturnType, FunctionReference } from "convex/server";
+import { Show, catchError, type JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import { doorOpensFor } from "../../../convex/lib/derive.ts";
@@ -50,18 +51,13 @@ export function UnlockCard(props: {
 	wifiCard?: boolean;
 }): JSX.Element {
 	const person = useQuery(api.people.getCurrentPerson, {});
-	const contacts = useQuery(api.door.doorContacts, {});
+	const facts = createDoorFacts();
 
 	/** Whether the person's door access is granted right now; false while
 	 *  loading. */
 	function canSeeDoors(): boolean {
 		const me = person.data();
 		return me ? doorOpensFor(me, Date.now()) : false;
-	}
-
-	/** Who to contact for the key box code; null until loaded or when unset. */
-	function doorContacts(): string | null {
-		return contacts.data() ?? null;
 	}
 
 	// The slots and the positions read each other, so each reaches the other
@@ -80,7 +76,7 @@ export function UnlockCard(props: {
 	const { actuate } = createDoorActuation({
 		slots,
 		doors,
-		contacts: doorContacts,
+		contacts: facts.contacts,
 	});
 
 	const refresh = createDoorRefresh(slots, doors);
@@ -100,8 +96,9 @@ export function UnlockCard(props: {
 			<DoorSlot
 				slot={slot}
 				state={() => slots.state(slot)}
-				contacts={doorContacts}
+				contacts={facts.contacts}
 				hasWifiCard={() => props.wifiCard === true}
+				notResponding={() => facts.notResponding(slot)}
 				actions={keys.doors[slot]}
 				onPress={(action) => void actuate(slot, action)}
 				onDismiss={() => {
@@ -136,6 +133,37 @@ export function UnlockCard(props: {
 			</SpaceCard.Root>
 		</Show>
 	);
+}
+
+/** A query whose failure stays with the query. convex-solidjs's `data` is an
+ *  eager memo: when the query fails, reading it throws into the owner of the
+ *  query, and the page's error boundary takes the whole card down. So the
+ *  query is owned here, in its own error scope. `data` is read only when there
+ *  is no error, and reads as undefined while loading, after a failure, or when
+ *  the query could not start. */
+function containedQuery<Query extends FunctionReference<"query">>(
+	query: Query
+): () => FunctionReturnType<Query> | undefined {
+	const result = catchError(
+		() => useQuery(query, {}),
+		() => null
+	);
+	return () => (result?.error() === undefined ? result?.data() : undefined);
+}
+
+/** The server's answers the card's doors show: who to contact for a key box
+ *  code, and which locks are not responding. Each reads as empty until it
+ *  loads, and as empty after a failure: a failed contacts query reads as the
+ *  board, and a failed warning query as no warning, so the buttons stay.
+ *  Call once, in the card's render. */
+function createDoorFacts() {
+	const contacts = containedQuery(api.door.doorContacts);
+	const notResponding = containedQuery(api.door.notRespondingDoors);
+	return {
+		contacts: (): string | null => contacts() ?? null,
+		notResponding: (slot: LockSlot): boolean =>
+			(notResponding() ?? []).includes(slot),
+	};
 }
 
 /** The header's "Check again": re-reads every bolt that is not held on a

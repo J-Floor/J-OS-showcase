@@ -173,6 +173,7 @@ describe("the real registry, per tier", () => {
 		"people:listMembers": { action: "view", subject: "Members" },
 		"people:listGuests": { action: "view", subject: "Guests" },
 		"door:doorContacts": { action: "view", subject: "Space" },
+		"door:notRespondingDoors": { action: "view", subject: "Space" },
 		"wifi:get": { action: "view", subject: "SpaceInfo" },
 		"occupancy:current": { action: "view", subject: "SpaceInfo" },
 		"events:listEvents": { action: "view", subject: "Events" },
@@ -234,6 +235,7 @@ describe("the real registry, per tier", () => {
 		expect(warmedFor(space, "staff")).toEqual([
 			"people:getCurrentPerson",
 			"door:doorContacts",
+			"door:notRespondingDoors",
 		]);
 		for (const tier of [
 			"guest",
@@ -245,6 +247,7 @@ describe("the real registry, per tier", () => {
 			expect(warmedFor(space, tier)).toEqual([
 				"people:getCurrentPerson",
 				"door:doorContacts",
+				"door:notRespondingDoors",
 				...SPACE_INFO,
 			]);
 	});

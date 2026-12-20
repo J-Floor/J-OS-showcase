@@ -55,6 +55,7 @@ const RESULT_STICKY_UNLOCK: SlotState = {
 	text: "Did not open",
 	link: "wifi",
 	sticky: true,
+	lockOffline: false,
 };
 const RESULT_PLAIN_UNLOCK: SlotState = {
 	kind: "result",
@@ -63,6 +64,7 @@ const RESULT_PLAIN_UNLOCK: SlotState = {
 	text: "Opened",
 	link: null,
 	sticky: false,
+	lockOffline: false,
 };
 const RESULT_PLAIN_LOCK: SlotState = {
 	kind: "result",
@@ -71,6 +73,7 @@ const RESULT_PLAIN_LOCK: SlotState = {
 	text: "Locked late",
 	link: null,
 	sticky: false,
+	lockOffline: false,
 };
 const RESULT_STICKY_LOCK: SlotState = { ...RESULT_PLAIN_LOCK, sticky: true };
 
@@ -564,6 +567,28 @@ const finishedRows: Row[] = [
 		RESULT_STICKY_UNLOCK,
 	],
 	[
+		"a press refused as offline finishes to a result that says so",
+		SENDING_UNLOCK,
+		{
+			type: "finished",
+			tone: "warning",
+			text: "Lock is disconnected",
+			link: null,
+			sticky: false,
+			lockOffline: true,
+		},
+		LOCKABLE,
+		{
+			kind: "result",
+			action: "unlock",
+			tone: "warning",
+			text: "Lock is disconnected",
+			link: null,
+			sticky: false,
+			lockOffline: true,
+		},
+	],
+	[
 		"waking lock finishes to result",
 		WAKING_LOCK,
 		{
@@ -581,6 +606,7 @@ const finishedRows: Row[] = [
 			text: "Locked",
 			link: null,
 			sticky: false,
+			lockOffline: false,
 		},
 	],
 	[
@@ -595,6 +621,7 @@ const finishedRows: Row[] = [
 			text: "Did not open",
 			link: "wifi",
 			sticky: false,
+			lockOffline: false,
 		},
 	],
 	...EVERY_STATE.filter(

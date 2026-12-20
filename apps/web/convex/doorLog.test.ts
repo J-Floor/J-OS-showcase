@@ -2,7 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { readRecentAttempts } from "./doorLog.ts";
 import { CONFIRM_POLL_MS, CONFIRM_WINDOW_MS } from "./lib/doorActuation.ts";
 import schema from "./schema.ts";
@@ -490,6 +490,119 @@ describe("door attempts", () => {
 			attemptArgs(personId)
 		);
 		expect(await backend.query(api.log.attempt, { id })).toBeNull();
+	});
+});
+
+async function lockRow(backend: TestConvex<typeof schema>) {
+	return backend.run((context) => context.db.query("lockFaults").collect());
+}
+
+describe("a door's reaction makes its lock responding", () => {
+	const T0 = Date.UTC(2026, 9, 8, 12, 0);
+	const ADA = "ada@example.com";
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(T0);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function withAdaAndLock(fault: Doc<"lockFaults">["fault"]) {
+		const backend = convexTest(schema, modules);
+		const personId = await backend.run(async (context) => {
+			await context.db.insert("lockFaults", {
+				lockId: "down",
+				name: "J Floor City - Downstairs",
+				slot: "downstairs",
+				fault,
+				responding: false,
+			});
+			return context.db.insert("people", {
+				email: ADA,
+				firstName: "Ada",
+				lastName: "Lovelace",
+				tier: "member",
+				stage: "active",
+				stageSince: T0,
+			});
+		});
+		return { backend, personId };
+	}
+
+	it("an attempt written already actuated marks the slot's lock responding, and leaves its fault phase", async () => {
+		const { backend, personId } = await withAdaAndLock({
+			phase: "offline",
+		});
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "downstairs",
+			personId,
+			lockName: "Downstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "actuated",
+			requestedAt: T0,
+			actuatedAt: T0,
+		});
+		expect(await lockRow(backend)).toMatchObject([
+			{ responding: true, fault: { phase: "offline" } },
+		]);
+	});
+
+	it("a reading that shows the door moving marks the attempt's lock responding", async () => {
+		const { backend, personId } = await withAdaAndLock({
+			phase: "unresponsive",
+		});
+		const id = await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "downstairs",
+			personId,
+			lockName: "Downstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "accepted",
+			requestedAt: T0,
+		});
+		expect(await lockRow(backend)).toMatchObject([{ responding: false }]);
+		await backend.mutation(internal.doorLog.applyActuationReading, {
+			id,
+			action: "unlock",
+			positionBefore: "locked",
+			position: "unlocking",
+			at: T0 + 500,
+		});
+		expect(await lockRow(backend)).toMatchObject([
+			{ responding: true, fault: { phase: "unresponsive" } },
+		]);
+	});
+
+	it("writes no lock row for a slot that has none", async () => {
+		const backend = convexTest(schema, modules);
+		const personId = await backend.run((context) =>
+			context.db.insert("people", {
+				email: ADA,
+				firstName: "Ada",
+				lastName: "Lovelace",
+				tier: "member",
+				stage: "active",
+				stageSince: T0,
+			})
+		);
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "downstairs",
+			personId,
+			lockName: "Downstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "actuated",
+			requestedAt: T0,
+			actuatedAt: T0,
+		});
+		expect(await lockRow(backend)).toEqual([]);
 	});
 });
 

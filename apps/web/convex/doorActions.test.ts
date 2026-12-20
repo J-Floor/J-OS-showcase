@@ -3,6 +3,7 @@ import { errAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type SignedIn, someoneIn } from "../test-stubs/someoneIn.ts";
+import { storeLockFault } from "../test-stubs/storeLockFault.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -38,6 +39,16 @@ const READ_FAILED: DoorError = {
 	detail: "read failed",
 };
 const EMAIL = "ada@example.com";
+
+/** A stored lock the 10-minute poll read offline at `readAt`. */
+function offlineLock(readAt = Date.now()) {
+	return {
+		slot: "upstairs" as const,
+		fault: { phase: "offline" as const },
+		online: false,
+		readAt,
+	};
+}
 // The fake's lock id per slot — `actuate(slot)` resolves to these, so the
 // fake's lock set must use them.
 const UP = FAKE_SLOT_LOCK_IDS.upstairs;
@@ -492,10 +503,12 @@ describe("unlockDoor", () => {
 			lock: "upstairs",
 			presence,
 		});
+		// The cache serves no reading after the action: its row, if any, is
+		// the cleared marker.
 		const rows = await backend.run(async (context) =>
 			context.db.query("doorPositionCache").collect()
 		);
-		expect(rows).toEqual([]);
+		expect(rows.filter((row) => row.position !== "unknown")).toEqual([]);
 		provider.setPosition("upstairs", "unlocked");
 		expect(
 			await board.action(api.doorActions.doorPosition, {
@@ -1019,7 +1032,174 @@ describe("doorPosition", () => {
 			expect.stringContaining("cache write failed")
 		);
 	});
+
+	describe("when the provider read fails", () => {
+		it("answers offline, and caches nothing, when the lock is known offline", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, offlineLock());
+			failingPositions();
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			expect(
+				await board.action(api.doorActions.doorPosition, {
+					lock: "upstairs",
+				})
+			).toBe("offline");
+			expect(warn).toHaveBeenCalledWith(
+				expect.stringContaining("read failed")
+			);
+			expect(
+				await backend.run((context) =>
+					context.db.query("doorPositionCache").collect()
+				)
+			).toEqual([]);
+		});
+
+		it("still answers when the failure cannot be stored", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, offlineLock());
+			failingPositions();
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+			const error = vi
+				.spyOn(console, "error")
+				.mockImplementation(() => {});
+			// Two rows for one slot make the note's `.unique()` throw.
+			await backend.run(async (context) => {
+				for (const failedAt of [1, 2])
+					await context.db.insert("doorReadFailures", {
+						slot: "upstairs",
+						failedAt,
+					});
+			});
+
+			expect(
+				await board.action(api.doorActions.doorPosition, {
+					lock: "upstairs",
+				})
+			).toBe("offline");
+			expect(error).toHaveBeenCalledWith(
+				expect.stringContaining("failure note not stored")
+			);
+		});
+
+		it("answers offline for a lock the poll read offline, whatever its battery phase", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, {
+				slot: "upstairs",
+				fault: { phase: "batteryDead" },
+				online: false,
+				readAt: Date.now(),
+			});
+			failingPositions();
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			expect(
+				await board.action(api.doorActions.doorPosition, {
+					lock: "upstairs",
+				})
+			).toBe("offline");
+		});
+
+		it("refuses as before when the lock is known to work", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, {
+				slot: "upstairs",
+				fault: { phase: "healthy" },
+			});
+			failingPositions();
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			await expect(
+				board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			).toBeRefusedAs("DoorProviderFailed");
+			expect(warn).toHaveBeenCalledWith(
+				expect.stringContaining("read failed")
+			);
+		});
+
+		it("refuses as before when the lock does not respond to the app", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, {
+				slot: "upstairs",
+				responding: false,
+			});
+			failingPositions();
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			await expect(
+				board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			).toBeRefusedAs("DoorProviderFailed");
+		});
+
+		it("refuses as before when no fault row is stored", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			failingPositions();
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			await expect(
+				board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			).toBeRefusedAs("DoorProviderFailed");
+		});
+
+		it("keeps a successful read over a stored offline row", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, offlineLock());
+			fakeWithLockedUpstairs();
+
+			expect(
+				await board.action(api.doorActions.doorPosition, {
+					lock: "upstairs",
+				})
+			).toBe("locked");
+		});
+
+		it("refuses with the read's own error when the door has no lock id, and notes no failure", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, offlineLock());
+			const provider = fakeWithLockedUpstairs();
+			provider.position = () =>
+				errAsync({
+					type: "DoorProviderNotConfigured",
+					detail: "no lock id for upstairs",
+				});
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			await expect(
+				board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			).toBeRefusedAs("DoorProviderNotConfigured");
+			expect(
+				await backend.run((context) =>
+					context.db.query("doorReadFailures").collect()
+				)
+			).toEqual([]);
+		});
+
+		it("refuses as before when no door provider is configured", async () => {
+			const backend = convexTest(schema, modules);
+			const board = await someoneIn("board").signsInTo(backend);
+			await storeLockFault(backend, offlineLock());
+			setDoorProviderForTests(undefined);
+
+			await expect(
+				board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+			).toBeRefusedAs("DoorProviderNotConfigured");
+		});
+	});
 });
+
+function failingPositions() {
+	const provider = fakeWithLockedUpstairs();
+	provider.position = () => errAsync(READ_FAILED);
+	return provider;
+}
 
 function recordFetch(): { calls: string[] } {
 	const calls: string[] = [];
@@ -1189,5 +1369,174 @@ describe("pollActuation", () => {
 		expect(jobs.map((job) => job.name)).toEqual([
 			"doorActions:pollActuation",
 		]);
+	});
+});
+
+/** A provider whose position reads all fail, counting each read. */
+function countingFailures() {
+	const provider = fakeWithLockedUpstairs();
+	const reads: string[] = [];
+	provider.position = (slot) => {
+		reads.push(slot);
+		return errAsync(READ_FAILED);
+	};
+	return { reads };
+}
+
+describe("doorPosition: the shared failure and the offline answer", () => {
+	const T0 = Date.UTC(2026, 9, 8, 12, 0);
+	const MINUTE = 60_000;
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+	});
+
+	afterEach(() => {
+		setDoorProviderForTests(undefined);
+		vi.useRealTimers();
+	});
+
+	it("answers offline from the stored read for 30 minutes, then refuses", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		await storeLockFault(backend, offlineLock(T0));
+		countingFailures();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		function read() {
+			return board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+				fresh: true,
+			});
+		}
+
+		vi.setSystemTime(T0 + 30 * MINUTE - 1);
+		expect(await read()).toBe("offline");
+		vi.setSystemTime(T0 + 30 * MINUTE + 10_000);
+		await expect(read()).toBeRefusedAs("DoorProviderFailed");
+	});
+
+	it("gives one provider read for a failure, shared by every caller for 5 seconds", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		const other = await someoneIn("member").signsInTo(backend);
+		await storeLockFault(backend, offlineLock(T0));
+		const { reads } = countingFailures();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		function read(caller: typeof board) {
+			return caller.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+				fresh: true,
+			});
+		}
+
+		expect(await read(board)).toBe("offline");
+		vi.setSystemTime(T0 + 1000);
+		expect(await read(other)).toBe("offline");
+		vi.setSystemTime(T0 + 4000);
+		expect(await read(board)).toBe("offline");
+		expect(reads).toEqual(["upstairs"]);
+
+		vi.setSystemTime(T0 + 5000);
+		expect(await read(other)).toBe("offline");
+		expect(reads).toEqual(["upstairs", "upstairs"]);
+	});
+
+	it("replays a refusal for the same 5 seconds on a lock the app says works", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			fault: { phase: "healthy" },
+		});
+		const { reads } = countingFailures();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		await expect(
+			board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+		).toBeRefusedAs("DoorProviderFailed");
+		vi.setSystemTime(T0 + 1000);
+		await expect(
+			board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+		).toBeRefusedAs("DoorProviderFailed");
+		expect(reads).toEqual(["upstairs"]);
+	});
+
+	it("refuses rather than offline once a newer read said locked, even after an accepted action", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		await storeLockFault(backend, offlineLock(T0));
+		const provider = fakeWithLockedUpstairs();
+		await board.action(api.doorActions.doorPosition, { lock: "upstairs" });
+		vi.setSystemTime(T0 + MINUTE);
+		provider.setPosition("upstairs", "locked");
+		expect(
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
+		).toBe("locked");
+		// What an accepted unlock or lock does to the cache.
+		await backend.mutation(internal.doorInternal.clearDoorPositionCache, {
+			slot: "upstairs",
+		});
+
+		vi.setSystemTime(T0 + 2 * MINUTE);
+		provider.position = () => errAsync(READ_FAILED);
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		await expect(
+			board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+		).toBeRefusedAs("DoorProviderFailed");
+	});
+
+	it("keeps answering offline after a read said so, before the poll has seen it", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			fault: { phase: "healthy" },
+			online: true,
+			readAt: T0 - 5 * MINUTE,
+		});
+		const provider = fakeWithLockedUpstairs();
+		provider.setPosition("upstairs", "offline");
+		function read() {
+			return board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			});
+		}
+		expect(await read()).toBe("offline");
+
+		vi.setSystemTime(T0 + MINUTE);
+		provider.position = () => errAsync(READ_FAILED);
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		expect(await read()).toBe("offline");
+	});
+
+	it("a later successful read clears the stored failure", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			fault: { phase: "healthy" },
+		});
+		countingFailures();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		await expect(
+			board.action(api.doorActions.doorPosition, { lock: "upstairs" })
+		).toBeRefusedAs("DoorProviderFailed");
+
+		setDoorProviderForTests(undefined);
+		fakeWithLockedUpstairs();
+		vi.setSystemTime(T0 + 6000);
+		expect(
+			await board.action(api.doorActions.doorPosition, {
+				lock: "upstairs",
+			})
+		).toBe("locked");
+		expect(
+			await backend.run((context) =>
+				context.db.query("doorReadFailures").collect()
+			)
+		).toEqual([]);
 	});
 });

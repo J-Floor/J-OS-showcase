@@ -49,6 +49,7 @@ const TIME_FIELDS = [
 	"doorsIntroSeenAt",
 	"endsAt",
 	"expiresAt",
+	"failedAt",
 	"fetchedAt",
 	"firstSeenAt",
 	"guestExpiryRemindedFor",

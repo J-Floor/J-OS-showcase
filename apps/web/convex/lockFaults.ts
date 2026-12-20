@@ -3,7 +3,7 @@
 import { v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { readRecentAttempts } from "./doorLog.ts";
 import { unresponsiveSlots } from "./lib/doorActuation.ts";
 import type { LockStatus } from "./lib/doorProvider.ts";
@@ -20,6 +20,11 @@ import { lockBattery, lockSlot } from "./schema.ts";
 
 /** More locks than the space will ever have: bounds the table reads. */
 const MAX_LOCKS = 50;
+
+/** Every stored lock row, bounded by `MAX_LOCKS`. */
+export async function readLockFaults(context: QueryCtx): Promise<LockRow[]> {
+	return context.db.query("lockFaults").take(MAX_LOCKS);
+}
 
 type Attempts = Awaited<ReturnType<typeof readRecentAttempts>>;
 type LockRow = Doc<"lockFaults">;
@@ -43,6 +48,17 @@ function respondsToApp(
 	return slot === undefined || !unresponsiveSlots(counted).includes(slot);
 }
 
+/** The entries of `record` that are set. */
+function setOnly<Fields extends object>(record: Fields) {
+	return Object.fromEntries(
+		Object.entries(record).filter(([, value]) => value !== undefined)
+	) as { [Key in keyof Fields]?: Exclude<Fields[Key], undefined> };
+}
+
+/** What a stored row keeps of the provider's last successful read: that read's
+ *  own, or, on a failed read, the stored one. */
+type LastRead = { online?: boolean | undefined; readAt?: number | undefined };
+
 /** Takes one lock's step and stores where it ended. */
 async function advanceLock(
 	context: MutationCtx,
@@ -50,10 +66,11 @@ async function advanceLock(
 		lock: Pick<LockStatus, "lockId" | "name" | "slot">;
 		row: LockRow | undefined;
 		event: LockFaultEvent;
+		lastRead: LastRead;
 		at: number;
 	}
 ): Promise<LockFaultChange> {
-	const { lock, row, event, at } = step;
+	const { lock, row, event, lastRead, at } = step;
 	const { lockId, name, slot } = lock;
 	const before = row?.fault ?? HEALTHY;
 	const after = transition(before, event);
@@ -65,7 +82,7 @@ async function advanceLock(
 		...(slot && { slot }),
 		fault: after,
 		responding: isCleared || event.responding,
-		...(attemptsSince !== undefined && { attemptsSince }),
+		...setOnly({ attemptsSince, ...lastRead }),
 	};
 	await (row
 		? context.db.replace(row._id, fields)
@@ -110,35 +127,59 @@ export const advance = internalMutation({
 	},
 	handler: async (context, { locks, at }): Promise<LockFaultChange[]> => {
 		const attempts = await readRecentAttempts(context);
-		const rows = await context.db.query("lockFaults").take(MAX_LOCKS);
+		const rows = await readLockFaults(context);
 		const changes: LockFaultChange[] = [];
-		const steppingLocks = locks ?? rows;
-		for (const lock of steppingLocks) {
+		if (locks === null) {
+			// A failed read steps each stored lock on the app's attempts alone.
+			for (const row of rows) {
+				const event: LockFaultEvent = {
+					type: "READ_FAILED",
+					responding: respondsToApp(
+						attempts,
+						row.slot,
+						row.attemptsSince ?? 0
+					),
+				};
+				changes.push(
+					await advanceLock(context, {
+						lock: row,
+						row,
+						event,
+						lastRead: { online: row.online, readAt: row.readAt },
+						at,
+					})
+				);
+			}
+			return changes;
+		}
+		for (const lock of locks) {
 			const row = rows.find(
 				(candidate) => candidate.lockId === lock.lockId
 			);
-			const isResponding = respondsToApp(
-				attempts,
-				lock.slot,
-				row?.attemptsSince ?? 0
+			const event: LockFaultEvent = {
+				type: "READ",
+				online: lock.online,
+				battery: lock.battery,
+				responding: respondsToApp(
+					attempts,
+					lock.slot,
+					row?.attemptsSince ?? 0
+				),
+				at,
+			};
+			changes.push(
+				await advanceLock(context, {
+					lock,
+					row,
+					event,
+					lastRead: { online: lock.online, readAt: at },
+					at,
+				})
 			);
-			const event: LockFaultEvent =
-				"online" in lock
-					? {
-							type: "READ",
-							online: lock.online,
-							battery: lock.battery,
-							responding: isResponding,
-							at,
-						}
-					: { type: "READ_FAILED", responding: isResponding };
-			changes.push(await advanceLock(context, { lock, row, event, at }));
 		}
-		if (locks !== null) {
-			const configured = new Set(locks.map((lock) => lock.lockId));
-			for (const row of rows)
-				if (!configured.has(row.lockId)) await forget(context, row);
-		}
+		const configured = new Set(locks.map((lock) => lock.lockId));
+		for (const row of rows)
+			if (!configured.has(row.lockId)) await forget(context, row);
 		return changes;
 	},
 });
@@ -148,7 +189,25 @@ export const advance = internalMutation({
 export const unresponsiveLockIds = internalQuery({
 	args: {},
 	handler: async (context): Promise<string[]> => {
-		const rows = await context.db.query("lockFaults").take(MAX_LOCKS);
+		const rows = await readLockFaults(context);
 		return rows.filter((row) => !row.responding).map((row) => row.lockId);
+	},
+});
+
+/** The stored row of the lock on one door, if any. */
+function rowOf(rows: LockRow[], slot: LockStatus["slot"]) {
+	return rows.find((row) => row.slot === slot);
+}
+
+/** Marks the door on one slot as responding: an app command moved it. Only
+ *  `responding` changes; the fault phase is left to the next poll. A slot with
+ *  no row is left alone. */
+export const markResponding = internalMutation({
+	args: { slot: lockSlot },
+	handler: async (context, args): Promise<null> => {
+		const row = rowOf(await readLockFaults(context), args.slot);
+		if (row && !row.responding)
+			await context.db.patch(row._id, { responding: true });
+		return null;
 	},
 });

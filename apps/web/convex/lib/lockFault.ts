@@ -126,3 +126,23 @@ export function batteryCleared(
 ): boolean {
 	return isBatteryFault(before) && after.phase === "healthy";
 }
+
+/** What the shared state says about one lock's door, for the card and the
+ *  board: `offline` (the provider could not reach it at its last read),
+ *  `notResponding` (its door stopped moving for the app's commands), or
+ *  `working`. `schema.lockCondition` is a different, older validator. */
+export type StoredLockCondition = "working" | "offline" | "notResponding";
+
+/** The lock's condition from its stored row (`lockFaults`). The first rule
+ *  that fits decides: a row whose `online` is false is `offline`, a row whose
+ *  door does not respond is `notResponding`, anything else, or no row, is
+ *  `working`. A row without `online` is not known to be offline. The phase
+ *  is not read: a battery fault that lasts on a lock that works says nothing
+ *  about the lock's condition. */
+export function storedLockCondition(
+	row: { online?: boolean | undefined; responding: boolean } | undefined
+): StoredLockCondition {
+	if (row?.online === false) return "offline";
+	if (row && !row.responding) return "notResponding";
+	return "working";
+}

@@ -1,9 +1,24 @@
 import { convexTest, type TestConvex } from "convex-test";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+	type MockInstance,
+} from "vitest";
+
+import { storeLockFault } from "../test-stubs/storeLockFault.ts";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { LockStatus } from "./lib/doorProvider.ts";
+import { setDoorProviderForTests } from "./lib/doorProvider.ts";
+import {
+	FAKE_SLOT_LOCK_IDS,
+	FakeDoorProvider,
+} from "./lib/fakeDoorProvider.ts";
 import { BATTERY_CLEAR_MS } from "./lib/lockFault.ts";
 import { doorAlertKey } from "./opsAlerts.ts";
 import schema from "./schema.ts";
@@ -178,5 +193,200 @@ describe("lockFaults.advance", () => {
 			context.db.query("opsAlerts").collect()
 		);
 		expect(alerts.map((row) => row.key)).toEqual([doorAlertKey("other")]);
+	});
+});
+
+describe("lockFaults: what a poll stores of the reading", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("stores what the provider said and when, and keeps both through a failed read", async () => {
+		const backend = convexTest(schema, modules);
+		await advance(
+			backend,
+			[{ ...UPSTAIRS, online: false, serverState: 4 }],
+			T0
+		);
+		await advance(backend, null, T0 + MINUTE);
+		expect(await stored(backend)).toMatchObject([
+			{ online: false, readAt: T0 },
+		]);
+	});
+
+	it("moves readAt forward with each successful read", async () => {
+		const backend = convexTest(schema, modules);
+		await advance(backend, [{ ...UPSTAIRS, online: false }], T0);
+		await advance(backend, [UPSTAIRS], T0 + MINUTE);
+		expect(await stored(backend)).toMatchObject([
+			{ online: true, readAt: T0 + MINUTE },
+		]);
+	});
+
+	it("leaves a row without online or readAt without them after a failed read", async () => {
+		const backend = convexTest(schema, modules);
+		await storeLockFault(backend, {
+			lockId: "up",
+			fault: { phase: "healthy" },
+		});
+		await advance(backend, null, T0 + MINUTE);
+		const [row] = await stored(backend);
+		expect(row.online).toBeUndefined();
+		expect(row.readAt).toBeUndefined();
+	});
+});
+
+describe("lockFaults: a reaction makes the lock responding, and the next poll agrees", () => {
+	const UP = FAKE_SLOT_LOCK_IDS.upstairs;
+	let log: MockInstance<typeof console.log>;
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+		log = vi.spyOn(console, "log").mockImplementation(() => {});
+	});
+	afterEach(() => {
+		setDoorProviderForTests(undefined);
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	/** The board's alerts sent so far, as the door poll logs each one. */
+	function alertsSent(): number {
+		return log.mock.calls.filter((call) =>
+			String(call[0]).startsWith("[notify:doorAlert]")
+		).length;
+	}
+
+	it("alerts once when the lock stops responding, clears it at once on a reaction, and the next poll sends one all-clear and no more", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.run((context) =>
+			context.db.insert("people", {
+				email: "board@example.org",
+				firstName: "B",
+				lastName: "O",
+				tier: "board",
+				stage: "active",
+				stageSince: T0,
+			})
+		);
+		setDoorProviderForTests(
+			new FakeDoorProvider({
+				identities: [],
+				locks: [{ lockId: UP, name: "Upstairs" }],
+			})
+		);
+		await backend.action(internal.notify.doorPoll.poll, {});
+		expect(alertsSent()).toBe(0);
+
+		await seedFailedAttempts(backend, T0 + 1);
+		await backend.action(internal.notify.doorPoll.poll, {});
+		expect(alertsSent()).toBe(1);
+		expect(await fingerprint(backend)).toBe("check");
+
+		const personId = await backend.run((context) =>
+			context.db
+				.query("people")
+				.first()
+				.then((person) => person?._id)
+		);
+		if (personId === undefined) throw new Error("no seeded person");
+		vi.setSystemTime(T0 + 2 * MINUTE);
+		await backend.mutation(internal.doorLog.recordAttempt, {
+			action: "unlock",
+			slot: "upstairs",
+			personId,
+			lockName: "Upstairs",
+			durationMs: 3000,
+			positionBefore: "locked",
+			actuation: "actuated",
+			requestedAt: T0 + 2 * MINUTE,
+			actuatedAt: T0 + 2 * MINUTE,
+		});
+		expect(
+			await backend.query(internal.lockFaults.unresponsiveLockIds, {})
+		).toEqual([]);
+
+		vi.setSystemTime(T0 + 3 * MINUTE);
+		await backend.action(internal.notify.doorPoll.poll, {});
+		expect(alertsSent()).toBe(2);
+		expect(await fingerprint(backend)).toBe("");
+
+		await backend.action(internal.notify.doorPoll.poll, {});
+		expect(alertsSent()).toBe(2);
+	});
+
+	/** The alert fingerprint stored for the upstairs lock, or undefined. */
+	async function fingerprint(backend: Backend) {
+		const row = await backend.run((context) =>
+			context.db
+				.query("opsAlerts")
+				.withIndex("by_key", (range) =>
+					range.eq("key", doorAlertKey(UP))
+				)
+				.unique()
+		);
+		return row?.fingerprint;
+	}
+});
+
+async function conditionOf(backend: Backend, slot: "downstairs" | "upstairs") {
+	const evidence = await backend.query(
+		internal.doorInternal.offlineEvidence,
+		{ slot }
+	);
+	return evidence.condition;
+}
+
+describe("the stored condition of a door's lock", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("is working for a door with no stored row", async () => {
+		const backend = convexTest(schema, modules);
+		expect(await conditionOf(backend, "upstairs")).toBe("working");
+	});
+
+	it("reads the row of that door, by its slot", async () => {
+		const backend = convexTest(schema, modules);
+		await storeLockFault(backend, {
+			lockId: "down",
+			slot: "downstairs",
+			online: false,
+		});
+		await storeLockFault(backend, {
+			lockId: "up",
+			slot: "upstairs",
+			responding: false,
+		});
+		expect(await conditionOf(backend, "downstairs")).toBe("offline");
+		expect(await conditionOf(backend, "upstairs")).toBe("notResponding");
+	});
+
+	it("ignores a row that has no slot", async () => {
+		const backend = convexTest(schema, modules);
+		await storeLockFault(backend, {
+			lockId: "spare",
+			online: false,
+		});
+		expect(await conditionOf(backend, "upstairs")).toBe("working");
+	});
+
+	it("is working for a battery-dead lock that is online and responds", async () => {
+		const backend = convexTest(schema, modules);
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			fault: { phase: "batteryDead" },
+			online: true,
+		});
+		expect(await conditionOf(backend, "upstairs")).toBe("working");
 	});
 });

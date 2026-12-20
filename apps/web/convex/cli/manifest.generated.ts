@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "d7238970d81f",
+	version: "e4fac7f13b8b",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -5341,6 +5341,9 @@ export const manifest: Manifest = {
 			kind: "time",
 		},
 		expiresAt: {
+			kind: "time",
+		},
+		failedAt: {
 			kind: "time",
 		},
 		fetchedAt: {

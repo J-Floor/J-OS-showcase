@@ -1,8 +1,10 @@
 import {
+	Icon,
 	Kbd,
 	LockIcon,
 	ProgressButton,
 	Skeleton,
+	Status,
 	useOverlayCovered,
 	useShortcutPeek,
 } from "@j-os/design-system";
@@ -13,8 +15,10 @@ import { type LockSlot } from "../../../convex/lib/doorLocks.ts";
 import { type DoorAction } from "../../../convex/lib/doorProvider.ts";
 import type { ActionDescriptor } from "../../shared/actions/shortcuts.ts";
 import { slotInfo } from "../../shared/doors/lockSlots.ts";
+import { ICONS } from "../../shared/icons.ts";
 
 import { DOORS_TARGET, type DoorsTarget } from "./doorActions.ts";
+import { troubleText } from "./doorCopy.ts";
 import { type ResultLink, type SlotState } from "./doorSlotMachine.ts";
 import {
 	DOOR_BUTTON_ATTRIBUTE,
@@ -33,6 +37,8 @@ import {
 	isBothState,
 	offerView,
 	viewOf,
+	warningLockOnly,
+	warningShown,
 } from "./doorView.ts";
 import styles from "./UnlockCard.module.scss";
 import { WIFI_CARD_ID } from "./WifiCard.tsx";
@@ -45,10 +51,34 @@ type DoorSlotProps = {
 	contacts: () => string | null;
 	/** Whether the Wi-Fi card is on the page, so a result can link to it. */
 	hasWifiCard: () => boolean;
+	/** Whether the lock is not responding: the warning shows above the
+	 *  buttons, which stay. */
+	notResponding: () => boolean;
 	actions: Record<DoorAction, ActionDescriptor<DoorsTarget>>;
 	onPress: (action: DoorAction) => void;
 	onDismiss: () => void;
 };
+
+/** The "not responding" warning above a door's buttons. Its status element is
+ *  always mounted, so a screen reader announces a warning that appears in it;
+ *  it is empty, and takes no space, while there is no warning. The icon is
+ *  hidden from screen readers. The warning tones come from the Status
+ *  component, which sets them for its children. */
+function TroubleWarning(props: { text: () => string }): JSX.Element {
+	return (
+		<Status status="warning">
+			<div
+				role="status"
+				class={props.text() === "" ? undefined : styles.trouble}
+			>
+				<Show when={props.text() !== ""}>
+					<Icon>{ICONS.warning}</Icon>
+					<span>{props.text()}</span>
+				</Show>
+			</div>
+		</Status>
+	);
+}
 
 /** A door whose bolt has not been read on this mount yet: a button-shaped
  *  skeleton. */
@@ -193,6 +223,31 @@ function SlotButton(props: {
 	);
 }
 
+/** The warning's text for a slot: the idle text while the warning is shown,
+ *  else "". The text is set only while the door is idle, so a press keeps it
+ *  on screen without the screen reader announcing it again. */
+function createWarningText(options: {
+	state: () => SlotState;
+	notResponding: () => boolean;
+	contacts: () => string | null;
+	label: () => string;
+}): () => string {
+	let idleText = "";
+	return () => {
+		const state = options.state();
+		const isNotResponding = options.notResponding();
+		if (state.kind === "idle")
+			idleText = isNotResponding
+				? troubleText(
+						options.label(),
+						warningLockOnly(state),
+						options.contacts()
+					)
+				: "";
+		return isNotResponding && warningShown(state) ? idleText : "";
+	};
+}
+
 /** Renders a `SlotState` into the slot's buttons: a skeleton while the bolt is
  *  unread, otherwise one button, or Unlock and Lock side by side with the
  *  door's name above them when the position is unknown. */
@@ -211,6 +266,12 @@ export function DoorSlot(props: DoorSlotProps): JSX.Element {
 	function isPending(): boolean {
 		return props.state().kind === "pending";
 	}
+	const warningText = createWarningText({
+		state: () => props.state(),
+		notResponding: () => props.notResponding(),
+		contacts: () => props.contacts(),
+		label: () => info().label,
+	});
 	function isMounted(side: Side): boolean {
 		return (
 			isBoth() || sides.survivor() === side || sides.leaving() === side
@@ -229,6 +290,7 @@ export function DoorSlot(props: DoorSlotProps): JSX.Element {
 
 	return (
 		<div class={styles.slot} ref={slotReference}>
+			<TroubleWarning text={warningText} />
 			<Show when={!isPending()} fallback={<PendingSlot />}>
 				<Show when={isBoth() || sides.leaving() !== undefined}>
 					<p

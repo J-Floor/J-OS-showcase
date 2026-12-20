@@ -2,6 +2,7 @@ import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { someoneIn } from "../test-stubs/someoneIn.ts";
+import { storeLockFault } from "../test-stubs/storeLockFault.ts";
 
 import { api } from "./_generated/api";
 import { access } from "./lib/derive.ts";
@@ -387,5 +388,114 @@ describe("door.doorContacts", () => {
 		process.env.DOOR_CONTACTS = "Alex or Sam";
 
 		expect(await asMember.query(api.door.doorContacts, {})).toBeNull();
+	});
+});
+
+describe("door.notRespondingDoors", () => {
+	it("lists the slot of a lock that does not respond to the app, to a member whose door opens", async () => {
+		const { backend, asMember } = await setup();
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual([
+			"upstairs",
+		]);
+	});
+
+	it("lists only the not-responding lock when there are two locks", async () => {
+		const { backend, asMember } = await setup();
+		await storeLockFault(backend, {
+			lockId: "down",
+			slot: "downstairs",
+			responding: true,
+		});
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual([
+			"upstairs",
+		]);
+	});
+
+	it("leaves out an offline lock that shows a position, which has its own banner", async () => {
+		const { backend, asMember } = await setup();
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			online: false,
+			responding: false,
+		});
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual(
+			[]
+		);
+	});
+
+	it("lists an offline street door, which shows no position and so no banner", async () => {
+		const { backend, asMember } = await setup();
+		await storeLockFault(backend, {
+			lockId: "down",
+			slot: "downstairs",
+			online: false,
+			responding: true,
+		});
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual([
+			"downstairs",
+		]);
+	});
+
+	it("leaves out a lock without a slot", async () => {
+		const { backend, asMember } = await setup();
+		await storeLockFault(backend, {
+			lockId: "spare",
+			responding: false,
+		});
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual(
+			[]
+		);
+	});
+
+	it("lists nothing to an expired guest", async () => {
+		const { backend } = await setup();
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+		const guest = await someoneIn("guest", {
+			stage: "expired",
+			accessUntil: Date.now() - 1000,
+		}).signsInTo(backend);
+
+		expect(await guest.query(api.door.notRespondingDoors, {})).toEqual([]);
+	});
+
+	it("lists nothing to a guest still marked active whose access has passed", async () => {
+		const { backend } = await setup();
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+		const guest = await someoneIn("guest", {
+			stage: "active",
+			accessUntil: Date.now() - 1000,
+		}).signsInTo(backend);
+
+		expect(await guest.query(api.door.notRespondingDoors, {})).toEqual([]);
+	});
+
+	it("lists nothing to a signed-out caller", async () => {
+		const { backend } = await setup();
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+
+		expect(await backend.query(api.door.notRespondingDoors, {})).toEqual(
+			[]
+		);
+	});
+
+	it("lists nothing to a person the board has shut out", async () => {
+		const { backend, asMember, memberId } = await setup();
+		await storeLockFault(backend, { slot: "upstairs", responding: false });
+		await backend.run((context) =>
+			context.db.patch(memberId, {
+				door: { override: "force_off", at: Date.now() },
+			})
+		);
+
+		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual(
+			[]
+		);
 	});
 });

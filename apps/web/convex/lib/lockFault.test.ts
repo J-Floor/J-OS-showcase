@@ -4,6 +4,7 @@ import {
 	BATTERY_CLEAR_MS,
 	batteryCleared,
 	HEALTHY,
+	storedLockCondition,
 	transition,
 	type LockFaultEvent,
 	type LockFaultPhase,
@@ -206,5 +207,36 @@ describe("batteryCleared", () => {
 		expect(batteryCleared({ phase: before }, { phase: after })).toBe(
 			cleared
 		);
+	});
+});
+
+describe("storedLockCondition", () => {
+	// The stored row's two facts decide: the phase is not read.
+	it.each([
+		// online, responding, condition
+		[false, true, "offline"],
+		[false, false, "offline"],
+		[true, true, "working"],
+		[true, false, "notResponding"],
+		[undefined, true, "working"],
+		[undefined, false, "notResponding"],
+	] as const)(
+		"online %j, responding %s, is %s",
+		(online, responding, condition) => {
+			expect(storedLockCondition({ online, responding })).toBe(condition);
+		}
+	);
+
+	it("is offline for a row the provider reported offline, whatever its phase", () => {
+		const row = {
+			online: false,
+			responding: false,
+			fault: { phase: "batteryDead" as const },
+		};
+		expect(storedLockCondition(row)).toBe("offline");
+	});
+
+	it("is working when no row is stored yet", () => {
+		expect(storedLockCondition(undefined)).toBe("working");
 	});
 });

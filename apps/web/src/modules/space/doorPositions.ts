@@ -1,4 +1,5 @@
 import { useAction } from "convex-solidjs";
+import { type Result, err, ok } from "neverthrow";
 import {
 	createEffect,
 	createMemo,
@@ -6,31 +7,84 @@ import {
 	on,
 	onCleanup,
 	type Accessor,
+	untrack,
 } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import {
-	FRESH_MIN_AGE_MS,
 	canLock,
+	FRESH_MIN_AGE_MS,
 	type LockSlot,
 } from "../../../convex/lib/doorLocks.ts";
 import { type DoorPosition } from "../../../convex/lib/doorProvider.ts";
-import { call } from "../../lib/call.ts";
+import { type DoorError } from "../../../convex/lib/errors/door.ts";
+import { type ClientError, call } from "../../lib/call.ts";
 import { createVisiblePoll } from "../../lib/createVisiblePoll.ts";
 import { LOCK_SLOTS } from "../../shared/doors/lockSlots.ts";
 
 import { PROVIDER_NOT_CONFIGURED_CODE } from "./doorCopy.ts";
 
 const POSITION_POLL_MS = 30_000;
+const KEPT_AFTER_SUCCESS_MS = 60_000;
+/** The waits before a failed read's retries, one per failure in a row. After
+ *  the last one the card reads again only on the poll. */
+const FIRST_RETRY_MS = 5_000;
+const SECOND_RETRY_MS = 10_000;
+const THIRD_RETRY_MS = 20_000;
+const RETRY_WAITS_MS = [
+	FIRST_RETRY_MS,
+	SECOND_RETRY_MS,
+	THIRD_RETRY_MS,
+] as const;
+/** The readings a failed read keeps with no time limit, by the refusal the
+ *  read carried; a refusal not listed keeps the reading. The server's
+ *  `DoorProviderFailed` refusal means it will not answer `offline` any more
+ *  (see `doorPosition`), so an offline lock becomes unknown. */
+const KEPT_WITHOUT_LIMIT: Partial<
+	Record<DoorReading, Record<string, DoorReading>>
+> = {
+	"no-provider": {},
+	offline: { DoorProviderFailed: "unknown" },
+};
+/** Refusals a retry cannot change: no access, or no position for this door. */
+const UNCHANGING_REFUSALS: ReadonlySet<string> = new Set<DoorError["type"]>([
+	"DoorPositionNotShown",
+	"DoorPositionNotAvailable",
+]);
 
 /** A bolt's last reading: its position, or that this backend has no door
  *  provider. */
 export type DoorReading = DoorPosition | "no-provider";
 
+/** One door's last reading, and when it last came from a successful read. */
+export type DoorRecord = { reading: DoorReading; succeededAt: number };
+
 /** The doors whose bolt can be read: the ones that can lock. */
 export const LOCKABLE_SLOTS = LOCK_SLOTS.filter(({ slot }) =>
 	canLock(slot)
 ).map(({ slot }) => slot);
+
+/** The reading a failed read leaves. A backend with no provider keeps its
+ *  reading. An offline lock keeps it too, unless the failure is the server's
+ *  refusal to say offline any more (`DoorProviderFailed`): then it is unknown.
+ *  A position is kept for a minute after its last success, since somebody may
+ *  have moved the bolt since, and a clock that jumped back counts as expired.
+ *  Anything else is unknown, so both buttons show. */
+export function readingAfterFailure(
+	record: DoorRecord | undefined,
+	now: number,
+	failureCode: string
+): DoorReading {
+	if (record === undefined) return "unknown";
+	const { reading, succeededAt } = record;
+	const kept = KEPT_WITHOUT_LIMIT[reading];
+	if (kept !== undefined) return kept[failureCode] ?? reading;
+	const isPosition = reading === "locked" || reading === "unlocked";
+	const elapsed = now - succeededAt;
+	if (isPosition && elapsed >= 0 && elapsed < KEPT_AFTER_SUCCESS_MS)
+		return reading;
+	return "unknown";
+}
 
 /** The doors with a re-check in flight or waiting. */
 function createCheckingSet() {
@@ -52,9 +106,8 @@ function createCheckingSet() {
 	};
 }
 
-/** Each door's one fresh read waiting out `FRESH_MIN_AGE_MS`, cleared when
- *  the owner is disposed. */
-function createFreshTimers() {
+/** Each door's one timer at a time, cleared when the owner is disposed. */
+function createDoorTimers() {
 	const timers = new Map<LockSlot, ReturnType<typeof setTimeout>>();
 	onCleanup(() => {
 		for (const timer of timers.values()) clearTimeout(timer);
@@ -94,8 +147,94 @@ function createReadNumbers() {
 	};
 }
 
-/** One server read of a door's bolt; a backend with no door provider reads
- *  `no-provider`, any other failed read `unknown`. */
+/** A failed read's routine retries, per door: the waits of `RETRY_WAITS_MS`
+ *  after each failure in a row, then none until the poll. A success starts the
+ *  waits over. A tab in the background skips a retry: the visible poll reads
+ *  again when the tab comes back. */
+function createRetries(readRoutine: (slot: LockSlot) => void) {
+	const timers = createDoorTimers();
+	const failures = new Map<LockSlot, number>();
+	return {
+		cancel: timers.cancel,
+		/** Forgets the failures of `slot`: a success. */
+		forget(slot: LockSlot) {
+			failures.delete(slot);
+		},
+		/** Drops a waiting retry and the failures of `slot`: a reset. */
+		reset(slot: LockSlot) {
+			timers.cancel(slot);
+			failures.delete(slot);
+		},
+		/** Schedules the next retry after a failed read, unless the refusal
+		 *  cannot change or the waits are used up. */
+		failed(slot: LockSlot, isRetryable: boolean) {
+			const count = failures.get(slot) ?? 0;
+			failures.set(slot, count + 1);
+			const wait = RETRY_WAITS_MS.at(count);
+			if (!isRetryable || wait === undefined) return;
+			timers.schedule(slot, wait, () => {
+				if (document.visibilityState !== "visible") return;
+				readRoutine(slot);
+			});
+		},
+	};
+}
+
+/** Each lockable door's record: its last reading and when it last succeeded.
+ *  A failed read keeps what `readingAfterFailure` says. A position kept after
+ *  a failure is due to expire at its success plus `KEPT_AFTER_SUCCESS_MS`,
+ *  whether or not another failure comes first: a timer per door does it, and
+ *  a success, a forget (reset, disable) or disposal clears it. */
+function createRecords() {
+	const [records, setRecords] = createSignal<
+		Partial<Record<LockSlot, DoorRecord>>
+	>({});
+	const expiries = createDoorTimers();
+	function set(slot: LockSlot, record: DoorRecord | undefined) {
+		setRecords((current) => ({ ...current, [slot]: record }));
+	}
+	/** Turns a kept position unknown at its expiry, unless it has since been
+	 *  replaced by a newer record. */
+	function expireAt(slot: LockSlot, record: DoorRecord) {
+		const wait = record.succeededAt + KEPT_AFTER_SUCCESS_MS - Date.now();
+		expiries.schedule(slot, wait, () => {
+			const current = untrack(records)[slot];
+			if (current?.succeededAt !== record.succeededAt) return;
+			if (current.reading !== "locked" && current.reading !== "unlocked")
+				return;
+			set(slot, { reading: "unknown", succeededAt: record.succeededAt });
+		});
+	}
+	return {
+		/** Absent = not read yet, or forgotten. */
+		position: (slot: LockSlot): DoorReading | undefined =>
+			records()[slot]?.reading,
+		/** A successful read always wins over what was there. */
+		land(slot: LockSlot, reading: DoorReading) {
+			expiries.cancel(slot);
+			set(slot, { reading, succeededAt: Date.now() });
+		},
+		fail(slot: LockSlot, failureCode: string) {
+			const record = records()[slot];
+			const next: DoorRecord = {
+				reading: readingAfterFailure(record, Date.now(), failureCode),
+				succeededAt: record?.succeededAt ?? Date.now(),
+			};
+			set(slot, next);
+			if (next.reading === "locked" || next.reading === "unlocked")
+				expireAt(slot, next);
+			else expiries.cancel(slot);
+		},
+		forget(slot: LockSlot) {
+			expiries.cancel(slot);
+			set(slot, undefined);
+		},
+	};
+}
+
+/** One server read of a door's bolt. A backend with no door provider is a
+ *  reading (`no-provider`); any other failure is an error, which leaves the
+ *  last reading to `readingAfterFailure`. */
 async function fetchPosition(
 	read: {
 		mutateAsync: (args: {
@@ -105,18 +244,17 @@ async function fetchPosition(
 	},
 	slot: LockSlot,
 	isFresh: boolean
-): Promise<DoorReading> {
+): Promise<Result<DoorReading, ClientError>> {
 	const result = await call(
 		read.mutateAsync(
 			isFresh ? { lock: slot, fresh: isFresh } : { lock: slot }
 		),
 		"Could not read the door."
 	);
-	if (result.isErr())
-		return result.error.code === PROVIDER_NOT_CONFIGURED_CODE
-			? "no-provider"
-			: "unknown";
-	return result.value;
+	if (result.isOk()) return ok(result.value);
+	return result.error.code === PROVIDER_NOT_CONFIGURED_CODE
+		? ok("no-provider")
+		: err(result.error);
 }
 
 /** Reads every lockable door once when `enabled` turns true, then every
@@ -169,47 +307,41 @@ export function createDoorPositions(options: {
 	hasStatus: (slot: LockSlot) => boolean;
 }) {
 	const read = useAction(api.doorActions.doorPosition);
-	/** Where each lockable door's bolt last read; absent = not read yet, or
-	 *  cleared by `reset`. A backend with no door provider stores
-	 *  `no-provider`; any other failed read stores `unknown`. */
-	const [positions, setPositions] = createSignal<
-		Partial<Record<LockSlot, DoorReading>>
-	>({});
+	const records = createRecords();
 	const checking = createCheckingSet();
 	const reads = createReadNumbers();
-	/** When each door last had a fresh read sent, or last landed
-	 *  `unlocking`/`locking`, and the timer of the one fresh read waiting out
-	 *  `FRESH_MIN_AGE_MS` after that. The stamp on a landed in-motion read is
-	 *  what makes its re-read wait a full `FRESH_MIN_AGE_MS`; without it the
-	 *  re-read would go out at once, an extra request the server would only
-	 *  serve from cache. */
+	/** When each door's fresh read was sent, or landed in motion. */
 	const freshSentAt = new Map<LockSlot, number>();
-	const freshTimers = createFreshTimers();
+	const freshTimers = createDoorTimers();
+	/** Separate from the fresh reads, so "Check again" still reads at once. */
+	const retries = createRetries((slot) => void readPosition(slot, false));
 	let isDisposed = false;
-	onCleanup(() => {
-		isDisposed = true;
-	});
-
-	function setPosition(slot: LockSlot, value: DoorReading | undefined) {
-		setPositions((current) => ({ ...current, [slot]: value }));
-	}
+	onCleanup(() => (isDisposed = true));
 
 	/** Reads a lockable door's position. Only the newest read of a door lands,
-	 *  so a slow poll cannot overwrite a fresher answer, and a routine read is
-	 *  skipped while the door's own re-check is in flight or an action's
-	 *  status holds the slot. */
+	 *  and a routine read is skipped while a re-check or an action holds the
+	 *  door. Any read in flight cancels a waiting retry: a failure of this one
+	 *  schedules its own. */
 	async function readPosition(slot: LockSlot, isFresh: boolean) {
 		if (!isFresh && (checking.has(slot) || options.hasStatus(slot))) return;
 		const id = reads.next(slot);
+		retries.cancel(slot);
 		if (isFresh) {
 			freshSentAt.set(slot, Date.now());
 			checking.start(slot);
 		}
-		const value = await fetchPosition(read, slot, isFresh);
+		const result = await fetchPosition(read, slot, isFresh);
 		if (isDisposed || !reads.isCurrent(slot, id)) return;
-		setPosition(slot, value);
+		if (result.isErr()) {
+			records.fail(slot, result.error.code);
+			checking.stop(slot);
+			retries.failed(slot, !UNCHANGING_REFUSALS.has(result.error.code));
+			return;
+		}
+		records.land(slot, result.value);
+		retries.forget(slot);
 		checking.stop(slot);
-		if (value !== "unlocking" && value !== "locking") return;
+		if (result.value !== "unlocking" && result.value !== "locking") return;
 
 		freshSentAt.set(slot, Date.now());
 		recheck(slot);
@@ -220,6 +352,7 @@ export function createDoorPositions(options: {
 	 *  read is in flight or waiting does nothing. */
 	function recheck(slot: LockSlot) {
 		if (checking.has(slot) || freshTimers.has(slot)) return;
+		retries.cancel(slot);
 		const wait =
 			(freshSentAt.get(slot) ?? -Infinity) +
 			FRESH_MIN_AGE_MS -
@@ -236,16 +369,17 @@ export function createDoorPositions(options: {
 	}
 
 	/** Forgets the reading and drops any read in flight or waiting, for an
-	 *  action about to move the bolt. */
+	 *  action about to move the bolt. A failed read after this is unknown at
+	 *  once, as there is no last reading to keep. */
 	function reset(slot: LockSlot) {
 		reads.next(slot);
 		freshTimers.cancel(slot);
-		setPosition(slot, undefined);
+		retries.reset(slot);
+		records.forget(slot);
 		checking.stop(slot);
 	}
 
-	// A reading never outlives the card that showed it: on disable, every
-	// door's reads in flight or waiting are dropped, then its reading.
+	// A reading never outlives the card that showed it: disable resets each door.
 	createPositionPoll(options.enabled, {
 		readSlot: (slot, isFresh) => {
 			void readPosition(slot, isFresh);
@@ -258,8 +392,7 @@ export function createDoorPositions(options: {
 
 	return {
 		/** The bolt's last reading; `undefined` until one lands. */
-		position: (slot: LockSlot): DoorReading | undefined =>
-			positions()[slot],
+		position: records.position,
 		/** Whether a re-check of the door is in flight or waiting. */
 		isChecking: (slot: LockSlot): boolean => checking.has(slot),
 		recheck,

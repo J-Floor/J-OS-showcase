@@ -2,6 +2,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
+import { storeLockFault } from "../test-stubs/storeLockFault.ts";
+
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema.ts";
@@ -439,6 +441,86 @@ describe("doorInternal door position cache", () => {
 				freshSince: 0,
 			})
 		).toBeNull();
+	});
+
+	it("serves an unknown position that the provider itself reported", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.doorInternal.clearDoorPositionCache, {
+			slot: "upstairs",
+		});
+		await backend.mutation(internal.doorInternal.writeDoorPositionCache, {
+			slot: "upstairs",
+			position: "unknown",
+			checkedAt: 1_000,
+		});
+		expect(
+			await backend.query(internal.doorInternal.readDoorPositionCache, {
+				slot: "upstairs",
+				freshSince: 0,
+			})
+		).toBe("unknown");
+	});
+
+	it("does not serve the marker an accepted action leaves, but keeps its check", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.doorInternal.writeDoorPositionCache, {
+			slot: "upstairs",
+			position: "locked",
+			checkedAt: 1_000,
+		});
+		await backend.mutation(internal.doorInternal.clearDoorPositionCache, {
+			slot: "upstairs",
+		});
+		expect(
+			await backend.query(internal.doorInternal.readDoorPositionCache, {
+				slot: "upstairs",
+				freshSince: 0,
+			})
+		).toBeNull();
+		expect(
+			await backend.query(internal.doorInternal.offlineEvidence, {
+				slot: "upstairs",
+			})
+		).toMatchObject({
+			lastPosition: { position: "unknown" },
+		});
+	});
+
+	it("offlineEvidence gives the stored condition, the poll's read time and the newest cached position in one read", async () => {
+		const backend = convexTest(schema, modules);
+		await storeLockFault(backend, {
+			slot: "upstairs",
+			fault: { phase: "offline" },
+			online: false,
+			readAt: 5_000,
+		});
+		await backend.mutation(internal.doorInternal.writeDoorPositionCache, {
+			slot: "upstairs",
+			position: "unknown",
+			checkedAt: 6_000,
+		});
+		expect(
+			await backend.query(internal.doorInternal.offlineEvidence, {
+				slot: "upstairs",
+			})
+		).toEqual({
+			condition: "offline",
+			readAt: 5_000,
+			lastPosition: { position: "unknown", checkedAt: 6_000 },
+		});
+	});
+
+	it("offlineEvidence of a door with no stored row or cache is working, unread, and never checked", async () => {
+		const backend = convexTest(schema, modules);
+		expect(
+			await backend.query(internal.doorInternal.offlineEvidence, {
+				slot: "downstairs",
+			})
+		).toEqual({
+			condition: "working",
+			readAt: undefined,
+			lastPosition: null,
+		});
 	});
 
 	it("keeps one row per slot on upsert", async () => {

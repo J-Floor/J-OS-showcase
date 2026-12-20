@@ -12,7 +12,7 @@ import {
 } from "@solidjs/testing-library";
 import { ConvexError } from "convex/values";
 import { err, ok } from "neverthrow";
-import { createSignal } from "solid-js";
+import { ErrorBoundary, createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 // `mutateAsync` is the unlock action, `lockAsync` the lock action,
@@ -27,6 +27,9 @@ const {
 	doorContacts,
 	attemptRows,
 	liveAttemptQueries,
+	notRespondingDoors,
+	notRespondingError,
+	contactsError,
 } = vi.hoisted(() => {
 	/** What `people.getCurrentPerson` returns; `undefined` = still loading.
 	 *  An explicit annotation (rather than a cast on the initial value) keeps
@@ -51,6 +54,23 @@ const {
 	/** How many `log.attempt` subscriptions are open: each `useQuery`
 	 *  opens one, its owner's cleanup closes it. */
 	const liveAttemptQueries = { count: 0 };
+	/** What `door.notRespondingDoors` returns; a list of slots. `read` is
+	 *  pointed at a signal below, so the card re-renders when it changes. */
+	const notRespondingDoors: { read: () => string[] | undefined } = {
+		read: () => [],
+	};
+	/** The failure `door.notRespondingDoors` answers with, if any: `get` and
+	 *  `set` are pointed at a signal below, so a failure can start after the
+	 *  card is up, as it does in the app. */
+	const notRespondingError: {
+		get: () => Error | null;
+		set: (error: Error | null) => void;
+	} = { get: () => null, set() {} };
+	/** The failure `door.doorContacts` answers with, if any (as above). */
+	const contactsError: {
+		get: () => Error | null;
+		set: (error: Error | null) => void;
+	} = { get: () => null, set() {} };
 	return {
 		mutateAsync: vi.fn(),
 		lockAsync: vi.fn(),
@@ -60,12 +80,37 @@ const {
 		doorContacts,
 		attemptRows,
 		liveAttemptQueries,
+		notRespondingDoors,
+		notRespondingError,
+		contactsError,
 	};
 });
 
 vi.mock("convex-solidjs", async () => {
 	const { getFunctionName } = await import("convex/server");
-	const { onCleanup } = await import("solid-js");
+	const { createMemo, onCleanup } = await import("solid-js");
+	/** Shaped as convex-solidjs answers: `error` and `data` are both memos,
+	 *  and `data` throws while the query has failed. That throw runs in the
+	 *  owner of the query, so an unguarded reader lets it reach the boundary. */
+	function libraryQuery<Value>(
+		read: () => Value,
+		failure: () => Error | null
+	) {
+		// convex-solidjs answers `undefined` for no error; the tests keep `null`.
+		const error = createMemo(() => failure() ?? undefined);
+		const data = createMemo(() => {
+			const failed = failure();
+			if (failed) throw failed;
+			return read();
+		});
+		return {
+			data,
+			error,
+			isLoading: () => false,
+			isStale: () => false,
+			refetch: () => {},
+		};
+	}
 	function openAttemptQuery() {
 		liveAttemptQueries.count += 1;
 		onCleanup(() => {
@@ -91,11 +136,15 @@ vi.mock("convex-solidjs", async () => {
 			const name = getFunctionName(reference);
 			if (name === "log:attempt") openAttemptQuery();
 			if (name === "door:doorContacts")
-				return {
-					data: () => doorContacts.value,
-					isLoading: () => false,
-					error: () => {},
-				};
+				return libraryQuery(
+					() => doorContacts.value,
+					contactsError.get
+				);
+			if (name === "door:notRespondingDoors")
+				return libraryQuery(
+					() => notRespondingDoors.read(),
+					notRespondingError.get
+				);
 			return name === "log:attempt"
 				? {
 						data: () =>
@@ -138,6 +187,16 @@ const [attemptRowsById, setAttemptRows] = createSignal<
 >({});
 // oxlint-disable-next-line solid-reactivity -- called from the card's tracked scope, which re-runs on a row change
 attemptRows.read = (id) => attemptRowsById()[id];
+const [notRespondingList, setNotRespondingList] = createSignal<string[]>([]);
+// oxlint-disable-next-line solid-reactivity -- called from the card's tracked scope, which re-runs on a list change
+notRespondingDoors.read = () => notRespondingList();
+const [notRespondingFailure, setNotRespondingFailure] =
+	createSignal<Error | null>(null);
+notRespondingError.get = notRespondingFailure;
+notRespondingError.set = setNotRespondingFailure;
+const [contactsFailure, setContactsFailure] = createSignal<Error | null>(null);
+contactsError.get = contactsFailure;
+contactsError.set = setContactsFailure;
 
 function attemptRow(
 	actuation: "accepted" | "actuated" | "unconfirmed",
@@ -166,6 +225,9 @@ beforeEach(() => {
 	positionAsync.mockReset();
 	fetchPresenceToken.mockReset();
 	doorContacts.value = null;
+	setNotRespondingList([]);
+	notRespondingError.set(null);
+	contactsError.set(null);
 	currentPerson.value = { tier: "member", stage: "active" };
 	fetchPresenceToken.mockResolvedValue(ok("tok"));
 	setAttemptRows({
@@ -179,6 +241,16 @@ beforeEach(() => {
 
 function renderCard(options: { wifiCard?: boolean } = {}) {
 	return render(() => <UnlockCard wifiCard={options.wifiCard === true} />);
+}
+
+/** The card under the page's error boundary: a throw that reaches it shows
+ *  the fallback text, and the buttons are gone. */
+function renderCardInBoundary() {
+	return render(() => (
+		<ErrorBoundary fallback={<p>the page crashed</p>}>
+			<UnlockCard />
+		</ErrorBoundary>
+	));
 }
 
 test("is shown to a member — app unlock is for everyone the door is open for", () => {
@@ -2148,4 +2220,305 @@ test("a downstairs unlock that opens the door buzzes once with the long pulse", 
 	} finally {
 		Reflect.deleteProperty(navigator, "vibrate");
 	}
+});
+
+test("after an upstairs unlock, a failed settling read shows both buttons at once, not the waiting state", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	try {
+		positionAsync.mockResolvedValueOnce("locked");
+		positionAsync.mockRejectedValue(new Error("boom"));
+		renderCard();
+		fireEvent.click(
+			await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(positionAsync).toHaveBeenLastCalledWith({
+			lock: "upstairs",
+			fresh: true,
+		});
+		expect(
+			await screen.findByRole("button", { name: UPSTAIRS_LOCK })
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: UPSTAIRS_UNLOCK })
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText("Checking the door…")
+		).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+const TROUBLE_BOTH =
+	"Upstairs door is having trouble. Try unlocking, or contact the board for the key box code.";
+const TROUBLE_LOCK_ONLY = "Upstairs door is having trouble. Try locking.";
+
+/** The warning's status box, or null when no warning is shown. */
+function troubleWarning(): HTMLElement | null {
+	return (
+		screen
+			.queryByText(/is having trouble/)
+			?.closest<HTMLElement>('[role="status"]') ?? null
+	);
+}
+
+function requiredWarning(): HTMLElement {
+	const box = troubleWarning();
+	if (!box) throw new Error("no warning shown");
+	return box;
+}
+
+test("a door not responding shows the warning above its one Unlock button, and keeps the button", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	const button = await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	const warning = requiredWarning();
+	expect(warning).toHaveTextContent(TROUBLE_BOTH);
+	expect(
+		warning.compareDocumentPosition(button) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+	expect(warning.querySelector("[data-icon]")).toHaveAttribute(
+		"aria-hidden",
+		"true"
+	);
+});
+
+test("a door not responding with both buttons shows the warning above the door's name and both buttons", async () => {
+	positionAsync.mockResolvedValue("unknown");
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	const name = await screen.findByText("Upstairs (4th floor)", {
+		selector: "p",
+	});
+	const unlockButton = screen.getByRole("button", { name: UPSTAIRS_UNLOCK });
+	const lockButton = screen.getByRole("button", { name: UPSTAIRS_LOCK });
+	const warning = requiredWarning();
+	expect(
+		warning.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+	expect(
+		name.compareDocumentPosition(unlockButton) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+	expect(lockButton).toBeInTheDocument();
+});
+
+test("an unlocked door not responding offers only Lock, and the warning says 'Try locking'", async () => {
+	positionAsync.mockResolvedValue("unlocked");
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	expect(await screen.findByText(TROUBLE_LOCK_ONLY)).toBeInTheDocument();
+	expect(
+		screen.getByRole("button", { name: UPSTAIRS_LOCK })
+	).toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: UPSTAIRS_UNLOCK })
+	).not.toBeInTheDocument();
+});
+
+test("the offline banner shows with no warning, even when the list names the door", async () => {
+	doorContacts.value = "Alex or Sam";
+	positionAsync.mockResolvedValue("offline");
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	expect(
+		await screen.findByText(
+			"Upstairs lock is disconnected — contact Alex or Sam for the key box code."
+		)
+	).toBeInTheDocument();
+	expect(troubleWarning()).not.toBeInTheDocument();
+});
+
+test("a pending position shows no warning, even when the list names the door", () => {
+	pendingPosition();
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	expect(troubleWarning()).not.toBeInTheDocument();
+});
+
+test("a door that is not in the list shows no warning", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["downstairs"]);
+	renderCard();
+	await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	expect(screen.queryByText(/Upstairs door is having trouble/)).toBeNull();
+	expect(
+		screen.getByText(
+			"Downstairs door is having trouble. Try unlocking, or contact the board for the key box code."
+		)
+	).toBeInTheDocument();
+});
+
+test("the warning appears and goes away when the list changes, without a reload", async () => {
+	positionAsync.mockResolvedValue("locked");
+	renderCard();
+	await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	expect(troubleWarning()).not.toBeInTheDocument();
+	setNotRespondingList(["upstairs"]);
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	setNotRespondingList([]);
+	await waitFor(() => {
+		expect(troubleWarning()).not.toBeInTheDocument();
+	});
+});
+
+test("the warning appearing does not take focus from a focused button", async () => {
+	positionAsync.mockResolvedValue("locked");
+	renderCard();
+	const button = await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	button.focus();
+	setNotRespondingList(["upstairs"]);
+	await screen.findByText(TROUBLE_BOTH);
+	expect(document.activeElement).toBe(button);
+});
+
+test("the warning stays in place while an unlock runs", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	fireEvent.click(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	);
+	expect(troubleWarning()).toBeInTheDocument();
+	await settle();
+	expect(troubleWarning()).toBeInTheDocument();
+});
+
+test("the warning's status element is mounted, and empty, before any warning, and the warning appears in it", async () => {
+	positionAsync.mockResolvedValue("locked");
+	renderCard();
+	await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	const status = document.querySelector<HTMLElement>('[role="status"]:empty');
+	expect(status).not.toBeNull();
+	setNotRespondingList(["upstairs"]);
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	expect(troubleWarning()).toBe(status);
+});
+
+test("a press keeps the warning on screen, as the same node, and does not replace its text", async () => {
+	positionAsync.mockResolvedValue("unknown");
+	setNotRespondingList(["upstairs"]);
+	lockAsync.mockReturnValue(new Promise(() => {}));
+	renderCard();
+	await screen.findByRole("button", { name: UPSTAIRS_UNLOCK });
+	const lockButton = await screen.findByRole("button", {
+		name: UPSTAIRS_LOCK,
+	});
+	const warning = requiredWarning();
+	expect(warning).toHaveTextContent(TROUBLE_BOTH);
+	fireEvent.click(lockButton);
+	expect(await screen.findByText("Sending…")).toBeInTheDocument();
+	expect(troubleWarning()).toBe(warning);
+	expect(warning).toHaveTextContent(TROUBLE_BOTH);
+});
+
+test("a press refused as offline hides the warning, and its result says the lock is disconnected", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["upstairs"]);
+	mutateAsync.mockResolvedValue({ status: "offline" });
+	renderCard();
+	fireEvent.click(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	);
+	expect(
+		await screen.findByText(/Upstairs lock is disconnected/)
+	).toBeInTheDocument();
+	expect(troubleWarning()).toBeNull();
+});
+
+test("the warning's status element is mounted while the bolt is unread, and gains its text in place", async () => {
+	const read = pendingPosition();
+	setNotRespondingList(["upstairs"]);
+	renderCard();
+	const statusBefore = Array.from(
+		document.querySelectorAll<HTMLElement>('[role="status"]')
+	).filter((node) => !node.hasAttribute("data-door-skeleton"));
+	read.resolve("locked");
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	expect(statusBefore).toContain(troubleWarning());
+});
+
+test("a failed warning query reads as no warning, and the buttons stay", async () => {
+	positionAsync.mockResolvedValue("locked");
+	notRespondingError.set(new Error("query failed"));
+	renderCard();
+	expect(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	).toBeInTheDocument();
+	expect(troubleWarning()).toBeNull();
+});
+
+test("a warning query that fails after the card is up keeps the buttons, and the page stays up", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["upstairs"]);
+	renderCardInBoundary();
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	notRespondingError.set(new Error("query failed"));
+	expect(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	).toBeInTheDocument();
+	expect(screen.queryByText("the page crashed")).toBeNull();
+	expect(troubleWarning()).toBeNull();
+});
+
+test("a warning query that fails, recovers and fails again is contained each time", async () => {
+	positionAsync.mockResolvedValue("locked");
+	setNotRespondingList(["upstairs"]);
+	renderCardInBoundary();
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	notRespondingError.set(new Error("first failure"));
+	expect(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	).toBeInTheDocument();
+	notRespondingError.set(null);
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	notRespondingError.set(new Error("second failure"));
+	expect(
+		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
+	).toBeInTheDocument();
+	expect(screen.queryByText("the page crashed")).toBeNull();
+	expect(troubleWarning()).toBeNull();
+});
+
+test("a contacts query that fails after the card is up reads as the board, and the page stays up", async () => {
+	positionAsync.mockResolvedValue("locked");
+	doorContacts.value = "Alex or Sam";
+	setNotRespondingList(["upstairs"]);
+	renderCardInBoundary();
+	expect(
+		await screen.findByText(
+			TROUBLE_BOTH.replace("the board", "Alex or Sam")
+		)
+	).toBeInTheDocument();
+	contactsError.set(new Error("contacts failed"));
+	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
+	expect(screen.queryByText("the page crashed")).toBeNull();
+	expect(
+		screen.getByRole("button", { name: UPSTAIRS_UNLOCK })
+	).toBeInTheDocument();
+});
+
+test("an offline lock keeps its banner through a failed read, with no buttons", async () => {
+	positionAsync.mockResolvedValueOnce("offline");
+	renderCard();
+	expect(
+		await screen.findByText(/Upstairs lock is disconnected/)
+	).toBeInTheDocument();
+	positionAsync.mockRejectedValue(new Error("boom"));
+	document.dispatchEvent(new Event("visibilitychange"));
+	await waitFor(() => {
+		expect(positionAsync).toHaveBeenCalledTimes(2);
+	});
+	expect(
+		screen.getByText(/Upstairs lock is disconnected/)
+	).toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: UPSTAIRS_UNLOCK })
+	).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: UPSTAIRS_LOCK })
+	).not.toBeInTheDocument();
 });

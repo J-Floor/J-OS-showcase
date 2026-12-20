@@ -59,6 +59,7 @@ test("a warning result settles upstairs after 5 s and reads the bolt fresh", () 
 		text: "Door didn't respond.",
 		link: null,
 		sticky: false,
+		lockOffline: false,
 	});
 	expect(door.slots.state("upstairs")).toEqual({
 		kind: "result",
@@ -67,6 +68,7 @@ test("a warning result settles upstairs after 5 s and reads the bolt fresh", () 
 		text: "Door didn't respond.",
 		link: null,
 		sticky: false,
+		lockOffline: false,
 	});
 	vi.advanceTimersByTime(4999);
 	expect(door.slots.state("upstairs").kind).toBe("result");
@@ -93,6 +95,7 @@ test("an error result vibrates the error pattern", () => {
 		text: "Couldn't open the door.",
 		link: null,
 		sticky: false,
+		lockOffline: false,
 	});
 	expect(vibrate).toHaveBeenCalledTimes(1);
 	expect(vibrate).toHaveBeenCalledWith([40, 60, 40]);
@@ -109,6 +112,7 @@ test("a sticky result stays after 10 s until dismissed", () => {
 		text: "Join the J floor Wi-Fi.",
 		link: "wifi",
 		sticky: true,
+		lockOffline: false,
 	});
 	vi.advanceTimersByTime(10_000);
 	expect(door.slots.state("upstairs")).toEqual({
@@ -118,6 +122,7 @@ test("a sticky result stays after 10 s until dismissed", () => {
 		text: "Join the J floor Wi-Fi.",
 		link: "wifi",
 		sticky: true,
+		lockOffline: false,
 	});
 	door.slots.dispatch("upstairs", { type: "dismiss" });
 	expect(door.slots.state("upstairs")).toEqual({
@@ -225,6 +230,7 @@ test("withdrawing door access resets every slot to its initial state", () => {
 		text: "Door didn't respond.",
 		link: null,
 		sticky: false,
+		lockOffline: false,
 	});
 	door.setEnabled(false);
 	expect(door.slots.state("upstairs")).toEqual({ kind: "pending" });

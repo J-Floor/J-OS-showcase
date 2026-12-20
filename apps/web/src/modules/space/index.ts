@@ -17,6 +17,7 @@ export const spaceModule: ModuleManifest = {
 	listQueries: [
 		{ query: api.people.getCurrentPerson },
 		{ query: api.door.doorContacts },
+		{ query: api.door.notRespondingDoors },
 		{
 			query: api.wifi.get,
 			needs: { action: "view", subject: "SpaceInfo" },

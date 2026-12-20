@@ -189,6 +189,7 @@ import type * as lib_occupancy_provider from "../lib/occupancy/provider.js";
 import type * as lib_occupancy_update from "../lib/occupancy/update.js";
 import type * as lib_occupancy_webhook from "../lib/occupancy/webhook.js";
 import type * as lib_occupancyProviderEnv from "../lib/occupancyProviderEnv.js";
+import type * as lib_offlineAnswer from "../lib/offlineAnswer.js";
 import type * as lib_onboardingSteps from "../lib/onboardingSteps.js";
 import type * as lib_pairing_http from "../lib/pairing/http.js";
 import type * as lib_pairing_secrets from "../lib/pairing/secrets.js";
@@ -507,6 +508,7 @@ declare const fullApi: ApiFromModules<{
   "lib/occupancy/update": typeof lib_occupancy_update;
   "lib/occupancy/webhook": typeof lib_occupancy_webhook;
   "lib/occupancyProviderEnv": typeof lib_occupancyProviderEnv;
+  "lib/offlineAnswer": typeof lib_offlineAnswer;
   "lib/onboardingSteps": typeof lib_onboardingSteps;
   "lib/pairing/http": typeof lib_pairing_http;
   "lib/pairing/secrets": typeof lib_pairing_secrets;
