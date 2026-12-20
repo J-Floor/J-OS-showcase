@@ -699,6 +699,15 @@ function isRepositoryReadingCandidate(
 }
 
 const WILDCARD = /[*?{[]/;
+const SPACE = /\s/;
+/** Some text of a file name, or a wildcard over folders. A lone `*` is an operator or the end of a comment. */
+const NAMES_FILES = /\w{2}|\*\*/;
+
+function isFilePattern(quoted: string): boolean {
+	return (
+		WILDCARD.test(quoted) && NAMES_FILES.test(quoted) && !SPACE.test(quoted)
+	);
+}
 
 /**
  * True when the test lists by a pattern that matches one of the files. A pattern that starts
@@ -711,7 +720,7 @@ function listsByPattern(
 ): boolean {
 	const patterns = quotedPathsIn(
 		namersOf(sources, listersIn(sources))
-	).filter((quoted) => WILDCARD.test(quoted));
+	).filter((quoted) => isFilePattern(quoted));
 	return patterns.some((pattern) => {
 		const glob = new Bun.Glob(pattern);
 		const isAnchored = pattern.includes("/") && !/^[*!]/.test(pattern);

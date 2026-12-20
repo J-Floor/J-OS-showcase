@@ -136,6 +136,17 @@ describe("a test that reads files is a candidate when any file of its package ch
 		expect(packageTestsFor(root, "libs/one/a.ts")).toEqual([]);
 	});
 
+	test("a lone wildcard in a listing helper is no file pattern", () => {
+		const root = repositoryWith({
+			"notes/plan.md": "# Plan\n",
+			"pkg/stubs/sources.ts":
+				'import { readdirSync } from "node:fs";\nexport const sources = () => readdirSync("server");\nexport const end = (text: string) => text.indexOf("*/");\n',
+			"pkg/src/scan.test.ts":
+				'import { sources } from "../stubs/sources.ts";\nexport const t = sources();\n',
+		});
+		expect(packageTestsFor(root, "notes/plan.md")).toEqual([]);
+	});
+
 	test("a folder that a listing test names to skip it does not narrow the listing", () => {
 		const root = repositoryWith({
 			"pkg/server/a.ts": "export const a = 1;\n",
