@@ -3,7 +3,7 @@
 		"solid-compiler": {
 			"repo": "J-Floor/solid-1x-compiler",
 			"tag": "jos-v0.1.1",
-			"rev": "941790a8811e8a23a054755179577abf75839993",
+			"rev": "a561f5f6ecabc15b6629245579912dedeba8b74d",
 			"build": "packages/compiler/scripts/build-dist.sh",
 			"entry": "index.js",
 			"platforms": {
@@ -40,7 +40,7 @@
 		"sasso": {
 			"repo": "J-Floor/sasso",
 			"tag": "jos-v0.23.2-1",
-			"rev": "29789a4309c33face49d7eb38afe847c28223c51",
+			"rev": "352706771cd600504862fc9dcf1f869c2a6b8132",
 			"build": "napi/build-dist.sh",
 			"entry": "native.mjs",
 			"platforms": {
