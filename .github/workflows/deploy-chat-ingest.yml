@@ -1,0 +1,82 @@
+name: Deploy chat bot
+
+# Builds a chat-ingest release (bundled listener and extractor, sidecar, units)
+# and uploads it to the bot's inbox on the VPS. The deploy key is locked there
+# (rrsync, write-only) to /var/lib/chat-ingest-inbox; chat-ingest-activate.path
+# on the box sees the upload, checks it and switches /opt/chat-ingest/current.
+# The box never pulls from GitHub. See docs/DEPLOYMENT.md, "Chat bot".
+#   gh workflow run deploy-chat-ingest.yml
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-chat-ingest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The affected check reads the last successful run of this workflow.
+  actions: read
+
+jobs:
+  deploy:
+    name: Chat bot release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      # Skips the deploy when the push changed nothing @j-os/chat-ingest ships from.
+      - name: Check whether the bot changed
+        id: scope
+        uses: ./.github/actions/affected
+        with:
+          package: "@j-os/chat-ingest"
+          workflow: .github/workflows/deploy-chat-ingest.yml
+
+      # Until the box is provisioned for the bot (infra/ansible, role chat_ingest)
+      # and the key is stored, there is nowhere to ship to: skip, do not fail.
+      - name: Check the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY_CHAT_INGEST }}
+          AFFECTED: ${{ steps.scope.outputs.affected }}
+        run: |
+          if [ "$AFFECTED" != "true" ]; then
+            echo "ship=false" >>"$GITHUB_OUTPUT"
+          elif [ -z "$KEY" ]; then
+            echo "::notice::DEPLOY_SSH_KEY_CHAT_INGEST is not set; the bot is not provisioned yet, nothing shipped."
+            echo "ship=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "ship=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.key.outputs.ship == 'true'
+        uses: ./.github/actions/install
+
+      - name: Test the bot
+        if: steps.key.outputs.ship == 'true'
+        run: bun run --filter @j-os/chat-ingest test
+
+      - name: Build release
+        if: steps.key.outputs.ship == 'true'
+        run: bash apps/chat-ingest/deploy/build-release.sh "$RUNNER_TEMP/chat-ingest-release" "$GITHUB_SHA"
+
+      - name: Ship release to VPS
+        if: steps.key.outputs.ship == 'true'
+        uses: ./.github/actions/ship-dist
+        with:
+          source: ${{ runner.temp }}/chat-ingest-release
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY_CHAT_INGEST }}
+          key-name: chat_ingest_key
+          host: ${{ secrets.DEPLOY_HOST }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

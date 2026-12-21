@@ -136,6 +136,8 @@ describe("snapshot", () => {
 		expect(isExcludedPath(".claudex/a")).toBe(false);
 		expect(isExcludedPath(".agents/skills/x/SKILL.md")).toBe(true);
 		expect(isExcludedPath(".github/dependabot.yml")).toBe(true);
+		expect(isExcludedPath("infra/tofu/server.tf")).toBe(true);
+		expect(isExcludedPath("infrastructure/a")).toBe(false);
 	});
 
 	test("fails on a bad ref", async () => {

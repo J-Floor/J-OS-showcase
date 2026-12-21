@@ -1,0 +1,10 @@
+[Unit]
+Description=Activate a chat-ingest release when CI uploads one
+
+[Path]
+# CI uploads both files with rsync --delay-updates; either may land last.
+PathChanged=/var/lib/chat-ingest-inbox/release.json
+PathChanged=/var/lib/chat-ingest-inbox/release.tar.gz
+
+[Install]
+WantedBy=multi-user.target

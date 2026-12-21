@@ -6,9 +6,10 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=chat-ingest
-WorkingDirectory=/srv/jfloor/apps/chat-ingest
+# The release CI deployed last (chat-ingest-activate switches it).
+WorkingDirectory=/opt/chat-ingest/current
 EnvironmentFile=/etc/chat-ingest/env
-ExecStart=/home/chat-ingest/.bun/bin/bun src/extract/main.ts
+ExecStart=/home/chat-ingest/.bun/bin/bun app/extract/main.js
 Nice=10
 TimeoutStartSec=2h
 NoNewPrivileges=yes

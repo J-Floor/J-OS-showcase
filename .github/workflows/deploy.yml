@@ -150,7 +150,7 @@ jobs:
           dist: apps/web/dist
 
       # Ship the built static SPA to the VPS, where Caddy serves it from
-      # /srv/jfloor/apps/web/dist. The deploy key is locked (rrsync, write-only,
+      # /srv/www/app. The deploy key is locked (rrsync, write-only,
       # no shell) to that directory, so the rsync target "." maps to it.
       - name: Ship SPA build to VPS
         if: steps.scope.outputs.affected == 'true'

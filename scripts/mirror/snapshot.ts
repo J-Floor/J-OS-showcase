@@ -14,6 +14,7 @@ const EXCLUDED_PATHS: readonly string[] = [
 	".github/dependabot.yml",
 	"AGENTS.md",
 	"docs/DEPLOYMENT.md",
+	"infra",
 	"scripts/agent-guard.test.ts",
 	"scripts/agent-guard.ts",
 ];

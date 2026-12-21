@@ -5,9 +5,10 @@ Wants=network-online.target
 
 [Service]
 User=chat-ingest
-WorkingDirectory=/srv/jfloor/apps/chat-ingest
+# The release CI deployed last (chat-ingest-activate switches it).
+WorkingDirectory=/opt/chat-ingest/current
 EnvironmentFile=/etc/chat-ingest/env
-ExecStart=/home/chat-ingest/.bun/bin/bun src/listener/main.ts
+ExecStart=/home/chat-ingest/.bun/bin/bun app/listener/main.js
 Restart=on-failure
 # Exit status 3 means the bot was logged out or is not linked: restarting cannot fix that, a person must link it.
 RestartPreventExitStatus=3

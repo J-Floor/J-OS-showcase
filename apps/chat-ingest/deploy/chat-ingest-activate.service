@@ -1,0 +1,11 @@
+[Unit]
+Description=Activate the uploaded chat-ingest release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/chat-ingest-activate
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/chat-ingest
+ProtectHome=read-only
+PrivateTmp=yes
