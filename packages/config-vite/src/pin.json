@@ -1,22 +1,22 @@
 {
 	"repo": "J-Floor/turbo-test",
-	"tag": "jos-v0.8.11-4",
+	"tag": "jos-v0.8.11-5",
 	"platforms": {
 		"darwin-arm64": {
 			"asset": "turbo-test-darwin-arm64",
-			"sha256": "dafa2cb7146b2dd1494b0cc4622cf7190345390434094e5379301a8d046a68df"
+			"sha256": "b8ffdbcc2d4236b1043babab148d5a24c8818bb6b97832b7d696ca787f130cc3"
 		},
 		"linux-arm64": {
 			"asset": "turbo-test-linux-arm64",
-			"sha256": "fdf07962e9ddd7e7b940f827f7b60a697692d5b5b6c8d55c783a796d0d9f2f7e"
+			"sha256": "6307e9d9d718adb3c40ded83f1335fb7073ff72ccc8a30db25e19c6787177a65"
 		},
 		"linux-x64": {
 			"asset": "turbo-test-linux-x64",
-			"sha256": "7433de16f1a2d7d0362f7e96a47073afab58b16b3b0832955620910930b02b57"
+			"sha256": "4e13ef32f52c46ed2c73666971e9f5e40d1de556ab747522af496e7fd93199c8"
 		},
 		"win32-x64": {
 			"asset": "turbo-test-win32-x64.exe",
-			"sha256": "7c658563ea5b6d8c1b7b7546c9fc42d82ba0e4a751cc786ef38c02c539419c01"
+			"sha256": "c2623707c1c6ae3c526ff14deab5e1f6a9ad1bb73a004a7b3ca09ffac6163d44"
 		}
 	}
 }
