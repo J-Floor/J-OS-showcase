@@ -21,19 +21,6 @@ export type LegacyItem = {
 
 export const LEGACY: LegacyItem[] = [
 	{
-		name: "tour-seen",
-		what: "The retired onboarding.tourSeen field, still set because builds from before #286 run the tour while it is missing.",
-		since: "2026-11-14",
-		exit: { kind: "builds", before: UNTRACKED_ONLY },
-		files: [
-			"apps/web/convex/legacy/restoreTourSeen.ts",
-			"apps/web/convex/legacy/restoreTourSeen.test.ts",
-			"apps/web/convex/legacy/clearTourSeen.test.ts",
-		],
-		dataStep:
-			"Before merging, run in prod, in order: `bunx convex run legacy/restoreTourSeen:clearTourSeen '{\"dryRun\":true}' --prod`, then `bunx convex run legacy/restoreTourSeen:clearTourSeen --prod`, then the dry run again. The real run schedules the later pages, so wait for them to finish before the last dry run. Its `set` must be 0 on every page: pass `continueCursor` back as `cursor` until `isDone`. Builds from before #286 then show the retired tour once more.",
-	},
-	{
 		name: "board-contacts-name-pair",
 		what: "people.listBoardContacts returns firstName and lastName beside name, for builds from before the directory read name: the member's board contacts names showed blank on those builds.",
 		since: "2026-12-13",

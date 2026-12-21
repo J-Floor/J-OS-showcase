@@ -448,13 +448,6 @@ export default defineSchema({
 						})
 					)
 				),
-				// legacy:start tour-seen
-				// Retired with the Welcome Tour: the current app neither reads nor
-				// writes it. App builds cached from before the removal still run
-				// the tour while it is missing, so it stays set
-				// (legacy/restoreTourSeen.ts; exit in legacy/registry.ts).
-				tourSeen: v.optional(v.boolean()),
-				// legacy:end tour-seen
 			})
 		),
 		// When this person dismissed the one-time "Getting in" intro (how the

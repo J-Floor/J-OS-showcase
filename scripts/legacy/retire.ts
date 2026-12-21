@@ -1,7 +1,7 @@
 /**
  * Deletes one legacy item's code mechanically: its whole files, its marked
- * blocks in every tracked file, its registry entry, and a raised MIN_BUILD for
- * a builds item. Then writes the retire plan. Run from a checkout of the repo.
+ * blocks in every tracked file, its registry entry and its modules in the
+ * generated Convex API types; raises MIN_BUILD for a builds item. Then writes the retire plan. Run from a checkout of the repo.
  */
 import { execFileSync } from "node:child_process";
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -34,6 +34,8 @@ export type RetireResult = {
 
 const REGISTRY_PATH = "apps/web/convex/legacy/registry.ts";
 const MIN_BUILD_PATH = "apps/web/convex/legacy/minBuild.ts";
+const CONVEX_DIRECTORY = "apps/web/convex/";
+const CONVEX_API_PATH = `${CONVEX_DIRECTORY}_generated/api.d.ts`;
 const PLANS_DIRECTORY = "docs/superpowers/plans";
 const MIN_BUILD_LINE = /export const MIN_BUILD = [^;]+;/;
 const MIN_BUILD_VALUE = /export const MIN_BUILD = ([^;]+);/;
@@ -199,6 +201,48 @@ function raiseMinBuild(
 	return ok({ value, isChanged });
 }
 
+/** The generated Convex API without the import and the entry of each deleted
+ *  module. A deleted file it does not list (a test) changes nothing. */
+function withoutModules(text: string, files: string[]): string {
+	const dropped = new Set<string>();
+	for (const file of files) {
+		if (!file.startsWith(CONVEX_DIRECTORY)) continue;
+		const path = file.slice(CONVEX_DIRECTORY.length).replace(/\.ts$/, "");
+		const alias = path.replaceAll(/\W/g, "_");
+		dropped.add(`import type * as ${alias} from "../${path}.js";`);
+		dropped.add(`${path}: typeof ${alias};`);
+		dropped.add(`"${path}": typeof ${alias};`);
+	}
+	return text
+		.split("\n")
+		.filter((line) => !dropped.has(line.trim()))
+		.join("\n");
+}
+
+/** Drops the item's deleted modules from the committed Convex API types, which
+ *  no codegen run refreshes here. Returns whether the file changed. */
+function removeFromConvexApi(
+	root: string,
+	files: string[]
+): Result<boolean, string> {
+	if (!files.some((file) => file.startsWith(CONVEX_DIRECTORY)))
+		return ok(false);
+	const text = readText(root, CONVEX_API_PATH);
+	if (text.isErr()) return err(text.error);
+	const updated = withoutModules(text.value, files);
+	if (updated === text.value) return ok(false);
+	return writeText(root, CONVEX_API_PATH, updated).map(() => true);
+}
+
+/** Deletes the item's whole files. Returns whether the generated Convex API
+ *  changed with them. */
+function removeFiles(root: string, files: string[]): Result<boolean, string> {
+	if (files.length === 0) return ok(false);
+	const removed = git(root, ["rm", "-q", "--", ...files]);
+	if (removed.isErr()) return err(removed.error);
+	return removeFromConvexApi(root, files);
+}
+
 function exitText(item: LegacyItem): string {
 	const exit = item.exit;
 	if (exit.kind === "date") return `the day after ${exit.after} has started`;
@@ -260,10 +304,8 @@ export function retire(
 	const item = items.find((candidate) => candidate.name === name);
 	if (item === undefined) return err(`no legacy item named ${name}`);
 
-	if (item.files.length > 0) {
-		const removed = git(root, ["rm", "-q", "--", ...item.files]);
-		if (removed.isErr()) return err(removed.error);
-	}
+	const convexApi = removeFiles(root, item.files);
+	if (convexApi.isErr()) return err(convexApi.error);
 	const markedFiles = removeMarkedBlocks(root, name);
 	if (markedFiles.isErr()) return err(markedFiles.error);
 	const registry = removeRegistryEntry(root, name);
@@ -275,6 +317,7 @@ export function retire(
 		...markedFiles.value,
 		REGISTRY_PATH,
 		...(minBuild.value.isChanged ? [MIN_BUILD_PATH] : []),
+		...(convexApi.value ? [CONVEX_API_PATH] : []),
 	];
 	const planPath = join(root, PLANS_DIRECTORY, `${today}-retire-${name}.md`);
 	const plan = writePlan(

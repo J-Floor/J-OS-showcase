@@ -1161,9 +1161,6 @@ describe("the machine owns every member and guest write", () => {
 					accessUntil: Date.now() + 86_400_000,
 					onboarding: {
 						steps: { document: { completedAt: 1 } },
-						// legacy:start tour-seen
-						tourSeen: true,
-						// legacy:end tour-seen
 					},
 				});
 				await context.db.insert("signatures", {
@@ -1187,10 +1184,6 @@ describe("the machine owns every member and guest write", () => {
 			expect(person?.stage).toBe("onboarding");
 			expect(person?.onboarding?.steps.document).toBeUndefined();
 			expect(person?.accessUntil).toBeUndefined();
-			// legacy:start tour-seen
-			// The tour never re-runs on a promotion.
-			expect(person?.onboarding?.tourSeen).toBe(true);
-			// legacy:end tour-seen
 
 			// Property: promoting a guest sends the upgrade email (not the fresh
 			// approval one) and does not touch the door. Asserting the scheduled

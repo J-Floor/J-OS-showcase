@@ -27,6 +27,9 @@ const MIN_BUILD_PATH = "apps/web/convex/legacy/minBuild.ts";
 const REGISTRY_PATH = "apps/web/convex/legacy/registry.ts";
 const APP_PATH = "apps/web/convex/app.ts";
 const WHOLE = "apps/web/convex/legacy/whole.ts";
+const TOP_LEVEL = "apps/web/convex/oldEvents.ts";
+const WHOLE_TEST = "apps/web/convex/legacy/whole.test.ts";
+const CONVEX_API_PATH = "apps/web/convex/_generated/api.d.ts";
 const UNTRACKED = "0000-01-01T00:00Z";
 
 // Mirrors the header of the real registry.ts: the builds.ts import is the
@@ -49,6 +52,22 @@ function item(
 	files: string[] = []
 ): LegacyItem {
 	return { name, what: `${name}.`, since: "2026-11-14", exit, files };
+}
+
+function moduleAlias(path: string): string {
+	return path.replaceAll("/", "_");
+}
+
+/** A generated Convex API that lists `modules`, given as [path, key]. */
+function convexApiText(modules: [path: string, key: string][]): string {
+	const imports = modules.map(
+		([path]) =>
+			`import type * as ${moduleAlias(path)} from "../${path}.js";\n`
+	);
+	const entries = modules.map(
+		([path, key]) => `  ${key}: typeof ${moduleAlias(path)};\n`
+	);
+	return `${imports.join("")}\ndeclare const fullApi: ApiFromModules<{\n${entries.join("")}}>;\n`;
 }
 
 const DATE_EXIT = '{ kind: "date", after: "2026-12-31" }';
@@ -106,6 +125,15 @@ beforeEach(() => {
 	write(MIN_BUILD_PATH, readFileSync(REAL_MIN_BUILD, "utf8"));
 	write(WHOLE, "export const whole = 1;\n");
 	write(
+		CONVEX_API_PATH,
+		convexApiText([
+			["app", "app"],
+			["legacy/whole", '"legacy/whole"'],
+			["legacy/wholeOther", '"legacy/wholeOther"'],
+			["oldEvents", "oldEvents"],
+		])
+	);
+	write(
 		APP_PATH,
 		"export const a = 1;\n// legacy:start old-builds\nconst b = 2;\n// legacy:replace const b = 3;\n// legacy:end old-builds\nexport const c = b;\n"
 	);
@@ -157,6 +185,7 @@ describe("retire", () => {
 			APP_PATH,
 			REGISTRY_PATH,
 			MIN_BUILD_PATH,
+			CONVEX_API_PATH,
 		]);
 
 		const plan = read(
@@ -169,6 +198,25 @@ describe("retire", () => {
 		);
 		expect(result.planPath).toBe(
 			join(root, `docs/superpowers/plans/${TODAY}-retire-old-builds.md`)
+		);
+	});
+
+	test("drops only the deleted modules from the generated Convex API", () => {
+		write(TOP_LEVEL, "export const old = 1;\n");
+		write(WHOLE_TEST, "export {};\n");
+		commit();
+		const old = item("old-builds", { kind: "builds", before: UNTRACKED }, [
+			WHOLE,
+			WHOLE_TEST,
+			TOP_LEVEL,
+		]);
+		okOf(retire(root, "old-builds", TODAY, [old]));
+
+		expect(read(CONVEX_API_PATH)).toBe(
+			convexApiText([
+				["app", "app"],
+				["legacy/wholeOther", '"legacy/wholeOther"'],
+			])
 		);
 	});
 

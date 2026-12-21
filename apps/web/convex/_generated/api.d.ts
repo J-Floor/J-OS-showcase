@@ -92,7 +92,6 @@ import type * as legacy_logCompat from "../legacy/logCompat.js";
 import type * as legacy_markers from "../legacy/markers.js";
 import type * as legacy_minBuild from "../legacy/minBuild.js";
 import type * as legacy_registry from "../legacy/registry.js";
-import type * as legacy_restoreTourSeen from "../legacy/restoreTourSeen.js";
 import type * as legacy_retiredDoorAlerts from "../legacy/retiredDoorAlerts.js";
 import type * as lib_activity_backfillField from "../lib/activity/backfillField.js";
 import type * as lib_activity_details from "../lib/activity/details.js";
@@ -411,7 +410,6 @@ declare const fullApi: ApiFromModules<{
   "legacy/markers": typeof legacy_markers;
   "legacy/minBuild": typeof legacy_minBuild;
   "legacy/registry": typeof legacy_registry;
-  "legacy/restoreTourSeen": typeof legacy_restoreTourSeen;
   "legacy/retiredDoorAlerts": typeof legacy_retiredDoorAlerts;
   "lib/activity/backfillField": typeof lib_activity_backfillField;
   "lib/activity/details": typeof lib_activity_details;
