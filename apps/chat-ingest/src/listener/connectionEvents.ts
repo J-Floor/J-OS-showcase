@@ -1,13 +1,18 @@
 import { DisconnectReason } from "@whiskeysockets/baileys";
 
 import type { Config } from "../config.ts";
-import { META_KEYS, type MessageStore } from "../store.ts";
+import { META_KEYS, RETENTION_MS, type MessageStore } from "../store.ts";
 
-import { toStoredMessage, type RawMessage } from "./toStoredMessage.ts";
+import {
+	hashOf,
+	senderOf,
+	toStoredMessage,
+	type RawMessage,
+} from "./toStoredMessage.ts";
 
 type ListenerStore = Pick<
 	MessageStore,
-	"add" | "setMeta" | "getMeta" | "deleteMeta"
+	"add" | "nameSender" | "setMeta" | "getMeta" | "deleteMeta"
 >;
 
 type ConnectionUpdate = {
@@ -73,7 +78,14 @@ type Routing = Pick<Config, "isDiscovery" | "groupId" | "senderSalt"> & {
 	store: ListenerStore;
 	groupIdsSeen: Set<string>;
 	reportGroup: (jid: string) => void;
+	now: number;
 };
+
+/** History arrives in any order, so an older message never moves the time back. */
+function recordLastMessage(store: ListenerStore, sentAt: number): void {
+	const last = Number(store.getMeta(META_KEYS.lastMessageAt) ?? 0);
+	if (sentAt > last) store.setMeta(META_KEYS.lastMessageAt, String(sentAt));
+}
 
 /** Stores the watched group's messages; in discovery mode it only reports each group id once and stores nothing. */
 export function routeUpsert(messages: RawMessage[], routing: Routing): void {
@@ -93,8 +105,69 @@ export function routeUpsert(messages: RawMessage[], routing: Routing): void {
 			routing.groupId,
 			routing.senderSalt
 		);
-		if (!stored) continue;
+		if (!stored || stored.sentAt < routing.now - RETENTION_MS) continue;
 		store.add(stored);
-		store.setMeta(META_KEYS.lastMessageAt, String(stored.sentAt));
+		if (stored.senderName !== "")
+			store.nameSender(stored.senderHash, stored.senderName);
+		recordLastMessage(store, stored.sentAt);
 	}
+}
+
+/** The contact fields the bot reads (a subset of Baileys' Contact). */
+type RawContact = {
+	id?: string | null;
+	/** The name people chose for themselves; the phone's address book is never read. */
+	notify?: string | null;
+};
+
+/** What history brought so far, in memory only: names and messages come in any order. */
+export type HistoryPeople = {
+	names: Map<string, string>;
+	nameless: Set<string>;
+};
+
+type HistoryRouting = Routing & {
+	people: HistoryPeople;
+	personIdOf: (chatId: string) => Promise<string>;
+};
+
+/** Senders of the watched group whose messages came without a name. */
+function namelessSenders(messages: RawMessage[], groupId: string): string[] {
+	return messages.flatMap((raw) => {
+		const sender = senderOf(raw);
+		return raw.key.remoteJid === groupId && sender && !raw.pushName
+			? [sender]
+			: [];
+	});
+}
+
+/**
+ * Stores the messages WhatsApp hands over when the bot is linked, then names
+ * the senders that came without a name. Discovery skips history: it would list
+ * every group on the phone, not the one a person just wrote in.
+ */
+export async function routeHistory(
+	history: { messages: RawMessage[]; contacts: RawContact[] },
+	routing: HistoryRouting
+): Promise<void> {
+	if (routing.isDiscovery) return;
+	const { people, personIdOf, senderSalt, store } = routing;
+	routeUpsert(history.messages, routing);
+	for (const sender of namelessSenders(history.messages, routing.groupId))
+		people.nameless.add(sender);
+	for (const { id, notify } of history.contacts)
+		if (id && notify) people.names.set(id, notify);
+	const names = new Map(
+		await Promise.all(
+			[...people.names].map(
+				async ([id, name]) => [await personIdOf(id), name] as const
+			)
+		)
+	);
+	await Promise.all(
+		[...people.nameless].map(async (sender) => {
+			const name = names.get(await personIdOf(sender));
+			if (name) store.nameSender(hashOf(senderSalt, sender), name);
+		})
+	);
 }

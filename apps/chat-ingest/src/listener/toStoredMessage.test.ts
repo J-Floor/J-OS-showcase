@@ -29,6 +29,20 @@ describe("toStoredMessage", () => {
 		expect(stored?.senderHash).toMatch(/^[0-9a-f]{64}$/);
 		expect(stored?.senderHash).not.toContain("member-a");
 	});
+	it("takes the sender from beside the key, where history keeps it", () => {
+		const { participant, ...key } = base.key;
+		const live = toStoredMessage(base, GROUP, "salt");
+		expect(
+			toStoredMessage({ ...base, key, participant }, GROUP, "salt")
+		).toEqual(live);
+		expect(toStoredMessage({ ...base, key }, GROUP, "salt")).toBeNull();
+	});
+	it("reads a disappearing message", () => {
+		const message = { ephemeralMessage: { message: base.message } };
+		expect(toStoredMessage({ ...base, message }, GROUP, "salt")?.text).toBe(
+			base.message.conversation
+		);
+	});
 	it("reads extended text, the quoted id and mentions", () => {
 		const stored = toStoredMessage(
 			{

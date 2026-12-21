@@ -24,6 +24,7 @@ import { buildThreads } from "../pipeline/threads.ts";
 import { describePostError, type PostError } from "../post.ts";
 import {
 	META_KEYS,
+	RETENTION_MS,
 	storeError,
 	type MessageStore,
 	type StoredMessage,
@@ -31,10 +32,9 @@ import {
 } from "../store.ts";
 
 const OPINION_WINDOW_DAYS = 3;
-const RETENTION_DAYS = 30;
 const OPINION_WINDOW_MS = OPINION_WINDOW_DAYS * MS_PER_DAY;
-const RETENTION_MS = RETENTION_DAYS * MS_PER_DAY;
-const BATCH_LIMIT = 1000;
+/** The models need about 40 minutes for this many, and the unit stops a run after two hours. */
+const BATCH_LIMIT = 300;
 /** A reconnect within this long does not count as a lost connection. */
 const DISCONNECTED_GRACE_MS = 3_600_000;
 /** Keeps each POST body well under the Convex HTTP request size limit. */
@@ -117,13 +117,17 @@ function saveKnown(
 	store.setMeta(META_KEYS.knownEvents, JSON.stringify([...kept, ...fresh]));
 }
 
-/** Threads in the last three days whose newest message is new tonight: older threads were posted before. */
+/**
+ * Threads whose newest message is new tonight: older threads were posted before.
+ * They are built from three days before the oldest new message, so a backlog
+ * (history, or nights that failed) is read whole.
+ */
 function opinionMessages(
 	store: MessageStore,
 	pending: Set<string>,
-	now: number
+	oldestPendingAt: number
 ): StoredMessage[] {
-	return buildThreads(store.since(now - OPINION_WINDOW_MS))
+	return buildThreads(store.since(oldestPendingAt - OPINION_WINDOW_MS))
 		.filter((thread) => {
 			const last = thread.at(-1);
 			return last !== undefined && pending.has(last.id);
@@ -284,7 +288,7 @@ export async function runNight(deps: Deps): Promise<Result<Counts, RunError>> {
 	);
 	const opinions = await stage("opinions", deps.log, async () => {
 		const found = await extractOpinions(
-			opinionMessages(store, pending, now),
+			opinionMessages(store, pending, messages[0]?.sentAt ?? now),
 			deps
 		);
 		return found.map((suggestions) =>

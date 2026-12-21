@@ -7,10 +7,13 @@ import {
 	applyConnectionUpdate,
 	linkOutcome,
 	recordLoggedOut,
+	routeHistory,
 	routeUpsert,
 } from "./connectionEvents.ts";
 
 const GROUP = "123@g.us";
+const SENT_AT = 1_790_000_000;
+const DAY = 86_400;
 const base = { isDiscovery: false, groupId: GROUP, senderSalt: "salt" };
 function routing(
 	overrides: Partial<Parameters<typeof routeUpsert>[1]> & {
@@ -21,6 +24,7 @@ function routing(
 		...base,
 		groupIdsSeen: new Set<string>(),
 		reportGroup: vi.fn(),
+		now: SENT_AT * 1000,
 		...overrides,
 	};
 }
@@ -30,11 +34,11 @@ afterEach(() => {
 	store = undefined;
 });
 
-function text(id: string, jid: string) {
+function text(id: string, jid: string, sentAt = SENT_AT) {
 	return {
 		key: { remoteJid: jid, id, participant: "member@example.com" },
 		pushName: "Ada Example",
-		messageTimestamp: 1_790_000_000,
+		messageTimestamp: sentAt,
 		message: { conversation: `text ${id}` },
 	};
 }
@@ -93,6 +97,12 @@ describe("routeUpsert", () => {
 		expect(store.unprocessed(10).map((item) => item.id)).toEqual(["a"]);
 		expect(store.getMeta(META_KEYS.lastMessageAt)).toBe("1790000000000");
 	});
+	it("names a sender's earlier nameless messages when a later one has the name", () => {
+		store = new MessageStore(":memory:");
+		const nameless = { ...text("old", GROUP), pushName: null };
+		routeUpsert([nameless, text("new", GROUP)], routing({ store }));
+		expect(store.byIds(["old"])[0]?.senderName).toBe("Ada Example");
+	});
 	it("reports each group id once in discovery mode and stores nothing", () => {
 		store = new MessageStore(":memory:");
 		const reportGroup = vi.fn();
@@ -106,6 +116,93 @@ describe("routeUpsert", () => {
 		);
 		expect(reportGroup).toHaveBeenCalledTimes(1);
 		expect(reportGroup).toHaveBeenCalledWith(GROUP);
+		expect(store.unprocessed(10)).toEqual([]);
+	});
+});
+
+function historyRouting(
+	overrides: Parameters<typeof routing>[0]
+): Parameters<typeof routeHistory>[1] {
+	return {
+		...routing(overrides),
+		people: { names: new Map(), nameless: new Set() },
+		personIdOf: (chatId) =>
+			Promise.resolve(chatId === "ada@lid" ? "ada@example.com" : chatId),
+	};
+}
+
+describe("routeHistory", () => {
+	it("stores the group's history once, without moving the last message time back", async () => {
+		store = new MessageStore(":memory:");
+		routeUpsert([text("live", GROUP)], routing({ store }));
+		const messages = [
+			text("live", GROUP),
+			text("old", GROUP, SENT_AT - 12 * DAY),
+			text("other", "other@g.us"),
+		];
+		await routeHistory(
+			{ messages, contacts: [] },
+			historyRouting({ store })
+		);
+		expect(store.unprocessed(10).map((item) => item.id)).toEqual([
+			"old",
+			"live",
+		]);
+		expect(store.getMeta(META_KEYS.lastMessageAt)).toBe("1790000000000");
+	});
+	it("leaves out history past the retention time", async () => {
+		store = new MessageStore(":memory:");
+		const messages = [text("ancient", GROUP, SENT_AT - 31 * DAY)];
+		await routeHistory(
+			{ messages, contacts: [] },
+			historyRouting({ store })
+		);
+		expect(store.unprocessed(10)).toEqual([]);
+	});
+	it.each(["names first", "messages first"])(
+		"names senders that came without a name, by either id: %s",
+		async (order) => {
+			store = new MessageStore(":memory:");
+			const nameless = {
+				...text("nameless", GROUP),
+				key: {
+					remoteJid: GROUP,
+					id: "nameless",
+					participant: "ada@lid",
+				},
+				pushName: null,
+			};
+			const chunks = [
+				{
+					messages: [],
+					contacts: [
+						{ id: "ada@example.com", notify: "Ada B" },
+						{ id: "member@example.com", notify: "Another Name" },
+						{ id: "x@example.com" },
+					],
+				},
+				{ messages: [text("named", GROUP), nameless], contacts: [] },
+			];
+			const shared = historyRouting({ store });
+			const [first, second] =
+				order === "names first" ? chunks : chunks.toReversed();
+			await routeHistory(first!, shared);
+			await routeHistory(second!, shared);
+			expect(
+				store
+					.byIds(["named", "nameless"])
+					.map((item) => item.senderName)
+			).toEqual(["Ada Example", "Ada B"]);
+		}
+	);
+	it("does nothing in discovery mode", async () => {
+		store = new MessageStore(":memory:");
+		const reportGroup = vi.fn();
+		await routeHistory(
+			{ messages: [text("a", GROUP)], contacts: [] },
+			historyRouting({ store, isDiscovery: true, reportGroup })
+		);
+		expect(reportGroup).not.toHaveBeenCalled();
 		expect(store.unprocessed(10)).toEqual([]);
 	});
 });

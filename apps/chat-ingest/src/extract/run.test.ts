@@ -223,6 +223,15 @@ describe("runNight", () => {
 		store.close();
 	});
 
+	it("posts an old thread from a backlog", async () => {
+		const { store, run } = setup();
+		const start = NOW - 12 * MS_PER_DAY;
+		for (const item of thread(start)) store.add(item);
+		const counts = await unwrap(run());
+		expect(counts.opinion).toBe(1);
+		store.close();
+	});
+
 	it("keeps messages unprocessed when a stage fails and logs without chat text", async () => {
 		const base = fakeSystemOne();
 		const systemOne = vi.fn(

@@ -3,6 +3,11 @@ import { DatabaseSync } from "node:sqlite";
 import { err, Result } from "neverthrow";
 
 import { messageOf } from "./errors.ts";
+import { MS_PER_DAY } from "./pipeline/shared.ts";
+
+const RETENTION_DAYS = 30;
+/** How long raw messages are kept. Older history is not stored at all. */
+export const RETENTION_MS = RETENTION_DAYS * MS_PER_DAY;
 
 /** The meta keys the listener and the extractor share. */
 export const META_KEYS = {
@@ -84,6 +89,16 @@ export class MessageStore {
 				message.quotedId,
 				JSON.stringify(message.mentions)
 			);
+	}
+
+	/** Fills in the name of a sender whose messages came without one, as history can. */
+	// dry-ignore -- two writes with their own SQL; a shared query helper would only hide each statement
+	nameSender(senderHash: string, name: string): void {
+		this.db
+			.prepare(
+				"update messages set sender_name = ? where sender_hash = ? and sender_name = ''"
+			)
+			.run(name, senderHash);
 	}
 
 	unprocessed(limit: number): StoredMessage[] {

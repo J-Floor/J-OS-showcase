@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { normalizeMessageContent, type proto } from "@whiskeysockets/baileys";
+
 import type { StoredMessage } from "../store.ts";
 
 const SECONDS = 1000;
@@ -12,6 +14,8 @@ export type RawMessage = {
 		participant?: string | null;
 		fromMe?: boolean | null;
 	};
+	/** Where history keeps a group message's sender when the key lacks it. */
+	participant?: string | null;
 	pushName?: string | null;
 	messageTimestamp?: number | { toNumber(): number } | null;
 	message?: {
@@ -25,6 +29,7 @@ export type RawMessage = {
 		} | null;
 		/** Other message kinds (images, stickers...) are present but never read. */
 		imageMessage?: unknown;
+		ephemeralMessage?: { message?: RawMessage["message"] } | null;
 	} | null;
 };
 
@@ -33,8 +38,19 @@ function seconds(value: RawMessage["messageTimestamp"]): number | null {
 	return typeof value === "number" ? value : value.toNumber();
 }
 
-function hashOf(salt: string, chatId: string): string {
+/** People are stored as a salted hash of their chat id, never the id. */
+export function hashOf(salt: string, chatId: string): string {
 	return createHash("sha256").update(`${salt}:${chatId}`).digest("hex");
+}
+
+/** History can keep the sender beside the key instead of in it. */
+export function senderOf(raw: RawMessage): string | null {
+	return raw.key.participant ?? raw.participant ?? null;
+}
+
+/** The message itself, without the wrapper disappearing messages come in. */
+function unwrapped(message: RawMessage["message"]): RawMessage["message"] {
+	return normalizeMessageContent(message as proto.IMessage | null);
 }
 
 function textOf(message: RawMessage["message"]): string | null {
@@ -42,12 +58,7 @@ function textOf(message: RawMessage["message"]): string | null {
 }
 
 function isWatched(key: RawMessage["key"], groupId: string): boolean {
-	return (
-		key.remoteJid === groupId &&
-		!key.fromMe &&
-		!!key.id &&
-		!!key.participant
-	);
+	return key.remoteJid === groupId && !key.fromMe && !!key.id;
 }
 
 function contextOf(
@@ -67,15 +78,18 @@ export function toStoredMessage(
 	salt: string
 ): StoredMessage | null {
 	const { key } = raw;
-	const text = textOf(raw.message);
+	const message = unwrapped(raw.message);
+	const text = textOf(message);
 	const sentAt = seconds(raw.messageTimestamp);
-	if (!isWatched(key, groupId) || !text || sentAt === null) return null;
+	const sender = senderOf(raw);
+	if (!isWatched(key, groupId) || !sender || !text || sentAt === null)
+		return null;
 	return {
 		id: key.id ?? "",
 		sentAt: sentAt * SECONDS,
-		senderHash: hashOf(salt, key.participant ?? ""),
+		senderHash: hashOf(salt, sender),
 		senderName: raw.pushName ?? "",
 		text,
-		...contextOf(raw.message, salt),
+		...contextOf(message, salt),
 	};
 }

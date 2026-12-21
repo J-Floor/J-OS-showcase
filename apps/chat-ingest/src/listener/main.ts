@@ -1,7 +1,6 @@
 /* oxlint-disable eslint/no-console -- the listener is a CLI service; it logs ids and states only */
 import makeWASocket, {
 	type BaileysEventMap,
-	Browsers,
 	useSqliteAuthState,
 } from "@whiskeysockets/baileys";
 
@@ -9,18 +8,24 @@ import { describeConfigError, loadConfig } from "../config.ts";
 import { MessageStore } from "../store.ts";
 
 import { openAuthDatabase } from "./authDatabase.ts";
+import { personIdOf } from "./chatIds.ts";
 import {
 	applyConnectionUpdate,
+	type HistoryPeople,
 	linkOutcome,
 	recordLoggedOut,
+	routeHistory,
 	routeUpsert,
 } from "./connectionEvents.ts";
+import { quietConsole } from "./quietLibraries.ts";
 import { readOnly } from "./readOnly.ts";
+import { socketOptions } from "./socketOptions.ts";
 
 const RECONNECT_MS = 5000;
 const NEEDS_A_PERSON_EXIT = 3;
 const CONNECT_FAILED_EXIT = 1;
 
+quietConsole(console);
 const loaded = loadConfig(process.env);
 if (loaded.isErr()) {
 	console.error(describeConfigError(loaded.error));
@@ -32,6 +37,7 @@ const store = new MessageStore(config.dbPath);
 const authDatabase = openAuthDatabase(config.authDbPath);
 const { isDiscovery, groupId, senderSalt } = config;
 const groupIdsSeen = new Set<string>();
+const people: HistoryPeople = { names: new Map(), nameless: new Set() };
 if (isDiscovery) console.log("discovery mode: nothing is stored");
 
 /** systemd restarts the unit; the error itself is not logged, as it may quote what the socket received. */
@@ -54,19 +60,28 @@ async function connect(): Promise<void> {
 		);
 		process.exit(NEEDS_A_PERSON_EXIT);
 	}
-	const socket = readOnly(
-		makeWASocket({
-			auth: state,
-			browser: Browsers.macOS("Desktop"),
-			markOnlineOnConnect: false,
-			syncFullHistory: false,
-		})
-	);
+	const connection = makeWASocket({ ...socketOptions, auth: state });
+	const { lidMapping } = connection.signalRepository;
+	const socket = readOnly(connection);
 	socket.ev.on("creds.update", () => {
 		void saveCreds();
 	});
 	socket.ev.on("connection.update", onConnectionUpdate);
-	socket.ev.on("messages.upsert", onUpsert);
+	socket.ev.on("messages.upsert", ({ messages, type }) => {
+		// "append" is what arrived while the bot was offline. Discovery waits for a live message.
+		if (isDiscovery && type !== "notify") return;
+		routeUpsert(messages, routing());
+	});
+	socket.ev.on("messaging-history.set", (history) => {
+		routeHistory(history, {
+			...routing(),
+			people,
+			personIdOf: (chatId) =>
+				personIdOf(chatId, (lid) => lidMapping.getPNForLID(lid)),
+		}).catch(() => {
+			console.error("Some names in the history could not be read.");
+		});
+	});
 }
 
 function onConnectionUpdate(
@@ -86,12 +101,8 @@ function onConnectionUpdate(
 	if (outcome === "reconnect") setTimeout(connectOrExit, RECONNECT_MS);
 }
 
-function onUpsert({
-	messages,
-	type,
-}: BaileysEventMap["messages.upsert"]): void {
-	if (type !== "notify") return;
-	routeUpsert(messages, {
+function routing(): Parameters<typeof routeUpsert>[1] {
+	return {
 		isDiscovery,
 		groupId,
 		senderSalt,
@@ -100,7 +111,8 @@ function onUpsert({
 		reportGroup: (jid) => {
 			console.log(`group id seen: ${jid}`);
 		},
-	});
+		now: Date.now(),
+	};
 }
 
 connectOrExit();
