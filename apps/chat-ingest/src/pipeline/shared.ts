@@ -26,8 +26,15 @@ export function zurichDateTime(sentAt: number): string {
 	return zurichFormat.format(new Date(sentAt)).replace(" ", "T");
 }
 
+/** The text with its link preview: enough to recognise an event, never to quote a person. */
+export function textWithPreview(message: StoredMessage): string {
+	return [message.text, message.preview]
+		.filter((part) => part !== null)
+		.join("\n");
+}
+
 export function messageState(message: StoredMessage): string {
-	return `${message.text}\nPosted: ${zurichDateTime(message.sentAt)}`;
+	return `${textWithPreview(message)}\nPosted: ${zurichDateTime(message.sentAt)}`;
 }
 
 export function citedMessage(message: StoredMessage): CitedMessage {

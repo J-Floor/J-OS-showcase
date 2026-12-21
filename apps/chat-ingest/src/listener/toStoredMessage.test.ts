@@ -15,6 +15,11 @@ const base = {
 	message: { conversation: "Demo night Thursday 18:30" },
 };
 
+function storedFrom(linked: object) {
+	const message = { extendedTextMessage: linked };
+	return toStoredMessage({ ...base, message }, GROUP, "salt");
+}
+
 describe("toStoredMessage", () => {
 	it("keeps a text message from the watched group", () => {
 		const stored = toStoredMessage(base, GROUP, "salt");
@@ -36,6 +41,43 @@ describe("toStoredMessage", () => {
 			toStoredMessage({ ...base, key, participant }, GROUP, "salt")
 		).toEqual(live);
 		expect(toStoredMessage({ ...base, key }, GROUP, "salt")).toBeNull();
+	});
+	it.each(["imageMessage", "videoMessage", "documentMessage"])(
+		"reads the caption of a %s, with what it quotes",
+		(kind) => {
+			const poster = {
+				caption: "Demo night on Friday",
+				contextInfo: { stanzaId: "msg-0" },
+			};
+			expect(
+				toStoredMessage(
+					{ ...base, message: { [kind]: poster } },
+					GROUP,
+					"salt"
+				)
+			).toMatchObject({
+				text: "Demo night on Friday",
+				quotedId: "msg-0",
+			});
+			expect(
+				toStoredMessage(
+					{ ...base, message: { [kind]: {} } },
+					GROUP,
+					"salt"
+				)
+			).toBeNull();
+		}
+	);
+	it("keeps what the link preview says apart from what the person wrote", () => {
+		const text = "https://example.com/e/1";
+		const preview = { title: "Demo night", description: "Friday, 18:30" };
+		expect(storedFrom({ text, ...preview })).toMatchObject({
+			text,
+			preview: "Demo night\nFriday, 18:30",
+		});
+		expect(
+			storedFrom({ text: `Demo night! ${text}`, title: "Demo night" })
+		).toMatchObject({ preview: null });
 	});
 	it("reads a disappearing message", () => {
 		const message = { ephemeralMessage: { message: base.message } };

@@ -23,6 +23,8 @@ const QUALITY: Record<string, Question> = {
 	},
 };
 const MAX_SCORE = 3;
+/** Between "some opinions" and "a real discussion": lets about one thread a week through. */
+const MIN_SCORE = 1.25;
 const TITLE_LENGTH = 80;
 
 /** Members appear as `Member 1`, `Member 2`, by first appearance: the model never sees a name. */
@@ -40,6 +42,14 @@ function renderThread(thread: StoredMessage[]): string {
 		.join("\n");
 }
 
+/** The average of the levels, weighed by how likely each is. The top level alone is 1 for nearly every thread. */
+function expectedScore(probabilities: Record<string, number>): number {
+	return Object.entries(probabilities).reduce(
+		(sum, [level, probability]) => sum + Number(level) * probability,
+		0
+	);
+}
+
 /** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
 export async function extractOpinions(
 	messages: StoredMessage[],
@@ -53,10 +63,12 @@ export async function extractOpinions(
 		const answer = asked.value.quality;
 		const first = thread[0];
 		if (answer?.type !== "score" || !first) continue;
+		const score = expectedScore(answer.probabilities);
+		if (score < MIN_SCORE) continue;
 		suggestions.push({
 			kind: "opinion",
 			sourceKey: sourceKey("opinion", [first.id]),
-			confidence: Math.min(1, Math.max(0, answer.score / MAX_SCORE)),
+			confidence: Math.min(1, score / MAX_SCORE),
 			citedMessages: thread.map((message) => citedMessage(message)),
 			payload: {
 				title: firstCodePoints(first.text, TITLE_LENGTH),

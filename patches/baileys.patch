@@ -1,0 +1,13 @@
+diff --git a/lib/Utils/validate-connection.js b/lib/Utils/validate-connection.js
+index 85aaa84..df42198 100644
+--- a/lib/Utils/validate-connection.js
++++ b/lib/Utils/validate-connection.js
+@@ -97,7 +97,7 @@ export const generateRegistrationNode = ({ registrationId, signedPreKey, signedI
+             supportFbidBotChatHistory: true,
+             supportAddOnHistorySyncMigration: undefined,
+             supportMessageAssociation: true,
+-            supportGroupHistory: false,
++            supportGroupHistory: true,
+             onDemandReady: undefined,
+             supportGuestChat: undefined
+         },

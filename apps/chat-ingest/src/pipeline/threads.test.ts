@@ -19,6 +19,7 @@ function message(
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text: `text ${id}`,
+		preview: null,
 		quotedId: null,
 		mentions: [],
 		...extra,

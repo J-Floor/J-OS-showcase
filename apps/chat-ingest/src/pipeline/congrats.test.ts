@@ -16,19 +16,21 @@ function message(id: string, text = TEXT): StoredMessage {
 		senderHash: "hash-a",
 		senderName: "Ada",
 		text,
+		preview: null,
 		quotedId: null,
 		mentions: [],
 	};
 }
 
-function deps(probabilities: Record<string, number>, llm: unknown) {
+function deps(announces: number, llm: unknown) {
 	const systemOne = vi.fn(() =>
 		Promise.resolve(
 			ok({
+				announces: { type: "noul" as const, noul: announces },
 				milestone: {
 					type: "choice" as const,
 					choice: "funding",
-					probabilities,
+					probabilities: { funding: 1 },
 					confidence: 1,
 				},
 			})
@@ -43,13 +45,10 @@ describe("extractCongrats", () => {
 		const result = await unwrap(
 			extractCongrats(
 				[message("msg-1")],
-				deps(
-					{ funding: 0.8, launch: 0.1, none: 0.1 },
-					{
-						quote: "we just raised our seed round",
-						ask: "Please share our announcement",
-					}
-				)
+				deps(0.9, {
+					quote: "we just raised our seed round",
+					ask: "Please share our announcement",
+				})
 			)
 		);
 		expect(result).toEqual([
@@ -75,8 +74,8 @@ describe("extractCongrats", () => {
 		]);
 	});
 
-	it("skips a message the model calls not a milestone", async () => {
-		const fakeDeps = deps({ funding: 0.2, none: 0.8 }, {});
+	it("skips small talk, whatever type the model would pick for it", async () => {
+		const fakeDeps = deps(0.21, {});
 		expect(
 			await unwrap(extractCongrats([message("msg-1")], fakeDeps))
 		).toEqual([]);
@@ -88,10 +87,10 @@ describe("extractCongrats", () => {
 		const [suggestion] = await unwrap(
 			extractCongrats(
 				[message("msg-1", long)],
-				deps(
-					{ funding: 0.9, none: 0.1 },
-					{ quote: "completely different words here now", ask: null }
-				)
+				deps(0.9, {
+					quote: "completely different words here now",
+					ask: null,
+				})
 			)
 		);
 		expect(
@@ -103,20 +102,14 @@ describe("extractCongrats", () => {
 		const [withAsk] = await unwrap(
 			extractCongrats(
 				[message("msg-1")],
-				deps(
-					{ funding: 0.9, none: 0.1 },
-					{
-						quote: TEXT,
-						ask: "Come to our launch party tonight please",
-					}
-				)
+				deps(0.9, {
+					quote: TEXT,
+					ask: "Come to our launch party tonight please",
+				})
 			)
 		);
 		const [nullReply] = await unwrap(
-			extractCongrats(
-				[message("msg-1")],
-				deps({ funding: 0.9, none: 0.1 }, null)
-			)
+			extractCongrats([message("msg-1")], deps(0.9, null))
 		);
 		expect(withAsk?.payload).not.toHaveProperty("ask");
 		expect(nullReply?.payload).toMatchObject({ quote: TEXT });

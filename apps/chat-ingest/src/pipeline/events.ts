@@ -19,6 +19,7 @@ import {
 	messageState,
 	MS_PER_DAY,
 	stringField,
+	textWithPreview,
 	zurichDateTime,
 	type Chat,
 	type Sidecar,
@@ -42,7 +43,11 @@ const DETECT: Record<string, Question> = {
 	gathering: {
 		type: "noul",
 		instructions:
-			"Does this message announce, change or cancel a gathering people can attend (talk, meetup, party, workshop, demo night)?",
+			"Does this message invite people to an event with a time or a sign-up link, or change or cancel one?",
+		criteria: {
+			false: "A question, a reply, small talk, a job post or a product",
+			true: "An invitation to a talk, meetup, party, workshop, hackathon or demo night, or a change to one",
+		},
 	},
 	at_jfloor: {
 		type: "noul",
@@ -218,7 +223,7 @@ async function gather(
 	const spans = await deps.sidecar.spans(
 		flagged.map(({ message }) => ({
 			id: message.id,
-			text: message.text,
+			text: textWithPreview(message),
 			labels: EVENT_LABELS,
 		}))
 	);
@@ -227,7 +232,7 @@ async function gather(
 	for (const { message } of flagged) {
 		const extracted = await deps.chat<unknown>(
 			LLM_SYSTEM,
-			message.text,
+			textWithPreview(message),
 			LLM_SCHEMA
 		);
 		if (extracted.isErr()) return err(extracted.error);
@@ -273,12 +278,12 @@ function pickDraft(
 function buildDraft(message: StoredMessage, signals: Signals): EventDraft {
 	const extracted = signals.llm.get(message.id);
 	const name = snapFirst(
-		message.text,
+		textWithPreview(message),
 		stringField(extracted, "title"),
 		spanText(signals.spans, message.id, "title")
 	);
 	const place = snapFirst(
-		message.text,
+		textWithPreview(message),
 		stringField(extracted, "place"),
 		spanText(signals.spans, message.id, "place")
 	);
@@ -294,7 +299,10 @@ function freshPayload(item: Flagged, draft: EventDraft): EventPayload {
 	return {
 		name:
 			draft.name ??
-			firstCodePoints(item.message.text, TITLE_FALLBACK_LENGTH),
+			firstCodePoints(
+				item.message.preview ?? item.message.text,
+				TITLE_FALLBACK_LENGTH
+			),
 		...(times.date !== undefined && { date: times.date }),
 		...(times.startTime !== undefined && { startTime: times.startTime }),
 		...(times.endTime !== undefined && { endTime: times.endTime }),

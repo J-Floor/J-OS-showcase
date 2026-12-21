@@ -36,6 +36,7 @@ function message(
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text,
+		preview: null,
 		quotedId: null,
 		mentions: [],
 	};
@@ -62,12 +63,11 @@ function fakeSystemOne(): SystemOne {
 			const isMilestone = state.includes("raised");
 			return Promise.resolve(
 				ok({
+					announces: { type: "noul", noul: isMilestone ? 0.9 : 0.1 },
 					milestone: {
 						type: "choice",
-						choice: isMilestone ? "funding" : "none",
-						probabilities: isMilestone
-							? { funding: 0.9, none: 0.1 }
-							: { none: 1 },
+						choice: "funding",
+						probabilities: { funding: 1 },
 						confidence: 1,
 					},
 				})
@@ -78,7 +78,7 @@ function fakeSystemOne(): SystemOne {
 				quality: {
 					type: "score",
 					score: 3,
-					probabilities: {},
+					probabilities: { "3": 1 },
 					confidence: 1,
 				},
 			})

@@ -1,5 +1,5 @@
 import { DisconnectReason } from "@whiskeysockets/baileys";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { META_KEYS, MessageStore } from "../store.ts";
 
@@ -14,7 +14,7 @@ import {
 const GROUP = "123@g.us";
 const SENT_AT = 1_790_000_000;
 const DAY = 86_400;
-const base = { isDiscovery: false, groupId: GROUP, senderSalt: "salt" };
+const base = { groupId: GROUP, senderSalt: "salt" };
 function routing(
 	overrides: Partial<Parameters<typeof routeUpsert>[1]> & {
 		store: MessageStore;
@@ -22,8 +22,6 @@ function routing(
 ) {
 	return {
 		...base,
-		groupIdsSeen: new Set<string>(),
-		reportGroup: vi.fn(),
 		now: SENT_AT * 1000,
 		...overrides,
 	};
@@ -103,21 +101,6 @@ describe("routeUpsert", () => {
 		routeUpsert([nameless, text("new", GROUP)], routing({ store }));
 		expect(store.byIds(["old"])[0]?.senderName).toBe("Ada Example");
 	});
-	it("reports each group id once in discovery mode and stores nothing", () => {
-		store = new MessageStore(":memory:");
-		const reportGroup = vi.fn();
-		routeUpsert(
-			[
-				text("a", GROUP),
-				text("b", GROUP),
-				text("c", "person@s.whatsapp.net"),
-			],
-			routing({ store, isDiscovery: true, reportGroup })
-		);
-		expect(reportGroup).toHaveBeenCalledTimes(1);
-		expect(reportGroup).toHaveBeenCalledWith(GROUP);
-		expect(store.unprocessed(10)).toEqual([]);
-	});
 });
 
 function historyRouting(
@@ -195,16 +178,6 @@ describe("routeHistory", () => {
 			).toEqual(["Ada Example", "Ada B"]);
 		}
 	);
-	it("does nothing in discovery mode", async () => {
-		store = new MessageStore(":memory:");
-		const reportGroup = vi.fn();
-		await routeHistory(
-			{ messages: [text("a", GROUP)], contacts: [] },
-			historyRouting({ store, isDiscovery: true, reportGroup })
-		);
-		expect(reportGroup).not.toHaveBeenCalled();
-		expect(store.unprocessed(10)).toEqual([]);
-	});
 });
 
 describe("linkOutcome", () => {

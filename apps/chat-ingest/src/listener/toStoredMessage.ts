@@ -6,6 +6,23 @@ import type { StoredMessage } from "../store.ts";
 
 const SECONDS = 1000;
 
+type Quoting = {
+	contextInfo?: {
+		stanzaId?: string | null;
+		mentionedJid?: string[] | null;
+	} | null;
+};
+
+/** A text, with the title and summary WhatsApp shows for the link in it. */
+type LinkedText = {
+	text?: string | null;
+	title?: string | null;
+	description?: string | null;
+} & Quoting;
+
+/** A picture, video or file: only its caption is read. */
+type Captioned = { caption?: string | null } & Quoting;
+
 /** The WhatsApp message fields the bot reads (a subset of Baileys' WAMessage). */
 export type RawMessage = {
 	key: {
@@ -20,15 +37,10 @@ export type RawMessage = {
 	messageTimestamp?: number | { toNumber(): number } | null;
 	message?: {
 		conversation?: string | null;
-		extendedTextMessage?: {
-			text?: string | null;
-			contextInfo?: {
-				stanzaId?: string | null;
-				mentionedJid?: string[] | null;
-			} | null;
-		} | null;
-		/** Other message kinds (images, stickers...) are present but never read. */
-		imageMessage?: unknown;
+		extendedTextMessage?: LinkedText | null;
+		imageMessage?: Captioned | null;
+		videoMessage?: Captioned | null;
+		documentMessage?: Captioned | null;
 		ephemeralMessage?: { message?: RawMessage["message"] } | null;
 	} | null;
 };
@@ -53,8 +65,32 @@ function unwrapped(message: RawMessage["message"]): RawMessage["message"] {
 	return normalizeMessageContent(message as proto.IMessage | null);
 }
 
+function captionedOf(
+	message: RawMessage["message"]
+): Captioned | null | undefined {
+	return (
+		message?.imageMessage ??
+		message?.videoMessage ??
+		message?.documentMessage
+	);
+}
+
+/** What the link preview adds to the text: a bare event link says nothing by itself. */
+function previewOf(message: RawMessage["message"]): string | null {
+	const linked = message?.extendedTextMessage;
+	const added = [linked?.title, linked?.description].filter(
+		(line) => !!line && !linked?.text?.includes(line)
+	);
+	return added.length > 0 ? added.join("\n") : null;
+}
+
 function textOf(message: RawMessage["message"]): string | null {
-	return message?.conversation ?? message?.extendedTextMessage?.text ?? null;
+	return (
+		message?.conversation ??
+		message?.extendedTextMessage?.text ??
+		captionedOf(message)?.caption ??
+		null
+	);
 }
 
 function isWatched(key: RawMessage["key"], groupId: string): boolean {
@@ -65,7 +101,8 @@ function contextOf(
 	message: RawMessage["message"],
 	salt: string
 ): Pick<StoredMessage, "quotedId" | "mentions"> {
-	const context = message?.extendedTextMessage?.contextInfo;
+	const context = (message?.extendedTextMessage ?? captionedOf(message))
+		?.contextInfo;
 	return {
 		quotedId: context?.stanzaId ?? null,
 		mentions: (context?.mentionedJid ?? []).map((jid) => hashOf(salt, jid)),
@@ -90,6 +127,7 @@ export function toStoredMessage(
 		senderHash: hashOf(salt, sender),
 		senderName: raw.pushName ?? "",
 		text,
+		preview: previewOf(message),
 		...contextOf(message, salt),
 	};
 }

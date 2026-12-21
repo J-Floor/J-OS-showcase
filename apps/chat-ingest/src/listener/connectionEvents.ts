@@ -74,10 +74,8 @@ export function applyConnectionUpdate(
 	return "reconnect";
 }
 
-type Routing = Pick<Config, "isDiscovery" | "groupId" | "senderSalt"> & {
+type Routing = Pick<Config, "groupId" | "senderSalt"> & {
 	store: ListenerStore;
-	groupIdsSeen: Set<string>;
-	reportGroup: (jid: string) => void;
 	now: number;
 };
 
@@ -87,19 +85,10 @@ function recordLastMessage(store: ListenerStore, sentAt: number): void {
 	if (sentAt > last) store.setMeta(META_KEYS.lastMessageAt, String(sentAt));
 }
 
-/** Stores the watched group's messages; in discovery mode it only reports each group id once and stores nothing. */
+/** Stores the watched group's messages. */
 export function routeUpsert(messages: RawMessage[], routing: Routing): void {
-	const { store, groupIdsSeen } = routing;
+	const { store } = routing;
 	for (const raw of messages) {
-		if (routing.isDiscovery) {
-			// One-time setup: ids only, never text. Nothing is stored.
-			const jid = raw.key.remoteJid;
-			if (jid?.endsWith("@g.us") && !groupIdsSeen.has(jid)) {
-				groupIdsSeen.add(jid);
-				routing.reportGroup(jid);
-			}
-			continue;
-		}
 		const stored = toStoredMessage(
 			raw,
 			routing.groupId,
@@ -143,14 +132,12 @@ function namelessSenders(messages: RawMessage[], groupId: string): string[] {
 
 /**
  * Stores the messages WhatsApp hands over when the bot is linked, then names
- * the senders that came without a name. Discovery skips history: it would list
- * every group on the phone, not the one a person just wrote in.
+ * the senders that came without a name.
  */
 export async function routeHistory(
 	history: { messages: RawMessage[]; contacts: RawContact[] },
 	routing: HistoryRouting
 ): Promise<void> {
-	if (routing.isDiscovery) return;
 	const { people, personIdOf, senderSalt, store } = routing;
 	routeUpsert(history.messages, routing);
 	for (const sender of namelessSenders(history.messages, routing.groupId))

@@ -17,6 +17,7 @@ const message: StoredMessage = {
 	senderHash: "hash-a",
 	senderName: "Ada",
 	text: TEXT,
+	preview: null,
 	quotedId: null,
 	mentions: [],
 };

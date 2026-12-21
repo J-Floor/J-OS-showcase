@@ -23,7 +23,10 @@ export type StoredMessage = {
 	sentAt: number;
 	senderHash: string;
 	senderName: string;
+	/** What the person wrote: the only words a suggestion may quote as theirs. */
 	text: string;
+	/** What the link preview shows: someone else's words, read only to find events. */
+	preview: string | null;
 	quotedId: string | null;
 	mentions: string[];
 };
@@ -34,6 +37,7 @@ type Row = {
 	sender_hash: string;
 	sender_name: string;
 	text: string;
+	preview: string | null;
 	quoted_id: string | null;
 	mentions: string;
 };
@@ -45,6 +49,7 @@ function fromRow(row: Row): StoredMessage {
 		senderHash: row.sender_hash,
 		senderName: row.sender_name,
 		text: row.text,
+		preview: row.preview,
 		quotedId: row.quoted_id,
 		mentions: JSON.parse(row.mentions) as string[],
 	};
@@ -68,7 +73,7 @@ export class MessageStore {
 		this.db.exec(`
 			create table if not exists messages (
 				id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null,
-				text text not null, quoted_id text, mentions text not null, processed integer not null default 0
+				text text not null, preview text, quoted_id text, mentions text not null, processed integer not null default 0
 			);
 			create index if not exists messages_sent_at on messages (sent_at);
 			create table if not exists meta (key text primary key, value text not null);
@@ -78,7 +83,7 @@ export class MessageStore {
 	add(message: StoredMessage): void {
 		this.db
 			.prepare(
-				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, text, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?)"
+				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, text, preview, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?, ?)"
 			)
 			.run(
 				message.id,
@@ -86,6 +91,7 @@ export class MessageStore {
 				message.senderHash,
 				message.senderName,
 				message.text,
+				message.preview,
 				message.quotedId,
 				JSON.stringify(message.mentions)
 			);

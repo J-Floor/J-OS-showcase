@@ -22,6 +22,7 @@ function message(
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text,
+		preview: null,
 		quotedId: null,
 		mentions: [],
 	};
@@ -39,14 +40,17 @@ const thread = [
 	message("msg-4", 3, "hash-a", "Fair point on both"),
 ];
 
-function fakeSystemOne(score: number) {
+function fakeSystemOne(...levels: number[]) {
+	const share = 1 / levels.length;
 	return vi.fn(() =>
 		Promise.resolve(
 			ok({
 				quality: {
 					type: "score" as const,
-					score,
-					probabilities: {},
+					score: levels[0] ?? 0,
+					probabilities: Object.fromEntries(
+						levels.map((level) => [level, share])
+					),
 					confidence: 1,
 				},
 			})
@@ -55,6 +59,20 @@ function fakeSystemOne(score: number) {
 }
 
 describe("extractOpinions", () => {
+	it.each([
+		{ levels: [1, 2], kept: 1 },
+		{ levels: [1], kept: 0 },
+		{ levels: [0, 3, 0], kept: 0 },
+	])(
+		"judges by the average level, not the likeliest: $levels keeps $kept",
+		async ({ levels, kept }) => {
+			const suggestions = await unwrap(
+				extractOpinions(thread, { systemOne: fakeSystemOne(...levels) })
+			);
+			expect(suggestions).toHaveLength(kept);
+		}
+	);
+
 	it("maps the score to confidence and cites the whole thread", async () => {
 		const [suggestion] = await unwrap(
 			extractOpinions(thread, { systemOne: fakeSystemOne(2) })

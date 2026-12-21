@@ -15,22 +15,33 @@ import {
 import { snapFirst } from "./snap.ts";
 import { sourceKey } from "./sourceKey.ts";
 
+/**
+ * Whether it is a milestone is its own yes/no question: as one option among the
+ * types, "not a milestone" lost to their sum and most small talk passed.
+ */
 const MILESTONE: Record<string, Question> = {
+	announces: {
+		type: "noul",
+		instructions:
+			"Does the writer announce good news about their own company: money raised, a launch, a new hire, an award, or a revenue or customer goal reached?",
+		criteria: {
+			false: "A question, a reply, small talk, a job search, a link without news, or news about someone else",
+			true: "The writer tells the group what their own company just achieved or launched",
+		},
+	},
 	milestone: {
 		type: "choice",
-		instructions:
-			"Is a founder in the community announcing their own company's milestone?",
+		instructions: "What does the writer announce?",
 		criteria: {
 			funding: "Raised money",
 			launch: "Launched a product or feature, or asks for support on a launch",
 			hire: "Hired someone",
 			award: "Won an award or got selected",
 			revenue: "Reached a revenue or customer milestone",
-			none: "Not a founder milestone",
 		},
 	},
 };
-const MAX_NONE = 0.5;
+const ANNOUNCES_THRESHOLD = 0.5;
 const QUOTE_FALLBACK_LENGTH = 400;
 const LLM_SYSTEM =
 	"Copy the founder's announcement sentence and their ask exactly from the message. Use null when there is no ask.";
@@ -43,18 +54,15 @@ const LLM_SCHEMA = {
 	required: ["quote", "ask"],
 };
 
-/** The likeliest milestone type and how sure the model is that there is one; null when it is not a milestone. */
+/** The milestone's type and how sure the model is that there is one; null when it is not a milestone. */
 function milestoneOf(
-	answer: Answer | undefined
+	answers: Record<string, Answer>
 ): { type: string; confidence: number } | null {
-	if (answer?.type !== "choice") return null;
-	const none = answer.probabilities.none;
-	if (none === undefined || none >= MAX_NONE) return null;
-	const ranked = Object.entries(answer.probabilities)
-		.filter(([key]) => key !== "none")
-		.sort((left, right) => right[1] - left[1]);
-	const top = ranked[0];
-	return top ? { type: top[0], confidence: 1 - none } : null;
+	const { announces, milestone } = answers;
+	if (announces?.type !== "noul" || milestone?.type !== "choice") return null;
+	return announces.noul >= ANNOUNCES_THRESHOLD
+		? { type: milestone.choice, confidence: announces.noul }
+		: null;
 }
 
 /** Founder milestones for the congrats slide. The quote is the member's own words; an ask is kept only when the message has it. */
@@ -66,7 +74,7 @@ export async function extractCongrats(
 	for (const message of messages) {
 		const asked = await deps.systemOne(message.text, MILESTONE);
 		if (asked.isErr()) return err(asked.error);
-		const milestone = milestoneOf(asked.value.milestone);
+		const milestone = milestoneOf(asked.value);
 		if (!milestone) continue;
 		const chatted = await deps.chat<unknown>(
 			LLM_SYSTEM,

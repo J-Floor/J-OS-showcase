@@ -389,6 +389,7 @@
   },
   "patchedDependencies": {
     "vite-plugin-solid@2.11.17": "patches/vite-plugin-solid.patch",
+    "@whiskeysockets/baileys@7.1.1": "patches/baileys.patch",
     "@vitejs/plugin-legacy@8.2.4": "patches/vitejs-plugin-legacy.patch",
   },
   "overrides": {

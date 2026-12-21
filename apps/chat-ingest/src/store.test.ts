@@ -14,6 +14,7 @@ function message(id: string, sentAt: number): StoredMessage {
 		senderHash: "hash-a",
 		senderName: "Ada Example",
 		text: `text ${id}`,
+		preview: null,
 		quotedId: null,
 		mentions: [],
 	};

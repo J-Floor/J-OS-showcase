@@ -3,7 +3,7 @@ import { err, ok, Result } from "neverthrow";
 export type Config = {
 	/** Empty only in discovery mode. */
 	groupId: string;
-	/** CHAT_DISCOVER=1: the listener logs the id of each group it hears from, and stores nothing. */
+	/** CHAT_DISCOVER=1: the listener lists the groups the phone is in, and stores nothing. */
 	isDiscovery: boolean;
 	convexSiteUrl: string;
 	ingestSecret: string;

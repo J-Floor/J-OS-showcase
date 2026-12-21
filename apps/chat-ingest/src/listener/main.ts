@@ -18,7 +18,7 @@ import {
 	routeUpsert,
 } from "./connectionEvents.ts";
 import { quietConsole } from "./quietLibraries.ts";
-import { readOnly } from "./readOnly.ts";
+import { describeGroups, readOnly } from "./readOnly.ts";
 import { socketOptions } from "./socketOptions.ts";
 
 const RECONNECT_MS = 5000;
@@ -36,7 +36,7 @@ const store = new MessageStore(config.dbPath);
 /** Opened once: connect() runs again on every reconnect. */
 const authDatabase = openAuthDatabase(config.authDbPath);
 const { isDiscovery, groupId, senderSalt } = config;
-const groupIdsSeen = new Set<string>();
+let areGroupsListed = false;
 const people: HistoryPeople = { names: new Map(), nameless: new Set() };
 if (isDiscovery) console.log("discovery mode: nothing is stored");
 
@@ -67,9 +67,12 @@ async function connect(): Promise<void> {
 		void saveCreds();
 	});
 	socket.ev.on("connection.update", onConnectionUpdate);
-	socket.ev.on("messages.upsert", ({ messages, type }) => {
-		// "append" is what arrived while the bot was offline. Discovery waits for a live message.
-		if (isDiscovery && type !== "notify") return;
+	if (isDiscovery) {
+		listGroupsOnce(socket);
+		return;
+	}
+	// Live messages and the ones that arrived while the bot was offline.
+	socket.ev.on("messages.upsert", ({ messages }) => {
 		routeUpsert(messages, routing());
 	});
 	socket.ev.on("messaging-history.set", (history) => {
@@ -81,6 +84,25 @@ async function connect(): Promise<void> {
 		}).catch(() => {
 			console.error("Some names in the history could not be read.");
 		});
+	});
+}
+
+/** Discovery: prints the groups the phone is in, so a person can pick one. */
+function listGroupsOnce(
+	socket: ReturnType<typeof readOnly<ReturnType<typeof makeWASocket>>>
+): void {
+	socket.ev.on("connection.update", ({ connection }) => {
+		if (connection !== "open" || areGroupsListed) return;
+		areGroupsListed = true;
+		socket.groups().then(
+			(groups) => {
+				for (const line of describeGroups(groups)) console.log(line);
+				console.log("Done. Stop with Ctrl+C.");
+			},
+			() => {
+				console.error("Could not read the groups. Try again.");
+			}
+		);
 	});
 }
 
@@ -103,14 +125,9 @@ function onConnectionUpdate(
 
 function routing(): Parameters<typeof routeUpsert>[1] {
 	return {
-		isDiscovery,
 		groupId,
 		senderSalt,
 		store,
-		groupIdsSeen,
-		reportGroup: (jid) => {
-			console.log(`group id seen: ${jid}`);
-		},
 		now: Date.now(),
 	};
 }
