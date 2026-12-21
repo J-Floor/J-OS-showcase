@@ -1,10 +1,10 @@
 import { DisconnectReason } from "@whiskeysockets/baileys";
 
 import type { Config } from "../config.ts";
+import { hashOf } from "../hashOf.ts";
 import { META_KEYS, RETENTION_MS, type MessageStore } from "../store.ts";
 
 import {
-	hashOf,
 	senderOf,
 	toStoredMessage,
 	type RawMessage,

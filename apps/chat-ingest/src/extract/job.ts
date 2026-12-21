@@ -4,7 +4,7 @@ import { err, Result } from "neverthrow";
 
 import { describeConfigError, loadConfig } from "../config.ts";
 import { unexpected } from "../errors.ts";
-import { hashOf } from "../listener/toStoredMessage.ts";
+import { hashOf } from "../hashOf.ts";
 import { createOllamaChat } from "../models/ollamaChat.ts";
 import { createSidecar } from "../models/sidecar.ts";
 import { createSystemOne } from "../models/systemOne.ts";

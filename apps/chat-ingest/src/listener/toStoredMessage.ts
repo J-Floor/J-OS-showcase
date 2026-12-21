@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
-
 import { normalizeMessageContent, type proto } from "@whiskeysockets/baileys";
 
+import { hashOf } from "../hashOf.ts";
 import type { StoredMessage } from "../store.ts";
 
 const SECONDS = 1000;
@@ -48,11 +47,6 @@ export type RawMessage = {
 function seconds(value: RawMessage["messageTimestamp"]): number | null {
 	if (value === null || value === undefined) return null;
 	return typeof value === "number" ? value : value.toNumber();
-}
-
-/** People are stored as a salted hash of their chat id, never the id. */
-export function hashOf(salt: string, chatId: string): string {
-	return createHash("sha256").update(`${salt}:${chatId}`).digest("hex");
 }
 
 /** History can keep the sender beside the key instead of in it. */

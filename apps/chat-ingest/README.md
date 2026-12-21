@@ -39,3 +39,5 @@ See the deployment runbook (for maintainers), section "Chat bot".
 ## Development
 
 `bun run test`, `bun run typecheck` and `bun run lint` check the package.
+`bun run build` makes the release the server runs and starts both programs from
+it once; CI does the same on every pull request.

@@ -5,6 +5,7 @@
 	"scripts": {
 		"listen": "bun src/listener/main.ts",
 		"extract": "bun src/extract/main.ts",
+		"build": "bash deploy/build-release.sh dist",
 		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit",
 		"test": "bun --no-env-file ../../packages/config-vite/src/cli.ts",
 		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed",
