@@ -411,7 +411,7 @@
     "clsx": "^2.1.1",
     "convex": "1.51.1",
     "convex-solidjs": "0.0.3",
-    "convex-test": "https://github.com/J-Floor/convex-test/releases/download/jos-v0.0.76-1/convex-test-0.0.76.tgz",
+    "convex-test": "https://github.com/J-Floor/convex-test/releases/download/jos-v0.0.76-2/convex-test-0.0.76.tgz",
     "fallow": "3.54.0",
     "happy-dom": "^21.0.4",
     "jsdom": "^29.1.1",
@@ -1857,7 +1857,7 @@
 
     "convex-solidjs": ["convex-solidjs@0.0.3", "", { "dependencies": { "@solid-primitives/context": "0.3.2", "convex": "1.39.1" }, "peerDependencies": { "solid-js": "^1.6.0" } }, "sha512-DCKgtE1rzLUe2x3M7CzjFnN8q4e2ig7d/eudMkjyQOWzMyj19v52AL3JxKH1zpCxGFszQANygQvAltr9R99bfw=="],
 
-    "convex-test": ["convex-test@https://github.com/J-Floor/convex-test/releases/download/jos-v0.0.76-1/convex-test-0.0.76.tgz", { "peerDependencies": { "convex": "^1.46.0" } }, "sha512-uUpV8TzPL4JE6cOc30/tfiR/aeb58szHtsSojHd7pOy/K0E/4V8qrZ5utKZVKXtEEIj0p2riETYxtcY0SonOJw=="],
+    "convex-test": ["convex-test@https://github.com/J-Floor/convex-test/releases/download/jos-v0.0.76-2/convex-test-0.0.76.tgz", { "peerDependencies": { "convex": "^1.46.0" } }, "sha512-ExVjqxN6Q93UEDM4/AO78+9R8TNC5QMtxFe7CpXncP5Qd7+sZ6VNevGhqFJdeOg1Uf7Eyv8IqLk41z1Z+hxJZA=="],
 
     "cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
 

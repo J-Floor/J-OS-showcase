@@ -261,7 +261,7 @@ dependencies = [
 [[package]]
 name = "crapper"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=facb0c412384d05eb52d4e4532937377669131e8#facb0c412384d05eb52d4e4532937377669131e8"
+source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "regex",
@@ -376,7 +376,7 @@ dependencies = [
 [[package]]
 name = "dryer"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=facb0c412384d05eb52d4e4532937377669131e8#facb0c412384d05eb52d4e4532937377669131e8"
+source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "serde",
@@ -2378,7 +2378,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "ub-runtime"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=facb0c412384d05eb52d4e4532937377669131e8#facb0c412384d05eb52d4e4532937377669131e8"
+source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "sha2 0.10.9",
