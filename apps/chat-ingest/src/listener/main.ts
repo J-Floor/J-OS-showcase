@@ -8,10 +8,11 @@ import { describeConfigError, loadConfig } from "../config.ts";
 import { MessageStore } from "../store.ts";
 
 import { openAuthDatabase } from "./authDatabase.ts";
-import { personIdOf } from "./chatIds.ts";
+import { personIdOf, phoneKey } from "./chatIds.ts";
 import {
 	applyConnectionUpdate,
 	type HistoryPeople,
+	keySenders,
 	linkOutcome,
 	recordLoggedOut,
 	routeHistory,
@@ -74,16 +75,31 @@ async function connect(): Promise<void> {
 	// Live messages and the ones that arrived while the bot was offline.
 	socket.ev.on("messages.upsert", ({ messages }) => {
 		routeUpsert(messages, routing());
+		keyed(messages);
 	});
+	function known(chatId: string): Promise<string> {
+		return personIdOf(chatId, (lid) => lidMapping.getPNForLID(lid));
+	}
+	function keyed(messages: Parameters<typeof keySenders>[0]): void {
+		keySenders(messages, {
+			groupId,
+			senderSalt,
+			store,
+			phoneKeyOf: async (chatId) =>
+				phoneKey(await known(chatId), config.ingestSecret),
+		}).catch(() => {
+			console.error("Some senders could not be matched to a number.");
+		});
+	}
 	socket.ev.on("messaging-history.set", (history) => {
 		routeHistory(history, {
 			...routing(),
 			people,
-			personIdOf: (chatId) =>
-				personIdOf(chatId, (lid) => lidMapping.getPNForLID(lid)),
+			personIdOf: known,
 		}).catch(() => {
 			console.error("Some names in the history could not be read.");
 		});
+		keyed(history.messages);
 	});
 }
 

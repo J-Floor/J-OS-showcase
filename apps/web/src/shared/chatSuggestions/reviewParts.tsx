@@ -10,6 +10,7 @@ import {
 import { SheetFooter } from "../entity/SheetFooter.tsx";
 import { SheetSection } from "../entity/SheetSection.tsx";
 
+import { Sender } from "./Sender.tsx";
 import { SuggestionKindBadge } from "./SuggestionKindBadge.tsx";
 import styles from "./SuggestionSheet.module.scss";
 import type { SuggestionActions } from "./useSuggestionActions.ts";
@@ -43,7 +44,10 @@ function CitedMessages(props: { messages: Suggestion["citedMessages"] }) {
 					<li class={styles.message}>
 						<div class={styles.messageMeta}>
 							<span class={styles.sender}>
-								{message.senderName}
+								<Sender
+									name={message.senderName}
+									id={message.senderId}
+								/>
 							</span>
 							<time>{sentAtLabel(message.sentAt)}</time>
 						</div>

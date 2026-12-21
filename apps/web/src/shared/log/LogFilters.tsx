@@ -1,6 +1,5 @@
 import {
 	Chip,
-	Combobox,
 	DatePicker,
 	IconButton,
 	SearchInput,
@@ -20,13 +19,13 @@ import {
 } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Doc } from "../../../convex/_generated/dataModel";
 import {
 	ACTIVITY_PAGES,
 	type ActivityModule,
 	modulesOf,
 } from "../../../convex/lib/activity/kinds.ts";
-import { displayName } from "../../../convex/lib/names.ts";
+import { RosterPicker } from "../components/RosterPicker.tsx";
 import { useQuery } from "../data/useQuery.ts";
 
 import styles from "./LogFilters.module.scss";
@@ -190,48 +189,26 @@ function ActorPicker(props: {
 }): JSX.Element {
 	// Someone is "unlisted" only once the roster has loaded without them:
 	// while it loads, every actor would look unlisted.
-	function options(): LogPerson[] {
+	function options(): LogPerson[] | undefined {
 		const roster = props.people();
-		if (roster === undefined) return [];
+		if (roster === undefined) return undefined;
 		const actor = props.url().actor;
 		if (actor === undefined || roster.some((row) => row._id === actor))
 			return roster;
 		return [...roster, { _id: actor, ...UNLISTED_ACTOR }];
 	}
-	function actor(): Id<"people">[] {
-		const current = props.url().actor;
-		return current === undefined ? [] : [current];
-	}
 	return (
 		<div class={styles.actor}>
-			<Combobox.Root
+			<RosterPicker
 				label="Actor"
 				labelHidden
-				virtualize
 				placeholder="Anyone"
-				allowClearing
-				value={actor()}
-				onValueChange={(details) => {
-					const picked = details.value[0] as Id<"people"> | undefined;
-					props.onChange({ actor: picked });
+				people={options()}
+				value={props.url().actor}
+				onPick={(actor) => {
+					props.onChange({ actor });
 				}}
-			>
-				<For each={options()}>
-					{(person) => (
-						<Combobox.Option
-							value={person._id}
-							label={displayName(person)}
-						>
-							{displayName(person)}
-						</Combobox.Option>
-					)}
-				</For>
-				<Combobox.Empty>
-					{props.people() === undefined
-						? "Loading people…"
-						: "No one matches"}
-				</Combobox.Empty>
-			</Combobox.Root>
+			/>
 		</div>
 	);
 }

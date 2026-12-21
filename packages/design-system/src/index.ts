@@ -333,6 +333,7 @@ export {
 	type TimelineProps,
 } from "./components/Timeline/Timeline.tsx";
 export { Change, type ChangeProps } from "./components/Change/Change.tsx";
+export { isModifiedClick } from "./utils/modifiedClick.ts";
 export { dayLabel } from "./components/Timeline/timelineDay.ts";
 export { Chip, type ChipProps } from "./components/Chip/Chip.tsx";
 export {

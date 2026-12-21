@@ -28,6 +28,8 @@ export type CitedMessage = {
 	sentAt: number;
 	senderName: string;
 	text: string;
+	/** Stands for the sender's phone number: see `phoneKey`. */
+	senderKey?: string;
 };
 
 export type EventPayload = {

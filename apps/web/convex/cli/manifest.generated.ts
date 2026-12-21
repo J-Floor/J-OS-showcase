@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "e4fac7f13b8b",
+	version: "c6b025a1030c",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -4646,6 +4646,14 @@ export const manifest: Manifest = {
 									},
 									optional: false,
 								},
+								founderId: {
+									fieldType: {
+										type: "id",
+										tableName: "people",
+									},
+									optional: true,
+									resolvable: true,
+								},
 								quote: {
 									fieldType: {
 										type: "string",
@@ -5692,10 +5700,16 @@ export const manifest: Manifest = {
 		hostedById: {
 			kind: "person",
 		},
+		founderId: {
+			kind: "person",
+		},
 		leaderId: {
 			kind: "person",
 		},
 		personId: {
+			kind: "person",
+		},
+		senderId: {
 			kind: "person",
 		},
 		requesterPersonId: {

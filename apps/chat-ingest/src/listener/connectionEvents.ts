@@ -12,7 +12,7 @@ import {
 
 type ListenerStore = Pick<
 	MessageStore,
-	"add" | "nameSender" | "setMeta" | "getMeta" | "deleteMeta"
+	"add" | "nameSender" | "keySender" | "setMeta" | "getMeta" | "deleteMeta"
 >;
 
 type ConnectionUpdate = {
@@ -155,6 +155,33 @@ export async function routeHistory(
 		[...people.nameless].map(async (sender) => {
 			const name = names.get(await personIdOf(sender));
 			if (name) store.nameSender(hashOf(senderSalt, sender), name);
+		})
+	);
+}
+
+/** Keys the watched group's senders by phone number, where the bot knows it. */
+export async function keySenders(
+	messages: RawMessage[],
+	routing: Pick<Routing, "groupId" | "senderSalt" | "store"> & {
+		phoneKeyOf: (chatId: string) => Promise<string | null>;
+	}
+): Promise<void> {
+	const senders = new Set(
+		messages.flatMap((raw) => {
+			const sender = senderOf(raw);
+			return raw.key.remoteJid === routing.groupId && sender
+				? [sender]
+				: [];
+		})
+	);
+	await Promise.all(
+		[...senders].map(async (sender) => {
+			const key = await routing.phoneKeyOf(sender);
+			if (key)
+				routing.store.keySender(
+					hashOf(routing.senderSalt, sender),
+					key
+				);
 		})
 	);
 }

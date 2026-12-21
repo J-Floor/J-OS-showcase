@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
 
-import { kindLabel, summaryOf } from "./summary.ts";
+import { detailOf, kindLabel, summaryOf, titleOf } from "./summary.ts";
 
 const base = {
 	_creationTime: 0,
@@ -53,11 +53,26 @@ describe("summaryOf", () => {
 	it("names the event", () => {
 		expect(summaryOf(eventRow)).toBe("Demo night");
 	});
-	it("names the founder and the milestone", () => {
-		expect(summaryOf(congratsRow)).toBe("Ada Example: funding");
+	it("quotes the founder", () => {
+		expect(summaryOf(congratsRow)).toBe("We closed our seed round");
 	});
 	it("gives the opinion title", () => {
 		expect(summaryOf(opinionRow)).toBe("Pricing for B2B pilots");
+	});
+});
+
+describe("titleOf", () => {
+	it("names an event or opinion, and only the kind of a congrats", () => {
+		expect(titleOf(eventRow)).toBe("Demo night");
+		expect(titleOf(congratsRow)).toBe("Congrats");
+	});
+});
+
+describe("detailOf", () => {
+	it("says when, which milestone, or how long the thread is", () => {
+		expect(detailOf(eventRow)).toBe("No date");
+		expect(detailOf(congratsRow)).toBe("funding");
+		expect(detailOf(opinionRow)).toBe("0 messages");
 	});
 });
 

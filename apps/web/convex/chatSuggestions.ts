@@ -8,6 +8,7 @@ import {
 	type StoredPayload,
 	suggestionLabel,
 	suggestionStatus,
+	suggestionSummary,
 } from "./lib/chat/suggestion.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { can } from "./lib/functions.ts";
@@ -97,7 +98,7 @@ export const list = can("view")
 			const found = await rows.order("desc").take(LIST_CAP);
 			return found.map((row) => ({
 				...row,
-				summary: suggestionLabel(row),
+				summary: suggestionSummary(row.payload),
 			}));
 		},
 	});
@@ -129,7 +130,7 @@ export const listPendingEvents = can("view")
 				.take(LIST_CAP);
 			return found.map((row) => ({
 				...row,
-				summary: suggestionLabel(row),
+				summary: suggestionSummary(row.payload),
 			}));
 		},
 	});
@@ -214,6 +215,7 @@ export const approve = can("manage")
 			congrats: v.optional(
 				v.object({
 					founderName: v.string(),
+					founderId: v.optional(v.id("people")),
 					quote: v.string(),
 					ask: v.optional(v.string()),
 				})
@@ -232,12 +234,17 @@ export const approve = can("manage")
 				unwrap(checkLength(congrats.founderName, NAME_MAX));
 				unwrap(checkLength(congrats.quote, DESCRIPTION_MAX));
 				unwrap(checkLength(congrats.ask, DESCRIPTION_MAX));
-				const { founderName, quote, ask } = congrats;
+				const { founderName, founderId, quote, ask } = congrats;
+				// Someone erased while the sheet was open keeps only the name.
+				const founder = founderId
+					? await context.db.get(founderId)
+					: null;
 				const payload: StoredPayload = {
 					kind: "congrats",
 					congrats: {
 						milestoneType: row.payload.congrats.milestoneType,
 						founderName,
+						...(founder ? { founderId: founder._id } : {}),
 						quote,
 						...(ask ? { ask } : {}),
 					},

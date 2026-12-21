@@ -23,6 +23,8 @@ export type StoredMessage = {
 	sentAt: number;
 	senderHash: string;
 	senderName: string;
+	/** Stands for the sender's phone number, once the bot knows it. */
+	phoneKey: string | null;
 	/** What the person wrote: the only words a suggestion may quote as theirs. */
 	text: string;
 	/** What the link preview shows: someone else's words, read only to find events. */
@@ -36,6 +38,7 @@ type Row = {
 	sent_at: number;
 	sender_hash: string;
 	sender_name: string;
+	phone_key: string | null;
 	text: string;
 	preview: string | null;
 	quoted_id: string | null;
@@ -48,6 +51,7 @@ function fromRow(row: Row): StoredMessage {
 		sentAt: row.sent_at,
 		senderHash: row.sender_hash,
 		senderName: row.sender_name,
+		phoneKey: row.phone_key,
 		text: row.text,
 		preview: row.preview,
 		quotedId: row.quoted_id,
@@ -62,6 +66,8 @@ export function storeError(cause: unknown): StoreError {
 	return { kind: "write-failed", message: messageOf(cause) };
 }
 
+const ADDED_COLUMNS = ["preview", "phone_key"];
+
 /** The raw chat, on the bot's server only. Deleted after 30 days by the extractor. */
 export class MessageStore {
 	private readonly db: DatabaseSync;
@@ -72,24 +78,40 @@ export class MessageStore {
 		this.db.exec("pragma secure_delete = on");
 		this.db.exec(`
 			create table if not exists messages (
-				id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null,
+				id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null, phone_key text,
 				text text not null, preview text, quoted_id text, mentions text not null, processed integer not null default 0
 			);
 			create index if not exists messages_sent_at on messages (sent_at);
 			create table if not exists meta (key text primary key, value text not null);
 		`);
+		this.addMissingColumns();
+	}
+
+	/** A database made by an earlier release lacks the columns added since. */
+	private addMissingColumns(): void {
+		const present = new Set(
+			(
+				this.db.prepare("pragma table_info(messages)").all() as {
+					name: string;
+				}[]
+			).map(({ name }) => name)
+		);
+		for (const column of ADDED_COLUMNS)
+			if (!present.has(column))
+				this.db.exec(`alter table messages add column ${column} text`);
 	}
 
 	add(message: StoredMessage): void {
 		this.db
 			.prepare(
-				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, text, preview, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?, ?)"
+				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, phone_key, text, preview, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 			)
 			.run(
 				message.id,
 				message.sentAt,
 				message.senderHash,
 				message.senderName,
+				message.phoneKey,
 				message.text,
 				message.preview,
 				message.quotedId,
@@ -105,6 +127,27 @@ export class MessageStore {
 				"update messages set sender_name = ? where sender_hash = ? and sender_name = ''"
 			)
 			.run(name, senderHash);
+	}
+
+	/** Marks every message of a sender with the key of their phone number. */
+	// dry-ignore -- two writes with their own SQL; a shared query helper would only hide each statement
+	keySender(senderHash: string, phoneKey: string): void {
+		this.db
+			.prepare(
+				"update messages set phone_key = ? where sender_hash = ? and phone_key is null"
+			)
+			.run(phoneKey, senderHash);
+	}
+
+	/** The latest name the chat showed for a sender. */
+	// dry-ignore -- two reads with their own SQL and result; a shared query helper would only hide each statement
+	nameOfSender(senderHash: string): string | null {
+		const row = this.db
+			.prepare(
+				"select sender_name from messages where sender_hash = ? and sender_name <> '' order by sent_at desc limit 1"
+			)
+			.get(senderHash) as { sender_name: string } | undefined;
+		return row?.sender_name ?? null;
 	}
 
 	unprocessed(limit: number): StoredMessage[] {

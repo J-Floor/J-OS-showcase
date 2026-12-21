@@ -1,7 +1,11 @@
 import { Input, TextArea } from "@j-os/design-system";
 import { createSignal, untrack } from "solid-js";
 
+import type { Id } from "../../../convex/_generated/dataModel";
+import { displayName } from "../../../convex/lib/names.ts";
 import { DESCRIPTION_MAX, NAME_MAX } from "../../../convex/lib/validate.ts";
+import { RosterPicker } from "../components/RosterPicker.tsx";
+import { useLogPeople } from "../log/LogResults.tsx";
 
 import {
 	ReviewBody,
@@ -22,11 +26,56 @@ type OpinionPayload = Extract<
 	{ kind: "opinion" }
 >["opinion"];
 
-/** A founder milestone: the name, the quote (it must stay word for word from
+type Founder = { id: Id<"people"> | undefined; name: string };
+
+/** Who the congrats is for: someone in the app, whose name fills in, or just a
+ *  name. */
+function FounderFields(props: {
+	founder: Founder;
+	onChange: (founder: Founder) => void;
+}) {
+	const people = useLogPeople();
+	return (
+		<>
+			<RosterPicker
+				label="Founder in the app"
+				placeholder="Not in the app"
+				people={people()}
+				value={props.founder.id}
+				onPick={(id) => {
+					const picked = people()?.find(
+						(person) => person._id === id
+					);
+					props.onChange({
+						id,
+						name: picked ? displayName(picked) : props.founder.name,
+					});
+				}}
+			/>
+			<Input
+				label="Name on the slide"
+				maxLength={NAME_MAX}
+				required
+				value={props.founder.name}
+				onInput={(event) => {
+					props.onChange({
+						...props.founder,
+						name: event.currentTarget.value,
+					});
+				}}
+			/>
+		</>
+	);
+}
+
+/** A founder milestone: who it is (matched by phone number, or picked), the name, the quote (it must stay word for word from
  *  the chat) and what they asked for. */
 export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 	const initial = untrack(() => props.payload());
-	const [founderName, setFounderName] = createSignal(initial.founderName);
+	const [founder, setFounder] = createSignal<Founder>({
+		id: initial.founderId,
+		name: initial.founderName,
+	});
 	const [quote, setQuote] = createSignal(initial.quote);
 	const [ask, setAsk] = createSignal(initial.ask ?? "");
 	function isVerbatim(): boolean {
@@ -36,16 +85,18 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 		return quoteIsVerbatim(ask().trim(), props.row().citedMessages);
 	}
 	function reason(): string | undefined {
-		return founderName().trim() === "" || quote().trim() === ""
+		return founder().name.trim() === "" || quote().trim() === ""
 			? "Add the founder and the quote first"
 			: undefined;
 	}
 	function approve(): Promise<boolean> {
 		const askText = ask().trim();
+		const { id: founderId } = founder();
 		return props.actions.approve({
 			id: props.row()._id,
 			congrats: {
-				founderName: founderName().trim(),
+				founderName: founder().name.trim(),
+				...(founderId ? { founderId } : {}),
 				quote: quote().trim(),
 				...(askText === "" ? {} : { ask: askText }),
 			},
@@ -55,15 +106,7 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 		<>
 			<ReviewBody row={props.row()}>
 				<div class={styles.form}>
-					<Input
-						label="Founder"
-						maxLength={NAME_MAX}
-						required
-						value={founderName()}
-						onInput={(event) => {
-							setFounderName(event.currentTarget.value);
-						}}
-					/>
+					<FounderFields founder={founder()} onChange={setFounder} />
 					<TextArea
 						label="Quote"
 						maxLength={DESCRIPTION_MAX}

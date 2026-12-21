@@ -126,6 +126,7 @@ export function toStoredMessage(
 		sentAt: sentAt * SECONDS,
 		senderHash: hashOf(salt, sender),
 		senderName: raw.pushName ?? "",
+		phoneKey: null,
 		text,
 		preview: previewOf(message),
 		...contextOf(message, salt),

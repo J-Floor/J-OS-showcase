@@ -6,6 +6,7 @@ import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
 import { components, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { logActivity } from "./lib/activity/log.ts";
 import { issueToken } from "./lib/confirmToken.ts";
 import { BATCH_SIZE, PURGE_WRITE_BUDGET } from "./purge.ts";
@@ -1841,6 +1842,72 @@ describe("purgeEmail and the TV pairing approver", () => {
 				now: Date.now(),
 			})
 		).toBe("claimed");
+	});
+});
+
+describe("erasure and chat suggestions", () => {
+	it("deletes the ones that quote or name the person, and keeps the rest", async () => {
+		const backend = setup();
+		const { stayId } = await seedEverywhere(backend);
+		await backend.run(async (context) => {
+			const gone = await context.db
+				.query("people")
+				.withIndex("by_email", (range) => range.eq("email", GONE.email))
+				.unique();
+			if (gone === null) throw new Error("GONE not seeded");
+			const goneId = gone._id;
+			function congrats(
+				key: string,
+				senderId: Id<"people">,
+				founderId: Id<"people">
+			) {
+				return {
+					sourceKey: key,
+					kind: "congrats" as const,
+					status: "approved" as const,
+					payload: {
+						kind: "congrats" as const,
+						congrats: {
+							founderName: "Someone",
+							founderId,
+							quote: "We raised",
+							milestoneType: "funding",
+						},
+					},
+					citedMessages: [
+						{
+							messageId: key,
+							sentAt: 1,
+							senderName: "Someone",
+							senderId,
+							text: "We raised",
+						},
+					],
+					confidence: 0.9,
+					firstSeenAt: 1,
+					decidedBy: goneId,
+				};
+			}
+			for (const row of [
+				congrats("said", goneId, stayId),
+				congrats("named", stayId, goneId),
+				congrats("other", stayId, stayId),
+			])
+				await context.db.insert("chatSuggestions", row);
+		});
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		const left = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		const kept = left.filter(({ sourceKey }) =>
+			["said", "named", "other"].includes(sourceKey)
+		);
+		expect(kept.map(({ sourceKey }) => sourceKey)).toEqual(["other"]);
+		expect(kept[0]).not.toHaveProperty("decidedBy");
 	});
 });
 

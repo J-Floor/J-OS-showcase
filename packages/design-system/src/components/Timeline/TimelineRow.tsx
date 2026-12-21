@@ -1,6 +1,7 @@
 import { Show, type JSX } from "solid-js";
 
 import { ICONS } from "../../icons.ts";
+import { isModifiedClick } from "../../utils/modifiedClick.ts";
 import { Highlight } from "../Highlight/Highlight.tsx";
 import { Icon, type IconProps } from "../Icon/Icon.tsx";
 
@@ -51,18 +52,6 @@ const DEFAULT_ICON = ICONS.event;
 /** A link into this app: anything else stays the browser's. */
 function isSameOrigin(href: string): boolean {
 	return new URL(href, location.href).origin === location.origin;
-}
-
-/** A click the browser should keep: another button, or with a modifier key
- *  (a new tab or window). */
-function isModifiedClick(event: MouseEvent): boolean {
-	return (
-		event.button !== 0 ||
-		event.altKey ||
-		event.ctrlKey ||
-		event.metaKey ||
-		event.shiftKey
-	);
 }
 
 /** A row's id, which names it for a list motion (timelineNameOf). */

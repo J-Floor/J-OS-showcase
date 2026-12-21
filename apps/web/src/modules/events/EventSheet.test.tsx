@@ -85,6 +85,7 @@ import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
 
 import { eventColumns } from "./eventColumns.tsx";
 import { EventDetailsItem } from "./EventDetails.tsx";
+import { eventRows } from "./eventRows.ts";
 import { EventSheet } from "./EventSheet.tsx";
 import { editBase } from "./EventTimeRange.tsx";
 
@@ -569,7 +570,7 @@ test("morph: the event's date columns pair with the sheet's date rows", () => {
 	// The phase column is hidden (the table groups by it).
 	const row = tableRowKeys(
 		eventColumns().filter((column) => column.id !== "phase"),
-		event as Doc<"events">
+		eventRows([event as Doc<"events">], [])![0]
 	);
 	expect(row.title).toBe("name");
 	expect(row.cells).toEqual(["startsAt", "endsAt"]);

@@ -43,6 +43,7 @@ export function citedMessage(message: StoredMessage): CitedMessage {
 		sentAt: message.sentAt,
 		senderName: message.senderName,
 		text: message.text,
+		...(message.phoneKey !== null && { senderKey: message.phoneKey }),
 	};
 }
 

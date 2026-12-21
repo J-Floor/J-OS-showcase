@@ -1,6 +1,6 @@
 import { EmptyState, FloatingToolbar, Table } from "@j-os/design-system";
 import { useNavigate } from "@solidjs/router";
-import { type JSX, Show } from "solid-js";
+import { createMemo, type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
@@ -12,6 +12,7 @@ import {
 	type ActionDescriptor,
 	type PageTarget,
 } from "../../shared/actions/shortcuts.ts";
+import { SuggestionSheet } from "../../shared/chatSuggestions/SuggestionSheet.tsx";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { useRowPrefetch } from "../../shared/entity/useRowPrefetch.ts";
@@ -21,9 +22,9 @@ import { viewLogAction } from "../../shared/log/ViewLogAction.ts";
 import { eventsEntity } from "./entity.ts";
 import { createEventsPageActions } from "./eventActions.ts";
 import { EVENTS_DEFAULT_SORT, eventColumns } from "./eventColumns.tsx";
+import { eventRows, type EventRow } from "./eventRows.ts";
 import { EventSheet } from "./EventSheet.tsx";
 import styles from "./EventsPage.module.scss";
-import { SuggestedEvents } from "./SuggestedEvents.tsx";
 
 /**
  * Events module: a table of events (read-only for any member with space
@@ -72,6 +73,24 @@ function EventsToolbar(props: {
 	);
 }
 
+/** The table's rows and, for the board, the selection that reviews the ones the
+ *  chat suggests. Its URL param is `suggestion`, apart from the events' own. */
+function createEventRows(events: () => Doc<"events">[] | undefined) {
+	const can = useCan();
+	// Only the board reviews them, so members never run the query.
+	const suggested = useQuery(
+		api.chatSuggestions.listPendingEvents,
+		{},
+		() => ({ enabled: can.I("manage").the("Events") })
+	);
+	const review = createEntitySelection<Doc<"chatSuggestions">>({
+		rows: suggested.data,
+		param: "suggestion",
+	});
+	const rows = createMemo(() => eventRows(events(), suggested.data() ?? []));
+	return { rows, review };
+}
+
 export function EventsPage() {
 	const events = useQuery(api.events.listEvents, {});
 	const prefetchRow = useRowPrefetch(eventsEntity);
@@ -90,34 +109,40 @@ export function EventsPage() {
 		param: "event",
 	});
 
+	const { rows, review } = createEventRows(events.data);
+	function openAny(row: EventRow): void {
+		if (row.event) openRow(row.event);
+		else review.openRow(row.suggestion);
+	}
+
 	const newEvent = createEventsPageActions({
 		openCreate,
-		isSheetOpen: open,
+		isSheetOpen: () => open() || review.open(),
 	});
 	return (
 		<div class={styles.console}>
 			<div class={styles.bar}>
 				<EventsToolbar newEvent={newEvent} />
 			</div>
-			<Can I="manage" the="Events">
-				<SuggestedEvents />
-			</Can>
 			<div class={styles.panel}>
 				<Table.Root
 					columns={eventColumns()}
-					data={events.data()}
+					data={rows()}
 					getRowId={(row) => row._id}
 					initialColumnSorting={EVENTS_DEFAULT_SORT}
 					groupBy="phase"
 					focusableRows
-					suppressFocus={open()}
-					onRowClick={openRow}
-					onRowActivate={openRow}
+					suppressFocus={open() || review.open()}
+					onRowClick={openAny}
+					onRowActivate={openAny}
 					onRowHoverIntent={(row) => {
-						prefetchRow(row);
+						if (!row.event) return;
+						prefetchRow(row.event);
 						intend();
 					}}
-					onFocusedRowChange={prefetchRow}
+					onFocusedRowChange={(row) => {
+						if (row?.event) prefetchRow(row.event);
+					}}
 				>
 					<Table.Empty>
 						<EmptyState
@@ -136,6 +161,14 @@ export function EventsPage() {
 				}}
 				event={selected()}
 				loading={loading()}
+			/>
+			<SuggestionSheet
+				open={review.open()}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) review.close();
+				}}
+				suggestion={review.selected()}
+				loading={review.loading()}
 			/>
 		</div>
 	);

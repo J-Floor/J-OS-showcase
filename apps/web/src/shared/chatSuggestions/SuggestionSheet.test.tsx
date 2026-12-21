@@ -18,6 +18,11 @@ let hold: Promise<null> | undefined;
 vi.mock("convex-solidjs", async () => {
 	const { getFunctionName } = await import("convex/server");
 	return {
+		useQuery: () => ({
+			data: () => [{ _id: "p1", firstName: "Ada", lastName: "Example" }],
+			error: () => {},
+			isLoading: () => false,
+		}),
 		useMutation: (reference: Parameters<typeof getFunctionName>[0]) => ({
 			mutateAsync: (args: unknown) => {
 				calls.push([getFunctionName(reference), args]);

@@ -6,10 +6,27 @@ import { SITE_TIMEZONE } from "../../../convex/lib/time.ts";
 import { formatDateIn } from "../../shared/time.ts";
 
 import { eventColumns } from "./eventColumns.tsx";
+import { eventRows, type EventRow } from "./eventRows.ts";
 
 const STARTS = Date.UTC(2026, 9, 8, 18);
 const ENDS = Date.UTC(2026, 9, 9, 2);
-const event = { startsAt: STARTS, endsAt: ENDS } as Doc<"events">;
+const doc = {
+	_id: "e1",
+	name: "Demo night",
+	startsAt: STARTS,
+	endsAt: ENDS,
+} as unknown as Doc<"events">;
+const suggestion = {
+	_id: "s1",
+	payload: {
+		kind: "event",
+		event: { name: "Raclette", eventKind: "change" },
+	},
+} as unknown as Doc<"chatSuggestions">;
+const [suggested, event] = eventRows([doc], [suggestion]) as [
+	EventRow,
+	EventRow,
+];
 
 function column(key: string) {
 	return eventColumns().find(
@@ -29,6 +46,8 @@ test("the name shares the leftover width, and the dates fit what they show", () 
 		throw new Error("the date columns must measure the text they show");
 	expect(starts(event)).toBe(formatDateIn(STARTS, SITE_TIMEZONE));
 	expect(ends(event)).toBe(formatDateIn(ENDS, SITE_TIMEZONE));
+	expect(starts(suggested)).toBe("No date");
+	expect(suggested.suggestion && suggested.note).toBe("Changes an event");
 });
 
 test("there is no actions column", () => {

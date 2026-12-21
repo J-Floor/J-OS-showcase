@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
+import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { internal } from "./_generated/api";
 import { PURGE_BATCH } from "./lib/chat/constants.ts";
@@ -36,7 +37,95 @@ const event = {
 	},
 };
 
+// The key of +41 79 000 00 00 under "test-secret": lib/chat/senderKey.test.ts.
+const PHONE_DIGEST =
+	"25bbf9c0a8609c6adeec49078546663b936a72101c8df78a29a41e3cdca822a0";
+
 describe("upsertSuggestions", () => {
+	it("names the person whose phone number the sender's key stands for", async () => {
+		vi.stubEnv("CHAT_INGEST_SECRET", "test-secret");
+		const backend = convexTest(schema, modules);
+		const { id } = await someoneIn("member").signsInTo(backend);
+		await backend.run(async (context) => {
+			await context.db.patch(id, {
+				firstName: "Grace",
+				lastName: "Example",
+				phone: "+41 79 000 00 00",
+			});
+		});
+		const message = { ...cited[0], senderName: "gracie" };
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [
+				{
+					kind: "congrats",
+					sourceKey: "congrats:msg-a",
+					confidence: 0.9,
+					citedMessages: [{ ...message, senderKey: PHONE_DIGEST }],
+					payload: {
+						founderName: "gracie",
+						quote: "We raised",
+						milestoneType: "funding",
+					},
+				},
+				{
+					...event,
+					citedMessages: [{ ...message, senderKey: "0".repeat(64) }],
+				},
+			],
+			now: NOW,
+		});
+		const [matched, unknown] = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		expect(matched.citedMessages).toEqual([
+			{ ...message, senderName: "Grace Example", senderId: id },
+		]);
+		expect(matched.payload).toMatchObject({
+			congrats: { founderName: "Grace Example", founderId: id },
+		});
+		expect(unknown.citedMessages).toEqual([message]);
+		vi.unstubAllEnvs();
+	});
+
+	it("does not match an unconfirmed applicant, and keeps an earlier match", async () => {
+		vi.stubEnv("CHAT_INGEST_SECRET", "test-secret");
+		const backend = convexTest(schema, modules);
+		const { id } = await someoneIn("member").signsInTo(backend);
+		const phone = "+41 79 000 00 00";
+		await backend.run(async (context) => {
+			await context.db.patch(id, { phone });
+			await context.db.insert("people", {
+				email: "applicant@example.com",
+				firstName: "False",
+				lastName: "Name",
+				phone,
+				tier: "prospect",
+				stage: "unverified",
+				stageSince: NOW,
+			});
+		});
+		const suggestions = [
+			{
+				...event,
+				citedMessages: [{ ...cited[0], senderKey: PHONE_DIGEST }],
+			},
+		];
+		async function senderId() {
+			await backend.mutation(internal.chatIngest.upsertSuggestions, {
+				suggestions,
+				now: NOW,
+			});
+			const [row] = await backend.run((context) =>
+				context.db.query("chatSuggestions").collect()
+			);
+			return row.citedMessages[0].senderId;
+		}
+		expect(await senderId()).toBe(id);
+		await backend.run((context) => context.db.patch(id, { phone: "" }));
+		expect(await senderId()).toBe(id);
+		vi.unstubAllEnvs();
+	});
+
 	it("inserts a new suggestion as pending", async () => {
 		const backend = convexTest(schema, modules);
 		const result = await backend.mutation(

@@ -1,4 +1,6 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
+import { suggestionSummary } from "../../../convex/lib/chat/suggestion.ts";
+import { formatZoned } from "../../../convex/lib/time.ts";
 
 type Suggestion = Doc<"chatSuggestions">;
 
@@ -31,9 +33,23 @@ export function eventOf(row: Suggestion): EventPayload | undefined {
 
 /** One line naming what a suggestion is about. */
 export function summaryOf(row: Suggestion): string {
-	const { payload } = row;
-	if (payload.kind === "event") return payload.event.name;
-	if (payload.kind === "congrats")
-		return `${payload.congrats.founderName}: ${payload.congrats.milestoneType}`;
-	return payload.opinion.title;
+	return suggestionSummary(row.payload);
+}
+
+/** The review sheet's title. A congrats is titled by its kind: its summary is a
+ *  whole quote, which the sheet shows below anyway. */
+export function titleOf(row: Suggestion): string {
+	return row.kind === "congrats" ? kindLabel(row.kind) : summaryOf(row);
+}
+
+/** The small print under the summary: when, which milestone, how long a thread. */
+export function detailOf(row: Suggestion): string {
+	const { payload, citedMessages } = row;
+	if (payload.kind === "event")
+		return payload.event.startsAtLocal === undefined
+			? "No date"
+			: formatZoned(payload.event.startsAtLocal);
+	return payload.kind === "congrats"
+		? payload.congrats.milestoneType
+		: `${String(citedMessages.length)} messages`;
 }

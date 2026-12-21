@@ -1,11 +1,13 @@
 import { type Infer, v } from "convex/values";
 
+import type { Id } from "../../_generated/dataModel";
 import { composeZoned, SITE_TIMEZONE } from "../time.ts";
 
 import {
 	BATCH_MAX,
 	CITED_MAX,
 	NAME_FIELD_MAX,
+	SENDER_KEY_MAX,
 	SOURCE_KEY_MAX,
 	TEXT_MAX,
 } from "./constants.ts";
@@ -28,11 +30,23 @@ export const suggestionCounts = v.object({
 	opinion: v.number(),
 });
 
-export const citedMessage = v.object({
+const citedFields = {
 	messageId: v.string(),
 	sentAt: v.number(),
 	senderName: v.string(),
 	text: v.string(),
+};
+
+/** What the bot sends: `senderKey` stands for the sender's phone number. */
+const citedInput = v.object({
+	...citedFields,
+	senderKey: v.optional(v.string()),
+});
+
+/** What is stored: the person whose number matched, never the key. */
+export const citedMessage = v.object({
+	...citedFields,
+	senderId: v.optional(v.id("people")),
 });
 
 /** What the bot sends for an event: plain date and times; Convex zones them. */
@@ -62,21 +76,21 @@ export const chatSuggestionInput = v.union(
 		kind: v.literal("event"),
 		sourceKey: v.string(),
 		confidence: v.number(),
-		citedMessages: v.array(citedMessage),
+		citedMessages: v.array(citedInput),
 		payload: eventInput,
 	}),
 	v.object({
 		kind: v.literal("congrats"),
 		sourceKey: v.string(),
 		confidence: v.number(),
-		citedMessages: v.array(citedMessage),
+		citedMessages: v.array(citedInput),
 		payload: congratsPayload,
 	}),
 	v.object({
 		kind: v.literal("opinion"),
 		sourceKey: v.string(),
 		confidence: v.number(),
-		citedMessages: v.array(citedMessage),
+		citedMessages: v.array(citedInput),
 		payload: opinionPayload,
 	})
 );
@@ -103,7 +117,13 @@ export const storedEventPayload = v.object({
 });
 export const storedPayload = v.union(
 	v.object({ kind: v.literal("event"), event: storedEventPayload }),
-	v.object({ kind: v.literal("congrats"), congrats: congratsPayload }),
+	v.object({
+		kind: v.literal("congrats"),
+		congrats: v.object({
+			...congratsPayload.fields,
+			founderId: v.optional(v.id("people")),
+		}),
+	}),
 	v.object({ kind: v.literal("opinion"), opinion: opinionPayload })
 );
 export const suggestionStatus = v.union(
@@ -138,6 +158,32 @@ export function suggestionLabel(suggestion: {
 	if (payload.kind === "event") return payload.event.name;
 	if (payload.kind === "opinion") return payload.opinion.title;
 	return `Congrats suggestion: ${payload.congrats.milestoneType}`;
+}
+
+/** Who a suggestion comes from: the one sender it cites, or how many people a
+ *  thread has. Null once an approved event no longer keeps its messages. */
+export function suggestionSource(
+	cited: Infer<typeof citedMessage>[]
+): { name: string; id?: Id<"people"> } | { people: number } | null {
+	const last = cited.at(-1);
+	if (!last) return null;
+	const people = new Set(
+		cited.map((message) => message.senderId ?? message.senderName)
+	).size;
+	return people > 1
+		? { people }
+		: {
+				name: last.senderName,
+				...(last.senderId ? { id: last.senderId } : {}),
+			};
+}
+
+/** One line saying what a suggestion is about, in the chat's own words. */
+export function suggestionSummary(payload: StoredPayload): string {
+	if (payload.kind === "event") return payload.event.name;
+	return payload.kind === "opinion"
+		? payload.opinion.title
+		: payload.congrats.quote;
 }
 
 const ISO_DATE_LENGTH = 10;
@@ -224,18 +270,20 @@ function definedOnly(source: Json, keys: readonly string[]): Json {
 
 const EVENT_KINDS = new Set<string>(EVENT_KIND_VALUES);
 
-type CitedMessage = Infer<typeof citedMessage>;
+type CitedInput = Infer<typeof citedInput>;
 
-function readCited(value: unknown): CitedMessage | null {
+function readCited(value: unknown): CitedInput | null {
 	if (
 		!isObject(value) ||
 		!isString(value.messageId, NAME_FIELD_MAX) ||
 		!isNumber(value.sentAt) ||
 		!isString(value.senderName, NAME_FIELD_MAX) ||
-		!isString(value.text, TEXT_MAX)
+		!isString(value.text, TEXT_MAX) ||
+		!isOptionalString(value.senderKey, SENDER_KEY_MAX)
 	)
 		return null;
 	return {
+		...definedOnly(value, ["senderKey"]),
 		messageId: value.messageId,
 		sentAt: value.sentAt,
 		senderName: value.senderName,
@@ -309,7 +357,7 @@ function readOpinionPayload(value: unknown): { title: string } | null {
 		: null;
 }
 
-function readCitedList(value: unknown): CitedMessage[] | null {
+function readCitedList(value: unknown): CitedInput[] | null {
 	const list =
 		Array.isArray(value) && value.length <= CITED_MAX
 			? value.map((raw) => readCited(raw))

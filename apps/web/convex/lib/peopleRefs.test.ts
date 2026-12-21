@@ -55,7 +55,6 @@ describe("peopleReferencePlans", () => {
 		expect(walked).toEqual(
 			[
 				"activityLog",
-				"chatSuggestions",
 				"cliApprovals",
 				"confirmTokens",
 				"eventAttendance",
@@ -238,10 +237,9 @@ describe("peopleReferencePlans for perks", () => {
 });
 
 describe("peopleReferencePlans for chat suggestions", () => {
-	it("looks up chat suggestions by the person who decided them", () => {
+	it("reads every chat suggestion: a cited message can name its sender", () => {
 		expect(peopleReferencePlans().chatSuggestions).toEqual({
-			mode: "index",
-			lookups: [{ index: "by_decidedBy", field: "decidedBy" }],
+			mode: "scan",
 		});
 	});
 });

@@ -2,9 +2,15 @@ import { IconButton, type JfColumnDefinition } from "@j-os/design-system";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
+import { suggestionSource } from "../../../../convex/lib/chat/suggestion.ts";
 import { actionsColumn } from "../../../shared/actions/actionsColumn.ts";
 import { RowActions } from "../../../shared/actions/RowActions.tsx";
 import {
+	Sender,
+	senderLabel,
+} from "../../../shared/chatSuggestions/Sender.tsx";
+import {
+	detailOf,
 	kindLabel,
 	SUGGESTION_KINDS,
 	summaryOf,
@@ -15,13 +21,13 @@ import { labelsFor } from "../../../shared/enumLabels.ts";
 import { ICONS } from "../../../shared/icons.ts";
 import { formatDate } from "../../../shared/time.ts";
 
+import styles from "./chatColumns.module.scss";
+
 type Suggestion = Doc<"chatSuggestions">;
 
 /** Row buttons a suggestion can show: Reject while pending, Delete once an
  *  approved congrats or opinion is done with. Never both. */
 const CHAT_ACTION_COUNT = 1;
-
-const PERCENT = 100;
 
 /** The groups, in the order the board works through them. */
 const STATUS_VALUES = [
@@ -41,8 +47,25 @@ const KIND_OPTIONS = SUGGESTION_KINDS.map((kind) => ({
 	label: kindLabel(kind),
 }));
 
-function confidenceText(row: Suggestion): string {
-	return `${String(Math.round(row.confidence * PERCENT))}%`;
+/** Who it comes from, as text: what the From column sorts and measures by. */
+function sourceText(row: Suggestion): string {
+	const source = suggestionSource(row.citedMessages);
+	if (source === null) return "";
+	return "people" in source
+		? `${String(source.people)} people`
+		: senderLabel(source.name);
+}
+
+function Source(props: { row: Suggestion }): JSX.Element {
+	function sender() {
+		const source = suggestionSource(props.row.citedMessages);
+		return source !== null && "name" in source ? source : undefined;
+	}
+	return (
+		<Show when={sender()} fallback={sourceText(props.row)}>
+			{(from) => <Sender name={from().name} id={from().id} />}
+		</Show>
+	);
 }
 
 /** Whether Delete is on offer: only a finished congrats or opinion has a
@@ -163,6 +186,25 @@ export function chatColumns(
 			size: { min: 240, weight: 2 },
 			measureText: false,
 			accessorFn: (row) => summaryOf(row),
+			cell: (info) => (
+				<>
+					<span class={styles.summary}>
+						{summaryOf(info.row.original)}
+					</span>
+					<span class={styles.detail}>
+						{detailOf(info.row.original)}
+					</span>
+				</>
+			),
+		},
+		{
+			id: "from",
+			header: "From",
+			dataType: "string",
+			size: "content",
+			accessorFn: sourceText,
+			cell: (info) => <Source row={info.row.original} />,
+			measureText: sourceText,
 		},
 		{
 			id: "firstSeenAt",
@@ -172,15 +214,6 @@ export function chatColumns(
 			accessorFn: (row) => row.firstSeenAt,
 			cell: (info) => formatDate(info.row.original.firstSeenAt),
 			measureText: (row) => formatDate(row.firstSeenAt),
-		},
-		{
-			id: "confidence",
-			header: "Confidence",
-			dataType: "number",
-			size: "content",
-			accessorFn: (row) => row.confidence,
-			cell: (info) => confidenceText(info.row.original),
-			measureText: confidenceText,
 		},
 		...actionsColumn<Suggestion>({
 			count: CHAT_ACTION_COUNT,

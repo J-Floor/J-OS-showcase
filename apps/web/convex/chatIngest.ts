@@ -12,6 +12,7 @@ import {
 	PENDING_RETENTION_MS,
 	PURGE_BATCH,
 } from "./lib/chat/constants.ts";
+import { senderKeysOf } from "./lib/chat/senderKey.ts";
 import {
 	chatHeartbeat,
 	chatSuggestionInput,
@@ -25,17 +26,87 @@ import {
 	internalMutation,
 	internalQuery,
 } from "./lib/functions.ts";
+import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
+import { ACCESS_TIERS } from "./lib/roles.ts";
 import { alertOnChange } from "./notify/alertOnChange.ts";
 import { notify } from "./notify/notify.ts";
 import { CHAT_INGEST_ONLINE_ALERT_KEY } from "./opsAlerts.ts";
+import { formerPeople, peopleByTiers } from "./people.ts";
+
+type StoredCited = Doc<"chatSuggestions">["citedMessages"];
+
+/** Puts the person the sender's number belongs to in place of the key. Their
+ *  name in the app wins over the one the chat shows. A match made earlier
+ *  stays when the number no longer finds anyone. */
+function citedWithPeople(
+	cited: ChatSuggestionInput["citedMessages"],
+	people: Map<string, Doc<"people">>,
+	earlier: StoredCited = []
+): StoredCited {
+	const matched = new Map(
+		earlier
+			.filter(({ senderId }) => senderId !== undefined)
+			.map((message) => [message.messageId, message])
+	);
+	return cited.map(({ senderKey, ...message }) => {
+		const person =
+			senderKey === undefined ? undefined : people.get(senderKey);
+		return person
+			? {
+					...message,
+					senderId: person._id,
+					senderName: displayName(person),
+				}
+			: { ...message, ...matchOf(matched.get(message.messageId)) };
+	});
+}
+
+function matchOf(
+	message: StoredCited[number] | undefined
+): Pick<StoredCited[number], "senderId" | "senderName"> | undefined {
+	return message?.senderId === undefined
+		? undefined
+		: { senderId: message.senderId, senderName: message.senderName };
+}
+
+/** The people behind the senders of a batch, by sender key. */
+async function sendersOf(
+	context: MutationCtx,
+	suggestions: ChatSuggestionInput[]
+): Promise<Map<string, Doc<"people">>> {
+	const secret = process.env.CHAT_INGEST_SECRET;
+	const hasKeys = suggestions.some((suggestion) =>
+		suggestion.citedMessages.some(({ senderKey }) => senderKey)
+	);
+	if (!secret || !hasKeys) return new Map();
+	// The people the founder picker lists. An applicant is left out: anyone can
+	// type a number into the sign-up form, so theirs proves nothing yet.
+	const people = [
+		...(await peopleByTiers(context, ACCESS_TIERS)),
+		...(await formerPeople(context, [...ACCESS_TIERS, undefined])),
+	];
+	return senderKeysOf(people, secret);
+}
 
 function storedPayloadFor(
 	input: ChatSuggestionInput,
+	cited: StoredCited,
 	matchedEventId: Id<"events"> | undefined
 ): StoredPayload {
-	if (input.kind === "congrats")
-		return { kind: "congrats", congrats: input.payload };
+	if (input.kind === "congrats") {
+		const founder = cited.at(-1);
+		return {
+			kind: "congrats",
+			congrats: founder?.senderId
+				? {
+						...input.payload,
+						founderName: founder.senderName,
+						founderId: founder.senderId,
+					}
+				: input.payload,
+		};
+	}
 	if (input.kind === "opinion")
 		return { kind: "opinion", opinion: input.payload };
 	const event = toStoredEvent(input.payload);
@@ -160,16 +231,26 @@ export const upsertSuggestions = internalMutation({
 			congrats: 0,
 			opinion: 0,
 		};
+		const senders = await sendersOf(context, suggestions);
 		for (const input of suggestions) {
 			const target = await targetFor(context, input);
 			if (!target) continue;
+			const citedMessages = citedWithPeople(
+				input.citedMessages,
+				senders,
+				target.existing?.citedMessages
+			);
 			const fields = {
 				kind: input.kind,
 				payload: keepNewKind(
-					storedPayloadFor(input, target.matchedEventId),
+					storedPayloadFor(
+						input,
+						citedMessages,
+						target.matchedEventId
+					),
 					target.existing
 				),
-				citedMessages: input.citedMessages,
+				citedMessages,
 				confidence: input.confidence,
 			};
 			if (target.existing) {

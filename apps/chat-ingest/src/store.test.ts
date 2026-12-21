@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,7 @@ function message(id: string, sentAt: number): StoredMessage {
 		senderHash: "hash-a",
 		senderName: "Ada Example",
 		text: `text ${id}`,
+		phoneKey: null,
 		preview: null,
 		quotedId: null,
 		mentions: [],
@@ -34,6 +35,25 @@ describe("MessageStore", () => {
 		expect(store.unprocessed(10).map((item) => item.id)).toEqual([
 			"a",
 			"b",
+		]);
+	});
+	it("opens a database an earlier release made, and keeps its messages", () => {
+		const path = join(mkdtempSync(join(tmpdir(), "store-")), "old.db");
+		const old = new DatabaseSync(path);
+		old.exec(
+			"create table messages (id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null, text text not null, quoted_id text, mentions text not null, processed integer not null default 0)"
+		);
+		old.exec(
+			"insert into messages values ('old', 1, 'hash-a', 'Ada', 'hi', null, '[]', 0)"
+		);
+		old.close();
+		store = new MessageStore(path);
+		store.add({ ...message("new", 2), phoneKey: "key" });
+		expect(
+			store.unprocessed(10).map(({ id, phoneKey }) => [id, phoneKey])
+		).toEqual([
+			["old", null],
+			["new", "key"],
 		]);
 	});
 	it("hides processed messages from unprocessed but keeps them for since()", () => {

@@ -132,8 +132,10 @@ const PERSON_FIELDS = [
 	"decidedBy",
 	"deniedBy",
 	"hostedById",
+	"founderId",
 	"leaderId",
 	"personId",
+	"senderId",
 	"requesterPersonId",
 	"statusById",
 ];

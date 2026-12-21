@@ -36,6 +36,7 @@ describe("messageState", () => {
 			senderHash: "hash-a",
 			senderName: "Ada",
 			text: "Hello",
+			phoneKey: null,
 			preview: null,
 			quotedId: null,
 			mentions: [],

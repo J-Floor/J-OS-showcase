@@ -62,7 +62,6 @@ async function configEntity(context: MutationCtx) {
 }
 
 /** The slide fields the log tracks, borrowing the `tvSlides` allow-list. `file` is a path: named, never shown. */
-// dry-ignore -- picks a slide's logged fields; chat-ingest's citedMessage maps a message alike, in another app
 function trackedOf(slide: TvConfigSlide) {
 	return {
 		title: slide.title,

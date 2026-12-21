@@ -14,6 +14,8 @@ export const BATCH_MAX = 200;
 export const CITED_MAX = 40;
 export const TEXT_MAX = 4000;
 export const NAME_FIELD_MAX = 200;
+/** A sender key: a hex HMAC-SHA-256. */
+export const SENDER_KEY_MAX = 64;
 export const SOURCE_KEY_MAX = 2000;
 export const DECIDED_RETENTION_MS = THIRTY_DAYS;
 export const PENDING_RETENTION_MS = SIXTY_DAYS;

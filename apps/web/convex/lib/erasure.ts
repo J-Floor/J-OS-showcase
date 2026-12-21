@@ -24,6 +24,30 @@ export function ownedBy(
 	return (doc as Record<string, unknown>)[field] === personId;
 }
 
+/** True for a chat suggestion that holds the person's words or name: taking out
+ *  their id alone would leave both. */
+function quotesPerson(
+	table: TableNames,
+	doc: object,
+	personId: string
+): boolean {
+	if (table !== "chatSuggestions") return false;
+	const { citedMessages, payload } = doc as Doc<"chatSuggestions">;
+	return (
+		citedMessages.some(({ senderId }) => senderId === personId) ||
+		(payload.kind === "congrats" && payload.congrats.founderId === personId)
+	);
+}
+
+/** True when erasing the person deletes the whole document. */
+export function goesWithPerson(
+	table: TableNames,
+	doc: object,
+	personId: string
+): boolean {
+	return ownedBy(table, doc, personId) || quotesPerson(table, doc, personId);
+}
+
 /**
  * The row as erasure leaves it when the person made it: an activity row keeps
  * its entry, with its actor now unknown. Any other row is returned as given.

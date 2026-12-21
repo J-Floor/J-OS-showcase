@@ -16,6 +16,7 @@ function message(id: string, text = TEXT): StoredMessage {
 		senderHash: "hash-a",
 		senderName: "Ada",
 		text,
+		phoneKey: null,
 		preview: null,
 		quotedId: null,
 		mentions: [],

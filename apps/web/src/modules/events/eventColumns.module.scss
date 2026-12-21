@@ -1,0 +1,8 @@
+@use "@j-os/design-system/typography" as typo;
+
+.note {
+	@include typo.jf-typo-body-small;
+
+	display: block;
+	color: var(--jf-fg-muted);
+}

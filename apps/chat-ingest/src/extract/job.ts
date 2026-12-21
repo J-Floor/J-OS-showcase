@@ -4,6 +4,7 @@ import { err, Result } from "neverthrow";
 
 import { describeConfigError, loadConfig } from "../config.ts";
 import { unexpected } from "../errors.ts";
+import { hashOf } from "../listener/toStoredMessage.ts";
 import { createOllamaChat } from "../models/ollamaChat.ts";
 import { createSidecar } from "../models/sidecar.ts";
 import { createSystemOne } from "../models/systemOne.ts";
@@ -25,7 +26,7 @@ export async function extractJob(
 		unexpected
 	)();
 	if (opened.isErr()) return err(describeRunError(opened.error));
-	const store = opened.value;
+	const store: MessageStore = opened.value;
 	const counts = await guarded(
 		() =>
 			night({
@@ -45,6 +46,10 @@ export async function extractJob(
 				log: (message) => {
 					console.error(message);
 				},
+				nameOfMention: (digits) =>
+					store.nameOfSender(
+						hashOf(config.senderSalt, `${digits}@lid`)
+					),
 				now: Date.now(),
 			}),
 		unexpected

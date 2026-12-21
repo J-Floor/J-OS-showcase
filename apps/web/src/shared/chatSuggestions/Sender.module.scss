@@ -1,0 +1,28 @@
+@use "@j-os/design-system/hover" as hover;
+
+/* As in the log's timeline: the name reads as text, and the whole target
+   takes a tint on hover. The negative margin keeps it lined up with plain
+   names. */
+.sender {
+	display: inline-block;
+	margin-inline: calc(-1 * var(--jf-spacing-near));
+	padding: var(--jf-spacing-close) var(--jf-spacing-near);
+	border-radius: var(--jf-radius-container);
+	color: inherit;
+	text-decoration: none;
+
+	@media (hover: hover) {
+		@include hover.hover {
+			background-color: var(--jf-border-subtle);
+		}
+	}
+
+	&:focus-visible {
+		outline: var(--jf-border-width-accessibility) solid
+			var(--jf-border-strong);
+	}
+}
+
+.plain {
+	color: var(--jf-fg-muted);
+}

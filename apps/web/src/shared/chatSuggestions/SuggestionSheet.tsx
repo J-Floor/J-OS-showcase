@@ -8,7 +8,7 @@ import type { OpenProps } from "../types.ts";
 import { ChangeEventPanel, NewEventPanel } from "./eventPanels.tsx";
 import { CongratsPanel, OpinionPanel } from "./notePanels.tsx";
 import type { Suggestion } from "./reviewParts.tsx";
-import { eventOf, summaryOf } from "./summary.ts";
+import { eventOf, titleOf } from "./summary.ts";
 import {
 	useSuggestionActions,
 	type SuggestionActions,
@@ -89,7 +89,7 @@ export function SuggestionSheet(
 			<Sheet.Header>
 				<Sheet.Title loading={props.loading}>
 					{props.suggestion
-						? summaryOf(props.suggestion)
+						? titleOf(props.suggestion)
 						: "Suggestion"}
 				</Sheet.Title>
 				<Sheet.HeaderActions>

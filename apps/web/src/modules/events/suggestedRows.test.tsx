@@ -18,12 +18,17 @@ const queryState = vi.hoisted(() => ({
 	ran: [] as string[],
 }));
 vi.mock("convex-solidjs", () => ({
-	useQuery: (query: never) => {
+	useQuery: (
+		query: never,
+		_args: unknown,
+		options?: () => { enabled?: boolean }
+	) => {
 		const name = getFunctionName(query);
-		queryState.ran.push(name);
+		const isOn = options?.().enabled !== false;
+		if (isOn) queryState.ran.push(name);
 		return {
 			data: () =>
-				name === "chatSuggestions:listPendingEvents"
+				name === "chatSuggestions:listPendingEvents" && isOn
 					? queryState.pending()
 					: [],
 			error: () => {},
@@ -33,7 +38,6 @@ vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
-import { formatZoned } from "../../../convex/lib/time.ts";
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 
 import { EventsPage } from "./EventsPage.tsx";
@@ -90,49 +94,29 @@ function renderAs(
 	));
 }
 
-test("a board member sees the pending suggestions above the events table", () => {
+test("the board sees what the chat suggests as the table's first group", async () => {
 	setPending([
-		suggestion("s1", "Rooftop Beers", { dateAgreed: false }),
+		suggestion("s1", "Rooftop Beers", { eventKind: "change" }),
 		suggestion("s2", "Quiet Brunch", { startsAtLocal: undefined }),
 	]);
 	renderAs("board");
-	expect(screen.getByText("Suggested")).toBeInTheDocument();
+	expect(await screen.findByText("Suggested")).toBeInTheDocument();
+	expect(screen.getAllByRole("grid")).toHaveLength(1);
 	expect(screen.getByText("Rooftop Beers")).toBeInTheDocument();
-	expect(screen.getByText("Quiet Brunch")).toBeInTheDocument();
-	expect(screen.getByText("No date")).toBeInTheDocument();
-	expect(screen.getAllByText("Check date")).toHaveLength(1);
+	expect(screen.getByText("Changes an event")).toBeInTheDocument();
+	expect(screen.getAllByText("No date").length).toBeGreaterThan(0);
 });
 
-test("a member sees no Suggested block and the query does not run", () => {
+test("a member sees no suggestions and the query is off", () => {
 	setPending([suggestion("s1", "Rooftop Beers")]);
 	renderAs("member");
 	expect(screen.queryByText("Suggested")).toBeNull();
 	expect(queryState.ran).not.toContain("chatSuggestions:listPendingEvents");
 });
 
-test("no block when there are no pending suggestions", () => {
+test("no group when nothing is pending", () => {
 	renderAs("board");
 	expect(screen.queryByText("Suggested")).toBeNull();
-});
-
-test("badges show change, cancellation and check time", () => {
-	setPending([
-		suggestion("s1", "Moved Beers", { eventKind: "change" }),
-		suggestion("s2", "Dropped Brunch", { eventKind: "cancel" }),
-		suggestion("s3", "Late Movie", { timeGuessed: true }),
-	]);
-	renderAs("board");
-	expect(screen.getAllByText("Change to an event")).toHaveLength(1);
-	expect(screen.getAllByText("Cancellation")).toHaveLength(1);
-	expect(screen.getAllByText("Check time")).toHaveLength(1);
-	expect(screen.queryByText("Check date")).toBeNull();
-});
-
-test("a row with a start shows it formatted", () => {
-	setPending([suggestion("s1", "Rooftop Beers")]);
-	renderAs("board");
-	expect(screen.getByText(formatZoned(START))).toBeInTheDocument();
-	expect(screen.queryByText("No date")).toBeNull();
 });
 
 test("clicking a row opens the review sheet and sets ?suggestion; both clear when the row goes", async () => {

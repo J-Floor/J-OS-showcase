@@ -13,6 +13,7 @@ import { describeModelError, type ModelError } from "../models/errors.ts";
 import { withinCaps } from "../pipeline/caps.ts";
 import { extractCongrats } from "../pipeline/congrats.ts";
 import { extractEvents, type KnownEvent } from "../pipeline/events.ts";
+import { withMentionNames } from "../pipeline/mentions.ts";
 import { extractOpinions } from "../pipeline/opinions.ts";
 import {
 	MS_PER_DAY,
@@ -49,6 +50,8 @@ type Deps = {
 	sidecar: Sidecar;
 	post: (path: string, body: unknown) => Promise<Result<void, PostError>>;
 	log: (message: string) => void;
+	/** The name of a person the chat mentions by number, when it is known. */
+	nameOfMention: (digits: string) => string | null;
 	now: number;
 };
 
@@ -299,11 +302,16 @@ export async function runNight(deps: Deps): Promise<Result<Counts, RunError>> {
 		);
 	});
 	const { chunks, tooBig } = chunkBySize(
-		withinCaps([
-			...events.suggestions,
-			...congrats.suggestions,
-			...opinions.suggestions,
-		])
+		withinCaps(
+			withMentionNames(
+				[
+					...events.suggestions,
+					...congrats.suggestions,
+					...opinions.suggestions,
+				],
+				deps.nameOfMention
+			)
+		)
 	);
 	if (tooBig > 0)
 		deps.log(`${tooBig} suggestions over the body size cap were left out`);

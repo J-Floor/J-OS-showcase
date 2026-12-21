@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { createEntitySelection } from "../../../shared/entity/createEntitySelection.ts";
+import { OpenLinkContext } from "../../../shared/entity/openLink.tsx";
 
 afterEach(cleanup);
 
@@ -100,7 +101,7 @@ function renderTab(rows: Suggestion[]) {
 	});
 }
 
-test("lists one row per suggestion with kind, summary, date and confidence, pending first", async () => {
+test("lists one row per suggestion with what was said, small print and who, pending first", async () => {
 	renderTab([
 		congrats("c1", "approved"),
 		opinion("o1", "Fewer meetings", 0.7),
@@ -108,14 +109,53 @@ test("lists one row per suggestion with kind, summary, date and confidence, pend
 	]);
 	await screen.findByText("Demo night");
 	expect(screen.getByText("Fewer meetings")).toBeInTheDocument();
-	expect(screen.getByText("Ada: Funding")).toBeInTheDocument();
-	expect(screen.getByText("70%")).toBeInTheDocument();
+	expect(screen.getByText("We raised")).toBeInTheDocument();
+	expect(screen.getByText("Funding")).toBeInTheDocument();
+	expect(screen.getByText("No date")).toBeInTheDocument();
+	expect(screen.queryByText("70%")).toBeNull();
 	expect(screen.getByText("Event")).toBeInTheDocument();
 	const texts = document.body.textContent;
 	expect(texts.indexOf("Pending")).toBeLessThan(texts.indexOf("Approved"));
 	expect(texts.indexOf("Demo night")).toBeLessThan(
-		texts.indexOf("Ada: Funding")
+		texts.indexOf("We raised")
 	);
+});
+
+function said(messageId: string, senderName: string, senderId?: string) {
+	return { messageId, sentAt: 0, senderName, text: "Hi", senderId };
+}
+
+test("From opens the person the number matched, and names or counts the rest", async () => {
+	const open = vi.fn();
+	const rows = [
+		{
+			...congrats("c1", "pending"),
+			citedMessages: [said("m1", "Ada", "p1")],
+		},
+		{ ...event("e1", "Demo night", 1), citedMessages: [said("m2", "Bo")] },
+		{ ...event("e2", "Quiet night", 1), citedMessages: [said("m5", "")] },
+		{
+			...opinion("o1", "Fewer meetings", 0.7),
+			citedMessages: [said("m3", "Ada", "p1"), said("m4", "Bo")],
+		},
+	] as Suggestion[];
+	const { url } = renderWithSelection(() => {
+		const selection = createEntitySelection<Suggestion>({
+			rows: () => rows,
+			param: "suggestion",
+		});
+		return (
+			<OpenLinkContext.Provider value={{ open, warm: vi.fn() }}>
+				<ChatTab suggestions={() => rows} selection={selection} />
+			</OpenLinkContext.Provider>
+		);
+	});
+	fireEvent.click(await screen.findByRole("link", { name: "Ada" }));
+	expect(open).toHaveBeenCalledWith("/community?person=p1");
+	expect(url()).not.toContain("suggestion=");
+	expect(screen.getByText("Bo")).toBeInTheDocument();
+	expect(screen.getByText("Unknown sender")).toBeInTheDocument();
+	expect(screen.getByText("2 people")).toBeInTheDocument();
 });
 
 test("within a group, opinions are ranked by confidence", async () => {
@@ -173,11 +213,11 @@ test("Delete is offered on an approved congrats, not on an approved event or a p
 		approvedEvent,
 		opinion("o1", "Fewer meetings", 0.7),
 	]);
-	await screen.findByText("Ada: Funding");
+	await screen.findByText("We raised");
 	const deletes = screen.getAllByRole("button", { name: "Delete" });
 	expect(deletes).toHaveLength(1);
 	const row = deletes[0].closest<HTMLElement>("[role='row']")!;
-	expect(within(row).getByText("Ada: Funding")).toBeInTheDocument();
+	expect(within(row).getByText("We raised")).toBeInTheDocument();
 	fireEvent.click(deletes[0]);
 	await waitFor(() => {
 		expect(didRemove).toHaveBeenCalledWith({ id: "c1" });

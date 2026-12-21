@@ -11,7 +11,7 @@ import {
 	addressesHeldBy,
 	addressesOf,
 	legacyAddressRows,
-	ownedBy,
+	goesWithPerson,
 	unknownActor,
 } from "./lib/erasure.ts";
 import { internalMutation } from "./lib/functions.ts";
@@ -218,7 +218,7 @@ function isLegacyHost(row: object, host: Doc<"people">): boolean {
 
 type ErasureOutcome = "deleted" | "stripped" | "kept";
 
-/** Delete a document the person owns, or strip their id from one that only
+/** Delete a document the person owns or is quoted in, or strip their id from one that only
  *  names them. */
 async function eraseDocument(
 	context: MutationCtx,
@@ -227,7 +227,7 @@ async function eraseDocument(
 ): Promise<ErasureOutcome> {
 	if (doc._id === person._id) return "kept";
 	const fields = withoutSystemFields(doc);
-	if (ownedBy(table, fields, person._id)) {
+	if (goesWithPerson(table, fields, person._id)) {
 		if (table === "signatures") {
 			const { fileId } = doc as unknown as Doc<"signatures">;
 			if (fileId) await context.storage.delete(fileId);
