@@ -1,6 +1,9 @@
 # Text-only build of Liquid AI d1-2B. The extractor sends text only, so the
-# vision projector is not needed (it only costs memory). Create with:
+# vision projector is not needed (it only costs memory). FROM names the GGUF
+# file alone: `FROM hf.co/...` would add the projector and follow the newest
+# upload. infra/ansible (role chat_ingest) downloads the file, pinned to the
+# revision and hash the bake-off measured, then runs:
 #   ollama create d1-2b-text -f Modelfile.d1-2b-text
-FROM hf.co/LiquidAI/d1-2B-GGUF:Q4_K_M
+FROM /usr/local/share/chat-ingest/d1-2B-Q4_K_M.gguf
 # The model card's default batch size (8192) does not fit on the small server.
 PARAMETER num_batch 4096
