@@ -1,6 +1,6 @@
 /**
  * The pre-push leak check shared by `bun run leaks` and the agent guard's
- * push gate: the mirror gate's real-tree test, then gitleaks over the whole
+ * push gate: the mirror gate's real-tree suite, then gitleaks over the whole
  * working tree (design docs included) when a gitleaks binary is available.
  *
  * Node builtins only, so it keeps its try statements: the agent guard
@@ -20,7 +20,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const GATE_FILE = join("scripts", "mirror", "gate.test.ts");
+const GATE_SOURCE = join("scripts", "mirror", "gate.ts");
+export const GATE_FILE = join("scripts", "mirror", "realTree.gate.ts");
 export const GATE_SUITE = "real tree";
 const GITLEAKS_CONFIG = join("scripts", "mirror", "gitleaks.toml");
 const GITLEAKS_FOUND_LEAKS = 1;
@@ -158,7 +159,7 @@ function runGate(
 			process.execPath,
 			[
 				"test",
-				GATE_FILE,
+				`./${GATE_FILE}`,
 				"-t",
 				`^${GATE_SUITE} `,
 				"--reporter=junit",
@@ -225,7 +226,15 @@ function checkCheckout(
 	timeoutMs: number,
 	gitleaks: string | undefined
 ): LeakCheck {
-	if (!existsSync(join(repository, GATE_FILE))) return { status: "missing" };
+	if (!existsSync(join(repository, GATE_FILE))) {
+		if (!existsSync(join(repository, GATE_SOURCE)))
+			return { status: "missing" };
+		return {
+			status: "error",
+			output: "",
+			cause: `this checkout has a mirror gate but no ${GATE_FILE}; merge main into it`,
+		};
+	}
 	const deadline = Date.now() + timeoutMs;
 	function remaining() {
 		return Math.max(1, deadline - Date.now());
@@ -241,8 +250,8 @@ function checkCheckout(
 }
 
 /** Runs the leak check on the checkout at `repository`. "missing" when that
- *  checkout has no gate (a branch from before it existed); "error" for any
- *  failure on the way, so a caller never sees a throw. */
+ *  checkout has no gate (a branch from before it existed); "error" for a gate
+ *  without its real-tree suite and for any failure on the way, so a caller never sees a throw. */
 export function checkLeaks(
 	repository: string,
 	timeoutMs: number,

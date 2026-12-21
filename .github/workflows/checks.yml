@@ -180,6 +180,12 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         uses: ./.github/actions/install
 
+      # The mirror gate's names, addresses and shapes. The gitleaks scan above
+      # runs again in here; it takes a second and keeps one command for all.
+      - name: Leak gate
+        if: steps.scope.outputs.docs-only != 'true'
+        run: bun run leaks
+
       # Ratchet: critical only until the high list is empty, then raise to high.
       # GHSA-rg76-677x-56q9, GHSA-xwcq-pm8m-c4vf: crypto-js via pdfkit (@signpdf), no fix reachable (pdfkit pins crypto-js 3.3.0).
       # GHSA-p6vx-979v-rg4c: seroval via solid-js (latest 1.9.15 still pins seroval ~1.5.4).

@@ -115,6 +115,15 @@ describe("checkLeaks", () => {
 		});
 	});
 
+	test("a gate without the real-tree file is an error, not missing", () => {
+		const repository = temporary();
+		write(repository, "scripts/mirror/gate.ts", "export {};\n");
+		const result = checkLeaks(repository, TIMEOUT_MS);
+		expect(result.status).toBe("error");
+		if (result.status === "error")
+			expect(result.cause).toContain("merge main");
+	});
+
 	test("passes with a notice when gitleaks is absent", () => {
 		const result = checkLeaks(gateRepository(passing), TIMEOUT_MS);
 		expect(result.status).toBe("pass");

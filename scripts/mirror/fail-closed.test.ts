@@ -202,7 +202,7 @@ function gateCheckout(body: string): string {
 	mkdirSync(join(directory, "scripts", "mirror"), { recursive: true });
 	git(directory, "init", "-q");
 	writeFileSync(
-		join(directory, "scripts", "mirror", "gate.test.ts"),
+		join(directory, "scripts", "mirror", "realTree.gate.ts"),
 		`import { describe, expect, test } from "bun:test";\ndescribe("real tree", () => { test("scan", () => { ${body} }); });\n`
 	);
 	return directory;
@@ -609,7 +609,7 @@ describe("leaks.ts", () => {
 		const result = leaksCli(root);
 		expect(result.code).toBe(2);
 		expect(result.stderr).toBe(
-			"No leak gate in this checkout (scripts/mirror/gate.test.ts).\n"
+			"No leak gate in this checkout (scripts/mirror/realTree.gate.ts).\n"
 		);
 	});
 

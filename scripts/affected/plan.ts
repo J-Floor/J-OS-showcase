@@ -8,6 +8,11 @@ import path from "node:path";
 import { Result } from "neverthrow";
 
 import {
+	attributedDependencyChange,
+	LOCKFILE,
+	type TextReader,
+} from "./dependencyChanges.ts";
+import {
 	buildGraph,
 	CODE_EXTENSIONS,
 	SKIPPED_DIRECTORIES,
@@ -169,8 +174,12 @@ function addDownstreamFullPackages(
 }
 
 function classifyChanges(
-	changedFiles: string[],
-	deletedFiles: string[],
+	touched: {
+		changedFiles: string[];
+		deletedFiles: string[];
+		/** The workspaces whose installed packages changed. */
+		dependencyDirectories: readonly string[];
+	},
 	workspaces: WorkspacePackage[],
 	dependents: Map<string, Set<string>>
 ): {
@@ -184,7 +193,15 @@ function classifyChanges(
 	const untrustedNames = new Set<string>();
 	const bfsSeeds: string[] = [];
 
-	for (const deleted of deletedFiles) {
+	const reinstalled = workspaces.filter((ws) =>
+		touched.dependencyDirectories.includes(ws.dir)
+	);
+	for (const ws of reinstalled) {
+		fullPackages.set(ws.dir, `installed packages changed (${LOCKFILE})`);
+		fullPackageNames.add(ws.name);
+	}
+
+	for (const deleted of touched.deletedFiles) {
 		const owner = ownerOf(deleted, workspaces);
 		if (owner !== undefined && !isDocOnlyFile(deleted)) {
 			fullPackages.set(owner.dir, `deleted file (${deleted})`);
@@ -192,7 +209,7 @@ function classifyChanges(
 		}
 	}
 
-	for (const changed of changedFiles) {
+	for (const changed of touched.changedFiles) {
 		const hit = classifyChangedFile(changed, workspaces, dependents);
 		if (hit.fullPkg !== undefined && hit.reason !== undefined) {
 			fullPackages.set(hit.fullPkg.dir, hit.reason);
@@ -403,12 +420,35 @@ function buildPackagePlans(
 	return plans;
 }
 
+/** The plan that runs every test of every package. */
+function everythingPlan(
+	repositoryRoot: string,
+	workspaces: WorkspacePackage[],
+	reason: string
+): AffectedTestPlan {
+	const everyPackage = new Map(workspaces.map((ws) => [ws.dir, reason]));
+	return {
+		mode: "fallback-all",
+		reason,
+		packages: buildPackagePlans(
+			repositoryRoot,
+			workspaces,
+			everyPackage,
+			new Map()
+		),
+		untrustedPackageDirs: [],
+		scriptTests: listTestFiles(repositoryRoot, SCRIPTS_DIRECTORY),
+	};
+}
+
 export function planAffectedTests(options: {
 	repoRoot: string;
 	changedFiles: string[];
 	deletedFiles: string[];
 	workspaces?: WorkspacePackage[];
 	graph?: ImportGraph;
+	/** Reads a file as it was at the base. Without it, a dependency change runs every package. */
+	readBase?: TextReader;
 }): AffectedTestPlan {
 	const workspaces =
 		options.workspaces ?? discoverWorkspaces(options.repoRoot);
@@ -420,30 +460,28 @@ export function planAffectedTests(options: {
 	);
 
 	const globalPatterns = turboGlobalDependencies(options.repoRoot);
-	const rootTrigger = allTouched.find((file) =>
-		isRootTrigger(file, globalPatterns)
+	const dependencyChange = attributedDependencyChange(
+		options.repoRoot,
+		allTouched,
+		options.readBase
+	);
+	const rootTrigger = allTouched.find(
+		(file) =>
+			isRootTrigger(file, globalPatterns) &&
+			dependencyChange?.files.has(file) !== true
 	);
 	if (rootTrigger !== undefined) {
 		const reason = `root/shared infrastructure changed (${rootTrigger})`;
-		const everyPackage = new Map(workspaces.map((ws) => [ws.dir, reason]));
-		return {
-			mode: "fallback-all",
-			reason,
-			packages: buildPackagePlans(
-				options.repoRoot,
-				workspaces,
-				everyPackage,
-				new Map()
-			),
-			untrustedPackageDirs: [],
-			scriptTests: listTestFiles(options.repoRoot, "scripts"),
-		};
+		return everythingPlan(options.repoRoot, workspaces, reason);
 	}
 
 	const graph = options.graph ?? buildGraph(options.repoRoot, workspaces);
 	const { fullPackages, bfsSeeds, untrustedDirectories } = classifyChanges(
-		changedFiles,
-		deletedFiles,
+		{
+			changedFiles,
+			deletedFiles,
+			dependencyDirectories: dependencyChange?.directories ?? [],
+		},
 		workspaces,
 		graph.dependents
 	);

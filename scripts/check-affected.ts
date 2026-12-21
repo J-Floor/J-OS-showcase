@@ -7,6 +7,7 @@
  * Tests that a pass record vouches for are skipped (scripts/affected/passed.ts).
  * `CHECK_ALL=1` runs every candidate and still records the passes.
  */
+import { baseReaderOf } from "./affected/dependencyChanges.ts";
 import { buildGraph, type ImportGraph } from "./affected/graph.ts";
 import { buildTestJobs, readOnlySteps } from "./affected/jobs.ts";
 import { createPassRecord } from "./affected/passed.ts";
@@ -60,6 +61,7 @@ function planFor(
 		deletedFiles: changes.deletedFiles,
 		workspaces,
 		graph,
+		readBase: baseReaderOf(repositoryRoot, baseReference),
 	});
 }
 

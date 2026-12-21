@@ -10,7 +10,7 @@ if (import.meta.main) {
 	const result = checkLeaks(process.cwd(), LEAKS_TIMEOUT_MS);
 	if (result.status === "missing") {
 		console.error(
-			"No leak gate in this checkout (scripts/mirror/gate.test.ts)."
+			"No leak gate in this checkout (scripts/mirror/realTree.gate.ts)."
 		);
 		process.exit(ERROR_EXIT);
 	}

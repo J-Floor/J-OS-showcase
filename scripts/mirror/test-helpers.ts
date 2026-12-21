@@ -4,7 +4,9 @@ import { dirname, join } from "node:path";
 import { okAsync, type Result, type ResultAsync } from "neverthrow";
 
 import { rawEntryHashes } from "./denyHash.ts";
-import type { Finding } from "./gate.ts";
+import { type Finding, type GateOptions, PLANTED, scan } from "./gate.ts";
+import { copyWorkingTree, listWorkingTree } from "./leakCheck.ts";
+import { isExcludedPath } from "./snapshot.ts";
 
 const AWS_KEY_PATTERN = new RegExp(`${["AKI", "A"].join("")}[A-Z2-7]{16}`);
 const ALL_FILES = new Bun.Glob("**");
@@ -74,6 +76,22 @@ export async function unwrapped<Value>(
 ): Promise<Value> {
 	const result = await pending;
 	return result._unsafeUnwrap();
+}
+
+/** The gate's findings in the files of a checkout that the mirror publishes, scanned in a copy under `scratch`. */
+export function scanWorkingTree(options: {
+	repository: string;
+	scratch: string;
+	gitleaks: GateOptions["gitleaks"];
+}): Promise<Finding[]> {
+	const { repository, scratch, gitleaks } = options;
+	const files = listWorkingTree(repository).filter(
+		(path) => !isExcludedPath(path)
+	);
+	copyWorkingTree(repository, scratch, files);
+	return unwrapped(
+		scan(scratch, { denylist: hashedDenylist(PLANTED.name), gitleaks })
+	);
 }
 
 /** The error of a Result expected to be `Err`; an `Ok` fails the test. */

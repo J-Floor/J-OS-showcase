@@ -26,12 +26,12 @@ import {
 	runGitleaks,
 	scan,
 } from "./gate.ts";
-import { copyWorkingTree, listWorkingTree } from "./leakCheck.ts";
-import { isExcludedPath } from "./snapshot.ts";
 import {
 	failed,
 	fakeGitleaks,
+	git,
 	hashedDenylist,
+	scanWorkingTree,
 	unwrapped,
 	writeTree,
 } from "./test-helpers.ts";
@@ -41,7 +41,6 @@ const APPROVED_BINARY = "apps/web/public/pwa-64x64.png";
 const GITLEAKS_ALLOW = ["gitleaks", "allow"].join(":");
 const REAL_GITLEAKS = process.env.GITLEAKS_BIN;
 const NAME = PLANTED.name;
-const REAL_TREE_TIMEOUT_MS = 60_000;
 
 let root: string;
 const locked: string[] = [];
@@ -957,25 +956,39 @@ describe("allowed names", () => {
 	});
 });
 
-describe("real tree", () => {
-	test(
-		"the working tree minus design docs passes the scan",
-		async () => {
-			const directory = mkdtempSync(join(root, "repo-"));
-			const files = listWorkingTree(REPO_ROOT).filter(
-				(path) => !isExcludedPath(path)
-			);
-			copyWorkingTree(REPO_ROOT, directory, files);
-			const gitleaks = REAL_GITLEAKS
-				? runGitleaks(REAL_GITLEAKS)
-				: () => okAsync([]);
-			expect(
-				await scanned(directory, {
-					denylist: hashedDenylist(NAME),
-					gitleaks,
-				})
-			).toEqual([]);
-		},
-		REAL_TREE_TIMEOUT_MS
-	);
+/** The findings of a git checkout holding `files`, scanned as the real-tree suite scans this one. */
+function scannedCheckout(files: Record<string, string>) {
+	const repository = mkdtempSync(join(root, "repo-"));
+	git(repository, "init", "-q");
+	writeTree(repository, files);
+	return scanWorkingTree({
+		repository,
+		scratch: mkdtempSync(join(root, "copy-")),
+		gitleaks: () => okAsync([]),
+	});
+}
+
+describe("a working tree", () => {
+	test("a clean tree has no findings", async () => {
+		expect(await scannedCheckout({ "src/a.ts": "export {};\n" })).toEqual(
+			[]
+		);
+	});
+
+	test("a name in an untracked file is a finding", async () => {
+		const findings = await scannedCheckout({ "src/a.ts": `// ${NAME}\n` });
+		expect(findings.map(({ file, line }) => [file, line])).toEqual([
+			["src/a.ts", 1],
+		]);
+	});
+
+	test("ignored files and paths that the mirror drops are not scanned", async () => {
+		expect(
+			await scannedCheckout({
+				".gitignore": "local.txt\n",
+				"local.txt": `${NAME}\n`,
+				"docs/superpowers/specs/a.md": `${NAME}\n`,
+			})
+		).toEqual([]);
+	});
 });
