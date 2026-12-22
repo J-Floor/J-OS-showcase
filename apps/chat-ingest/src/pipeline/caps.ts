@@ -1,6 +1,7 @@
 import {
 	CITED_MAX,
 	DESCRIPTION_MAX,
+	LINK_MAX,
 	NAME_FIELD_MAX,
 	SOURCE_KEY_MAX,
 	TEXT_MAX,
@@ -42,11 +43,16 @@ function citedWithinCaps(cited: CitedMessage[]): CitedMessage[] {
 }
 
 function eventWithinCaps(payload: EventPayload): EventPayload {
-	const { place, ...rest } = payload;
+	const { place, description, link, ...rest } = payload;
 	return {
 		...rest,
 		name: clip(payload.name, NAME_FIELD_MAX),
 		...(place !== undefined && { place: clip(place, NAME_FIELD_MAX) }),
+		...(description !== undefined && {
+			description: clip(description, DESCRIPTION_MAX),
+		}),
+		// A link over the cap is left off; the suggestion itself is still sound.
+		...(link !== undefined && link.length <= LINK_MAX && { link }),
 	};
 }
 

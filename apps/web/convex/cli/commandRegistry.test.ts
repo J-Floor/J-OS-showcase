@@ -23,7 +23,12 @@ function expectedIdTables(args: unknown): Record<string, string> {
 	for (const [name, field] of Object.entries(fields)) {
 		if (name === "approvalId") continue;
 		const type = field.fieldType;
-		if (type?.type === "id" && type.tableName)
+		// A system table (`_storage`) is not a record: its id is no id arg (commandRegistry.ts).
+		if (
+			type?.type === "id" &&
+			type.tableName &&
+			!type.tableName.startsWith("_")
+		)
 			tables[name] = type.tableName;
 		// A nullable id (`id | null`) is an id arg too, unless it names a system table (`_storage`).
 		const member = type?.type === "union" ? nullableIdOf(type) : undefined;

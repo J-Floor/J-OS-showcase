@@ -12,9 +12,12 @@ const HTTP_TOO_LARGE = 413;
 const HTTP_TOO_MANY = 429;
 const HTTP_SERVER_ERROR = 500;
 
-export type ChatPostDeps<Value> = {
+export type ChatGateDeps = {
 	secret: string | undefined;
 	limit: () => Promise<boolean>;
+};
+
+export type ChatPostDeps<Value> = ChatGateDeps & {
 	parse: (value: unknown) => Value | null;
 	apply: (value: Value) => Promise<unknown>;
 };
@@ -23,11 +26,11 @@ function status(code: number): Response {
 	return new Response(null, { status: code });
 }
 
-/** A chat bot POST: 404 until the secret is set, then auth, rate limit, size, shape; 500 when applying fails. Never echoes the body. */
-export async function handleChatPost<Value>(
+/** The checks every chat bot route shares, in order: 404 until the secret is set, 401 on a wrong bearer, 429 when rate limited. Null when the request may go on. */
+export async function chatGate(
 	request: Request,
-	deps: ChatPostDeps<Value>
-): Promise<Response> {
+	deps: ChatGateDeps
+): Promise<Response | null> {
 	if (!deps.secret) return status(HTTP_NOT_FOUND);
 	if (
 		!(await bearerMatches(
@@ -37,6 +40,16 @@ export async function handleChatPost<Value>(
 	)
 		return status(HTTP_UNAUTHORIZED);
 	if (!(await deps.limit())) return status(HTTP_TOO_MANY);
+	return null;
+}
+
+/** A chat bot POST: the gate, then size, shape; 500 when applying fails. Never echoes the body. */
+export async function handleChatPost<Value>(
+	request: Request,
+	deps: ChatPostDeps<Value>
+): Promise<Response> {
+	const refused = await chatGate(request, deps);
+	if (refused) return refused;
 	const text = await request.text();
 	if (text.length > BODY_MAX_CHARS) return status(HTTP_TOO_LARGE);
 	const value = parseJson(text);

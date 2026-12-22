@@ -14,6 +14,7 @@ import { utcFromLocal } from "../convex/lib/time.ts";
 import { eventSlideHtml, pastFrom } from "../convex/lib/tv/eventSlide.ts";
 import {
 	EVENT_FONT_KEYS,
+	eventFontFaces,
 	eventSlidePaths,
 	fontBytes,
 } from "../convex/lib/tv/eventSlideFiles.ts";
@@ -94,7 +95,8 @@ function main(): Result<string, string> {
 				endsAt: ENDS_AT,
 				startsAtLocal: STARTS_LOCAL,
 				endsAtLocal: ENDS_LOCAL,
-				paths,
+				picture: paths.picture,
+				fonts: eventFontFaces(paths),
 				signUpUrl: SIGN_UP_URL,
 			},
 			now

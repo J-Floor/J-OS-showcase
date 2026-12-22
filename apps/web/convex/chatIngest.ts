@@ -116,7 +116,7 @@ function storedPayloadFor(
 	};
 }
 
-function bySourceKey(context: MutationCtx, sourceKey: string) {
+export function bySourceKey(context: MutationCtx, sourceKey: string) {
 	return getOneFrom(
 		context.db,
 		"chatSuggestions",
@@ -341,14 +341,14 @@ const PROBLEM_COPY: Record<HeartbeatProblem, { title: string; body: string }> =
 			body: "The bot reports it is not connected to the chat. Check the bot's phone and the server (see the runbook).",
 		},
 		quiet: {
-			title: "Chat bot hears nothing",
-			body: "The bot has seen no chat message for over 7 days. Check that it is still in the group and listening (see the runbook).",
+			title: "Bot didn't see any chat message for a week",
+			body: "It may just be a quiet week. If people did write in the chat, check that the bot is still in the group (see the runbook).",
 		},
 	};
 
-const BACK_ONLINE_COPY = {
-	title: "Chat bot back online",
-	body: "Suggestions from the chat are coming in again. Nothing to do.",
+const FINE_AGAIN_COPY = {
+	title: "Chat bot hears the chat again",
+	body: "Nothing to do.",
 };
 
 /** Board alert when the bot is logged out, goes silent, loses the chat or hears nothing; "resolved" when it is fine again. Same dedupe as the occupancy counter (`opsAlerts`). */
@@ -367,7 +367,7 @@ export const checkHeartbeat = internalAction({
 				// "resolved" comes exactly when the fingerprint is "": no problem.
 				payloadFor: () => ({
 					...(problem === null
-						? BACK_ONLINE_COPY
+						? FINE_AGAIN_COPY
 						: PROBLEM_COPY[problem]),
 					resolved: problem === null,
 					tag: CHAT_INGEST_ONLINE_ALERT_KEY,

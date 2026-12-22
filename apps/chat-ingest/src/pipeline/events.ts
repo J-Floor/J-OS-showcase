@@ -1,10 +1,12 @@
 import { err, ok, type Result } from "neverthrow";
 
+import type { StoredMessage } from "../chat.ts";
 import type { ChatSuggestion, EventPayload } from "../contract.ts";
+import type { Found } from "../found.ts";
+import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { DateRequest } from "../models/sidecar.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
 
 import { chooseDate, fillTimes, normaliseTime } from "./dates.ts";
 import {
@@ -21,9 +23,6 @@ import {
 	stringField,
 	textWithPreview,
 	zurichDateTime,
-	type Chat,
-	type Sidecar,
-	type SystemOne,
 } from "./shared.ts";
 import { snapFirst } from "./snap.ts";
 import { sourceKey } from "./sourceKey.ts";
@@ -139,10 +138,10 @@ function knownCriteria(candidates: KnownEvent[]): Record<string, string> {
 async function matchKnown(
 	message: StoredMessage,
 	candidates: KnownEvent[],
-	systemOne: SystemOne
+	decide: Models["decide"]
 ): Promise<Result<KnownEvent | undefined, ModelError>> {
 	if (candidates.length === 0) return ok(undefined);
-	const asked = await systemOne(messageState(message), {
+	const asked = await decide(messageState(message), {
 		match: {
 			type: "choice",
 			instructions:
@@ -165,11 +164,11 @@ async function matchKnown(
 
 async function detect(
 	messages: StoredMessage[],
-	systemOne: SystemOne
+	decide: Models["decide"]
 ): Promise<Result<Flagged[], ModelError>> {
 	const flagged: Flagged[] = [];
 	for (const message of messages) {
-		const asked = await systemOne(messageState(message), DETECT);
+		const asked = await decide(messageState(message), DETECT);
 		if (asked.isErr()) return err(asked.error);
 		const answers = asked.value;
 		const confidence = noulOf(answers.gathering);
@@ -218,9 +217,9 @@ function dateRequests(flagged: Flagged[], signals: Signals): DateRequest[] {
 /** One spans call and one dates call for the whole batch; the LLM runs per message. */
 async function gather(
 	flagged: Flagged[],
-	deps: { chat: Chat; sidecar: Sidecar }
+	deps: Pick<Models, "extract" | "findSpans" | "readDates">
 ): Promise<Result<Signals, ModelError>> {
-	const spans = await deps.sidecar.spans(
+	const spans = await deps.findSpans(
 		flagged.map(({ message }) => ({
 			id: message.id,
 			text: textWithPreview(message),
@@ -230,7 +229,7 @@ async function gather(
 	if (spans.isErr()) return err(spans.error);
 	const llm = new Map<string, unknown>();
 	for (const { message } of flagged) {
-		const extracted = await deps.chat<unknown>(
+		const extracted = await deps.extract<unknown>(
 			LLM_SYSTEM,
 			textWithPreview(message),
 			LLM_SCHEMA
@@ -241,7 +240,7 @@ async function gather(
 	const signals: Signals = { spans: spans.value, llm, dates: {} };
 	const requests = dateRequests(flagged, signals);
 	if (requests.length > 0) {
-		const dates = await deps.sidecar.dates(requests);
+		const dates = await deps.readDates(requests);
 		if (dates.isErr()) return err(dates.error);
 		signals.dates = dates.value;
 	}
@@ -366,25 +365,24 @@ function knownEventOf(
  * folds a message about an already announced event into that suggestion: same
  * key, cited messages added, payload fields updated. Events emitted earlier in
  * the run count as announced, so two messages about one new event merge.
- * Returns the suggestions and the `known` entries to save for later runs.
+ * Returns each suggestion with the `known` entry to save for later runs.
  */
 export async function extractEvents(
 	messages: StoredMessage[],
 	deps: {
-		systemOne: SystemOne;
-		chat: Chat;
-		sidecar: Sidecar;
+		decide: Models["decide"];
+		extract: Models["extract"];
+		findSpans: Models["findSpans"];
+		readDates: Models["readDates"];
 		known: KnownEvent[];
 		lookup: (ids: string[]) => StoredMessage[];
 		now: number;
 	}
-): Promise<
-	Result<{ suggestions: ChatSuggestion[]; known: KnownEvent[] }, ModelError>
-> {
-	const detected = await detect(messages, deps.systemOne);
+): Promise<Result<Found[], ModelError>> {
+	const detected = await detect(messages, deps.decide);
 	if (detected.isErr()) return err(detected.error);
 	const flagged = detected.value;
-	if (flagged.length === 0) return ok({ suggestions: [], known: [] });
+	if (flagged.length === 0) return ok([]);
 	const gathered = await gather(flagged, deps);
 	if (gathered.isErr()) return err(gathered.error);
 	const signals = gathered.value;
@@ -400,7 +398,7 @@ export async function extractEvents(
 		const matchedResult = await matchKnown(
 			item.message,
 			candidates,
-			deps.systemOne
+			deps.decide
 		);
 		if (matchedResult.isErr()) return err(matchedResult.error);
 		const matched = matchedResult.value;
@@ -418,9 +416,10 @@ export async function extractEvents(
 			),
 		].slice(0, MAX_KNOWN);
 	}
-	const entries = [...emitted.values()];
-	return ok({
-		suggestions: entries.map((entry) => entry.suggestion),
-		known: entries.map((entry) => entry.known),
-	});
+	return ok(
+		[...emitted.values()].map((entry) => ({
+			suggestion: entry.suggestion,
+			known: entry.known,
+		}))
+	);
 }

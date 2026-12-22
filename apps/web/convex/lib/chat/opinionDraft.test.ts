@@ -8,6 +8,7 @@ import {
 	keptMessages,
 	keptRanges,
 	type OpinionChoice,
+	quotedRanges,
 	opinionDraft,
 	SLIDE_MESSAGE_CHARS,
 	SLIDE_MESSAGES_MAX,
@@ -389,5 +390,45 @@ describe("keptMessages", () => {
 		expect(result._unsafeUnwrapErr()).toEqual({
 			type: "SuggestionTextChanged",
 		});
+	});
+});
+
+describe("quotedRanges", () => {
+	const SOURCE = "Alpha beta gamma delta epsilon.";
+
+	it("finds the parts between … in order, as whole words", () => {
+		expect(quotedRanges(SOURCE, "Alpha … delta epsilon.")).toEqual([
+			[0, 5],
+			[17, 31],
+		]);
+	});
+
+	it("does not need a … at either end, so a quote from the middle is found", () => {
+		// keptRanges refuses this: the words before "gamma" are left out without a "…".
+		expect(quotedRanges(SOURCE, "gamma delta")).toEqual([[11, 22]]);
+	});
+
+	it("finds a whole quote that a cut would refuse at an end", () => {
+		expect(quotedRanges("I cannot say.", "cannot")).toEqual([[2, 8]]);
+	});
+
+	it("is null when a part is not in the text, or is out of order", () => {
+		expect(quotedRanges(SOURCE, "delta … Alpha")).toBeNull();
+		expect(quotedRanges(SOURCE, "Alpha … delta epsilom.")).toBeNull();
+	});
+
+	it("does not find a part inside a longer word", () => {
+		expect(quotedRanges("cannot", "can")).toBeNull();
+	});
+
+	it("is null when no words are left, a quote of only … or blanks", () => {
+		expect(quotedRanges(SOURCE, "…")).toBeNull();
+		expect(quotedRanges(SOURCE, "  …  ")).toBeNull();
+		expect(quotedRanges(SOURCE, "")).toBeNull();
+	});
+
+	it("is the search keptRanges runs before its own rules", () => {
+		expect(keptRanges(SOURCE, "gamma delta")).toBeNull();
+		expect(quotedRanges(SOURCE, "gamma delta")).not.toBeNull();
 	});
 });

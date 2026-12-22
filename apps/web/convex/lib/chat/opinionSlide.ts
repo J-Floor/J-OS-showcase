@@ -1,12 +1,15 @@
 import { escapeHtml } from "../../emails/escape.ts";
 import { LOCALE, SITE_TIMEZONE } from "../time.ts";
 import {
+	bubbleCharEm,
 	fontFaces,
 	type FontFace,
 	KICKER_CSS,
+	linesOf,
 	QR_CSS,
 	qrSvg,
 	RESET_CSS,
+	titleCharEm,
 	WORDMARK,
 } from "../tv/slideBase.ts";
 
@@ -35,13 +38,8 @@ const TITLE_LINE_PX = 119.6;
 const TITLE_MARGIN_TOP = 32;
 const TITLE_MARGIN_BOTTOM = 56;
 const TITLE_MAX_LINES = 2;
-const TITLE_CHAR_EM = 0.62;
 const BUBBLE_MAX_WIDTH = 2200;
 const BUBBLE_LINE_HEIGHT = 1.4;
-const BUBBLE_CHAR_EM = 0.56;
-const CAPITAL_CHAR_EM = 0.76;
-const WIDEST_CHAR_EM = 1;
-const CJK_CHAR_EM = 1.05;
 const SPEAKER_COLOURS = [
 	"#1f4a7a",
 	"#5b2f6b",
@@ -191,57 +189,6 @@ export function sharedLinks(texts: readonly string[]): string[] {
 		}
 	}
 	return [...hosts].slice(0, LINKS_MAX);
-}
-
-type CharWidth = (character: string) => number;
-
-/** Azeret Mono: every character is as wide as the next. */
-function titleCharEm(): number {
-	return TITLE_CHAR_EM;
-}
-
-/** Manrope, on the wide side, so a slide that fits here fits on the TV. */
-function bubbleCharEm(character: string): number {
-	if (character >= "\u2e80") return CJK_CHAR_EM;
-	if (/[MW@%…]/.test(character)) return WIDEST_CHAR_EM;
-	return /\p{Lu}/u.test(character) ? CAPITAL_CHAR_EM : BUBBLE_CHAR_EM;
-}
-
-/** Lines a paragraph takes when a line holds `lineEm`, wrapping greedily by words; a word longer than a line breaks. */
-function wrapParagraph(
-	paragraph: string,
-	lineEm: number,
-	widthOf: CharWidth
-): number {
-	const space = widthOf(" ");
-	let lines = 1;
-	let used = 0;
-	for (const word of paragraph.split(" ")) {
-		const width = Array.from(word).reduce(
-			(total, character) => total + widthOf(character),
-			0
-		);
-		const need = used === 0 ? width : used + space + width;
-		if (need <= lineEm) {
-			used = need;
-			continue;
-		}
-		if (used > 0) lines += 1;
-		const pieces = Math.ceil(width / lineEm);
-		lines += pieces - 1;
-		used = width - (pieces - 1) * lineEm;
-	}
-	return lines;
-}
-
-function linesOf(text: string, lineEm: number, widthOf: CharWidth): number {
-	return text
-		.split("\n")
-		.reduce(
-			(total, paragraph) =>
-				total + wrapParagraph(paragraph, lineEm, widthOf),
-			0
-		);
 }
 
 function bubbleHeight(text: string, style: BubbleStyle): number {

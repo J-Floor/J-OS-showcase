@@ -4,6 +4,7 @@ export type ChatError =
 	| { type: "SuggestionWrongKind" }
 	| { type: "SuggestionTimesMissing" }
 	| { type: "SuggestionTitleMissing" }
+	| { type: "SuggestionCongratsMissing" }
 	| { type: "SuggestionTextChanged" }
 	| { type: "SuggestionTooFewReplies" }
 	| { type: "SuggestionSlideTooLong" }
@@ -15,6 +16,7 @@ export const chatMessages: Record<ChatError["type"], string> = {
 	SuggestionWrongKind: "This action does not fit this kind of suggestion.",
 	SuggestionTimesMissing: "Set the start and end before approving.",
 	SuggestionTitleMissing: "Add a title first.",
+	SuggestionCongratsMissing: "Add the founder and the quote first",
 	SuggestionTextChanged: "Use the exact words. Put … where you cut.",
 	SuggestionTooFewReplies: "Keep at least two messages.",
 	SuggestionSlideTooLong:

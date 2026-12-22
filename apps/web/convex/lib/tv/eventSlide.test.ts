@@ -10,7 +10,7 @@ import {
 	eventWhen,
 	type EventSlideContent,
 } from "./eventSlide.ts";
-import { eventSlidePaths } from "./eventSlideFiles.ts";
+import { eventFontFaces, eventSlidePaths } from "./eventSlideFiles.ts";
 import { htmlBytes } from "./htmlBytes.ts";
 import { qrSvg } from "./slideBase.ts";
 
@@ -34,7 +34,8 @@ const CONTENT: EventSlideContent = {
 	endsAt: ENDS_AT,
 	startsAtLocal: STARTS_LOCAL,
 	endsAtLocal: ENDS_LOCAL,
-	paths: PATHS,
+	picture: PATHS.picture,
+	fonts: eventFontFaces(PATHS),
 	signUpUrl: `https://example.com/demo-night`,
 };
 
@@ -183,7 +184,7 @@ describe("eventSlideHtml", () => {
 		const page = eventSlideHtml(
 			{
 				...CONTENT,
-				paths: { ...PATHS, picture: 'x.jpg" onerror="alert(1)' },
+				picture: 'x.jpg" onerror="alert(1)',
 			},
 			BEFORE
 		);
@@ -235,13 +236,32 @@ describe("eventSlideHtml", () => {
 		const page = eventSlideHtml(
 			{
 				...CONTENT,
-				paths: eventSlidePaths(EVENT),
+				picture: undefined,
 			},
 			BEFORE
 		);
 		expect(page).toContain('class="visual logo"');
 		expect(page).toContain('aria-label="J floor"');
 		expect(page).not.toContain("<img");
+	});
+
+	it("takes its fonts from the content: the page names the urls it is given", () => {
+		const page = eventSlideHtml(
+			{
+				...CONTENT,
+				fonts: [
+					{
+						family: "Sample",
+						weights: "400",
+						url: "assets/sample.woff2",
+					},
+				],
+			},
+			BEFORE
+		);
+		expect(page).toContain('font-family:"Sample"');
+		expect(page).toContain('url("assets/sample.woff2")');
+		expect(page).not.toContain("manrope.woff2");
 	});
 
 	it("gives a long name the smaller size", () => {

@@ -23,27 +23,26 @@ export type PostError =
 	| { kind: "rejected"; status: number }
 	| { kind: "exhausted"; failure: string; attempts: number };
 
-// dry-ignore -- same two-way text ternary as signUp on the event slide, but one words a failed POST and the other renders slide markup
 export function describePostError(error: PostError): string {
 	return error.kind === "rejected"
 		? `POST failed with status ${error.status}`
 		: `POST failed with ${error.failure} after ${error.attempts} attempts`;
 }
 
+/** What one POST carries: its headers (without the secret) and its body. */
+type Request = { headers: Record<string, string>; body: string | Uint8Array };
+
 /** One attempt: ok(null) on success, ok(description) when worth retrying, an error otherwise. A timed-out attempt counts as a network error. */
 async function attemptOnce(
 	fetcher: typeof fetch,
 	url: string,
 	secret: string,
-	body: unknown
+	request: Request
 ): Promise<Result<string | null, PostError>> {
 	const response = await fetcher(url, {
 		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			authorization: `Bearer ${secret}`,
-		},
-		body: JSON.stringify(body),
+		headers: { ...request.headers, authorization: `Bearer ${secret}` },
+		body: request.body,
 		signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
 	}).catch(() => null);
 	if (response?.ok) return ok(null);
@@ -52,16 +51,63 @@ async function attemptOnce(
 	return ok(response ? `status ${response.status}` : "network error");
 }
 
+/** A picture to post: its bytes, their type, and the suggestion it belongs to. */
+type PictureBody = {
+	bytes: Uint8Array;
+	contentType: string;
+	sourceKey: string;
+};
+
+type Options = {
+	fetcher?: typeof fetch;
+	attempts?: number;
+	sleep?: (ms: number) => Promise<void>;
+};
+
 /** POSTs JSON with the bearer secret. Retries network errors, 429 and 5xx; errors name the status only, never the body. */
-export async function postJson(
+export function postJson(
 	url: string,
 	secret: string,
 	body: unknown,
-	options: {
-		fetcher?: typeof fetch;
-		attempts?: number;
-		sleep?: (ms: number) => Promise<void>;
-	} = {}
+	options: Options = {}
+): Promise<Result<void, PostError>> {
+	return postRequest(
+		url,
+		secret,
+		{
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(body),
+		},
+		options
+	);
+}
+
+/** POSTs a picture of a suggestion: its type in the content type, the source key encoded in `x-source-key`. */
+export function postPicture(
+	url: string,
+	secret: string,
+	picture: PictureBody,
+	options: Options = {}
+): Promise<Result<void, PostError>> {
+	return postRequest(
+		url,
+		secret,
+		{
+			headers: {
+				"content-type": picture.contentType,
+				"x-source-key": encodeURIComponent(picture.sourceKey),
+			},
+			body: picture.bytes,
+		},
+		options
+	);
+}
+
+async function postRequest(
+	url: string,
+	secret: string,
+	request: Request,
+	options: Options
 ): Promise<Result<void, PostError>> {
 	const fetcher = options.fetcher ?? fetch;
 	const attempts = options.attempts ?? BACKOFF_MS.length + 1;
@@ -72,7 +118,7 @@ export async function postJson(
 			await sleep(
 				BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)] ?? 0
 			);
-		const result = await attemptOnce(fetcher, url, secret, body);
+		const result = await attemptOnce(fetcher, url, secret, request);
 		if (result.isErr()) return err(result.error);
 		if (result.value === null) return ok();
 		failure = result.value;

@@ -16,7 +16,8 @@ import {
 	modeOf,
 } from "../../shared/entity/cardMode.tsx";
 import { InlineError } from "../../shared/InlineError.tsx";
-import { postFile, UPLOAD_FAILED } from "../../shared/postFile.ts";
+import { uploadPictureFile } from "../../shared/pictureUpload.ts";
+import { UPLOAD_FAILED } from "../../shared/postFile.ts";
 import { tvImageProblem } from "../../shared/tvImageProblem.ts";
 
 import type { EventPatch } from "./EventDetails.tsx";
@@ -80,10 +81,10 @@ function createPictureUpload(patchPicture: PatchPicture) {
 			return;
 		}
 		setBusy(true);
-		const uploaded = await call(
-			generateUploadUrl.mutateAsync({}),
-			UPLOAD_FAILED
-		).andThen((target) => postFile(target, file));
+		const uploaded = await uploadPictureFile(
+			file,
+			generateUploadUrl.mutateAsync({})
+		);
 		if (uploaded.isErr()) setProblem(uploaded.error.message);
 		else await save(uploaded.value);
 		setBusy(false);

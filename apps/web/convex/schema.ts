@@ -877,8 +877,11 @@ export default defineSchema({
 		eventId: v.optional(v.id("events")),
 		/** Set when the board approves an opinion's slide: it leaves the TV then. */
 		tvUntil: v.optional(v.number()),
+		/** The bot's picture for a pending event, or the board's for an approved congrats. Deleted with the row, or when the row lets it go. */
+		pictureId: v.optional(v.id("_storage")),
 	})
 		.index("by_sourceKey", ["sourceKey"])
+		.index("by_picture", ["pictureId"])
 		.index("by_status_kind", ["status", "kind"])
 		.index("by_status_firstSeenAt", ["status", "firstSeenAt"])
 		.index("by_status_decidedAt", ["status", "decidedAt"])

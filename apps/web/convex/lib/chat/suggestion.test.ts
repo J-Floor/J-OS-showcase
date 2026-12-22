@@ -415,3 +415,122 @@ describe("cited speaker and doubt flag", () => {
 		});
 	});
 });
+
+// --- The event fields the bot may add: endDate, description, link, foundOn.
+
+const EVENT_BASE = {
+	name: "Demo night",
+	date: "2026-12-03",
+	startTime: "18:30",
+	endTime: "20:30",
+	eventKind: "new" as const,
+	dateAgreed: true,
+	timeGuessed: false,
+	atJfloorScore: 0.9,
+};
+
+function eventBatch(payload: Record<string, unknown>) {
+	return parseBatch({
+		suggestions: [
+			{
+				kind: "event",
+				sourceKey: "event:new-fields",
+				confidence: 0.9,
+				citedMessages: [
+					{
+						messageId: "m1",
+						sentAt: 1,
+						senderName: "Ada",
+						text: "x",
+					},
+				],
+				payload: { ...EVENT_BASE, ...payload },
+			},
+		],
+	});
+}
+
+describe("toStoredEvent endDate", () => {
+	it("a real endDate on another day wins over the next-day rule", () => {
+		const stored = toStoredEvent({
+			...EVENT_BASE,
+			endTime: "10:00",
+			endDate: "2026-12-05",
+		});
+		expect(stored.endsAtLocal?.slice(0, 10)).toBe("2026-12-05");
+	});
+	it("an endDate that ends before the start counts as missing: the next-day rule applies", () => {
+		const stored = toStoredEvent({
+			...EVENT_BASE,
+			endTime: "10:00",
+			endDate: "2026-12-01",
+		});
+		expect(stored.endsAtLocal?.slice(0, 10)).toBe("2026-12-04");
+	});
+	it("an endDate that is not a real date counts as missing", () => {
+		const stored = toStoredEvent({
+			...EVENT_BASE,
+			endTime: "10:00",
+			endDate: "2026-02-30",
+		});
+		expect(stored.endsAtLocal?.slice(0, 10)).toBe("2026-12-04");
+	});
+	it("is not stored as a field of its own", () => {
+		const stored = toStoredEvent({ ...EVENT_BASE, endDate: "2026-12-05" });
+		expect(stored).not.toHaveProperty("endDate");
+	});
+});
+
+describe("parseBatch event link, description and foundOn", () => {
+	it("keeps an https link within the app's link check", () => {
+		const batch = eventBatch({ link: "https://example.com/rsvp" });
+		expect(batch?.suggestions[0]?.payload).toMatchObject({
+			link: "https://example.com/rsvp",
+		});
+	});
+	it("drops a link that is not https, and keeps the suggestion", () => {
+		const batch = eventBatch({ link: "http://example.com/rsvp" });
+		expect(batch?.skipped).toBe(0);
+		expect(batch?.suggestions[0]?.payload).not.toHaveProperty("link");
+	});
+	it("drops a link over 2000 characters, and keeps the suggestion", () => {
+		const batch = eventBatch({
+			link: `https://example.com/${"a".repeat(2000)}`,
+		});
+		expect(batch?.skipped).toBe(0);
+		expect(batch?.suggestions[0]?.payload).not.toHaveProperty("link");
+	});
+	it("drops a description over 1000 characters, and keeps the suggestion", () => {
+		const batch = eventBatch({ description: "d".repeat(1001) });
+		expect(batch?.skipped).toBe(0);
+		expect(batch?.suggestions[0]?.payload).not.toHaveProperty(
+			"description"
+		);
+	});
+	it("keeps a description of 1000 characters", () => {
+		const batch = eventBatch({ description: "d".repeat(1000) });
+		expect(batch?.suggestions[0]?.payload).toMatchObject({
+			description: "d".repeat(1000),
+		});
+	});
+	it("keeps foundOn as the bot sends it", () => {
+		const batch = eventBatch({ foundOn: "Luma" });
+		expect(batch?.suggestions[0]?.payload).toMatchObject({
+			foundOn: "Luma",
+		});
+	});
+	it("keeps placeUnknown only when it is true", () => {
+		const unknown = eventBatch({ placeUnknown: true });
+		expect(unknown?.suggestions[0]?.payload).toMatchObject({
+			placeUnknown: true,
+		});
+		const odd = eventBatch({ placeUnknown: "yes" });
+		expect(odd?.suggestions).toHaveLength(1);
+		expect(odd?.suggestions[0]?.payload).not.toHaveProperty("placeUnknown");
+	});
+	it("drops a foundOn that is not text, and keeps the suggestion", () => {
+		const batch = eventBatch({ foundOn: 5 });
+		expect(batch?.skipped).toBe(0);
+		expect(batch?.suggestions[0]?.payload).not.toHaveProperty("foundOn");
+	});
+});

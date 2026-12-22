@@ -7,15 +7,13 @@ import {
 	zonedTimeZoneName,
 } from "../time.ts";
 
-import { EVENT_FONTS } from "./eventFonts.ts";
-import { EVENT_FONT_KEYS, type EventSlidePaths } from "./eventSlideFiles.ts";
 import {
 	fontFaces,
+	type FontFace,
 	KICKER_CSS,
 	qrSvg,
 	QR_CSS,
 	RESET_CSS,
-	type FontFace,
 	WORDMARK,
 } from "./slideBase.ts";
 
@@ -35,7 +33,10 @@ export type EventSlideContent = {
 	endsAt: number;
 	startsAtLocal: string;
 	endsAtLocal: string;
-	paths: EventSlidePaths;
+	/** The picture's pack path; absent shows the wordmark panel. */
+	picture?: string | undefined;
+	/** The fonts the page uses, each file in its own url (the pack's files, or any the caller names). */
+	fonts: FontFace[];
 	/** The event's registration page (its `link`); absent leaves the QR out. */
 	signUpUrl?: string | undefined;
 };
@@ -95,15 +96,6 @@ const BASE_CSS = [
 	".signup-label{margin-left:80px;font-size:96px;font-weight:700}",
 ].join("");
 
-/** The event's fonts, as the shared font faces (each file from the pack). */
-function eventFonts(paths: EventSlidePaths): FontFace[] {
-	return EVENT_FONT_KEYS.map((key) => ({
-		family: EVENT_FONTS[key].family,
-		weights: EVENT_FONTS[key].weights,
-		url: paths.fonts[key],
-	}));
-}
-
 /** "Thu 1 Oct" in the value's own zone (the site's). */
 function dayLabel(local: string): string {
 	return new Intl.DateTimeFormat(LOCALE, {
@@ -125,10 +117,11 @@ export function eventWhen(startsAtLocal: string, endsAtLocal: string): string {
 		: `${startDay}, ${start} to ${endDay}, ${end}`;
 }
 
-function visual(paths: EventSlidePaths): string {
-	return paths.picture === undefined
+// dry-ignore -- same undefined-or-markup ternary as refreshedLabel in the analytics view, but one draws the slide's picture and the other words a refresh time
+function visual(picture: string | undefined): string {
+	return picture === undefined
 		? `<div class="visual logo">${WORDMARK}</div>`
-		: `<div class="visual"><img src="${escapeHtml(paths.picture)}" alt=""></div>`;
+		: `<div class="visual"><img src="${escapeHtml(picture)}" alt=""></div>`;
 }
 
 // dry-ignore -- same undefined-or-markup ternary as refreshedLabel in the analytics view, but one renders the slide QR and the other words a refresh time
@@ -158,10 +151,10 @@ export function eventSlideHtml(
 		"<!doctype html>",
 		'<html lang="en">',
 		'<head><meta charset="utf-8">',
-		`<style>${fontFaces(eventFonts(content.paths))}${BASE_CSS}</style>`,
+		`<style>${fontFaces(content.fonts)}${BASE_CSS}</style>`,
 		"</head>",
 		'<body><main class="slide">',
-		visual(content.paths),
+		visual(content.picture),
 		'<section class="text">',
 		`<p class="kicker">${KICKERS[phase]}</p>`,
 		`<h1 class="name ${size}">${escapeHtml(content.name)}</h1>`,

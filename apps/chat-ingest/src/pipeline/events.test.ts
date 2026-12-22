@@ -1,12 +1,12 @@
 import { ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
+import type { StoredMessage } from "../chat.ts";
+import type { Models } from "../models.ts";
 import type { Answer } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
 import { unwrap } from "../test-helpers.ts";
 
 import { extractEvents, type KnownEvent } from "./events.ts";
-import type { Chat, Sidecar, SystemOne } from "./shared.ts";
 
 const SENT_AT = Date.UTC(2026, 10, 27, 8, 0, 0);
 const TEXT = "Demo night Thursday 3 December at 18:30 at J floor";
@@ -14,6 +14,7 @@ const TEXT = "Demo night Thursday 3 December at 18:30 at J floor";
 const message: StoredMessage = {
 	id: "msg-1",
 	sentAt: SENT_AT,
+	chatId: "chat-1",
 	senderHash: "hash-a",
 	senderName: "Ada",
 	text: TEXT,
@@ -35,7 +36,7 @@ type Options = {
 };
 
 function fakes(options: Options = {}) {
-	const systemOne = vi.fn(
+	const decide = vi.fn(
 		(_state: string, questions: Record<string, unknown>) => {
 			const answers: Record<string, Answer> = {};
 			if ("gathering" in questions) {
@@ -65,7 +66,7 @@ function fakes(options: Options = {}) {
 			}
 			return Promise.resolve(ok(answers));
 		}
-	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
+	) as unknown as Models["decide"] & ReturnType<typeof vi.fn>;
 	const chat = vi.fn(() =>
 		Promise.resolve(
 			ok(
@@ -78,7 +79,7 @@ function fakes(options: Options = {}) {
 				}
 			)
 		)
-	) as unknown as Chat;
+	) as unknown as Models["extract"];
 	const spans = vi.fn((items: { id: string }[]) =>
 		Promise.resolve(
 			ok(
@@ -132,8 +133,7 @@ function fakes(options: Options = {}) {
 			)
 		)
 	);
-	const sidecar = { spans, dates } as unknown as Sidecar;
-	return { systemOne, chat, sidecar, spans, dates };
+	return { decide, chat, spans, dates };
 }
 
 function noLookup(): StoredMessage[] {
@@ -173,22 +173,26 @@ function run(
 ) {
 	const fake = fakes(options);
 	const found = extractEvents(messages, {
-		systemOne: fake.systemOne,
-		chat: fake.chat,
-		sidecar: fake.sidecar,
+		decide: fake.decide,
+		extract: fake.chat,
+		findSpans: fake.spans,
+		readDates: fake.dates,
 		known,
 		lookup,
 		now: SENT_AT,
 	}).then((extracted) => extracted._unsafeUnwrap());
 	return {
 		...fake,
-		found,
-		result: found.then((extracted) => extracted.suggestions),
+		found: found.then((items) => ({
+			suggestions: items.map((item) => item.suggestion),
+			known: items.flatMap((item) => (item.known ? [item.known] : [])),
+		})),
+		result: found.then((items) => items.map((item) => item.suggestion)),
 	};
 }
 
 describe("extractEvents", () => {
-	it("yields nothing and skips the sidecar below the gathering threshold", async () => {
+	it("yields nothing and skips the models below the gathering threshold", async () => {
 		const { result, spans, dates, chat } = run({ gathering: 0.3 });
 		expect(await result).toEqual([]);
 		expect(spans).not.toHaveBeenCalled();
@@ -273,21 +277,22 @@ describe("extractEvents", () => {
 		(fake.chat as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
 			ok(null)
 		);
-		const {
-			suggestions: [suggestion],
-		} = await unwrap(
+		const [found] = await unwrap(
 			extractEvents([message], {
-				systemOne: fake.systemOne,
-				chat: fake.chat,
-				sidecar: fake.sidecar,
+				decide: fake.decide,
+				extract: fake.chat,
+				findSpans: fake.spans,
+				readDates: fake.dates,
 				known: [],
 				lookup: noLookup,
 				now: SENT_AT,
 			})
 		);
-		expect(suggestion?.payload).toMatchObject({ name: TEXT.slice(0, 60) });
-		expect(suggestion?.payload).not.toHaveProperty("date");
-		expect(suggestion?.payload).not.toHaveProperty("place");
+		expect(found?.suggestion.payload).toMatchObject({
+			name: TEXT.slice(0, 60),
+		});
+		expect(found?.suggestion.payload).not.toHaveProperty("date");
+		expect(found?.suggestion.payload).not.toHaveProperty("place");
 	});
 
 	it("reuses a known sourceKey and asks the model with the known names", async () => {
@@ -298,13 +303,13 @@ describe("extractEvents", () => {
 			),
 			knownEvent({ sourceKey: "event:old-2" }),
 		];
-		const { result, systemOne } = run(
+		const { result, decide } = run(
 			{ match: { choice: "k1", probability: 0.8 } },
 			known
 		);
 		const [suggestion] = await result;
 		expect(suggestion?.sourceKey).toBe("event:old-2");
-		const matchCall = systemOne.mock.calls.find(
+		const matchCall = decide.mock.calls.find(
 			([, questions]) => "match" in questions
 		);
 		expect(matchCall?.[1]).toMatchObject({
@@ -433,13 +438,13 @@ describe("extractEvents", () => {
 
 	it("ignores known events older than 30 days", async () => {
 		const stale = knownEvent({ postedAt: SENT_AT - 31 * 86_400_000 });
-		const { result, systemOne } = run(
+		const { result, decide } = run(
 			{ match: { choice: "k0", probability: 0.9 } },
 			[stale]
 		);
 		const [suggestion] = await result;
 		expect(suggestion?.sourceKey).toBe("event:msg-1");
-		expect(systemOne).toHaveBeenCalledTimes(1);
+		expect(decide).toHaveBeenCalledTimes(1);
 	});
 
 	it("returns the known entry of each suggestion with its base kind", async () => {
@@ -483,9 +488,9 @@ describe("extractEvents", () => {
 	});
 
 	it("does not ask the dedup question without known events", async () => {
-		const { result, systemOne } = run();
+		const { result, decide } = run();
 		await result;
-		expect(systemOne).toHaveBeenCalledTimes(1);
+		expect(decide).toHaveBeenCalledTimes(1);
 	});
 
 	it("takes eventKind from the kind answer and maps noise to new", async () => {

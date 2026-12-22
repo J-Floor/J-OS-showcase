@@ -6,6 +6,7 @@ import { tvCutoff } from "./eventCutoff.ts";
 import { eventSlideHtml } from "./eventSlide.ts";
 import {
 	EVENT_FONT_KEYS,
+	eventFontFaces,
 	eventSlideEntry,
 	eventSlidePaths,
 	fontSize,
@@ -22,7 +23,12 @@ import {
 	removeOwned,
 	type StoredFile,
 } from "./ownedSlide.ts";
-import { imageExtension, packContentType } from "./packPaths.ts";
+import { packContentType } from "./packPaths.ts";
+import {
+	pictureFile,
+	type SlidePicture,
+	slidePictureOf,
+} from "./slidePicture.ts";
 
 // What an event puts in the pack, decided from the live event: whether it is
 // on, its page and its picture. The pack rules that every owner shares
@@ -33,13 +39,6 @@ export type EventSlideSource =
 	| { kind: "off" }
 	| PlanOutcome;
 
-type Picture = {
-	pictureId: Id<"_storage">;
-	extension: string;
-	size: number;
-	contentType: string;
-};
-
 function isEventOnTv(
 	event: Pick<Doc<"events">, "showOnTv" | "endsAt" | "tvUntil">,
 	now: number
@@ -47,28 +46,10 @@ function isEventOnTv(
 	return event.showOnTv === true && now < tvCutoff(event);
 }
 
-async function pictureOf(
-	database: QueryCtx["db"],
-	event: Doc<"events">
-): Promise<Picture | undefined> {
-	if (event.pictureId === undefined) return undefined;
-	const meta = await database.system.get("_storage", event.pictureId);
-	const contentType = meta?.contentType;
-	const extension = imageExtension(contentType);
-	if (meta === null || contentType === undefined || extension === undefined)
-		return undefined;
-	return {
-		pictureId: event.pictureId,
-		extension,
-		size: meta.size,
-		contentType,
-	};
-}
-
 /** The page in its state at `now` (soon, live or past), and the files it uses. */
 function build(
 	event: Doc<"events">,
-	picture: Picture | undefined,
+	picture: SlidePicture | undefined,
 	now: number
 ): Built {
 	const paths = eventSlidePaths(event._id, picture);
@@ -80,7 +61,8 @@ function build(
 			endsAt: event.endsAt,
 			startsAtLocal: event.startsAtLocal,
 			endsAtLocal: event.endsAtLocal,
-			paths,
+			picture: paths.picture,
+			fonts: eventFontFaces(paths),
 			signUpUrl: event.link,
 		},
 		now
@@ -96,15 +78,7 @@ function build(
 	return {
 		html,
 		isPictureDropped: false,
-		files: [
-			...fonts,
-			{
-				path: paths.picture,
-				contentType: picture.contentType,
-				size: picture.size,
-				origin: { copyOf: picture.pictureId },
-			},
-		],
+		files: [...fonts, pictureFile(paths.picture, picture)],
 	};
 }
 
@@ -114,7 +88,7 @@ function build(
  */
 function builds(
 	event: Doc<"events">,
-	picture: Picture | undefined,
+	picture: SlidePicture | undefined,
 	now: number
 ): Built[] {
 	const full = build(event, picture, now);
@@ -136,7 +110,11 @@ export async function eventSlideSource(
 	return planOwned(context, {
 		owner: { kind: "event", id: eventId },
 		slide: eventSlideEntry(eventId, event.name),
-		builds: builds(event, await pictureOf(context.db, event), now),
+		builds: builds(
+			event,
+			await slidePictureOf(context.db, event.pictureId),
+			now
+		),
 	});
 }
 

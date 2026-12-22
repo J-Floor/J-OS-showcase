@@ -79,6 +79,8 @@ const NOT_LOGGED: Record<string, string> = {
 	"http.ts:route OPTIONS TV_PATHS.pack": "CORS preflight",
 	"http.ts:route OPTIONS TV_PATHS.schedule": "CORS preflight",
 	"http.ts:chatRoute heartbeat": "telemetry: the chat bot's heartbeat",
+	"http.ts:route POST CHAT_PATHS.picture":
+		"the chat bot's picture for a pending event: stored and attached to a suggestion no one has decided; the suggestion is logged when it is decided",
 	"tv.ts:approvePairing":
 		"records approvedBy on the pairing; logged at claim as tv.device_paired",
 	"crons.ts:cron poll door lock status": "high-frequency telemetry",

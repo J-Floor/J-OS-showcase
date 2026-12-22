@@ -2,10 +2,11 @@ import qrcode from "qrcode-generator";
 
 import { escapeHtml } from "../../emails/escape.ts";
 
-// The parts of a TV slide page that the event slide and the opinion slide
+// The parts of a TV slide page that the event, opinion and congrats slides
 // share: the J floor wordmark, the sign-up or invite QR, the page reset, the
-// kicker, and the font faces. Imports nothing heavy: no font bytes, no server
-// modules, so the review sheet can render the same pages.
+// kicker, the font faces and the text width estimate. Imports nothing heavy:
+// no font bytes, no server modules, so the review sheet can render the same
+// pages.
 
 /** The J floor wordmark (apps/landing-page/public/assets/logos/j-floor-wordmark.svg), light ink for black. */
 export const WORDMARK =
@@ -30,6 +31,69 @@ export const QR_CSS = [
 	".qr{flex:none;width:760px;height:760px;background:#fff}",
 	".qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}",
 ];
+
+/** The text width estimate: the slides cannot measure text, so Convex counts characters, and the estimate runs wide so a slide that fits here fits on the TV. */
+const TITLE_CHAR_EM = 0.62;
+const BUBBLE_CHAR_EM = 0.56;
+const CAPITAL_CHAR_EM = 0.76;
+const WIDEST_CHAR_EM = 1;
+const CJK_CHAR_EM = 1.05;
+
+/** The width of one character, in em of the font it is set in. */
+export type CharWidth = (character: string) => number;
+
+/** Azeret Mono: every character is as wide as the next. */
+export function titleCharEm(): number {
+	return TITLE_CHAR_EM;
+}
+
+/** Manrope, on the wide side, so a slide that fits here fits on the TV. */
+export function bubbleCharEm(character: string): number {
+	if (character >= "\u2e80") return CJK_CHAR_EM;
+	if (/[MW@%…]/.test(character)) return WIDEST_CHAR_EM;
+	return /\p{Lu}/u.test(character) ? CAPITAL_CHAR_EM : BUBBLE_CHAR_EM;
+}
+
+/** Lines a paragraph takes when a line holds `lineEm`, wrapping greedily by words; a word longer than a line breaks. */
+export function wrapParagraph(
+	paragraph: string,
+	lineEm: number,
+	widthOf: CharWidth
+): number {
+	const space = widthOf(" ");
+	let lines = 1;
+	let used = 0;
+	for (const word of paragraph.split(" ")) {
+		const width = Array.from(word).reduce(
+			(total, character) => total + widthOf(character),
+			0
+		);
+		const need = used === 0 ? width : used + space + width;
+		if (need <= lineEm) {
+			used = need;
+			continue;
+		}
+		if (used > 0) lines += 1;
+		const pieces = Math.ceil(width / lineEm);
+		lines += pieces - 1;
+		used = width - (pieces - 1) * lineEm;
+	}
+	return lines;
+}
+
+export function linesOf(
+	text: string,
+	lineEm: number,
+	widthOf: CharWidth
+): number {
+	return text
+		.split("\n")
+		.reduce(
+			(total, paragraph) =>
+				total + wrapParagraph(paragraph, lineEm, widthOf),
+			0
+		);
+}
 
 export type FontFace = { family: string; weights: string; url: string };
 

@@ -43,7 +43,7 @@ function text(id: string, jid: string, sentAt = SENT_AT) {
 
 describe("applyConnectionUpdate", () => {
 	it("marks the link connected and clears the drop time when it opens", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		store.setMeta(META_KEYS.disconnectedSince, "5");
 		store.setMeta(META_KEYS.loggedOut, "1");
 		expect(applyConnectionUpdate({ connection: "open" }, store, 9)).toBe(
@@ -54,14 +54,14 @@ describe("applyConnectionUpdate", () => {
 		expect(store.getMeta(META_KEYS.disconnectedSince)).toBeNull();
 	});
 	it("ignores updates that are neither open nor close", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		expect(
 			applyConnectionUpdate({ connection: "connecting" }, store, 1)
 		).toBe("none");
 		expect(store.getMeta(META_KEYS.connected)).toBeNull();
 	});
 	it("keeps the first drop time through repeated closes and asks for a reconnect", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		expect(applyConnectionUpdate({ connection: "close" }, store, 100)).toBe(
 			"reconnect"
 		);
@@ -70,7 +70,7 @@ describe("applyConnectionUpdate", () => {
 		expect(store.getMeta(META_KEYS.disconnectedSince)).toBe("100");
 	});
 	it("flags a logged-out close instead of reconnecting", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		const lastDisconnect = {
 			error: { output: { statusCode: DisconnectReason.loggedOut } },
 		};
@@ -87,7 +87,7 @@ describe("applyConnectionUpdate", () => {
 
 describe("routeUpsert", () => {
 	it("stores watched-group text and records the last message time", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		routeUpsert(
 			[text("a", GROUP), text("b", "other@g.us")],
 			routing({ store })
@@ -96,7 +96,7 @@ describe("routeUpsert", () => {
 		expect(store.getMeta(META_KEYS.lastMessageAt)).toBe("1790000000000");
 	});
 	it("names a sender's earlier nameless messages when a later one has the name", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		const nameless = { ...text("old", GROUP), pushName: null };
 		routeUpsert([nameless, text("new", GROUP)], routing({ store }));
 		expect(store.byIds(["old"])[0]?.senderName).toBe("Ada Example");
@@ -116,7 +116,7 @@ function historyRouting(
 
 describe("routeHistory", () => {
 	it("stores the group's history once, without moving the last message time back", async () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		routeUpsert([text("live", GROUP)], routing({ store }));
 		const messages = [
 			text("live", GROUP),
@@ -134,7 +134,7 @@ describe("routeHistory", () => {
 		expect(store.getMeta(META_KEYS.lastMessageAt)).toBe("1790000000000");
 	});
 	it("leaves out history past the retention time", async () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		const messages = [text("ancient", GROUP, SENT_AT - 31 * DAY)];
 		await routeHistory(
 			{ messages, contacts: [] },
@@ -145,7 +145,7 @@ describe("routeHistory", () => {
 	it.each(["names first", "messages first"])(
 		"names senders that came without a name, by either id: %s",
 		async (order) => {
-			store = new MessageStore(":memory:");
+			store = new MessageStore(":memory:", "");
 			const nameless = {
 				...text("nameless", GROUP),
 				key: {
@@ -204,7 +204,7 @@ describe("linkOutcome", () => {
 
 describe("recordLoggedOut", () => {
 	it("reports the bot logged out and disconnected since now", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		store.setMeta(META_KEYS.connected, "1");
 		recordLoggedOut(store, 300);
 		expect(store.getMeta(META_KEYS.connected)).toBe("0");
@@ -212,7 +212,7 @@ describe("recordLoggedOut", () => {
 		expect(store.getMeta(META_KEYS.disconnectedSince)).toBe("300");
 	});
 	it("keeps an earlier drop time", () => {
-		store = new MessageStore(":memory:");
+		store = new MessageStore(":memory:", "");
 		store.setMeta(META_KEYS.disconnectedSince, "100");
 		recordLoggedOut(store, 300);
 		expect(store.getMeta(META_KEYS.disconnectedSince)).toBe("100");

@@ -1,5 +1,3 @@
-import azeretMonoUrl from "@fontsource-variable/azeret-mono/files/azeret-mono-latin-wght-normal.woff2?url";
-import manropeUrl from "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url";
 import { Accordion, Input, PropertyRow, Sheet } from "@j-os/design-system";
 import type { Result } from "neverthrow";
 import { Show, createMemo, createSignal, untrack } from "solid-js";
@@ -12,10 +10,7 @@ import {
 	opinionDraft,
 	type DraftSource,
 } from "../../../convex/lib/chat/opinionDraft.ts";
-import {
-	opinionSlideHtml,
-	type OpinionSlideContent,
-} from "../../../convex/lib/chat/opinionSlide.ts";
+import { opinionSlideHtml } from "../../../convex/lib/chat/opinionSlide.ts";
 import {
 	chatMessages,
 	type ChatError,
@@ -37,7 +32,8 @@ import {
 	type PanelProps,
 	type Suggestion,
 } from "./reviewParts.tsx";
-import { SlidePreview } from "./SlidePreview.tsx";
+import { SLIDE_FONTS } from "./slideFonts.ts";
+import { SlideSection } from "./SlideSection.tsx";
 import { SuggestionKindBadge } from "./SuggestionKindBadge.tsx";
 import styles from "./SuggestionSheet.module.scss";
 
@@ -49,12 +45,6 @@ type OpinionPayload = Extract<
 /** What the board changed about one reply: whether the slide keeps it, and its text. */
 type Change = { isKept?: boolean; text?: string };
 type Changes = Readonly<Partial<Record<string, Change>>>;
-
-/** The slide's fonts: the app's own latin files, the ones the design system loads. */
-const SLIDE_FONTS: OpinionSlideContent["fonts"] = [
-	{ family: "Manrope", weights: "200 800", url: manropeUrl },
-	{ family: "Azeret Mono", weights: "100 900", url: azeretMonoUrl },
-];
 
 const SECTIONS = ["chat", "details", "slide"];
 
@@ -195,29 +185,10 @@ function useOpinionReview(props: PanelProps<OpinionPayload>) {
 	};
 }
 
-/** The slide as the board will see it, with the warning when it does not fit. */
-function SlideSection(props: {
-	html: () => string;
-	isTooLong: () => boolean;
-	untilMs: number;
-}) {
-	return (
-		<SheetSection value="slide" title="Slide">
-			<SlidePreview srcdoc={props.html()} />
-			<Show when={props.isTooLong()}>
-				<p class={styles.warn}>{chatMessages.SuggestionSlideTooLong}</p>
-			</Show>
-			<p class={styles.until}>
-				{`On the TV until ${formatDate(props.untilMs)}.`}
-			</p>
-		</SheetSection>
-	);
-}
-
 /** A pending opinion: the replies the slide keeps, the title, and the slide. Approve sends
  *  what is kept, and is disabled with the reason the chat's rules give. */
 function PendingOpinion(props: PanelProps<OpinionPayload>) {
-	const untilMs = Date.now() + OPINION_TV_MS;
+	const untilLine = `On the TV until ${formatDate(Date.now() + OPINION_TV_MS)}.`;
 	const review = useOpinionReview(props);
 	return (
 		<>
@@ -250,9 +221,13 @@ function PendingOpinion(props: PanelProps<OpinionPayload>) {
 						/>
 					</SheetSection>
 					<SlideSection
-						html={review.html}
-						isTooLong={review.isTooLong}
-						untilMs={untilMs}
+						srcdoc={review.html}
+						warning={() =>
+							review.isTooLong()
+								? chatMessages.SuggestionSlideTooLong
+								: undefined
+						}
+						untilLine={() => untilLine}
 					/>
 				</Accordion.Root>
 			</Sheet.Body>

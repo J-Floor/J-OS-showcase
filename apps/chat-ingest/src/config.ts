@@ -1,3 +1,5 @@
+import { dirname, join } from "node:path";
+
 import { err, ok, Result } from "neverthrow";
 
 export type Config = {
@@ -8,6 +10,8 @@ export type Config = {
 	convexSiteUrl: string;
 	ingestSecret: string;
 	dbPath: string;
+	/** The kept pictures, beside the database. */
+	picturesDir: string;
 	authDbPath: string;
 	senderSalt: string;
 	ollamaUrl: string;
@@ -46,6 +50,9 @@ export function loadConfig(
 	const groupId = isDiscovery
 		? ok(optional(environment, "CHAT_GROUP_ID") ?? "")
 		: required(environment, "CHAT_GROUP_ID");
+	const databasePath =
+		optional(environment, "CHAT_DB_PATH") ??
+		"/var/lib/chat-ingest/messages.db";
 	return Result.combine([
 		groupId,
 		required(environment, "CHAT_CONVEX_SITE_URL"),
@@ -57,9 +64,8 @@ export function loadConfig(
 		convexSiteUrl: convexSiteUrl.replace(/\/$/, ""),
 		ingestSecret,
 		senderSalt,
-		dbPath:
-			optional(environment, "CHAT_DB_PATH") ??
-			"/var/lib/chat-ingest/messages.db",
+		dbPath: databasePath,
+		picturesDir: join(dirname(databasePath), "pictures"),
 		authDbPath:
 			optional(environment, "CHAT_AUTH_DB_PATH") ??
 			"/var/lib/chat-ingest/auth.db",

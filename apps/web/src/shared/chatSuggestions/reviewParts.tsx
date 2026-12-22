@@ -64,6 +64,9 @@ export function ReviewBody(props: {
 	row: Suggestion;
 	badges?: JSX.Element;
 	children: JSX.Element;
+	/** The slide section, last, for a kind that puts something on the TV. A
+	 *  function: the section is an accordion item, made inside the accordion. */
+	slide?: () => JSX.Element;
 }) {
 	return (
 		<Sheet.Body>
@@ -71,13 +74,21 @@ export function ReviewBody(props: {
 				<SuggestionKindBadge kind={props.row.kind} />
 				{props.badges}
 			</div>
-			<Accordion.Root multiple defaultValue={SECTIONS}>
+			<Accordion.Root
+				multiple
+				defaultValue={
+					props.slide === undefined
+						? SECTIONS
+						: [...SECTIONS, "slide"]
+				}
+			>
 				<SheetSection value="chat" title="From the chat">
 					<CitedMessages messages={props.row.citedMessages} />
 				</SheetSection>
 				<SheetSection value="details" title="Details">
 					{props.children}
 				</SheetSection>
+				{props.slide?.()}
 			</Accordion.Root>
 		</Sheet.Body>
 	);

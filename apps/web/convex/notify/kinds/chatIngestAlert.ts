@@ -26,7 +26,7 @@ export const chatIngestAlert = defineKind({
 	}),
 	audience: (context) => boardIds(context),
 	push: ({ title, body, tag }) => ({ title, body, url: chatUrl(), tag }),
-	email: ({ title, body, resolved }) => {
+	email: ({ title, body }) => {
 		const { html, text } = boardChatIngestAlert({
 			headline: title,
 			detail: body,
@@ -35,9 +35,7 @@ export const chatIngestAlert = defineKind({
 			logoUrl: emailUrls().logoUrl,
 		});
 		return {
-			subject: resolved
-				? "J floor chat bot is back online"
-				: "J floor chat bot needs attention",
+			subject: `J floor: ${title}`,
 			html,
 			text,
 		};

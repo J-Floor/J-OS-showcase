@@ -5,7 +5,7 @@ import type { DataModel } from "../_generated/dataModel";
 
 import { cancelEventReminders } from "./eventJobs.ts";
 import { isBoardLevel } from "./roles.ts";
-import { deleteBlob } from "./tv/boardUpload.ts";
+import { deleteBlob, deleteIfUnheld } from "./tv/boardUpload.ts";
 import { syncDeletedEventTv } from "./tv/eventSync.ts";
 
 /** What follows a write, whichever path made it. A delete (the delete
@@ -30,6 +30,15 @@ export function registerCascadeTriggers(triggers: Triggers<DataModel>): void {
 			internal.events.purgeEventAttendance,
 			{ eventId: change.id }
 		);
+	});
+	// A suggestion that loses its picture, or is deleted, drops the blob unless
+	// an event or a slide holds it now (an approved event takes its picture
+	// before the row lets go).
+	triggers.register("chatSuggestions", async (context, change) => {
+		if (change.operation === "insert") return;
+		const before = change.oldDoc.pictureId;
+		if (before === undefined || before === change.newDoc?.pictureId) return;
+		await deleteIfUnheld(context, before);
 	});
 	// A person who loses board level ends their CLI sessions. Web sessions stay.
 	triggers.register("people", async (context, change) => {

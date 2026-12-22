@@ -94,6 +94,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"CI reads anonymous build counts with a shared bearer token (lib/legacyStats.ts)",
 	"http.ts:route OCCUPANCY_WEBHOOK_PATH":
 		"the counter webhook: the caller is a device, not a person; it must carry the shared secret, and it carries only anonymous counts",
+	"http.ts:route CHAT_PATHS.picture":
+		"Chat bot picture route (lib/chat/pictureHttp.ts): the bot is not a person. Same gate as the other chat routes: shared secret (CHAT_INGEST_SECRET), 404 when unset, 401 on a wrong bearer, rate limited. Stores one image, attached to a pending event by its key; answers the same whether or not a row wants it.",
 	"http.ts:route CHAT_PATHS[route]":
 		"Chat bot routes (suggestions and heartbeat, via chatRoute): the bot is not a person. Shared secret (CHAT_INGEST_SECRET), 404 when unset, rate limited, internal mutations only.",
 };

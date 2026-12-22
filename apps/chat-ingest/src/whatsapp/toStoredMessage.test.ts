@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toStoredMessage } from "./toStoredMessage.ts";
+import { pictureOf, toStoredMessage } from "./toStoredMessage.ts";
 
 const GROUP = "group-test@example.com";
 const base = {
@@ -155,5 +155,79 @@ describe("toStoredMessage", () => {
 		expect(toStoredMessage(base, GROUP, "other")?.senderHash).not.toBe(
 			first
 		);
+	});
+});
+
+/** A message whose picture part is the given fields. */
+function image(fields: object) {
+	return { ...base, message: { imageMessage: fields } };
+}
+
+describe("pictureOf", () => {
+	it("is the image of a captioned picture", () => {
+		expect(
+			pictureOf(image({ caption: "Demo night", mimetype: "image/jpeg" }))
+		).toMatchObject({
+			mimetype: "image/jpeg",
+		});
+	});
+	it("is null without a caption", () => {
+		expect(pictureOf(image({ mimetype: "image/jpeg" }))).toBeNull();
+	});
+	it("is null for a video or a document", () => {
+		expect(
+			pictureOf({ ...base, message: { videoMessage: { caption: "x" } } })
+		).toBeNull();
+	});
+	it("reads an image wrapped in an ephemeral message", () => {
+		const wrapped = {
+			...base,
+			message: {
+				ephemeralMessage: {
+					message: {
+						imageMessage: {
+							caption: "Demo night",
+							mimetype: "image/png",
+						},
+					},
+				},
+			},
+		};
+		expect(pictureOf(wrapped)).toMatchObject({ mimetype: "image/png" });
+	});
+});
+
+describe("view-once image", () => {
+	it("is a message with its caption, not a picture", () => {
+		const stored = toStoredMessage(
+			{
+				key: {
+					remoteJid: "group@example.com",
+					id: "vo-1",
+					participant: "member@example.com",
+					fromMe: false,
+				},
+				pushName: "Ada Example",
+				messageTimestamp: 1_790_000_000,
+				message: {
+					imageMessage: {
+						caption: "Demo night",
+						mimetype: "image/jpeg",
+						viewOnce: true,
+					},
+				},
+			},
+			"group@example.com",
+			"salt"
+		);
+		expect(stored?.text).toBe("Demo night");
+		expect(
+			pictureOf({
+				key: { id: "vo-1" },
+				message: {
+					imageMessage: { caption: "Demo night", viewOnce: true },
+				},
+			})
+		).toBeNull();
 	});
 });

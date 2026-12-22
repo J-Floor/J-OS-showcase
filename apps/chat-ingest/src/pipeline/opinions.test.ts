@@ -1,13 +1,13 @@
 import { err, ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
+import type { StoredMessage } from "../chat.ts";
 import type { CitedMessage } from "../contract.ts";
+import type { Models } from "../models.ts";
 import type { Question } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
 import { unwrap } from "../test-helpers.ts";
 
 import { extractOpinions } from "./opinions.ts";
-import type { SystemOne } from "./shared.ts";
 
 const MS_PER_MINUTE = 60_000;
 const BASE = Date.UTC(2026, 10, 27, 8, 0, 0);
@@ -21,6 +21,7 @@ function message(
 	return {
 		id,
 		sentAt: BASE + minutes * MS_PER_MINUTE,
+		chatId: "chat-1",
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text,
@@ -58,7 +59,7 @@ function fakeSystemOne(...levels: number[]) {
 				},
 			})
 		)
-	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
+	) as unknown as Models["decide"] & ReturnType<typeof vi.fn>;
 }
 
 describe("extractOpinions", () => {
@@ -70,7 +71,7 @@ describe("extractOpinions", () => {
 		"judges by the average level, not the likeliest: $levels keeps $kept",
 		async ({ levels, kept }) => {
 			const suggestions = await unwrap(
-				extractOpinions(thread, { systemOne: fakeSystemOne(...levels) })
+				extractOpinions(thread, { decide: fakeSystemOne(...levels) })
 			);
 			expect(suggestions).toHaveLength(kept);
 		}
@@ -78,7 +79,7 @@ describe("extractOpinions", () => {
 
 	it("maps the score to confidence and cites the whole thread", async () => {
 		const [suggestion] = await unwrap(
-			extractOpinions(thread, { systemOne: fakeSystemOne(2) })
+			extractOpinions(thread, { decide: fakeSystemOne(2) })
 		);
 		expect(suggestion).toMatchObject({
 			kind: "opinion",
@@ -92,9 +93,9 @@ describe("extractOpinions", () => {
 	});
 
 	it("shows the model pseudonyms and never sender names", async () => {
-		const systemOne = fakeSystemOne(3);
-		await extractOpinions(thread, { systemOne });
-		const state = (systemOne.mock.calls[0] as unknown as [string])[0];
+		const decide = fakeSystemOne(3);
+		await extractOpinions(thread, { decide });
+		const state = (decide.mock.calls[0] as unknown as [string])[0];
 		expect(state).toContain("Member 1: What do you think");
 		expect(state).toContain("Member 2: Offices help");
 		expect(state).toContain("Member 3: I disagree");
@@ -103,10 +104,10 @@ describe("extractOpinions", () => {
 	});
 
 	it("skips threads the prefilter drops", async () => {
-		const systemOne = fakeSystemOne(3);
-		const result = await extractOpinions(thread.slice(0, 2), { systemOne });
+		const decide = fakeSystemOne(3);
+		const result = await extractOpinions(thread.slice(0, 2), { decide });
 		expect(result._unsafeUnwrap()).toEqual([]);
-		expect(systemOne).not.toHaveBeenCalled();
+		expect(decide).not.toHaveBeenCalled();
 	});
 
 	it("keeps the sourceKey of a thread that grew", async () => {
@@ -115,10 +116,10 @@ describe("extractOpinions", () => {
 			message("msg-5", 10, "hash-b", "One more thought"),
 		];
 		const [before] = await unwrap(
-			extractOpinions(thread, { systemOne: fakeSystemOne(2) })
+			extractOpinions(thread, { decide: fakeSystemOne(2) })
 		);
 		const [after] = await unwrap(
-			extractOpinions(grown, { systemOne: fakeSystemOne(2) })
+			extractOpinions(grown, { decide: fakeSystemOne(2) })
 		);
 		expect(after?.sourceKey).toBe(before?.sourceKey);
 		expect(after?.citedMessages).toHaveLength(grown.length);
@@ -129,7 +130,7 @@ describe("extractOpinions", () => {
 		const [suggestion] = await unwrap(
 			extractOpinions(
 				[{ ...thread[0]!, text: opening }, ...thread.slice(1)],
-				{ systemOne: fakeSystemOne(2) }
+				{ decide: fakeSystemOne(2) }
 			)
 		);
 		expect(suggestion?.payload).toEqual({ title: `${"🎉".repeat(79)}x` });
@@ -151,11 +152,11 @@ function judgingSystemOne(yes: number) {
 						},
 					})
 		)
-	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
+	) as unknown as Models["decide"] & ReturnType<typeof vi.fn>;
 }
 
-function askedAboutTopic(systemOne: ReturnType<typeof judgingSystemOne>) {
-	return systemOne.mock.calls.filter(
+function askedAboutTopic(decide: ReturnType<typeof judgingSystemOne>) {
+	return decide.mock.calls.filter(
 		([, questions]) => "same_topic" in questions
 	);
 }
@@ -180,7 +181,7 @@ describe("extractOpinions: doubted replies", () => {
 		expect(
 			await unwrap(
 				extractOpinions(oneAnswer, {
-					systemOne: judgingSystemOne(0),
+					decide: judgingSystemOne(0),
 					log,
 				})
 			)
@@ -190,14 +191,14 @@ describe("extractOpinions: doubted replies", () => {
 		);
 		expect(
 			await unwrap(
-				extractOpinions(answered, { systemOne: judgingSystemOne(0) })
+				extractOpinions(answered, { decide: judgingSystemOne(0) })
 			)
 		).toHaveLength(1);
 	});
 
 	it("doubts a reply below 0.5 and keeps a reply at exactly 0.5", async () => {
 		const doubted = await unwrap(
-			extractOpinions(answered, { systemOne: judgingSystemOne(0.49) })
+			extractOpinions(answered, { decide: judgingSystemOne(0.49) })
 		);
 		expect(doubtedIds(doubted[0]!.citedMessages)).toEqual([
 			"msg-2",
@@ -205,17 +206,17 @@ describe("extractOpinions: doubted replies", () => {
 		]);
 
 		const kept = await unwrap(
-			extractOpinions(answered, { systemOne: judgingSystemOne(0.5) })
+			extractOpinions(answered, { decide: judgingSystemOne(0.5) })
 		);
 		expect(doubtedIds(kept[0]!.citedMessages)).toEqual([]);
 	});
 
 	it("never asks about the first message or a reply from the first sender", async () => {
-		const systemOne = judgingSystemOne(0);
+		const decide = judgingSystemOne(0);
 		const [suggestion] = await unwrap(
-			extractOpinions(answered, { systemOne })
+			extractOpinions(answered, { decide })
 		);
-		expect(askedAboutTopic(systemOne)).toHaveLength(2);
+		expect(askedAboutTopic(decide)).toHaveLength(2);
 		const flags = suggestion!.citedMessages.map((cited) => cited.isDoubted);
 		expect(flags).toEqual([
 			undefined,
@@ -233,11 +234,9 @@ describe("extractOpinions: doubted replies", () => {
 			{ ...message("msg-7", 4, "hash-d", "Yes!"), quotedId: "msg-2" },
 			{ ...message("msg-8", 5, "hash-e", "Same"), quotedId: "msg-1" },
 		];
-		const systemOne = judgingSystemOne(0);
-		const [suggestion] = await unwrap(
-			extractOpinions(quoting, { systemOne })
-		);
-		expect(askedAboutTopic(systemOne)).toHaveLength(2);
+		const decide = judgingSystemOne(0);
+		const [suggestion] = await unwrap(extractOpinions(quoting, { decide }));
+		expect(askedAboutTopic(decide)).toHaveLength(2);
 		expect(doubtedIds(suggestion!.citedMessages)).toEqual([
 			"msg-2",
 			"msg-3",
@@ -246,10 +245,10 @@ describe("extractOpinions: doubted replies", () => {
 	});
 
 	it("shows the model the first message and the reply, labelled, with no names", async () => {
-		const systemOne = judgingSystemOne(1);
-		await extractOpinions(answered, { systemOne });
-		expect(askedAboutTopic(systemOne)).not.toHaveLength(0);
-		const [state] = askedAboutTopic(systemOne)[0] as unknown as [string];
+		const decide = judgingSystemOne(1);
+		await extractOpinions(answered, { decide });
+		expect(askedAboutTopic(decide)).not.toHaveLength(0);
+		const [state] = askedAboutTopic(decide)[0] as unknown as [string];
 		expect(state).toContain("First message: What do you think");
 		expect(state).toContain("Reply: Offices help early teams a lot");
 		expect(state).not.toContain("Name hash");
@@ -261,7 +260,7 @@ describe("extractOpinions: doubted replies", () => {
 			senderName: "",
 		}));
 		const [suggestion] = await unwrap(
-			extractOpinions(nameless, { systemOne: judgingSystemOne(1) })
+			extractOpinions(nameless, { decide: judgingSystemOne(1) })
 		);
 		expect(suggestion!.citedMessages.map((cited) => cited.speaker)).toEqual(
 			[0, 1, 2, 0, 3, 4]
@@ -274,7 +273,7 @@ describe("extractOpinions: doubted replies", () => {
 			status: 503,
 			reason: "busy",
 		};
-		const systemOne = vi.fn(
+		const decide = vi.fn(
 			(_state: string, questions: Record<string, Question>) =>
 				Promise.resolve(
 					"same_topic" in questions
@@ -288,8 +287,8 @@ describe("extractOpinions: doubted replies", () => {
 								},
 							})
 				)
-		) as unknown as SystemOne & ReturnType<typeof vi.fn>;
-		const result = await extractOpinions(answered, { systemOne });
+		) as unknown as Models["decide"] & ReturnType<typeof vi.fn>;
+		const result = await extractOpinions(answered, { decide });
 		expect(result._unsafeUnwrapErr()).toEqual(failure);
 	});
 });

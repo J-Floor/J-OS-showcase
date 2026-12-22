@@ -81,7 +81,10 @@ function isCutOrSpace(text: string, at: number): boolean {
 }
 
 /** Whether words are left out from inside a link, a mention, an email address or a phone number. A "…" the sender wrote leaves nothing out. */
-function cutsHiddenSpan(source: string, ranges: [number, number][]): boolean {
+export function cutsHiddenSpan(
+	source: string,
+	ranges: [number, number][]
+): boolean {
 	const spans = hiddenSpans(source);
 	const starts = [...ranges.map(([start]) => start), source.length];
 	const ends = [0, ...ranges.map(([, end]) => end)];
@@ -110,18 +113,10 @@ export function keptRanges(
 	source: string,
 	cut: string
 ): [number, number][] | null {
-	const ranges: [number, number][] = [];
-	let at = 0;
-	for (const raw of cut.split(CUT)) {
-		const part = raw.trim();
-		if (part === "") continue;
-		const index = indexOfWords(source, part, at);
-		if (index < 0) return null;
-		at = index + part.length;
-		ranges.push([index, at]);
-	}
-	if (ranges.length === 0) return null;
+	const ranges = quotedRanges(source, cut);
+	if (ranges === null) return null;
 	const [[start]] = ranges;
+	const at = Math.max(...ranges.map(([, end]) => end));
 	const isStartMarked =
 		source.slice(0, start).trim() === "" || cut.trim().startsWith(CUT);
 	const isEndMarked =
@@ -129,6 +124,28 @@ export function keptRanges(
 	return isStartMarked && isEndMarked && !cutsHiddenSpan(source, ranges)
 		? ranges
 		: null;
+}
+
+/**
+ * Where the parts of `quote` (between its "…") stand in `source`, as whole
+ * words, each after the one before. Null when a part is not there, or when
+ * no words are left. Nothing else: `keptRanges` adds its rules about the ends.
+ */
+export function quotedRanges(
+	source: string,
+	quote: string
+): [number, number][] | null {
+	const ranges: [number, number][] = [];
+	let at = 0;
+	for (const raw of quote.split(CUT)) {
+		const part = raw.trim();
+		if (part === "") continue;
+		const index = indexOfWords(source, part, at);
+		if (index < 0) return null;
+		at = index + part.length;
+		ranges.push([index, at]);
+	}
+	return ranges.length === 0 ? null : ranges;
 }
 
 /** Whether the slide has any word to show for the text: an emoji or a mention alone leaves none. */

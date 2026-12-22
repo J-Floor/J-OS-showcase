@@ -1,17 +1,12 @@
 import { err, ok, type Result } from "neverthrow";
 
+import type { StoredMessage } from "../chat.ts";
 import type { ChatSuggestion } from "../contract.ts";
+import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
 
-import {
-	citedMessage,
-	firstCodePoints,
-	stringField,
-	type Chat,
-	type SystemOne,
-} from "./shared.ts";
+import { citedMessage, firstCodePoints, stringField } from "./shared.ts";
 import { snapFirst } from "./snap.ts";
 import { sourceKey } from "./sourceKey.ts";
 
@@ -68,15 +63,15 @@ function milestoneOf(
 /** Founder milestones for the congrats slide. The quote is the member's own words; an ask is kept only when the message has it. */
 export async function extractCongrats(
 	messages: StoredMessage[],
-	deps: { systemOne: SystemOne; chat: Chat }
+	deps: Pick<Models, "decide" | "extract">
 ): Promise<Result<ChatSuggestion[], ModelError>> {
 	const suggestions: ChatSuggestion[] = [];
 	for (const message of messages) {
-		const asked = await deps.systemOne(message.text, MILESTONE);
+		const asked = await deps.decide(message.text, MILESTONE);
 		if (asked.isErr()) return err(asked.error);
 		const milestone = milestoneOf(asked.value);
 		if (!milestone) continue;
-		const chatted = await deps.chat<unknown>(
+		const chatted = await deps.extract<unknown>(
 			LLM_SYSTEM,
 			message.text,
 			LLM_SCHEMA

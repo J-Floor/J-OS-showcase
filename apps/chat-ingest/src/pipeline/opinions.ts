@@ -1,11 +1,12 @@
 import { err, ok, type Result } from "neverthrow";
 
+import type { StoredMessage } from "../chat.ts";
 import type { ChatSuggestion } from "../contract.ts";
+import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { Question } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
 
-import { citedMessage, firstCodePoints, type SystemOne } from "./shared.ts";
+import { citedMessage, firstCodePoints } from "./shared.ts";
 import { sourceKey } from "./sourceKey.ts";
 import { buildThreads, prefilterThreads } from "./threads.ts";
 
@@ -68,9 +69,9 @@ function renderPair(first: StoredMessage, reply: StoredMessage): string {
 async function askOffTopic(
 	first: StoredMessage,
 	reply: StoredMessage,
-	systemOne: SystemOne
+	decide: Models["decide"]
 ): Promise<Result<boolean, ModelError>> {
-	const asked = await systemOne(renderPair(first, reply), SAME_TOPIC);
+	const asked = await decide(renderPair(first, reply), SAME_TOPIC);
 	return asked.map(
 		({ same_topic: answer }) =>
 			answer?.type === "noul" && answer.noul < KEEP_MIN
@@ -84,7 +85,7 @@ async function askOffTopic(
  */
 async function doubtedReplies(
 	thread: StoredMessage[],
-	systemOne: SystemOne
+	decide: Models["decide"]
 ): Promise<Result<Set<string>, ModelError>> {
 	const doubted = new Set<string>();
 	const first = thread[0];
@@ -96,7 +97,7 @@ async function doubtedReplies(
 			if (doubted.has(reply.quotedId)) doubted.add(reply.id);
 			continue;
 		}
-		const offTopic = await askOffTopic(first, reply, systemOne);
+		const offTopic = await askOffTopic(first, reply, decide);
 		if (offTopic.isErr()) return err(offTopic.error);
 		if (offTopic.value) doubted.add(reply.id);
 	}
@@ -134,20 +135,20 @@ function speakerOf(speakers: Map<string, number>, senderHash: string): number {
 /** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
 export async function extractOpinions(
 	messages: StoredMessage[],
-	deps: { systemOne: SystemOne; log?: (message: string) => void }
+	deps: { decide: Models["decide"]; log?: (message: string) => void }
 ): Promise<Result<ChatSuggestion[], ModelError>> {
 	const suggestions: ChatSuggestion[] = [];
 	let unanswered = 0;
 	const threads = prefilterThreads(buildThreads(messages));
 	for (const thread of threads) {
-		const asked = await deps.systemOne(renderThread(thread), QUALITY);
+		const asked = await deps.decide(renderThread(thread), QUALITY);
 		if (asked.isErr()) return err(asked.error);
 		const answer = asked.value.quality;
 		const first = thread[0];
 		if (answer?.type !== "score" || !first) continue;
 		const score = expectedScore(answer.probabilities);
 		if (score < MIN_SCORE) continue;
-		const doubted = await doubtedReplies(thread, deps.systemOne);
+		const doubted = await doubtedReplies(thread, deps.decide);
 		if (doubted.isErr()) return err(doubted.error);
 		if (!isAnswered(thread, doubted.value)) {
 			unanswered += 1;

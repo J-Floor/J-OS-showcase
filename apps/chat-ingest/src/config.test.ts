@@ -23,6 +23,7 @@ describe("loadConfig", () => {
 			convexSiteUrl: "https://example.com",
 			ingestSecret: "secret-value",
 			dbPath: "/srv/chat/db",
+			picturesDir: "/srv/chat/pictures",
 			authDbPath: "/srv/chat/auth.db",
 			senderSalt: "salt-value",
 			ollamaUrl: "http://127.0.0.1:1",

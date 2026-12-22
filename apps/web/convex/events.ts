@@ -2,7 +2,6 @@
 import { invariant } from "@j-os/result";
 import { asyncMap } from "convex-helpers";
 import { v } from "convex/values";
-import { err, ok, type Result } from "neverthrow";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -13,27 +12,24 @@ import { logActivity } from "./lib/activity/log.ts";
 import { eventLive } from "./lib/attendance.ts";
 import type { DocPatch } from "./lib/docPatch.ts";
 import type { EventsError } from "./lib/errors/events.ts";
-import type { InputError } from "./lib/errors/input.ts";
 import { checkSiteZone, insertEvent } from "./lib/events/insertEvent.ts";
+import { eventLink } from "./lib/events/link.ts";
 import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
-import { normalizeHttpUrl } from "./lib/safeUrl.ts";
 import { utcFromLocal } from "./lib/time.ts";
-import { isBlobHeld } from "./lib/tv/blobHeld.ts";
 import {
 	boardUploadUrl,
 	deleteBlob,
 	discardUnheldUpload,
 } from "./lib/tv/boardUpload.ts";
-import { checkImage } from "./lib/tv/checkImage.ts";
+import { checkNewPicture } from "./lib/tv/checkImage.ts";
 import { scheduleEventTvSync, touchesTv } from "./lib/tv/eventSync.ts";
 import {
 	checkLength,
 	clearable,
 	DESCRIPTION_MAX,
-	EVENT_LINK_MAX,
 	NAME_MAX,
 	normalizeText,
 	requiredText,
@@ -251,21 +247,6 @@ function withoutLocalMirrors(patch: Record<string, unknown>) {
 	return logged;
 }
 
-/** Raw input beyond this is refused before normalising (percent-encoding can grow a link about sixfold). */
-const RAW_LINK_MAX = 4000;
-
-/** The link as stored: http(s) only, scheme defaulted, capped after normalising; blank clears it. */
-function eventLinkPatch(link: string): Result<string | undefined, InputError> {
-	if (normalizeText(link) === null) return ok(undefined);
-	// Cheap guard before normalising: absurd input is never worth the work.
-	if (link.length > RAW_LINK_MAX) return err({ type: "LinkTooLong" });
-	const normalized = normalizeHttpUrl(link);
-	if (normalized === null) return err({ type: "LinkNotHttp" });
-	// The cap is on the stored (percent-encoded) value, which the QR must fit.
-	if (normalized.length > EVENT_LINK_MAX) return err({ type: "LinkTooLong" });
-	return ok(normalized);
-}
-
 type TvFieldArgs = {
 	description?: string | null | undefined;
 	link?: string | null | undefined;
@@ -284,9 +265,7 @@ async function swapPicture(
 	pictureId: Id<"_storage"> | null
 ): Promise<Id<"_storage"> | undefined> {
 	if (pictureId !== null && pictureId !== existing.pictureId) {
-		await checkImage(context, pictureId);
-		if (await isBlobHeld(context, pictureId))
-			refuse({ type: "TvImageInvalid" });
+		await checkNewPicture(context, pictureId);
 	}
 	if (existing.pictureId && existing.pictureId !== pictureId)
 		await deleteBlob(context, existing.pictureId);
@@ -306,8 +285,7 @@ async function tvFieldsPatch(
 	if (args.description !== undefined)
 		patch.description = normalizeText(args.description) ?? undefined;
 	if (args.link === null) patch.link = undefined;
-	else if (args.link !== undefined)
-		patch.link = unwrap(eventLinkPatch(args.link));
+	else if (args.link !== undefined) patch.link = unwrap(eventLink(args.link));
 	if (args.showOnTv !== undefined) patch.showOnTv = args.showOnTv;
 	if (args.tvUntilLocal === null) patch.tvUntil = undefined;
 	else if (args.tvUntilLocal !== undefined) {

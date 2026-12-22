@@ -1,11 +1,11 @@
 import { ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
-import type { StoredMessage } from "../store.ts";
+import type { StoredMessage } from "../chat.ts";
+import type { Models } from "../models.ts";
 import { unwrap } from "../test-helpers.ts";
 
 import { extractCongrats } from "./congrats.ts";
-import type { Chat, SystemOne } from "./shared.ts";
 
 const TEXT = "We just raised our seed round. Please share our announcement!";
 
@@ -13,6 +13,7 @@ function message(id: string, text = TEXT): StoredMessage {
 	return {
 		id,
 		sentAt: Date.UTC(2026, 10, 27, 8, 0, 0),
+		chatId: "chat-1",
 		senderHash: "hash-a",
 		senderName: "Ada",
 		text,
@@ -24,7 +25,7 @@ function message(id: string, text = TEXT): StoredMessage {
 }
 
 function deps(announces: number, llm: unknown) {
-	const systemOne = vi.fn(() =>
+	const decide = vi.fn(() =>
 		Promise.resolve(
 			ok({
 				announces: { type: "noul" as const, noul: announces },
@@ -36,9 +37,11 @@ function deps(announces: number, llm: unknown) {
 				},
 			})
 		)
-	) as unknown as SystemOne;
-	const chat = vi.fn(() => Promise.resolve(ok(llm))) as unknown as Chat;
-	return { systemOne, chat };
+	) as unknown as Models["decide"];
+	const extract = vi.fn(() =>
+		Promise.resolve(ok(llm))
+	) as unknown as Models["extract"];
+	return { decide, extract };
 }
 
 describe("extractCongrats", () => {
@@ -80,7 +83,7 @@ describe("extractCongrats", () => {
 		expect(
 			await unwrap(extractCongrats([message("msg-1")], fakeDeps))
 		).toEqual([]);
-		expect(fakeDeps.chat).not.toHaveBeenCalled();
+		expect(fakeDeps.extract).not.toHaveBeenCalled();
 	});
 
 	it("falls back to the whole text, capped, when the quote does not snap", async () => {

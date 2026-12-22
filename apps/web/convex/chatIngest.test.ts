@@ -6,6 +6,7 @@ import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { PURGE_BATCH } from "./lib/chat/constants.ts";
 import schema from "./schema.ts";
 
@@ -450,9 +451,14 @@ async function boardBackend() {
 	return backend;
 }
 
-// With no email provider the board email is logged by subject.
-function alertEmails(logs: string[], subject = "needs attention") {
-	return logs.filter((line) => line.includes(`J floor chat bot ${subject}`));
+const FINE_AGAIN = "Chat bot hears the chat again";
+
+// With no email provider the board email is logged by subject. Without a title: the problems.
+function alertEmails(logs: string[], title?: string) {
+	const subjects = logs.filter((line) => line.includes("J floor: "));
+	return title === undefined
+		? subjects.filter((line) => !line.includes(FINE_AGAIN))
+		: subjects.filter((line) => line.includes(`J floor: ${title}`));
 }
 
 const quietCounts = { event: 0, congrats: 0, opinion: 0 };
@@ -498,10 +504,10 @@ describe("checkHeartbeat", () => {
 		});
 		const resolved = await runCheck(backend);
 		expect(alertEmails(resolved)).toHaveLength(0);
-		expect(alertEmails(resolved, "is back online")).toHaveLength(1);
-		expect(
-			alertEmails(await runCheck(backend), "is back online")
-		).toHaveLength(0);
+		expect(alertEmails(resolved, FINE_AGAIN)).toHaveLength(1);
+		expect(alertEmails(await runCheck(backend), FINE_AGAIN)).toHaveLength(
+			0
+		);
 		const alert = await backend.run((context) =>
 			context.db
 				.query("opsAlerts")
@@ -526,9 +532,33 @@ describe("checkHeartbeat", () => {
 		expect(alertEmails(await runCheck(backend))).toHaveLength(1);
 		expect(alertEmails(await runCheck(backend))).toHaveLength(0);
 		await reportHeartbeat(backend, { connected: true, loggedOut: false });
+		expect(alertEmails(await runCheck(backend), FINE_AGAIN)).toHaveLength(
+			1
+		);
+	});
+
+	it("says a week without messages may just be a quiet week, once", async () => {
+		const backend = await boardBackend();
+		await backend.mutation(internal.chatIngest.recordHeartbeat, {
+			heartbeat: {
+				connected: true,
+				loggedOut: false,
+				lastMessageAt: Date.now() - 8 * 86_400_000,
+				counts: quietCounts,
+			},
+			now: Date.now(),
+		});
+		const logs = await runCheck(backend);
 		expect(
-			alertEmails(await runCheck(backend), "is back online")
+			alertEmails(logs, "Bot didn't see any chat message for a week")
 		).toHaveLength(1);
+		const [notice] = await backend.run((context) =>
+			context.db.query("notifications").collect()
+		);
+		expect(JSON.stringify(notice)).toContain(
+			"It may just be a quiet week."
+		);
+		expect(alertEmails(await runCheck(backend))).toHaveLength(0);
 	});
 
 	it("alerts again when silent turns into logged out", async () => {
@@ -747,5 +777,157 @@ describe("system log rows", () => {
 				.collect()
 		);
 		expect(again).toHaveLength(1);
+	});
+});
+
+// --- Pictures: the bot's picture lands on the pending event with its key, and a
+// re-post keeps it. A follow-up row has its own.
+
+const PICTURE_EVENT = {
+	kind: "event" as const,
+	sourceKey: "event:picture",
+	confidence: 0.9,
+	citedMessages: [
+		{
+			messageId: "pic-1",
+			sentAt: 1_000,
+			senderName: "Ada Example",
+			text: "Demo night Thursday",
+		},
+	],
+	payload: {
+		name: "Demo night",
+		date: "2026-12-03",
+		startTime: "18:30",
+		endTime: "20:30",
+		eventKind: "new" as const,
+		dateAgreed: true,
+		timeGuessed: false,
+		atJfloorScore: 0.9,
+	},
+};
+
+async function storeImage(
+	backend: ReturnType<typeof convexTest>,
+	type = "image/png"
+) {
+	return backend.run((context) =>
+		context.storage.store(new Blob(["img"], { type }))
+	);
+}
+
+async function blobStillExists(
+	backend: ReturnType<typeof convexTest>,
+	fileId: Id<"_storage">
+) {
+	return backend.run((context) =>
+		context.db.system.get("_storage", fileId).then((file) => file !== null)
+	);
+}
+
+describe("attachPicture", () => {
+	it("attaches the image to the pending event with that key and answers attached", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		const fileId = await storeImage(backend);
+		await expect(
+			backend.mutation(internal.chatPictures.attachPicture, {
+				sourceKey: PICTURE_EVENT.sourceKey,
+				fileId,
+			})
+		).resolves.toBe("attached");
+		const row = await backend.run((context) =>
+			context.db
+				.query("chatSuggestions")
+				.withIndex("by_sourceKey", (range) =>
+					range.eq("sourceKey", PICTURE_EVENT.sourceKey)
+				)
+				.first()
+		);
+		expect(row?.pictureId).toBe(fileId);
+	});
+	it("replaces an earlier picture and deletes the blob it replaced", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		const first = await storeImage(backend);
+		const second = await storeImage(backend);
+		await backend.mutation(internal.chatPictures.attachPicture, {
+			sourceKey: PICTURE_EVENT.sourceKey,
+			fileId: first,
+		});
+		await backend.mutation(internal.chatPictures.attachPicture, {
+			sourceKey: PICTURE_EVENT.sourceKey,
+			fileId: second,
+		});
+		expect(await blobStillExists(backend, first)).toBe(false);
+		expect(await blobStillExists(backend, second)).toBe(true);
+	});
+	it("deletes the file and answers unwanted when no pending event has the key", async () => {
+		const backend = convexTest(schema, modules);
+		const fileId = await storeImage(backend);
+		await expect(
+			backend.mutation(internal.chatPictures.attachPicture, {
+				sourceKey: "event:nobody",
+				fileId,
+			})
+		).resolves.toBe("unwanted");
+		expect(await blobStillExists(backend, fileId)).toBe(false);
+	});
+	it("deletes the file and answers invalid when it is not an image the TV takes", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		const fileId = await storeImage(backend, "text/plain");
+		await expect(
+			backend.mutation(internal.chatPictures.attachPicture, {
+				sourceKey: PICTURE_EVENT.sourceKey,
+				fileId,
+			})
+		).resolves.toBe("invalid");
+		expect(await blobStillExists(backend, fileId)).toBe(false);
+	});
+});
+
+describe("a re-post keeps the picture", () => {
+	it("keeps the row's picture when the bot posts the same suggestion again", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		const fileId = await storeImage(backend);
+		await backend.mutation(internal.chatPictures.attachPicture, {
+			sourceKey: PICTURE_EVENT.sourceKey,
+			fileId,
+		});
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [
+				{
+					...PICTURE_EVENT,
+					payload: {
+						...PICTURE_EVENT.payload,
+						name: "Demo night, late",
+					},
+				},
+			],
+			now: 2,
+		});
+		const rows = await backend.run((context) =>
+			context.db.query("chatSuggestions").collect()
+		);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.pictureId).toBe(fileId);
+		expect(rows[0]?.payload).toMatchObject({
+			event: { name: "Demo night, late" },
+		});
+		expect(await blobStillExists(backend, fileId)).toBe(true);
 	});
 });

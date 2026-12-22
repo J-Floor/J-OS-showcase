@@ -19,13 +19,15 @@ export async function assetHoldsBlob(
 }
 
 /**
- * True when a slide, a pack file, the live pack zip, an event picture, or a
- * signed agreement's PDF holds the blob. Deleting a held blob would break that
- * holder, so a discard leaves it be.
+ * True when a slide, a pack file, the live pack zip, an event picture, a chat
+ * suggestion's picture, or a signed agreement's PDF holds the blob. Deleting a
+ * held blob would break that holder, so a discard leaves it be. `except` is a
+ * suggestion whose hold does not count: the one handing the picture over.
  */
 export async function isBlobHeld(
 	context: QueryCtx,
-	fileId: Id<"_storage">
+	fileId: Id<"_storage">,
+	except?: Id<"chatSuggestions">
 ): Promise<boolean> {
 	if (await assetHoldsBlob(context, fileId)) return true;
 	const config = await context.db.query("tvConfig").first();
@@ -63,5 +65,10 @@ export async function isBlobHeld(
 		fileId,
 		"pictureId"
 	);
-	return event !== null;
+	if (event !== null) return true;
+	const suggestions = await context.db
+		.query("chatSuggestions")
+		.withIndex("by_picture", (range) => range.eq("pictureId", fileId))
+		.take(2);
+	return suggestions.some((row) => row._id !== except);
 }

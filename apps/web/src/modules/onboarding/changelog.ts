@@ -57,6 +57,16 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.25",
+		title: "Congrats on the TV",
+		items: [
+			{
+				text: "Congrats from the chat become TV slides, and event suggestions bring their picture and sign-up link.",
+				audience: CHAT_MANAGERS,
+			},
+		],
+	},
+	{
 		version: "1.24",
 		title: "Opinions on the TV",
 		items: [

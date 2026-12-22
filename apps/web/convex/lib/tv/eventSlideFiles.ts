@@ -4,6 +4,7 @@ import { NAME_MAX } from "../validate.ts";
 
 import type { EventSlide } from "./configEdits.ts";
 import { EVENT_FONTS } from "./eventFonts.ts";
+import type { FontFace } from "./slideBase.ts";
 
 // Where an event's slide lives in the pack. Every file an event writes is
 // its own (`tvAssets.sourceEventId`), fonts included: a pack import replaces
@@ -59,6 +60,15 @@ export function eventSlidePaths(
 					picture: `${folder}/picture-${picture.pictureId}.${picture.extension}`,
 				}),
 	};
+}
+
+/** The event's fonts as the page's font faces: each family, weights and the pack file it sits at. */
+export function eventFontFaces(paths: EventSlidePaths): FontFace[] {
+	return EVENT_FONT_KEYS.map((key) => ({
+		family: EVENT_FONTS[key].family,
+		weights: EVENT_FONTS[key].weights,
+		url: paths.fonts[key],
+	}));
 }
 
 function eventSlideId(eventId: string): string {

@@ -14,21 +14,30 @@ afterEach(cleanup);
 
 const calls: [string, unknown][] = [];
 let hold: Promise<null> | undefined;
+/** What the suggestion's own picture shows as, and the address an upload posts to. */
+let ownPictureUrl: string | null = null;
+const UPLOAD_URL = "https://upload.example/one-shot";
 
 vi.mock("convex-solidjs", async () => {
 	const { getFunctionName } = await import("convex/server");
 	return {
 		useQuery: (reference: Parameters<typeof getFunctionName>[0]) => ({
-			data: () =>
-				getFunctionName(reference) === "onboarding:whatsappInvite"
-					? "https://example.com/invite"
-					: [{ _id: "p1", firstName: "Ada", lastName: "Example" }],
+			data: (): unknown => {
+				const name = getFunctionName(reference);
+				if (name === "onboarding:whatsappInvite")
+					return "https://example.com/invite";
+				if (name === "chatSuggestions:pictureUrl") return ownPictureUrl;
+				return [{ _id: "p1", firstName: "Ada", lastName: "Example" }];
+			},
 			error: () => {},
 			isLoading: () => false,
 		}),
 		useMutation: (reference: Parameters<typeof getFunctionName>[0]) => ({
 			mutateAsync: (args: unknown) => {
-				calls.push([getFunctionName(reference), args]);
+				const name = getFunctionName(reference);
+				calls.push([name, args]);
+				if (name === "events:generateEventPictureUploadUrl")
+					return Promise.resolve(UPLOAD_URL);
 				return hold ?? Promise.resolve(null);
 			},
 		}),
@@ -36,7 +45,10 @@ vi.mock("convex-solidjs", async () => {
 });
 
 import type { Doc } from "../../../convex/_generated/dataModel";
-import { OPINION_TV_MS } from "../../../convex/lib/chat/constants.ts";
+import {
+	CONGRATS_TV_MS,
+	OPINION_TV_MS,
+} from "../../../convex/lib/chat/constants.ts";
 import {
 	cutForSlide,
 	SLIDE_MESSAGE_CHARS,
@@ -49,7 +61,23 @@ import { SuggestionSheet } from "./SuggestionSheet.tsx";
 afterEach(() => {
 	hold = undefined;
 	calls.length = 0;
+	ownPictureUrl = null;
+	vi.unstubAllGlobals();
 });
+
+/** A file the board picks, and a fetch that stores it under `storedId`. */
+const photo = new File(["bytes"], "photo.png", { type: "image/png" });
+function storeUploadsAs(storedId: string) {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(() => Promise.resolve(Response.json({ storageId: storedId })))
+	);
+}
+function chooseFile(label: string, file: File) {
+	fireEvent.change(screen.getByLabelText(label), {
+		target: { files: [file] },
+	});
+}
 
 const cited = [
 	{
@@ -82,21 +110,27 @@ function row(
 	} as unknown as Doc<"chatSuggestions">;
 }
 
-function eventRow(event: Record<string, unknown>) {
-	return row(
-		{
-			kind: "event",
-			event: {
-				name: "Demo night",
-				eventKind: "new",
-				dateAgreed: true,
-				timeGuessed: false,
-				atJfloorScore: 0.9,
-				...event,
+function eventRow(
+	event: Record<string, unknown>,
+	extra: Record<string, unknown> = {}
+) {
+	return {
+		...row(
+			{
+				kind: "event",
+				event: {
+					name: "Demo night",
+					eventKind: "new",
+					dateAgreed: true,
+					timeGuessed: false,
+					atJfloorScore: 0.9,
+					...event,
+				},
 			},
-		},
-		"event"
-	);
+			"event"
+		),
+		...extra,
+	};
 }
 
 const startsAtLocal = "2026-12-03T18:30:00+01:00[Europe/Zurich]";
@@ -171,6 +205,7 @@ test("approving an event sends the edited fields and the place", async () => {
 					startsAtLocal,
 					endsAtLocal,
 					description: "Place: Rooftop",
+					showOnTv: true,
 				},
 			],
 		]);
@@ -195,15 +230,11 @@ test("congrats: a quote that is not in the chat is flagged, approve sends the fi
 			"congrats"
 		)
 	);
-	expect(screen.queryByText(/Not verbatim/)).toBeNull();
+	expect(screen.queryByText(TEXT_CHANGED)).toBeNull();
 	fireEvent.input(screen.getByRole("textbox", { name: "Quote" }), {
 		target: { value: "closed a seed round" },
 	});
-	expect(
-		await screen.findByText(
-			"Not verbatim: this text is not in the message."
-		)
-	).toBeInTheDocument();
+	expect(await screen.findByText(TEXT_CHANGED)).toBeInTheDocument();
 	fireEvent.input(screen.getByRole("textbox", { name: "Quote" }), {
 		target: { value: "closed our seed round" },
 	});
@@ -219,13 +250,14 @@ test("congrats: a quote that is not in the chat is flagged, approve sends the fi
 						quote: "closed our seed round",
 						ask: "intros to logistics founders",
 					},
+					showOnTv: true,
 				},
 			],
 		]);
 	});
 });
 
-test("congrats: an ask that is not in the chat is flagged but does not block approve", async () => {
+test("congrats: an ask that is not in the chat is flagged and blocks approve", async () => {
 	renderSheet(
 		row(
 			{
@@ -240,16 +272,12 @@ test("congrats: an ask that is not in the chat is flagged but does not block app
 			"congrats"
 		)
 	);
-	expect(screen.queryByText(/Not verbatim/)).toBeNull();
+	expect(screen.queryByText(TEXT_CHANGED)).toBeNull();
 	fireEvent.input(screen.getByRole("textbox", { name: "Ask" }), {
 		target: { value: "something nobody said" },
 	});
-	expect(
-		await screen.findByText(
-			"Not verbatim: this text is not in the message."
-		)
-	).toBeInTheDocument();
-	expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	expect(await screen.findByText(TEXT_CHANGED)).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
 });
 
 test("while a reject is saving, Reject loads and Approve is disabled", async () => {
@@ -722,4 +750,331 @@ test("an approved opinion shows its stored replies, with no edit controls", () =
 	expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 	expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
 	expect(screen.queryByRole("button", { name: removeAda })).toBeNull();
+});
+
+const CONGRATS_TEXT = {
+	founderName: "Grace Example",
+	quote: "closed our seed round",
+	ask: "intros to logistics founders",
+	milestoneType: "funding",
+};
+
+function congratsRow(extra: Record<string, unknown> = {}) {
+	return {
+		...row({ kind: "congrats", congrats: CONGRATS_TEXT }, "congrats"),
+		...extra,
+	};
+}
+
+test("congrats: the slide shows the name, the quote, the ask and the link's code", () => {
+	renderSheet(
+		congratsRow({
+			citedMessages: [
+				{
+					messageId: "m2",
+					sentAt: Date.parse("2026-12-01T17:09:00Z"),
+					senderName: "Grace Example",
+					text: "We just closed our seed round! Ask: intros to logistics founders. Details at https://luma.com/sample-event.",
+				},
+			],
+		})
+	);
+	const srcdoc = screen.getByTitle("Slide preview").getAttribute("srcdoc");
+	expect(srcdoc).toContain("closed our seed round");
+	expect(srcdoc).toContain("s ask</p>");
+	expect(srcdoc).toContain("See it");
+	expect(
+		screen.getByText(/The code opens https:\/\/luma\.com\/sample-event$/)
+	).toBeInTheDocument();
+});
+
+test("congrats: a message with no link has no code on the slide", () => {
+	renderSheet(congratsRow());
+	expect(
+		screen.getByTitle("Slide preview").getAttribute("srcdoc")
+	).not.toContain("See it");
+});
+
+test("congrats: the slide says until when it shows: two weeks ahead", () => {
+	renderSheet(congratsRow());
+	expect(
+		screen.getByText(
+			`On the TV until ${formatDate(Date.now() + CONGRATS_TV_MS)}.`
+		)
+	).toBeInTheDocument();
+});
+
+test("congrats: a photo the board adds is previewed at once and sent as the picture", async () => {
+	storeUploadsAs("stored-1");
+	const createObjectURL = vi.fn(() => "blob:preview-1");
+	Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+	renderSheet(congratsRow());
+	fireEvent.click(screen.getByRole("button", { name: "Add a photo" }));
+	chooseFile("Photo file", photo);
+	expect(createObjectURL).toHaveBeenCalledWith(photo);
+	await waitFor(() => {
+		expect(
+			screen.getByTitle("Slide preview").getAttribute("srcdoc")
+		).toContain("blob:preview-1");
+	});
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toContainEqual([
+			"chatSuggestions:approve",
+			expect.objectContaining({ id: "s1", pictureId: "stored-1" }),
+		]);
+	});
+});
+
+test("congrats: Approve waits for a photo that is still uploading", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(() => new Promise(() => {}))
+	);
+	Object.assign(URL, {
+		createObjectURL: vi.fn(() => "blob:slow"),
+		revokeObjectURL: vi.fn(),
+	});
+	renderSheet(congratsRow());
+	chooseFile("Photo file", photo);
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+	});
+});
+
+test("congrats: a photo the board removes is not sent, and an own photo is", async () => {
+	ownPictureUrl = "https://files.example/own.png";
+	renderSheet(congratsRow({ pictureId: "own-photo" }));
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toContainEqual([
+			"chatSuggestions:approve",
+			expect.objectContaining({ pictureId: "own-photo" }),
+		]);
+	});
+	calls.length = 0;
+	cleanup();
+	ownPictureUrl = "https://files.example/own.png";
+	renderSheet(congratsRow({ pictureId: "own-photo" }));
+	fireEvent.click(screen.getByRole("button", { name: "Remove the photo" }));
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(calls[0]?.[1]).not.toHaveProperty("pictureId");
+});
+
+test("a removed upload is discarded", async () => {
+	storeUploadsAs("stored-1");
+	Object.assign(URL, {
+		createObjectURL: vi.fn(() => "blob:preview-2"),
+		revokeObjectURL: vi.fn(),
+	});
+	renderSheet(congratsRow());
+	fireEvent.click(screen.getByRole("button", { name: "Add a photo" }));
+	chooseFile("Photo file", photo);
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Remove the photo" }));
+	await waitFor(() => {
+		expect(calls).toContainEqual([
+			"events:discardEventPictureUpload",
+			{ fileId: "stored-1" },
+		]);
+	});
+});
+
+test("leaving the sheet without an approval discards the board's upload", async () => {
+	storeUploadsAs("stored-1");
+	Object.assign(URL, {
+		createObjectURL: vi.fn(() => "blob:preview-3"),
+		revokeObjectURL: vi.fn(),
+	});
+	renderSheet(congratsRow());
+	fireEvent.click(screen.getByRole("button", { name: "Add a photo" }));
+	chooseFile("Photo file", photo);
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	});
+	cleanup();
+	expect(calls).toContainEqual([
+		"events:discardEventPictureUpload",
+		{ fileId: "stored-1" },
+	]);
+});
+
+test("an approved upload is not discarded when the sheet closes", async () => {
+	storeUploadsAs("stored-1");
+	Object.assign(URL, {
+		createObjectURL: vi.fn(() => "blob:preview-4"),
+		revokeObjectURL: vi.fn(),
+	});
+	const onOpenChange = renderSheet(congratsRow());
+	fireEvent.click(screen.getByRole("button", { name: "Add a photo" }));
+	chooseFile("Photo file", photo);
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+	cleanup();
+	expect(
+		calls.some(([name]) => name === "events:discardEventPictureUpload")
+	).toBe(false);
+});
+
+/** Next month: the preview's state is "soon", not past. */
+const soonStart = "2027-01-10T18:30:00+01:00[Europe/Zurich]";
+const soonEnd = "2027-01-10T20:30:00+01:00[Europe/Zurich]";
+
+test("event: Show on TV is on, and the preview is the event's slide", () => {
+	renderSheet(eventRow({ startsAtLocal: soonStart, endsAtLocal: soonEnd }));
+	expect(screen.getByRole("switch", { name: "Show on TV" })).toBeChecked();
+	const srcdoc = screen.getByTitle("Slide preview").getAttribute("srcdoc");
+	expect(srcdoc).toContain("Demo night");
+	expect(srcdoc).toContain("Coming up at J floor");
+	expect(
+		screen.getByText("On the TV until the event is over.")
+	).toBeInTheDocument();
+});
+
+test("event: switched off, there is no preview and the sheet says so", async () => {
+	renderSheet(eventRow({ startsAtLocal: soonStart, endsAtLocal: soonEnd }));
+	fireEvent.click(screen.getByRole("switch", { name: "Show on TV" }));
+	await waitFor(() => {
+		expect(screen.queryByTitle("Slide preview")).toBeNull();
+	});
+	expect(
+		screen.getByText(
+			"Not on the TV. You can switch it on later in the event."
+		)
+	).toBeInTheDocument();
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toEqual([
+			[
+				"chatSuggestions:approveEvent",
+				expect.objectContaining({ showOnTv: false }),
+			],
+		]);
+	});
+});
+
+test("event: while a date is missing there is no preview, only the reminder", () => {
+	renderSheet(eventRow({ startsAtLocal }));
+	expect(screen.queryByTitle("Slide preview")).toBeNull();
+	expect(
+		screen.getByText("Pick the date and times to see the slide.")
+	).toBeInTheDocument();
+});
+
+test("event: a Luma event is badged From Luma", () => {
+	renderSheet(eventRow({ startsAtLocal, endsAtLocal, foundOn: "Luma" }));
+	expect(screen.getByText("From Luma")).toBeInTheDocument();
+});
+
+test.each([
+	{ placeUnknown: true, badges: 1 },
+	{ placeUnknown: undefined, badges: 0 },
+])(
+	"event: Check place shows $badges times when placeUnknown is $placeUnknown",
+	({ placeUnknown, badges }) => {
+		renderSheet(
+			eventRow({
+				startsAtLocal,
+				endsAtLocal,
+				foundOn: "Luma",
+				...(placeUnknown && { placeUnknown }),
+			})
+		);
+		expect(screen.queryAllByText("Check place")).toHaveLength(badges);
+	}
+);
+
+test("event: a Luma event leaves the place out of the description", () => {
+	renderSheet(
+		eventRow({
+			startsAtLocal,
+			endsAtLocal,
+			description: "Sample evening",
+			place: "Rooftop",
+			foundOn: "Luma",
+		})
+	);
+	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+		"Sample evening"
+	);
+});
+
+test("event: the description takes the place on its own line", () => {
+	renderSheet(
+		eventRow({
+			startsAtLocal,
+			endsAtLocal,
+			description: "Sample evening",
+			place: "Rooftop",
+		})
+	);
+	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+		"Sample evening\nPlace: Rooftop"
+	);
+});
+
+test("event: the link is seeded, sent, and a bad one blocks Approve with the check's message", async () => {
+	renderSheet(
+		eventRow({
+			startsAtLocal,
+			endsAtLocal,
+			link: "https://luma.com/sample-event",
+		})
+	);
+	const link = screen.getByRole("textbox", { name: "Sign-up link" });
+	expect(link).toHaveValue("https://luma.com/sample-event");
+	fireEvent.input(link, { target: { value: "mailto:host@example.com" } });
+	expect(
+		await screen.findByText("Links must use http or https.")
+	).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+	fireEvent.input(link, {
+		target: { value: "https://luma.com/sample-event" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toEqual([
+			[
+				"chatSuggestions:approveEvent",
+				expect.objectContaining({
+					link: "https://luma.com/sample-event",
+				}),
+			],
+		]);
+	});
+});
+
+test("event: a blank link is not sent", async () => {
+	renderSheet(eventRow({ startsAtLocal, endsAtLocal }));
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(calls[0]?.[1]).not.toHaveProperty("link");
+});
+
+test("event: a row's own picture is sent, and Remove the picture drops it", async () => {
+	ownPictureUrl = "https://files.example/event.png";
+	renderSheet(
+		eventRow({ startsAtLocal, endsAtLocal }, { pictureId: "own-event" })
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Remove the picture" }));
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(calls[0]?.[1]).not.toHaveProperty("pictureId");
 });

@@ -33,6 +33,7 @@ describe("messageState", () => {
 		const state = messageState({
 			id: "msg-1",
 			sentAt: Date.UTC(2026, 10, 27, 8, 5, 9),
+			chatId: "chat-1",
 			senderHash: "hash-a",
 			senderName: "Ada",
 			text: "Hello",

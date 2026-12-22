@@ -1,11 +1,15 @@
+/* oxlint-disable eslint/max-lines -- the bot's batch readers and the event zoning are one cohesive module: each reader is the shape check its route answers with */
 import { type Infer, v } from "convex/values";
 
 import type { Id } from "../../_generated/dataModel";
+import { eventLink } from "../events/link.ts";
 import { composeZoned, SITE_TIMEZONE } from "../time.ts";
+import { DESCRIPTION_MAX } from "../validate.ts";
 
 import {
 	BATCH_MAX,
 	CITED_MAX,
+	LINK_MAX,
 	NAME_FIELD_MAX,
 	SENDER_KEY_MAX,
 	SOURCE_KEY_MAX,
@@ -53,17 +57,30 @@ export const citedMessage = v.object({
 	senderId: v.optional(v.id("people")),
 });
 
-/** What the bot sends for an event: plain date and times; Convex zones them. */
-const eventInput = v.object({
+/** What an event suggestion says besides its times: the same from the bot and in the table. */
+const eventDetails = {
 	name: v.string(),
-	date: v.optional(v.string()),
-	startTime: v.optional(v.string()),
-	endTime: v.optional(v.string()),
 	place: v.optional(v.string()),
+	description: v.optional(v.string()),
+	/** An https registration page, kept only when the app's link check takes it. */
+	link: v.optional(v.string()),
+	/** The event site the bot read it from, by name: "Luma". */
+	foundOn: v.optional(v.string()),
+	/** The event's page hides its place, and nobody said it is at J floor. */
+	placeUnknown: v.optional(v.boolean()),
 	eventKind,
 	dateAgreed: v.boolean(),
 	timeGuessed: v.boolean(),
 	atJfloorScore: v.number(),
+};
+
+/** What the bot sends for an event: plain date and times; Convex zones them. `endDate` is set only when the end is not on `date` or the night after. */
+const eventInput = v.object({
+	...eventDetails,
+	date: v.optional(v.string()),
+	startTime: v.optional(v.string()),
+	endTime: v.optional(v.string()),
+	endDate: v.optional(v.string()),
 });
 
 const congratsPayload = v.object({
@@ -109,14 +126,9 @@ export const chatHeartbeat = v.object({
 /** The stored event payload: zoned times. `matchedEventId` is set by Convex
  *  itself, on a change or cancellation of an event the board approved. */
 export const storedEventPayload = v.object({
-	name: v.string(),
+	...eventDetails,
 	startsAtLocal: v.optional(v.string()),
 	endsAtLocal: v.optional(v.string()),
-	place: v.optional(v.string()),
-	eventKind,
-	dateAgreed: v.boolean(),
-	timeGuessed: v.boolean(),
-	atJfloorScore: v.number(),
 	matchedEventId: v.optional(v.id("events")),
 });
 export const storedPayload = v.union(
@@ -126,6 +138,8 @@ export const storedPayload = v.union(
 		congrats: v.object({
 			...congratsPayload.fields,
 			founderId: v.optional(v.id("people")),
+			/** The first link the cited messages posted, when the board put the slide on the TV. */
+			link: v.optional(v.string()),
 		}),
 	}),
 	v.object({ kind: v.literal("opinion"), opinion: opinionPayload })
@@ -203,9 +217,30 @@ function isRealDate(date: string): boolean {
 	);
 }
 
-/** Zone the bot's plain date and times in the site's time zone. An end before the start is the next day. A date or time that is not a real ISO date or 24-hour HH:MM counts as missing, so the event is stored without times. */
+/** The zoned end: a real `endDate` that ends after the start, else the same day, else the next day. */
+function endOf(
+	start: { utc: number },
+	plan: { date: string; endDate: string | undefined; endTime: string }
+) {
+	const { date, endDate, endTime } = plan;
+	if (endDate !== undefined && isRealDate(endDate)) {
+		const ended = composeZoned(endDate, endTime, SITE_TIMEZONE);
+		if (ended.utc > start.utc) return ended;
+	}
+	const sameDay = composeZoned(date, endTime, SITE_TIMEZONE);
+	if (sameDay.utc > start.utc) return sameDay;
+	const next = new Date(`${date}T00:00:00Z`);
+	next.setUTCDate(next.getUTCDate() + 1);
+	return composeZoned(
+		next.toISOString().slice(0, ISO_DATE_LENGTH),
+		endTime,
+		SITE_TIMEZONE
+	);
+}
+
+/** Zone the bot's plain date and times in the site's time zone. A real `endDate` that ends after the start is the end's day. Otherwise an end before the start is the next day. A date or time that is not a real ISO date or 24-hour HH:MM counts as missing, so the event is stored without times; a bad `endDate` counts as missing too. */
 export function toStoredEvent(input: EventInput): StoredEvent {
-	const { date, startTime, endTime, ...rest } = input;
+	const { date, startTime, endTime, endDate, ...rest } = input;
 	if (
 		!date ||
 		!startTime ||
@@ -216,16 +251,7 @@ export function toStoredEvent(input: EventInput): StoredEvent {
 	)
 		return rest;
 	const start = composeZoned(date, startTime, SITE_TIMEZONE);
-	let end = composeZoned(date, endTime, SITE_TIMEZONE);
-	if (end.utc <= start.utc) {
-		const next = new Date(`${date}T00:00:00Z`);
-		next.setUTCDate(next.getUTCDate() + 1);
-		end = composeZoned(
-			next.toISOString().slice(0, ISO_DATE_LENGTH),
-			endTime,
-			SITE_TIMEZONE
-		);
-	}
+	const end = endOf(start, { date, endDate, endTime });
 	return { ...rest, startsAtLocal: start.local, endsAtLocal: end.local };
 }
 
@@ -322,6 +348,32 @@ function validEventFlags(value: Json): boolean {
 	);
 }
 
+/** A link the bot sent, when it is https and the app's link check keeps it; else undefined. */
+function storedLink(value: unknown): string | undefined {
+	if (typeof value !== "string" || value.length > LINK_MAX) return undefined;
+	const kept = eventLink(value);
+	if (kept.isErr() || kept.value === undefined) return undefined;
+	return kept.value.startsWith("https://") ? kept.value : undefined;
+}
+
+/** The bot's newer event fields. Each one that does not fit is left out alone, so the suggestion itself stays. */
+function eventExtras(value: Json): Json {
+	const link = storedLink(value.link);
+	return {
+		...(isString(value.endDate, ISO_DATE_LENGTH) && {
+			endDate: value.endDate,
+		}),
+		...(isString(value.description, DESCRIPTION_MAX) && {
+			description: value.description,
+		}),
+		...(link !== undefined && { link }),
+		...(value.placeUnknown === true && { placeUnknown: true }),
+		...(isString(value.foundOn, NAME_FIELD_MAX) && {
+			foundOn: value.foundOn,
+		}),
+	};
+}
+
 function readEventPayload(value: unknown): EventInput | null {
 	if (
 		!isObject(value) ||
@@ -331,6 +383,7 @@ function readEventPayload(value: unknown): EventInput | null {
 		return null;
 	return {
 		...definedOnly(value, EVENT_OPTIONAL),
+		...eventExtras(value),
 		name: value.name,
 		eventKind: value.eventKind,
 		dateAgreed: value.dateAgreed,

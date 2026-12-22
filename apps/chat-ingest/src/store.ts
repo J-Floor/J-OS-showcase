@@ -2,7 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 
 import { err, Result } from "neverthrow";
 
+import type { StoredMessage } from "./chat.ts";
 import { messageOf } from "./errors.ts";
+import type { PictureReference } from "./pictureFiles.ts";
 import { MS_PER_DAY } from "./pipeline/shared.ts";
 
 const RETENTION_DAYS = 30;
@@ -15,26 +17,11 @@ export const META_KEYS = {
 	loggedOut: "loggedOut",
 	lastMessageAt: "lastMessageAt",
 	disconnectedSince: "disconnectedSince",
-	knownEvents: "knownEvents",
 } as const;
-
-export type StoredMessage = {
-	id: string;
-	sentAt: number;
-	senderHash: string;
-	senderName: string;
-	/** Stands for the sender's phone number, once the bot knows it. */
-	phoneKey: string | null;
-	/** What the person wrote: the only words a suggestion may quote as theirs. */
-	text: string;
-	/** What the link preview shows: someone else's words, read only to find events. */
-	preview: string | null;
-	quotedId: string | null;
-	mentions: string[];
-};
 
 type Row = {
 	id: string;
+	chat_id: string | null;
 	sent_at: number;
 	sender_hash: string;
 	sender_name: string;
@@ -43,11 +30,18 @@ type Row = {
 	preview: string | null;
 	quoted_id: string | null;
 	mentions: string;
+	picture: string | null;
 };
 
 function fromRow(row: Row): StoredMessage {
+	const picture =
+		row.picture === null
+			? undefined
+			: (JSON.parse(row.picture) as PictureReference);
 	return {
+		...(picture !== undefined && { picture }),
 		id: row.id,
+		chatId: row.chat_id ?? "",
 		sentAt: row.sent_at,
 		senderHash: row.sender_hash,
 		senderName: row.sender_name,
@@ -66,25 +60,34 @@ export function storeError(cause: unknown): StoreError {
 	return { kind: "write-failed", message: messageOf(cause) };
 }
 
-const ADDED_COLUMNS = ["preview", "phone_key"];
+const ADDED_COLUMNS = ["preview", "phone_key", "picture", "chat_id"];
 
 /** The raw chat, on the bot's server only. Deleted after 30 days by the extractor. */
 export class MessageStore {
 	private readonly db: DatabaseSync;
 
-	constructor(path: string) {
+	/** `groupId` is the chat the rows of older releases belong to; empty (discovery) fills nothing. */
+	constructor(path: string, groupId: string) {
 		this.db = new DatabaseSync(path);
 		// Deleted chat is overwritten on disk, not just unlinked from the b-tree.
 		this.db.exec("pragma secure_delete = on");
 		this.db.exec(`
 			create table if not exists messages (
 				id text primary key, sent_at integer not null, sender_hash text not null, sender_name text not null, phone_key text,
-				text text not null, preview text, quoted_id text, mentions text not null, processed integer not null default 0
+				text text not null, preview text, quoted_id text, mentions text not null, processed integer not null default 0,
+				chat_id text
 			);
 			create index if not exists messages_sent_at on messages (sent_at);
 			create table if not exists meta (key text primary key, value text not null);
 		`);
 		this.addMissingColumns();
+		// Rows from before chat_id existed all come from the one group the bot watches.
+		if (groupId !== "")
+			this.db
+				.prepare(
+					"update messages set chat_id = ? where chat_id is null"
+				)
+				.run(groupId);
 	}
 
 	/** A database made by an earlier release lacks the columns added since. */
@@ -104,10 +107,11 @@ export class MessageStore {
 	add(message: StoredMessage): void {
 		this.db
 			.prepare(
-				"insert or ignore into messages (id, sent_at, sender_hash, sender_name, phone_key, text, preview, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+				"insert or ignore into messages (id, chat_id, sent_at, sender_hash, sender_name, phone_key, text, preview, quoted_id, mentions) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 			)
 			.run(
 				message.id,
+				message.chatId,
 				message.sentAt,
 				message.senderHash,
 				message.senderName,
@@ -148,6 +152,20 @@ export class MessageStore {
 			)
 			.get(senderHash) as { sender_name: string } | undefined;
 		return row?.sender_name ?? null;
+	}
+
+	/** Records the picture kept for a message. */
+	setPicture(id: string, picture: PictureReference): void {
+		this.db
+			.prepare("update messages set picture = ? where id = ?")
+			.run(JSON.stringify(picture), id);
+	}
+
+	/** The ids of every stored message. */
+	ids(): string[] {
+		return (
+			this.db.prepare("select id from messages").all() as { id: string }[]
+		).map((row) => row.id);
 	}
 
 	unprocessed(limit: number): StoredMessage[] {

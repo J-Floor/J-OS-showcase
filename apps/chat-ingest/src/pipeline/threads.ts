@@ -1,4 +1,4 @@
-import type { StoredMessage } from "../store.ts";
+import type { StoredMessage } from "../chat.ts";
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 3_600_000;
@@ -36,10 +36,24 @@ function gapThread(
 		: undefined;
 }
 
-/** Quotes first, then mentions, then time gaps. The export had no quotes; the live chat does. */
+/** Threads per chat: a discussion never mixes two chats. */
 export function buildThreads(
 	messages: StoredMessage[],
 	options: { gapMs?: number } = {}
+): StoredMessage[][] {
+	const byChat = new Map<string, StoredMessage[]>();
+	for (const message of messages)
+		byChat.set(message.chatId, [
+			...(byChat.get(message.chatId) ?? []),
+			message,
+		]);
+	return [...byChat.values()].flatMap((chat) => threadsOf(chat, options));
+}
+
+/** Quotes first, then mentions, then time gaps. The export had no quotes; the live chat does. */
+function threadsOf(
+	messages: StoredMessage[],
+	options: { gapMs?: number }
 ): StoredMessage[][] {
 	const gap = options.gapMs ?? GAP_MS;
 	const threadOf = new Map<string, StoredMessage[]>();

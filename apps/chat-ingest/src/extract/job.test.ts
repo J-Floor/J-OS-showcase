@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MessageStore } from "../store.ts";
 
 import { extractJob } from "./job.ts";
-import type { runNight } from "./run.ts";
+import type { runNight } from "./night.ts";
 
 const environment = {
 	CHAT_GROUP_ID: "group-test@example.com",

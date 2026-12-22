@@ -7,6 +7,8 @@ import type { EventsError } from "../errors/events.ts";
 import type { InputError } from "../errors/input.ts";
 import { refuse, unwrap } from "../result.ts";
 import { SITE_TIMEZONE, utcFromLocal, zonedTimeZoneName } from "../time.ts";
+import { checkNewPicture } from "../tv/checkImage.ts";
+import { scheduleEventTvSync } from "../tv/eventSync.ts";
 import {
 	checkLength,
 	DESCRIPTION_MAX,
@@ -14,6 +16,8 @@ import {
 	normalizeText,
 	requiredText,
 } from "../validate.ts";
+
+import { eventLink } from "./link.ts";
 
 /** Reject a caller-supplied `*Local` whose embedded IXDTF zone is not the
  *  site's. A board caller could embed e.g. `[America/Los_Angeles]`; the table
@@ -34,7 +38,27 @@ export type NewEvent = {
 	endsAtLocal: string;
 	description?: string;
 	createdBy: Id<"people">;
+	/** An http(s) registration page; blank is no link. Checked as the board's edit checks it. */
+	link?: string | undefined;
+	/** A picture no other holder keeps. `heldBy` is the one suggestion that may hold it now: the row handing it over. */
+	pictureId?: Id<"_storage"> | undefined;
+	heldBy?: Id<"chatSuggestions"> | undefined;
+	showOnTv?: boolean | undefined;
 };
+
+/** The link as stored: blank or absent is no link; otherwise the board's link check, which refuses. */
+function linkOf(link: string | undefined): string | undefined {
+	return link === undefined ? undefined : unwrap(eventLink(link));
+}
+
+/** The optional fields a new event takes from the board's or a suggestion's hand: its link, picture and TV flag. */
+function tvFieldsOf(event: NewEvent, link: string | undefined) {
+	return {
+		...(link !== undefined && { link }),
+		...(event.pictureId !== undefined && { pictureId: event.pictureId }),
+		...(event.showOnTv !== undefined && { showOnTv: event.showOnTv }),
+	};
+}
 
 /** Validate, insert, schedule reminders. The one way an event row is born. */
 export async function insertEvent(
@@ -50,6 +74,10 @@ export async function insertEvent(
 	const description = normalizeText(event.description) ?? undefined;
 	if (description !== undefined)
 		unwrap(checkLength(description, DESCRIPTION_MAX));
+	const link = linkOf(event.link);
+	if (event.pictureId !== undefined)
+		await checkNewPicture(context, event.pictureId, event.heldBy);
+	const tvFields = tvFieldsOf(event, link);
 	unwrap(checkSiteZone(event.startsAtLocal));
 	unwrap(checkSiteZone(event.endsAtLocal));
 	// The zoned string is the source of truth; the epoch is a cache derived
@@ -62,6 +90,7 @@ export async function insertEvent(
 		startsAtLocal: event.startsAtLocal,
 		endsAtLocal: event.endsAtLocal,
 		...(description !== undefined && { description }),
+		...tvFields,
 		name,
 		startsAt,
 		endsAt,
@@ -69,5 +98,6 @@ export async function insertEvent(
 	});
 	const row = await context.db.get(id);
 	if (row) await scheduleEventReminders(context, row);
+	if (row?.showOnTv === true) await scheduleEventTvSync(context, row);
 	return id;
 }

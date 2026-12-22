@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- the suggestion mutations share one decide path (pending check, the activity row, the TV sync); they read together */
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -5,7 +6,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { entityKey } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
-import { OPINION_TV_MS } from "./lib/chat/constants.ts";
+import { checkCongrats, congratsLink } from "./lib/chat/congratsSlide.ts";
+import { CONGRATS_TV_MS, OPINION_TV_MS } from "./lib/chat/constants.ts";
 import { keptMessages } from "./lib/chat/opinionDraft.ts";
 import {
 	type StoredPayload,
@@ -17,6 +19,7 @@ import { insertEvent } from "./lib/events/insertEvent.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { refuseIfTvFull, removeChatFromTv } from "./lib/tv/chatSlideSource.ts";
+import { checkNewPicture } from "./lib/tv/checkImage.ts";
 import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "./lib/validate.ts";
 
 const LIST_CAP = 500;
@@ -61,7 +64,13 @@ async function closeSuggestion(
 	}
 ): Promise<null> {
 	const { decidedBy, id, row, status } = close;
-	await context.db.patch(id, { status, decidedAt: Date.now(), decidedBy });
+	// The picture goes with the close: its blob is deleted by the row's trigger.
+	await context.db.patch(id, {
+		status,
+		decidedAt: Date.now(),
+		decidedBy,
+		pictureId: undefined,
+	});
 	const shared = {
 		actorId: decidedBy,
 		entity: entityKey("chatSuggestions", id),
@@ -148,9 +157,9 @@ export const approveEvent = can("manage")
 		action: "approve",
 		target: "id",
 		describe:
-			"Approve a pending event suggestion and create the event from it.",
+			"Approve a pending event suggestion and create the event from it. Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
 		whenToUse:
-			"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves.",
+			"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves. Pass link for its registration page and showOnTv to put it on the TV; the picture the bot posted with it is kept for the event.",
 		approval: ["notify"],
 		next: ["events.list"],
 	})
@@ -161,8 +170,15 @@ export const approveEvent = can("manage")
 			startsAtLocal: v.string(),
 			endsAtLocal: v.string(),
 			description: v.optional(v.string()),
+			link: v.optional(v.string()),
+			/** The event's picture: the suggestion's own (see pictureUrl) or an upload. Without it the event has none. */
+			pictureId: v.optional(v.id("_storage")),
+			showOnTv: v.optional(v.boolean()),
 		},
-		handler: async (context, { id, ...event }): Promise<Id<"events">> => {
+		handler: async (
+			context,
+			{ id, pictureId, showOnTv, ...event }
+		): Promise<Id<"events">> => {
 			const decidedBy = context.viewer._id;
 			const row = await pendingRow(context, id);
 			if (row.payload.kind !== "event")
@@ -172,9 +188,13 @@ export const approveEvent = can("manage")
 				event.endsAtLocal.trim() === ""
 			)
 				refuse({ type: "SuggestionTimesMissing" });
+			// The event takes the picture first, so the row's trigger finds it held.
 			const eventId = await insertEvent(context, {
 				...event,
 				createdBy: decidedBy,
+				pictureId,
+				heldBy: id,
+				showOnTv,
 			});
 			await context.db.patch(id, {
 				status: "approved",
@@ -182,6 +202,7 @@ export const approveEvent = can("manage")
 				decidedBy,
 				eventId,
 				citedMessages: [],
+				pictureId: undefined,
 			});
 			// The event row is the record of its creation: no event.created here.
 			// The label is the stored name: insertEvent trims it.
@@ -208,6 +229,95 @@ function withoutDoubt<Message extends { isDoubted?: boolean }>(
 	) as Omit<Message, "isDoubted">;
 }
 
+type CongratsApproval = {
+	id: Id<"chatSuggestions">;
+	row: Doc<"chatSuggestions">;
+	decided: { status: "approved"; decidedAt: number; decidedBy: Id<"people"> };
+	congrats: {
+		founderName: string;
+		founderId?: Id<"people">;
+		quote: string;
+		ask?: string;
+	};
+	milestoneType: string;
+	pictureId: Id<"_storage"> | undefined;
+	showOnTv: boolean | undefined;
+};
+
+/** The congrats as it is stored: the board's wording, the founder if they still exist, and the link when it goes on the TV. */
+async function congratsPayload(
+	context: MutationCtx,
+	approval: CongratsApproval,
+	link: string | undefined
+): Promise<StoredPayload> {
+	const { congrats, milestoneType } = approval;
+	const { founderName, founderId, quote, ask } = congrats;
+	// Someone erased while the sheet was open keeps only the name.
+	const founder = founderId ? await context.db.get(founderId) : null;
+	return {
+		kind: "congrats",
+		congrats: {
+			milestoneType,
+			founderName,
+			...(founder ? { founderId: founder._id } : {}),
+			quote,
+			...(ask ? { ask } : {}),
+			...(link ? { link } : {}),
+		},
+	};
+}
+
+/** Puts an approved congrats on the TV for two weeks: its text must fit, its picture must be a real image, and the TV must have room. */
+async function showCongratsOnTv(
+	context: MutationCtx,
+	approval: CongratsApproval,
+	payload: StoredPayload
+): Promise<void> {
+	const { id, row, decided, congrats, pictureId } = approval;
+	const link = congratsLink(row.citedMessages);
+	const fits = checkCongrats(
+		row.citedMessages,
+		congrats,
+		pictureId !== undefined
+	);
+	if (fits.isErr()) refuse(fits.error);
+	if (pictureId !== undefined) await checkNewPicture(context, pictureId, id);
+	await refuseIfTvFull(context, id, {
+		kind: "congrats",
+		...congrats,
+		link,
+		pictureId,
+	});
+	await context.db.patch(id, {
+		...decided,
+		payload,
+		pictureId,
+		tvUntil: decided.decidedAt + CONGRATS_TV_MS,
+	});
+}
+
+/** Approves a congrats: its wording, and when the board shows it, its link, picture and two weeks on the TV. Without showOnTv the picture goes. */
+async function approveCongrats(
+	context: MutationCtx,
+	approval: CongratsApproval
+): Promise<null> {
+	const { id, row, decided, showOnTv } = approval;
+	const { decidedBy } = decided;
+	const link =
+		showOnTv === true ? congratsLink(row.citedMessages) : undefined;
+	const payload = await congratsPayload(context, approval, link);
+	// Without showOnTv nothing goes on the TV, so the picture goes too.
+	await (showOnTv === true
+		? showCongratsOnTv(context, approval, payload)
+		: context.db.patch(id, { ...decided, payload, pictureId: undefined }));
+	await logApproved(context, id, decidedBy, payload);
+	if (showOnTv === true)
+		await context.scheduler.runAfter(0, internal.tvChat.syncChatSlide, {
+			suggestionId: id,
+		});
+	return null;
+}
+
 export const approve = can("manage")
 	.the("Applications")
 	.viaCli({
@@ -217,9 +327,9 @@ export const approve = can("manage")
 		action: "approve",
 		target: "id",
 		describe:
-			"Approve a pending congratulations or opinion suggestion, with the wording the board chose. Approving an opinion puts a slide on the TV for four weeks, and keeps only the messages the slide shows.",
+			"Approve a pending congratulations or opinion suggestion, with the wording the board chose. An opinion's slide shows on the TV for four weeks, and only the messages on it are kept. A congratulations slide shows for two weeks when showOnTv is set.",
 		whenToUse:
-			"Use when the board okays a congratulations message or an opinion taken from chat. An approved opinion's slide shows on the TV for four weeks; its messages not on the slide are deleted from the record. Read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
+			"Use when the board okays a congratulations message or an opinion taken from chat. For congratulations, pass showOnTv to put the slide on the TV for two weeks, with the link from the message and the picture given; without it nothing shows. An opinion's slide always shows, for four weeks, and its messages not on the slide are deleted from the record: read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
 		approval: ["delete"],
 		approvalWhenArgs: ["opinion"],
 		next: ["suggestions.list"],
@@ -235,6 +345,10 @@ export const approve = can("manage")
 					ask: v.optional(v.string()),
 				})
 			),
+			/** The congrats picture; a picture the row does not hold yet must be a real image no one else holds. */
+			pictureId: v.optional(v.id("_storage")),
+			/** Puts the slide on the TV for two weeks. Without it nothing shows and the picture is dropped. */
+			showOnTv: v.optional(v.boolean()),
 			opinion: v.optional(
 				v.object({
 					title: v.string(),
@@ -247,7 +361,10 @@ export const approve = can("manage")
 				})
 			),
 		},
-		handler: async (context, { id, congrats, opinion }): Promise<null> => {
+		handler: async (
+			context,
+			{ id, congrats, opinion, pictureId, showOnTv }
+		): Promise<null> => {
 			const decidedBy = context.viewer._id;
 			const row = await pendingRow(context, id);
 			const decided = {
@@ -259,30 +376,22 @@ export const approve = can("manage")
 				unwrap(checkLength(congrats.founderName, NAME_MAX));
 				unwrap(checkLength(congrats.quote, DESCRIPTION_MAX));
 				unwrap(checkLength(congrats.ask, DESCRIPTION_MAX));
-				const { founderName, founderId, quote, ask } = congrats;
-				// Someone erased while the sheet was open keeps only the name.
-				const founder = founderId
-					? await context.db.get(founderId)
-					: null;
-				const payload: StoredPayload = {
-					kind: "congrats",
-					congrats: {
-						milestoneType: row.payload.congrats.milestoneType,
-						founderName,
-						...(founder ? { founderId: founder._id } : {}),
-						quote,
-						...(ask ? { ask } : {}),
-					},
-				};
-				await context.db.patch(id, { ...decided, payload });
-				await logApproved(context, id, decidedBy, payload);
-				return null;
+				return approveCongrats(context, {
+					id,
+					row,
+					decided,
+					congrats,
+					milestoneType: row.payload.congrats.milestoneType,
+					pictureId,
+					showOnTv,
+				});
 			}
 			if (row.payload.kind === "opinion" && opinion) {
 				unwrap(checkLength(opinion.title, NAME_MAX));
 				const kept = keptMessages(row.citedMessages, opinion);
 				if (kept.isErr()) refuse(kept.error);
 				await refuseIfTvFull(context, id, {
+					kind: "opinion",
 					title: opinion.title,
 					messages: kept.value,
 				});
@@ -305,6 +414,19 @@ export const approve = can("manage")
 				return null;
 			}
 			return refuse({ type: "SuggestionWrongKind" });
+		},
+	});
+
+/** The picture a suggestion holds, as an address, or null when it holds none. */
+export const pictureUrl = can("view")
+	.the("Applications")
+	.asQuery({
+		args: { id: v.id("chatSuggestions") },
+		handler: async (context, { id }): Promise<string | null> => {
+			const row = await context.db.get(id);
+			return row?.pictureId
+				? await context.storage.getUrl(row.pictureId)
+				: null;
 		},
 	});
 

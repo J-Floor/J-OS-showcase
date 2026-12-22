@@ -2,11 +2,12 @@ import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { OPINION_TV_MS } from "./lib/chat/constants.ts";
+import { CONGRATS_TV_MS, OPINION_TV_MS } from "./lib/chat/constants.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import { parseConfigXml, serializeConfig } from "./lib/tv/configXml.ts";
 import { TV_LIMITS } from "./lib/tv/constants.ts";
@@ -1058,5 +1059,327 @@ describe("remove takes an opinion's slide off the TV", () => {
 				.collect()
 		);
 		expect(files).toEqual([]);
+	});
+});
+
+// --- The picture and the link: an event takes the row's picture; a congrats
+// on the TV keeps its link and picture; a row that lets its picture go drops it.
+
+const LINK_CONGRATS = {
+	kind: "congrats" as const,
+	sourceKey: "congrats:link",
+	confidence: 0.8,
+	citedMessages: [
+		{
+			messageId: "msg-link",
+			sentAt: NOW - 1000,
+			senderName: "Ada Example",
+			text: "We closed our first round, read https://example.com/news.",
+		},
+	],
+	payload: {
+		founderName: "Ada Example",
+		quote: "We closed our first round",
+		ask: "intro to investors",
+		milestoneType: "funding",
+	},
+};
+
+async function storePng(backend: TestConvex<typeof schema>) {
+	return backend.run((context) =>
+		context.storage.store(new Blob(["png"], { type: "image/png" }))
+	);
+}
+
+async function giveRowPicture(
+	backend: TestConvex<typeof schema>,
+	id: Id<"chatSuggestions">,
+	pictureId: Id<"_storage"> | undefined
+) {
+	await backend.run((context) => context.db.patch(id, { pictureId }));
+}
+
+async function rowAsStored(
+	backend: TestConvex<typeof schema>,
+	id: Id<"chatSuggestions">
+) {
+	return backend.run((context) => context.db.get(id));
+}
+
+async function blobStillExists(
+	backend: TestConvex<typeof schema>,
+	fileId: Id<"_storage">
+) {
+	return backend.run((context) =>
+		context.db.system.get("_storage", fileId).then((file) => file !== null)
+	);
+}
+
+async function pendingJobs(
+	backend: TestConvex<typeof schema>,
+	name: string
+): Promise<{ name: string; args: unknown[]; state: { kind: string } }[]> {
+	return backend.run(async (context) => {
+		const jobs = await context.db.system
+			.query("_scheduled_functions")
+			.collect();
+		return jobs.filter(
+			(job) => job.name === name && job.state.kind === "pending"
+		);
+	});
+}
+
+describe("approveEvent hands the row's picture to the event", () => {
+	it("gives the event the picture, leaves the row without it, and keeps the blob", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("pic"),
+		]);
+		const id = byKind("event");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Demo night",
+				...times,
+				pictureId,
+			}
+		);
+		const event = await backend.run((context) => context.db.get(eventId));
+		expect(event?.pictureId).toBe(pictureId);
+		const row = await rowAsStored(backend, id);
+		expect(row?.pictureId).toBeUndefined();
+		expect(await blobStillExists(backend, pictureId)).toBe(true);
+	});
+	it("gives the event no picture when the approval names none, and deletes the blob", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("pic"),
+		]);
+		const id = byKind("event");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Demo night",
+				...times,
+			}
+		);
+		const event = await backend.run((context) => context.db.get(eventId));
+		expect(event?.pictureId).toBeUndefined();
+		const row = await rowAsStored(backend, id);
+		expect(row?.pictureId).toBeUndefined();
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
+	});
+	it("stores an https link and schedules the event's TV sync when the board shows it", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("link"),
+		]);
+		const id = byKind("event");
+		const eventId = await asBoard.mutation(
+			api.chatSuggestions.approveEvent,
+			{
+				id,
+				name: "Demo night",
+				...times,
+				link: "https://example.com/rsvp",
+				showOnTv: true,
+			}
+		);
+		const event = await backend.run((context) => context.db.get(eventId));
+		expect(event?.link).toBe("https://example.com/rsvp");
+		expect(event?.showOnTv).toBe(true);
+		const jobs = await pendingJobs(backend, "tvEvents:syncEventSlide");
+		expect(jobs.map((job) => job.args)).toEqual([[{ eventId }]]);
+	});
+	it("refuses a link that is not https and leaves the suggestion pending", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("badlink"),
+		]);
+		const id = byKind("event");
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approveEvent, {
+				id,
+				name: "Demo night",
+				...times,
+				link: "ftp://example.com/rsvp",
+			})
+		).toBeRefusedAs("LinkNotHttp");
+		const row = await rowAsStored(backend, id);
+		expect(row?.status).toBe("pending");
+	});
+});
+
+describe("a row that lets its picture go drops the blob", () => {
+	it("reject deletes the picture of a pending suggestion", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("rej"),
+		]);
+		const id = byKind("event");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		await asBoard.mutation(api.chatSuggestions.reject, { id });
+		const row = await rowAsStored(backend, id);
+		expect(row?.pictureId).toBeUndefined();
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
+	});
+	it("mark done deletes the picture of a pending change", async () => {
+		const { backend, asBoard, byKind } = await seed([
+			eventSuggestion("done", "change"),
+		]);
+		const id = byKind("event");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		await asBoard.mutation(api.chatSuggestions.markDone, { id });
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
+	});
+});
+
+describe("approve a congrats onto the TV", () => {
+	it("stores the link the messages post, the picture, and tvUntil two weeks out, and schedules the sync", async () => {
+		const { backend, asBoard, byKind } = await seed([LINK_CONGRATS]);
+		const id = byKind("congrats");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: {
+				founderName: "Ada Example",
+				quote: "We closed our first round",
+			},
+			pictureId,
+			showOnTv: true,
+		});
+		const row = await rowAsStored(backend, id);
+		expect(row?.payload).toMatchObject({
+			kind: "congrats",
+			congrats: { link: "https://example.com/news" },
+		});
+		expect(row?.pictureId).toBe(pictureId);
+		expect(row?.tvUntil).toBe((row?.decidedAt ?? 0) + CONGRATS_TV_MS);
+		const jobs = await pendingJobs(backend, "tvChat:syncChatSlide");
+		expect(jobs.map((job) => job.args)).toEqual([[{ suggestionId: id }]]);
+	});
+	it("without showOnTv, puts nothing on the TV and lets the picture go", async () => {
+		const { backend, asBoard, byKind } = await seed([LINK_CONGRATS]);
+		const id = byKind("congrats");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: {
+				founderName: "Ada Example",
+				quote: "We closed our first round",
+			},
+		});
+		const row = await rowAsStored(backend, id);
+		expect(row?.status).toBe("approved");
+		expect(row?.tvUntil).toBeUndefined();
+		expect(row?.payload).toMatchObject({ kind: "congrats" });
+		expect(row?.payload).not.toHaveProperty("congrats.link");
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
+		expect(await pendingJobs(backend, "tvChat:syncChatSlide")).toEqual([]);
+	});
+	it("refuses a quote the messages do not hold and leaves the row pending", async () => {
+		const { backend, asBoard, byKind } = await seed([LINK_CONGRATS]);
+		const id = byKind("congrats");
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				congrats: {
+					founderName: "Ada Example",
+					quote: "Not in the messages",
+				},
+				showOnTv: true,
+			})
+		).toBeRefusedAs("SuggestionTextChanged");
+		const row = await rowAsStored(backend, id);
+		expect(row?.status).toBe("pending");
+	});
+	it("removing it deletes its picture with the row", async () => {
+		const { backend, asBoard, byKind } = await seed([LINK_CONGRATS]);
+		const id = byKind("congrats");
+		const pictureId = await storePng(backend);
+		await giveRowPicture(backend, id, pictureId);
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			congrats: {
+				founderName: "Ada Example",
+				quote: "We closed our first round",
+			},
+			showOnTv: true,
+		});
+		await asBoard.mutation(api.chatSuggestions.remove, { id });
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
+	});
+});
+
+describe("pictureUrl", () => {
+	it("gives a board member the picture's address, and null without one", async () => {
+		const { backend, asBoard, asMember, byKind } = await seed([
+			eventSuggestion("url"),
+		]);
+		const id = byKind("event");
+		await expect(
+			asBoard.query(api.chatSuggestions.pictureUrl, { id })
+		).resolves.toBeNull();
+		await giveRowPicture(backend, id, await storePng(backend));
+		const url = await asBoard.query(api.chatSuggestions.pictureUrl, { id });
+		expect(typeof url).toBe("string");
+		await expect(
+			asMember.query(api.chatSuggestions.pictureUrl, { id })
+		).toBeRefusedAs("Forbidden");
+	});
+});
+
+describe("erasing a person who posted takes their suggestion's picture", () => {
+	it("deletes the congrats they founded and the picture with it", async () => {
+		const backend = withAuthComponents(convexTest(schema, modules));
+		const personId = await backend.run((context) =>
+			context.db.insert("people", {
+				email: "ada@example.com",
+				firstName: "Ada",
+				lastName: "Lovelace",
+				tier: "member",
+				stage: "active",
+				stageSince: NOW,
+			})
+		);
+		const pictureId = await storePng(backend);
+		const id = await backend.run((context) =>
+			context.db.insert("chatSuggestions", {
+				sourceKey: "congrats:erased",
+				kind: "congrats",
+				status: "pending",
+				payload: {
+					kind: "congrats",
+					congrats: {
+						founderName: "Ada Lovelace",
+						founderId: personId,
+						quote: "We closed our first round",
+						milestoneType: "funding",
+					},
+				},
+				citedMessages: [
+					{
+						messageId: "msg-erase",
+						sentAt: NOW,
+						senderName: "Ada Lovelace",
+						text: "We closed our first round",
+						senderId: personId,
+					},
+				],
+				confidence: 0.8,
+				firstSeenAt: NOW,
+				pictureId,
+			})
+		);
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: "ada@example.com",
+		});
+		expect(await rowAsStored(backend, id)).toBeNull();
+		expect(await blobStillExists(backend, pictureId)).toBe(false);
 	});
 });

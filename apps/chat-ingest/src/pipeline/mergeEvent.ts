@@ -1,9 +1,10 @@
+import type { StoredMessage } from "../chat.ts";
 import {
 	CITED_MAX,
 	type CitedMessage,
 	type EventPayload,
 } from "../contract.ts";
-import type { StoredMessage } from "../store.ts";
+import { isJfloor, isOnlyTheArea } from "../place.ts";
 
 import { fillTimes } from "./dates.ts";
 import { citedMessage } from "./shared.ts";
@@ -100,6 +101,31 @@ function mergeKind(base: EventKind, incoming: EventKind): EventKind {
 	return base === "cancel" ? "change" : nextBaseKind(base, "new");
 }
 
+/** The new place, unless it adds nothing: it is only the city, or both are J floor and the known one has the address. */
+function mergePlace(
+	known: string | undefined,
+	named: string | undefined
+): string | undefined {
+	if (known === undefined) return named;
+	if (named === undefined || isOnlyTheArea(named)) return known;
+	return isJfloor(known) && isJfloor(named) ? known : named;
+}
+
+/** The known payload without what a change makes stale: the endDate with a new date, placeUnknown once a place is named, and foundOn when the event moved away from what its page says. */
+function withoutStale(
+	known: EventPayload,
+	changes: { date: boolean; placeNamed: boolean; moved: boolean }
+): EventPayload {
+	const { endDate, foundOn, placeUnknown, ...rest } = known;
+	return {
+		...rest,
+		...(!changes.date && endDate !== undefined && { endDate }),
+		...(!changes.moved && foundOn !== undefined && { foundOn }),
+		...(!changes.placeNamed &&
+			placeUnknown !== undefined && { placeUnknown }),
+	};
+}
+
 /**
  * Convex replaces the payload on upsert, so a follow-up message must carry the
  * whole event: the known payload with every field the new message defines on top.
@@ -110,12 +136,21 @@ export function mergePayload(
 	draft: EventDraft,
 	item: Item
 ): EventPayload {
-	const place = draft.place ?? known.place;
+	const times = mergeTimes(known, draft, item);
+	const isDateChanged = times.date !== known.date;
+	const place = mergePlace(known.place, draft.place);
+	const isPlaceNamed =
+		place !== undefined && place !== known.place && !isOnlyTheArea(place);
+	const isMoved = isPlaceNamed && !isJfloor(place);
 	return {
-		...known,
+		...withoutStale(known, {
+			date: isDateChanged,
+			placeNamed: isPlaceNamed,
+			moved: isMoved,
+		}),
 		name: draft.name ?? known.name,
 		...(place !== undefined && { place }),
-		...mergeTimes(known, draft, item),
+		...times,
 		eventKind: mergeKind(baseKind, item.eventKind),
 		atJfloorScore: Math.max(known.atJfloorScore, item.atJfloorScore),
 	};

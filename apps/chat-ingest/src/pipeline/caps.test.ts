@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	CITED_MAX,
 	DESCRIPTION_MAX,
+	LINK_MAX,
 	NAME_FIELD_MAX,
 	SOURCE_KEY_MAX,
 	TEXT_MAX,
@@ -112,5 +113,69 @@ describe("withinCaps", () => {
 			payload: { title: "Remote work" },
 		};
 		expect(withinCaps([suggestion])).toEqual([]);
+	});
+});
+
+/** A Luma event suggestion with the given payload fields. */
+function lumaEvent(payload: Record<string, unknown>): ChatSuggestion {
+	return {
+		kind: "event",
+		sourceKey: "event:https://luma.com/sample-event",
+		confidence: 1,
+		citedMessages: [],
+		payload: {
+			name: "Demo night",
+			eventKind: "new",
+			dateAgreed: true,
+			timeGuessed: false,
+			atJfloorScore: 1,
+			foundOn: "Luma",
+			...payload,
+		} as never,
+	};
+}
+
+describe("withinCaps for Luma fields", () => {
+	it("cuts the description to the description cap and keeps the end date", () => {
+		const [fitted] = withinCaps([
+			lumaEvent({
+				description: "d".repeat(DESCRIPTION_MAX + 5),
+				endDate: "2027-01-08",
+				endTime: "14:00",
+			}),
+		]);
+		expect(
+			fitted?.kind === "event" && fitted.payload.description
+		).toHaveLength(DESCRIPTION_MAX);
+		expect(fitted?.kind === "event" && fitted.payload).toMatchObject({
+			endDate: "2027-01-08",
+			endTime: "14:00",
+			foundOn: "Luma",
+		});
+	});
+	it("keeps the placeUnknown flag", () => {
+		const [fitted] = withinCaps([
+			lumaEvent({ placeUnknown: true, atJfloorScore: 0.5 }),
+		]);
+		expect(fitted?.kind === "event" && fitted.payload).toMatchObject({
+			placeUnknown: true,
+			atJfloorScore: 0.5,
+		});
+	});
+	it("drops a link over the link cap but keeps the suggestion", () => {
+		const link = `https://luma.com/${"x".repeat(LINK_MAX)}`;
+		const [fitted] = withinCaps([lumaEvent({ link })]);
+		expect(fitted).toBeDefined();
+		expect(fitted?.kind === "event" && fitted.payload).not.toHaveProperty(
+			"link"
+		);
+	});
+	it("keeps a link within the cap", () => {
+		const [fitted] = withinCaps([
+			lumaEvent({ link: "https://luma.com/sample-event" }),
+		]);
+		expect(fitted?.kind === "event" && fitted.payload.link).toBe(
+			"https://luma.com/sample-event"
+		);
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StoredMessage } from "../store.ts";
+import type { StoredMessage } from "../chat.ts";
 
 import { buildThreads, prefilterThreads } from "./threads.ts";
 
@@ -16,6 +16,7 @@ function message(
 	return {
 		id,
 		sentAt: BASE + minutes * MS_PER_MINUTE,
+		chatId: "chat-1",
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text: `text ${id}`,
@@ -32,6 +33,17 @@ function ids(threads: StoredMessage[][]): string[][] {
 }
 
 describe("buildThreads", () => {
+	it("never joins two chats: a reply in one chat does not join a thread of another", () => {
+		const threads = buildThreads([
+			message("msg-1", 0, "hash-a", { chatId: "chat-1" }),
+			message("msg-2", 1, "hash-b", { chatId: "chat-2" }),
+			message("msg-3", 2, "hash-c", {
+				chatId: "chat-2",
+				quotedId: "msg-1",
+			}),
+		]);
+		expect(ids(threads)).toEqual([["msg-1"], ["msg-2", "msg-3"]]);
+	});
 	it("joins a quote to its thread across an overnight gap", () => {
 		const threads = buildThreads([
 			message("msg-1", 0, "hash-a"),

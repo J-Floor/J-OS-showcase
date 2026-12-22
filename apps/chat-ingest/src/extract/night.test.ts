@@ -1,6 +1,12 @@
-import { err, ok, type Result } from "neverthrow";
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
+import { err, ok, type Result } from "neverthrow";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { chunkBySize } from "../app.ts";
+import type { Picture, StoredMessage } from "../chat.ts";
 import {
 	CITED_MAX,
 	NAME_FIELD_MAX,
@@ -8,12 +14,60 @@ import {
 	TEXT_MAX,
 	type ChatSuggestion,
 } from "../contract.ts";
-import type { Chat, Sidecar, SystemOne } from "../pipeline/shared.ts";
+import type { Models } from "../models.ts";
+import type { Parts } from "../parts.ts";
+import { pictureFileName } from "../pictureFiles.ts";
 import type { PostError } from "../post.ts";
-import { MessageStore, type StoredMessage } from "../store.ts";
+import { luma } from "../sites/luma.ts";
+import { MessageStore } from "../store.ts";
 import { unwrap, unwrapErr } from "../test-helpers.ts";
+import { chatOn } from "../whatsapp/chat.ts";
 
-import { chunkBySize, describeRunError, runNight } from "./run.ts";
+import { describeRunError, runNight } from "./night.ts";
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+const PICTURES_DIR = mkdtempSync(join(tmpdir(), "run-pictures-"));
+const LINK = "https://luma.com/sample-event";
+const COVER = "https://images.lumacdn.com/cover.jpg";
+function noNetwork(): Promise<Response> {
+	return Promise.reject(new Error("no network in tests"));
+}
+type Fetch = (url: string, init?: unknown) => Promise<Response>;
+
+/** Serves the Luma page of LINK and its cover; any other URL fails. */
+function lumaFetcher(page: string): Fetch {
+	return (url: string) => {
+		if (url === LINK)
+			return Promise.resolve(
+				new Response(page, { headers: { "content-type": "text/html" } })
+			);
+		if (url === COVER)
+			return Promise.resolve(
+				new Response(new Uint8Array([9, 9]), {
+					headers: { "content-type": "image/jpeg" },
+				})
+			);
+		return Promise.resolve(new Response("", { status: 404 }));
+	};
+}
+
+const LUMA_PAGE = `<script type="application/ld+json">${JSON.stringify({
+	"@type": "Event",
+	name: "Demo night",
+	startDate: "2027-01-07T18:00:00.000+01:00",
+	location: {
+		name: "J floor",
+		address: {
+			addressLocality: "Zurich",
+			streetAddress: "Josefstrasse 206",
+		},
+	},
+	image: COVER,
+})}</script>`;
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -33,6 +87,7 @@ function message(
 	return {
 		id,
 		sentAt,
+		chatId: "chat-1",
 		senderHash: sender,
 		senderName: `Name ${sender}`,
 		text,
@@ -43,7 +98,7 @@ function message(
 	};
 }
 
-function fakeSystemOne(): SystemOne {
+function fakeSystemOne(): Models["decide"] {
 	return vi.fn((state: string, questions: Record<string, unknown>) => {
 		if ("gathering" in questions) {
 			const isEvent = state.includes("Demo night");
@@ -84,48 +139,78 @@ function fakeSystemOne(): SystemOne {
 				},
 			})
 		);
-	}) as unknown as SystemOne;
+	}) as unknown as Models["decide"];
 }
 
-function fakeChat(): Chat {
+function fakeChat(): Models["extract"] {
 	return vi.fn(() => Promise.resolve(ok(null)));
 }
-const chat = fakeChat();
+
+/** The sidecar's two reads, answering nothing. */
 const sidecar = {
 	spans: vi.fn(() => Promise.resolve(ok({}))),
 	dates: vi.fn(() => Promise.resolve(ok({}))),
-} as unknown as Sidecar;
+};
 
 function setup(
 	options: {
-		systemOne?: SystemOne;
+		systemOne?: Models["decide"];
 		post?: () => Promise<Result<void, PostError>>;
 		heartbeat?: () => Promise<Result<void, PostError>>;
+		fetcher?: Fetch;
+		picturesDir?: string;
+		postPicture?: (
+			sourceKey: string,
+			picture: Picture
+		) => Promise<Result<void, PostError>>;
 	} = {}
 ) {
-	const store = new MessageStore(":memory:");
+	const store = new MessageStore(":memory:", "");
+	const folder = options.picturesDir ?? PICTURES_DIR;
 	const posts: { path: string; body: unknown }[] = [];
-	const log = vi.fn();
-	const post = vi.fn((path: string, body: unknown) => {
-		posts.push({ path, body });
-		if (path === "/chat/suggestions" && options.post) return options.post();
-		if (path === "/chat/heartbeat" && options.heartbeat)
-			return options.heartbeat();
-		return Promise.resolve(ok());
+	const pictures: { sourceKey: string; picture: Picture }[] = [];
+	const log = vi.spyOn(console, "error").mockImplementation(() => null);
+	vi.stubGlobal("fetch", options.fetcher ?? noNetwork);
+	const postPicture = vi.fn((sourceKey: string, picture: Picture) => {
+		pictures.push({ sourceKey, picture });
+		return options.postPicture
+			? options.postPicture(sourceKey, picture)
+			: Promise.resolve(ok());
 	});
+	const extract = fakeChat();
+	const models: Models = {
+		decide: options.systemOne ?? fakeSystemOne(),
+		extract,
+		findSpans: sidecar.spans,
+		readDates: sidecar.dates,
+	};
+	const parts: Parts = {
+		chat: chatOn(store, { picturesDir: folder, senderSalt: "salt" }),
+		models,
+		eventSites: [luma],
+		app: {
+			suggest: async (chunks) => {
+				for (const chunk of chunks) {
+					posts.push({
+						path: "/chat/suggestions",
+						body: { suggestions: chunk },
+					});
+					const posted = options.post ? await options.post() : ok();
+					if (posted.isErr()) return posted;
+				}
+				return ok();
+			},
+			picture: postPicture,
+			heartbeat: async (beat) => {
+				posts.push({ path: "/chat/heartbeat", body: beat });
+				return options.heartbeat ? options.heartbeat() : ok();
+			},
+		},
+	};
 	function run() {
-		return runNight({
-			store,
-			systemOne: options.systemOne ?? fakeSystemOne(),
-			chat,
-			sidecar,
-			post,
-			log,
-			nameOfMention: () => null,
-			now: NOW,
-		});
+		return runNight(parts, NOW);
 	}
-	return { store, posts, log, run };
+	return { store, parts, posts, pictures, postPicture, log, run };
 }
 
 function opinionSuggestion(key: string): ChatSuggestion {
@@ -252,7 +337,7 @@ describe("runNight", () => {
 								extra: unknown
 							) => Promise<unknown>
 						)(state, questions)
-		) as unknown as SystemOne;
+		) as unknown as Models["decide"];
 		const { store, posts, log, run } = setup({ systemOne });
 		store.add(message("e1", NOW - MS_PER_MINUTE, EVENT_TEXT));
 		store.add(message("c1", NOW - 2 * MS_PER_MINUTE, MILESTONE_TEXT));
@@ -566,5 +651,189 @@ describe("runNight", () => {
 		store.add(message("e1", NOW - MS_PER_MINUTE, EVENT_TEXT));
 		expect(await unwrap(run())).toMatchObject({ event: 1 });
 		store.close();
+	});
+});
+
+describe("runNight with Luma links and pictures", () => {
+	it("posts a Luma event from its page and never asks the models about that message", async () => {
+		const systemOne = fakeSystemOne();
+		const { store, posts, run } = setup({
+			systemOne,
+			fetcher: lumaFetcher(LUMA_PAGE),
+		});
+		store.add(message("l1", NOW - MS_PER_MINUTE, `Come along ${LINK}`));
+		await unwrap(run());
+		const body = posts[0]?.body as { suggestions: ChatSuggestion[] };
+		const suggestions = body.suggestions;
+		expect(suggestions).toMatchObject([
+			{
+				kind: "event",
+				sourceKey: `event:${LINK}`,
+				payload: { name: "Demo night", foundOn: "Luma", link: LINK },
+			},
+		]);
+		// The event models never read the Luma message. The congrats question still does: see the report.
+		const questions = (
+			systemOne as unknown as {
+				mock: { calls: [string, Record<string, unknown>][] };
+			}
+		).mock.calls;
+		for (const [state, asked] of questions)
+			if ("gathering" in asked) expect(state).not.toContain(LINK);
+	});
+	it("posts the newest cited picture of an event suggestion", async () => {
+		const { store, pictures, run } = setup();
+		writeFileSync(
+			join(PICTURES_DIR, pictureFileName("p1")),
+			new Uint8Array([4, 5])
+		);
+		store.add(message("p1", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p1", {
+			file: pictureFileName("p1"),
+			type: "image/png",
+		});
+		await unwrap(run());
+		expect(pictures).toHaveLength(1);
+		expect(pictures[0]).toMatchObject({
+			sourceKey: "event:p1",
+			picture: {
+				contentType: "image/png",
+				bytes: new Uint8Array([4, 5]),
+			},
+		});
+	});
+	it("posts the Luma cover when no cited message has a picture", async () => {
+		const { store, pictures, run } = setup({
+			fetcher: lumaFetcher(LUMA_PAGE),
+		});
+		store.add(message("l1", NOW - MS_PER_MINUTE, LINK));
+		await unwrap(run());
+		expect(pictures).toEqual([
+			{
+				sourceKey: `event:${LINK}`,
+				picture: {
+					contentType: "image/jpeg",
+					bytes: new Uint8Array([9, 9]),
+				},
+			},
+		]);
+	});
+	it("does not post a picture when the suggestions were not posted", async () => {
+		const { store, postPicture, run } = setup({
+			post: () => Promise.resolve(err({ kind: "rejected", status: 400 })),
+		});
+		writeFileSync(
+			join(PICTURES_DIR, pictureFileName("p1")),
+			new Uint8Array([1])
+		);
+		store.add(message("p1", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p1", {
+			file: pictureFileName("p1"),
+			type: "image/png",
+		});
+		await run();
+		expect(postPicture).not.toHaveBeenCalled();
+	});
+	it("a picture that cannot be posted does not fail the run and is counted", async () => {
+		const { store, posts, log, run } = setup({
+			postPicture: () =>
+				Promise.resolve(err({ kind: "rejected", status: 413 })),
+		});
+		writeFileSync(
+			join(PICTURES_DIR, pictureFileName("p2")),
+			new Uint8Array([1])
+		);
+		store.add(message("p2", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p2", {
+			file: pictureFileName("p2"),
+			type: "image/jpeg",
+		});
+		const counts = await unwrap(run());
+		expect(counts.event).toBe(1);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(store.unprocessed(10)).toEqual([]);
+		expect(log).toHaveBeenCalledWith("1 pictures could not be posted");
+	});
+	it("a picture whose lookup throws is counted as failed, and the night goes on", async () => {
+		const { store, parts, posts, log, run } = setup();
+		writeFileSync(
+			join(PICTURES_DIR, pictureFileName("p4")),
+			new Uint8Array([1])
+		);
+		store.add(message("p4", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p4", {
+			file: pictureFileName("p4"),
+			type: "image/jpeg",
+		});
+		const byIds = parts.chat.byIds;
+		vi.spyOn(parts.chat, "byIds").mockImplementation((ids) => {
+			if (ids.includes("p4")) throw new Error("database gone");
+			return byIds(ids);
+		});
+		const counts = await unwrap(run());
+		expect(counts.event).toBe(1);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(store.unprocessed(10)).toEqual([]);
+		expect(log).toHaveBeenCalledWith("1 pictures could not be posted");
+	});
+	it("a picture whose read throws is counted as failed, and the night goes on", async () => {
+		const { store, parts, posts, log, run } = setup();
+		store.add(message("p5", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p5", {
+			file: pictureFileName("p5"),
+			type: "image/jpeg",
+		});
+		vi.spyOn(parts.chat, "pictureOf").mockRejectedValue(
+			new Error("disk gone")
+		);
+		const counts = await unwrap(run());
+		expect(counts.event).toBe(1);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(store.unprocessed(10)).toEqual([]);
+		expect(log).toHaveBeenCalledWith("1 pictures could not be posted");
+	});
+	it("a picture whose send throws is counted as failed, and the night goes on", async () => {
+		const { store, posts, log, run } = setup({
+			postPicture: () => Promise.reject(new Error("socket reset")),
+		});
+		writeFileSync(
+			join(PICTURES_DIR, pictureFileName("p6")),
+			new Uint8Array([1])
+		);
+		store.add(message("p6", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p6", {
+			file: pictureFileName("p6"),
+			type: "image/jpeg",
+		});
+		const counts = await unwrap(run());
+		expect(counts.event).toBe(1);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(log).toHaveBeenCalledWith("1 pictures could not be posted");
+	});
+	it("a picture file that is missing leaves the suggestion without one, and the run goes on", async () => {
+		const { store, pictures, log, posts, run } = setup();
+		store.add(message("p3", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		store.setPicture("p3", { file: "no-such-file", type: "image/png" });
+		await unwrap(run());
+		expect(pictures).toEqual([]);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(log).not.toHaveBeenCalledWith(
+			expect.stringContaining("pictures")
+		);
 	});
 });

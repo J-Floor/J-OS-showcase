@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "3b951f6b8e1d",
+	version: "bcb1c4a5c53f",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -4619,9 +4619,9 @@ export const manifest: Manifest = {
 			action: "approve",
 			target: "id",
 			describe:
-				"Approve a pending congratulations or opinion suggestion, with the wording the board chose. Approving an opinion puts a slide on the TV for four weeks, and keeps only the messages the slide shows.",
+				"Approve a pending congratulations or opinion suggestion, with the wording the board chose. An opinion's slide shows on the TV for four weeks, and only the messages on it are kept. A congratulations slide shows for two weeks when showOnTv is set.",
 			whenToUse:
-				"Use when the board okays a congratulations message or an opinion taken from chat. An approved opinion's slide shows on the TV for four weeks; its messages not on the slide are deleted from the record. Read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
+				"Use when the board okays a congratulations message or an opinion taken from chat. For congratulations, pass showOnTv to put the slide on the TV for two weeks, with the link from the message and the picture given; without it nothing shows. An opinion's slide always shows, for four weeks, and its messages not on the slide are deleted from the record: read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
 			approval: ["delete"],
 			approvalWhenArgs: ["opinion"],
 			next: ["suggestions.list"],
@@ -4672,6 +4672,19 @@ export const manifest: Manifest = {
 						},
 						optional: true,
 					},
+					pictureId: {
+						fieldType: {
+							type: "id",
+							tableName: "_storage",
+						},
+						optional: true,
+					},
+					showOnTv: {
+						fieldType: {
+							type: "boolean",
+						},
+						optional: true,
+					},
 					opinion: {
 						fieldType: {
 							type: "object",
@@ -4719,9 +4732,9 @@ export const manifest: Manifest = {
 			action: "approve",
 			target: "id",
 			describe:
-				"Approve a pending event suggestion and create the event from it.",
+				"Approve a pending event suggestion and create the event from it. Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
 			whenToUse:
-				"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves.",
+				"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves. Pass link for its registration page and showOnTv to put it on the TV; the picture the bot posted with it is kept for the event.",
 			approval: ["notify"],
 			next: ["events.list"],
 			module: "suggestions",
@@ -4758,6 +4771,25 @@ export const manifest: Manifest = {
 					description: {
 						fieldType: {
 							type: "string",
+						},
+						optional: true,
+					},
+					link: {
+						fieldType: {
+							type: "string",
+						},
+						optional: true,
+					},
+					pictureId: {
+						fieldType: {
+							type: "id",
+							tableName: "_storage",
+						},
+						optional: true,
+					},
+					showOnTv: {
+						fieldType: {
+							type: "boolean",
 						},
 						optional: true,
 					},

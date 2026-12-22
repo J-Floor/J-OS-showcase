@@ -42,6 +42,22 @@ export const urlsBySource = {
 		fromTexts([doc.description]),
 	itemTypes: (doc: Doc<"itemTypes">) => fromTexts([doc.description]),
 	items: (doc: Doc<"items">) => fromTexts([doc.description]),
+	chatSuggestions: (doc: Doc<"chatSuggestions">) =>
+		fromTexts(
+			[
+				doc.payload.kind === "event"
+					? doc.payload.event.description
+					: undefined,
+			],
+			[
+				doc.payload.kind === "event"
+					? doc.payload.event.link
+					: undefined,
+				doc.payload.kind === "congrats"
+					? doc.payload.congrats.link
+					: undefined,
+			]
+		),
 } as const;
 
 export type LinkSourceTable = keyof typeof urlsBySource;

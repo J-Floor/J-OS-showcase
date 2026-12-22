@@ -44,6 +44,7 @@ const RETIRED = new Set<string>([
 
 /** Public functions added after the recording, with the gate each must have. */
 const ADDED: Record<string, Gate> = {
+	"chatSuggestions.ts:pictureUrl": ["admin", "board"],
 	"people.ts:listHosts": ["admin", "board"],
 	"tasks.ts:updateMany": ["admin", "board", "core"],
 	"tasks.ts:removeMany": ["admin", "board", "core"],

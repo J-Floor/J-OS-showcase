@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { describePostError, postJson } from "./post.ts";
+import { describePostError, postJson, postPicture } from "./post.ts";
 
 const OK = 200;
 const BAD_REQUEST = 400;
@@ -103,5 +103,54 @@ describe("postJson", () => {
 		expect(message).not.toContain("secret chat body");
 		expect(fetcher).toHaveBeenCalledTimes(3);
 		expect(sleep.mock.calls).toEqual([[2000], [8000]]);
+	});
+});
+
+describe("postPicture", () => {
+	it("sends the bytes with their type and the encoded source key", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(OK)));
+		const bytes = new Uint8Array([1, 2, 3]);
+		await postPicture(
+			"https://x.example.com/chat/picture",
+			"s3",
+			{
+				bytes,
+				contentType: "image/webp",
+				sourceKey: "event:https://luma.com/sample-event",
+			},
+			{ fetcher }
+		);
+		const [url, init] = fetcher.mock.calls[0] as unknown as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("https://x.example.com/chat/picture");
+		expect(init.method).toBe("POST");
+		expect(init.headers).toEqual({
+			"content-type": "image/webp",
+			authorization: "Bearer s3",
+			"x-source-key": encodeURIComponent(
+				"event:https://luma.com/sample-event"
+			),
+		});
+		expect(init.body).toEqual(bytes);
+	});
+	it("does not retry a 400 from the picture route", async () => {
+		const fetcher = vi.fn(() => Promise.resolve(reply(BAD_REQUEST)));
+		const result = await postPicture(
+			"https://x.example.com/chat/picture",
+			"s",
+			{
+				bytes: new Uint8Array([1]),
+				contentType: "image/png",
+				sourceKey: "event:x",
+			},
+			{ fetcher, sleep: () => Promise.resolve() }
+		);
+		expect(result._unsafeUnwrapErr()).toEqual({
+			kind: "rejected",
+			status: 400,
+		});
+		expect(fetcher).toHaveBeenCalledTimes(1);
 	});
 });

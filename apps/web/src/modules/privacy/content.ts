@@ -58,7 +58,7 @@ export const PRIVACY_SECTIONS: readonly {
 			},
 			{
 				kind: "p",
-				text: "If you are in the J floor group chat, a J floor account in the chat reads its messages. A program on our own server looks for event announcements, founder milestones and discussions. To show the Board who wrote a message it suggests, it sends the app a code made from the sender's phone number, which the app compares with the numbers in people's accounts; the number itself stays on our server. The messages never leave our server for this; they are deleted after 30 days. Only the messages a suggestion is based on are copied into the app, for the Board to review.",
+				text: "If you are in the J floor group chat, a J floor account in the chat reads its messages. A program on our own server looks for event announcements, founder milestones and discussions. To show the Board who wrote a message it suggests, it sends the app a code made from the sender's phone number, which the app compares with the numbers in people's accounts; the number itself stays on our server. The messages never leave our server for this; they are deleted after 30 days. Only the messages a suggestion is based on, including a picture posted with one, are copied into the app, for the Board to review.",
 			},
 		],
 	},

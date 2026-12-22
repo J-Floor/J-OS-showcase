@@ -1,7 +1,7 @@
 import { normalizeMessageContent, type proto } from "@whiskeysockets/baileys";
 
+import type { StoredMessage } from "../chat.ts";
 import { hashOf } from "../hashOf.ts";
-import type { StoredMessage } from "../store.ts";
 
 const SECONDS = 1000;
 
@@ -22,6 +22,12 @@ type LinkedText = {
 /** A picture, video or file: only its caption is read. */
 type Captioned = { caption?: string | null } & Quoting;
 
+/** A picture message: its caption, and the type WhatsApp gives the image. */
+type Picture = Captioned & {
+	mimetype?: string | null;
+	viewOnce?: boolean | null;
+};
+
 /** The WhatsApp message fields the bot reads (a subset of Baileys' WAMessage). */
 export type RawMessage = {
 	key: {
@@ -37,10 +43,13 @@ export type RawMessage = {
 	message?: {
 		conversation?: string | null;
 		extendedTextMessage?: LinkedText | null;
-		imageMessage?: Captioned | null;
+		imageMessage?: Picture | null;
 		videoMessage?: Captioned | null;
 		documentMessage?: Captioned | null;
 		ephemeralMessage?: { message?: RawMessage["message"] } | null;
+		viewOnceMessage?: { message?: RawMessage["message"] } | null;
+		viewOnceMessageV2?: { message?: RawMessage["message"] } | null;
+		viewOnceMessageV2Extension?: { message?: RawMessage["message"] } | null;
 	} | null;
 };
 
@@ -87,6 +96,29 @@ function textOf(message: RawMessage["message"]): string | null {
 	);
 }
 
+/** A view-once message: WhatsApp's wrappers around it, or the image's own flag. */
+function isWrappedViewOnce(message: RawMessage["message"]): boolean {
+	return [
+		message?.viewOnceMessage,
+		message?.viewOnceMessageV2,
+		message?.viewOnceMessageV2Extension,
+	].some((wrapper) => wrapper !== null && wrapper !== undefined);
+}
+
+function isViewOnce(message: RawMessage["message"]): boolean {
+	if (isWrappedViewOnce(message)) return true;
+	if (message?.ephemeralMessage)
+		return isViewOnce(message.ephemeralMessage.message);
+	return unwrapped(message)?.imageMessage?.viewOnce === true;
+}
+
+/** The image of a captioned picture: the only picture the bot keeps, never a view-once one. */
+export function pictureOf(raw: RawMessage): Picture | null {
+	if (isViewOnce(raw.message)) return null;
+	const image = unwrapped(raw.message)?.imageMessage;
+	return image?.caption ? image : null;
+}
+
 function isWatched(key: RawMessage["key"], groupId: string): boolean {
 	return key.remoteJid === groupId && !key.fromMe && !!key.id;
 }
@@ -117,6 +149,7 @@ export function toStoredMessage(
 		return null;
 	return {
 		id: key.id ?? "",
+		chatId: groupId,
 		sentAt: sentAt * SECONDS,
 		senderHash: hashOf(salt, sender),
 		senderName: raw.pushName ?? "",

@@ -111,3 +111,64 @@ describe("discardUnheldUpload", () => {
 		expect(await isStored(backend, fileId)).toBe(false);
 	});
 });
+
+describe("isBlobHeld and chat suggestions", () => {
+	it("holds a picture a pending suggestion holds", async () => {
+		const backend = convexTest(schema, modules);
+		const fileId = await storeFile(backend);
+		await backend.run((context) =>
+			context.db.insert("chatSuggestions", {
+				sourceKey: "event:held",
+				kind: "event",
+				status: "pending",
+				payload: {
+					kind: "event",
+					event: {
+						name: "Demo night",
+						eventKind: "new",
+						dateAgreed: true,
+						timeGuessed: false,
+						atJfloorScore: 0.9,
+					},
+				},
+				citedMessages: [],
+				confidence: 0.9,
+				firstSeenAt: 1,
+				pictureId: fileId,
+			})
+		);
+		expect(
+			await backend.run((context) => isBlobHeld(context, fileId))
+		).toBe(true);
+	});
+	it("does not count the suggestion that is handing the picture over", async () => {
+		const backend = convexTest(schema, modules);
+		const fileId = await storeFile(backend);
+		const suggestionId = await backend.run((context) =>
+			context.db.insert("chatSuggestions", {
+				sourceKey: "event:handing",
+				kind: "event",
+				status: "pending",
+				payload: {
+					kind: "event",
+					event: {
+						name: "Demo night",
+						eventKind: "new",
+						dateAgreed: true,
+						timeGuessed: false,
+						atJfloorScore: 0.9,
+					},
+				},
+				citedMessages: [],
+				confidence: 0.9,
+				firstSeenAt: 1,
+				pictureId: fileId,
+			})
+		);
+		expect(
+			await backend.run((context) =>
+				isBlobHeld(context, fileId, suggestionId)
+			)
+		).toBe(false);
+	});
+});

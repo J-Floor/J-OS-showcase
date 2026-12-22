@@ -8,6 +8,7 @@
 export const CHAT_PATHS = {
 	suggestions: "/chat/suggestions",
 	heartbeat: "/chat/heartbeat",
+	picture: "/chat/picture",
 } as const;
 /** Suggestions per POST. */
 export const BATCH_MAX = 200;
@@ -22,6 +23,21 @@ export const SOURCE_KEY_MAX = 2000;
 export const DESCRIPTION_MAX = 1000;
 
 export const EVENT_KINDS = ["new", "change", "cancel"] as const;
+
+/** The picture types the app accepts for a suggestion. */
+export const PICTURE_TYPES = [
+	"image/jpeg",
+	"image/png",
+	"image/webp",
+	"image/gif",
+] as const;
+const BYTES_PER_MIB = 1_048_576;
+const PICTURE_MAX_MIB = 8;
+/** A picture's bytes: the app refuses a larger one. */
+/** 8 MiB, in bytes. */
+export const PICTURE_MAX_BYTES = PICTURE_MAX_MIB * BYTES_PER_MIB;
+/** A Luma link's canonical URL, as the suggestion's link. */
+export const LINK_MAX = 2000;
 
 export type CitedMessage = {
 	messageId: string;
@@ -46,6 +62,16 @@ export type EventPayload = {
 	dateAgreed: boolean;
 	timeGuessed: boolean;
 	atJfloorScore: number;
+	/** The last day of the event, only when it is not on `date` nor the night after. */
+	endDate?: string;
+	/** Luma events only: the page's description, at most DESCRIPTION_MAX. */
+	description?: string;
+	/** Luma events only: the canonical page, without query. */
+	link?: string;
+	/** The name of the site the event was found on, such as "Luma"; absent for an event the models found. */
+	foundOn?: string;
+	/** Only ever true: the page hides the place and no message or page says J floor, so the app asks for a "Check place". */
+	placeUnknown?: true;
 };
 
 type CongratsPayload = {

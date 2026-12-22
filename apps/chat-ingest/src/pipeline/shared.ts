@@ -1,12 +1,5 @@
+import type { StoredMessage } from "../chat.ts";
 import type { CitedMessage } from "../contract.ts";
-import type { createOllamaChat } from "../models/ollamaChat.ts";
-import type { createSidecar } from "../models/sidecar.ts";
-import type { createSystemOne } from "../models/systemOne.ts";
-import type { StoredMessage } from "../store.ts";
-
-export type SystemOne = ReturnType<typeof createSystemOne>;
-export type Chat = ReturnType<typeof createOllamaChat>;
-export type Sidecar = ReturnType<typeof createSidecar>;
 
 export const MS_PER_DAY = 86_400_000;
 

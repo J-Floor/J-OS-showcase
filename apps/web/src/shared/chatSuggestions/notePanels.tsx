@@ -1,20 +1,41 @@
 import { Input, TextArea } from "@j-os/design-system";
-import { createSignal, untrack } from "solid-js";
+import type { Result } from "neverthrow";
+import { type Accessor, createMemo, createSignal, untrack } from "solid-js";
 
 import type { Id } from "../../../convex/_generated/dataModel";
+import {
+	checkCongrats,
+	type CongratsText,
+	congratsLink,
+	congratsSlideHtml,
+} from "../../../convex/lib/chat/congratsSlide.ts";
+import { CONGRATS_TV_MS } from "../../../convex/lib/chat/constants.ts";
+import {
+	chatMessages,
+	type ChatError,
+} from "../../../convex/lib/errors/chat.ts";
 import { displayName } from "../../../convex/lib/names.ts";
 import { DESCRIPTION_MAX, NAME_MAX } from "../../../convex/lib/validate.ts";
 import { RosterPicker } from "../components/RosterPicker.tsx";
 import { useLogPeople } from "../log/LogResults.tsx";
+import { formatDate } from "../time.ts";
 
+import {
+	PICTURE_UPLOADING_REASON,
+	PictureField,
+	type PictureChoice,
+	createPictureField,
+} from "./PictureField.tsx";
 import {
 	ReviewBody,
 	ReviewFooter,
 	type PanelProps,
 	type Suggestion,
 } from "./reviewParts.tsx";
-import { quoteIsVerbatim } from "./suggestionFields.ts";
+import { SLIDE_FONTS } from "./slideFonts.ts";
+import { SlideSection } from "./SlideSection.tsx";
 import styles from "./SuggestionSheet.module.scss";
+import type { SuggestionActions } from "./useSuggestionActions.ts";
 
 type CongratsPayload = Extract<
 	Suggestion["payload"],
@@ -63,68 +84,161 @@ function FounderFields(props: {
 	);
 }
 
-/** A founder milestone: who it is (matched by phone number, or picked), the name, the quote (it must stay word for word from
- *  the chat) and what they asked for. */
+/** Whether a check failed on the text itself: a quote or an ask the chat does not have word for word. */
+function isTextChanged(outcome: Result<void, ChatError>): boolean {
+	return outcome.isErr() && outcome.error.type === "SuggestionTextChanged";
+}
+
+/** The congrats' checks on the wording: the reason Approve is off, and which field has words the chat does not have. The backend's own check decides; this only asks it field by field. */
+function createCongratsChecks(
+	row: Accessor<Suggestion>,
+	text: Accessor<CongratsText>,
+	picture: { hasPicture: Accessor<boolean>; isUploading: Accessor<boolean> }
+) {
+	const hasPicture = picture.hasPicture;
+	const check = createMemo(() =>
+		checkCongrats(row().citedMessages, text(), hasPicture())
+	);
+	/** Why Approve is off: a picture still uploading, or the backend's reason. */
+	function reason(): string | undefined {
+		if (picture.isUploading()) return PICTURE_UPLOADING_REASON;
+		const outcome = check();
+		return outcome.isErr() ? chatMessages[outcome.error.type] : undefined;
+	}
+	const isQuoteChanged = createMemo(() =>
+		isTextChanged(
+			checkCongrats(
+				row().citedMessages,
+				{ ...text(), ask: undefined },
+				hasPicture()
+			)
+		)
+	);
+	const isAskChanged = createMemo(
+		() => !isQuoteChanged() && isTextChanged(check())
+	);
+	return { reason, isQuoteChanged, isAskChanged };
+}
+
+/** The slide as the approval would put it on the TV: the wording, the picture the board holds and the first link of the messages. */
+function createCongratsSlide(
+	row: Accessor<Suggestion>,
+	text: Accessor<CongratsText>,
+	picture: Accessor<string | undefined>
+) {
+	return createMemo(() =>
+		congratsSlideHtml({
+			...text(),
+			link: congratsLink(row().citedMessages),
+			picture: picture(),
+			fonts: SLIDE_FONTS,
+		})
+	);
+}
+
+/** Approve: the wording, the TV, and the picture the board holds. The picture is kept once the approval went through. */
+function approveCongrats(request: {
+	actions: SuggestionActions;
+	row: Suggestion;
+	founder: Founder;
+	text: CongratsText;
+	picture: PictureChoice;
+}): Promise<boolean> {
+	const { actions, row, founder, text, picture } = request;
+	const pictureId = picture.pictureId();
+	return actions
+		.approve({
+			id: row._id,
+			congrats: {
+				founderName: text.founderName,
+				...(founder.id ? { founderId: founder.id } : {}),
+				quote: text.quote,
+				...(text.ask ? { ask: text.ask } : {}),
+			},
+			showOnTv: true,
+			...(pictureId ? { pictureId } : {}),
+		})
+		.then((decided) => {
+			if (decided) picture.approved();
+			return decided;
+		});
+}
+
+/** A founder milestone: who it is (matched by phone number, or picked), the name, the quote and the ask, which must stay word for word from the chat, a photo, and the slide as it will show on the TV. Approve sends the wording and shows the slide for two weeks; the reason it is off is the backend's own check. */
 export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 	const initial = untrack(() => props.payload());
+	const until = `On the TV until ${formatDate(Date.now() + CONGRATS_TV_MS)}.`;
+	/** How long it shows, and where its code leads: nobody can read a QR code. */
+	function slideLine(): string {
+		const link = congratsLink(props.row().citedMessages);
+		return link === undefined ? until : `${until} The code opens ${link}`;
+	}
 	const [founder, setFounder] = createSignal<Founder>({
 		id: initial.founderId,
 		name: initial.founderName,
 	});
 	const [quote, setQuote] = createSignal(initial.quote);
 	const [ask, setAsk] = createSignal(initial.ask ?? "");
-	function isVerbatim(): boolean {
-		return quoteIsVerbatim(quote().trim(), props.row().citedMessages);
-	}
-	function isAskVerbatim(): boolean {
-		return quoteIsVerbatim(ask().trim(), props.row().citedMessages);
-	}
-	function reason(): string | undefined {
-		return founder().name.trim() === "" || quote().trim() === ""
-			? "Add the founder and the quote first"
-			: undefined;
-	}
-	function approve(): Promise<boolean> {
-		const askText = ask().trim();
-		const { id: founderId } = founder();
-		return props.actions.approve({
-			id: props.row()._id,
-			congrats: {
-				founderName: founder().name.trim(),
-				...(founderId ? { founderId } : {}),
-				quote: quote().trim(),
-				...(askText === "" ? {} : { ask: askText }),
-			},
-		});
-	}
+	const picture = createPictureField(() => props.row());
+	const text = createMemo(() => ({
+		founderName: founder().name.trim(),
+		quote: quote().trim(),
+		ask: ask().trim() || undefined,
+	}));
+	const checks = createCongratsChecks(() => props.row(), text, {
+		hasPicture: () => picture.pictureId() !== undefined,
+		isUploading: () => picture.isUploading(),
+	});
+	const slide = createCongratsSlide(
+		() => props.row(),
+		text,
+		() => picture.shownUrl()
+	);
 	return (
 		<>
-			<ReviewBody row={props.row()}>
+			<ReviewBody
+				row={props.row()}
+				slide={() => (
+					<SlideSection srcdoc={slide} untilLine={slideLine} />
+				)}
+			>
 				<div class={styles.form}>
 					<FounderFields founder={founder()} onChange={setFounder} />
 					<TextArea
 						label="Quote"
 						maxLength={DESCRIPTION_MAX}
-						invalid={!isVerbatim()}
-						errorText="Not verbatim: this text is not in the message."
+						invalid={checks.isQuoteChanged()}
+						errorText={chatMessages.SuggestionTextChanged}
 						value={quote()}
 						onInput={setQuote}
 					/>
 					<TextArea
 						label="Ask"
 						maxLength={DESCRIPTION_MAX}
-						invalid={!isAskVerbatim()}
-						errorText="Not verbatim: this text is not in the message."
+						invalid={checks.isAskChanged()}
+						errorText={chatMessages.SuggestionTextChanged}
 						value={ask()}
 						onInput={setAsk}
 					/>
+					<PictureField label="Photo" picture={picture} />
 				</div>
 			</ReviewBody>
 			<ReviewFooter
 				row={props.row()}
 				actions={props.actions}
 				onDecided={props.onDecided}
-				primary={{ label: "Approve", run: approve, reason: reason() }}
+				primary={{
+					label: "Approve",
+					run: () =>
+						approveCongrats({
+							actions: props.actions,
+							row: props.row(),
+							founder: founder(),
+							text: text(),
+							picture,
+						}),
+					reason: checks.reason(),
+				}}
 			/>
 		</>
 	);

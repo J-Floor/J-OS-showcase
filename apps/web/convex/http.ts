@@ -8,6 +8,8 @@ import { rdapLookup } from "./cli/loginInternal.ts";
 import { cliLoginUrl, siteUrl } from "./emails/urls.ts";
 import { CHAT_PATHS } from "./lib/chat/constants.ts";
 import { handleChatPost } from "./lib/chat/http.ts";
+import { handlePicturePost } from "./lib/chat/pictureHttp.ts";
+import { pictureRouteDeps } from "./lib/chat/pictureRoute.ts";
 import { parseBatch, parseHeartbeat } from "./lib/chat/suggestion.ts";
 import {
 	CLI_LOGIN_HEADERS,
@@ -177,6 +179,18 @@ chatRoute("heartbeat", parseHeartbeat, (context, heartbeat) =>
 		now: Date.now(),
 	})
 );
+
+/** The chat bot's picture for a pending event: the same gate as the other chat routes, then the image is stored and attached. */
+http.route({
+	path: CHAT_PATHS.picture,
+	method: "POST",
+	handler: httpAction((context, request) =>
+		handlePicturePost(
+			request,
+			pictureRouteDeps(context, process.env.CHAT_INGEST_SECRET)
+		)
+	),
+});
 
 /** The pairing start handler's dependencies, bound to one request's Convex context. */
 function pairStartDeps(context: HttpContext): PairingStartDeps<unknown> {

@@ -85,9 +85,13 @@ function recordLastMessage(store: ListenerStore, sentAt: number): void {
 	if (sentAt > last) store.setMeta(META_KEYS.lastMessageAt, String(sentAt));
 }
 
-/** Stores the watched group's messages. */
-export function routeUpsert(messages: RawMessage[], routing: Routing): void {
+/** Stores the watched group's messages; returns the ones it stored. */
+export function routeUpsert(
+	messages: RawMessage[],
+	routing: Routing
+): RawMessage[] {
 	const { store } = routing;
+	const kept: RawMessage[] = [];
 	for (const raw of messages) {
 		const stored = toStoredMessage(
 			raw,
@@ -99,7 +103,9 @@ export function routeUpsert(messages: RawMessage[], routing: Routing): void {
 		if (stored.senderName !== "")
 			store.nameSender(stored.senderHash, stored.senderName);
 		recordLastMessage(store, stored.sentAt);
+		kept.push(raw);
 	}
+	return kept;
 }
 
 /** The contact fields the bot reads (a subset of Baileys' Contact). */
