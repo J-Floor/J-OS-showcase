@@ -53,6 +53,7 @@ import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { AbilityProvider } from "../../../lib/ability.tsx";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { formatDateIn } from "../../../shared/time.ts";
+import { OpenLinkProvider } from "../../../shell/entity/OpenLinkProvider.tsx";
 import { perksEntity } from "../entity.ts";
 
 import { RequestSheet } from "./RequestSheet.tsx";
@@ -113,12 +114,14 @@ function renderSheet(
 					<ShortcutPeekProvider>
 						<ShortcutPeekButton />
 						<AbilityProvider role={props.role ?? "board"}>
-							<RequestSheet
-								open={props.open ?? true}
-								onOpenChange={() => {}}
-								request={props.request}
-								loading={props.loading}
-							/>
+							<OpenLinkProvider>
+								<RequestSheet
+									open={props.open ?? true}
+									onOpenChange={() => {}}
+									request={props.request}
+									loading={props.loading}
+								/>
+							</OpenLinkProvider>
 						</AbilityProvider>
 					</ShortcutPeekProvider>
 				)}
@@ -206,7 +209,7 @@ test("the requester opens their person's peek, morphing from their row", async (
 
 test("the perk opens its peek, morphing from its row", async () => {
 	const history = renderSheet();
-	const perk = within(sheet()).getByRole("button", {
+	const perk = within(sheet()).getByRole("link", {
 		name: /Acme Cloud · Cloud credits/,
 	});
 	expect(perk.closest(`[${MORPH_OF}]`)).toHaveAttribute(MORPH_OF, "perk1");
@@ -222,7 +225,7 @@ test("the perk warms its peek on a press, a touch included: a touch has no hover
 		.mockResolvedValue(undefined as never);
 	try {
 		renderSheet();
-		const perk = within(sheet()).getByRole("button", {
+		const perk = within(sheet()).getByRole("link", {
 			name: /Acme Cloud · Cloud credits/,
 		});
 		expect(preload).not.toHaveBeenCalled();
@@ -240,7 +243,7 @@ test("resting the pointer on the perk warms its peek", () => {
 		.mockResolvedValue(undefined as never);
 	try {
 		renderSheet();
-		const perk = within(sheet()).getByRole("button", {
+		const perk = within(sheet()).getByRole("link", {
 			name: /Acme Cloud · Cloud credits/,
 		});
 		fireEvent.pointerEnter(perk, { pointerType: "mouse" });

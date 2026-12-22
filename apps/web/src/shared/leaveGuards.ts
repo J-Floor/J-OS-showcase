@@ -1,5 +1,8 @@
-import { useBeforeLeave } from "@solidjs/router";
+import { type BeforeLeaveEventArgs, useBeforeLeave } from "@solidjs/router";
 import { createContext, onCleanup, useContext } from "solid-js";
+
+import { usePeek } from "./entity/PeekContext.tsx";
+import { PEEK_PARAM } from "./entity/peekParam.ts";
 
 /**
  * Asked before the app leaves where it is (a page, a tab, a sheet's URL,
@@ -9,9 +12,30 @@ import { createContext, onCleanup, useContext } from "solid-js";
 type LeaveGuard = (proceed: () => void) => boolean;
 
 type LeaveGuardRegistry = {
-	/** Asks `shouldHold` until the caller's owner is disposed. */
-	add: (shouldHold: LeaveGuard) => void;
+	/** Asks `shouldHold` until the caller's owner is disposed. A guard on the
+	 *  page itself is not asked when only the peek over it changes. */
+	add: (shouldHold: LeaveGuard, place: "page" | "peek") => void;
 };
+
+/** The address without the peek over it, for comparing two of them. */
+function pageUnder(address: string): string {
+	const url = new URL(address, "https://page.invalid");
+	url.searchParams.delete(PEEK_PARAM);
+	url.searchParams.sort();
+	return `${url.pathname}${url.search}`;
+}
+
+/** Whether the page stays and only the peek over it opens, closes or steps to
+ *  another record: what is typed on the page is safe, what is typed in the
+ *  peek is not. Back and Forward come as a number of steps, with the address
+ *  already moved on. */
+function isPageStaying({ from, to }: BeforeLeaveEventArgs): boolean {
+	const target =
+		typeof to === "number"
+			? `${window.location.pathname}${window.location.search}`
+			: to;
+	return pageUnder(target) === pageUnder(`${from.pathname}${from.search}`);
+}
 
 /**
  * The shell's one router leave listener, asking every registered guard.
@@ -20,10 +44,12 @@ type LeaveGuardRegistry = {
  * through that hook, which animates it then.
  */
 export function createLeaveGuards(): LeaveGuardRegistry {
-	const guards = new Set<LeaveGuard>();
+	const guards = new Map<LeaveGuard, "page" | "peek">();
 	useBeforeLeave((event) => {
 		if (event.defaultPrevented) return;
-		for (const shouldHold of guards) {
+		const isPageSafe = isPageStaying(event);
+		for (const [shouldHold, place] of guards) {
+			if (place === "page" && isPageSafe) continue;
 			if (
 				shouldHold(() => {
 					event.retry();
@@ -35,8 +61,8 @@ export function createLeaveGuards(): LeaveGuardRegistry {
 		}
 	});
 	return {
-		add(shouldHold) {
-			guards.add(shouldHold);
+		add(shouldHold, place) {
+			guards.set(shouldHold, place);
 			onCleanup(() => guards.delete(shouldHold));
 		},
 	};
@@ -48,5 +74,6 @@ export const LeaveGuards = createContext<LeaveGuardRegistry>();
 
 /** Asks `shouldHold` before every leave while the caller lives. */
 export function useLeaveGuard(shouldHold: LeaveGuard): void {
-	useContext(LeaveGuards)?.add(shouldHold);
+	const place = usePeek() === undefined ? "page" : "peek";
+	useContext(LeaveGuards)?.add(shouldHold, place);
 }

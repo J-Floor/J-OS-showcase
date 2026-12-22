@@ -10,6 +10,7 @@ import {
 	Router,
 	createMemoryHistory,
 	useLocation,
+	useBeforeLeave,
 	useNavigate,
 	useSearchParams,
 } from "@solidjs/router";
@@ -914,4 +915,94 @@ test("a vanish judged after the selection is disposed writes nothing to the URL"
 		setTimeout(resolve, 20);
 	});
 	expect(bag.search?.()).toContain("x=a1");
+});
+
+test("Back from a cold link asks the leave listeners: what was typed in the sheet can be held", async () => {
+	window.history.replaceState({ _depth: 0 }, "", "/start");
+	const [rows] = createSignal<Row[] | undefined>([rowA]);
+	const bag: Bag & { navigate?: ReturnType<typeof useNavigate> } = {};
+	const didAsk = vi.fn((event: { preventDefault: () => void }) => {
+		event.preventDefault();
+	});
+	let isTyped = false;
+	function Harness() {
+		bag.navigate = useNavigate();
+		useBeforeLeave((event) => {
+			if (isTyped) didAsk(event);
+		});
+		bag.sel = createEntitySelection<Row>({ rows, param: "x" });
+		return null;
+	}
+	render(() =>
+		createComponent(Router, {
+			children: { path: "*", component: Harness },
+		})
+	);
+	// The one entry of the tab, as a link opened from an email.
+	bag.navigate?.("/events?x=a1", { replace: true });
+	await waitFor(() => {
+		expect(bag.sel?.open()).toBe(true);
+	});
+	isTyped = true;
+	window.history.back();
+	await waitFor(() => {
+		expect(didAsk).toHaveBeenCalledOnce();
+	});
+	await waitFor(() => {
+		expect(window.location.search).toBe("?x=a1");
+	});
+	expect(bag.sel?.open()).toBe(true);
+});
+
+test("after a reload with a peek over a sheet, closing the peek leaves the sheet, and Back then closes it", async () => {
+	const [rows] = createSignal<Row[] | undefined>([rowA, rowB]);
+	const sheet: Bag & { navigate?: ReturnType<typeof useNavigate> } = {};
+	const peek: Bag = {};
+	const [mounted, setMounted] = createSignal(false);
+	function Harness() {
+		sheet.navigate = useNavigate();
+		createEffect(() => {
+			if (!mounted()) return;
+			untrack(() => {
+				sheet.sel = createEntitySelection<Row>({ rows, param: "x" });
+				peek.sel = createEntitySelection<Row>({ rows, param: "open" });
+			});
+		});
+		return null;
+	}
+	window.history.replaceState({ _depth: 0 }, "", "/events");
+	render(() =>
+		createComponent(Router, {
+			children: { path: "*", component: Harness },
+		})
+	);
+	// The entries a reload finds: the list, the sheet, the peek over it.
+	sheet.navigate?.("/events?x=a1");
+	await waitFor(() => {
+		expect(window.location.search).toBe("?x=a1");
+	});
+	sheet.navigate?.("/events?x=a1&open=b1", {
+		state: pushedOpenState("open"),
+	});
+	await waitFor(() => {
+		expect(window.location.search).toBe("?x=a1&open=b1");
+	});
+	setMounted(true);
+	await waitFor(() => {
+		expect(peek.sel?.open()).toBe(true);
+	});
+
+	peek.sel?.close();
+	await waitFor(() => {
+		expect(peek.sel?.open()).toBe(false);
+	});
+	expect(window.location.search).toBe("?x=a1");
+	expect(sheet.sel?.open()).toBe(true);
+
+	sheet.sel?.close();
+	await waitFor(() => {
+		expect(sheet.sel?.open()).toBe(false);
+	});
+	expect(window.location.pathname).toBe("/events");
+	expect(window.location.search).toBe("");
 });

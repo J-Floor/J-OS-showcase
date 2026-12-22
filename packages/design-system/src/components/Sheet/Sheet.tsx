@@ -104,9 +104,9 @@ export type SheetRootProps = OverlayOpenProps &
 		 * Hands over `ask(onDiscard)`, which opens the discard dialog for a
 		 * way out the sheet cannot hear itself (the router leaving the
 		 * page): Discard runs `onDiscard` instead of closing, Keep editing
-		 * drops it. `onDiscard` is expected to close the sheet; one that
-		 * shows another record in it instead passes `{ staysOpen: true }`,
-		 * and the sheet comes back.
+		 * drops it. `onDiscard` is expected to close the sheet, or to
+		 * show another record in it (`morphId` changes), and the sheet comes
+		 * back. One that may do neither passes `{ staysOpen: true }`.
 		 */
 		discardRef?: ((ask: AskToDiscard) => void) | undefined;
 		/** The tracker its parts report saves to, for fields built outside
@@ -301,6 +301,16 @@ function createCloseGuard(props: SheetRootProps) {
 		if (isAsking() && props.confirmClose?.() === false)
 			untrack(keepEditing);
 	});
+	// Discard went on to another record in the same sheet: it comes back.
+	createEffect(
+		on(
+			() => props.morphId,
+			() => {
+				if (!isAsking()) setAside(false);
+			},
+			{ defer: true }
+		)
+	);
 	return {
 		isAside,
 		isAsking,

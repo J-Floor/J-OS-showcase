@@ -1,11 +1,29 @@
 // @vitest-environment happy-dom
 import { HOVER_INTENT_MS, MORPH_OF, MORPH_OPENER } from "@j-os/design-system";
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import type { JSX } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
+
+import { OpenLinkContext } from "../entity/openLink.tsx";
 
 import { PersonListItem } from "./PersonListItem.tsx";
 
-afterEach(cleanup);
+const HREF = "/community?person=person1";
+const open = vi.fn();
+const warm = vi.fn();
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+/** Renders under a link opener that only notes what it is asked. */
+function renderLinked(ui: () => JSX.Element) {
+	return render(() => (
+		<OpenLinkContext.Provider value={{ open, warm }}>
+			{ui()}
+		</OpenLinkContext.Provider>
+	));
+}
 
 test("renders the name, the detail line and the trailing slot", () => {
 	render(() => (
@@ -48,17 +66,15 @@ test("without an opener the row is no button and morphs as nothing", () => {
 });
 
 test("with an opener a click on the person opens them", () => {
-	const open = vi.fn();
-	render(() => (
-		<PersonListItem name="Eve Example" open={open} morphOf="person1" />
+	renderLinked(() => (
+		<PersonListItem name="Eve Example" href={HREF} morphOf="person1" />
 	));
 	fireEvent.click(screen.getByRole("button", { name: /Eve Example/ }));
-	expect(open).toHaveBeenCalledTimes(1);
+	expect(open).toHaveBeenCalledExactlyOnceWith(HREF);
 });
 
 test("the opener is a real button, so Enter and Space open the person", () => {
-	const open = vi.fn();
-	render(() => <PersonListItem name="Fay Example" open={open} />);
+	renderLinked(() => <PersonListItem name="Fay Example" href={HREF} />);
 	const button = screen.getByRole("button", { name: /Fay Example/ });
 	expect(button.tagName).toBe("BUTTON");
 	expect(button).toHaveAttribute("type", "button");
@@ -67,8 +83,8 @@ test("the opener is a real button, so Enter and Space open the person", () => {
 });
 
 test("the whole row morphs as the record it opens", () => {
-	render(() => (
-		<PersonListItem name="Gil Example" open={() => {}} morphOf="request1">
+	renderLinked(() => (
+		<PersonListItem name="Gil Example" href={HREF} morphOf="request1">
 			<span>Pending</span>
 		</PersonListItem>
 	));
@@ -80,8 +96,8 @@ test("the whole row morphs as the record it opens", () => {
 });
 
 test("the person is the row's opener, so the row's record grows out of the whole row", () => {
-	render(() => (
-		<PersonListItem name="Hal Example" open={() => {}} morphOf="p1" />
+	renderLinked(() => (
+		<PersonListItem name="Hal Example" href={HREF} morphOf="p1" />
 	));
 	expect(screen.getByRole("button", { name: /Hal Example/ })).toHaveAttribute(
 		MORPH_OPENER
@@ -89,16 +105,15 @@ test("the person is the row's opener, so the row's record grows out of the whole
 });
 
 test("without a morph the person is no row's opener", () => {
-	render(() => <PersonListItem name="Hal Example" open={() => {}} />);
+	renderLinked(() => <PersonListItem name="Hal Example" href={HREF} />);
 	expect(
 		screen.getByRole("button", { name: /Hal Example/ })
 	).not.toHaveAttribute(MORPH_OPENER);
 });
 
 test("the trailing slot stays outside the opener: using it opens nothing", () => {
-	const open = vi.fn();
-	render(() => (
-		<PersonListItem name="Hal Example" open={open}>
+	renderLinked(() => (
+		<PersonListItem name="Hal Example" href={HREF}>
 			<button type="button">Status</button>
 		</PersonListItem>
 	));
@@ -111,36 +126,27 @@ test("the trailing slot stays outside the opener: using it opens nothing", () =>
 });
 
 test("a press on the person warms what it opens, a touch included: a touch has no hover", () => {
-	const warm = vi.fn();
-	render(() => (
-		<PersonListItem
-			name="Fay Example"
-			open={() => {}}
-			warm={warm}
-			morphOf="person2"
-		/>
+	renderLinked(() => (
+		<PersonListItem name="Fay Example" href={HREF} morphOf="person2" />
 	));
 	expect(warm).not.toHaveBeenCalled();
 	fireEvent.pointerDown(screen.getByRole("button", { name: /Fay Example/ }), {
 		pointerType: "touch",
 	});
-	expect(warm).toHaveBeenCalledTimes(1);
+	expect(warm).toHaveBeenCalledExactlyOnceWith(HREF);
 });
 
 test("resting the pointer on the person warms what it opens", () => {
 	vi.useFakeTimers();
 	try {
-		const warm = vi.fn();
-		render(() => (
-			<PersonListItem name="Gus Example" open={() => {}} warm={warm} />
-		));
+		renderLinked(() => <PersonListItem name="Gus Example" href={HREF} />);
 		fireEvent.pointerEnter(
 			screen.getByRole("button", { name: /Gus Example/ }),
 			{ pointerType: "mouse" }
 		);
 		expect(warm).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(HOVER_INTENT_MS);
-		expect(warm).toHaveBeenCalledTimes(1);
+		expect(warm).toHaveBeenCalledExactlyOnceWith(HREF);
 	} finally {
 		vi.useRealTimers();
 	}

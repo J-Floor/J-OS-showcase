@@ -587,7 +587,7 @@ test("a row naming an entity opens it as a peek over the sheet, which stays open
 	expect(markRead).toHaveBeenCalledWith({ id: "n1" });
 });
 
-test("a row naming an entity on the page on screen opens its sheet over the sheet, which stays open", async () => {
+test("a row naming an entity on the page on screen opens it as a peek too", async () => {
 	location.pathname = "/community";
 	head.data = [{ ...TASK, url: "/community?person=p1" }];
 	serve({ since: null });
@@ -595,9 +595,11 @@ test("a row naming an entity on the page on screen opens its sheet over the shee
 	renderList({ onClose });
 	await screen.findByText("New task assigned");
 	fireEvent.click(screen.getByRole("button", { name: /New task assigned/ }));
-	expect(navigate).toHaveBeenCalledWith("/community?person=p1", {
-		replace: false,
-	});
+	expect(setParams).toHaveBeenCalledWith(
+		{ open: "person:p1" },
+		{ state: pushedOpenState("open"), replace: false }
+	);
+	expect(navigate).not.toHaveBeenCalled();
 	expect(onClose).not.toHaveBeenCalled();
 });
 

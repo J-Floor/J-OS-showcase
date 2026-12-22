@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { MemoryRouter, Route } from "@solidjs/router";
+import {
+	MemoryRouter,
+	Route,
+	useNavigate,
+	useSearchParams,
+} from "@solidjs/router";
 import {
 	cleanup,
 	fireEvent,
@@ -24,6 +29,7 @@ import type { PerkRow } from "../../../convex/perks.ts";
 import { AbilityProvider } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
+import { createLeaveGuards, LeaveGuards } from "../../shared/leaveGuards.ts";
 
 import { perksEntity } from "./entity.ts";
 import { PerkPeek } from "./PerkPeek.tsx";
@@ -40,33 +46,55 @@ const perk = {
 	contactName: "Grace Hopper",
 } as unknown as PerkRow;
 
+const otherPerk = { ...perk, _id: "perk2", title: "Design credits" } as PerkRow;
+
+/** The perk the address names, as the peek host looks it up. */
+function useNamedPerk(): () => PerkRow {
+	const [params] = useSearchParams();
+	return () => (params.open === "perk:perk2" ? otherPerk : perk);
+}
+
+let navigate!: ReturnType<typeof useNavigate>;
+
 function renderPeek(onOpenChange: () => void) {
 	render(() => (
-		<MemoryRouter>
+		<MemoryRouter
+			root={(props) => {
+				navigate = useNavigate();
+				return (
+					<LeaveGuards.Provider value={createLeaveGuards()}>
+						{props.children}
+					</LeaveGuards.Provider>
+				);
+			}}
+		>
 			<Route
 				path="*"
-				component={() => (
-					<ConfirmProvider>
-						<AbilityProvider role="member">
-							<PeekContext.Provider
-								value={{
-									viewIn: {
-										label: "View in Perks",
-										href: "/perks?perk=perk1",
-									},
-								}}
-							>
-								<PerkPeek
-									row={perk}
-									loading={false}
-									open
-									prebuild={false}
-									onOpenChange={onOpenChange}
-								/>
-							</PeekContext.Provider>
-						</AbilityProvider>
-					</ConfirmProvider>
-				)}
+				component={() => {
+					const named = useNamedPerk();
+					return (
+						<ConfirmProvider>
+							<AbilityProvider role="member">
+								<PeekContext.Provider
+									value={{
+										viewIn: {
+											label: "View in Perks",
+											href: "/perks?perk=perk1",
+										},
+									}}
+								>
+									<PerkPeek
+										row={named()}
+										loading={false}
+										open
+										prebuild={false}
+										onOpenChange={onOpenChange}
+									/>
+								</PeekContext.Provider>
+							</AbilityProvider>
+						</ConfirmProvider>
+					);
+				}}
 			/>
 		</MemoryRouter>
 	));
@@ -104,4 +132,41 @@ test("closing the sheet calls onOpenChange(false)", async () => {
 	await waitFor(() => {
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
+});
+
+test("a note typed in the peek is asked about before another record takes its place", async () => {
+	renderPeek(() => {});
+	fireEvent.input(await screen.findByRole("textbox", { name: /^Note for/ }), {
+		target: { value: "For our build farm" },
+	});
+	navigate("/?open=person:p1");
+	expect(
+		await screen.findByRole("button", { name: "Discard" })
+	).toBeInTheDocument();
+});
+
+function note(): Promise<HTMLElement> {
+	return screen.findByRole("textbox", { name: /^Note for/ });
+}
+
+test("Discard on the way to another perk shows that perk, and its note is guarded too", async () => {
+	renderPeek(() => {});
+	fireEvent.input(await note(), { target: { value: "For our build farm" } });
+	navigate("/?open=perk:perk2");
+	fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+	const title = await screen.findByRole("heading", {
+		name: "Design credits",
+	});
+	await waitFor(() => {
+		expect(title.closest('[role="dialog"]')).toHaveAttribute(
+			"data-state",
+			"open"
+		);
+	});
+	expect(await note()).toHaveValue("");
+	fireEvent.input(await note(), { target: { value: "For the studio" } });
+	navigate("/?open=person:p1");
+	expect(
+		await screen.findByRole("button", { name: "Discard" })
+	).toBeInTheDocument();
 });

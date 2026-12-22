@@ -9,8 +9,11 @@ import {
 /**
  * How the app opens an in-app link to a record: a peek over the page on
  * screen when the link names a record the viewer may open (it grows out of
- * the row's title link), else the link's page. The shell provides it, since only
- * the shell knows every record kind.
+ * the row's title link), else the link's page. Always a peek, also on the
+ * record's own page: the link may stand on another tab or in a sheet, which the
+ * page's own sheet would take the viewer away from. Use `RecordLink` or
+ * `PersonListItem` rather than calling it. The shell provides it, since only the
+ * shell knows every record kind.
  */
 export type OpenLink = {
 	/** `beforeNavigate` runs only when the link goes to its page, not for a

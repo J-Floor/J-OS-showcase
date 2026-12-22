@@ -7,10 +7,10 @@ import { type OpenLink, useOpenLink } from "../../shared/entity/openLink.tsx";
 
 import { OpenLinkProvider } from "./OpenLinkProvider.tsx";
 
-const { navigate, openEntity, preloadPeek, preloadEventPeek } = vi.hoisted(
+const { navigate, openPeek, preloadPeek, preloadEventPeek } = vi.hoisted(
 	() => ({
 		navigate: vi.fn(),
-		openEntity: vi.fn(),
+		openPeek: vi.fn(),
 		preloadPeek: vi.fn(() => Promise.resolve()),
 		preloadEventPeek: vi.fn(() => Promise.resolve()),
 	})
@@ -18,7 +18,7 @@ const { navigate, openEntity, preloadPeek, preloadEventPeek } = vi.hoisted(
 
 vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
 vi.mock("../../shared/entity/openEntity.ts", () => ({
-	useOpenEntity: () => openEntity,
+	useOpenPeek: () => openPeek,
 }));
 vi.mock("./entityDescriptors.ts", () => ({
 	entityDescriptors: [
@@ -70,8 +70,8 @@ afterEach(() => {
 test("a record link the viewer may open opens as a peek, not a navigation", () => {
 	const { open } = openerFor("board");
 	open("/community?person=p1");
-	expect(openEntity).toHaveBeenCalledTimes(1);
-	expect(openEntity).toHaveBeenCalledWith(
+	expect(openPeek).toHaveBeenCalledTimes(1);
+	expect(openPeek).toHaveBeenCalledWith(
 		expect.objectContaining(PERSON),
 		"p1"
 	);
@@ -82,7 +82,7 @@ test("a record link the viewer may not open navigates, after beforeNavigate", ()
 	const { open } = openerFor("guest");
 	const beforeNavigate = vi.fn();
 	open("/community?person=p1", { beforeNavigate });
-	expect(openEntity).not.toHaveBeenCalled();
+	expect(openPeek).not.toHaveBeenCalled();
 	expect(beforeNavigate).toHaveBeenCalledTimes(1);
 	expect(navigate).toHaveBeenCalledWith("/community?person=p1");
 	expect(beforeNavigate.mock.invocationCallOrder[0]).toBeLessThan(
@@ -94,7 +94,7 @@ test("a link that names no record navigates, even for a viewer who may open reco
 	const { open } = openerFor("board");
 	const beforeNavigate = vi.fn();
 	open("/community", { beforeNavigate });
-	expect(openEntity).not.toHaveBeenCalled();
+	expect(openPeek).not.toHaveBeenCalled();
 	expect(beforeNavigate).toHaveBeenCalledTimes(1);
 	expect(navigate).toHaveBeenCalledWith("/community");
 });

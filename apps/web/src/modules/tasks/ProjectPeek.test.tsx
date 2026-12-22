@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { renderAs } from "../../../test-stubs/renderAs.tsx";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
+import { OpenLinkProvider } from "../../shell/entity/OpenLinkProvider.tsx";
 
 import { projectEntity } from "./entity.ts";
 import { ProjectPeek } from "./ProjectPeek.tsx";
@@ -70,13 +71,15 @@ function renderPeek(history = createMemoryHistory()) {
 								},
 							}}
 						>
-							<ProjectPeek
-								row={project}
-								loading={false}
-								open
-								prebuild={false}
-								onOpenChange={() => {}}
-							/>
+							<OpenLinkProvider>
+								<ProjectPeek
+									row={project}
+									loading={false}
+									open
+									prebuild={false}
+									onOpenChange={() => {}}
+								/>
+							</OpenLinkProvider>
 						</PeekContext.Provider>
 					);
 				}}
@@ -112,6 +115,29 @@ test("a task of the project opens as a task peek", async () => {
 	await waitFor(() => {
 		expect(decodeURIComponent(seen.location?.search ?? "")).toContain(
 			"open=task:task-1"
+		);
+	});
+});
+
+test("on the tasks page too, a task of the project opens as a peek over the tab on screen", async () => {
+	taskRows.current = [
+		{
+			_id: "task-1",
+			_creationTime: 0,
+			title: "Fix the gutter",
+			status: "backlog",
+			assigneeIds: [],
+			assigneeNames: [],
+			projectId: "project-1",
+		},
+	];
+	const history = createMemoryHistory();
+	history.set({ value: "/tasks?tab=projects&open=project:project-1" });
+	renderPeek(history);
+	fireEvent.click(screen.getByText("Fix the gutter"));
+	await waitFor(() => {
+		expect(decodeURIComponent(seen.location?.search ?? "")).toBe(
+			"?tab=projects&open=task:task-1"
 		);
 	});
 });

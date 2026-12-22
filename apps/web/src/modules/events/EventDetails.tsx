@@ -9,8 +9,7 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { type ClientError, ignoreFailure } from "../../lib/call.ts";
 import { PersonListItem } from "../../shared/components/PersonListItem.tsx";
 import { createEntityPatch } from "../../shared/entity/createEntityPatch.ts";
-import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
-import { useOpenPeek } from "../../shared/entity/openEntity.ts";
+import { entityPathOf } from "../../shared/entity/entityDescriptor.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { InlineError } from "../../shared/InlineError.tsx";
 import { personEntity } from "../community/entity.ts";
@@ -96,7 +95,6 @@ export function EventDetailsItem(props: {
 /** Who registered. Each attendee opens their person's peek over the event,
  *  morphing out of their row. */
 function AttendeeList(props: { attendees: Accessor<Attendee[]> }) {
-	const openPeek = useOpenPeek();
 	return (
 		<ul class={styles.attendees}>
 			<For each={props.attendees()}>
@@ -105,12 +103,7 @@ function AttendeeList(props: { attendees: Accessor<Attendee[]> }) {
 						<PersonListItem
 							name={attendee.name}
 							detail={attendee.email}
-							open={() => {
-								openPeek(personEntity, attendee.personId);
-							}}
-							warm={() => {
-								warmPeek(personEntity);
-							}}
+							href={entityPathOf(personEntity, attendee.personId)}
 							morphOf={attendee.personId}
 						/>
 					</li>

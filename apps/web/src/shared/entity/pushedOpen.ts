@@ -19,15 +19,26 @@ export function pushedOpenState(parameter: string): Record<string, string> {
 	return { [OPENED_BY_PUSH_KEY]: parameter };
 }
 
-export function isPushedOpen(parameter: string): boolean {
-	if (typeof window === "undefined") return false;
+/** The param the app pushed the entry on screen for, if it did. */
+function pushedParameter(): unknown {
+	if (typeof window === "undefined") return undefined;
 	const state: unknown = window.history.state;
-	return (
-		typeof state === "object" &&
+	return typeof state === "object" &&
 		state !== null &&
-		OPENED_BY_PUSH_KEY in state &&
-		state[OPENED_BY_PUSH_KEY] === parameter
-	);
+		OPENED_BY_PUSH_KEY in state
+		? state[OPENED_BY_PUSH_KEY]
+		: undefined;
+}
+
+export function isPushedOpen(parameter: string): boolean {
+	return pushedParameter() === parameter;
+}
+
+/** Whether the entry on screen was pushed for another param, over the entry
+ *  that opened `parameter`: a reload with a peek over a sheet. */
+export function isUnderPushedOpen(parameter: string): boolean {
+	const pushed = pushedParameter();
+	return pushed !== undefined && pushed !== parameter;
 }
 
 /** Removes `parameter` from the URL when asked to. An entry the app pushed

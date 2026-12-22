@@ -4,7 +4,7 @@ import type { JSX, ParentProps } from "solid-js";
 import { useCan } from "../../lib/ability.tsx";
 import { descriptorForLink } from "../../shared/entity/entityDescriptor.ts";
 import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
-import { useOpenEntity } from "../../shared/entity/openEntity.ts";
+import { useOpenPeek } from "../../shared/entity/openEntity.ts";
 import {
 	type OpenLink,
 	OpenLinkContext,
@@ -13,10 +13,10 @@ import {
 import { entityDescriptors } from "./entityDescriptors.ts";
 
 /** Provides the app's link opener: a record the viewer may peek at opens as
- *  a peek (or its page's own sheet, on that page); anything else navigates. */
+ *  a peek; anything else navigates. */
 export function OpenLinkProvider(props: ParentProps): JSX.Element {
 	const navigate = useNavigate();
-	const openEntity = useOpenEntity();
+	const openPeek = useOpenPeek();
 	const can = useCan();
 	// Preloading is idempotent, but rows re-warm as they show: one call per kind.
 	const warmed = new Set<string>();
@@ -28,7 +28,7 @@ export function OpenLinkProvider(props: ParentProps): JSX.Element {
 		open(href, options) {
 			const link = peekable(href);
 			if (link) {
-				openEntity(link.desc, link.slug);
+				openPeek(link.desc, link.slug);
 				return;
 			}
 			options?.beforeNavigate?.();

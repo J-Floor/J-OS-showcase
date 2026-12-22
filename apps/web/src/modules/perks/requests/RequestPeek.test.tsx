@@ -18,6 +18,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
 import { AbilityProvider } from "../../../lib/ability.tsx";
 import { PeekContext } from "../../../shared/entity/PeekContext.tsx";
+import { OpenLinkProvider } from "../../../shell/entity/OpenLinkProvider.tsx";
 
 import { RequestPeek } from "./RequestPeek.tsx";
 
@@ -41,22 +42,24 @@ test("the peek shows the request, its status actions and the way to the Requests
 				path="*"
 				component={() => (
 					<AbilityProvider role="board">
-						<PeekContext.Provider
-							value={{
-								viewIn: {
-									label: "View in Perk requests",
-									href: "/perks?tab=requests&request=request1",
-								},
-							}}
-						>
-							<RequestPeek
-								row={REQUEST}
-								loading={false}
-								open
-								prebuild={false}
-								onOpenChange={() => {}}
-							/>
-						</PeekContext.Provider>
+						<OpenLinkProvider>
+							<PeekContext.Provider
+								value={{
+									viewIn: {
+										label: "View in Perk requests",
+										href: "/perks?tab=requests&request=request1",
+									},
+								}}
+							>
+								<RequestPeek
+									row={REQUEST}
+									loading={false}
+									open
+									prebuild={false}
+									onOpenChange={() => {}}
+								/>
+							</PeekContext.Provider>
+						</OpenLinkProvider>
 					</AbilityProvider>
 				)}
 			/>

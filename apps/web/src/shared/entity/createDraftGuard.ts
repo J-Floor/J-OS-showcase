@@ -71,6 +71,12 @@ export function createDraftGuard(options: {
 		);
 	}
 
+	// A form emptied for another record starts guarded again.
+	createEffect(() => {
+		if (isReleased() && !differs(baseline(), options.values()))
+			setReleased(false);
+	});
+
 	let ask: AskToDiscard | undefined;
 	useLeaveGuard((proceed) => {
 		if (!dirty() || !ask) return false;

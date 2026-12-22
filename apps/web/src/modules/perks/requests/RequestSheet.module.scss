@@ -16,17 +16,6 @@
 	color: var(--jf-fg-muted);
 }
 
-/* The perk, as a link-like button that opens its sheet. */
-.link {
-	@include typo.jf-typo-body-regular;
-	@include utils.focus-outline;
-	@include utils.bare-button;
-
-	text-align: start;
-	text-decoration: underline;
-	overflow-wrap: anywhere;
-}
-
 /* The member's note, as they wrote it. */
 .note {
 	@include note.member-note;

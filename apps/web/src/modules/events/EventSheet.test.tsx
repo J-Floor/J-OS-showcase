@@ -82,6 +82,7 @@ import {
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
+import { OpenLinkProvider } from "../../shell/entity/OpenLinkProvider.tsx";
 
 import { eventColumns } from "./eventColumns.tsx";
 import { EventDetailsItem } from "./EventDetails.tsx";
@@ -132,7 +133,9 @@ function renderSheet(role: Role, props: Record<string, unknown>) {
 	return renderAtEvents(() => (
 		<ConfirmProvider>
 			<AbilityProvider role={role}>
-				<EventSheet open onOpenChange={() => {}} {...props} />
+				<OpenLinkProvider>
+					<EventSheet open onOpenChange={() => {}} {...props} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -533,7 +536,9 @@ test("a refused delete keeps its reason when the live row is replaced by a same-
 	renderAtEvents(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<EventSheet open onOpenChange={() => {}} event={live()} />
+				<OpenLinkProvider>
+					<EventSheet open onOpenChange={() => {}} event={live()} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -668,13 +673,15 @@ test("Delete leaves the event alone under an attendee's peek, and answers again 
 	renderAtEvents(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<EventSheet open onOpenChange={() => {}} event={event} />
-				{/* Stands in for the person's peek, a sheet over this one. */}
-				<Sheet.Root open={isPeekOpen()} onOpenChange={() => {}}>
-					<Sheet.Header>
-						<Sheet.Title>Ada Lovelace</Sheet.Title>
-					</Sheet.Header>
-				</Sheet.Root>
+				<OpenLinkProvider>
+					<EventSheet open onOpenChange={() => {}} event={event} />
+					{/* Stands in for the person's peek, a sheet over this one. */}
+					<Sheet.Root open={isPeekOpen()} onOpenChange={() => {}}>
+						<Sheet.Header>
+							<Sheet.Title>Ada Lovelace</Sheet.Title>
+						</Sheet.Header>
+					</Sheet.Root>
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -722,7 +729,9 @@ test("a delete refused by key shows in the footer, survives a same-id copy and c
 	renderAtEvents(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<EventSheet open onOpenChange={() => {}} event={live()} />
+				<OpenLinkProvider>
+					<EventSheet open onOpenChange={() => {}} event={live()} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -773,7 +782,13 @@ test("the Delete button names its key in a chip while peeking", () => {
 			<ShortcutPeekButton />
 			<ConfirmProvider>
 				<AbilityProvider role="board">
-					<EventSheet open onOpenChange={() => {}} event={event} />
+					<OpenLinkProvider>
+						<EventSheet
+							open
+							onOpenChange={() => {}}
+							event={event}
+						/>
+					</OpenLinkProvider>
 				</AbilityProvider>
 			</ConfirmProvider>
 		</ShortcutPeekProvider>
@@ -838,7 +853,9 @@ test("the Create button names its key in a chip while peeking", () => {
 			<ShortcutPeekButton />
 			<ConfirmProvider>
 				<AbilityProvider role="board">
-					<EventSheet open onOpenChange={() => {}} />
+					<OpenLinkProvider>
+						<EventSheet open onOpenChange={() => {}} />
+					</OpenLinkProvider>
 				</AbilityProvider>
 			</ConfirmProvider>
 		</ShortcutPeekProvider>
@@ -1146,7 +1163,13 @@ test("edit mode survives a save: a live refetch of the same event keeps the shee
 	renderAtEvents(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<EventSheet open onOpenChange={() => {}} event={current()} />
+				<OpenLinkProvider>
+					<EventSheet
+						open
+						onOpenChange={() => {}}
+						event={current()}
+					/>
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));

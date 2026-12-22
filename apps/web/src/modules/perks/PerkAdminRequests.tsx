@@ -6,8 +6,7 @@ import type { PerkRequestRow } from "../../../convex/perkRequests.ts";
 import type { PerkRow } from "../../../convex/perks.ts";
 import { PersonListItem } from "../../shared/components/PersonListItem.tsx";
 import { useQuery } from "../../shared/data/useQuery.ts";
-import { warmPeek } from "../../shared/entity/lazyPeek.tsx";
-import { useOpenPeek } from "../../shared/entity/openEntity.ts";
+import { entityPathOf } from "../../shared/entity/entityDescriptor.ts";
 import { SheetSection } from "../../shared/entity/SheetSection.tsx";
 import { LinkifiedText } from "../../shared/links/LinkifiedText.tsx";
 import { formatDateIn } from "../../shared/time.ts";
@@ -24,18 +23,12 @@ import { perkRequestsForPerkQuery } from "./queries.ts";
 function RequestItem(props: {
 	request: Accessor<PerkRequestRow>;
 }): JSX.Element {
-	const openPeek = useOpenPeek();
 	return (
 		<li class={styles.request}>
 			<PersonListItem
 				name={props.request().requesterName}
 				detail={props.request().requesterEmail}
-				open={() => {
-					openPeek(requestEntity, props.request()._id);
-				}}
-				warm={() => {
-					warmPeek(requestEntity);
-				}}
+				href={entityPathOf(requestEntity, props.request()._id)}
 				morphOf={props.request()._id}
 			>
 				<span class={styles.requested}>

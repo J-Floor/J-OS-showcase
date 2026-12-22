@@ -54,6 +54,7 @@ import {
 	SLIDE_MESSAGE_CHARS,
 } from "../../../convex/lib/chat/opinionDraft.ts";
 import { chatMessages } from "../../../convex/lib/errors/chat.ts";
+import { OpenLinkContext } from "../entity/openLink.tsx";
 import { formatDate } from "../time.ts";
 
 import type { SuggestionReview } from "./createSuggestionReview.ts";
@@ -152,6 +153,9 @@ function closesWith(onOpenChange: (isOpen: boolean) => void): SuggestionReview {
 	};
 }
 
+/** Where the sheet's links ask to go. */
+const openLink = vi.fn();
+
 function renderSheet(
 	suggestion: Doc<"chatSuggestions">,
 	onOpenChange = vi.fn<(isOpen: boolean) => void>()
@@ -162,13 +166,17 @@ function renderSheet(
 			<Route
 				path="*"
 				component={() => (
-					<SuggestionSheet
-						open
-						onOpenChange={onOpenChange}
-						suggestion={suggestion}
-						loading={false}
-						review={closesWith(onOpenChange)}
-					/>
+					<OpenLinkContext.Provider
+						value={{ open: openLink, warm: vi.fn() }}
+					>
+						<SuggestionSheet
+							open
+							onOpenChange={onOpenChange}
+							suggestion={suggestion}
+							loading={false}
+							review={closesWith(onOpenChange)}
+						/>
+					</OpenLinkContext.Provider>
 				)}
 			/>
 		</MemoryRouter>
@@ -381,6 +389,8 @@ test("a matched event links to it", () => {
 	expect(
 		screen.getByRole("link", { name: "Open the event" })
 	).toHaveAttribute("href", "/events?event=event1");
+	fireEvent.click(screen.getByRole("link", { name: "Open the event" }));
+	expect(openLink).toHaveBeenCalledWith("/events?event=event1");
 });
 
 test("reject rejects and closes the sheet", async () => {

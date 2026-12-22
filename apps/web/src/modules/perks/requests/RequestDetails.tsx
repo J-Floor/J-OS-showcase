@@ -1,9 +1,4 @@
-import {
-	Morph,
-	PropertyRow,
-	createHoverIntent,
-	defineFields,
-} from "@j-os/design-system";
+import { PropertyRow, defineFields } from "@j-os/design-system";
 import { Show, type Accessor, type JSX } from "solid-js";
 
 import {
@@ -18,8 +13,8 @@ import {
 	fixedField,
 	ModeValue,
 } from "../../../shared/entity/cardMode.tsx";
-import { warmPeek } from "../../../shared/entity/lazyPeek.tsx";
-import { useOpenPeek } from "../../../shared/entity/openEntity.ts";
+import { entityPathOf } from "../../../shared/entity/entityDescriptor.ts";
+import { RecordLink } from "../../../shared/entity/RecordLink.tsx";
 import { SheetSection } from "../../../shared/entity/SheetSection.tsx";
 import { ICONS } from "../../../shared/icons.ts";
 import { LinkifiedText } from "../../../shared/links/LinkifiedText.tsx";
@@ -44,35 +39,15 @@ export const requestFields = defineFields({
 });
 
 /** The perk as the Requests tab names it, opening its own peek: the perk's
- *  sheet morphs out of this row and back into it. The peek loads once the
- *  pointer rests on it and on the press, as `PersonListItem`'s `warm` does:
- *  without it, a first open has nothing to morph into. */
+ *  sheet morphs out of this row and back into it. */
 function PerkLink(props: { request: Accessor<PerkRequestRow> }): JSX.Element {
-	const openPeek = useOpenPeek();
-	const hoverIntent = createHoverIntent(() => {
-		warmPeek(perksEntity);
-	});
 	return (
-		<Morph
-			morphId={props.request().perkId}
-			asChild={(morph) => (
-				<button
-					{...morph()}
-					type="button"
-					class={styles.link}
-					onPointerEnter={hoverIntent.onPointerEnter}
-					onPointerLeave={hoverIntent.onPointerLeave}
-					onPointerDown={() => {
-						warmPeek(perksEntity);
-					}}
-					onClick={() => {
-						openPeek(perksEntity, props.request().perkId);
-					}}
-				>
-					{props.request().partner} · {props.request().perkTitle}
-				</button>
-			)}
-		/>
+		<RecordLink
+			href={entityPathOf(perksEntity, props.request().perkId)}
+			morphOf={props.request().perkId}
+		>
+			{props.request().partner} · {props.request().perkTitle}
+		</RecordLink>
 	);
 }
 
@@ -81,19 +56,13 @@ function PerkLink(props: { request: Accessor<PerkRequestRow> }): JSX.Element {
 export function RequestDetailsSection(props: {
 	request: Accessor<PerkRequestRow>;
 }): JSX.Element {
-	const openPeek = useOpenPeek();
 	return (
 		<SheetSection value="details" title="Details">
 			<PropertyRow field={requestFields.requester}>
 				<PersonListItem
 					name={props.request().requesterName}
 					detail={props.request().requesterEmail}
-					open={() => {
-						openPeek(personEntity, props.request().personId);
-					}}
-					warm={() => {
-						warmPeek(personEntity);
-					}}
+					href={entityPathOf(personEntity, props.request().personId)}
 					morphOf={props.request().personId}
 				/>
 			</PropertyRow>

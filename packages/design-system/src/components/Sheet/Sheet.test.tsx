@@ -1344,6 +1344,43 @@ describe("confirmClose", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
+	test("discardRef: Discard that goes on to another record brings the sheet back; a record that changes under the question does not", async () => {
+		const [record, setRecord] = createSignal("one");
+		let ask!: AskToDiscard;
+		render(() => (
+			<Sheet.Root
+				open
+				onOpenChange={() => {}}
+				confirmClose={() => true}
+				discardLabel="new item"
+				discardRef={(asker) => {
+					ask = asker;
+				}}
+				morphId={record()}
+			>
+				<Sheet.Header>
+					<Sheet.Title>New item</Sheet.Title>
+				</Sheet.Header>
+			</Sheet.Root>
+		));
+		ask(() => {
+			setRecord("three");
+		});
+		await waitFor(() => {
+			expect(discardDialog()).toBeInTheDocument();
+		});
+		setRecord("two");
+		// Long enough for a sheet that came back by mistake to show.
+		await new Promise((resolve) => {
+			setTimeout(resolve, 100);
+		});
+		expect(sheetContent()).toHaveAttribute("data-state", "closed");
+		fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+		await waitFor(() => {
+			expect(sheetContent()).toHaveAttribute("data-state", "open");
+		});
+	});
+
 	test("discardRef: Keep editing drops the caller's way out", async () => {
 		const { onOpenChange, ask } = renderAskedFromOutside();
 		const onDiscard = vi.fn();

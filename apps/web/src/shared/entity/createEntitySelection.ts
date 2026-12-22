@@ -21,6 +21,7 @@ import type { EntityRow } from "../types.ts";
 import {
 	createParameterClearer,
 	isPushedOpen,
+	isUnderPushedOpen,
 	pushedOpenState,
 } from "./pushedOpen.ts";
 
@@ -233,6 +234,24 @@ function useInboundParameterSync<Row extends EntityRow>(context: {
 	);
 }
 
+/** Puts the list's own address behind the entry on screen, one step back, for
+ *  Back to land on, and says whether it did. Not under a peek: the sheet's own
+ *  entry is already there, and closing the peek has to land on it. */
+function putListBehind(parameter: string, value: string): boolean {
+	if (isUnderPushedOpen(parameter)) return false;
+	const entry = window.history.state as { _depth?: number } | null;
+	const url = new URL(window.location.href);
+	url.searchParams.delete(parameter);
+	window.history.replaceState(
+		{ ...entry, _depth: (entry?._depth ?? 0) - 1 },
+		"",
+		url
+	);
+	url.searchParams.set(parameter, value);
+	window.history.pushState(entry, "", url);
+	return true;
+}
+
 // Cold inbound (a deep/shared link or a command-palette nav) lands with the
 // param already set, on an entry this hook did not push. There is no
 // paramless entry behind it, so the system Back button would leave the
@@ -252,10 +271,9 @@ function useInboundParameterSync<Row extends EntityRow>(context: {
 // URL is unchanged, so solid-router (which only reacts to `popstate` and its
 // own `navigate`) never sees it. A real Back fires `popstate` → the router
 // reads the paramless base → the finaliser closes the sheet. (`_depth` in
-// `history.state` is solid-router's back/forward bookkeeping. The app does
-// register a `useBeforeLeave`, but the synthesised base carries the same
-// `_depth`, so a Back onto it is a delta of 0 to the router and no
-// beforeLeave fires: carrying the existing state through is enough.) When the router is not window-bound (tests under MemoryRouter,
+// `history.state` is solid-router's back/forward bookkeeping: the base goes one
+// below the entry, or the router takes a Back onto it for no move at all and
+// never asks the guards about what was typed in the sheet.) When the router is not window-bound (tests under MemoryRouter,
 // SSR) the window URL never carries the param, so nothing is synthesized
 // and close() clears the param in place.
 //
@@ -321,14 +339,8 @@ function useColdInboundHistoryBase(context: {
 			state.entry.isOwned = true;
 			return;
 		}
-		const historyState: unknown = window.history.state;
-		const url = new URL(window.location.href);
-		url.searchParams.delete(param);
-		window.history.replaceState(historyState, "", url);
-		url.searchParams.set(param, wanted);
-		window.history.pushState(historyState, "", url);
-		// We now own the pushed param entry; close() pops it.
-		state.entry.isOwned = true;
+		// Once put there, we own the pushed param entry; close() pops it.
+		state.entry.isOwned = putListBehind(param, wanted);
 	});
 }
 

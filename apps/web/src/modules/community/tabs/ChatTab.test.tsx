@@ -43,6 +43,7 @@ vi.mock("../../../shared/data/useQuery.ts", () => ({
 }));
 
 import { createLeaveGuards, LeaveGuards } from "../../../shared/leaveGuards.ts";
+import { OpenLinkProvider } from "../../../shell/entity/OpenLinkProvider.tsx";
 
 import { ChatTab } from "./ChatTab.tsx";
 import { openPanel, renderWithSelection } from "./testSelection.tsx";
@@ -120,7 +121,9 @@ function renderLiveTab(rows: () => Suggestion[]) {
 		});
 		return (
 			<LeaveGuards.Provider value={createLeaveGuards()}>
-				<ChatTab suggestions={rows} selection={selection} />
+				<OpenLinkProvider>
+					<ChatTab suggestions={rows} selection={selection} />
+				</OpenLinkProvider>
 			</LeaveGuards.Provider>
 		);
 	});
@@ -304,6 +307,12 @@ function panelButton(name: string): HTMLElement {
 	const panel = openPanel();
 	if (!panel) throw new Error("no sheet is open");
 	return within(panel).getByRole("button", { name });
+}
+
+function panelLink(name: string): HTMLElement {
+	const panel = openPanel();
+	if (!panel) throw new Error("no sheet is open");
+	return within(panel).getByRole("link", { name });
 }
 
 async function openSheetOf(title: string): Promise<void> {
@@ -551,4 +560,37 @@ test("an arrow asks before edits are thrown away; Discard shows the next one", a
 	await waitFor(() => {
 		expect(panelButton("Next")).toBeEnabled();
 	});
+});
+
+/** One suggestion, from someone in the app. */
+function renderFromAda() {
+	return renderTab([
+		{
+			...opinion("o1", "First", 0.9),
+			citedMessages: [said("m1", "Ada", "p1")],
+		} as unknown as Suggestion,
+	]);
+}
+
+test("a name in the list opens the person over the chat tab", async () => {
+	const { url } = renderFromAda();
+	fireEvent.click(await screen.findByRole("link", { name: "Ada" }));
+	await waitFor(() => {
+		expect(url()).toBe("?open=person%3Ap1");
+	});
+});
+
+test("a name in an edited suggestion opens the person over it without asking", async () => {
+	const { url } = renderFromAda();
+	await openSheetOf("First");
+	fireEvent.input(
+		await screen.findByRole("textbox", { name: /Title on the slide/ }),
+		{ target: { value: "Edited" } }
+	);
+	fireEvent.click(panelLink("Ada"));
+	await waitFor(() => {
+		expect(url()).toBe("?suggestion=o1&open=person%3Ap1");
+	});
+	expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+	expect(title()).toHaveValue("Edited");
 });

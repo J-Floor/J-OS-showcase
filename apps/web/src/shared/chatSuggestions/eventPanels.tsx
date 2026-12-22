@@ -6,7 +6,6 @@ import {
 	TextArea,
 	TimePicker,
 } from "@j-os/design-system";
-import { A } from "@solidjs/router";
 import { createMemo, createSignal, Show, untrack } from "solid-js";
 
 import { inputMessages } from "../../../convex/lib/errors/input.ts";
@@ -25,6 +24,7 @@ import {
 	EVENT_LINK_MAX,
 	NAME_MAX,
 } from "../../../convex/lib/validate.ts";
+import { RecordLink } from "../entity/RecordLink.tsx";
 import {
 	DEFAULT_START_TIME,
 	END_OF_DAY_TIME,
@@ -385,9 +385,9 @@ export function ChangeEventPanel(props: PanelProps<EventPayload>) {
 				<Show when={props.payload().matchedEventId}>
 					{(eventId) => (
 						<PropertyRow icon={ICONS.link} label="Looks like:">
-							<A href={`/events?event=${eventId()}`}>
+							<RecordLink href={`/events?event=${eventId()}`}>
 								Open the event
-							</A>
+							</RecordLink>
 						</PropertyRow>
 					)}
 				</Show>

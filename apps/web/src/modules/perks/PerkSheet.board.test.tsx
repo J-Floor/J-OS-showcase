@@ -83,6 +83,7 @@ import { pickOption } from "../../../test-stubs/uiHelpers.ts";
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { formatDateIn } from "../../shared/time.ts";
+import { OpenLinkProvider } from "../../shell/entity/OpenLinkProvider.tsx";
 
 import { PerkSheet } from "./PerkSheet.tsx";
 import { RequestSheet } from "./requests/RequestSheet.tsx";
@@ -197,7 +198,9 @@ function renderSheet(role: Role, props: Record<string, unknown> = {}) {
 	return renderAtPerks(() => (
 		<ConfirmProvider>
 			<AbilityProvider role={role}>
-				<PerkSheet open onOpenChange={() => {}} {...props} />
+				<OpenLinkProvider>
+					<PerkSheet open onOpenChange={() => {}} {...props} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -392,7 +395,9 @@ test("edit: the refetch after an autosave leaves the fields unlocked", async () 
 	renderAtPerks(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				<OpenLinkProvider>
+					<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -486,7 +491,9 @@ test("edit: a refusal that lands after the board locked the sheet still shows, t
 	renderAtPerks(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				<OpenLinkProvider>
+					<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -636,7 +643,9 @@ test("a delete refusal stays with its perk: a refetch keeps it, stepping to anot
 	renderAtPerks(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				<OpenLinkProvider>
+					<PerkSheet open onOpenChange={() => {}} perk={shown()} />
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));
@@ -685,12 +694,14 @@ test("under the request's peek, R and Delete leave the perk alone; the request's
 	renderAtPerks(() => (
 		<ConfirmProvider>
 			<AbilityProvider role="board">
-				<PerkSheet open onOpenChange={() => {}} perk={perkRow()} />
-				<RequestSheet
-					open
-					onOpenChange={() => {}}
-					request={REQUEST as unknown as PerkRequestRow}
-				/>
+				<OpenLinkProvider>
+					<PerkSheet open onOpenChange={() => {}} perk={perkRow()} />
+					<RequestSheet
+						open
+						onOpenChange={() => {}}
+						request={REQUEST as unknown as PerkRequestRow}
+					/>
+				</OpenLinkProvider>
 			</AbilityProvider>
 		</ConfirmProvider>
 	));

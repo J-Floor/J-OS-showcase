@@ -332,7 +332,7 @@ function GuardedShell(props: { children?: unknown }) {
 	let page: HTMLDivElement | undefined;
 	const guards = createLeaveGuards();
 	usePageTransitions(() => page);
-	guards.add((proceed) => hold?.(proceed) ?? false);
+	guards.add((proceed) => hold?.(proceed) ?? false, "page");
 	const navigate = useNavigate();
 	go = navigate;
 	const location = useLocation();
