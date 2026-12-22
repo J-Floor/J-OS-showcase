@@ -54,7 +54,7 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
 
 - oxlint: the native rules in each package's `.oxlintrc.json`, which extends
   `packages/config-oxlint/base.json`. oxlint runs no type-aware rules.
-- `lint:typed`: a Rust port of tsgolint (J-Floor/tsrs `tsrs-lint`), one type
+- `lint:typed`: a Rust port of tsgolint (stanlrt/tsrs `tsrs-lint`), one type
   program per package. The runner itself is Rust too (`tsrs-lint jos`); a small
   bun loader only imports each package's `lint-typed.config.ts`. It runs the type-aware `typescript/*` rules
   (`packages/lint-typed/src/presets.ts`) and the rules ported from the old
@@ -68,7 +68,7 @@ every package and sorts `package.json` keys. CI runs it and commits the fix.
   strict-value (colors, spacing, type and shadows must use tokens), and
   high-performance-animation plugins.
 
-**Types and tests.** The pinned J-Floor/tsrs compiler type-checks every
+**Types and tests.** The pinned stanlrt/tsrs compiler type-checks every
 package exactly as `tsc` 7.0.2 does (`packages/lint-typed/src/typecheck.ts`), and
 Vitest runs sharded in CI, with `convex-test` for backend functions.
 

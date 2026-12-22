@@ -1,7 +1,7 @@
 {
 	"released": {
 		"solid-compiler": {
-			"repo": "J-Floor/solid-1x-compiler",
+			"repo": "stanlrt/solid-1x-compiler",
 			"tag": "jos-v0.1.1",
 			"rev": "a561f5f6ecabc15b6629245579912dedeba8b74d",
 			"build": "packages/compiler/scripts/build-dist.sh",
@@ -38,7 +38,7 @@
 			}
 		},
 		"sasso": {
-			"repo": "J-Floor/sasso",
+			"repo": "stanlrt/sasso",
 			"tag": "jos-v0.23.3-2",
 			"rev": "55fd0e8a96c8d981a39265463b4a4054d4cf1d24",
 			"build": "napi/build-dist.sh",

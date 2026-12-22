@@ -2,7 +2,7 @@
 	"name": "sass",
 	"version": "0.0.0-jos",
 	"private": true,
-	"description": "J-OS: the `sass` module Vite and the tests load. It is sasso's native engine (J-Floor/sasso, pinned in @j-os/native), never Dart Sass, sass-embedded or Wasm.",
+	"description": "J-OS: the `sass` module Vite and the tests load. It is sasso's native engine (stanlrt/sasso, pinned in @j-os/native), never Dart Sass, sass-embedded or Wasm.",
 	"type": "module",
 	"exports": {
 		".": {

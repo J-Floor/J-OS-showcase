@@ -2,7 +2,7 @@
  * `sass` for this repository: sasso's native engine. Vite's Sass loader
  * imports the `sass` package it resolves from the project root, which is
  * this one; the design system's tests import it directly. The engine is the
- * pinned J-Floor/sasso release that @j-os/native checks before loading; when
+ * pinned stanlrt/sasso release that @j-os/native checks before loading; when
  * it is missing or does not match, importing this module fails.
  */
 import { loadReleased } from "@j-os/native";

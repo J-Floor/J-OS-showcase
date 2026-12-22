@@ -17,7 +17,7 @@ const SHA_PATTERN = /^[0-9a-f]{64}$/u;
 
 function samplePin(bytes: Uint8Array): GalePin {
 	return {
-		repo: "J-Floor/gale",
+		repo: "stanlrt/gale",
 		tag: "jos-v0.4.3-1",
 		stylelintVersion: "17.16.0",
 		platforms: {
