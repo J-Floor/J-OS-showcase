@@ -227,6 +227,9 @@ function packageRunner(
 	};
 }
 
+/** The scripts' tests run alone, so they may use most of a 4-core machine. */
+const SCRIPT_TEST_WORKERS = 3;
+
 /** The scripts' own tests under `bun test`, with a JUnit report: one suite per file, so each file can be recorded. */
 function scriptTestJob(repositoryRoot: string, files: string[]): SelectedJob {
 	return {
@@ -245,6 +248,7 @@ function scriptTestJob(repositoryRoot: string, files: string[]): SelectedJob {
 					command: "bun",
 					args: [
 						"test",
+						`--parallel=${SCRIPT_TEST_WORKERS}`,
 						"--reporter=junit",
 						`--reporter-outfile=${path.join(directory, "junit.xml")}`,
 						...chunk,
