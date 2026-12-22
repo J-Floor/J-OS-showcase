@@ -7,6 +7,7 @@ import {
 	waitFor,
 	within,
 } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
@@ -15,6 +16,9 @@ import { OpenLinkContext } from "../../../shared/entity/openLink.tsx";
 
 afterEach(cleanup);
 
+const saving = vi.hoisted(() => ({
+	isSaving: (): boolean => false,
+}));
 const didReject = vi.fn(() => Promise.resolve(true));
 const didRemove = vi.fn(() => Promise.resolve(true));
 vi.mock("../../../shared/chatSuggestions/useSuggestionActions.ts", () => ({
@@ -25,7 +29,7 @@ vi.mock("../../../shared/chatSuggestions/useSuggestionActions.ts", () => ({
 		reject: didReject,
 		remove: didRemove,
 		error: () => null,
-		pending: () => false,
+		pending: () => saving.isSaving(),
 	}),
 }));
 
@@ -38,8 +42,16 @@ vi.mock("../../../shared/data/useQuery.ts", () => ({
 	}),
 }));
 
+import { createLeaveGuards, LeaveGuards } from "../../../shared/leaveGuards.ts";
+
 import { ChatTab } from "./ChatTab.tsx";
 import { openPanel, renderWithSelection } from "./testSelection.tsx";
+
+const [isSaving, setSaving] = createSignal(false);
+saving.isSaving = isSaving;
+afterEach(() => {
+	setSaving(false);
+});
 
 type Suggestion = Doc<"chatSuggestions">;
 
@@ -100,14 +112,22 @@ function congrats(id: string, status: Suggestion["status"]): Suggestion {
 	} as unknown as Suggestion;
 }
 
-function renderTab(rows: Suggestion[]) {
+function renderLiveTab(rows: () => Suggestion[]) {
 	return renderWithSelection(() => {
 		const selection = createEntitySelection<Suggestion>({
-			rows: () => rows,
+			rows,
 			param: "suggestion",
 		});
-		return <ChatTab suggestions={() => rows} selection={selection} />;
+		return (
+			<LeaveGuards.Provider value={createLeaveGuards()}>
+				<ChatTab suggestions={rows} selection={selection} />
+			</LeaveGuards.Provider>
+		);
 	});
+}
+
+function renderTab(rows: Suggestion[]) {
+	return renderLiveTab(() => rows);
 }
 
 test("lists one row per suggestion with what was said, small print and who, pending first", async () => {
@@ -268,4 +288,267 @@ test("each row keeps its own busy state while its reject runs", async () => {
 		expect(busy()).toEqual([null, null]);
 	});
 	didReject.mockImplementation(() => Promise.resolve(true));
+});
+
+/** Three pending opinions, best first, and an approved one below them. */
+function renderList() {
+	return renderTab([
+		opinion("o1", "First", 0.9),
+		opinion("o2", "Second", 0.8),
+		opinion("o3", "Third", 0.7),
+		opinion("o4", "Approved one", 0.9, "approved"),
+	]);
+}
+
+function panelButton(name: string): HTMLElement {
+	const panel = openPanel();
+	if (!panel) throw new Error("no sheet is open");
+	return within(panel).getByRole("button", { name });
+}
+
+async function openSheetOf(title: string): Promise<void> {
+	fireEvent.click(await screen.findByText(title));
+	await waitFor(() => {
+		expect(openPanel()).not.toBeNull();
+	});
+}
+
+test("the arrows step through the rows in the order shown, and stop at the ends", async () => {
+	const { url } = renderList();
+	await openSheetOf("First");
+	expect(panelButton("Previous")).toBeDisabled();
+	fireEvent.click(panelButton("Next"));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o2");
+	});
+	fireEvent.click(panelButton("Next"));
+	fireEvent.click(panelButton("Next"));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o4");
+	});
+	expect(panelButton("Next")).toBeDisabled();
+	fireEvent.click(panelButton("Previous"));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o3");
+	});
+});
+
+test("a decision goes on to the next pending suggestion, and closes after the last", async () => {
+	const { url } = renderList();
+	await openSheetOf("Second");
+	fireEvent.click(panelButton("Reject"));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o3");
+	});
+	expect(openPanel()).not.toBeNull();
+	fireEvent.click(panelButton("Reject"));
+	await waitFor(() => {
+		expect(url()).not.toContain("suggestion=");
+	});
+});
+
+/** A reject that runs until the test settles it, as `actions.pending` tells. */
+function holdReject(): (isDone: boolean) => void {
+	const settles: ((isDone: boolean) => void)[] = [];
+	didReject.mockImplementationOnce(() => {
+		setSaving(true);
+		return new Promise<boolean>((resolve) => {
+			settles.push((isDone) => {
+				setSaving(false);
+				resolve(isDone);
+			});
+		});
+	});
+	return (isDone) => {
+		settles[0](isDone);
+	};
+}
+
+/** Edits First, rejects it with an answer to come, and presses Close. */
+async function closeWhileSaving(): Promise<void> {
+	await openSheetOf("First");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Reject"));
+	expect(panelButton("Next")).toBeDisabled();
+	fireEvent.click(panelButton("Close"));
+	await screen.findByRole("button", { name: "Discard" });
+}
+
+test("Close while a decision saves asks; once it is saved the question goes and the next one shows", async () => {
+	const settle = holdReject();
+	const { url } = renderList();
+	await closeWhileSaving();
+	settle(true);
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o2");
+	});
+	await waitFor(() => {
+		expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+	});
+	await waitFor(() => {
+		expect(title()).toHaveValue("Second");
+	});
+});
+
+test("Close while a decision saves asks; when it fails the edits are still there", async () => {
+	const settle = holdReject();
+	renderList();
+	await closeWhileSaving();
+	settle(false);
+	fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+	await waitFor(() => {
+		expect(panelButton("Next")).toBeEnabled();
+	});
+	expect(title()).toHaveValue("Edited");
+});
+
+test("a slow decision on one suggestion leaves the edits of another guarded", async () => {
+	const settle = holdReject();
+	const { url } = renderList();
+	await openSheetOf("First");
+	fireEvent.click(panelButton("Reject"));
+	fireEvent.click(panelButton("Close"));
+	await waitFor(() => {
+		expect(url()).not.toContain("suggestion=");
+	});
+	await openSheetOf("Second");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	settle(true);
+	await new Promise((resolve) => {
+		setTimeout(resolve, 20);
+	});
+	expect(url()).toContain("suggestion=o2");
+	fireEvent.click(panelButton("Close"));
+	expect(
+		await screen.findByRole("button", { name: "Discard" })
+	).toBeInTheDocument();
+});
+
+test("a decision that fails keeps the suggestion and still guards the edits", async () => {
+	const settle = holdReject();
+	const { url } = renderList();
+	await openSheetOf("First");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Reject"));
+	settle(false);
+	await waitFor(() => {
+		expect(panelButton("Next")).toBeEnabled();
+	});
+	expect(url()).toContain("suggestion=o1");
+	fireEvent.click(panelButton("Next"));
+	expect(
+		await screen.findByRole("button", { name: "Discard" })
+	).toBeInTheDocument();
+});
+
+test("a decision passes over a suggestion someone else decided meanwhile", async () => {
+	const settle = holdReject();
+	const [rows, setRows] = createSignal([
+		opinion("o1", "First", 0.9),
+		opinion("o2", "Second", 0.8),
+		opinion("o3", "Third", 0.7),
+	]);
+	// oxlint-disable-next-line solid-reactivity -- the tab reads the rows live
+	const { url } = renderLiveTab(rows);
+	await openSheetOf("First");
+	fireEvent.click(panelButton("Reject"));
+	setRows((current) =>
+		current.map((row) =>
+			row._id === ("o2" as string) ? { ...row, status: "rejected" } : row
+		)
+	);
+	settle(true);
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o3");
+	});
+});
+
+test("a decision on an edited suggestion goes on to the next without asking", async () => {
+	const { url } = renderList();
+	await openSheetOf("First");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Reject"));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o2");
+	});
+	await waitFor(() => {
+		expect(title()).toHaveValue("Second");
+	});
+	expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+});
+
+test("the last decision closes an edited suggestion without asking", async () => {
+	const { url } = renderTab([opinion("o1", "First", 0.9)]);
+	await openSheetOf("First");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Reject"));
+	await waitFor(() => {
+		expect(url()).not.toContain("suggestion=");
+	});
+	expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+});
+
+test("two quick presses of an arrow leave the last suggestion guarded", async () => {
+	const { url } = renderTab([
+		opinion("o1", "First", 0.9),
+		opinion("o2", "Second", 0.8),
+	]);
+	await openSheetOf("First");
+	const next = panelButton("Next");
+	document.startViewTransition = ((update: () => Promise<void>) => {
+		const done = new Promise<void>((resolve) => {
+			setTimeout(() => {
+				void Promise.resolve(update()).then(resolve);
+			}, 16);
+		});
+		return { ready: done, finished: done, updateCallbackDone: done };
+	}) as never;
+	fireEvent.click(next);
+	fireEvent.click(next);
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o2");
+	});
+	await new Promise((resolve) => {
+		setTimeout(resolve, 60);
+	});
+	Reflect.deleteProperty(document, "startViewTransition");
+	await waitFor(() => {
+		expect(title()).toHaveValue("Second");
+	});
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Close"));
+	expect(
+		await screen.findByRole("button", { name: "Discard" })
+	).toBeInTheDocument();
+});
+
+function title(): HTMLElement {
+	return screen.getByRole("textbox", { name: /Title on the slide/ });
+}
+
+test("an arrow asks before edits are thrown away; Discard shows the next one", async () => {
+	const { url } = renderList();
+	await openSheetOf("First");
+	fireEvent.input(title(), { target: { value: "Edited" } });
+	fireEvent.click(panelButton("Next"));
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Keep editing" })
+	);
+	expect(url()).toContain("suggestion=o1");
+	expect(title()).toHaveValue("Edited");
+	// The sheet comes back in the dialog's place.
+	await waitFor(() => {
+		expect(panelButton("Next")).toBeEnabled();
+	});
+	fireEvent.click(panelButton("Next"));
+	fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+	await waitFor(() => {
+		expect(url()).toContain("suggestion=o2");
+	});
+	await waitFor(() => {
+		expect(title()).toHaveValue("Second");
+	});
+	await waitFor(() => {
+		expect(panelButton("Next")).toBeEnabled();
+	});
 });

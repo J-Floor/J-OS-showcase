@@ -125,6 +125,7 @@ import type * as lib_chat_opinionDraft from "../lib/chat/opinionDraft.js";
 import type * as lib_chat_opinionSlide from "../lib/chat/opinionSlide.js";
 import type * as lib_chat_senderKey from "../lib/chat/senderKey.js";
 import type * as lib_chat_suggestion from "../lib/chat/suggestion.js";
+import type * as lib_chat_suggestionState from "../lib/chat/suggestionState.js";
 import type * as lib_cliLoginPaths from "../lib/cliLoginPaths.js";
 import type * as lib_cliLoginState from "../lib/cliLoginState.js";
 import type * as lib_cliSessionGuard from "../lib/cliSessionGuard.js";
@@ -455,6 +456,7 @@ declare const fullApi: ApiFromModules<{
   "lib/chat/opinionSlide": typeof lib_chat_opinionSlide;
   "lib/chat/senderKey": typeof lib_chat_senderKey;
   "lib/chat/suggestion": typeof lib_chat_suggestion;
+  "lib/chat/suggestionState": typeof lib_chat_suggestionState;
   "lib/cliLoginPaths": typeof lib_cliLoginPaths;
   "lib/cliLoginState": typeof lib_cliLoginState;
   "lib/cliSessionGuard": typeof lib_cliSessionGuard;

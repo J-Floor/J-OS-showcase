@@ -56,6 +56,7 @@ import {
 import { chatMessages } from "../../../convex/lib/errors/chat.ts";
 import { formatDate } from "../time.ts";
 
+import type { SuggestionReview } from "./createSuggestionReview.ts";
 import { SuggestionSheet } from "./SuggestionSheet.tsx";
 
 afterEach(() => {
@@ -136,6 +137,21 @@ function eventRow(
 const startsAtLocal = "2026-12-03T18:30:00+01:00[Europe/Zurich]";
 const endsAtLocal = "2026-12-03T20:30:00+01:00[Europe/Zurich]";
 
+/** A list of one: no arrows to use, and a decision closes the sheet. */
+function closesWith(onOpenChange: (isOpen: boolean) => void): SuggestionReview {
+	return {
+		nav: {
+			hasPrev: () => false,
+			hasNext: () => false,
+			onPrev: () => {},
+			onNext: () => {},
+		},
+		startDeciding: () => (isDone) => {
+			if (isDone) onOpenChange(false);
+		},
+	};
+}
+
 function renderSheet(
 	suggestion: Doc<"chatSuggestions">,
 	onOpenChange = vi.fn<(isOpen: boolean) => void>()
@@ -151,6 +167,7 @@ function renderSheet(
 						onOpenChange={onOpenChange}
 						suggestion={suggestion}
 						loading={false}
+						review={closesWith(onOpenChange)}
 					/>
 				)}
 			/>
@@ -395,6 +412,7 @@ test("typed fields survive a refetch of the same suggestion and reset for anothe
 						onOpenChange={() => {}}
 						suggestion={suggestion()}
 						loading={false}
+						review={closesWith(() => {})}
 					/>
 				)}
 			/>
@@ -426,6 +444,7 @@ test("a patched row of the same id shows its new content and keeps typed fields"
 						onOpenChange={() => {}}
 						suggestion={suggestion()}
 						loading={false}
+						review={closesWith(() => {})}
 					/>
 				)}
 			/>
@@ -476,6 +495,7 @@ test.each([
 							onOpenChange={() => {}}
 							suggestion={suggestion()}
 							loading={false}
+							review={closesWith(() => {})}
 						/>
 					)}
 				/>
@@ -547,6 +567,7 @@ function renderLiveOpinion(initial: Doc<"chatSuggestions">) {
 						onOpenChange={vi.fn<(isOpen: boolean) => void>()}
 						suggestion={suggestion()}
 						loading={false}
+						review={closesWith(() => {})}
 					/>
 				)}
 			/>
@@ -1077,4 +1098,129 @@ test("event: a row's own picture is sent, and Remove the picture drops it", asyn
 		expect(calls).toHaveLength(1);
 	});
 	expect(calls[0]?.[1]).not.toHaveProperty("pictureId");
+});
+
+test("closing asks before edits are thrown away, and not without edits", async () => {
+	const onOpenChange = renderSheet(eventRow({ startsAtLocal, endsAtLocal }));
+	fireEvent.input(nameField(), { target: { value: "Edited" } });
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+	await waitFor(() => {
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+	cleanup();
+	const onCleanClose = renderSheet(eventRow({ startsAtLocal, endsAtLocal }));
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await waitFor(() => {
+		expect(onCleanClose).toHaveBeenCalledWith(false);
+	});
+});
+
+test("a reply removed and restored leaves no edits to ask about", async () => {
+	const onOpenChange = renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+	const removes = screen.getAllByRole("button", {
+		name: /^Remove the message/,
+	});
+	fireEvent.click(removes.at(-1)!);
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await waitFor(() => {
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+/** The picture's remove button: rendered afresh when it stops loading, so looked up each time. */
+function removePicture(): HTMLElement {
+	return screen.getByRole("button", { name: /^Remove the/ });
+}
+
+/** Presses Close and says whether the sheet asked about edits first. */
+async function asksOnClose(
+	onOpenChange: ReturnType<typeof renderSheet>
+): Promise<boolean> {
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await waitFor(() => {
+		const isAsking =
+			screen.queryByRole("button", { name: "Discard" }) !== null;
+		expect(isAsking || onOpenChange.mock.calls.length > 0).toBe(true);
+	});
+	return onOpenChange.mock.calls.length === 0;
+}
+
+test("an edited congrats asks before it closes", async () => {
+	const onOpenChange = renderSheet(congratsRow());
+	fireEvent.input(screen.getByRole("textbox", { name: "Ask" }), {
+		target: { value: "Edited" },
+	});
+	expect(await asksOnClose(onOpenChange)).toBe(true);
+});
+
+test.each([
+	["congrats", "Photo", () => congratsRow()],
+	["event", "Picture", () => eventRow({ startsAtLocal, endsAtLocal })],
+])(
+	"a picture chosen for a %s asks before it closes; removed again, it does not",
+	async (_kind, label, rowOf) => {
+		storeUploadsAs("stored-1");
+		Object.assign(URL, {
+			createObjectURL: vi.fn(() => "blob:preview-5"),
+			revokeObjectURL: vi.fn(),
+		});
+		const onKept = renderSheet(rowOf());
+		chooseFile(`${label} file`, photo);
+		expect(await asksOnClose(onKept)).toBe(true);
+		cleanup();
+		const onRemoved = renderSheet(rowOf());
+		chooseFile(`${label} file`, photo);
+		await waitFor(() => {
+			expect(removePicture()).toBeEnabled();
+		});
+		fireEvent.click(removePicture());
+		expect(await asksOnClose(onRemoved)).toBe(false);
+	}
+);
+
+test("an approved event's upload is not discarded when the sheet closes", async () => {
+	storeUploadsAs("stored-1");
+	Object.assign(URL, {
+		createObjectURL: vi.fn(() => "blob:preview-6"),
+		revokeObjectURL: vi.fn(),
+	});
+	const onOpenChange = renderSheet(eventRow({ startsAtLocal, endsAtLocal }));
+	chooseFile("Picture file", photo);
+	await waitFor(() => {
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+	cleanup();
+	expect(
+		calls.some(([name]) => name === "events:discardEventPictureUpload")
+	).toBe(false);
+});
+
+test("a form that takes another's place starts without edits", async () => {
+	const setSuggestion = renderLiveOpinion(
+		eventRow({ eventKind: "cancel", startsAtLocal, endsAtLocal })
+	);
+	setSuggestion(eventRow({ startsAtLocal, endsAtLocal }));
+	expect(nameField()).toHaveValue("Demo night");
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 20);
+	});
+	expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+});
+
+test("an opinion someone else decided no longer asks about edits", async () => {
+	const setSuggestion = renderLiveOpinion(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+	setSuggestion({ ...opinionRow(), status: "approved" });
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 20);
+	});
+	expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
 });

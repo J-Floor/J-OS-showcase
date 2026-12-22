@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { bySourceKey } from "./chatIngest.ts";
 import type { PictureOutcome } from "./lib/chat/pictureHttp.ts";
+import { allows } from "./lib/chat/suggestionState.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { deleteBlob } from "./lib/tv/boardUpload.ts";
 import { isTvImageType, TV_LIMITS } from "./lib/tv/constants.ts";
@@ -26,7 +27,10 @@ export const attachPicture = internalMutation({
 			return "invalid";
 		}
 		const row = await bySourceKey(context, sourceKey);
-		if (row?.status !== "pending" || row.kind !== "event") {
+		if (
+			row?.kind !== "event" ||
+			!allows(row, { type: "update" }, Date.now())
+		) {
 			await deleteBlob(context, fileId);
 			return "unwanted";
 		}

@@ -164,6 +164,7 @@ export type { OverlayOpenProps } from "./utils/overlayLayer.tsx";
 export { useOverlayCovered } from "./utils/overlayLayer.tsx";
 export {
 	Sheet,
+	type AskToDiscard,
 	type SheetBodyProps,
 	type SheetRootProps,
 } from "./components/Sheet/Sheet.tsx";

@@ -1,3 +1,4 @@
+import type { AskToDiscard } from "@j-os/design-system";
 import {
 	type Accessor,
 	createEffect,
@@ -31,7 +32,7 @@ function differs(baseline: Values, values: Values): boolean {
 }
 
 /**
- * A create form's draft guard. Dirty while open and some field differs
+ * A draft guard for a form that saves on a button. Dirty while open and some field differs
  * from the value it opened with: a value filled in for the person (a
  * scanned tag, a dragged date) is where the form starts, not a change.
  *
@@ -70,7 +71,7 @@ export function createDraftGuard(options: {
 		);
 	}
 
-	let ask: ((onDiscard: () => void) => void) | undefined;
+	let ask: AskToDiscard | undefined;
 	useLeaveGuard((proceed) => {
 		if (!dirty() || !ask) return false;
 		ask(() => {
@@ -91,8 +92,24 @@ export function createDraftGuard(options: {
 	return {
 		dirty,
 		confirmClose: dirty,
-		discardRef: (asker: (onDiscard: () => void) => void): void => {
+		discardRef: (asker: AskToDiscard): void => {
 			ask = asker;
+		},
+		/** Runs `move`, which shows another record in the same sheet; while
+		 *  dirty, only once the person discards. */
+		moveOn: (move: () => void): void => {
+			function leave(): void {
+				setReleased(true);
+				move();
+				// A move that found nowhere to go leaves the form, still guarded.
+				setReleased(false);
+			}
+			if (dirty() && ask) ask(leave, { staysOpen: true });
+			else leave();
+		},
+		/** Stands the guard down: what was typed is saved. */
+		release: (): void => {
+			setReleased(true);
 		},
 		onOpenChange: (isOpen: boolean): void => {
 			if (!isOpen) setReleased(true);

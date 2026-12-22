@@ -112,6 +112,13 @@ export function createPictureField(row: Accessor<Suggestion>) {
 			return current.kind === "failed" ? current.message : refusal();
 		},
 		isUploading: (): boolean => state().kind === "uploading",
+		/** Whether approving now would use another picture than the suggestion's own. */
+		isChanged(): boolean {
+			return (
+				state().kind === "uploading" ||
+				this.pictureId() !== row().pictureId
+			);
+		},
 		/** A file the board picked: refused at once when it is not a TV image, else previewed and uploaded. */
 		choose(file: File): void {
 			const refused = tvImageProblem(file);

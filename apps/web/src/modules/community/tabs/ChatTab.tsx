@@ -1,8 +1,9 @@
 import { EmptyState, Table } from "@j-os/design-system";
-import { createMemo, type JSX } from "solid-js";
+import { createMemo, createSignal, type JSX } from "solid-js";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
-import { SuggestionSheet } from "../../../shared/chatSuggestions/SuggestionSheet.tsx";
+import { createSuggestionReview } from "../../../shared/chatSuggestions/createSuggestionReview.ts";
+import { SuggestionReviewSheet } from "../../../shared/chatSuggestions/SuggestionSheet.tsx";
 import { useSuggestionActions } from "../../../shared/chatSuggestions/useSuggestionActions.ts";
 import type { EntitySelection } from "../../../shared/entity/createEntitySelection.ts";
 import { ICONS } from "../../../shared/icons.ts";
@@ -44,6 +45,8 @@ export function ChatTab(props: {
 	});
 	// oxlint-disable-next-line solid-reactivity -- the page's stable selection, read lazily below
 	const { selection } = props;
+	const [displayed, setDisplayed] = createSignal<Suggestion[]>([]);
+	const review = createSuggestionReview({ displayed, selection });
 
 	return (
 		<>
@@ -53,6 +56,7 @@ export function ChatTab(props: {
 				data={rows()}
 				getRowId={(row) => row._id}
 				groupBy="status"
+				onDisplayedRowsChange={setDisplayed}
 				focusableRows
 				suppressFocus={selection.open()}
 				onRowClick={selection.openRow}
@@ -66,14 +70,7 @@ export function ChatTab(props: {
 					/>
 				</Table.Empty>
 			</Table.Root>
-			<SuggestionSheet
-				open={selection.open()}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) selection.close();
-				}}
-				suggestion={selection.selected()}
-				loading={selection.loading()}
-			/>
+			<SuggestionReviewSheet selection={selection} review={review} />
 		</>
 	);
 }

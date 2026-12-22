@@ -284,6 +284,18 @@ export function NewEventPanel(props: PanelProps<EventPayload>) {
 		picture,
 		Date.now()
 	);
+	// oxlint-disable-next-line solid-reactivity -- handed over once, at setup; the guard reads it live
+	props.guardDraft(() => ({
+		name: form.name(),
+		startDate: form.start.date(),
+		startTime: form.start.time(),
+		endDate: form.end.date(),
+		endTime: form.end.time(),
+		description: form.description(),
+		link: form.link(),
+		showOnTv: form.showOnTv(),
+		picture: picture.isChanged(),
+	}));
 	function approve(): Promise<boolean> {
 		const from = form.start.composed();
 		const to = form.end.composed();
@@ -333,7 +345,7 @@ export function NewEventPanel(props: PanelProps<EventPayload>) {
 			<ReviewFooter
 				row={props.row()}
 				actions={props.actions}
-				onDecided={props.onDecided}
+				startDeciding={props.startDeciding}
 				primary={{
 					label: "Approve",
 					run: approve,
@@ -383,7 +395,7 @@ export function ChangeEventPanel(props: PanelProps<EventPayload>) {
 			<ReviewFooter
 				row={props.row()}
 				actions={props.actions}
-				onDecided={props.onDecided}
+				startDeciding={props.startDeciding}
 				primary={{
 					label: "Mark done",
 					run: () => props.actions.markDone({ id: props.row()._id }),

@@ -46,6 +46,10 @@ const HTTP_START = /^https?:\/\//i;
 /** Punctuation that closes a link in a sentence. */
 const LINK_STOPS = ".,;:!?]}…";
 
+/** WhatsApp's own sites, whose links hold a phone number, but for the group invites. */
+const WHATSAPP_HOST = /^(?:[^.]+\.)*(?:wa\.me|whatsapp\.com)\.?$/;
+const GROUP_INVITE_HOST = "chat.whatsapp.com";
+
 const SLIDE_WIDTH = 3440;
 const PICTURE_SIZE = 1760;
 const PICTURE_GAP = 200;
@@ -113,11 +117,13 @@ function marksStillOpen(text: string, after: string): Set<string> {
 	return new Set(openedAt.keys());
 }
 
-/** A link the QR may hold: one the app takes as an event's link, and without a login in it. */
+/** A link the QR may hold: one the app takes as an event's link, without a login in it, and not one that opens a chat with a phone number. */
 function scannable(link: string): string | undefined {
 	const checked = eventLink(link);
 	if (checked.isErr() || checked.value === undefined) return undefined;
 	const url = new URL(checked.value);
+	if (WHATSAPP_HOST.test(url.hostname) && url.hostname !== GROUP_INVITE_HOST)
+		return undefined;
 	return url.username === "" && url.password === ""
 		? checked.value
 		: undefined;

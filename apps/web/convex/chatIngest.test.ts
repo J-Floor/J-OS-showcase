@@ -879,6 +879,25 @@ describe("attachPicture", () => {
 		).resolves.toBe("unwanted");
 		expect(await blobStillExists(backend, fileId)).toBe(false);
 	});
+	it("deletes the file and answers unwanted once the board has decided the event", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		await backend.run(async (context) => {
+			const row = await context.db.query("chatSuggestions").first();
+			if (row) await context.db.patch(row._id, { status: "rejected" });
+		});
+		const fileId = await storeImage(backend);
+		await expect(
+			backend.mutation(internal.chatPictures.attachPicture, {
+				sourceKey: PICTURE_EVENT.sourceKey,
+				fileId,
+			})
+		).resolves.toBe("unwanted");
+		expect(await blobStillExists(backend, fileId)).toBe(false);
+	});
 	it("deletes the file and answers invalid when it is not an image the TV takes", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.mutation(internal.chatIngest.upsertSuggestions, {

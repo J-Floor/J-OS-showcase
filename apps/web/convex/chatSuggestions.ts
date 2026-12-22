@@ -15,6 +15,12 @@ import {
 	suggestionStatus,
 	suggestionSummary,
 } from "./lib/chat/suggestion.ts";
+import {
+	stateOf,
+	storedAs,
+	type SuggestionEvent,
+	transition,
+} from "./lib/chat/suggestionState.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
@@ -24,15 +30,30 @@ import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "./lib/validate.ts";
 
 const LIST_CAP = 500;
 
-async function pendingRow(
+type Decided = Pick<Doc<"chatSuggestions">, "status" | "tvUntil"> & {
+	decidedAt: number;
+	decidedBy: Id<"people">;
+};
+
+/** The row a board member decides on, and the fields the decision writes on it. Refuses a decision its state does not allow. */
+async function decide(
 	context: MutationCtx,
-	id: Id<"chatSuggestions">
-): Promise<Doc<"chatSuggestions">> {
-	const row = await getOrRefuse(context.db, id, {
+	decision: { id: Id<"chatSuggestions">; decidedBy: Id<"people"> },
+	eventFor: (row: Doc<"chatSuggestions">, now: number) => SuggestionEvent
+): Promise<{ row: Doc<"chatSuggestions">; decided: Decided }> {
+	const now = Date.now();
+	const row = await getOrRefuse(context.db, decision.id, {
 		type: "SuggestionNotFound",
 	});
-	if (row.status !== "pending") refuse({ type: "SuggestionAlreadyDecided" });
-	return row;
+	const next = unwrap(transition(stateOf(row, now), eventFor(row, now)));
+	return {
+		row,
+		decided: {
+			...storedAs(next),
+			decidedAt: now,
+			decidedBy: decision.decidedBy,
+		},
+	};
 }
 
 /** The activity row for an approved suggestion, in the approve mutation's
@@ -56,28 +77,22 @@ async function logApproved(
  *  log row that names the close. `reject` and `markDone` both use it. */
 async function closeSuggestion(
 	context: MutationCtx,
-	close: {
-		decidedBy: Id<"people">;
-		id: Id<"chatSuggestions">;
-		row: Doc<"chatSuggestions">;
-		status: "rejected" | "done";
-	}
+	id: Id<"chatSuggestions">,
+	decidedBy: Id<"people">,
+	type: "reject" | "markDone"
 ): Promise<null> {
-	const { decidedBy, id, row, status } = close;
+	const { row, decided } = await decide(context, { id, decidedBy }, () => ({
+		type,
+	}));
 	// The picture goes with the close: its blob is deleted by the row's trigger.
-	await context.db.patch(id, {
-		status,
-		decidedAt: Date.now(),
-		decidedBy,
-		pictureId: undefined,
-	});
+	await context.db.patch(id, { ...decided, pictureId: undefined });
 	const shared = {
 		actorId: decidedBy,
 		entity: entityKey("chatSuggestions", id),
 		label: suggestionLabel(row),
 		details: { type: "chat" as const, suggestionKind: row.kind },
 	};
-	await (status === "rejected"
+	await (type === "reject"
 		? logActivity(context, { ...shared, kind: "chatSuggestion.rejected" })
 		: logActivity(context, { ...shared, kind: "chatSuggestion.done" }));
 	return null;
@@ -180,7 +195,11 @@ export const approveEvent = can("manage")
 			{ id, pictureId, showOnTv, ...event }
 		): Promise<Id<"events">> => {
 			const decidedBy = context.viewer._id;
-			const row = await pendingRow(context, id);
+			const { row, decided } = await decide(
+				context,
+				{ id, decidedBy },
+				() => ({ type: "approve" })
+			);
 			if (row.payload.kind !== "event")
 				refuse({ type: "SuggestionWrongKind" });
 			if (
@@ -197,9 +216,7 @@ export const approveEvent = can("manage")
 				showOnTv,
 			});
 			await context.db.patch(id, {
-				status: "approved",
-				decidedAt: Date.now(),
-				decidedBy,
+				...decided,
 				eventId,
 				citedMessages: [],
 				pictureId: undefined,
@@ -232,7 +249,7 @@ function withoutDoubt<Message extends { isDoubted?: boolean }>(
 type CongratsApproval = {
 	id: Id<"chatSuggestions">;
 	row: Doc<"chatSuggestions">;
-	decided: { status: "approved"; decidedAt: number; decidedBy: Id<"people"> };
+	decided: Decided;
 	congrats: {
 		founderName: string;
 		founderId?: Id<"people">;
@@ -292,7 +309,6 @@ async function showCongratsOnTv(
 		...decided,
 		payload,
 		pictureId,
-		tvUntil: decided.decidedAt + CONGRATS_TV_MS,
 	});
 }
 
@@ -316,6 +332,19 @@ async function approveCongrats(
 			suggestionId: id,
 		});
 	return null;
+}
+
+/** The approval of a slide: an opinion's always goes on the TV, a congrats only when the board shows it. */
+function approval(
+	row: Doc<"chatSuggestions">,
+	now: number,
+	isForTv: boolean
+): SuggestionEvent {
+	if (row.kind === "opinion")
+		return { type: "approve", tvUntil: now + OPINION_TV_MS };
+	return isForTv
+		? { type: "approve", tvUntil: now + CONGRATS_TV_MS }
+		: { type: "approve" };
 }
 
 export const approve = can("manage")
@@ -366,12 +395,11 @@ export const approve = can("manage")
 			{ id, congrats, opinion, pictureId, showOnTv }
 		): Promise<null> => {
 			const decidedBy = context.viewer._id;
-			const row = await pendingRow(context, id);
-			const decided = {
-				status: "approved" as const,
-				decidedAt: Date.now(),
-				decidedBy,
-			};
+			const { row, decided } = await decide(
+				context,
+				{ id, decidedBy },
+				(pending, now) => approval(pending, now, showOnTv === true)
+			);
 			if (row.payload.kind === "congrats" && congrats) {
 				unwrap(checkLength(congrats.founderName, NAME_MAX));
 				unwrap(checkLength(congrats.quote, DESCRIPTION_MAX));
@@ -403,7 +431,6 @@ export const approve = can("manage")
 					...decided,
 					payload,
 					citedMessages: kept.value.map(withoutDoubt),
-					tvUntil: decided.decidedAt + OPINION_TV_MS,
 				});
 				await logApproved(context, id, decidedBy, payload);
 				await context.scheduler.runAfter(
@@ -445,15 +472,8 @@ export const reject = can("manage")
 	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },
-		handler: async (context, { id }): Promise<null> => {
-			const row = await pendingRow(context, id);
-			return closeSuggestion(context, {
-				decidedBy: context.viewer._id,
-				id,
-				row,
-				status: "rejected",
-			});
-		},
+		handler: (context, { id }): Promise<null> =>
+			closeSuggestion(context, id, context.viewer._id, "reject"),
 	});
 
 export const markDone = can("manage")
@@ -471,20 +491,8 @@ export const markDone = can("manage")
 	})
 	.asMutation({
 		args: { id: v.id("chatSuggestions") },
-		handler: async (context, { id }): Promise<null> => {
-			const row = await pendingRow(context, id);
-			if (
-				row.payload.kind !== "event" ||
-				row.payload.event.eventKind === "new"
-			)
-				refuse({ type: "SuggestionWrongKind" });
-			return closeSuggestion(context, {
-				decidedBy: context.viewer._id,
-				id,
-				row,
-				status: "done",
-			});
-		},
+		handler: (context, { id }): Promise<null> =>
+			closeSuggestion(context, id, context.viewer._id, "markDone"),
 	});
 
 export const remove = can("manage")
@@ -508,8 +516,7 @@ export const remove = can("manage")
 			const row = await getOrRefuse(context.db, id, {
 				type: "SuggestionNotFound",
 			});
-			if (row.status !== "approved" || row.kind === "event")
-				refuse({ type: "SuggestionWrongKind" });
+			unwrap(transition(stateOf(row, Date.now()), { type: "delete" }));
 			// Read before the delete, so the label survives it.
 			await removeChatFromTv(context, id);
 			await context.db.delete(id);

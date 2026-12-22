@@ -1,10 +1,11 @@
 import { invariant } from "@j-os/result";
 
-import type { Doc, Id } from "../../_generated/dataModel";
+import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { congratsSlideHtml } from "../chat/congratsSlide.ts";
 import type { DraftSource } from "../chat/opinionDraft.ts";
 import { opinionSlideHtml, slideTitle } from "../chat/opinionSlide.ts";
+import { stateOf } from "../chat/suggestionState.ts";
 import { refuse } from "../result.ts";
 import { whatsappInviteUrl } from "../whatsappInvite.ts";
 
@@ -212,15 +213,6 @@ export async function planChatSlide(
 	});
 }
 
-/** Whether the row is an approved suggestion whose slide the board has seen, still inside its window. A row approved before slides existed has no `tvUntil` and stays off. */
-function isOnTv(row: Doc<"chatSuggestions">, now: number): boolean {
-	return (
-		row.status === "approved" &&
-		row.tvUntil !== undefined &&
-		now < row.tvUntil
-	);
-}
-
 /** What the chat slide should put in the pack now, from the stored row. */
 export async function chatSlideSource(
 	context: QueryCtx,
@@ -231,7 +223,8 @@ export async function chatSlideSource(
 	if (await isAwaitingMigration(context.db, isSaved))
 		return { kind: "waiting" };
 	const row = await context.db.get(id);
-	if (row === null || !isOnTv(row, now)) return { kind: "off" };
+	if (row === null || stateOf(row, now).kind !== "onTv")
+		return { kind: "off" };
 	if (row.payload.kind === "opinion")
 		return planChatSlide(context, id, {
 			kind: "opinion",

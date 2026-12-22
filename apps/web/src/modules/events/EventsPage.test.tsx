@@ -38,12 +38,17 @@ const oneEvent = [
 // event rows the factory reads — `undefined` models the query still loading.
 const queryState = vi.hoisted(() => ({
 	rows: (): unknown[] | undefined => [],
+	suggestions: (): unknown[] => [],
 }));
 vi.mock("convex-solidjs", () => ({
 	useQuery: (query: never, args: unknown) => {
-		// The board's Suggested block reads its own list; none pending here.
+		// The board's Suggested block reads its own list; none unless a test adds one.
 		if (getFunctionName(query) === "chatSuggestions:listPendingEvents")
-			return { data: () => [], error: () => {}, isLoading: () => false };
+			return {
+				data: () => queryState.suggestions(),
+				error: () => {},
+				isLoading: () => false,
+			};
 		const resolvedArgs =
 			typeof args === "function" ? (args as () => unknown)() : args;
 		const isAttendees =
@@ -68,10 +73,13 @@ const [rows, setRows] = createSignal<(typeof oneEvent)[number][] | undefined>(
 	oneEvent
 );
 queryState.rows = rows;
+const [suggestions, setSuggestions] = createSignal<unknown[]>([]);
+queryState.suggestions = suggestions;
 
 afterEach(() => {
 	mutateAsync.mockClear();
 	setRows(oneEvent);
+	setSuggestions([]);
 });
 
 // MemoryRouter: EventsPage uses useSearchParams to deep-link the open event.
@@ -439,5 +447,131 @@ test("View log opens the events log", async () => {
 	fireEvent.click(screen.getByRole("button", { name: "View log" }));
 	await waitFor(() => {
 		expect(history.get()).toBe("/log?page=events");
+	});
+});
+
+function suggested(id: string, name: string, startsAtLocal: string) {
+	return {
+		_id: id,
+		_creationTime: 0,
+		sourceKey: id,
+		kind: "event",
+		status: "pending",
+		payload: {
+			kind: "event",
+			event: {
+				name,
+				eventKind: "new",
+				dateAgreed: true,
+				timeGuessed: false,
+				atJfloorScore: 1,
+				startsAtLocal,
+			},
+		},
+		citedMessages: [],
+		confidence: 1,
+		firstSeenAt: 0,
+	};
+}
+
+test.each([
+	["at once", 0],
+	["later", 20],
+])(
+	"board: rejecting a suggested event goes on to the next one, though its row leaves the list first (answer %s)",
+	async (_when, answersAfter) => {
+		const later = suggested(
+			"s1",
+			"Later night",
+			"2027-03-04T18:00:00+01:00[Europe/Zurich]"
+		);
+		const sooner = suggested(
+			"s2",
+			"Sooner night",
+			"2027-02-04T18:00:00+01:00[Europe/Zurich]"
+		);
+		setSuggestions([later, sooner]);
+		mutateAsync.mockImplementationOnce(() => {
+			// The live list drops the row before the mutation's answer arrives.
+			setSuggestions([sooner]);
+			return new Promise((resolve) => {
+				setTimeout(() => {
+					resolve("done");
+				}, answersAfter);
+			});
+		});
+		renderAs("board");
+		fireEvent.click(await screen.findByText("Later night"));
+		fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+		await waitFor(() => {
+			expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+				"Sooner night"
+			);
+		});
+		expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+	}
+);
+
+test("board: the sheet moves on when the list drops the row just as it moves", async () => {
+	const later = suggested(
+		"s1",
+		"Later night",
+		"2027-03-04T18:00:00+01:00[Europe/Zurich]"
+	);
+	const sooner = suggested(
+		"s2",
+		"Sooner night",
+		"2027-02-04T18:00:00+01:00[Europe/Zurich]"
+	);
+	setSuggestions([later, sooner]);
+	mutateAsync.mockImplementationOnce(async () => {
+		await Promise.resolve();
+		// Lands in the same moment as the answer, before the URL has moved.
+		queueMicrotask(() => {
+			queueMicrotask(() => {
+				setSuggestions([sooner]);
+			});
+		});
+		return "done";
+	});
+	renderAs("board");
+	fireEvent.click(await screen.findByText("Later night"));
+	fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+	await waitFor(() => {
+		expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+			"Sooner night"
+		);
+	});
+	await new Promise((resolve) => {
+		setTimeout(resolve, 50);
+	});
+	expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+		"Sooner night"
+	);
+	expect(
+		document.querySelector('[role="dialog"][data-state="open"]')
+	).not.toBeNull();
+});
+
+test("board: after a reject that failed, the sheet closes when someone else decides the event", async () => {
+	const only = suggested(
+		"s1",
+		"Later night",
+		"2027-03-04T18:00:00+01:00[Europe/Zurich]"
+	);
+	setSuggestions([only]);
+	mutateAsync.mockImplementationOnce(() => Promise.reject(new Error("no")));
+	renderAs("board");
+	fireEvent.click(await screen.findByText("Later night"));
+	fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+	await screen.findByText(/Could not reject it/);
+	expect(screen.getByRole("textbox", { name: /Name/ })).toHaveValue(
+		"Later night"
+	);
+	setSuggestions([]);
+	await waitFor(() => {
+		expect(
+			document.querySelector('[role="dialog"][data-state="open"]')
+		).toBeNull();
 	});
 });

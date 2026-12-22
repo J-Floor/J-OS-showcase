@@ -69,11 +69,14 @@ function linesOf(
 			isKept: false,
 		};
 		const change = changes[message.messageId];
+		const text = change?.text ?? draft.text;
+		const isKept = change?.isKept ?? draft.isKept;
 		return {
 			message,
 			cut: draft.text,
-			text: change?.text ?? draft.text,
-			isKept: change?.isKept ?? draft.isKept,
+			text,
+			isKept,
+			isChanged: text !== draft.text || isKept !== draft.isKept,
 			isEditing: open.has(message.messageId),
 		};
 	});
@@ -173,6 +176,11 @@ function useOpinionReview(props: PanelProps<OpinionPayload>) {
 		setTitle,
 		lines,
 		keptCount: () => keptLines().length,
+		/** The replies the board kept, removed or edited against the draft. */
+		changedIds: () =>
+			lines()
+				.filter((line) => line.isChanged)
+				.map((line) => line.message.messageId),
 		html,
 		isTooLong: () => isTooLongOf(result()),
 		reason: () => reasonOf(result()),
@@ -190,6 +198,11 @@ function useOpinionReview(props: PanelProps<OpinionPayload>) {
 function PendingOpinion(props: PanelProps<OpinionPayload>) {
 	const untilLine = `On the TV until ${formatDate(Date.now() + OPINION_TV_MS)}.`;
 	const review = useOpinionReview(props);
+	// oxlint-disable-next-line solid-reactivity -- handed over once, at setup; the guard reads it live
+	props.guardDraft(() => ({
+		title: review.title(),
+		changed: review.changedIds(),
+	}));
 	return (
 		<>
 			<Sheet.Body>
@@ -234,7 +247,7 @@ function PendingOpinion(props: PanelProps<OpinionPayload>) {
 			<ReviewFooter
 				row={props.row()}
 				actions={props.actions}
-				onDecided={props.onDecided}
+				startDeciding={props.startDeciding}
 				primary={{
 					label: "Approve",
 					run: review.approve,

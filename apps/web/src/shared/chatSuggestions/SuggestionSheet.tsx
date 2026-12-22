@@ -1,18 +1,37 @@
-import { Accordion, PropertyRow, Sheet } from "@j-os/design-system";
-import { Match, Show, Switch, createMemo, type Accessor } from "solid-js";
+import {
+	Accordion,
+	type AskToDiscard,
+	PropertyRow,
+	Sheet,
+} from "@j-os/design-system";
+import {
+	batch,
+	Match,
+	Show,
+	Switch,
+	createMemo,
+	createSignal,
+	onCleanup,
+	type Accessor,
+} from "solid-js";
 
+import { createDraftGuard } from "../entity/createDraftGuard.ts";
+import type { EntitySelection } from "../entity/createEntitySelection.ts";
+import type { SheetNavState } from "../entity/createSheetNav.ts";
+import { EntitySheetNav } from "../entity/EntitySheetNav.tsx";
 import { SheetSection } from "../entity/SheetSection.tsx";
 import { ICONS } from "../icons.ts";
 import type { OpenProps } from "../types.ts";
 
+import type { SuggestionReview } from "./createSuggestionReview.ts";
 import { ChangeEventPanel, NewEventPanel } from "./eventPanels.tsx";
 import { CongratsPanel } from "./notePanels.tsx";
 import { OpinionPanel } from "./OpinionPanel.tsx";
-import type { Suggestion } from "./reviewParts.tsx";
+import type { PanelProps, Suggestion } from "./reviewParts.tsx";
 import { eventOf, titleOf } from "./summary.ts";
 import {
-	useSuggestionActions,
 	type SuggestionActions,
+	useSuggestionActions,
 } from "./useSuggestionActions.ts";
 
 /** Placeholder rows shown while the suggestion loads. */
@@ -29,11 +48,7 @@ function SuggestionPlaceholder() {
 }
 
 /** The panel for what the suggestion is. */
-function SuggestionPanel(props: {
-	row: Accessor<Suggestion>;
-	actions: SuggestionActions;
-	onDecided: () => void;
-}) {
+function SuggestionPanel(props: Omit<PanelProps<unknown>, "payload">) {
 	function congrats() {
 		const payload = props.row().payload;
 		return payload.kind === "congrats" ? payload.congrats : undefined;
@@ -66,25 +81,113 @@ function SuggestionPanel(props: {
 	);
 }
 
+type Draft = ReturnType<typeof createDraftGuard>;
+
+/** The arrows: off while a decision saves, and asking first when the shown suggestion has edits. */
+function guardedNav(
+	nav: SheetNavState,
+	draft: Accessor<Draft | undefined>,
+	isSaving: Accessor<boolean>
+): SheetNavState {
+	function move(go: () => void): void {
+		const current = draft();
+		if (current) current.moveOn(go);
+		else go();
+	}
+	return {
+		hasPrev: () => !isSaving() && nav.hasPrev(),
+		hasNext: () => !isSaving() && nav.hasNext(),
+		onPrev: () => {
+			move(nav.onPrev);
+		},
+		onNext: () => {
+			move(nav.onNext);
+		},
+	};
+}
+
+/** What the shown form's edits need: a guard while the form is shown, and the ways out of the sheet that ask it first. */
+function createEditGuard(
+	props: OpenProps & { review: SuggestionReview },
+	actions: SuggestionActions
+) {
+	const [draft, setDraft] = createSignal<Draft>();
+	let askToDiscard: AskToDiscard | undefined;
+
+	/** Guards a form's values for as long as the form is shown: called by the
+	 *  form as it is set up, so a form that takes its place starts clean. */
+	function guardDraft(values: Accessor<Record<string, unknown>>): void {
+		const guard = createDraftGuard({
+			isOpen: () => props.open,
+			values,
+			onOpenChange: (isOpen) => {
+				props.onOpenChange(isOpen);
+			},
+		});
+		guard.discardRef((onDiscard, options) => {
+			askToDiscard?.(onDiscard, options);
+		});
+		setDraft(guard);
+		onCleanup(() => {
+			setDraft((shown) => (shown === guard ? undefined : shown));
+		});
+	}
+
+	function startDeciding(): (isDone: boolean) => void {
+		const decided = props.review.startDeciding();
+		// oxlint-disable-next-line solid-reactivity -- the guard of the form being saved, not of a later one
+		const saved = draft();
+		return (isDone) => {
+			// Together: an open "Discard?" closes as the sheet moves on.
+			batch(() => {
+				if (isDone) saved?.release();
+				decided(isDone);
+			});
+		};
+	}
+
+	return {
+		guardDraft,
+		startDeciding,
+		isDirty: () => draft()?.dirty() === true,
+		onOpenChange: (isOpen: boolean): void => {
+			(draft()?.onOpenChange ?? props.onOpenChange)(isOpen);
+		},
+		discardRef: (ask: AskToDiscard): void => {
+			askToDiscard = ask;
+		},
+		// oxlint-disable-next-line solid-reactivity -- the arrows read the guard when they are pressed
+		nav: guardedNav(props.review.nav, draft, actions.pending),
+	};
+}
+
 /**
  * The board's review sheet for one chat suggestion: what the chat said, the
  * fields to fix, then Approve or Reject (Mark done for a change or a
- * cancellation). The caller passes the live row; the panel is keyed on its
- * id, so a refetch keeps what was typed and another suggestion starts fresh.
+ * cancellation), which goes on to the next pending one. The arrows step
+ * through the list the caller shows. The caller passes the live row; the panel
+ * is keyed on its id, so a refetch keeps what was typed and another suggestion
+ * starts fresh.
  * Everything else renders from the live row: the bot patches pending ones.
  */
 export function SuggestionSheet(
 	props: OpenProps & {
 		suggestion: Suggestion | undefined;
 		loading: boolean;
+		/** The arrows, and where a decision goes on to. */
+		review: SuggestionReview;
 	}
 ) {
 	const id = createMemo(() => props.suggestion?._id);
 	const actions = useSuggestionActions(id);
+	const edits = createEditGuard(props, actions);
 	return (
 		<Sheet.Root
 			open={props.open}
-			onOpenChange={props.onOpenChange}
+			onOpenChange={edits.onOpenChange}
+			confirmClose={edits.isDirty}
+			discardLabel="changes"
+			discardRef={edits.discardRef}
 			morphId={id()}
 		>
 			<Sheet.Header>
@@ -94,6 +197,7 @@ export function SuggestionSheet(
 						: "Suggestion"}
 				</Sheet.Title>
 				<Sheet.HeaderActions>
+					<EntitySheetNav nav={edits.nav} />
 					<Sheet.Close />
 				</Sheet.HeaderActions>
 			</Sheet.Header>
@@ -116,13 +220,30 @@ export function SuggestionSheet(
 						<SuggestionPanel
 							row={row}
 							actions={actions}
-							onDecided={() => {
-								props.onOpenChange(false);
-							}}
+							guardDraft={edits.guardDraft}
+							startDeciding={edits.startDeciding}
 						/>
 					);
 				}}
 			</Show>
 		</Sheet.Root>
+	);
+}
+
+/** The review sheet over a page's own selection. */
+export function SuggestionReviewSheet(props: {
+	selection: EntitySelection<Suggestion>;
+	review: SuggestionReview;
+}) {
+	return (
+		<SuggestionSheet
+			open={props.selection.open()}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) props.selection.close();
+			}}
+			suggestion={props.selection.selected()}
+			loading={props.selection.loading()}
+			review={props.review}
+		/>
 	);
 }

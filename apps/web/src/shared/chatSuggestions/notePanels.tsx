@@ -136,6 +136,15 @@ function createCongratsSlide(
 	);
 }
 
+/** How long it shows, and where its code leads: nobody can read a QR code. */
+function createSlideLine(row: Accessor<Suggestion>): Accessor<string> {
+	const until = `On the TV until ${formatDate(Date.now() + CONGRATS_TV_MS)}.`;
+	return () => {
+		const link = congratsLink(row().citedMessages);
+		return link === undefined ? until : `${until} The code opens ${link}`;
+	};
+}
+
 /** Approve: the wording, the TV, and the picture the board holds. The picture is kept once the approval went through. */
 function approveCongrats(request: {
 	actions: SuggestionActions;
@@ -167,12 +176,7 @@ function approveCongrats(request: {
 /** A founder milestone: who it is (matched by phone number, or picked), the name, the quote and the ask, which must stay word for word from the chat, a photo, and the slide as it will show on the TV. Approve sends the wording and shows the slide for two weeks; the reason it is off is the backend's own check. */
 export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 	const initial = untrack(() => props.payload());
-	const until = `On the TV until ${formatDate(Date.now() + CONGRATS_TV_MS)}.`;
-	/** How long it shows, and where its code leads: nobody can read a QR code. */
-	function slideLine(): string {
-		const link = congratsLink(props.row().citedMessages);
-		return link === undefined ? until : `${until} The code opens ${link}`;
-	}
+	const slideLine = createSlideLine(() => props.row());
 	const [founder, setFounder] = createSignal<Founder>({
 		id: initial.founderId,
 		name: initial.founderName,
@@ -184,6 +188,14 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 		founderName: founder().name.trim(),
 		quote: quote().trim(),
 		ask: ask().trim() || undefined,
+	}));
+	// oxlint-disable-next-line solid-reactivity -- handed over once, at setup; the guard reads it live
+	props.guardDraft(() => ({
+		founderId: founder().id,
+		name: founder().name,
+		quote: quote(),
+		ask: ask(),
+		picture: picture.isChanged(),
 	}));
 	const checks = createCongratsChecks(() => props.row(), text, {
 		hasPicture: () => picture.pictureId() !== undefined,
@@ -226,7 +238,7 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 			<ReviewFooter
 				row={props.row()}
 				actions={props.actions}
-				onDecided={props.onDecided}
+				startDeciding={props.startDeciding}
 				primary={{
 					label: "Approve",
 					run: () =>

@@ -17,6 +17,7 @@ type Harness = {
 	onOpenChange: ReturnType<typeof vi.fn>;
 	/** What the sheet's discard prompt was asked with, if it was. */
 	asked: () => (() => void) | undefined;
+	isStaying: () => boolean;
 	go: (to: string) => void;
 	pathname: () => string;
 };
@@ -41,13 +42,15 @@ function Form(): JSX.Element {
 		setOpen(isOpen);
 	});
 	let asked: (() => void) | undefined;
+	let isStaying = false;
 	const draft = createDraftGuard({
 		isOpen: open,
 		values: () => ({ name: name(), tag: tag() }),
 		onOpenChange,
 	});
-	draft.discardRef((onDiscard) => {
+	draft.discardRef((onDiscard, options) => {
 		asked = onDiscard;
+		isStaying = options?.staysOpen === true;
 	});
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -61,6 +64,7 @@ function Form(): JSX.Element {
 		setName,
 		onOpenChange,
 		asked: () => asked,
+		isStaying: () => isStaying,
 		go: (to) => {
 			navigate(to);
 		},
@@ -145,4 +149,22 @@ test("the browser asks before closing the tab only while dirty", async () => {
 	expect(unloadIsPrevented()).toBe(true);
 	form.setName("");
 	expect(unloadIsPrevented()).toBe(false);
+});
+
+test("moving on in the same sheet asks while dirty, and runs at once while clean", async () => {
+	const form = await renderForm();
+	form.setOpen(true);
+	const move = vi.fn();
+	form.draft.moveOn(move);
+	expect(move).toHaveBeenCalledOnce();
+	form.setOpen(false);
+	form.setOpen(true);
+	form.setName("Typed");
+	form.draft.moveOn(move);
+	expect(move).toHaveBeenCalledOnce();
+	expect(form.isStaying()).toBe(true);
+	form.asked()?.();
+	expect(move).toHaveBeenCalledTimes(2);
+	// The move found nowhere to go: what was typed is still guarded.
+	expect(form.draft.dirty()).toBe(true);
 });

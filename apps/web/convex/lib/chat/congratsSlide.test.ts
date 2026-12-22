@@ -106,6 +106,27 @@ describe("congratsLink", () => {
 		expect(congratsLink([{ text: long }])).toBeUndefined();
 	});
 
+	it.each([
+		{ host: "wa.me", path: "4100" },
+		{ host: "WA.me", path: "4100?text=hi" },
+		{ host: "wa.me.", path: "4100" },
+		{ host: "api.whatsapp.com", path: "send?phone=4100" },
+		{ host: "web.whatsapp.com", path: "send?phone=4100" },
+		{ host: "whatsapp.com", path: "send?phone=4100" },
+	])("passes over a link that holds a phone number: %j", ({ host, path }) => {
+		const phoneLink = `https://${host}/${path}`;
+		expect(congratsLink([{ text: `${phoneLink} or ${LINK}` }])).toBe(LINK);
+		expect(congratsLink([{ text: phoneLink }])).toBeUndefined();
+	});
+
+	it.each(["chat.whatsapp.com", "notwa.me", "notwhatsapp.com"])(
+		"keeps a link on %s, which holds no phone number",
+		(host) => {
+			const link = `https://${host}/sample`;
+			expect(congratsLink([{ text: link }])).toBe(link);
+		}
+	);
+
 	it("is undefined without an http(s) link", () => {
 		expect(
 			congratsLink([

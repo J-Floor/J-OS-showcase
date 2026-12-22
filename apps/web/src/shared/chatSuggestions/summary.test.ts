@@ -83,3 +83,24 @@ describe("kindLabel", () => {
 		expect(kindLabel("opinion")).toBe("Opinion");
 	});
 });
+
+const DAY = 86_400_000;
+function approvedUntil(tvUntil: number) {
+	return detailOf({ ...congratsRow, status: "approved", tvUntil });
+}
+
+describe("detailOf on the TV", () => {
+	it("says until when a slide shows, then since when it is off", () => {
+		expect(approvedUntil(Date.now() + DAY)).toMatch(
+			/^funding · On the TV until /
+		);
+		expect(approvedUntil(Date.now() - DAY)).toMatch(
+			/^funding · Off the TV since /
+		);
+	});
+	it("says nothing of the TV without a slide", () => {
+		expect(detailOf({ ...congratsRow, status: "approved" })).toBe(
+			"funding"
+		);
+	});
+});

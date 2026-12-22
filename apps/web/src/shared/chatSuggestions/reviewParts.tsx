@@ -24,8 +24,10 @@ export type PanelProps<Payload> = {
 	row: Accessor<Suggestion>;
 	payload: Accessor<Payload>;
 	actions: SuggestionActions;
-	/** Runs after a decision went through. */
-	onDecided: () => void;
+	/** Called as a decision starts; what it returns runs when it has ended. */
+	startDeciding: () => (isDone: boolean) => void;
+	/** Tells the sheet what the board typed, so it asks before throwing it away. */
+	guardDraft: (values: Accessor<Record<string, unknown>>) => void;
 };
 
 const SECTIONS = ["chat", "details"];
@@ -99,7 +101,7 @@ export function ReviewBody(props: {
 export function ReviewFooter(props: {
 	row: Suggestion;
 	actions: SuggestionActions;
-	onDecided: () => void;
+	startDeciding: PanelProps<unknown>["startDeciding"];
 	primary: {
 		label: string;
 		run: () => Promise<boolean>;
@@ -110,15 +112,16 @@ export function ReviewFooter(props: {
 	function isOtherSaving(own: "reject" | "primary"): boolean {
 		return props.actions.pending() && running() !== own;
 	}
-	/** Closes the sheet once the decision went through. */
-	function closeWhenDecided(
+	/** Waits for a decision; `decided` then moves the sheet on. */
+	function decide(
 		which: "reject" | "primary",
+		decided: (isDone: boolean) => void,
 		outcome: Promise<boolean>
 	): void {
 		setRunning(which);
-		void outcome.then((decided) => {
+		void outcome.then((isDone) => {
 			setRunning(undefined);
-			if (decided) props.onDecided();
+			decided(isDone);
 		});
 	}
 	return (
@@ -129,8 +132,11 @@ export function ReviewFooter(props: {
 				disabled={isOtherSaving("reject")}
 				disabledReason="Another decision is saving"
 				onClick={() => {
-					closeWhenDecided(
+					// Before the call: the list may change as soon as it runs.
+					const decided = props.startDeciding();
+					decide(
 						"reject",
+						decided,
 						props.actions.reject({ id: props.row._id })
 					);
 				}}
@@ -147,7 +153,8 @@ export function ReviewFooter(props: {
 					props.primary.reason ?? "Another decision is saving"
 				}
 				onClick={() => {
-					closeWhenDecided("primary", props.primary.run());
+					const decided = props.startDeciding();
+					decide("primary", decided, props.primary.run());
 				}}
 			>
 				{props.primary.label}

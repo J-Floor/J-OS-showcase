@@ -58,7 +58,12 @@ import { Dialog } from "../Dialog/Dialog.tsx";
 import { NumberInput } from "../NumberInput/NumberInput.tsx";
 import { PropertyRow } from "../PropertyRow/PropertyRow.tsx";
 
-import { SHEET_BANNER, SHEET_SKELETON_ROW, Sheet } from "./Sheet.tsx";
+import {
+	type AskToDiscard,
+	SHEET_BANNER,
+	SHEET_SKELETON_ROW,
+	Sheet,
+} from "./Sheet.tsx";
 
 function stubViewTransition(onSnapshot?: () => void): void {
 	mockLayoutBoxes();
@@ -1127,7 +1132,7 @@ function namedScrimOwner(): string {
 /** A guarded sheet whose prompt the caller asks for (`discardRef`). */
 function renderAskedFromOutside() {
 	const onOpenChange = vi.fn();
-	let ask!: (onDiscard: () => void) => void;
+	let ask!: AskToDiscard;
 	render(() => (
 		<Sheet.Root
 			open
@@ -1284,6 +1289,58 @@ describe("confirmClose", () => {
 		await waitFor(() => {
 			expect(onDiscard).toHaveBeenCalledOnce();
 		});
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test("the dialog goes and the sheet comes back once there is nothing left to discard", async () => {
+		const [isDirty, setDirty] = createSignal(true);
+		const onOpenChange = vi.fn();
+		render(() => (
+			<Sheet.Root
+				open
+				onOpenChange={onOpenChange}
+				confirmClose={isDirty}
+				discardLabel="new item"
+			>
+				<Sheet.Header>
+					<Sheet.Title>New item</Sheet.Title>
+					<Sheet.HeaderActions>
+						<Sheet.Close />
+					</Sheet.HeaderActions>
+				</Sheet.Header>
+			</Sheet.Root>
+		));
+		fireEvent.click(screen.getByRole("button", { name: /close/i }));
+		await waitFor(() => {
+			expect(discardDialog()).toBeInTheDocument();
+		});
+		setDirty(false);
+		await waitFor(() => {
+			expect(sheetContent()).toHaveAttribute("data-state", "open");
+		});
+		await waitFor(() => {
+			expect(
+				screen
+					.queryByRole("button", { name: "Discard" })
+					?.closest("[data-state]")
+					?.getAttribute("data-state") ?? "closed"
+			).toBe("closed");
+		});
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test("discardRef: a way out that stays open brings the sheet back after Discard", async () => {
+		const { onOpenChange, ask } = renderAskedFromOutside();
+		const onDiscard = vi.fn();
+		ask(onDiscard, { staysOpen: true });
+		await waitFor(() => {
+			expect(discardDialog()).toBeInTheDocument();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+		await waitFor(() => {
+			expect(sheetContent()).toHaveAttribute("data-state", "open");
+		});
+		expect(onDiscard).toHaveBeenCalledOnce();
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 

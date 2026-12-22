@@ -7,6 +7,7 @@ import {
 	on,
 	onMount,
 	Show,
+	untrack,
 } from "solid-js";
 import type { JSX } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -68,6 +69,13 @@ function useSheet(part: string): SheetState {
 	return useRequiredContext(SheetContext, `Sheet.${part}`, "Sheet.Root");
 }
 
+/** Opens the sheet's discard dialog for a way out the sheet cannot hear
+ *  itself; `onDiscard` runs when the person discards. */
+export type AskToDiscard = (
+	onDiscard: () => void,
+	options?: { staysOpen: boolean }
+) => void;
+
 export type SheetRootProps = OverlayOpenProps &
 	OverlayExitProps &
 	/** Element to focus when the sheet opens (e.g. a title field). Defaults
@@ -85,7 +93,8 @@ export type SheetRootProps = OverlayOpenProps &
 		 * Asked before any close the sheet hears (its close button, Escape,
 		 * an outside click): true keeps the sheet's draft and asks first, in
 		 * the discard dialog the sheet morphs into. Discard then closes it;
-		 * Keep editing morphs back into the sheet.
+		 * Keep editing morphs back into the sheet, and so does a question
+		 * that turns false while the dialog is open.
 		 */
 		confirmClose?: (() => boolean) | undefined;
 		/** What the discard dialog would throw away: "new event" asks
@@ -95,11 +104,11 @@ export type SheetRootProps = OverlayOpenProps &
 		 * Hands over `ask(onDiscard)`, which opens the discard dialog for a
 		 * way out the sheet cannot hear itself (the router leaving the
 		 * page): Discard runs `onDiscard` instead of closing, Keep editing
-		 * drops it. `onDiscard` is expected to close the sheet.
+		 * drops it. `onDiscard` is expected to close the sheet; one that
+		 * shows another record in it instead passes `{ staysOpen: true }`,
+		 * and the sheet comes back.
 		 */
-		discardRef?:
-			| ((ask: (onDiscard: () => void) => void) => void)
-			| undefined;
+		discardRef?: ((ask: AskToDiscard) => void) | undefined;
 		/** The tracker its parts report saves to, for fields built outside
 		 *  the sheet; one of its own otherwise. */
 		saveTracker?: SaveTracker | undefined;
@@ -261,6 +270,7 @@ function createCloseGuard(props: SheetRootProps) {
 	const [isAsking, setAsking] = createSignal(false);
 	/** The caller's way out for the dialog open now, from `ask`. */
 	let callerDiscard: (() => void) | undefined;
+	let isStaying = false;
 	function setAsideToAsk(): void {
 		// In this order, each its own write: the sheet's close offers its
 		// handoff, which the dialog's open then claims.
@@ -279,6 +289,18 @@ function createCloseGuard(props: SheetRootProps) {
 			{ defer: true }
 		)
 	);
+	function keepEditing(): void {
+		callerDiscard = undefined;
+		// The dialog's close offers the handoff back first.
+		setAsking(false);
+		setAside(false);
+	}
+	// Nothing left to discard (a save went through meanwhile): the question
+	// goes, and the sheet comes back.
+	createEffect(() => {
+		if (isAsking() && props.confirmClose?.() === false)
+			untrack(keepEditing);
+	});
 	return {
 		isAside,
 		isAsking,
@@ -290,21 +312,23 @@ function createCloseGuard(props: SheetRootProps) {
 			callerDiscard = undefined;
 			setAsideToAsk();
 		},
-		ask: (onDiscard: () => void): void => {
+		ask: (
+			onDiscard: () => void,
+			options?: { staysOpen: boolean }
+		): void => {
 			callerDiscard = onDiscard;
+			isStaying = options?.staysOpen === true;
 			setAsideToAsk();
 		},
-		keepEditing: (): void => {
-			callerDiscard = undefined;
-			// The dialog's close offers the handoff back first.
-			setAsking(false);
-			setAside(false);
-		},
+		keepEditing,
 		discard: (): void => {
 			const onDiscard = callerDiscard;
 			callerDiscard = undefined;
+			// First, so the sheet comes back on the next record.
+			if (onDiscard && isStaying) onDiscard();
 			setAsking(false);
-			if (onDiscard) onDiscard();
+			if (onDiscard && isStaying) setAside(false);
+			else if (onDiscard) onDiscard();
 			else props.onOpenChange(false);
 		},
 	};

@@ -21,6 +21,7 @@ import {
 	type SuggestionCounts,
 	toStoredEvent,
 } from "./lib/chat/suggestion.ts";
+import { allows, stateOf } from "./lib/chat/suggestionState.ts";
 import {
 	internalAction,
 	internalMutation,
@@ -162,7 +163,7 @@ async function targetFor(
 	input: ChatSuggestionInput
 ): Promise<Target | null> {
 	const existing = await bySourceKey(context, input.sourceKey);
-	if (!existing || existing.status === "pending")
+	if (!existing || allows(existing, { type: "update" }, Date.now()))
 		return { sourceKey: input.sourceKey, existing };
 	return isFollowUp(existing, input)
 		? followUpTarget(context, input, existing)
@@ -175,8 +176,7 @@ function isFollowUp(
 	input: ChatSuggestionInput
 ): boolean {
 	return (
-		existing.status === "approved" &&
-		existing.kind === "event" &&
+		stateOf(existing, Date.now()).kind === "becameEvent" &&
 		input.kind === "event" &&
 		input.payload.eventKind !== "new"
 	);
@@ -191,7 +191,8 @@ async function followUpTarget(
 	if (newest === undefined) return null;
 	const sourceKey = `${input.sourceKey}#${newest}`;
 	const followUp = await bySourceKey(context, sourceKey);
-	if (followUp && followUp.status !== "pending") return null;
+	if (followUp && !allows(followUp, { type: "update" }, Date.now()))
+		return null;
 	const event = approved.eventId
 		? await context.db.get(approved.eventId)
 		: null;

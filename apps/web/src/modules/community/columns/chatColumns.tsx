@@ -3,6 +3,7 @@ import { createSignal, Show, type JSX } from "solid-js";
 
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { suggestionSource } from "../../../../convex/lib/chat/suggestion.ts";
+import { allows } from "../../../../convex/lib/chat/suggestionState.ts";
 import { actionsColumn } from "../../../shared/actions/actionsColumn.ts";
 import { RowActions } from "../../../shared/actions/RowActions.tsx";
 import {
@@ -68,12 +69,6 @@ function Source(props: { row: Suggestion }): JSX.Element {
 	);
 }
 
-/** Whether Delete is on offer: only a finished congrats or opinion has a
- *  row of its own to remove (an approved event lives on as the event). */
-function canRemove(row: Suggestion): boolean {
-	return row.status === "approved" && row.kind !== "event";
-}
-
 type BusyRows = {
 	has: (id: string) => boolean;
 	add: (id: string) => void;
@@ -132,7 +127,7 @@ function ChatRowActions(props: {
 	}
 	return (
 		<RowActions>
-			<Show when={props.row.status === "pending"}>
+			<Show when={allows(props.row, { type: "reject" }, Date.now())}>
 				<IconButton
 					tooltipLabel="Reject"
 					isLoading={isBusy()}
@@ -143,7 +138,7 @@ function ChatRowActions(props: {
 					{ICONS.decline}
 				</IconButton>
 			</Show>
-			<Show when={canRemove(props.row)}>
+			<Show when={allows(props.row, { type: "delete" }, Date.now())}>
 				<IconButton
 					tooltipLabel="Delete"
 					isLoading={isBusy()}

@@ -20,6 +20,8 @@ export type OpinionLine = {
 	cut: string;
 	text: string;
 	isKept: boolean;
+	/** Whether the board changed it: kept, removed or edited against the draft. */
+	isChanged: boolean;
 	isEditing: boolean;
 };
 

@@ -1,6 +1,6 @@
 import { EmptyState, FloatingToolbar, Table } from "@j-os/design-system";
 import { useNavigate } from "@solidjs/router";
-import { createMemo, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
@@ -12,7 +12,11 @@ import {
 	type ActionDescriptor,
 	type PageTarget,
 } from "../../shared/actions/shortcuts.ts";
-import { SuggestionSheet } from "../../shared/chatSuggestions/SuggestionSheet.tsx";
+import {
+	createReviewRows,
+	createSuggestionReview,
+} from "../../shared/chatSuggestions/createSuggestionReview.ts";
+import { SuggestionReviewSheet } from "../../shared/chatSuggestions/SuggestionSheet.tsx";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createEntitySelection } from "../../shared/entity/createEntitySelection.ts";
 import { useRowPrefetch } from "../../shared/entity/useRowPrefetch.ts";
@@ -73,6 +77,8 @@ function EventsToolbar(props: {
 	);
 }
 
+const SUGGESTION_PARAM = "suggestion";
+
 /** The table's rows and, for the board, the selection that reviews the ones the
  *  chat suggests. Its URL param is `suggestion`, apart from the events' own. */
 function createEventRows(events: () => Doc<"events">[] | undefined) {
@@ -83,12 +89,20 @@ function createEventRows(events: () => Doc<"events">[] | undefined) {
 		{},
 		() => ({ enabled: can.I("manage").the("Events") })
 	);
-	const review = createEntitySelection<Doc<"chatSuggestions">>({
-		rows: suggested.data,
-		param: "suggestion",
+	const reviewed = createReviewRows(suggested.data, SUGGESTION_PARAM);
+	const selection = createEntitySelection<Doc<"chatSuggestions">>({
+		rows: reviewed.rows,
+		param: SUGGESTION_PARAM,
+	});
+	const [displayed, setDisplayed] = createSignal<EventRow[]>([]);
+	const review = createSuggestionReview({
+		// The arrows step through the suggestions only, not the events.
+		displayed: () => displayed().flatMap((row) => row.suggestion ?? []),
+		selection,
+		hold: reviewed.hold,
 	});
 	const rows = createMemo(() => eventRows(events(), suggested.data() ?? []));
-	return { rows, review };
+	return { rows, selection, review, setDisplayed };
 }
 
 export function EventsPage() {
@@ -109,15 +123,20 @@ export function EventsPage() {
 		param: "event",
 	});
 
-	const { rows, review } = createEventRows(events.data);
+	const {
+		rows,
+		selection: suggestion,
+		review,
+		setDisplayed,
+	} = createEventRows(events.data);
 	function openAny(row: EventRow): void {
 		if (row.event) openRow(row.event);
-		else review.openRow(row.suggestion);
+		else suggestion.openRow(row.suggestion);
 	}
 
 	const newEvent = createEventsPageActions({
 		openCreate,
-		isSheetOpen: () => open() || review.open(),
+		isSheetOpen: () => open() || suggestion.open(),
 	});
 	return (
 		<div class={styles.console}>
@@ -132,7 +151,8 @@ export function EventsPage() {
 					initialColumnSorting={EVENTS_DEFAULT_SORT}
 					groupBy="phase"
 					focusableRows
-					suppressFocus={open() || review.open()}
+					onDisplayedRowsChange={setDisplayed}
+					suppressFocus={open() || suggestion.open()}
 					onRowClick={openAny}
 					onRowActivate={openAny}
 					onRowHoverIntent={(row) => {
@@ -162,14 +182,7 @@ export function EventsPage() {
 				event={selected()}
 				loading={loading()}
 			/>
-			<SuggestionSheet
-				open={review.open()}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) review.close();
-				}}
-				suggestion={review.selected()}
-				loading={review.loading()}
-			/>
+			<SuggestionReviewSheet selection={suggestion} review={review} />
 		</div>
 	);
 }
