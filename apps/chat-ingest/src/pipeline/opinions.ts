@@ -32,6 +32,8 @@ const MAX_SCORE = 3;
 /** Between "some opinions" and "a real discussion": lets about one thread a week through. */
 const MIN_SCORE = 1.25;
 const KEEP_MIN = 0.5;
+/** A discussion needs this many replies from others that are not doubted. */
+const ANSWERS_MIN = 2;
 const TITLE_LENGTH = 80;
 
 /** Members appear as `Member 1`, `Member 2`, by first appearance: the model never sees a name. */
@@ -101,6 +103,25 @@ async function doubtedReplies(
 	return ok(doubted);
 }
 
+/** Whether enough replies from others are kept: the first sender's own do not count. */
+function isAnswered(thread: StoredMessage[], doubted: Set<string>): boolean {
+	const answers = thread.filter(
+		(message) =>
+			message.senderHash !== thread[0]?.senderHash &&
+			!doubted.has(message.id)
+	);
+	return answers.length >= ANSWERS_MIN;
+}
+
+/** Says how many discussions `isAnswered` left out, so a night that drops many is visible. */
+function reportUnanswered(
+	count: number,
+	log?: (message: string) => void
+): void {
+	if (count > 0)
+		log?.(`${count} discussions without enough answers left out`);
+}
+
 /** The sender's index among the thread's senders, by first appearance. */
 function speakerOf(speakers: Map<string, number>, senderHash: string): number {
 	const known = speakers.get(senderHash);
@@ -113,9 +134,10 @@ function speakerOf(speakers: Map<string, number>, senderHash: string): number {
 /** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
 export async function extractOpinions(
 	messages: StoredMessage[],
-	deps: { systemOne: SystemOne }
+	deps: { systemOne: SystemOne; log?: (message: string) => void }
 ): Promise<Result<ChatSuggestion[], ModelError>> {
 	const suggestions: ChatSuggestion[] = [];
+	let unanswered = 0;
 	const threads = prefilterThreads(buildThreads(messages));
 	for (const thread of threads) {
 		const asked = await deps.systemOne(renderThread(thread), QUALITY);
@@ -127,6 +149,10 @@ export async function extractOpinions(
 		if (score < MIN_SCORE) continue;
 		const doubted = await doubtedReplies(thread, deps.systemOne);
 		if (doubted.isErr()) return err(doubted.error);
+		if (!isAnswered(thread, doubted.value)) {
+			unanswered += 1;
+			continue;
+		}
 		const speakers = new Map<string, number>();
 		suggestions.push({
 			kind: "opinion",
@@ -142,5 +168,6 @@ export async function extractOpinions(
 			},
 		});
 	}
+	reportUnanswered(unanswered, deps.log);
 	return ok(suggestions);
 }

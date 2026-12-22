@@ -166,10 +166,38 @@ function doubtedIds(citedMessages: CitedMessage[]): string[] {
 		.map((cited) => cited.messageId);
 }
 
+/** The thread with two replies that quote the question, so they are never doubted. */
+const answered = [
+	...thread,
+	{ ...message("msg-5", 4, "hash-d", "Remote"), quotedId: "msg-1" },
+	{ ...message("msg-6", 5, "hash-e", "Office"), quotedId: "msg-1" },
+];
+
 describe("extractOpinions: doubted replies", () => {
+	it("drops a thread that keeps fewer than two replies from others", async () => {
+		const oneAnswer = answered.slice(0, -1);
+		const log = vi.fn();
+		expect(
+			await unwrap(
+				extractOpinions(oneAnswer, {
+					systemOne: judgingSystemOne(0),
+					log,
+				})
+			)
+		).toEqual([]);
+		expect(log).toHaveBeenCalledWith(
+			"1 discussions without enough answers left out"
+		);
+		expect(
+			await unwrap(
+				extractOpinions(answered, { systemOne: judgingSystemOne(0) })
+			)
+		).toHaveLength(1);
+	});
+
 	it("doubts a reply below 0.5 and keeps a reply at exactly 0.5", async () => {
 		const doubted = await unwrap(
-			extractOpinions(thread, { systemOne: judgingSystemOne(0.49) })
+			extractOpinions(answered, { systemOne: judgingSystemOne(0.49) })
 		);
 		expect(doubtedIds(doubted[0]!.citedMessages)).toEqual([
 			"msg-2",
@@ -177,7 +205,7 @@ describe("extractOpinions: doubted replies", () => {
 		]);
 
 		const kept = await unwrap(
-			extractOpinions(thread, { systemOne: judgingSystemOne(0.5) })
+			extractOpinions(answered, { systemOne: judgingSystemOne(0.5) })
 		);
 		expect(doubtedIds(kept[0]!.citedMessages)).toEqual([]);
 	});
@@ -185,18 +213,25 @@ describe("extractOpinions: doubted replies", () => {
 	it("never asks about the first message or a reply from the first sender", async () => {
 		const systemOne = judgingSystemOne(0);
 		const [suggestion] = await unwrap(
-			extractOpinions(thread, { systemOne })
+			extractOpinions(answered, { systemOne })
 		);
 		expect(askedAboutTopic(systemOne)).toHaveLength(2);
 		const flags = suggestion!.citedMessages.map((cited) => cited.isDoubted);
-		expect(flags).toEqual([undefined, true, true, undefined]);
+		expect(flags).toEqual([
+			undefined,
+			true,
+			true,
+			undefined,
+			undefined,
+			undefined,
+		]);
 	});
 
 	it("keeps or doubts a quoting reply with the message it quotes, without asking", async () => {
 		const quoting = [
-			...thread,
-			{ ...message("msg-5", 4, "hash-d", "Yes!"), quotedId: "msg-2" },
-			{ ...message("msg-6", 5, "hash-e", "Same"), quotedId: "msg-1" },
+			...answered,
+			{ ...message("msg-7", 4, "hash-d", "Yes!"), quotedId: "msg-2" },
+			{ ...message("msg-8", 5, "hash-e", "Same"), quotedId: "msg-1" },
 		];
 		const systemOne = judgingSystemOne(0);
 		const [suggestion] = await unwrap(
@@ -206,13 +241,13 @@ describe("extractOpinions: doubted replies", () => {
 		expect(doubtedIds(suggestion!.citedMessages)).toEqual([
 			"msg-2",
 			"msg-3",
-			"msg-5",
+			"msg-7",
 		]);
 	});
 
 	it("shows the model the first message and the reply, labelled, with no names", async () => {
 		const systemOne = judgingSystemOne(1);
-		await extractOpinions(thread, { systemOne });
+		await extractOpinions(answered, { systemOne });
 		expect(askedAboutTopic(systemOne)).not.toHaveLength(0);
 		const [state] = askedAboutTopic(systemOne)[0] as unknown as [string];
 		expect(state).toContain("First message: What do you think");
@@ -221,7 +256,7 @@ describe("extractOpinions: doubted replies", () => {
 	});
 
 	it("gives each cited message its sender's index by first appearance", async () => {
-		const nameless = thread.map((message) => ({
+		const nameless = answered.map((message) => ({
 			...message,
 			senderName: "",
 		}));
@@ -229,7 +264,7 @@ describe("extractOpinions: doubted replies", () => {
 			extractOpinions(nameless, { systemOne: judgingSystemOne(1) })
 		);
 		expect(suggestion!.citedMessages.map((cited) => cited.speaker)).toEqual(
-			[0, 1, 2, 0]
+			[0, 1, 2, 0, 3, 4]
 		);
 	});
 
@@ -254,7 +289,7 @@ describe("extractOpinions: doubted replies", () => {
 							})
 				)
 		) as unknown as SystemOne & ReturnType<typeof vi.fn>;
-		const result = await extractOpinions(thread, { systemOne });
+		const result = await extractOpinions(answered, { systemOne });
 		expect(result._unsafeUnwrapErr()).toEqual(failure);
 	});
 });
