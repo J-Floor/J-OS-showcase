@@ -9,10 +9,10 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
 	authUserById,
-	linkLogin,
 	renameLogin,
 	signOutEverywhere,
 } from "./lib/authRecords.ts";
+import { linkLogin } from "./lib/linkLogin.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");

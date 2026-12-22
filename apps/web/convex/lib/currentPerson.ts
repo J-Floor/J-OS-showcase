@@ -17,7 +17,7 @@ export async function personForLogin(
 /**
  * The `people` row for the signed-in caller: the person linked to the login
  * they signed in with (`people.authUserId`, set at sign-in by
- * `lib/authRecords#linkLogin`). Null when signed out or not linked.
+ * `lib/linkLogin`). Null when signed out or not linked.
  */
 export async function personForCurrentUser(
 	context: QueryCtx

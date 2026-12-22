@@ -15,7 +15,7 @@ import authConfig from "./auth.config.ts";
 import { magicLink as magicLinkEmail } from "./emails/generated/magicLink.ts";
 import { noAccount } from "./emails/generated/noAccount.ts";
 import { emailUrls } from "./emails/urls.ts";
-import { authUserById, linkLogin } from "./lib/authRecords.ts";
+import { authUserById } from "./lib/authRecords.ts";
 import { cliSessionGuard } from "./lib/cliSessionGuard.ts";
 import {
 	CLI_CLIENT,
@@ -24,6 +24,7 @@ import {
 } from "./lib/cliSpec.ts";
 import { sendEmail } from "./lib/email.ts";
 import { publicEndpoint } from "./lib/functions.ts";
+import { linkLogin } from "./lib/linkLogin.ts";
 import { magicLinkDecision } from "./lib/rateLimit.ts";
 
 const siteUrl = process.env.SITE_URL!;

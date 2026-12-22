@@ -6,11 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { logActivity } from "./lib/activity/log.ts";
-import {
-	authUsersPage,
-	type LinkOutcome,
-	linkLogin,
-} from "./lib/authRecords.ts";
+import { authUsersPage } from "./lib/authRecords.ts";
 import { compliance } from "./lib/derive.ts";
 import {
 	groupByNormalizedEmail,
@@ -19,6 +15,7 @@ import {
 } from "./lib/emailAddress.ts";
 import { internalMutation } from "./lib/functions.ts";
 import { onboardingWithoutStep } from "./lib/lifecycle.ts";
+import { type LinkOutcome, linkLogin } from "./lib/linkLogin.ts";
 import {
 	MIGRATION_PAGE_SIZE,
 	PAGED_MIGRATION_ARGS,

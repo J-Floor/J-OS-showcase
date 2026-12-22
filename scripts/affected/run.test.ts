@@ -310,12 +310,19 @@ describe("selectFiles", () => {
 });
 
 describe("chunkArguments", () => {
+	test("no group holds more files than the maximum", () => {
+		expect(chunkArguments(["a", "b", "c"], 100, 2)).toEqual([
+			["a", "b"],
+			["c"],
+		]);
+	});
+
 	test("keeps every chunk within the budget and loses no file", () => {
 		const files = Array.from(
 			{ length: 2000 },
 			(_, index) => `src/some/long/path/file-${index}.test.ts`
 		);
-		const chunks = chunkArguments(files, 64 * 1024);
+		const chunks = chunkArguments(files, 64 * 1024, files.length);
 		expect(chunks.length).toBeGreaterThan(1);
 		for (const chunk of chunks) {
 			expect(
@@ -326,7 +333,7 @@ describe("chunkArguments", () => {
 	});
 
 	test("a file longer than the budget gets a chunk of its own", () => {
-		expect(chunkArguments(["x".repeat(20), "y"], 10)).toEqual([
+		expect(chunkArguments(["x".repeat(20), "y"], 10, 2)).toEqual([
 			["x".repeat(20)],
 			["y"],
 		]);
@@ -507,7 +514,37 @@ describe("runSelectedJob", () => {
 		expect(cleanups.length).toBe(1);
 	});
 
-	test("an interrupt records nothing", async () => {
+	test("an interrupt keeps the passes of the runs that ended before it", async () => {
+		const { port, seen } = fakeRecord(new Set());
+		const files = Array.from(
+			{ length: 400 },
+			(_, index) => `${String(index)}.test.ts`
+		);
+		let runs = 0;
+		const job = jobWith(
+			files,
+			() => buildUnit(files.map((file) => ({ file, ranFiles: [] }))),
+			[]
+		);
+		const deps: JobDependencies = {
+			spawn: () => {
+				runs += 1;
+				return Promise.resolve(outcomeWith(0));
+			},
+			record: port,
+			checkAll: false,
+			isAborted: () => runs >= 2,
+			print: discardOutput,
+		};
+		await runSelectedJob(planSelectedJob(job, deps), deps);
+		expect(runs).toBe(2);
+		expect(seen.snapshots.map((snapshot) => snapshot.length)).toEqual([
+			150, 150,
+		]);
+		expect(seen.recorded.length).toBe(1);
+	});
+
+	test("an interrupt records nothing of the run that it stops", async () => {
 		const { port, seen } = fakeRecord(new Set());
 		let wasInterrupted = false;
 		const job = jobWith(
@@ -651,7 +688,7 @@ describe("summaryLines", () => {
 			"check:affected: 3 test file(s) run, 9 skipped as already passed"
 		);
 		expect(lines).toContain(
-			"check:affected: interrupted, nothing recorded"
+			"check:affected: interrupted; the passes of the runs that ended are kept"
 		);
 	});
 });

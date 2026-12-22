@@ -9,6 +9,9 @@ import { collectGitChanges, planAffectedTests } from "./plan.ts";
 import { writeRepository } from "./testRepository.ts";
 import { discoverWorkspaces } from "./workspaces.ts";
 
+/** It reads the whole repository: seconds on a busy machine. */
+const REAL_GRAPH_TIMEOUT_MS = 60_000;
+
 function createFixtureRepository(files: Record<string, string>): string {
 	return writeRepository(files, "jos-affected-tests-");
 }
@@ -193,22 +196,26 @@ describe("planAffectedTests", () => {
 		expect(plan.packages).toEqual([]);
 	});
 
-	test("works cleanly on the real J-OS workspace graph", () => {
-		const repositoryRoot = path.resolve(import.meta.dir, "../..");
-		const plan = planAffectedTests({
-			repoRoot: repositoryRoot,
-			changedFiles: ["apps/web/convex/door.ts"],
-			deletedFiles: [],
-		});
-		expect(plan.mode).toBe("planned");
-		const webPlan = plan.packages.find(
-			(packagePlan) => packagePlan.pkgName === "@j-os/web"
-		);
-		expect(webPlan).toBeDefined();
-		if (webPlan?.mode !== "files") return;
-		expect(webPlan.files).toContain("convex/door.test.ts");
-		expect(webPlan.files.length).toBeLessThan(200);
-	});
+	test(
+		"works cleanly on the real J-OS workspace graph",
+		() => {
+			const repositoryRoot = path.resolve(import.meta.dir, "../..");
+			const plan = planAffectedTests({
+				repoRoot: repositoryRoot,
+				changedFiles: ["apps/web/convex/door.ts"],
+				deletedFiles: [],
+			});
+			expect(plan.mode).toBe("planned");
+			const webPlan = plan.packages.find(
+				(packagePlan) => packagePlan.pkgName === "@j-os/web"
+			);
+			expect(webPlan).toBeDefined();
+			if (webPlan?.mode !== "files") return;
+			expect(webPlan.files).toContain("convex/door.test.ts");
+			expect(webPlan.files.length).toBeLessThan(200);
+		},
+		REAL_GRAPH_TIMEOUT_MS
+	);
 });
 
 function barrelFixture(): Record<string, string> {

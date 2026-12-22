@@ -403,13 +403,36 @@ function onDemandLiteralsOf(
 	return literals;
 }
 
+/** An import or a re-export of types only. It is removed before the code runs. */
+const TYPE_ONLY_STATEMENT =
+	/\b(?:import|export)\s+type\s[^"'`;=]*\bfrom\s*(["'])([^"'\n]+)\1/g;
+
+/** The relative literals of a file that occur only as the path of an import of types. */
+function typeOnlyLiteralsOf(source: string): Set<string> {
+	const typed = new Map<string, number>();
+	for (const match of source.matchAll(TYPE_ONLY_STATEMENT)) {
+		const literal = match[2];
+		typed.set(literal, (typed.get(literal) ?? 0) + 1);
+	}
+	if (typed.size === 0) return new Set();
+	const counts = literalCountsOf(source);
+	return new Set(
+		[...typed]
+			.filter(([literal, count]) => counts.get(literal) === count)
+			.map(([literal]) => literal)
+	);
+}
+
 /**
  * The files that the relative literals of a source name, except the ones that name an
- * on-demand target only through `import(…)` (see `onDemandLiteralsOf`).
+ * on-demand target only through `import(…)` (see `onDemandLiteralsOf`), or a file only
+ * for its types.
  */
 function staticLiteralTargetsOf(reader: FileReader, file: string): string[] {
 	const source = factsOf(reader, file)?.source ?? "";
-	const skipped = onDemandLiteralsOf(reader, file, source);
+	const skipped = onDemandLiteralsOf(reader, file, source).union(
+		typeOnlyLiteralsOf(source)
+	);
 	const found = new Set<string>();
 	for (const match of source.matchAll(RELATIVE_SPECIFIER)) {
 		const literal = match.at(2);

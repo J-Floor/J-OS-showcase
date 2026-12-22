@@ -24,6 +24,7 @@ import {
 import { codeOf, LITERAL_SPECIFIER } from "./passedScan.ts";
 import {
 	isDirectInput,
+	isDocOnlyFile,
 	PACKAGE_TRIGGER_FILES,
 	PACKAGE_TRIGGER_TREES,
 	rootInputsOf,
@@ -44,8 +45,6 @@ const TSCONFIG_PATTERN = /^tsconfig[^/]*\.json$/;
 /** The `extends` value of a config: one name, or an array of them. */
 const EXTENDS_VALUE = /"extends"\s*:\s*("[^"\n]*"|\[[^\]]*\])/g;
 const QUOTED = /"([^"\n]*)"/g;
-/** Docs the planner ignores, so they shape no run. */
-const DOC_ONLY_BASENAMES = new Set(["README.md", "AGENTS.md", "CHANGELOG.md"]);
 function directChildren(repositoryRoot: string, directory: string): string[] {
 	const entries = valueOrUndefined(() =>
 		readdirSync(path.join(repositoryRoot, directory), {
@@ -262,7 +261,7 @@ function addPackageInputs(
 			!isCode &&
 			!isStyle &&
 			!imported.has(file) &&
-			!DOC_ONLY_BASENAMES.has(path.posix.basename(file))
+			!isDocOnlyFile(file)
 		) {
 			files.add(file);
 		}

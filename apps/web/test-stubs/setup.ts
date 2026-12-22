@@ -3,8 +3,8 @@ import type { convexTest } from "convex-test";
 import { afterEach, vi } from "vitest";
 
 import type { Id } from "../convex/_generated/dataModel";
-import { linkLogin } from "../convex/lib/authRecords.ts";
 import { normalizeEmail } from "../convex/lib/emailAddress.ts";
+import { linkLogin } from "../convex/lib/linkLogin.ts";
 
 import "./toBeRefusedAs.ts";
 import {
@@ -69,7 +69,7 @@ const { openBackends } = vi.hoisted(() => ({
 	openBackends: new Set<Backend>(),
 }));
 // A real sign-in links the person holding the address to the login
-// (`lib/authRecords#linkLogin`). Tests sign in by email, so the harness does
+// (`lib/linkLogin`). Tests sign in by email, so the harness does
 // the same before each call: a login per address, linked to its holder. Each
 // link is a transaction of its own, so it runs once per address and backend.
 function signedInByEmail(backend: Backend) {

@@ -13,6 +13,8 @@ const MILLISECONDS_PER_SECOND = 1000;
 const ARGUMENT_BUDGET_KIB = 64;
 /** Longest list of file arguments in one run. Longer lists are split over several runs. */
 const ARGUMENT_BUDGET = ARGUMENT_BUDGET_KIB * KIB;
+/** The passes of a run are recorded when it ends, so a run that is stopped loses at most this many files. */
+const FILES_PER_RUN = 150;
 
 export type CommandSpec = {
 	name: string;
@@ -130,17 +132,19 @@ export function selectFiles(
 	return { run, skipped };
 }
 
-/** Splits file arguments into groups whose total length stays within the budget. A file longer than the budget gets a group of its own. */
+/** Splits file arguments into groups within the budget of total length and the number of files. A file longer than the budget gets a group of its own. */
 export function chunkArguments(
 	files: readonly string[],
-	budget: number
+	budget: number,
+	maximumFiles: number
 ): string[][] {
 	const chunks: string[][] = [];
 	let current: string[] = [];
 	let length = 0;
 	for (const file of files) {
 		const cost = file.length + 1;
-		if (current.length > 0 && length + cost > budget) {
+		const isFull = current.length >= maximumFiles || length + cost > budget;
+		if (current.length > 0 && isFull) {
 			chunks.push(current);
 			current = [];
 			length = 0;
@@ -265,7 +269,8 @@ export async function runSelectedJob(
 			`check:affected: ${job.name}: ${planned.run.length} of ${job.candidates.length} candidate test file(s) to run\n`
 		);
 	}
-	for (const chunk of chunkArguments(planned.run, ARGUMENT_BUDGET)) {
+	const chunks = chunkArguments(planned.run, ARGUMENT_BUDGET, FILES_PER_RUN);
+	for (const chunk of chunks) {
 		if (dependencies.isAborted()) break;
 		if (await runFiles(job, chunk, dependencies)) hasFailed = true;
 		ran += chunk.length;
@@ -318,7 +323,9 @@ export function summaryLines(options: {
 		.join(" · ");
 	if (times !== "") lines.push(`check:affected: time: ${times}`);
 	if (options.aborted) {
-		lines.push("check:affected: interrupted, nothing recorded");
+		lines.push(
+			"check:affected: interrupted; the passes of the runs that ended are kept"
+		);
 	}
 	return lines;
 }

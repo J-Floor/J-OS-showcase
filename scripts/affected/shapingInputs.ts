@@ -50,6 +50,29 @@ const RECORD_PACKAGE_PATTERNS: readonly RegExp[] = [
 	/^tsconfig[^/]*\.json$/,
 ];
 
+/** Docs that no test reads, by name. */
+const DOC_BASENAMES: ReadonlySet<string> = new Set([
+	"README.md",
+	"AGENTS.md",
+	"CHANGELOG.md",
+]);
+/** Folders that hold instructions for coding agents, in any package. */
+const AGENT_FOLDERS: ReadonlySet<string> = new Set([
+	".agents",
+	".claude",
+	".codex",
+]);
+
+/** True for a file that shapes no run: a change to it runs nothing and ends no record. */
+export function isDocOnlyFile(relativePath: string): boolean {
+	const folders = relativePath.split("/");
+	const name = folders.pop() ?? "";
+	return (
+		DOC_BASENAMES.has(name) ||
+		folders.some((folder) => AGENT_FOLDERS.has(folder))
+	);
+}
+
 /** The patterns turbo.json lists as global dependencies: declared there once, read here. */
 export function turboGlobalDependencies(repositoryRoot: string): string[] {
 	const parsed = turboConfigOf(repositoryRoot) as

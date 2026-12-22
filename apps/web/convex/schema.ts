@@ -403,7 +403,7 @@ export default defineSchema({
 		// email is unique: sign-in mails a link to it. The name pair is display-only.
 		email: v.string(),
 		// The Better Auth user this person signs in as. Set when they sign in
-		// (`lib/authRecords#linkLogin`); absent until their first sign-in.
+		// (`lib/linkLogin`); absent until their first sign-in.
 		authUserId: v.optional(v.string()),
 		firstName: v.string(),
 		lastName: v.string(),

@@ -218,6 +218,33 @@ describe("a recorded pass stays valid until a file it depends on changes", () =>
 		expect(recorder.hasPassed(A_TEST)).toBe(false);
 	});
 
+	test.each([
+		['import type { A } from "./types.ts";', true],
+		['import type {\n\tA,\n\tB,\n} from "./types.ts";', true],
+		['import type * as Types from "./types.ts";', true],
+		['export type { A } from "./types.ts";', true],
+		['import { type A } from "./types.ts";', false],
+		['import type { A } from "./types.ts";\nvi.mock("./types.ts");', false],
+		['const paths = ["./types.ts"];', false],
+		['export type B = string\nexport { one } from "./types.ts"', false],
+	])("an edit of a file named by `%s` keeps the pass: %p", (line, isKept) => {
+		const root = writeRepository(
+			fixture({
+				"pkg/src/a.ts": `${line}\nexport const a = 1;\n`,
+				"pkg/src/types.ts":
+					"export type A = 1;\nexport const one = 1;\n",
+			})
+		);
+		passOnce(recorderFor(root), A_TEST);
+		// A recorder keeps what it has read, so each question gets a new one, as each check does.
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(true);
+		writeFileSync(
+			path.join(root, "pkg/src/types.ts"),
+			"export type A = 1;\nexport const one = 2;\n"
+		);
+		expect(recorderFor(root).hasPassed(A_TEST)).toBe(isKept);
+	});
+
 	test("the lockfile and the root package.json", () => {
 		const lock = scenario();
 		writeFileSync(path.join(lock.root, "bun.lock"), "lock v2\n");

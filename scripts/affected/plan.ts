@@ -31,6 +31,7 @@ import {
 import { readsFiles } from "./passedScan.ts";
 import { configClosureOf } from "./passedShaping.ts";
 import {
+	isDocOnlyFile,
 	isPackageTrigger,
 	isRootTrigger,
 	turboGlobalDependencies,
@@ -79,13 +80,6 @@ const PLAN_SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 	...SKIPPED_DIRECTORIES,
 	".vitest-reports",
 ]);
-
-function isDocOnlyFile(relativePath: string): boolean {
-	const base = path.posix.basename(relativePath);
-	return (
-		base === "README.md" || base === "AGENTS.md" || base === "CHANGELOG.md"
-	);
-}
 
 function collectTransitiveDownstream(
 	seedNames: Set<string>,

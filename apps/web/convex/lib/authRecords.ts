@@ -4,7 +4,8 @@ import { components } from "../_generated/api";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 import { CLI_USER_AGENT_PREFIX } from "./cliSpec.ts";
-import { normalizeEmail, peopleByEmail } from "./emailAddress.ts";
+import { normalizeEmail } from "./emailAddress.ts";
+import { type AuthUser, unlinkLogin } from "./linkLogin.ts";
 import { rateLimiter } from "./rateLimit.ts";
 
 /** A person's sessions and accounts are a handful of rows. */
@@ -14,7 +15,6 @@ type DeleteInput = FunctionArgs<
 	typeof components.betterAuth.adapter.deleteMany
 >["input"];
 
-export type AuthUser = { _id: string; email: string } & Record<string, unknown>;
 type AuthRow = Record<string, unknown>;
 
 /** Secrets an access export must not print: they would sign the reader in. */
@@ -68,48 +68,6 @@ export async function authUsersPage(
 		model: "user",
 		paginationOpts: { cursor, numItems: numberItems },
 	})) as { page: AuthUser[]; isDone: boolean; continueCursor: string };
-}
-
-export type LinkOutcome = "linked" | "unchanged" | "noPerson" | "ambiguous";
-
-const HOLDERS_TO_READ = 2;
-const LOGIN_HOLDERS_TO_READ = 2;
-
-async function unlinkLogin(
-	context: MutationCtx,
-	userId: string
-): Promise<void> {
-	const holders = await context.db
-		.query("people")
-		.withIndex("by_authUserId", (range) => range.eq("authUserId", userId))
-		.take(LOGIN_HOLDERS_TO_READ);
-	for (const holder of holders)
-		await context.db.patch(holder._id, { authUserId: undefined });
-}
-
-/**
- * Link `user` to the person who holds its email. Runs when someone signs in,
- * which proves they own the address, so matching on email is the claim step.
- * Any other person still carrying this login loses it first, so one login
- * names one person. Several people on one address are left unlinked: the
- * board resolves those with a merge.
- */
-export async function linkLogin(
-	context: MutationCtx,
-	user: AuthUser,
-	options: { dryRun?: boolean } = {}
-): Promise<LinkOutcome> {
-	const holders = await peopleByEmail(context, user.email).take(
-		HOLDERS_TO_READ
-	);
-	if (holders.length === 0) return "noPerson";
-	if (holders.length > 1) return "ambiguous";
-	const [person] = holders;
-	if (person.authUserId === user._id) return "unchanged";
-	if (options.dryRun === true) return "linked";
-	await unlinkLogin(context, user._id);
-	await context.db.patch(person._id, { authUserId: user._id });
-	return "linked";
 }
 
 async function rowsOf(

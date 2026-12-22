@@ -178,6 +178,7 @@ import type * as lib_lifecycle from "../lib/lifecycle.js";
 import type * as lib_lifecycleDiagram from "../lib/lifecycleDiagram.js";
 import type * as lib_lifecycleEffects from "../lib/lifecycleEffects.js";
 import type * as lib_lifecycleTypes from "../lib/lifecycleTypes.js";
+import type * as lib_linkLogin from "../lib/linkLogin.js";
 import type * as lib_linkSources from "../lib/linkSources.js";
 import type * as lib_linkTriggers from "../lib/linkTriggers.js";
 import type * as lib_linkVerdicts from "../lib/linkVerdicts.js";
@@ -505,6 +506,7 @@ declare const fullApi: ApiFromModules<{
   "lib/lifecycleDiagram": typeof lib_lifecycleDiagram;
   "lib/lifecycleEffects": typeof lib_lifecycleEffects;
   "lib/lifecycleTypes": typeof lib_lifecycleTypes;
+  "lib/linkLogin": typeof lib_linkLogin;
   "lib/linkSources": typeof lib_linkSources;
   "lib/linkTriggers": typeof lib_linkTriggers;
   "lib/linkVerdicts": typeof lib_linkVerdicts;

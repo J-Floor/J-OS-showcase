@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { createPassRecord } from "./passed.ts";
 import {
+	isDocOnlyFile,
 	isPackageTrigger,
 	isRootTrigger,
 	turboGlobalDependencies,
@@ -131,6 +132,30 @@ describe("the planner's triggers are declared once and every one shapes the reco
 			expect(recordFor(root).hasPassed(TEST_FILE)).toBe(false);
 		});
 	}
+});
+
+describe("docs shape no run", () => {
+	test.each([
+		"pkg/README.md",
+		"pkg/AGENTS.md",
+		"pkg/.agents/skills/a/SKILL.md",
+		"pkg/.agents/skills/a/icon.svg",
+	])("an edit of %s keeps a pass of a test in pkg", (file) => {
+		expect(isDocOnlyFile(file)).toBe(true);
+		const root = writeRepository(
+			{ ...BASE, [file]: "v1\n" },
+			"jos-shaping-inputs-"
+		);
+		const recorder = recordFor(root);
+		recorder.snapshot([TEST_FILE]);
+		recorder.record([{ testFile: TEST_FILE, ranFiles: [] }]);
+		setFile(root, file, "v2\n");
+		expect(recordFor(root).hasPassed(TEST_FILE)).toBe(true);
+	});
+
+	test("another asset of the package is no doc", () => {
+		expect(isDocOnlyFile("pkg/public/data.txt")).toBe(false);
+	});
 });
 
 describe("the test runner does not load .env files", () => {
