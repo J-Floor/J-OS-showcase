@@ -10,6 +10,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { chunked } from "../../apps/web/src/lib/chunks.ts";
+
 import { runTests } from "./checkout.ts";
 import {
 	type Mutant,
@@ -21,7 +23,10 @@ import { editOf, switched, withEdit } from "./switching.ts";
 
 /** Copies of test files in one process. */
 const COPIES_PER_RUN = 60;
+const BATCH_AIM_MILLISECONDS = 120_000;
 const BATCH_LIMIT_MILLISECONDS = 300_000;
+/** A loaded machine is slower than when the files were measured. */
+const SLOWDOWN = 5;
 const SWITCHES = ".mutants";
 const TEST_EXTENSION = /\.test(\.tsx?)$/;
 /** The copy that switches nothing on: its tests must pass, or the switches
@@ -34,6 +39,8 @@ export type BatchPlace = {
 	workspace: string;
 	/** Skip the rest of a test file after its first failure. */
 	isStoppingEarly: boolean;
+	/** How long each test file takes, where that was measured. */
+	durations?: ReadonlyMap<string, number>;
 };
 
 /** One change's outcome on the given test files. */
@@ -135,6 +142,25 @@ function isLate(outcome: RunOutcome): boolean {
 	);
 }
 
+/** The time one run of these test files takes; 0 where it is not known. */
+function durationOf(place: BatchPlace, tests: readonly string[]): number {
+	return tests.reduce(
+		(total, test) => total + (place.durations?.get(test) ?? 0),
+		0
+	);
+}
+
+function limitOf(
+	place: BatchPlace,
+	tests: readonly string[],
+	copies: number
+): number {
+	return Math.max(
+		BATCH_LIMIT_MILLISECONDS,
+		durationOf(place, tests) * copies * SLOWDOWN
+	);
+}
+
 /** Runs one batch. A change without a trustworthy outcome is left out. */
 async function runBatch(
 	place: BatchPlace,
@@ -149,7 +175,7 @@ async function runBatch(
 	const { report } = await runTests(place.checkout, copies, {
 		workspace: place.workspace,
 		isBailing: false,
-		limit: BATCH_LIMIT_MILLISECONDS,
+		limit: limitOf(place, tests, mutants.length + 1),
 	});
 	for (const copy of copies) rmSync(path.join(root, copy));
 	rmSync(path.join(root, SWITCHES), { recursive: true });
@@ -185,14 +211,19 @@ async function runAlone(
 	const outcome = await runTests(place.checkout, [...tests], {
 		workspace: place.workspace,
 		isBailing: place.isStoppingEarly,
+		limit: limitOf(place, tests, 1),
 	});
 	writeFileSync(file, source);
 	return { mutant, outcome };
 }
 
-/** How many changes one process takes with this many test files. */
-export function batchSize(testCount: number): number {
-	return Math.max(1, Math.floor(COPIES_PER_RUN / testCount));
+/** How many changes one process takes: few enough to end in good time. */
+function batchSize(place: BatchPlace, tests: readonly string[]): number {
+	const byCopies = Math.floor(COPIES_PER_RUN / tests.length);
+	const byTime = Math.floor(
+		BATCH_AIM_MILLISECONDS / Math.max(1, durationOf(place, tests))
+	);
+	return Math.max(1, Math.min(byCopies, byTime));
 }
 
 /** Runs the test files on each change to one module, all of one batch. */
@@ -215,4 +246,39 @@ export async function judgeBatch(
 		if (!done.has(mutant.mutant_id))
 			judged.push(await runAlone(place, tests, mutant));
 	return judged;
+}
+
+/** What no test noticed, and the rest. */
+function split(judged: readonly Judgement[]): [Judgement[], Judgement[]] {
+	function isMissed({ outcome }: Judgement): boolean {
+		return verdictOf(outcome) === "survived";
+	}
+	return [
+		judged.filter((entry) => isMissed(entry)),
+		judged.filter((entry) => !isMissed(entry)),
+	];
+}
+
+/**
+ * Runs changes to one module through its test stages: what no test of a stage
+ * noticed goes on to the next one.
+ */
+export async function judgeInStages(
+	place: BatchPlace,
+	stages: readonly string[][],
+	mutants: readonly Mutant[]
+): Promise<Judgement[]> {
+	const settled: Judgement[] = [];
+	let open: readonly Mutant[] = mutants;
+	for (const [index, tests] of stages.entries()) {
+		const judged: Judgement[] = [];
+		const batches = chunked(open, batchSize(place, tests));
+		for (const batch of batches)
+			judged.push(...(await judgeBatch(place, tests, batch)));
+		const isLast = index === stages.length - 1;
+		const [missed, noticed] = split(judged);
+		settled.push(...noticed, ...(isLast ? missed : []));
+		open = missed.map(({ mutant }) => mutant);
+	}
+	return settled;
 }

@@ -252,9 +252,10 @@ jobs:
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
           "${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.merge.outcome == 'success' }}"
 
-      # Reports only: each changed test should notice a small change in our
-      # code. Tries for at most 10 minutes, and only when the tests are green.
-      - name: Changed tests notice a change in our code
+      # Reports only: each changed test should notice a small change in our code,
+      # and each touched line should have a test that notices one. Tries for at
+      # most 10 minutes, and only when the tests are green.
+      - name: Tests notice small changes to this branch's code
         if: ${{ github.event_name == 'pull_request' && needs.test.result == 'success' && needs.other.result == 'success' }}
         continue-on-error: true
-        run: bun scripts/quality/changed-tests.ts --base=origin/${{ github.base_ref }}
+        run: bun scripts/quality/check-changes.ts --base=origin/${{ github.base_ref }}

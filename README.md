@@ -74,11 +74,12 @@ Vitest runs sharded in CI, with `convex-test` for backend functions.
 
 **Code health.** [fallow](https://github.com/fallow-rs/fallow) fails CI on
 dead code and duplication. A weekly sweep adds structural duplication
-(dryer), CRAP risk scores from coverage (crapper), and a mutation report
-(`scripts/quality/mutation.ts`) on a different group of modules each week. The gate is one Rust binary (`crates/jos-quality`), which `bun install`
+(dryer) and CRAP risk scores from coverage (crapper). On a pull request, small
+changes to the touched code show whether the tests notice them
+(`scripts/quality/check-changes.ts`, report only); `scripts/quality/full-pass.ts`
+does the same for the whole code base on a strong machine. The gate is one Rust binary (`crates/jos-quality`), which `bun install`
 downloads. `bun run quality` runs fallow,
-the duplication gate, and the coverage plus risk-score sweep locally, without
-the mutation report.
+the duplication gate, and the coverage plus risk-score sweep locally.
 
 **Rust tools.** The Rust crates in `crates/` are built in CI. When a pull
 request changes a crate, CI builds the tools, publishes them, and commits their

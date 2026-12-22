@@ -1,38 +1,15 @@
 /**
- * The pure part of the mutation run: which modules this week, which tests can
- * see a module, what a mutant's source is, and what a test run says about it.
+ * The pure part of the mutation scripts: which tests can see a module, and what
+ * a test run says about a change to it.
  */
 import path from "node:path";
 
 import { compareCodeUnits } from "../sort.ts";
 
-const MILLISECONDS_PER_WEEK = 604_800_000;
 const EXTENSION = /\.tsx?$/;
 const TEST_FILE = /\.test\.tsx?$/;
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 const CONVEX_ROOT = "convex/";
-
-/** Modules mutated together, one group a week, in this order. */
-export const GROUPS: readonly (readonly string[])[] = [
-	[
-		"convex/auth.ts",
-		"convex/lib/authGuard.ts",
-		"convex/lib/permissions.ts",
-		"convex/lib/roles.ts",
-		"src/lib/ability.tsx",
-	],
-	[
-		"convex/door.ts",
-		"convex/doorActions.ts",
-		"convex/doorInternal.ts",
-		"convex/lib/doorActuation.ts",
-		"convex/lib/doorLocks.ts",
-		"convex/lib/doorPresence.ts",
-	],
-	["convex/people.ts"],
-	["convex/applications.ts"],
-	["convex/visitors.ts"],
-];
 
 /** The stages of modules whose tests cannot be found by name: nothing names
  *  `authGuard`, which every backend function goes through, and most page tests
@@ -75,6 +52,8 @@ export type TestReport = {
 		/** The path of the test file. */
 		name: string;
 		status: string;
+		startTime: number;
+		endTime: number;
 		/** Why the file failed outside its tests, such as at import. */
 		message?: string;
 		assertionResults: { fullName: string; title: string; status: string }[];
@@ -89,12 +68,6 @@ export type RunOutcome = {
 };
 
 export type TestSource = { file: string; source: string };
-
-/** The group for a date: each week takes the next one, and then starts over. */
-export function groupOfWeek(now: number): readonly string[] {
-	const week = Math.floor(now / MILLISECONDS_PER_WEEK);
-	return GROUPS[week % GROUPS.length] ?? [];
-}
 
 /** The mutants to run, in an order that ignores their place in the file, so
  *  that a run cut by its time budget is still a fair sample. */
@@ -150,19 +123,39 @@ export function testStages(
 		.filter((stage) => stage.length > 0);
 }
 
-/** The first failed test of a report. */
-export function firstFailure(
+export type TestResult =
+	TestReport["testResults"][number]["assertionResults"][number];
+
+/**
+ * The tests a change made fail, by file. A file with several tests that all
+ * failed is left out: that change breaks the module as a whole (a component
+ * that renders nothing), so failing on it proves nothing about one test.
+ */
+export function provenTests(
 	report: TestReport | undefined
-): string | undefined {
-	return report?.testResults
-		.flatMap((file) => file.assertionResults)
-		.find((test) => test.status === "failed")?.fullName;
+): { file: string; test: TestResult }[] {
+	return (report?.testResults ?? []).flatMap((file) => {
+		const ran = file.assertionResults.filter(
+			(test) => test.status === "passed" || test.status === "failed"
+		);
+		const failed = ran.filter((test) => test.status === "failed");
+		if (ran.length > 1 && failed.length === ran.length) return [];
+		return failed.map((test) => ({ file: file.name, test }));
+	});
+}
+
+function hasFailure(report: TestReport | undefined): boolean {
+	return (
+		report?.testResults.some((file) =>
+			file.assertionResults.some((test) => test.status === "failed")
+		) ?? false
+	);
 }
 
 /** Reads a run. Failing without a failed test means the code did not load. */
 export function verdictOf(outcome: RunOutcome): Verdict {
 	if (outcome.isTimedOut) return "timeout";
-	if (firstFailure(outcome.report) !== undefined) return "killed";
+	if (hasFailure(outcome.report)) return "killed";
 	return outcome.exitCode === 0 && outcome.report !== undefined
 		? "survived"
 		: "error";

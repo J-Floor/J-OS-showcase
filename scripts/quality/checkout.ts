@@ -15,6 +15,7 @@ import {
 	type RunOutcome,
 	runnable,
 	type TestReport,
+	type TestSource,
 } from "./mutants.ts";
 
 export const ROOT = path.resolve(import.meta.dir, "../..");
@@ -29,8 +30,16 @@ type CommandOutcome = {
 	isTimedOut: boolean;
 };
 
-/** Runs a command to its end, or to its time limit. */
-async function run(
+/** Ends a command and everything it started: a change can make a test loop
+ *  forever, and the runner under `bun` would go on alone. */
+function killGroup(pid: number | undefined): void {
+	if (pid === undefined) return;
+	attempt(() => process.kill(-pid, "SIGKILL")).unwrapOr(false);
+}
+
+/** Runs a command to its end, or to its time limit, in a process group of its
+ *  own: Ctrl-C reaches this process only, which then ends in good order. */
+export async function run(
 	command: string,
 	commandArguments: string[],
 	cwd: string,
@@ -39,10 +48,17 @@ async function run(
 	return await new Promise((resolve, reject) => {
 		const child = spawn(command, commandArguments, {
 			cwd,
-			timeout: limit,
-			killSignal: "SIGKILL",
+			detached: true,
 			stdio: ["ignore", "pipe", "pipe"],
 		});
+		let isTimedOut = false;
+		const timer =
+			limit === undefined
+				? undefined
+				: setTimeout(() => {
+						isTimedOut = true;
+						killGroup(child.pid);
+					}, limit);
 		let stdout = "";
 		let stderr = "";
 		child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -52,13 +68,9 @@ async function run(
 			stderr += chunk;
 		});
 		child.on("error", reject);
-		child.on("close", (exitCode, signal) => {
-			resolve({
-				exitCode,
-				stdout,
-				stderr,
-				isTimedOut: signal === "SIGKILL",
-			});
+		child.on("close", (exitCode) => {
+			clearTimeout(timer);
+			resolve({ exitCode, stdout, stderr, isTimedOut });
 		});
 	});
 }
@@ -83,6 +95,8 @@ type RunOptions = {
 	/** Stop at the first failure. */
 	isBailing: boolean;
 	limit?: number;
+	/** Test files at the same time; one unless given. */
+	jobs?: number;
 };
 
 /** Runs test files once. */
@@ -100,7 +114,7 @@ export async function runTests(
 			RUNNER,
 			...files,
 			"-j",
-			"1",
+			String(options.jobs ?? 1),
 			...(options.isBailing ? ["--bail", "1"] : []),
 			// Our config lets some files share an environment; a change must not.
 			"--isolate",
@@ -122,7 +136,37 @@ export async function runTests(
 	};
 }
 
-/** The changes fallow plans for the modules of one workspace package. */
+/** Whether a workspace package runs its tests with the runner driven here. */
+export function usesOurRunner(workspace: string): boolean {
+	const manifest = JSON.parse(
+		readFileSync(path.join(ROOT, workspace, "package.json"), "utf8")
+	) as { jos?: { tests?: { runner?: string } } };
+	return manifest.jos?.tests?.runner === "turbo-test";
+}
+
+/** The test files of a workspace package, with their source. */
+export async function testSources(
+	workspace: string
+): Promise<Result<TestSource[], Error>> {
+	const directory = path.join(ROOT, workspace);
+	const listed = await output(
+		"git",
+		["ls-files", "*.test.ts", "*.test.tsx"],
+		directory
+	);
+	return listed.map((text) =>
+		text
+			.split("\n")
+			.filter((file) => file !== "")
+			.map((file) => ({
+				file,
+				source: readFileSync(path.join(directory, file), "utf8"),
+			}))
+	);
+}
+
+/** The changes fallow plans for modules of one workspace package, or for all
+ *  of them when none is named. */
 export async function planOf(
 	workspace: string,
 	modules: string[]
@@ -132,7 +176,7 @@ export async function planOf(
 		[
 			"fallow",
 			"mutation",
-			...modules,
+			...(modules.length > 0 ? modules : ["--all"]),
 			"--plan",
 			"--no-cache",
 			"--format=json",

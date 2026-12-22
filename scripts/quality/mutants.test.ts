@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 import {
 	CHOSEN_STAGES,
-	firstFailure,
-	GROUPS,
-	groupOfWeek,
+	provenTests,
 	type Mutant,
 	runnable,
 	type TestReport,
@@ -14,7 +12,6 @@ import {
 	verdictOf,
 } from "./mutants.ts";
 
-const WEEK = 604_800_000;
 const WEB = path.resolve(import.meta.dir, "../../apps/web");
 
 function mutant(fields: Partial<Mutant>): Mutant {
@@ -36,6 +33,8 @@ function reportOf(...statuses: string[]): TestReport {
 			{
 				name: "a.test.ts",
 				status: "passed",
+				startTime: 0,
+				endTime: 1,
 				assertionResults: statuses.map((status, index) => ({
 					fullName: `test ${index}`,
 					title: `test ${index}`,
@@ -46,40 +45,13 @@ function reportOf(...statuses: string[]): TestReport {
 	};
 }
 
-describe("the weekly group", () => {
-	test("every group has its week, and then the first comes again", () => {
-		const weeks = GROUPS.map((_, index) => groupOfWeek(index * WEEK));
-		expect(weeks).toEqual([...GROUPS]);
-		expect(groupOfWeek(GROUPS.length * WEEK)).toBe(groupOfWeek(0));
-	});
-
-	test("a group stays the same for its whole week", () => {
-		expect(groupOfWeek(WEEK - 1)).toBe(groupOfWeek(0));
-		expect(groupOfWeek(WEEK)).not.toBe(groupOfWeek(0));
-	});
-
-	test("every module in a group exists", () => {
-		const missing = GROUPS.flat().filter(
-			(file) => !existsSync(path.join(WEB, file))
-		);
-		expect(missing).toEqual([]);
-	});
-
-	test("every module in a group has tests, and the chosen ones exist", () => {
-		const tests = [
-			...new Bun.Glob("{convex,src}/**/*.test.{ts,tsx}").scanSync(WEB),
-		].map((file) => ({
-			file,
-			source: readFileSync(path.join(WEB, file), "utf8"),
-		}));
-		const untested = GROUPS.flat().filter(
-			(module) => testStages(module, tests).length === 0
-		);
-		expect(untested).toEqual([]);
-		const files = new Set(tests.map((entry) => entry.file));
-		const gone = [...CHOSEN_STAGES.values()]
-			.flat(2)
-			.filter((file) => !files.has(file));
+describe("the chosen tests", () => {
+	test("exist, and so do the modules they are for", () => {
+		const files = [...CHOSEN_STAGES].flatMap(([module, stages]) => [
+			module,
+			...stages.flat(),
+		]);
+		const gone = files.filter((file) => !existsSync(path.join(WEB, file)));
 		expect(gone).toEqual([]);
 	});
 });
@@ -136,12 +108,11 @@ describe("the tests of a module", () => {
 });
 
 describe("a verdict", () => {
-	test("a failed test kills, and is named", () => {
+	test("a failed test kills", () => {
 		const report = reportOf("passed", "failed");
 		expect(verdictOf({ isTimedOut: false, exitCode: 1, report })).toBe(
 			"killed"
 		);
-		expect(firstFailure(report)).toBe("test 1");
 	});
 
 	test("a green run survives", () => {
@@ -174,5 +145,27 @@ describe("a verdict", () => {
 		expect(
 			verdictOf({ isTimedOut: true, exitCode: null, report: undefined })
 		).toBe("timeout");
+	});
+});
+
+function titles(...statuses: string[]): string[] {
+	return provenTests(reportOf(...statuses)).map(({ test }) => test.title);
+}
+
+describe("what a run proves", () => {
+	test("the tests that failed, while another passed", () => {
+		expect(titles("failed", "passed")).toEqual(["test 0"]);
+	});
+
+	test("nothing when every test failed", () => {
+		expect(titles("failed", "failed")).toEqual([]);
+	});
+
+	test("a file with one test is judged by that test", () => {
+		expect(titles("failed", "skipped")).toEqual(["test 0"]);
+	});
+
+	test("nothing without a report", () => {
+		expect(provenTests(undefined)).toEqual([]);
 	});
 });

@@ -3,13 +3,13 @@ import { describe, expect, test } from "bun:test";
 import {
 	changedBlocks,
 	changedLines,
+	isExemptLine,
 	isTitled,
 	namedModules,
-	provenTitles,
 	ranked,
 	testBlocks,
 } from "./changedTests.ts";
-import type { Mutant, TestReport } from "./mutants.ts";
+import type { Mutant } from "./mutants.ts";
 
 const SOURCE = `import { add } from "./add.ts";
 
@@ -26,20 +26,6 @@ test.each([1, 2])("adds %s to $name", (value) => {
 	expect(add(value, 0)).toBe(value);
 });
 `;
-
-function reportOf(tests: Record<string, string>): TestReport {
-	return {
-		testResults: [
-			{
-				name: "a.test.ts",
-				status: "passed",
-				assertionResults: Object.entries(tests).map(
-					([title, status]) => ({ title, fullName: title, status })
-				),
-			},
-		],
-	};
-}
 
 function mutantAt(line: number): Mutant {
 	return {
@@ -131,26 +117,17 @@ describe("the order of the changes", () => {
 	});
 });
 
-describe("what a run proves", () => {
-	test("the tests that failed, while another passed", () => {
-		expect(provenTitles(reportOf({ a: "failed", b: "passed" }))).toEqual([
-			"a",
+describe("an exempt line", () => {
+	test("has the reason on it or right above it", () => {
+		const lines = ["// no-mutant: a log line", "log(a);", "log(b);"];
+		expect([1, 2, 3].map((line) => isExemptLine(lines, line))).toEqual([
+			true,
+			true,
+			false,
 		]);
 	});
 
-	test("nothing when every test failed", () => {
-		expect(provenTitles(reportOf({ a: "failed", b: "failed" }))).toEqual(
-			[]
-		);
-	});
-
-	test("a file with one test is judged by that test", () => {
-		expect(provenTitles(reportOf({ a: "failed", b: "skipped" }))).toEqual([
-			"a",
-		]);
-	});
-
-	test("nothing without a report", () => {
-		expect(provenTitles(undefined)).toEqual([]);
+	test("needs a reason", () => {
+		expect(isExemptLine(["log(a); // no-mutant:"], 1)).toBe(false);
 	});
 });

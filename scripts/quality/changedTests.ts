@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 
-import type { Mutant, TestReport } from "./mutants.ts";
+import type { Mutant } from "./mutants.ts";
 
 const HUNK = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/;
 const FILE_HEADER = "+++ b/";
@@ -169,16 +169,9 @@ export function ranked(
 	return [...new Set([...inTouchedCode, ...inNamedExport, ...mutants])];
 }
 
-/**
- * The titles a change made fail, or none when it failed every test of a file
- * that has several: that change breaks the module as a whole (a component that
- * renders nothing), so failing on it proves nothing about one test.
- */
-export function provenTitles(report: TestReport | undefined): string[] {
-	const tests = (report?.testResults ?? [])
-		.flatMap((file) => file.assertionResults)
-		.filter((test) => test.status === "passed" || test.status === "failed");
-	const failed = tests.filter((test) => test.status === "failed");
-	if (tests.length > 1 && failed.length === tests.length) return [];
-	return failed.map((test) => test.title);
+/** Whether a `// no-mutant: <reason>` comment is on the line or right above. */
+export function isExemptLine(lines: readonly string[], line: number): boolean {
+	return lines
+		.slice(Math.max(0, line - 2), line)
+		.some((text) => EXEMPTION.test(text));
 }

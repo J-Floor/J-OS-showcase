@@ -58,7 +58,7 @@
 			"**/node_modules/**",
 		],
 	},
-	// `fallow mutation --plan`, run from apps/web (scripts/quality/mutation.ts).
+	// `fallow mutation --plan`, run in each package by scripts/quality.
 	"mutation": {
 		// Every operator of fallow 3.50: the default set and the opt-in ones.
 		"operators": [
