@@ -35,6 +35,10 @@ const citedFields = {
 	sentAt: v.number(),
 	senderName: v.string(),
 	text: v.string(),
+	/** The bot's speaker number in the thread, 0-based: one colour per speaker on the slide. */
+	speaker: v.optional(v.number()),
+	/** The bot doubts this message is part of the opinion. */
+	isDoubted: v.optional(v.boolean()),
 };
 
 /** What the bot sends: `senderKey` stands for the sender's phone number. */
@@ -259,6 +263,10 @@ function isOptionalNumber(value: unknown): boolean {
 	return value === undefined || isNumber(value);
 }
 
+function isOptionalBoolean(value: unknown): boolean {
+	return value === undefined || typeof value === "boolean";
+}
+
 /** The listed keys of `source` that are set, so no key holds undefined. */
 function definedOnly(source: Json, keys: readonly string[]): Json {
 	return Object.fromEntries(
@@ -279,11 +287,13 @@ function readCited(value: unknown): CitedInput | null {
 		!isNumber(value.sentAt) ||
 		!isString(value.senderName, NAME_FIELD_MAX) ||
 		!isString(value.text, TEXT_MAX) ||
-		!isOptionalString(value.senderKey, SENDER_KEY_MAX)
+		!isOptionalString(value.senderKey, SENDER_KEY_MAX) ||
+		!isOptionalNumber(value.speaker) ||
+		!isOptionalBoolean(value.isDoubted)
 	)
 		return null;
 	return {
-		...definedOnly(value, ["senderKey"]),
+		...definedOnly(value, ["senderKey", "speaker", "isDoubted"]),
 		messageId: value.messageId,
 		sentAt: value.sentAt,
 		senderName: value.senderName,

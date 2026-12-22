@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TV_LIMITS, TV_PACK_LIMITS } from "./constants.ts";
 import {
 	isAssetPath,
+	isOwnedPackPath,
 	isPackPath,
 	isSlidePath,
 	packContentType,
@@ -78,5 +79,26 @@ describe("pack paths", () => {
 		expect(packFileMaxBytes("assets/f.woff2")).toBe(
 			TV_LIMITS.imageMaxBytes
 		);
+	});
+});
+
+describe("owned pack paths", () => {
+	it.each([
+		"slides/event-abc.html",
+		"assets/events/abc/picture.png",
+		"slides/chat-abc123.html",
+		"assets/chat/abc123/picture.png",
+	])("%s belongs to an owner", (path) => {
+		expect(isOwnedPackPath(path)).toBe(true);
+	});
+
+	it.each([
+		"slides/chatty.html",
+		"slides/chat.html",
+		"assets/chatter/x.png",
+		"assets/chat.png",
+		"slides/a.png",
+	])("%s belongs to no owner", (path) => {
+		expect(isOwnedPackPath(path)).toBe(false);
 	});
 });

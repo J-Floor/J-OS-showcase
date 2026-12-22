@@ -15,7 +15,7 @@ import {
 type TvTransition = "fade" | "slide" | "none";
 type TvSlideType = "image" | "html";
 
-/** One `<slide>`. `source`/`event` mark a slide an event owns (written by PR C only). */
+/** One `<slide>`. `source` with `event` or `suggestion` marks a slide an owner (an event or a chat suggestion) writes. */
 export type TvConfigSlide = {
 	id: string;
 	type: TvSlideType;
@@ -23,8 +23,9 @@ export type TvConfigSlide = {
 	duration: number;
 	enabled: boolean;
 	title?: string;
-	source?: "event";
+	source?: "event" | "chat";
 	event?: string;
+	suggestion?: string;
 };
 
 export type TvConfig = { transition: TvTransition; slides: TvConfigSlide[] };
@@ -32,8 +33,8 @@ export type TvConfig = { transition: TvTransition; slides: TvConfigSlide[] };
 /** Why config.xml was refused; `line` is 1-based when it is known. */
 export type ConfigProblem = { message: string; line?: number };
 
-/** A Convex document id: lowercase letters and digits. */
-const EVENT_ID = /^[a-z0-9]{1,64}$/;
+/** Owner ids: Convex ids (lowercase in production; the test backend's carry the table name, which has capitals). */
+const OWNER_ID = /^[A-Za-z0-9]{1,64}$/;
 const DURATION = /^\d{1,3}$/;
 const TRANSITIONS: readonly TvTransition[] = ["fade", "slide", "none"];
 const TV_KEYS = new Set(["@_version", "@_transition", "slide"]);
@@ -47,6 +48,7 @@ const SLIDE_KEYS = new Set(
 		"title",
 		"source",
 		"event",
+		"suggestion",
 	].map((name) => `@_${name}`)
 );
 /** No DTD at all: entity expansion is the classic XML bomb. */
@@ -141,14 +143,37 @@ function isDuration(text: string): boolean {
 	);
 }
 
-function eventProblems(id: string, get: Attribute): string[] {
+function isOwnerId(value: string | undefined): boolean {
+	return value !== undefined && OWNER_ID.test(value);
+}
+
+/** A manual slide (no owner), or one owner named with its id: an event, or a chat suggestion. */
+function namesOneOwner(
+	source: string | undefined,
+	event: string | undefined,
+	suggestion: string | undefined
+): boolean {
+	return (
+		(source === undefined &&
+			event === undefined &&
+			suggestion === undefined) ||
+		(source === "event" && isOwnerId(event) && suggestion === undefined) ||
+		(source === "chat" && isOwnerId(suggestion) && event === undefined)
+	);
+}
+
+/** An owned slide names exactly one owner: an event (`source="event"`, `event`) or a chat suggestion (`source="chat"`, `suggestion`). */
+function ownerProblems(id: string, get: Attribute): string[] {
 	const source = get("source");
 	const event = get("event");
-	const isPlain = source === undefined && event === undefined;
-	const isEvent =
-		source === "event" && event !== undefined && EVENT_ID.test(event);
-	return isPlain || isEvent
-		? []
+	const suggestion = get("suggestion");
+	if (namesOneOwner(source, event, suggestion)) return [];
+	const isChat =
+		source === "chat" || (source === undefined && suggestion !== undefined);
+	return isChat
+		? [
+				`Slide "${id}": source="chat" needs a suggestion id, and suggestion is only allowed with it.`,
+			]
 		: [
 				`Slide "${id}": source="event" needs an event id, and event is only allowed with it.`,
 			];
@@ -169,12 +194,23 @@ function detailProblems(id: string, get: Attribute): string[] {
 		problems.push(
 			`Slide "${id}": title must have text, at most ${String(NAME_MAX)} characters.`
 		);
-	return [...problems, ...eventProblems(id, get)];
+	return [...problems, ...ownerProblems(id, get)];
+}
+
+/** The owner a slide names, if any (`ownerProblems` has already refused a mix). */
+function ownerOf(
+	get: Attribute
+): Pick<TvConfigSlide, "source" | "event" | "suggestion"> {
+	const event = get("event");
+	const suggestion = get("suggestion");
+	if (get("source") === "chat" && suggestion !== undefined)
+		return { source: "chat", suggestion };
+	if (event !== undefined) return { source: "event", event };
+	return {};
 }
 
 function toSlide(get: Attribute): TvConfigSlide {
 	const title = get("title")?.trim();
-	const event = get("event");
 	return {
 		id: get("id") ?? "",
 		type: get("type") === "html" ? "html" : "image",
@@ -182,7 +218,7 @@ function toSlide(get: Attribute): TvConfigSlide {
 		duration: Number(get("duration") ?? TV_LIMITS.durationDefault),
 		enabled: get("enabled") !== "false",
 		...(title === undefined ? {} : { title }),
-		...(event === undefined ? {} : { source: "event" as const, event }),
+		...ownerOf(get),
 	};
 }
 
@@ -345,6 +381,7 @@ function slideAttributes(slide: TvConfigSlide): string {
 		["title", slide.title],
 		["source", slide.source],
 		["event", slide.event],
+		["suggestion", slide.suggestion],
 	];
 	return pairs
 		.filter((pair): pair is [string, string] => pair[1] !== undefined)

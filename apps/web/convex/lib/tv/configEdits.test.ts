@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
 	appendSlide,
-	eventSlideProblems,
+	ownedSlideProblems,
 	missingSources,
 	moveSlide,
 	nextSlideId,
-	removeEventSlides,
+	removeOwnerSlides,
 	removeSlide,
 	reorderSlides,
-	sameEventSlide,
+	sameOwnedSlide,
 	setSlideFields,
-	upsertEventSlide,
-	withEventSlides,
+	upsertOwnedSlide,
+	withOwnedSlides,
 } from "./configEdits.ts";
 import type { TvConfig, TvConfigSlide } from "./configXml.ts";
 import { TV_LIMITS } from "./constants.ts";
@@ -192,9 +192,9 @@ describe("manual edits", () => {
 
 describe("event slides (PR C's writer)", () => {
 	it("replaces an event's slide in place, or appends it", () => {
-		const replaced = upsertEventSlide(CONFIG, { ...EVENT, title: "New" });
+		const replaced = upsertOwnedSlide(CONFIG, { ...EVENT, title: "New" });
 		expect(replaced.isOk() && replaced.value.slides[1]?.title).toBe("New");
-		const added = upsertEventSlide(CONFIG, {
+		const added = upsertOwnedSlide(CONFIG, {
 			...EVENT,
 			id: "event-def",
 			event: "def",
@@ -213,7 +213,7 @@ describe("event slides (PR C's writer)", () => {
 			...CONFIG,
 			slides: [manual("a"), { ...EVENT, duration: 45 }, manual("b")],
 		};
-		const resynced = upsertEventSlide(timed, {
+		const resynced = upsertOwnedSlide(timed, {
 			...EVENT,
 			title: "New title",
 			duration: 20,
@@ -231,7 +231,7 @@ describe("event slides (PR C's writer)", () => {
 	});
 
 	it("appends a first-time event slide with the delay it carries", () => {
-		const added = upsertEventSlide(CONFIG, {
+		const added = upsertOwnedSlide(CONFIG, {
 			...EVENT,
 			id: "event-def",
 			event: "def",
@@ -241,7 +241,7 @@ describe("event slides (PR C's writer)", () => {
 	});
 
 	it("refuses a new event slide whose id a manual slide holds", () => {
-		const clash = upsertEventSlide(CONFIG, {
+		const clash = upsertOwnedSlide(CONFIG, {
 			...EVENT,
 			id: "a",
 			event: "def",
@@ -252,19 +252,19 @@ describe("event slides (PR C's writer)", () => {
 	});
 
 	it("refuses to replace an event slide with an id a manual slide holds", () => {
-		const clash = upsertEventSlide(CONFIG, { ...EVENT, id: "a" });
+		const clash = upsertOwnedSlide(CONFIG, { ...EVENT, id: "a" });
 		expect(clash.isErr() && clash.error).toEqual({
 			type: "TvSlideInvalid",
 		});
 	});
 
 	it("removes only that event's slides", () => {
-		expect(ids(removeEventSlides(CONFIG, "abc"))).toEqual(["a", "b"]);
-		expect(ids(removeEventSlides(CONFIG, "zzz"))).toEqual([
-			"a",
-			"event-abc",
-			"b",
-		]);
+		expect(
+			ids(removeOwnerSlides(CONFIG, { kind: "event", id: "abc" }))
+		).toEqual(["a", "b"]);
+		expect(
+			ids(removeOwnerSlides(CONFIG, { kind: "event", id: "zzz" }))
+		).toEqual(["a", "event-abc", "b"]);
 	});
 
 	it("leaves manual slides alone even when one carries the event's id or field", () => {
@@ -273,8 +273,10 @@ describe("event slides (PR C's writer)", () => {
 			transition: "fade",
 			slides: [manual("abc"), stale, EVENT],
 		};
-		expect(ids(removeEventSlides(config, "abc"))).toEqual(["abc", "stale"]);
-		const upserted = upsertEventSlide(config, { ...EVENT, title: "T" });
+		expect(
+			ids(removeOwnerSlides(config, { kind: "event", id: "abc" }))
+		).toEqual(["abc", "stale"]);
+		const upserted = upsertOwnedSlide(config, { ...EVENT, title: "T" });
 		expect(upserted.isOk() && upserted.value.slides.slice(0, 2)).toEqual([
 			manual("abc"),
 			stale,
@@ -289,7 +291,7 @@ describe("checks for a board save", () => {
 			transition: "slide",
 			slides: [EVENT, manual("a")],
 		};
-		expect(eventSlideProblems(CONFIG, next)).toEqual([]);
+		expect(ownedSlideProblems(CONFIG, next)).toEqual([]);
 	});
 
 	it("accepts a save that changes only an event slide's duration", () => {
@@ -301,7 +303,7 @@ describe("checks for a board save", () => {
 					: slide
 			),
 		};
-		expect(eventSlideProblems(CONFIG, next)).toEqual([]);
+		expect(ownedSlideProblems(CONFIG, next)).toEqual([]);
 		for (const owned of [
 			{ title: "Other" },
 			{ src: "slides/other.html" },
@@ -315,7 +317,7 @@ describe("checks for a board save", () => {
 						: slide
 				),
 			};
-			expect(eventSlideProblems(CONFIG, changed)).toHaveLength(2);
+			expect(ownedSlideProblems(CONFIG, changed)).toHaveLength(2);
 		}
 	});
 
@@ -324,9 +326,9 @@ describe("checks for a board save", () => {
 			...CONFIG,
 			slides: [manual("a"), { ...EVENT, enabled: false }],
 		};
-		expect(eventSlideProblems(CONFIG, changed)).toHaveLength(2);
+		expect(ownedSlideProblems(CONFIG, changed)).toHaveLength(2);
 		const dropped: TvConfig = { ...CONFIG, slides: [manual("a")] };
-		expect(eventSlideProblems(CONFIG, dropped)[0]?.message).toContain(
+		expect(ownedSlideProblems(CONFIG, dropped)[0]?.message).toContain(
 			"event-abc"
 		);
 		const invented: TvConfig = {
@@ -336,7 +338,7 @@ describe("checks for a board save", () => {
 				{ ...EVENT, id: "event-new", event: "new" },
 			],
 		};
-		expect(eventSlideProblems(CONFIG, invented)[0]?.message).toContain(
+		expect(ownedSlideProblems(CONFIG, invented)[0]?.message).toContain(
 			"event-new"
 		);
 	});
@@ -346,8 +348,8 @@ describe("checks for a board save", () => {
 			...CONFIG,
 			slides: [...CONFIG.slides, EVENT],
 		};
-		expect(eventSlideProblems(CONFIG, duplicated)).toHaveLength(1);
-		expect(eventSlideProblems(duplicated, CONFIG)).toHaveLength(1);
+		expect(ownedSlideProblems(CONFIG, duplicated)).toHaveLength(1);
+		expect(ownedSlideProblems(duplicated, CONFIG)).toHaveLength(1);
 	});
 
 	it("lists slides whose file is not in the pack", () => {
@@ -361,13 +363,13 @@ describe("checks for a board save", () => {
 	});
 });
 
-describe("withEventSlides (pack import)", () => {
+describe("withOwnedSlides (pack import)", () => {
 	it("keeps the current event slides after the imported ones", () => {
 		const imported: TvConfig = {
 			transition: "none",
 			slides: [manual("x")],
 		};
-		const merged = withEventSlides(imported, CONFIG);
+		const merged = withOwnedSlides(imported, CONFIG);
 		expect(merged.isOk() && merged.value).toEqual({
 			transition: "none",
 			slides: [manual("x"), EVENT],
@@ -386,7 +388,7 @@ describe("withEventSlides (pack import)", () => {
 			transition: "fade",
 			slides: [first, manual("a"), manual("b"), middle, manual("c")],
 		};
-		const merged = withEventSlides(
+		const merged = withOwnedSlides(
 			{
 				transition: "none",
 				slides: [manual("x"), manual("y"), manual("z"), manual("w")],
@@ -407,7 +409,7 @@ describe("withEventSlides (pack import)", () => {
 
 	it("clamps an event slide's old position to a shorter import", () => {
 		const last = { ...EVENT, duration: 45 };
-		const merged = withEventSlides(
+		const merged = withOwnedSlides(
 			{ transition: "none", slides: [manual("x")] },
 			{
 				transition: "fade",
@@ -418,12 +420,12 @@ describe("withEventSlides (pack import)", () => {
 	});
 
 	it("refuses an import that carries event slides or reuses their ids", () => {
-		const carrying = withEventSlides(
+		const carrying = withOwnedSlides(
 			{ transition: "fade", slides: [EVENT] },
 			CONFIG
 		);
 		expect(carrying.isErr()).toBe(true);
-		const clashing = withEventSlides(
+		const clashing = withOwnedSlides(
 			{ transition: "fade", slides: [{ ...manual("event-abc") }] },
 			CONFIG
 		);
@@ -431,10 +433,127 @@ describe("withEventSlides (pack import)", () => {
 	});
 });
 
-describe("sameEventSlide", () => {
+describe("sameOwnedSlide", () => {
 	it("ignores the board's delay but sees any other change", () => {
-		expect(sameEventSlide({ ...EVENT, duration: 45 }, EVENT)).toBe(true);
-		expect(sameEventSlide({ ...EVENT, title: "x" }, EVENT)).toBe(false);
-		expect(sameEventSlide({ ...EVENT, enabled: false }, EVENT)).toBe(false);
+		expect(sameOwnedSlide({ ...EVENT, duration: 45 }, EVENT)).toBe(true);
+		expect(sameOwnedSlide({ ...EVENT, title: "x" }, EVENT)).toBe(false);
+		expect(sameOwnedSlide({ ...EVENT, enabled: false }, EVENT)).toBe(false);
+	});
+});
+
+describe("chat-owned slides", () => {
+	const CHAT: TvConfigSlide & { source: "chat"; suggestion: string } = {
+		id: "chat-abc123",
+		type: "html",
+		src: "slides/chat-abc123.html",
+		duration: 20,
+		enabled: true,
+		source: "chat",
+		suggestion: "abc123",
+	};
+	const WITH_CHAT: TvConfig = {
+		transition: "fade",
+		slides: [manual("a"), CHAT, manual("b")],
+	};
+
+	it("locks a chat slide's title, file and shown setting, and lets the board set its delay", () => {
+		for (const fields of [
+			{ title: "Other" },
+			{ src: "slides/other.html" },
+			{ enabled: false },
+		]) {
+			const edit = setSlideFields(WITH_CHAT, "chat-abc123", fields);
+			expect(edit.isErr() ? edit.error : undefined).toEqual({
+				type: "TvEventSlideLocked",
+			});
+		}
+		const timed = setSlideFields(WITH_CHAT, "chat-abc123", {
+			duration: 45,
+		});
+		expect(timed.isOk() ? timed.value.slides[1]?.duration : undefined).toBe(
+			45
+		);
+	});
+
+	it("refuses to remove or append a chat slide by hand, and lets its place move", () => {
+		const removed = removeSlide(WITH_CHAT, "chat-abc123");
+		expect(removed.isErr() ? removed.error : undefined).toEqual({
+			type: "TvEventSlideLocked",
+		});
+		const appended = appendSlide(WITH_CHAT, CHAT);
+		expect(appended.isErr() ? appended.error : undefined).toEqual({
+			type: "TvEventSlideLocked",
+		});
+		const moved = moveSlide(WITH_CHAT, "chat-abc123", "up");
+		expect(moved.isOk() ? ids(moved.value) : []).toEqual([
+			"chat-abc123",
+			"a",
+			"b",
+		]);
+	});
+
+	it("removes only the slides of the owner it names, even when another owner has the same id", () => {
+		const both: TvConfig = {
+			transition: "fade",
+			slides: [{ ...EVENT, id: "event-abc123", event: "abc123" }, CHAT],
+		};
+		expect(
+			ids(removeOwnerSlides(both, { kind: "chat", id: "abc123" }))
+		).toEqual(["event-abc123"]);
+		expect(
+			ids(removeOwnerSlides(both, { kind: "event", id: "abc123" }))
+		).toEqual(["chat-abc123"]);
+	});
+
+	it("replaces a chat slide where it is and keeps the delay the board set", () => {
+		const replaced = upsertOwnedSlide(WITH_CHAT, {
+			...CHAT,
+			title: "New",
+			duration: 99,
+		});
+		expect(replaced.isOk() ? replaced.value.slides[1] : undefined).toEqual({
+			...CHAT,
+			title: "New",
+		});
+	});
+
+	it("keeps a chat slide through a pack import, and refuses an import that carries one", () => {
+		const merged = withOwnedSlides(
+			{ transition: "fade", slides: [manual("x"), manual("y")] },
+			WITH_CHAT
+		);
+		expect(merged.isOk() ? ids(merged.value) : []).toEqual([
+			"x",
+			"chat-abc123",
+			"y",
+		]);
+		const carrying = withOwnedSlides(
+			{ transition: "fade", slides: [CHAT] },
+			WITH_CHAT
+		);
+		expect(carrying.isErr()).toBe(true);
+	});
+
+	it("reports a board save that edits or drops a chat slide", () => {
+		const changed: TvConfig = {
+			...WITH_CHAT,
+			slides: WITH_CHAT.slides.map((slide) =>
+				slide === CHAT ? { ...CHAT, title: "Other" } : slide
+			),
+		};
+		expect(ownedSlideProblems(WITH_CHAT, changed)).toHaveLength(2);
+		expect(
+			ownedSlideProblems(WITH_CHAT, {
+				...WITH_CHAT,
+				slides: [manual("a")],
+			})
+		).toHaveLength(1);
+	});
+
+	it("tells two chat slides apart by their owned fields only", () => {
+		expect(sameOwnedSlide({ ...CHAT, duration: 45 }, CHAT)).toBe(true);
+		expect(sameOwnedSlide({ ...CHAT, suggestion: "other" }, CHAT)).toBe(
+			false
+		);
 	});
 });

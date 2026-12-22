@@ -55,7 +55,7 @@ export const tvMessages: Record<TvError["type"], string> = {
 	TvLegacyEditsClosed:
 		"Slides are now edited through the TV config. Reload the page.",
 	TvEventSlideLocked:
-		"This slide comes from an event. Change it in the event.",
+		"This slide is automatic. Change the event or the chat suggestion it comes from.",
 	TvImportFailed: "Could not use that pack. Try again.",
 	TvEventSlideRenderFailed: "The event slide could not be rendered.",
 };

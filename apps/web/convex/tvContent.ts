@@ -13,11 +13,12 @@ import { can } from "./lib/functions.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import {
 	appendSlide,
-	eventSlideProblems,
 	isEventSlide,
+	isOwnedSlide,
 	missingSources,
 	moveSlide,
 	nextSlideId,
+	ownedSlideProblems,
 	removeSlide,
 	reorderSlides,
 	setSlideFields,
@@ -100,6 +101,7 @@ function row(slide: TvConfigSlide) {
 		durationSec: slide.duration,
 		enabled: slide.enabled,
 		fromEvent: isEventSlide(slide),
+		isAutomatic: isOwnedSlide(slide),
 	};
 }
 
@@ -246,7 +248,7 @@ export const saveConfigXml = can("manage")
 			const paths = await assetPaths(context);
 			const problems = [
 				...missingSources(parsed.value, paths),
-				...eventSlideProblems(saved, parsed.value),
+				...ownedSlideProblems(saved, parsed.value),
 			];
 			if (problems.length > 0)
 				return {

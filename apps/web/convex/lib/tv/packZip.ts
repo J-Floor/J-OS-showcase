@@ -9,12 +9,12 @@ import {
 } from "fflate";
 import { err, fromThrowable, ok, type Result } from "neverthrow";
 
-import { isEventSlide, missingFromPack } from "./configEdits.ts";
+import { isOwnedSlide, missingFromPack } from "./configEdits.ts";
 import { describeProblem, parseConfigXml, type TvConfig } from "./configXml.ts";
 import { TV_PACK_LIMITS, TV_PACK_MAX_MB } from "./constants.ts";
 import {
 	extensionOf,
-	isEventPackPath,
+	isOwnedPackPath,
 	isPackPath,
 	packContentType,
 	packFileMaxBytes,
@@ -290,10 +290,11 @@ function contentsOf(
 }
 
 /**
- * A downloaded pack carries the event slides (`source="event"` entries,
- * `slides/event-*` and `assets/events/**`). They are dropped here, before the
- * rest is checked: the events on the TV now are kept by the import, and an
- * upload can never write an event's path. A manual slide that points at a
+ * A downloaded pack carries the owned slides (`source="event"` and
+ * `source="chat"` entries, `slides/event-*`, `assets/events/**`, `slides/chat-*`
+ * and `assets/chat/**`). They are dropped here, before the rest is checked: the
+ * owned slides on the TV now are kept by the import, and an upload can never
+ * write an owner's path. A manual slide that points at a
  * dropped path then fails "is not in the pack".
  */
 function checkSlides(
@@ -302,9 +303,9 @@ function checkSlides(
 ): Result<PackContents, string[]> {
 	const manual: TvConfig = {
 		...config,
-		slides: config.slides.filter((slide) => !isEventSlide(slide)),
+		slides: config.slides.filter((slide) => !isOwnedSlide(slide)),
 	};
-	const kept = files.filter((file) => !isEventPackPath(file.path));
+	const kept = files.filter((file) => !isOwnedPackPath(file.path));
 	const paths = new Set(kept.map((file) => file.path));
 	const problems = missingFromPack(manual, paths);
 	return problems.length > 0

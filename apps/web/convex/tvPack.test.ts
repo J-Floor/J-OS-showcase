@@ -1410,3 +1410,125 @@ describe("activity log", () => {
 		expect(logged).toEqual([]);
 	});
 });
+
+describe("chat-owned slides in a pack", () => {
+	const CHAT_PATH = "slides/chat-abc123.html";
+
+	/** A manual file, a chat slide's file, and the config that holds the chat slide. */
+	function seedWithChat(backend: Backend) {
+		return backend.run(async (context) => {
+			const manualFile = await context.storage.store(
+				new Blob([PNG], { type: "image/png" })
+			);
+			const chatFile = await context.storage.store(
+				new Blob(["<p>c</p>"], { type: "text/html" })
+			);
+			const suggestionId = await context.db.insert("chatSuggestions", {
+				sourceKey: "chat:message-1",
+				kind: "congrats",
+				status: "approved",
+				payload: {
+					kind: "congrats",
+					congrats: {
+						founderName: "Ada",
+						quote: "Shipped the first release.",
+						milestoneType: "First release",
+					},
+				},
+				citedMessages: [],
+				confidence: 0.9,
+				firstSeenAt: 1_789_000_000_000,
+			});
+			await context.db.insert("tvAssets", {
+				path: "slides/a.png",
+				fileId: manualFile,
+				size: 5,
+				contentType: "image/png",
+			});
+			await context.db.insert("tvAssets", {
+				path: CHAT_PATH,
+				fileId: chatFile,
+				size: 8,
+				contentType: "text/html",
+				sourceSuggestionId: suggestionId,
+			});
+			await context.db.insert("tvConfig", {
+				transition: "fade",
+				version: 1,
+				xml: serializeConfig({
+					transition: "fade",
+					slides: [
+						{
+							id: "a",
+							type: "image",
+							src: "slides/a.png",
+							duration: 15,
+							enabled: true,
+						},
+						{
+							id: "chat-abc123",
+							type: "html",
+							src: CHAT_PATH,
+							duration: 20,
+							enabled: true,
+							source: "chat",
+							// A config id is lowercase, as a real Convex id is; the test's
+							// row id (convex-test) is not, so the config names this one.
+							suggestion: "abc123",
+						},
+					],
+				}),
+			});
+			return { chatFile, suggestionId };
+		});
+	}
+
+	it("keeps a chat slide's file and entry through an import, and drops the pack's own copy", async () => {
+		const backend = newBackend();
+		const asBoard = await someoneIn("board").signsInTo(backend);
+		const { chatFile, suggestionId } = await seedWithChat(backend);
+		const upload = await uploadZip(
+			backend,
+			zipSync({
+				"config.xml": strToU8(PACK_XML),
+				"slides/x.png": PNG,
+				[CHAT_PATH]: strToU8("<p>mine</p>"),
+			})
+		);
+		expect(
+			await asBoard.action(api.tvPack.importPack, { storageId: upload })
+		).toEqual({ ok: true });
+		const rows = await backend.run((context) =>
+			context.db.query("tvAssets").collect()
+		);
+		const atChatPath = rows.filter((row) => row.path === CHAT_PATH);
+		expect(atChatPath).toHaveLength(1);
+		expect(atChatPath[0].fileId).toBe(chatFile);
+		expect(atChatPath[0].sourceSuggestionId).toBe(suggestionId);
+		expect(await readConfigRow(backend)).toEqual(
+			expect.objectContaining({
+				xml: expect.stringContaining('suggestion="abc123"') as unknown,
+			})
+		);
+	});
+
+	it("replacePack refuses a manual file at a chat slide's path", async () => {
+		const backend = newBackend();
+		const asBoard = await someoneIn("board").signsInTo(backend);
+		await seedWithChat(backend);
+		const outcome = await asBoard.mutation(
+			internal.tvPackInternal.replacePack,
+			{
+				xml: PACK_XML,
+				assets: [
+					seedPackRow("slides/x.png", await storePack(backend)),
+					seedPackRow(CHAT_PATH, await storePack(backend)),
+				],
+			}
+		);
+		expect(outcome).toEqual({
+			ok: false,
+			problems: [`${CHAT_PATH} belongs to a chat slide.`],
+		});
+	});
+});

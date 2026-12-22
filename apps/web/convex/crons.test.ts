@@ -140,7 +140,20 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(23);
+		expect(Object.keys(crons.crons)).toHaveLength(24);
+	});
+
+	it("reconciles the chat slides on the TV at 03:05 UTC, after the event reconcile", () => {
+		const job = crons.crons["reconcile chat slides on the TV"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({
+			type: "daily",
+			hourUTC: 3,
+			minuteUTC: 5,
+		});
+		expect(job.name).toBe(
+			getFunctionName(internal.tvChat.reconcileChatSlides)
+		);
 	});
 
 	it("purges access logs older than 12 months nightly", () => {

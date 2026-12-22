@@ -18,8 +18,11 @@ let hold: Promise<null> | undefined;
 vi.mock("convex-solidjs", async () => {
 	const { getFunctionName } = await import("convex/server");
 	return {
-		useQuery: () => ({
-			data: () => [{ _id: "p1", firstName: "Ada", lastName: "Example" }],
+		useQuery: (reference: Parameters<typeof getFunctionName>[0]) => ({
+			data: () =>
+				getFunctionName(reference) === "onboarding:whatsappInvite"
+					? "https://example.com/invite"
+					: [{ _id: "p1", firstName: "Ada", lastName: "Example" }],
 			error: () => {},
 			isLoading: () => false,
 		}),
@@ -33,6 +36,13 @@ vi.mock("convex-solidjs", async () => {
 });
 
 import type { Doc } from "../../../convex/_generated/dataModel";
+import { OPINION_TV_MS } from "../../../convex/lib/chat/constants.ts";
+import {
+	cutForSlide,
+	SLIDE_MESSAGE_CHARS,
+} from "../../../convex/lib/chat/opinionDraft.ts";
+import { chatMessages } from "../../../convex/lib/errors/chat.ts";
+import { formatDate } from "../time.ts";
 
 import { SuggestionSheet } from "./SuggestionSheet.tsx";
 
@@ -273,15 +283,31 @@ test("an opinion shows the whole thread and approves with its title", async () =
 	);
 	expect(screen.getByText("Ada Example")).toBeInTheDocument();
 	expect(screen.getByText("Grace Example")).toBeInTheDocument();
-	fireEvent.input(screen.getByRole("textbox", { name: "Title" }), {
-		target: { value: "Pilot pricing" },
-	});
+	fireEvent.input(
+		screen.getByRole("textbox", { name: "Title on the slide" }),
+		{ target: { value: "Pilot pricing" } }
+	);
 	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 	await waitFor(() => {
 		expect(calls).toEqual([
 			[
 				"chatSuggestions:approve",
-				{ id: "s1", opinion: { title: "Pilot pricing" } },
+				{
+					id: "s1",
+					opinion: {
+						title: "Pilot pricing",
+						messages: [
+							{
+								messageId: "m1",
+								text: "Demo night on Thursday?\nAt the J floor",
+							},
+							{
+								messageId: "m2",
+								text: "We just closed our seed round! Ask: intros to logistics founders",
+							},
+						],
+					},
+				},
 			],
 		]);
 	});
@@ -434,3 +460,266 @@ test.each([
 		expect(screen.queryByText("Ada Example")).not.toBeInTheDocument();
 	}
 );
+
+const longReply =
+	"The first point is that the bookkeeping tool has to read our bank file without help. Then the second point is about payroll, which cost extra every month once we hired someone new, and nobody noticed for a while. The third point is German support, which the first tool never had.";
+
+const opinionCited = [
+	{
+		messageId: "m1",
+		sentAt: Date.parse("2026-12-14T10:12:00Z"),
+		senderName: "Ada Example",
+		text: "Our bookkeeping tool reads the bank file.",
+	},
+	{
+		messageId: "m2",
+		sentAt: Date.parse("2026-12-14T10:20:00Z"),
+		senderName: "Grace Example",
+		text: longReply,
+	},
+	{
+		messageId: "m3",
+		sentAt: Date.parse("2026-12-14T10:31:00Z"),
+		senderName: "Bo Example",
+		text: "Mine is a bit slow.",
+		isDoubted: true,
+	},
+];
+
+function opinionRow(
+	citedMessages: unknown[] = opinionCited,
+	status = "pending"
+): Doc<"chatSuggestions"> {
+	return {
+		_id: "s1",
+		_creationTime: 0,
+		kind: "opinion",
+		status,
+		payload: {
+			kind: "opinion",
+			opinion: { title: "Which bookkeeping tool?" },
+		},
+		citedMessages,
+		confidence: 0.9,
+		firstSeenAt: 0,
+	} as unknown as Doc<"chatSuggestions">;
+}
+
+/** A sheet whose suggestion the test can replace, as a bot update does. */
+function renderLiveOpinion(initial: Doc<"chatSuggestions">) {
+	const [suggestion, setSuggestion] = createSignal(initial);
+	const history = createMemoryHistory();
+	render(() => (
+		<MemoryRouter history={history}>
+			<Route
+				path="*"
+				component={() => (
+					<SuggestionSheet
+						open
+						onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+						suggestion={suggestion()}
+						loading={false}
+					/>
+				)}
+			/>
+		</MemoryRouter>
+	));
+	return setSuggestion;
+}
+
+function approvedPayload() {
+	const approve = calls.find(([name]) => name === "chatSuggestions:approve");
+	return (approve?.[1] as { opinion?: unknown } | undefined)?.opinion;
+}
+
+const removeAda = "Remove the message from Ada Example";
+const removeGrace = "Remove the message from Grace Example";
+const TOO_FEW = chatMessages.SuggestionTooFewReplies;
+const TEXT_CHANGED = chatMessages.SuggestionTextChanged;
+
+test("a doubted reply starts removed, and Restore keeps it", () => {
+	renderSheet(opinionRow());
+	expect(screen.getByText("2 of 3 kept")).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+	fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+	expect(screen.getByText("3 of 3 kept")).toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+});
+
+test("the cross removes a kept reply and it can be restored", () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: removeAda }));
+	expect(screen.getByText("1 of 3 kept")).toBeInTheDocument();
+	expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2);
+});
+
+test("approve refuses with the reason when fewer than two replies are kept", () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: removeAda }));
+	const approve = screen.getByRole("button", { name: "Approve" });
+	expect(approve).toBeDisabled();
+	expect(approve).toHaveAttribute("aria-description", TOO_FEW);
+});
+
+test("approve sends exactly the kept ids and their cut texts", async () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(approvedPayload()).toEqual({
+		title: "Which bookkeeping tool?",
+		messages: [
+			{
+				messageId: "m1",
+				text: "Our bookkeeping tool reads the bank file.",
+			},
+			{ messageId: "m2", text: cutForSlide(longReply) },
+			{ messageId: "m3", text: "Mine is a bit slow." },
+		],
+	});
+});
+
+test("typing a title keeps the replies the board chose", () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: removeAda }));
+	fireEvent.input(
+		screen.getByRole("textbox", { name: "Title on the slide" }),
+		{ target: { value: "Pilot pricing" } }
+	);
+	expect(screen.getByText("1 of 3 kept")).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Approve" })).toHaveAttribute(
+		"aria-description",
+		TOO_FEW
+	);
+});
+
+test("only a kept reply over the slide limit gets Edit", () => {
+	renderSheet(opinionRow());
+	expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+	fireEvent.click(screen.getByRole("button", { name: removeGrace }));
+	expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+});
+
+test("the part of a long reply the slide leaves out is shown in grey", () => {
+	expect(longReply.length).toBeGreaterThan(SLIDE_MESSAGE_CHARS);
+	renderSheet(opinionRow());
+	const greyText = Array.from(document.querySelectorAll("i"))
+		.map((element) => element.textContent)
+		.join("");
+	expect(greyText).toContain("the second point is about payroll");
+	expect(greyText).not.toContain("The first point");
+});
+
+test("a changed word shows its message and blocks approve", () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+	const area = screen.getByRole("textbox", {
+		name: "Part shown on the slide",
+	});
+	fireEvent.input(area, {
+		target: { value: cutForSlide(longReply).replace("bank", "salary") },
+	});
+	expect(screen.getByText(TEXT_CHANGED)).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Approve" })).toHaveAttribute(
+		"aria-description",
+		TEXT_CHANGED
+	);
+});
+
+test("Done with a text that drops words goes back to the cut text", async () => {
+	renderSheet(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+	fireEvent.input(
+		screen.getByRole("textbox", { name: "Part shown on the slide" }),
+		{ target: { value: "Not a word from the chat." } }
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Done" }));
+	expect(
+		screen.queryByRole("textbox", { name: "Part shown on the slide" })
+	).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(approvedPayload()).toEqual({
+		title: "Which bookkeeping tool?",
+		messages: [
+			{
+				messageId: "m1",
+				text: "Our bookkeeping tool reads the bank file.",
+			},
+			{ messageId: "m2", text: cutForSlide(longReply) },
+		],
+	});
+});
+
+test("a bot update keeps the board's changes and adds its new reply kept", async () => {
+	const setSuggestion = renderLiveOpinion(opinionRow());
+	fireEvent.click(screen.getByRole("button", { name: removeAda }));
+	setSuggestion(
+		opinionRow([
+			...opinionCited,
+			{
+				messageId: "m4",
+				sentAt: Date.parse("2026-12-14T11:00:00Z"),
+				senderName: "Dan Example",
+				text: "We use ledgerly.example.",
+			},
+		])
+	);
+	expect(await screen.findByText("2 of 4 kept")).toBeInTheDocument();
+	expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2);
+	fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+	await waitFor(() => {
+		expect(calls).toHaveLength(1);
+	});
+	expect(approvedPayload()).toMatchObject({
+		messages: [{ messageId: "m2" }, { messageId: "m4" }],
+	});
+});
+
+test("the slide preview is a sandboxed frame with no scripts", () => {
+	renderSheet(opinionRow());
+	const frame = screen.getByTitle("Slide preview");
+	expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+	expect(frame.getAttribute("tabindex")).toBe("-1");
+});
+
+test("the slide preview follows the replies the board keeps", () => {
+	renderSheet(opinionRow());
+	const frame = screen.getByTitle("Slide preview");
+	expect(frame.getAttribute("srcdoc")).toContain(
+		"Our bookkeeping tool reads the bank file."
+	);
+	expect(frame.getAttribute("srcdoc")).not.toContain("Mine is a bit slow.");
+	fireEvent.click(screen.getByRole("button", { name: removeAda }));
+	expect(
+		screen.getByTitle("Slide preview").getAttribute("srcdoc")
+	).not.toContain("Our bookkeeping tool reads the bank file.");
+});
+
+test("the slide says until when it shows: four weeks ahead", () => {
+	renderSheet(opinionRow());
+	expect(
+		screen.getByText(
+			`On the TV until ${formatDate(Date.now() + OPINION_TV_MS)}.`
+		)
+	).toBeInTheDocument();
+});
+
+test("an approved opinion shows its stored replies, with no edit controls", () => {
+	renderSheet(
+		opinionRow(
+			opinionCited.filter((message) => message.messageId !== "m3"),
+			"approved"
+		)
+	);
+	expect(
+		screen.getByText("Our bookkeeping tool reads the bank file.")
+	).toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+	expect(screen.queryByRole("button", { name: removeAda })).toBeNull();
+});

@@ -6,10 +6,11 @@ import { refuse } from "../result.ts";
 
 import { isBlobHeld } from "./blobHeld.ts";
 import { deleteIfUnheld } from "./boardUpload.ts";
+import { isOwnedSlide } from "./configEdits.ts";
 import { fitsPack, packAssets, refuseOversizePack } from "./configStore.ts";
 import type { TvConfig, TvConfigSlide } from "./configXml.ts";
 import { TV_LIMITS } from "./constants.ts";
-import { HTML_CONTENT_TYPE } from "./packPaths.ts";
+import { HTML_CONTENT_TYPE, isOwnedPackPath } from "./packPaths.ts";
 import { checkSlideFile, htmlTotal } from "./slideChecks.ts";
 
 // The policy for a board-uploaded slide file: where it goes in the pack, and
@@ -21,6 +22,8 @@ export type SlideFile = {
 	contentType: string;
 	/** The event that owns the file (an event slide's page, font or picture). */
 	sourceEventId?: Id<"events">;
+	/** The chat suggestion that owns the file (a chat slide's page or picture). */
+	sourceSuggestionId?: Id<"chatSuggestions">;
 };
 
 type Asset = Doc<"tvAssets">;
@@ -109,6 +112,11 @@ export async function checkReplacement(
 	if (await isBlobHeld(context, slide.fileId))
 		refuse({ type: "TvImageInvalid" });
 	const path = `slides/${slide.id}.${file.extension}`;
+	// An owner's page and files are its own: a manual upload may not write them.
+	// An owned slide's own file is refused by its lock instead (the sheet says why).
+	const holder = config.slides.find((other) => other.id === slide.owner);
+	if (isOwnedPackPath(path) && !(holder && isOwnedSlide(holder)))
+		refuse({ type: "TvSlideInvalid" });
 	refuseCollision(config, path, slide.owner);
 	const assets = await packAssets(context.db);
 	checkRoom(assets, path);

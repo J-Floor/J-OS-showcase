@@ -65,6 +65,7 @@ function row(id: string, isFromEvent: boolean) {
 		durationSec: 20,
 		enabled: true,
 		fromEvent: isFromEvent,
+		isAutomatic: isFromEvent,
 		eventName: isFromEvent ? "Demo night" : undefined,
 		isMissing: false,
 	};

@@ -14,7 +14,9 @@ it("names mentions in every text, and never shows the number", () => {
 		)
 	).toEqual({
 		confidence: 0.9,
-		payload: { quote: "Ask @Ada Example or @someone" },
-		citedMessages: [{ text: "Ask @Ada Example or @someone, at 18:30" }],
+		payload: { quote: "Ask @Ada\u00a0Example or @someone" },
+		citedMessages: [
+			{ text: "Ask @Ada\u00a0Example or @someone, at 18:30" },
+		],
 	});
 });

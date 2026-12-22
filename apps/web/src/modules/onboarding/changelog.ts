@@ -26,6 +26,8 @@ const SPACE_MANAGERS = { action: "manage", subject: "Space" } as const;
 const ROSTER_MANAGERS = { action: "manage", subject: "Members" } as const;
 /** Who sees the board's triage console and its insights. */
 const CONSOLE_VIEWERS = { action: "view", subject: "Applications" } as const;
+/** Who decides on the chat bot's suggestions: the board. */
+const CHAT_MANAGERS = { action: "manage", subject: "Applications" } as const;
 /** Who sees the bell and the notifications sheet: every community tier. */
 const NOTIFICATION_VIEWERS = {
 	action: "view",
@@ -54,6 +56,16 @@ const CLI_MANAGERS = { action: "manage", subject: "Cli" } as const;
 const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
+	{
+		version: "1.24",
+		title: "Opinions on the TV",
+		items: [
+			{
+				text: "Opinions from the chat become TV slides. Pick the replies to show.",
+				audience: CHAT_MANAGERS,
+			},
+		],
+	},
 	{
 		version: "1.23",
 		title: "Lock batteries",

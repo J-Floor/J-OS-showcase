@@ -99,7 +99,16 @@ export async function isAwaitingMigration(
 	return !isSaved && (await database.query("tvSlides").first()) !== null;
 }
 
-/** `slides/` files no slide points at; `assets/` files stay (HTML may use them) and event files are PR C's. */
+/** True for a file an owner (an event or a chat suggestion) holds: the board may not replace or prune it by hand. */
+export function isOwnedAsset(
+	row: Pick<Doc<"tvAssets">, "sourceEventId" | "sourceSuggestionId">
+): boolean {
+	return (
+		row.sourceEventId !== undefined || row.sourceSuggestionId !== undefined
+	);
+}
+
+/** `slides/` files no slide points at; `assets/` files stay (HTML may use them) and owned files are their owner's. */
 async function pruneSlideFiles(
 	context: MutationCtx,
 	config: TvConfig
@@ -108,9 +117,7 @@ async function pruneSlideFiles(
 	const rows = await packAssets(context.db);
 	for (const row of rows) {
 		const isUnused =
-			row.sourceEventId === undefined &&
-			isSlidePath(row.path) &&
-			!used.has(row.path);
+			!isOwnedAsset(row) && isSlidePath(row.path) && !used.has(row.path);
 		if (!isUnused) continue;
 		await context.db.delete(row._id);
 		// Another holder (an event picture, a legacy slide, another pack row) keeps the blob.
@@ -121,13 +128,13 @@ async function pruneSlideFiles(
 /**
  * Saves `config` as canonical XML, bumps the version and schedules the pack
  * build (delayed, so a burst of edits builds once). Returns the new version.
- * A write that is not an event's (`byEvent`) may have freed room, so it also
+ * A write that is not an owner's (`byOwner`) may have freed room, so it also
  * schedules a retry of the events left off the TV for want of it.
  */
 export async function writeConfig(
 	context: MutationCtx,
 	config: TvConfig,
-	{ byEvent = false }: { byEvent?: boolean } = {}
+	{ byOwner = false }: { byOwner?: boolean } = {}
 ): Promise<number> {
 	const xml = serializeConfig(config);
 	const parsed = parseConfigXml(xml);
@@ -145,7 +152,7 @@ export async function writeConfig(
 		internal.tvPack.buildPack,
 		{ version }
 	);
-	if (!byEvent) await scheduleFullEventRetry(context);
+	if (!byOwner) await scheduleFullEventRetry(context);
 	return version;
 }
 

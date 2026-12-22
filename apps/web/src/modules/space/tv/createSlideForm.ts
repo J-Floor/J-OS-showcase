@@ -320,7 +320,7 @@ function canSave(options: FormOptions): boolean {
 	const id = options.slideId();
 	if (id === undefined) return true;
 	const detail = options.detail();
-	return detail?._id === id && !detail.fromEvent;
+	return detail?._id === id && !detail.isAutomatic;
 }
 
 /** Saves a draft and closes the sheet when it went through. */
@@ -364,19 +364,21 @@ function createSlideSave(options: FormOptions, draft: SlideDraft) {
 export function createSlideForm(options: FormOptions) {
 	const draft = createSlideDraft(options);
 	const saving = createSlideSave(options, draft);
-	function isEventSlide(): boolean {
+	function isAutomaticSlide(): boolean {
 		const detail = options.detail();
-		return detail?._id === options.slideId() && detail?.fromEvent === true;
+		return (
+			detail?._id === options.slideId() && detail?.isAutomatic === true
+		);
 	}
 	return {
 		...draft,
 		isEditing: (): boolean => options.slideId() !== undefined,
-		/** An event's slide: the event owns it, the sheet cannot save it. */
-		isReadOnly: isEventSlide,
+		/** An automatic slide: its event or chat suggestion owns it, the sheet cannot save it. */
+		isReadOnly: isAutomaticSlide,
 		save: saving.save,
 		isSaving: saving.isSaving,
 		error: (): string | null =>
-			(isEventSlide() ? tvMessages.TvEventSlideLocked : null) ??
+			(isAutomaticSlide() ? tvMessages.TvEventSlideLocked : null) ??
 			draft.pickError() ??
 			saving.error(),
 	};

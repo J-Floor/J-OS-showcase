@@ -214,7 +214,7 @@ function RowButtons(props: {
 			>
 				{ICONS.down}
 			</IconButton>
-			<Show when={!props.slide.fromEvent}>
+			<Show when={!props.slide.isAutomatic}>
 				<IconButton
 					tooltipLabel={`Edit ${props.slide.title}`}
 					onClick={() => {
@@ -234,8 +234,15 @@ function RowButtons(props: {
 	);
 }
 
+/** Where an automatic slide came from, for its row: the event, or the chat. */
+function automaticNote(slide: Slide): string {
+	return slide.fromEvent
+		? `From event ${slide.eventName ?? "(deleted)"}`
+		: "From the chat";
+}
+
 /** One slide's row. It reads its slide live by id, so a refetch updates it
- *  in place and keeps what is being typed. An event's slide is the event's:
+ *  in place and keeps what is being typed. An automatic slide is its owner's:
  *  only its delay and its place in the order are the board's to change. */
 function SlideRow(props: {
 	slide: Slide;
@@ -274,10 +281,10 @@ function SlideRow(props: {
 			<Show when={props.slide.isMissing}>
 				<Badge>File missing</Badge>
 			</Show>
-			<Show when={props.slide.fromEvent}>
+			<Show when={props.slide.isAutomatic}>
 				<Badge>Auto-generated</Badge>
 				<span class={styles.eventNote}>
-					{`From event ${props.slide.eventName ?? "(deleted)"}`}
+					{automaticNote(props.slide)}
 				</span>
 			</Show>
 			<DurationField
@@ -288,7 +295,7 @@ function SlideRow(props: {
 					props.actions.setDuration(slideId, seconds)
 				}
 			/>
-			<Show when={!props.slide.fromEvent}>
+			<Show when={!props.slide.isAutomatic}>
 				<Switch
 					label="Shown"
 					checked={props.slide.enabled}
@@ -452,8 +459,8 @@ export function TvTab(): JSX.Element {
 	const actions = createSlideActions();
 	const [previewing, setPreviewing] = createSignal(false);
 	const selection = createEntitySelection<Slide>({
-		// An event's slide is the event's to change: a link to one is a dead link.
-		rows: () => slides.data()?.filter((slide) => !slide.fromEvent),
+		// An automatic slide is its owner's to change: a link to one is a dead link.
+		rows: () => slides.data()?.filter((slide) => !slide.isAutomatic),
 		param: "slide",
 	});
 	const { rows, showOrder, reset } = createSlideRows(slides.data);

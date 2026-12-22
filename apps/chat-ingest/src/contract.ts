@@ -30,6 +30,10 @@ export type CitedMessage = {
 	text: string;
 	/** Stands for the sender's phone number: see `phoneKey`. */
 	senderKey?: string;
+	/** Opinions only: the sender's index among the thread's senders, by first appearance. */
+	speaker?: number;
+	/** Opinions only, and only ever true: the bot doubts the reply, so the board's review starts with it removed. */
+	isDoubted?: boolean;
 };
 
 export type EventPayload = {

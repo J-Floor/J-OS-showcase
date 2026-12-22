@@ -19,7 +19,9 @@ nothing else.
   instead.
 - **Nightly extractor** (`bun run extract`): runs from a systemd timer. It
   classifies the new messages with small local models, resolves dates with a
-  Python sidecar, and posts the suggestions to the backend.
+  Python sidecar, and posts the suggestions to the backend. For an opinion it
+  also marks each reply that looks off the first message's topic with
+  `isDoubted`; the board's review starts with those replies removed. The model never sees a name.
 
 The units, the model setup and an example environment file are in `deploy/`.
 

@@ -22,9 +22,16 @@ const QUALITY: Record<string, Question> = {
 		],
 	},
 };
+const SAME_TOPIC: Record<string, Question> = {
+	same_topic: {
+		type: "noul",
+		instructions: "Is the reply about the same topic as the first message?",
+	},
+};
 const MAX_SCORE = 3;
 /** Between "some opinions" and "a real discussion": lets about one thread a week through. */
 const MIN_SCORE = 1.25;
+const KEEP_MIN = 0.5;
 const TITLE_LENGTH = 80;
 
 /** Members appear as `Member 1`, `Member 2`, by first appearance: the model never sees a name. */
@@ -50,6 +57,59 @@ function expectedScore(probabilities: Record<string, number>): number {
 	);
 }
 
+/** The first message and one reply, labelled: the model sees no names. */
+function renderPair(first: StoredMessage, reply: StoredMessage): string {
+	return `First message: ${first.text}\nReply: ${reply.text}`;
+}
+
+/** The model's word on one reply. An unusable answer doubts nothing. */
+async function askOffTopic(
+	first: StoredMessage,
+	reply: StoredMessage,
+	systemOne: SystemOne
+): Promise<Result<boolean, ModelError>> {
+	const asked = await systemOne(renderPair(first, reply), SAME_TOPIC);
+	return asked.map(
+		({ same_topic: answer }) =>
+			answer?.type === "noul" && answer.noul < KEEP_MIN
+	);
+}
+
+/**
+ * The ids of the replies that look off the first message's topic. The first
+ * sender's own replies are never doubted, a reply that quotes a message of the
+ * thread shares that message's fate, and the model judges the others.
+ */
+async function doubtedReplies(
+	thread: StoredMessage[],
+	systemOne: SystemOne
+): Promise<Result<Set<string>, ModelError>> {
+	const doubted = new Set<string>();
+	const first = thread[0];
+	if (!first) return ok(doubted);
+	const threadIds = new Set(thread.map((message) => message.id));
+	for (const reply of thread.slice(1)) {
+		if (reply.senderHash === first.senderHash) continue;
+		if (reply.quotedId !== null && threadIds.has(reply.quotedId)) {
+			if (doubted.has(reply.quotedId)) doubted.add(reply.id);
+			continue;
+		}
+		const offTopic = await askOffTopic(first, reply, systemOne);
+		if (offTopic.isErr()) return err(offTopic.error);
+		if (offTopic.value) doubted.add(reply.id);
+	}
+	return ok(doubted);
+}
+
+/** The sender's index among the thread's senders, by first appearance. */
+function speakerOf(speakers: Map<string, number>, senderHash: string): number {
+	const known = speakers.get(senderHash);
+	if (known !== undefined) return known;
+	const next = speakers.size;
+	speakers.set(senderHash, next);
+	return next;
+}
+
 /** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
 export async function extractOpinions(
 	messages: StoredMessage[],
@@ -65,11 +125,18 @@ export async function extractOpinions(
 		if (answer?.type !== "score" || !first) continue;
 		const score = expectedScore(answer.probabilities);
 		if (score < MIN_SCORE) continue;
+		const doubted = await doubtedReplies(thread, deps.systemOne);
+		if (doubted.isErr()) return err(doubted.error);
+		const speakers = new Map<string, number>();
 		suggestions.push({
 			kind: "opinion",
 			sourceKey: sourceKey("opinion", [first.id]),
 			confidence: Math.min(1, score / MAX_SCORE),
-			citedMessages: thread.map((message) => citedMessage(message)),
+			citedMessages: thread.map((message) => ({
+				...citedMessage(message),
+				speaker: speakerOf(speakers, message.senderHash),
+				...(doubted.value.has(message.id) && { isDoubted: true }),
+			})),
 			payload: {
 				title: firstCodePoints(first.text, TITLE_LENGTH),
 			},

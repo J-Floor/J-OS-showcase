@@ -22,3 +22,6 @@ export const PENDING_RETENTION_MS = SIXTY_DAYS;
 export const HEARTBEAT_SILENCE_MS = 2 * DAY_MS;
 export const CHAT_QUIET_MS = DAYS_PER_WEEK * DAY_MS;
 export const PURGE_BATCH = 200;
+const OPINION_TV_WEEKS = 4;
+/** How long an approved opinion's slide shows on the TV. */
+export const OPINION_TV_MS = OPINION_TV_WEEKS * DAYS_PER_WEEK * DAY_MS;

@@ -36,6 +36,7 @@ async function seedSuggestion(backend: Backend) {
 describe("SUGGESTION_CARD_SPECS", () => {
 	it("gives suggestions.remove a summary of its kind", () => {
 		expect(SUGGESTION_CARD_SPECS).toEqual({
+			"suggestions.approve": {},
 			"suggestions.remove": { summary: ["kind"] },
 		});
 	});

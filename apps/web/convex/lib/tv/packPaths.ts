@@ -75,10 +75,13 @@ export function isPackPath(path: string): boolean {
 	return isSlidePath(path) || isAssetPath(path);
 }
 
-/** Where events keep their slide and its files: an upload may not write there (a manual file would overwrite an event's). */
-export function isEventPackPath(path: string): boolean {
+/** Where an owned slide (an event's or a chat suggestion's) keeps its page and files: an upload may not write there (a manual file would overwrite an owner's). */
+export function isOwnedPackPath(path: string): boolean {
 	return (
-		path.startsWith("slides/event-") || path.startsWith("assets/events/")
+		path.startsWith("slides/event-") ||
+		path.startsWith("assets/events/") ||
+		path.startsWith("slides/chat-") ||
+		path.startsWith("assets/chat/")
 	);
 }
 

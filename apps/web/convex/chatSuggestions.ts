@@ -1,9 +1,12 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { entityKey } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
+import { OPINION_TV_MS } from "./lib/chat/constants.ts";
+import { keptMessages } from "./lib/chat/opinionDraft.ts";
 import {
 	type StoredPayload,
 	suggestionLabel,
@@ -13,6 +16,7 @@ import {
 import { insertEvent } from "./lib/events/insertEvent.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
+import { refuseIfTvFull, removeChatFromTv } from "./lib/tv/chatSlideSource.ts";
 import { checkLength, DESCRIPTION_MAX, NAME_MAX } from "./lib/validate.ts";
 
 const LIST_CAP = 500;
@@ -195,6 +199,15 @@ export const approveEvent = can("manage")
 		},
 	});
 
+/** A cited message as the approved row keeps it: the review's doubt flag is not stored. */
+function withoutDoubt<Message extends { isDoubted?: boolean }>(
+	message: Message
+): Omit<Message, "isDoubted"> {
+	return Object.fromEntries(
+		Object.entries(message).filter(([key]) => key !== "isDoubted")
+	) as Omit<Message, "isDoubted">;
+}
+
 export const approve = can("manage")
 	.the("Applications")
 	.viaCli({
@@ -204,10 +217,12 @@ export const approve = can("manage")
 		action: "approve",
 		target: "id",
 		describe:
-			"Approve a pending congratulations or opinion suggestion, with the wording the board chose.",
+			"Approve a pending congratulations or opinion suggestion, with the wording the board chose. Approving an opinion puts a slide on the TV for four weeks, and keeps only the messages the slide shows.",
 		whenToUse:
-			"Use when the board okays a congratulations message or an opinion taken from chat. For an event, use suggestions approve-event.",
-		approval: [],
+			"Use when the board okays a congratulations message or an opinion taken from chat. An approved opinion's slide shows on the TV for four weeks; its messages not on the slide are deleted from the record. Read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
+		approval: ["delete"],
+		approvalWhenArgs: ["opinion"],
+		next: ["suggestions.list"],
 	})
 	.asMutation({
 		args: {
@@ -220,7 +235,17 @@ export const approve = can("manage")
 					ask: v.optional(v.string()),
 				})
 			),
-			opinion: v.optional(v.object({ title: v.string() })),
+			opinion: v.optional(
+				v.object({
+					title: v.string(),
+					messages: v.array(
+						v.object({
+							messageId: v.string(),
+							text: v.string(),
+						})
+					),
+				})
+			),
 		},
 		handler: async (context, { id, congrats, opinion }): Promise<null> => {
 			const decidedBy = context.viewer._id;
@@ -255,9 +280,28 @@ export const approve = can("manage")
 			}
 			if (row.payload.kind === "opinion" && opinion) {
 				unwrap(checkLength(opinion.title, NAME_MAX));
-				const payload: StoredPayload = { kind: "opinion", opinion };
-				await context.db.patch(id, { ...decided, payload });
+				const kept = keptMessages(row.citedMessages, opinion);
+				if (kept.isErr()) refuse(kept.error);
+				await refuseIfTvFull(context, id, {
+					title: opinion.title,
+					messages: kept.value,
+				});
+				const payload: StoredPayload = {
+					kind: "opinion",
+					opinion: { title: opinion.title },
+				};
+				await context.db.patch(id, {
+					...decided,
+					payload,
+					citedMessages: kept.value.map(withoutDoubt),
+					tvUntil: decided.decidedAt + OPINION_TV_MS,
+				});
 				await logApproved(context, id, decidedBy, payload);
+				await context.scheduler.runAfter(
+					0,
+					internal.tvChat.syncChatSlide,
+					{ suggestionId: id }
+				);
 				return null;
 			}
 			return refuse({ type: "SuggestionWrongKind" });
@@ -330,9 +374,9 @@ export const remove = can("manage")
 		action: "delete",
 		target: "id",
 		describe:
-			"Delete an approved congratulations or opinion suggestion from the record.",
+			"Delete an approved congratulations or opinion suggestion from the record. An opinion's slide leaves the TV.",
 		whenToUse:
-			"Use when the board wants an approved chat suggestion removed for good. J floor deletes it once a board member approves the delete.",
+			"Use when the board wants an approved chat suggestion removed for good. An opinion's slide leaves the TV with it. J floor deletes it once a board member approves the delete.",
 		approval: ["delete"],
 		next: ["suggestions.list"],
 	})
@@ -345,6 +389,7 @@ export const remove = can("manage")
 			if (row.status !== "approved" || row.kind === "event")
 				refuse({ type: "SuggestionWrongKind" });
 			// Read before the delete, so the label survives it.
+			await removeChatFromTv(context, id);
 			await context.db.delete(id);
 			await logActivity(context, {
 				kind: "chatSuggestion.deleted",

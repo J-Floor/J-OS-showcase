@@ -90,6 +90,7 @@ const SLIDES = [
 		durationSec: 15,
 		enabled: true,
 		fromEvent: false,
+		isAutomatic: false,
 		eventName: undefined,
 		isMissing: false,
 	},
@@ -100,6 +101,7 @@ const SLIDES = [
 		durationSec: 30,
 		enabled: false,
 		fromEvent: false,
+		isAutomatic: false,
 		eventName: undefined,
 		isMissing: false,
 	},
@@ -377,6 +379,7 @@ const EVENT_SLIDE = {
 	durationSec: 20,
 	enabled: true,
 	fromEvent: true,
+	isAutomatic: true,
 	eventName: "Demo night",
 	isMissing: false,
 };
@@ -562,4 +565,35 @@ test("a refused reorder puts the rows back in the server's order", async () => {
 	expect(
 		await screen.findByText("Could not update the TV. Try again.")
 	).toBeInTheDocument();
+});
+
+const CHAT_SLIDE = {
+	_id: "chat-abc123",
+	title: "chat-abc123",
+	kind: "html",
+	durationSec: 20,
+	enabled: true,
+	fromEvent: false,
+	isAutomatic: true,
+	eventName: undefined,
+	isMissing: false,
+};
+
+test("a chat slide is labelled auto-generated and from the chat, has a delay and moves, but cannot be edited, deleted or switched", () => {
+	convexMock.set("tvContent:listConfigSlides", [...SLIDES, CHAT_SLIDE]);
+	renderTab();
+	expect(screen.getByText("From the chat")).toBeInTheDocument();
+	expect(screen.queryByText(/^From event/)).toBeNull();
+	expect(
+		screen.queryByRole("button", { name: "Delete chat-abc123" })
+	).toBeNull();
+	expect(
+		screen.queryByRole("button", { name: "Edit chat-abc123" })
+	).toBeNull();
+	expect(
+		screen.getByRole("button", { name: "Move chat-abc123 up" })
+	).toBeEnabled();
+	expect(durationField("chat-abc123")).toHaveValue("20");
+	// The switch is the manual slides' only.
+	expect(screen.getAllByRole("switch")).toHaveLength(SLIDES.length);
 });

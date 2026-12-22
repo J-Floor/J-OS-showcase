@@ -6,7 +6,8 @@ import { ICONS } from "../icons.ts";
 import type { OpenProps } from "../types.ts";
 
 import { ChangeEventPanel, NewEventPanel } from "./eventPanels.tsx";
-import { CongratsPanel, OpinionPanel } from "./notePanels.tsx";
+import { CongratsPanel } from "./notePanels.tsx";
+import { OpinionPanel } from "./OpinionPanel.tsx";
 import type { Suggestion } from "./reviewParts.tsx";
 import { eventOf, titleOf } from "./summary.ts";
 import {

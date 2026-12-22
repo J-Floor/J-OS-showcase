@@ -173,6 +173,16 @@ crons.daily(
 	{}
 );
 
+// Chat opinions on the TV: five minutes after the event reconcile, so the two
+// do not write the config together. Adds an approved opinion's slide that is
+// missing, and takes a slide off once its four weeks have passed.
+crons.daily(
+	"reconcile chat slides on the TV",
+	{ hourUTC: 3, minuteUTC: 5 },
+	internal.tvChat.reconcileChatSlides,
+	{}
+);
+
 // Door locks, every 10 minutes: one door-provider list call, then one step of
 // each lock's fault machine (offline, not responding, battery). The board hears
 // only when a lock asks for something new (opsAlerts dedupes), not every tick.

@@ -149,6 +149,7 @@ const ID_FIELDS = [
 	"perkRequestId",
 	"projectId",
 	"sourceEventId",
+	"sourceSuggestionId",
 	"typeId",
 ];
 

@@ -31,7 +31,7 @@ export type PanelProps<Payload> = {
 const SECTIONS = ["chat", "details"];
 
 /** A message's time as the app writes event times: in the space's zone. */
-function sentAtLabel(sentAt: number): string {
+export function sentAtLabel(sentAt: number): string {
 	return formatZoned(zonedLocalFromEpoch(sentAt, SITE_TIMEZONE));
 }
 

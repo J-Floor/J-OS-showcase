@@ -1,0 +1,23 @@
+.frame {
+	position: relative;
+	inline-size: 100%;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: var(--jf-radius-container);
+	background: black;
+}
+
+.slide {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: 3840px;
+	block-size: 2160px;
+	border: 0;
+	background: black;
+	transform: scale(var(--slide-scale));
+	transform-origin: 0 0;
+
+	/* A click inside would take the keyboard, and Escape, from the sheet. */
+	pointer-events: none;
+}

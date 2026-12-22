@@ -40,6 +40,7 @@ counter_2
 counter_3
 create
 crop_square
+cut
 dark_mode
 delete
 description
@@ -97,6 +98,7 @@ install_mobile
 inventory
 inventory_2
 ios
+join
 key
 keyboard
 keyboard_off
@@ -175,6 +177,7 @@ share
 shift
 shortcut
 source
+speaker
 stack
 stairs
 star

@@ -68,3 +68,73 @@ describe("suggestions.remove card", () => {
 		expect(change?.textContent).toContain("Congrats");
 	});
 });
+
+describe("suggestions.approve card", () => {
+	const ApproveCard = SUGGESTION_CLI_CARDS["suggestions.approve"];
+
+	const opinion = {
+		title: "Pilot pricing",
+		messages: [{ messageId: "m1", text: "Demo night on Thursday" }],
+	};
+
+	it("shows the title and the kept replies of an approved opinion", () => {
+		render(() => (
+			<ApproveCard
+				record={recordOf({
+					values: { opinion },
+					fields: ["opinion"],
+				})}
+			/>
+		));
+		expect(screen.getByText("Pilot pricing")).toBeTruthy();
+		expect(screen.getByText("Demo night on Thursday")).toBeTruthy();
+	});
+
+	it("says the slide stays on the TV for four weeks and the replies left out are deleted", () => {
+		render(() => (
+			<ApproveCard
+				record={recordOf({
+					values: { opinion },
+					fields: ["opinion"],
+				})}
+			/>
+		));
+		expect(
+			screen.getByText("The slide shows on the TV for four weeks.")
+		).toBeTruthy();
+		expect(
+			screen.getByText("The replies left out are deleted.")
+		).toBeTruthy();
+	});
+
+	it("renders nothing for a congrats approval, which holds no opinion", () => {
+		render(() => (
+			<ApproveCard
+				record={recordOf({
+					values: { congrats: { founderName: "Ada Example" } },
+					fields: ["congrats"],
+				})}
+			/>
+		));
+		expect(
+			screen.queryByText("The slide shows on the TV for four weeks.")
+		).toBeNull();
+		expect(screen.queryByText("Pilot pricing")).toBeNull();
+	});
+
+	it("renders no input: the approval is read-only", () => {
+		render(() => (
+			<ApproveCard
+				record={recordOf({
+					values: { opinion },
+					fields: ["opinion"],
+				})}
+			/>
+		));
+		expect(
+			document.querySelectorAll(
+				"input, textarea, select, [role=combobox], [data-scope=field]"
+			)
+		).toHaveLength(0);
+	});
+});

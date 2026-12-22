@@ -1,6 +1,8 @@
-import { ok } from "neverthrow";
+import { err, ok } from "neverthrow";
 import { describe, expect, it, vi } from "vitest";
 
+import type { CitedMessage } from "../contract.ts";
+import type { Question } from "../models/systemOne.ts";
 import type { StoredMessage } from "../store.ts";
 import { unwrap } from "../test-helpers.ts";
 
@@ -131,5 +133,128 @@ describe("extractOpinions", () => {
 			)
 		);
 		expect(suggestion?.payload).toEqual({ title: `${"🎉".repeat(79)}x` });
+	});
+});
+
+/** Scores every thread well, and answers each "same topic" question with `yes`. */
+function judgingSystemOne(yes: number) {
+	return vi.fn((_state: string, questions: Record<string, Question>) =>
+		Promise.resolve(
+			"same_topic" in questions
+				? ok({ same_topic: { type: "noul" as const, noul: yes } })
+				: ok({
+						quality: {
+							type: "score" as const,
+							score: 3,
+							probabilities: { 3: 1 },
+							confidence: 1,
+						},
+					})
+		)
+	) as unknown as SystemOne & ReturnType<typeof vi.fn>;
+}
+
+function askedAboutTopic(systemOne: ReturnType<typeof judgingSystemOne>) {
+	return systemOne.mock.calls.filter(
+		([, questions]) => "same_topic" in questions
+	);
+}
+
+function doubtedIds(citedMessages: CitedMessage[]): string[] {
+	return citedMessages
+		.filter((cited) => cited.isDoubted === true)
+		.map((cited) => cited.messageId);
+}
+
+describe("extractOpinions: doubted replies", () => {
+	it("doubts a reply below 0.5 and keeps a reply at exactly 0.5", async () => {
+		const doubted = await unwrap(
+			extractOpinions(thread, { systemOne: judgingSystemOne(0.49) })
+		);
+		expect(doubtedIds(doubted[0]!.citedMessages)).toEqual([
+			"msg-2",
+			"msg-3",
+		]);
+
+		const kept = await unwrap(
+			extractOpinions(thread, { systemOne: judgingSystemOne(0.5) })
+		);
+		expect(doubtedIds(kept[0]!.citedMessages)).toEqual([]);
+	});
+
+	it("never asks about the first message or a reply from the first sender", async () => {
+		const systemOne = judgingSystemOne(0);
+		const [suggestion] = await unwrap(
+			extractOpinions(thread, { systemOne })
+		);
+		expect(askedAboutTopic(systemOne)).toHaveLength(2);
+		const flags = suggestion!.citedMessages.map((cited) => cited.isDoubted);
+		expect(flags).toEqual([undefined, true, true, undefined]);
+	});
+
+	it("keeps or doubts a quoting reply with the message it quotes, without asking", async () => {
+		const quoting = [
+			...thread,
+			{ ...message("msg-5", 4, "hash-d", "Yes!"), quotedId: "msg-2" },
+			{ ...message("msg-6", 5, "hash-e", "Same"), quotedId: "msg-1" },
+		];
+		const systemOne = judgingSystemOne(0);
+		const [suggestion] = await unwrap(
+			extractOpinions(quoting, { systemOne })
+		);
+		expect(askedAboutTopic(systemOne)).toHaveLength(2);
+		expect(doubtedIds(suggestion!.citedMessages)).toEqual([
+			"msg-2",
+			"msg-3",
+			"msg-5",
+		]);
+	});
+
+	it("shows the model the first message and the reply, labelled, with no names", async () => {
+		const systemOne = judgingSystemOne(1);
+		await extractOpinions(thread, { systemOne });
+		expect(askedAboutTopic(systemOne)).not.toHaveLength(0);
+		const [state] = askedAboutTopic(systemOne)[0] as unknown as [string];
+		expect(state).toContain("First message: What do you think");
+		expect(state).toContain("Reply: Offices help early teams a lot");
+		expect(state).not.toContain("Name hash");
+	});
+
+	it("gives each cited message its sender's index by first appearance", async () => {
+		const nameless = thread.map((message) => ({
+			...message,
+			senderName: "",
+		}));
+		const [suggestion] = await unwrap(
+			extractOpinions(nameless, { systemOne: judgingSystemOne(1) })
+		);
+		expect(suggestion!.citedMessages.map((cited) => cited.speaker)).toEqual(
+			[0, 1, 2, 0]
+		);
+	});
+
+	it("stops the stage with the model's error when a reply question fails", async () => {
+		const failure = {
+			kind: "systemone-status" as const,
+			status: 503,
+			reason: "busy",
+		};
+		const systemOne = vi.fn(
+			(_state: string, questions: Record<string, Question>) =>
+				Promise.resolve(
+					"same_topic" in questions
+						? err(failure)
+						: ok({
+								quality: {
+									type: "score" as const,
+									score: 3,
+									probabilities: { 3: 1 },
+									confidence: 1,
+								},
+							})
+				)
+		) as unknown as SystemOne & ReturnType<typeof vi.fn>;
+		const result = await extractOpinions(thread, { systemOne });
+		expect(result._unsafeUnwrapErr()).toEqual(failure);
 	});
 });

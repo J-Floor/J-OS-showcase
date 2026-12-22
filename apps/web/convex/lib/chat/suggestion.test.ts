@@ -389,3 +389,29 @@ describe("suggestionLabel", () => {
 		expect(label).not.toContain("Private ask text");
 	});
 });
+
+describe("cited speaker and doubt flag", () => {
+	it("keeps the bot's speaker number and doubt flag on a cited message", () => {
+		const doubted = { ...cited, speaker: 2, isDoubted: true };
+		const parsed = parseBatch({
+			suggestions: [{ ...opinion, citedMessages: [doubted] }],
+		});
+		expect(parsed?.suggestions[0]?.citedMessages).toEqual([
+			{ ...cited, speaker: 2, isDoubted: true },
+		]);
+	});
+
+	it("skips a suggestion whose speaker is not a number", () => {
+		expectSkipped({
+			...opinion,
+			citedMessages: [{ ...cited, speaker: "two" }],
+		});
+	});
+
+	it("skips a suggestion whose doubt flag is not a boolean", () => {
+		expectSkipped({
+			...opinion,
+			citedMessages: [{ ...cited, isDoubted: "yes" }],
+		});
+	});
+});

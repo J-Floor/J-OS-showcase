@@ -26,6 +26,7 @@ import {
 } from "./lib/peopleRefs.ts";
 import { personStateOf } from "./lib/personState.ts";
 import { unwrapLogged } from "./lib/result.ts";
+import { removeChatFromTv } from "./lib/tv/chatSlideSource.ts";
 import { withoutSystemFields } from "./people.ts";
 
 // Convex mutations are transactions with limits on documents read and
@@ -218,6 +219,17 @@ function isLegacyHost(row: object, host: Doc<"people">): boolean {
 
 type ErasureOutcome = "deleted" | "stripped" | "kept";
 
+/** A chat opinion that quotes the person leaves the TV in the same transaction as its delete. */
+async function leaveTvFirst(
+	context: MutationCtx,
+	table: string,
+	doc: Naming["doc"]
+): Promise<void> {
+	if (table !== "chatSuggestions") return;
+	const { _id } = doc as unknown as Doc<"chatSuggestions">;
+	await removeChatFromTv(context, _id);
+}
+
 /** Delete a document the person owns or is quoted in, or strip their id from one that only
  *  names them. */
 async function eraseDocument(
@@ -232,6 +244,7 @@ async function eraseDocument(
 			const { fileId } = doc as unknown as Doc<"signatures">;
 			if (fileId) await context.storage.delete(fileId);
 		}
+		await leaveTvFirst(context, table, doc);
 		await context.db.delete(doc._id);
 		return "deleted";
 	}

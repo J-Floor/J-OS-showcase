@@ -29,6 +29,15 @@ vi.mock("../../../shared/chatSuggestions/useSuggestionActions.ts", () => ({
 	}),
 }));
 
+// The opinion sheet asks for the WhatsApp invite; no Convex provider runs here.
+vi.mock("../../../shared/data/useQuery.ts", () => ({
+	useQuery: () => ({
+		data: () => null,
+		error: () => null,
+		isLoading: () => false,
+	}),
+}));
+
 import { ChatTab } from "./ChatTab.tsx";
 import { openPanel, renderWithSelection } from "./testSelection.tsx";
 

@@ -12,13 +12,13 @@ import {
 	type TvConfigSlide,
 } from "./lib/tv/configXml.ts";
 import { TV_LIMITS } from "./lib/tv/constants.ts";
-import { qrSvg } from "./lib/tv/eventSlide.ts";
 import {
 	eventSlideEntry,
 	eventSlidePaths,
 	TV_EVENT_SLIDE_SECONDS,
 } from "./lib/tv/eventSlideFiles.ts";
-import { discardStored } from "./lib/tv/eventSlideSource.ts";
+import { discardStored } from "./lib/tv/renderOwned.ts";
+import { qrSvg } from "./lib/tv/slideBase.ts";
 import schema from "./schema.ts";
 
 // A hook the render's font step calls, so a test can change the world between the plan and the commit.
@@ -676,7 +676,7 @@ describe("discarding what a render stored", () => {
 		const stored = await storedOf(backend, eventId);
 		await discardStored(
 			(fileIds) =>
-				backend.mutation(internal.tvEvents.discardEventBlobs, {
+				backend.mutation(internal.tvPackInternal.discardBlobs, {
 					fileIds,
 				}),
 			stored
@@ -694,7 +694,7 @@ describe("discarding what a render stored", () => {
 		);
 		await discardStored(
 			(fileIds) =>
-				backend.mutation(internal.tvEvents.discardEventBlobs, {
+				backend.mutation(internal.tvPackInternal.discardBlobs, {
 					fileIds,
 				}),
 			[{ path: "p", fileId, size: 1, contentType: PNG }]

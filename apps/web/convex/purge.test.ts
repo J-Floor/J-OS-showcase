@@ -9,6 +9,7 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { logActivity } from "./lib/activity/log.ts";
 import { issueToken } from "./lib/confirmToken.ts";
+import { parseConfigXml } from "./lib/tv/configXml.ts";
 import { BATCH_SIZE, PURGE_WRITE_BUDGET } from "./purge.ts";
 import schema from "./schema.ts";
 
@@ -1976,5 +1977,83 @@ describe("erasure scrubs the erased person's name from search text", () => {
 		expect(kept?.searchText).toBe(
 			"submitted application ubmitted bmitted mitted itted tted ted ed pplication plication lication ication cation ation tion ion on"
 		);
+	});
+});
+
+/** The suggestion ids of the chat slides in config.xml. */
+async function chatSlideIds(backend: ReturnType<typeof setup>) {
+	const row = await backend.run((context) =>
+		context.db.query("tvConfig").first()
+	);
+	const parsed = parseConfigXml(row?.xml ?? "");
+	return parsed.isOk()
+		? parsed.value.slides.flatMap((slide) =>
+				slide.source === "chat" && slide.suggestion !== undefined
+					? [slide.suggestion]
+					: []
+			)
+		: [];
+}
+
+describe("erasure takes a chat opinion's slide off the TV", () => {
+	it("removes the slide and its files when the erased person is quoted", async () => {
+		const backend = setup();
+		await seedEverywhere(backend);
+		const id = await backend.run(async (context) => {
+			const gone = await context.db
+				.query("people")
+				.withIndex("by_email", (range) => range.eq("email", GONE.email))
+				.unique();
+			if (gone === null) throw new Error("GONE not seeded");
+			return context.db.insert("chatSuggestions", {
+				sourceKey: "opinion:quoted",
+				kind: "opinion",
+				status: "approved",
+				payload: {
+					kind: "opinion",
+					opinion: { title: "Tabs beat spaces" },
+				},
+				citedMessages: [
+					{
+						messageId: "quoted",
+						sentAt: 1,
+						senderName: "Someone",
+						senderId: gone._id,
+						speaker: 0,
+						text: "Tabs are better. Spaces are fine too.",
+					},
+					{
+						messageId: "other",
+						sentAt: 2,
+						senderName: "Someone else",
+						speaker: 1,
+						text: "Spaces win.",
+					},
+				],
+				confidence: 0.7,
+				firstSeenAt: 1,
+				decidedAt: Date.now(),
+				tvUntil: Date.now() + 86_400_000,
+			});
+		});
+		await backend.action(internal.tvChat.renderChatSlide, {
+			suggestionId: id,
+		});
+		expect(await chatSlideIds(backend)).toEqual([id]);
+
+		await backend.mutation(internal.purge.purgeEmail, {
+			email: GONE.email,
+		});
+
+		expect(await chatSlideIds(backend)).toEqual([]);
+		const files = await backend.run((context) =>
+			context.db
+				.query("tvAssets")
+				.withIndex("by_sourceSuggestion", (range) =>
+					range.eq("sourceSuggestionId", id)
+				)
+				.collect()
+		);
+		expect(files).toEqual([]);
 	});
 });

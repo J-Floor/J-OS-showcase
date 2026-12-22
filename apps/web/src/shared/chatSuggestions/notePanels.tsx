@@ -21,11 +21,6 @@ type CongratsPayload = Extract<
 	{ kind: "congrats" }
 >["congrats"];
 
-type OpinionPayload = Extract<
-	Suggestion["payload"],
-	{ kind: "opinion" }
->["opinion"];
-
 type Founder = { id: Id<"people"> | undefined; name: string };
 
 /** Who the congrats is for: someone in the app, whose name fills in, or just a
@@ -130,43 +125,6 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 				actions={props.actions}
 				onDecided={props.onDecided}
 				primary={{ label: "Approve", run: approve, reason: reason() }}
-			/>
-		</>
-	);
-}
-
-/** An opinion thread: the whole thread, and the title it shows under. */
-export function OpinionPanel(props: PanelProps<OpinionPayload>) {
-	const [title, setTitle] = createSignal(
-		untrack(() => props.payload()).title
-	);
-	return (
-		<>
-			<ReviewBody row={props.row()}>
-				<Input
-					label="Title"
-					maxLength={NAME_MAX}
-					required
-					value={title()}
-					onInput={(event) => {
-						setTitle(event.currentTarget.value);
-					}}
-				/>
-			</ReviewBody>
-			<ReviewFooter
-				row={props.row()}
-				actions={props.actions}
-				onDecided={props.onDecided}
-				primary={{
-					label: "Approve",
-					run: () =>
-						props.actions.approve({
-							id: props.row()._id,
-							opinion: { title: title().trim() },
-						}),
-					reason:
-						title().trim() === "" ? "Add a title first" : undefined,
-				}}
 			/>
 		</>
 	);

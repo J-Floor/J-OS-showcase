@@ -278,3 +278,54 @@ describe("describeProblem", () => {
 		expect(describeProblem({ message: "Bad." })).toBe("Bad.");
 	});
 });
+
+describe("chat-owned slides", () => {
+	const CHAT = `<?xml version="1.0" encoding="UTF-8"?>
+<tv version="1" transition="fade">
+  <slide id="chat-abc123" type="html" src="slides/chat-abc123.html" duration="20" enabled="true" source="chat" suggestion="abc123"/>
+</tv>
+`;
+
+	it("reads a chat slide's suggestion and writes it back in the same form", () => {
+		const result = parseConfigXml(CHAT);
+		expect(result.isOk()).toBe(true);
+		if (!result.isOk()) return;
+		expect(result.value.slides).toEqual([
+			{
+				id: "chat-abc123",
+				type: "html",
+				src: "slides/chat-abc123.html",
+				duration: 20,
+				enabled: true,
+				source: "chat",
+				suggestion: "abc123",
+			},
+		]);
+		expect(serializeConfig(result.value)).toBe(CHAT);
+		expect(parseConfigXml(serializeConfig(result.value))).toEqual(result);
+	});
+
+	it.each([
+		[
+			"a chat slide that also names an event",
+			'source="chat" suggestion="abc123" event="abc"',
+			'source="chat"',
+		],
+		[
+			"an event slide that also names a suggestion",
+			'source="event" event="abc" suggestion="abc123"',
+			'source="event"',
+		],
+		["a chat slide with no suggestion", 'source="chat"', 'source="chat"'],
+		["a suggestion with no source", 'suggestion="abc123"', 'source="chat"'],
+		[
+			"a chat slide whose suggestion is not an id",
+			'source="chat" suggestion="Not An Id"',
+			'source="chat"',
+		],
+	])("refuses %s", (_label, attributes, named) => {
+		const xml = `<tv version="1"><slide id="chat-abc123" type="html" src="slides/chat-abc123.html" ${attributes}/></tv>`;
+		const messages = problemsOf(xml).map((problem) => problem.message);
+		expect(messages.join("\n")).toContain(named);
+	});
+});

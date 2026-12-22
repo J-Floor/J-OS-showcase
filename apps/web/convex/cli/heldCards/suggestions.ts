@@ -3,5 +3,6 @@
 import type { HeldCardSpecs } from "../heldCard.ts";
 
 export const SUGGESTION_CARD_SPECS: HeldCardSpecs = {
+	"suggestions.approve": {},
 	"suggestions.remove": { summary: ["kind"] },
 };

@@ -8,11 +8,11 @@ import {
 	eventPhase,
 	eventSlideHtml,
 	eventWhen,
-	qrSvg,
 	type EventSlideContent,
 } from "./eventSlide.ts";
 import { eventSlidePaths } from "./eventSlideFiles.ts";
 import { htmlBytes } from "./htmlBytes.ts";
+import { qrSvg } from "./slideBase.ts";
 
 const EVENT = "jdaxkmnpqrstvwxyzabcdefghjkmnpqr";
 const PICTURE = "kgbcdfghjklmnpqrstvwxyzabcdfghjk";

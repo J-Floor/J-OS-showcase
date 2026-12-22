@@ -15,6 +15,7 @@ import { requiredSelfStepIds } from "./lib/onboardingSteps.ts";
 import { selfView } from "./lib/personViews.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { isBoardLevel } from "./lib/roles.ts";
+import { whatsappInviteUrl } from "./lib/whatsappInvite.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
 
 /**
@@ -163,10 +164,7 @@ export const whatsappInvite = can("view")
 	})
 	.asQuery({
 		args: {},
-		handler: () => {
-			const url = process.env.WHATSAPP_INVITE_URL;
-			return url === undefined || url === "" ? null : url;
-		},
+		handler: () => whatsappInviteUrl() ?? null,
 	});
 
 async function findHost(

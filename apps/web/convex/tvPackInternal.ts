@@ -2,7 +2,7 @@
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
 import { entityKey } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
@@ -17,11 +17,12 @@ import {
 	deleteIfUnheld,
 	discardUnheldUpload,
 } from "./lib/tv/boardUpload.ts";
-import { missingFromPack, withEventSlides } from "./lib/tv/configEdits.ts";
+import { missingFromPack, withOwnedSlides } from "./lib/tv/configEdits.ts";
 import {
 	ensureConfig,
-	isAwaitingMigration,
 	fitsPack,
+	isAwaitingMigration,
+	isOwnedAsset,
 	isPackSizeOk,
 	packAssets,
 	readConfig,
@@ -158,12 +159,19 @@ function sizeProblems(
 	];
 }
 
+/** What the owner of a pack file is called in a problem: an event's or a chat suggestion's. */
+function ownerLabel(row: Doc<"tvAssets">): string {
+	return row.sourceSuggestionId === undefined
+		? "an event slide"
+		: "a chat slide";
+}
+
 /**
  * Swaps in an imported pack in one transaction: every manual pack file is
  * deleted (row, and blob unless something else holds it), the imported
  * files are inserted, and the config becomes the imported one plus the
- * event slides already on the TV. Event files (`sourceEventId`) are never
- * touched. Paths stay unique (`tvAssets.by_path` is an index, not a
+ * owned slides already on the TV. Owned files (`sourceEventId` or
+ * `sourceSuggestionId`) are never touched. Paths stay unique (`tvAssets.by_path` is an index, not a
  * constraint, so it is enforced here). Problems come back as a value so
  * the action can delete the files it stored.
  */
@@ -179,31 +187,28 @@ export const replacePack = internalMutation({
 		if (await isAwaitingMigration(context.db, isSaved))
 			return { ok: false, problems: [tvMessages.TvConfigNotMigrated] };
 		const existing = await packAssets(context.db);
-		const eventPaths = new Set(
-			existing
-				.filter((row) => row.sourceEventId !== undefined)
-				.map((row) => row.path)
-		);
-		const problems = args.assets
-			.filter((asset) => eventPaths.has(asset.path))
-			.map((asset) => `${asset.path} belongs to an event slide.`);
+		const owned = existing.filter((row) => isOwnedAsset(row));
+		const problems = args.assets.flatMap((asset) => {
+			const row = owned.find((held) => held.path === asset.path);
+			return row === undefined
+				? []
+				: [`${asset.path} belongs to ${ownerLabel(row)}.`];
+		});
 		const importedPaths = new Set(args.assets.map((asset) => asset.path));
 		if (importedPaths.size !== args.assets.length)
 			problems.push("The pack lists a file path twice.");
 		problems.push(...missingFromPack(imported.value, importedPaths));
-		if (!fitsPack(eventPaths.size + args.assets.length))
+		if (!fitsPack(owned.length + args.assets.length))
 			problems.push(
 				`A pack can hold at most ${String(TV_PACK_LIMITS.maxFiles)} files, event slides included.`
 			);
-		// Imported files plus the event files that stay; replaced rows go away.
-		const kept = existing.filter((row) => row.sourceEventId !== undefined);
+		// Imported files plus the owned files that stay; replaced rows go away.
+		const kept = existing.filter((row) => isOwnedAsset(row));
 		problems.push(...sizeProblems([...args.assets, ...kept]));
 		if (problems.length > 0) return { ok: false, problems };
-		const merged = withEventSlides(imported.value, current);
+		const merged = withOwnedSlides(imported.value, current);
 		if (merged.isErr()) return { ok: false, problems: merged.error };
-		const replaced = existing.filter(
-			(row) => row.sourceEventId === undefined
-		);
+		const replaced = existing.filter((row) => !isOwnedAsset(row));
 		for (const row of replaced) await context.db.delete(row._id);
 		for (const asset of args.assets)
 			await context.db.insert("tvAssets", asset);
@@ -219,5 +224,13 @@ export const replacePack = internalMutation({
 			details: { type: "none" },
 		});
 		return { ok: true };
+	},
+});
+
+/** Deletes blobs a render stored, each unless a holder has it (the held check and the delete are one transaction). */
+export const discardBlobs = internalMutation({
+	args: { fileIds: v.array(v.id("_storage")) },
+	handler: async (context, { fileIds }): Promise<void> => {
+		for (const fileId of fileIds) await deleteIfUnheld(context, fileId);
 	},
 });

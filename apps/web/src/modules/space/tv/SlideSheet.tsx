@@ -178,7 +178,7 @@ function createLoading(
 	}
 	function disabledReason(): string {
 		if (form.isSaving()) return "Saving the slide";
-		if (form.isReadOnly()) return "This slide comes from an event";
+		if (form.isReadOnly()) return "This slide is automatic";
 		return isGone() ? GONE : "Loading the slide";
 	}
 	return { isGone, isRowLoading, isLoading, disabledReason };

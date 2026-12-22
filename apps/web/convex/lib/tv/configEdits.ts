@@ -21,28 +21,62 @@ type SlideEdit = {
 	[Field in keyof SlideFields]?: SlideFields[Field] | undefined;
 };
 
-/** A slide an event owns. Only PR C's event sync writes these. */
+/** A slide an event owns. Only the event sync writes these. */
 export type EventSlide = TvConfigSlide & { source: "event"; event: string };
 
-/** An event owns these on its slide; the board may only set its `duration`. */
-const EVENT_LOCKED_KEYS = ["title", "src", "enabled"] as const;
+/** A slide a chat suggestion owns. Only the suggestion's own sync writes these. */
+export type ChatSlide = TvConfigSlide & { source: "chat"; suggestion: string };
+
+/** A slide an owner writes: an event's or a chat suggestion's. */
+export type OwnedSlide = EventSlide | ChatSlide;
+
+/** Which owner a slide names: an event or a chat suggestion, by the id it was given. */
+export type NamedOwner = { kind: "event" | "chat"; id: string };
+
+/** An owner's slide owns these on its slide; the board may only set its `duration`. */
+const OWNED_LOCKED_KEYS = ["title", "src", "enabled"] as const;
 
 const NUMBERED = /^slide-(\d+)$/;
 
+/** A slide an event owns (the event itself: the reconcile and the event sync). */
 export function isEventSlide(slide: Pick<TvConfigSlide, "source">): boolean {
 	return slide.source === "event";
 }
 
-/** The index of slide `id`, manual or event. */
+/** A slide a chat suggestion owns. */
+export function isChatSlide(slide: Pick<TvConfigSlide, "source">): boolean {
+	return slide.source === "chat";
+}
+
+/** A slide an owner writes, whichever owner: the board may not edit or remove it by hand. */
+export function isOwnedSlide(slide: Pick<TvConfigSlide, "source">): boolean {
+	return isEventSlide(slide) || isChatSlide(slide);
+}
+
+/** Whether `slide` names `owner`. */
+export function isOwnedBy(slide: TvConfigSlide, owner: NamedOwner): boolean {
+	return owner.kind === "event"
+		? slide.source === "event" && slide.event === owner.id
+		: slide.source === "chat" && slide.suggestion === owner.id;
+}
+
+/** The owner an owned slide names. */
+export function namedOwnerOf(slide: OwnedSlide): NamedOwner {
+	return slide.source === "event"
+		? { kind: "event", id: slide.event }
+		: { kind: "chat", id: slide.suggestion };
+}
+
+/** The index of slide `id`, manual or owned. */
 function slideIndex(config: TvConfig, id: string): Result<number, TvError> {
 	const index = config.slides.findIndex((slide) => slide.id === id);
 	return index === -1 ? err({ type: "TvSlideNotFound" }) : ok(index);
 }
 
-/** The index of the manual slide `id`; an event slide is never removed by hand. */
+/** The index of the manual slide `id`; an owned slide is never removed by hand. */
 function manualIndex(config: TvConfig, id: string): Result<number, TvError> {
 	return slideIndex(config, id).andThen((index) =>
-		isEventSlide(config.slides[index])
+		isOwnedSlide(config.slides[index])
 			? err({ type: "TvEventSlideLocked" as const })
 			: ok(index)
 	);
@@ -55,8 +89,8 @@ export function setSlideFields(
 ): ConfigEdit {
 	return slideIndex(config, id)
 		.andThen((index) =>
-			isEventSlide(config.slides[index]) &&
-			EVENT_LOCKED_KEYS.some((key) => fields[key] !== undefined)
+			isOwnedSlide(config.slides[index]) &&
+			OWNED_LOCKED_KEYS.some((key) => fields[key] !== undefined)
 				? err({ type: "TvEventSlideLocked" } as const)
 				: ok(index)
 		)
@@ -94,7 +128,7 @@ export function appendSlide(
 	config: TvConfig,
 	slide: TvConfigSlide
 ): ConfigEdit {
-	return isEventSlide(slide)
+	return isOwnedSlide(slide)
 		? err({ type: "TvEventSlideLocked" })
 		: appendChecked(config, slide);
 }
@@ -117,14 +151,13 @@ export function nextSlideId(config: TvConfig): string {
 	return `slide-${String(highest + 1)}`;
 }
 
-/** Event `slide.event`'s slide, replaced where it is or appended. */
-export function upsertEventSlide(
+/** The slide its owner names, replaced where it is or appended. */
+export function upsertOwnedSlide(
 	config: TvConfig,
-	slide: EventSlide
+	slide: OwnedSlide
 ): ConfigEdit {
-	const index = config.slides.findIndex(
-		(other) => isEventSlide(other) && other.event === slide.event
-	);
+	const owner = namedOwnerOf(slide);
+	const index = config.slides.findIndex((other) => isOwnedBy(other, owner));
 	if (index !== -1) {
 		// Another slide (a manual one) may not carry the id this event slide takes.
 		if (
@@ -164,52 +197,60 @@ export function reorderSlides(
 		: ok({ ...config, slides });
 }
 
-export function removeEventSlides(config: TvConfig, eventId: string): TvConfig {
+/** The config without the slides `owner` names (its place and its delay are not the owner's to keep). */
+export function removeOwnerSlides(
+	config: TvConfig,
+	owner: NamedOwner
+): TvConfig {
 	return {
 		...config,
-		slides: config.slides.filter(
-			(slide) => !(isEventSlide(slide) && slide.event === eventId)
-		),
+		slides: config.slides.filter((slide) => !isOwnedBy(slide, owner)),
 	};
 }
 
-function eventSlides(config: TvConfig): TvConfigSlide[] {
-	return config.slides.filter((slide) => isEventSlide(slide));
+function ownedSlides(config: TvConfig): TvConfigSlide[] {
+	return config.slides.filter((slide) => isOwnedSlide(slide));
 }
 
-/** What an event owns on its slide: everything but its place and its `duration`, which the board sets (`EVENT_LOCKED_KEYS` lists the same locked fields: keep the two in step). */
-function eventKey(slide: TvConfigSlide): string {
+/** What an owner owns on its slide: everything but its place and its `duration`, which the board sets (`OWNED_LOCKED_KEYS` lists the same locked fields: keep the two in step). */
+function ownedKey(slide: TvConfigSlide): string {
 	return JSON.stringify([
 		slide.id,
 		slide.type,
 		slide.src,
 		slide.enabled,
 		slide.title,
+		slide.source,
 		slide.event,
+		slide.suggestion,
 	]);
 }
 
-/** Both are the same event slide entry: every event-owned field equal (its place in the config and its delay do not count). */
-export function sameEventSlide(
+/** Both are the same owned slide entry: every owner-set field equal (its place in the config and its delay do not count). */
+export function sameOwnedSlide(
 	left: TvConfigSlide,
 	right: TvConfigSlide
 ): boolean {
-	return eventKey(left) === eventKey(right) && left.source === right.source;
+	return ownedKey(left) === ownedKey(right);
 }
 
-/** A board save (the XML editor) keeps every event-owned field of an event slide as it was (its place and its delay may change) and adds none. */
-export function eventSlideProblems(
+/** A board save (the XML editor) keeps every owner-set field of an owned slide as it was (its place and its delay may change) and adds none. */
+export function ownedSlideProblems(
 	saved: TvConfig,
 	next: TvConfig
 ): ConfigProblem[] {
-	const before = eventSlides(saved);
-	const after = eventSlides(next);
+	const before = ownedSlides(saved);
+	const after = ownedSlides(next);
 	return [
 		...unmatched(before, after).map((slide) => ({
-			message: `Slide "${slide.id}" comes from an event: keep its title, file and shown setting as they were.`,
+			message: isEventSlide(slide)
+				? `Slide "${slide.id}" comes from an event: keep its title, file and shown setting as they were.`
+				: `Slide "${slide.id}" is automatic: keep its title, file and shown setting as they were.`,
 		})),
 		...unmatched(after, before).map((slide) => ({
-			message: `Slide "${slide.id}" says it comes from an event: only events can add those.`,
+			message: isEventSlide(slide)
+				? `Slide "${slide.id}" says it comes from an event: only events can add those.`
+				: `Slide "${slide.id}" says it is automatic: only its owner can add those.`,
 		})),
 	];
 }
@@ -221,11 +262,11 @@ function unmatched(
 ): TvConfigSlide[] {
 	const available = new Map<string, number>();
 	for (const slide of others) {
-		const key = eventKey(slide);
+		const key = ownedKey(slide);
 		available.set(key, (available.get(key) ?? 0) + 1);
 	}
 	return from.filter((slide) => {
-		const key = eventKey(slide);
+		const key = ownedKey(slide);
 		const left = available.get(key) ?? 0;
 		available.set(key, left - 1);
 		return left <= 0;
@@ -254,30 +295,37 @@ export function missingSources(
 	}));
 }
 
-/** Said of an imported config that still carries event slides (`readPackZip` drops them first). */
-const PACK_EVENT_SLIDES_MESSAGE =
-	"config.xml in a pack cannot hold event slides.";
+/** Said of an imported config that still carries owned slides (`readPackZip` drops them first). */
+const PACK_OWNED_SLIDES_MESSAGE =
+	"config.xml in a pack cannot hold automatic slides.";
+
+/** What an owned slide is called in a message about its owner. */
+function ownerLabel(slide: Pick<TvConfigSlide, "source">): string {
+	return isEventSlide(slide) ? "an event slide" : "a chat slide";
+}
 
 /**
- * A pack import: the imported slides, with the event slides already on the TV
+ * A pack import: the imported slides, with the owned slides already on the TV
  * kept as they are (delay included). Each goes back at the index it had before
  * the import, clamped to the new length, in ascending old index so they keep
  * their relative order. An import never carries its own.
  */
-export function withEventSlides(
+export function withOwnedSlides(
 	imported: TvConfig,
 	current: TvConfig
 ): Result<TvConfig, string[]> {
-	if (imported.slides.some((slide) => isEventSlide(slide)))
-		return err([PACK_EVENT_SLIDES_MESSAGE]);
-	const events = eventSlides(current);
+	if (imported.slides.some((slide) => isOwnedSlide(slide)))
+		return err([PACK_OWNED_SLIDES_MESSAGE]);
+	const owned = ownedSlides(current);
 	const importedIds = new Set(imported.slides.map((slide) => slide.id));
-	const clashes = events
+	const clashes = owned
 		.filter((slide) => importedIds.has(slide.id))
-		.map((slide) => `Slide id "${slide.id}" belongs to an event slide.`);
+		.map(
+			(slide) => `Slide id "${slide.id}" belongs to ${ownerLabel(slide)}.`
+		);
 	if (clashes.length > 0) return err(clashes);
 	const slides = [...imported.slides];
-	for (const event of events) {
+	for (const event of owned) {
 		const oldIndex = current.slides.findIndex(
 			(slide) => slide.id === event.id
 		);

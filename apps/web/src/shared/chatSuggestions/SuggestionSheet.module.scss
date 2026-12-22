@@ -59,3 +59,56 @@
 .hint {
 	@include eventForm.hint;
 }
+
+.messageActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--jf-spacing-close);
+}
+
+/* Name on the left; the time and the actions together on the right. */
+.lineMeta {
+	align-items: center;
+
+	time {
+		margin-inline-start: auto;
+	}
+}
+
+/* A reply the slide leaves out: outlined and grey, one line. */
+.removed {
+	background: none;
+	border: var(--jf-border-width-decorative) solid var(--jf-border-subtle);
+	color: var(--jf-fg-muted);
+}
+
+.clamp {
+	display: -webkit-box;
+	-webkit-line-clamp: 1;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+/* The part of a long reply the slide leaves out. */
+.left {
+	font-style: normal;
+	color: var(--jf-fg-muted);
+}
+
+.warn {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	padding: var(--jf-spacing-close) var(--jf-spacing-near);
+	border-radius: var(--jf-radius-container);
+	background: var(--jf-warning-bg);
+	color: var(--jf-warning-fg);
+}
+
+.until {
+	@include typo.jf-typo-body-small;
+
+	margin: 0;
+	color: var(--jf-fg-muted);
+}

@@ -1,11 +1,15 @@
 import { convexTest, type TestConvex } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { OPINION_TV_MS } from "./lib/chat/constants.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
+import { parseConfigXml, serializeConfig } from "./lib/tv/configXml.ts";
+import { TV_LIMITS } from "./lib/tv/constants.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -61,7 +65,16 @@ const opinion = {
 	kind: "opinion" as const,
 	sourceKey: "opinion:msg-c",
 	confidence: 0.7,
-	citedMessages: cited,
+	// An approved opinion keeps at least two messages.
+	citedMessages: [
+		...cited,
+		{
+			messageId: "msg-c2",
+			sentAt: NOW - 500,
+			senderName: "Bo Example",
+			text: "Spaces win on every screen",
+		},
+	],
 	payload: { title: "Tabs beat spaces" },
 };
 
@@ -346,7 +359,7 @@ describe("approve", () => {
 		const id = byKind("opinion");
 		await asBoard.mutation(api.chatSuggestions.approve, {
 			id,
-			opinion: { title: "Spaces beat tabs" },
+			opinion: await keepingAll(backend, id, "Spaces beat tabs"),
 		});
 		const row = await backend.run((context) => context.db.get(id));
 		expect(row).toMatchObject({
@@ -432,7 +445,7 @@ describe("remove", () => {
 		});
 		await asBoard.mutation(api.chatSuggestions.approve, {
 			id: opinionId,
-			opinion: { title: "Tabs beat spaces" },
+			opinion: await keepingAll(backend, opinionId, "Tabs beat spaces"),
 		});
 		await asBoard.mutation(api.chatSuggestions.remove, { id: congratsId });
 		await asBoard.mutation(api.chatSuggestions.remove, { id: opinionId });
@@ -665,7 +678,7 @@ describe("suggestion decisions in the activity log", () => {
 		const id = byKind("opinion");
 		await asBoard.mutation(api.chatSuggestions.approve, {
 			id,
-			opinion: { title: "Tabs beat spaces, edited" },
+			opinion: await keepingAll(backend, id, "Tabs beat spaces, edited"),
 		});
 		expect(await loggedRows(backend)).toEqual([
 			{
@@ -756,5 +769,294 @@ describe("suggestion decisions in the activity log", () => {
 			asBoard.mutation(api.chatSuggestions.reject, { id })
 		).toBeRefusedAs("SuggestionAlreadyDecided");
 		expect(await loggedRows(backend)).toHaveLength(before);
+	});
+});
+
+// An opinion whose thread the board can cut: a doubted message, a link, and
+// a name that must never reach the TV's page.
+type Thread = {
+	messageId: string;
+	sentAt: number;
+	senderName: string;
+	speaker: number;
+	text: string;
+	isDoubted?: boolean;
+};
+
+const thread: Thread[] = [
+	{
+		messageId: "msg-1",
+		sentAt: NOW - 3000,
+		senderName: "Ada Example",
+		speaker: 0,
+		text: "We should ship the slides first. Then we talk.",
+	},
+	{
+		messageId: "msg-2",
+		sentAt: NOW - 2000,
+		senderName: "Bo Example",
+		speaker: 1,
+		text: "Maybe not, dunno",
+		isDoubted: true,
+	},
+	{
+		messageId: "msg-3",
+		sentAt: NOW - 1000,
+		senderName: "Bo Example",
+		speaker: 1,
+		text: "Ship it, see https://example.com/post",
+	},
+];
+
+async function seedThread(messages: Thread[] = thread) {
+	const backend = convexTest(schema, modules);
+	const asBoard = await someoneIn("board").signsInTo(backend);
+	await backend.mutation(internal.chatIngest.upsertSuggestions, {
+		suggestions: [{ ...opinion, citedMessages: messages }],
+		now: NOW,
+	});
+	const rows = await backend.run((context) =>
+		context.db.query("chatSuggestions").collect()
+	);
+	return { backend, asBoard, id: rows[0]._id };
+}
+
+function rowOf(backend: TestConvex<typeof schema>, id: Id<"chatSuggestions">) {
+	return backend.run((context) => context.db.get(id));
+}
+
+/** Config slides, owned or manual, as the pack's config.xml holds them. */
+async function slidesOf(backend: TestConvex<typeof schema>) {
+	const row = await backend.run((context) =>
+		context.db.query("tvConfig").first()
+	);
+	const parsed = parseConfigXml(row?.xml ?? "");
+	return parsed.isOk() ? parsed.value.slides : [];
+}
+
+async function chatSlidesOf(backend: TestConvex<typeof schema>) {
+	const slides = await slidesOf(backend);
+	return slides.filter((slide) => slide.source === "chat");
+}
+
+async function statusOf(
+	backend: TestConvex<typeof schema>,
+	id: Id<"chatSuggestions">
+) {
+	const row = await rowOf(backend, id);
+	return row?.status;
+}
+
+function pendingSyncJobs(backend: TestConvex<typeof schema>) {
+	return backend.run(async (context) => {
+		const jobs = await context.db.system
+			.query("_scheduled_functions")
+			.collect();
+		return jobs.filter(
+			(job) =>
+				job.name === "tvChat:syncChatSlide" &&
+				job.state.kind === "pending"
+		);
+	});
+}
+
+/** An approval that keeps every message as it is. */
+async function keepingAll(
+	backend: TestConvex<typeof schema>,
+	id: Id<"chatSuggestions">,
+	title: string
+) {
+	const row = await backend.run((context) => context.db.get(id));
+	const messages = (row?.citedMessages ?? []).map(({ messageId, text }) => ({
+		messageId,
+		text,
+	}));
+	return { title, messages };
+}
+
+describe("approve an opinion onto the TV", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("keeps only the kept messages, with the cut text and no doubt flag", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: {
+				title: "Ship the slides",
+				messages: [
+					{
+						messageId: "msg-1",
+						text: "We should ship the slides first. …",
+					},
+					{ messageId: "msg-3", text: "Ship it …" },
+				],
+			},
+		});
+		const row = await rowOf(backend, id);
+		expect(row).toMatchObject({ status: "approved" });
+		expect(row?.tvUntil).toBe((row?.decidedAt ?? 0) + OPINION_TV_MS);
+		expect(row?.citedMessages).toEqual([
+			{
+				messageId: "msg-1",
+				sentAt: NOW - 3000,
+				senderName: "Ada Example",
+				speaker: 0,
+				text: "We should ship the slides first. …",
+			},
+			{
+				messageId: "msg-3",
+				sentAt: NOW - 1000,
+				senderName: "Bo Example",
+				speaker: 1,
+				text: "Ship it …",
+			},
+		]);
+	});
+
+	it("refuses a call without messages, as an older app build sends it", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				opinion: { title: "Tabs beat spaces" } as never,
+			})
+		).rejects.toThrow("messages");
+		const row = await rowOf(backend, id);
+		expect(row?.status).toBe("pending");
+		expect(row?.citedMessages).toHaveLength(3);
+	});
+
+	it("schedules the TV sync for the opinion, by name and args", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		expect(await pendingSyncJobs(backend)).toEqual([]);
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: await keepingAll(backend, id, "Tabs beat spaces"),
+		});
+		const scheduled = await pendingSyncJobs(backend);
+		expect(scheduled.map((job): unknown => job.args)).toEqual([
+			[{ suggestionId: id }],
+		]);
+	});
+
+	it("refuses fewer than two kept messages and leaves the row pending", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				opinion: {
+					title: "Tabs beat spaces",
+					messages: [{ messageId: "msg-1", text: "We should …" }],
+				},
+			})
+		).toBeRefusedAs("SuggestionTooFewReplies");
+		const row = await rowOf(backend, id);
+		expect(row?.status).toBe("pending");
+		expect(row?.citedMessages).toHaveLength(3);
+	});
+
+	it("refuses a cut that is not in the message and leaves the row pending", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				opinion: {
+					title: "Tabs beat spaces",
+					messages: [
+						{ messageId: "msg-1", text: "Not in the message." },
+						{ messageId: "msg-3", text: "Ship it …" },
+					],
+				},
+			})
+		).toBeRefusedAs("SuggestionTextChanged");
+		expect(await statusOf(backend, id)).toBe("pending");
+	});
+
+	it("refuses a slide that no longer fits and leaves the row pending", async () => {
+		const long = Array.from(
+			{ length: 8 },
+			(_, index) => `${"word ".repeat(38)}${index}`
+		);
+		const { backend, asBoard, id } = await seedThread(
+			long.map((text, index) => ({
+				messageId: `long-${index}`,
+				sentAt: NOW - 1000 + index,
+				senderName: "Ada Example",
+				speaker: index % 2,
+				text,
+			}))
+		);
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				opinion: {
+					title: "Tabs beat spaces",
+					messages: long.map((text, index) => ({
+						messageId: `long-${index}`,
+						text,
+					})),
+				},
+			})
+		).toBeRefusedAs("SuggestionSlideTooLong");
+		expect(await statusOf(backend, id)).toBe("pending");
+	});
+
+	it("refuses a full TV and leaves the row pending", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		const slides = Array.from(
+			{ length: TV_LIMITS.maxSlides },
+			(_, index) => ({
+				id: `slide-${index + 1}`,
+				type: "image" as const,
+				src: `slides/s${index + 1}.png`,
+				duration: 15,
+				enabled: true,
+				title: "Manual",
+			})
+		);
+		await backend.run(async (context) => {
+			await context.db.insert("tvConfig", {
+				transition: "fade",
+				version: 1,
+				xml: serializeConfig({ transition: "fade", slides }),
+			});
+		});
+		await expect(
+			asBoard.mutation(api.chatSuggestions.approve, {
+				id,
+				opinion: await keepingAll(backend, id, "Tabs beat spaces"),
+			})
+		).toBeRefusedAs("SuggestionTvFull");
+		expect(await statusOf(backend, id)).toBe("pending");
+	});
+});
+
+describe("remove takes an opinion's slide off the TV", () => {
+	it("removes the slide and its files in the same delete", async () => {
+		const { backend, asBoard, id } = await seedThread();
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: await keepingAll(backend, id, "Tabs beat spaces"),
+		});
+		await backend.action(internal.tvChat.renderChatSlide, {
+			suggestionId: id,
+		});
+		expect(await chatSlidesOf(backend)).toHaveLength(1);
+		await asBoard.mutation(api.chatSuggestions.remove, { id });
+		expect(await chatSlidesOf(backend)).toEqual([]);
+		const files = await backend.run((context) =>
+			context.db
+				.query("tvAssets")
+				.withIndex("by_sourceSuggestion", (range) =>
+					range.eq("sourceSuggestionId", id)
+				)
+				.collect()
+		);
+		expect(files).toEqual([]);
 	});
 });

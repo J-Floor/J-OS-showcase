@@ -623,3 +623,45 @@ describe("writePackZip", () => {
 		).toThrow("slides/a.png");
 	});
 });
+
+describe("chat-owned entries in an uploaded pack", () => {
+	it("drops chat slide entries and the files at chat paths, keeping the rest", () => {
+		const result = readPackZip(
+			zip({
+				...validEntries(),
+				"config.xml": strToU8(
+					'<tv version="1"><slide id="a" type="image" src="slides/a.png"/><slide id="chat-abc123" type="html" src="slides/chat-abc123.html" source="chat" suggestion="abc123"/></tv>'
+				),
+				"slides/chat-abc123.html": strToU8(HTML),
+				"assets/chat/abc123/picture.png": PNG,
+			})
+		);
+		expect(result.isOk()).toBe(true);
+		if (!result.isOk()) return;
+		expect(result.value.config.slides.map((slide) => slide.id)).toEqual([
+			"a",
+		]);
+		expect(result.value.files.map((file) => file.path)).toEqual([
+			"slides/a.png",
+			"slides/b.html",
+			"assets/logo.png",
+		]);
+	});
+
+	it.each(["slides/chat-abc123.html", "assets/chat/abc123/picture.png"])(
+		"refuses a manual slide that points at the chat path %s",
+		(path) => {
+			const type = path.endsWith(".html") ? "html" : "image";
+			const result = readPackZip(
+				zip({
+					...validEntries(),
+					"config.xml": strToU8(
+						`<tv version="1"><slide id="mine" type="${type}" src="${path}"/></tv>`
+					),
+					[path]: strToU8(HTML),
+				})
+			);
+			expect(result.isErr()).toBe(true);
+		}
+	);
+});

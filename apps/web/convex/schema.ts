@@ -875,6 +875,8 @@ export default defineSchema({
 		// Optional so erasing the decider keeps the row, as on events.
 		decidedBy: v.optional(v.id("people")),
 		eventId: v.optional(v.id("events")),
+		/** Set when the board approves an opinion's slide: it leaves the TV then. */
+		tvUntil: v.optional(v.number()),
 	})
 		.index("by_sourceKey", ["sourceKey"])
 		.index("by_status_kind", ["status", "kind"])
@@ -1098,12 +1100,15 @@ export default defineSchema({
 		fileId: v.id("_storage"),
 		size: v.number(),
 		contentType: v.string(),
-		/** Set on files an event slide owns (PR C). Manual edits and pack imports leave these rows alone. */
+		/** Set on files an event slide owns. Manual edits and pack imports leave these rows alone. */
 		sourceEventId: v.optional(v.id("events")),
+		/** Set on files a chat suggestion's slide owns. Manual edits and pack imports leave these rows alone. */
+		sourceSuggestionId: v.optional(v.id("chatSuggestions")),
 	})
 		.index("by_path", ["path"])
 		.index("by_fileId", ["fileId"])
-		.index("by_sourceEvent", ["sourceEventId"]),
+		.index("by_sourceEvent", ["sourceEventId"])
+		.index("by_sourceSuggestion", ["sourceSuggestionId"]),
 
 	/** Paired TVs. Auth is a bearer token; only its hash is stored. */
 	tvDevices: defineTable({

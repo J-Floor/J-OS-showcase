@@ -769,6 +769,30 @@ describe("file replacement", () => {
 		expect(await buildJobs(backend)).toBe(0);
 	});
 
+	it("refuses a manual file at a chat slide's path, so the upload cannot overwrite the chat's page", async () => {
+		const { backend, board } = await setup();
+		await seedConfig(backend, {
+			transition: "fade",
+			slides: [
+				{
+					...SLIDE_A,
+					id: "chat-abc123",
+					src: "slides/chat-abc123.png",
+				},
+			],
+		});
+		const before = await savedXml(backend);
+		const png = await store(backend, "image/png", "y");
+		await expect(
+			board.mutation(api.tvContent.updateConfigSlide, {
+				id: "chat-abc123",
+				fileId: png,
+			})
+		).toBeRefusedAs("TvSlideInvalid");
+		expect(await savedXml(backend)).toBe(before);
+		expect(await buildJobs(backend)).toBe(0);
+	});
+
 	it("refuses a path another slide's file already uses", async () => {
 		const { backend, board } = await setup();
 		await seedConfig(backend, {

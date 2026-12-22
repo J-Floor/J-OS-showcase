@@ -381,6 +381,7 @@ test("an event slide cannot be edited in the sheet", async () => {
 	const eventSlide = {
 		...HTML_SLIDE,
 		fromEvent: true,
+		isAutomatic: true,
 		eventName: "Party",
 		url: HTML_URL,
 	};

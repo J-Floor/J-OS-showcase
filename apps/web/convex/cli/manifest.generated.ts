@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "c6b025a1030c",
+	version: "3b951f6b8e1d",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -4619,10 +4619,12 @@ export const manifest: Manifest = {
 			action: "approve",
 			target: "id",
 			describe:
-				"Approve a pending congratulations or opinion suggestion, with the wording the board chose.",
+				"Approve a pending congratulations or opinion suggestion, with the wording the board chose. Approving an opinion puts a slide on the TV for four weeks, and keeps only the messages the slide shows.",
 			whenToUse:
-				"Use when the board okays a congratulations message or an opinion taken from chat. For an event, use suggestions approve-event.",
-			approval: [],
+				"Use when the board okays a congratulations message or an opinion taken from chat. An approved opinion's slide shows on the TV for four weeks; its messages not on the slide are deleted from the record. Read the opinion with suggestions list first and pass each message to keep, by messageId, with its exact words. For an event, use suggestions approve-event.",
+			approval: ["delete"],
+			approvalWhenArgs: ["opinion"],
+			next: ["suggestions.list"],
 			module: "suggestions",
 			kind: "mutation",
 			functionPath: "chatSuggestions:approve",
@@ -4677,6 +4679,29 @@ export const manifest: Manifest = {
 								title: {
 									fieldType: {
 										type: "string",
+									},
+									optional: false,
+								},
+								messages: {
+									fieldType: {
+										type: "array",
+										value: {
+											type: "object",
+											value: {
+												messageId: {
+													fieldType: {
+														type: "string",
+													},
+													optional: false,
+												},
+												text: {
+													fieldType: {
+														type: "string",
+													},
+													optional: false,
+												},
+											},
+										},
 									},
 									optional: false,
 								},
@@ -4874,9 +4899,9 @@ export const manifest: Manifest = {
 			action: "delete",
 			target: "id",
 			describe:
-				"Delete an approved congratulations or opinion suggestion from the record.",
+				"Delete an approved congratulations or opinion suggestion from the record. An opinion's slide leaves the TV.",
 			whenToUse:
-				"Use when the board wants an approved chat suggestion removed for good. J floor deletes it once a board member approves the delete.",
+				"Use when the board wants an approved chat suggestion removed for good. An opinion's slide leaves the TV with it. J floor deletes it once a board member approves the delete.",
 			approval: ["delete"],
 			next: ["suggestions.list"],
 			module: "suggestions",
@@ -5740,6 +5765,9 @@ export const manifest: Manifest = {
 			kind: "id",
 		},
 		sourceEventId: {
+			kind: "id",
+		},
+		sourceSuggestionId: {
 			kind: "id",
 		},
 		typeId: {
