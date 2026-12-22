@@ -2,38 +2,38 @@
 	"released": {
 		"solid-compiler": {
 			"repo": "stanlrt/solid-1x-compiler",
-			"tag": "jos-v0.1.1",
-			"rev": "a561f5f6ecabc15b6629245579912dedeba8b74d",
+			"tag": "jos-v0.1.1-1",
+			"rev": "eb8a442874ddaff7e557809aff88db395bdaeabd",
 			"build": "packages/compiler/scripts/build-dist.sh",
 			"entry": "index.js",
 			"platforms": {
 				"darwin-arm64": {
 					"asset": "dom-expressions-compiler-darwin-arm64.tar.gz",
-					"sha256": "5ed730fa300bf22580b3058c0e82f0f6643f0b63b2baedd859f2dd98b658f8e0",
+					"sha256": "672e0837eada41bcd268d905bd00a94e63b80345d8bafe6ecb1f866d12ee8954",
 					"binary": "compiler.darwin-arm64.node",
-					"binarySha256": "bd5fdf6718ce4df83920a5a6903548341a0d1b535b238724455fb2cd00a29440",
-					"treeSha256": "d82bb0a09b64dceb2ecdfe6b4a0f435062e10c65888c7861b3b75e463e94e8ad"
+					"binarySha256": "639e41fe074de5d040f2a39bc69f0812144d2969290b44a47467071e00ab53da",
+					"treeSha256": "0f05744c4bb16600cf392826a2ba7dc093ee91282b35b1bc57445da756af977b"
 				},
 				"darwin-x64": {
 					"asset": "dom-expressions-compiler-darwin-x64.tar.gz",
-					"sha256": "1297a8634ac9fa9fafd5a00ccad01c2185967b77668d8cdbdf107b28701e86c5",
+					"sha256": "695b3ce9c17f612281c712768e4b9003d8320ff7bfffe5f3e25324088176fd0c",
 					"binary": "compiler.darwin-x64.node",
-					"binarySha256": "c4e55c7328a98381ac52783edc61372c724319c12d3a69f27d9c3520a8c959b5",
-					"treeSha256": "f7d8a1c4e6125f5363d638d85e18da2cdc061c332c29cbe549bf96ba6a00bff2"
+					"binarySha256": "e59d892f2f2b49b1b42fe8a4c38001c86d5d15309d5b3319ea0cfb6e62d0e476",
+					"treeSha256": "52d9e9a1d36078cb954f8db633e84d923ced8cfd7aca3a7a57ca3ce9bc426c3f"
 				},
 				"linux-arm64": {
 					"asset": "dom-expressions-compiler-linux-arm64-gnu.tar.gz",
-					"sha256": "a2d78e089db32cf6b42f7e367ce22bd1580df12c5f2df04a15d3abb0aa024798",
+					"sha256": "c3816ce6f666e7205868179aba5f9646ce6a035e0b3cc4e72c4a2cf465f823aa",
 					"binary": "compiler.linux-arm64-gnu.node",
-					"binarySha256": "a3a85f124a1f16414da961a02c48e9da2321b9bb0843a442ff8c6ac961caa3c4",
-					"treeSha256": "2c602e566b3675ec142cad3140a65a205a413b395b750e4302feb1cff5d0eb66"
+					"binarySha256": "58f405aa1bcb377cca3da71245e2d933664eccf0e6d50136c406c0a78f4f7497",
+					"treeSha256": "d641da7bd227a0a84bffeb6d7b525909da39749f6e27c4079f3319f00a4f2ae6"
 				},
 				"linux-x64": {
 					"asset": "dom-expressions-compiler-linux-x64-gnu.tar.gz",
-					"sha256": "d93dce7ff12ff3d24437d10d30263030bc7bcc87cff672b1321dd248c6a6f178",
+					"sha256": "51c4fb63c9199ce6fa9e85c8aa480485f5d7ed870d8168b1f299f2df8057f77f",
 					"binary": "compiler.linux-x64-gnu.node",
-					"binarySha256": "6812a751924a920e9e8a7b0dbfa39866a35f4e2e5c673eda4d8054fa68dbafad",
-					"treeSha256": "94ed0f74b725f14537cf0c876aa380a9e757204c7a0ce9529bd5516ca52a67b0"
+					"binarySha256": "19d9db94fbfa2919f697334c8bc86457b8e7ed5fa70d9d500a0960b0d738a92f",
+					"treeSha256": "6a637fd14e4311a132288ee67f3224225751c68dacf04c03000f7109ebd921c2"
 				}
 			}
 		},

@@ -1,8 +1,31 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compileSolid } from "@j-os/native/solid";
 import solid from "vite-plugin-solid";
+
+/** Changes with every release of the native compilers that J-OS pins. */
+const NATIVE_TOOLS_DIGEST = createHash("sha256")
+	.update(readFileSync(new URL("../native/pin.json", import.meta.url)))
+	.digest("hex");
+
+/**
+ * Vitest keeps transformed files on disk between runs, under a key that does not know the
+ * native compilers. Without this, a test run after a compiler update reads what the old
+ * compiler wrote.
+ */
+function nativeToolsCacheKeyPlugin() {
+	return {
+		name: "jos-native-tools-cache-key",
+		/** @param {{ defineCacheKeyGenerator: (generator: () => string) => void }} vitest */
+		configureVitest({ defineCacheKeyGenerator }) {
+			defineCacheKeyGenerator(
+				() => `jos-native-tools:${NATIVE_TOOLS_DIGEST}`
+			);
+		},
+	};
+}
 
 /**
  * The Solid plugin, with hot reload off under test runs: solid-refresh breaks
@@ -11,7 +34,10 @@ import solid from "vite-plugin-solid";
  * patched vite-plugin-solid refuses to run without it.
  */
 export function solidPlugin(mode, options = {}) {
-	return solid({ hot: mode !== "test", compile: compileSolid, ...options });
+	return [
+		solid({ hot: mode !== "test", compile: compileSolid, ...options }),
+		nativeToolsCacheKeyPlugin(),
+	].flat();
 }
 
 /**
