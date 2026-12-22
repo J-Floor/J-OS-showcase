@@ -56,7 +56,12 @@ export type TestReport = {
 		endTime: number;
 		/** Why the file failed outside its tests, such as at import. */
 		message?: string;
-		assertionResults: { fullName: string; title: string; status: string }[];
+		assertionResults: {
+			fullName: string;
+			title: string;
+			status: string;
+			failureMessages: string[];
+		}[];
 	}[];
 };
 
@@ -96,7 +101,7 @@ function mentionOf(module: string): RegExp {
 }
 
 /** Whether `file` is the module's own test: next to it, under its name. */
-function isOwnTest(module: string, file: string): boolean {
+export function isOwnTest(module: string, file: string): boolean {
 	const bare = module.replace(EXTENSION, "");
 	return TEST_FILE.test(file) && file.startsWith(`${bare}.`);
 }

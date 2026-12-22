@@ -3,7 +3,7 @@
  * fallow, check out the last commit, and run test files there.
  */
 import { spawn } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { constants, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { err, ok, type Result } from "neverthrow";
@@ -22,6 +22,8 @@ export const ROOT = path.resolve(import.meta.dir, "../..");
 /** From a workspace package's folder. */
 const RUNNER = "../../packages/config-vite/src/cli.ts";
 const RUN_LIMIT_MILLISECONDS = 180_000;
+/** Where the prebuilt tools are kept, `turbo-test` among them. */
+const TOOLS = ".cache";
 
 type CommandOutcome = {
 	exitCode: number | null;
@@ -198,6 +200,13 @@ async function addCheckout(checkout: string): Promise<Result<string, Error>> {
 		ROOT
 	);
 	if (added.isErr()) return added;
+	// The tools are large downloads; every worktree starts with the ones here.
+	const tools = path.join(ROOT, TOOLS);
+	if (existsSync(tools))
+		cpSync(tools, path.join(checkout, TOOLS), {
+			recursive: true,
+			mode: constants.COPYFILE_FICLONE,
+		});
 	return await output("bun", ["install", "--frozen-lockfile"], checkout);
 }
 

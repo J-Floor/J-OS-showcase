@@ -38,6 +38,7 @@ function reportOf(...statuses: string[]): TestReport {
 				assertionResults: statuses.map((status, index) => ({
 					fullName: `test ${index}`,
 					title: `test ${index}`,
+					failureMessages: [],
 					status,
 				})),
 			},

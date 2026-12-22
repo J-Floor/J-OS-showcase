@@ -51,15 +51,15 @@ test("the summary counts verdicts and puts the worst module first", () => {
 			entry({ file: "src/b.ts", verdict: "survived" }),
 			entry({ file: "src/b.ts", verdict: "survived" }),
 			entry({ file: "src/c.ts", verdict: "error" }),
+			entry({ file: "src/d.ts", verdict: "unreached" }),
 		],
-		[],
-		["apps/web/src/d.ts"]
+		[]
 	);
 	expect(summary).toContain(
-		"5 changes: 1 noticed, 3 missed (25% noticed), 0 timed out, 1 not valid code or not loadable."
+		"6 changes: 1 noticed, 3 missed by the tests that run them, 1 that no test runs (20% noticed), 0 timed out, 1 not valid code or not loadable."
 	);
-	expect(summary.indexOf("src/b.ts | 2 | 2")).toBeLessThan(
-		summary.indexOf("src/a.ts | 1 | 2")
+	expect(summary.indexOf("src/b.ts | 2 | 0 | 0")).toBeLessThan(
+		summary.indexOf("src/a.ts | 1 | 0 | 1")
 	);
-	expect(summary).toContain("- apps/web/src/d.ts");
+	expect(summary).toContain("src/d.ts | 0 | 1 | 0");
 });

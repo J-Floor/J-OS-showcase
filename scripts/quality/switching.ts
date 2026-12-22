@@ -2,7 +2,8 @@
  * Puts many changes into one copy of a module, each behind a switch that is
  * off, so that one process can test them all: `a < b` becomes
  * `(__isOn("id") ? (a <= b) : (a < b))`. Which one is on is fixed for a whole
- * test file, so a switch also works in code that runs once, at import.
+ * test file, so a switch also works in code that runs once, at import. With none
+ * chosen, the switches note which of them the code asked: what a test reaches.
  */
 import { parseSync } from "vite";
 
@@ -79,7 +80,10 @@ const LINK_KEYS = new Set(["object", "callee", "expression"]);
 const WHOLE_SPAN = /^(?:\?\? )?<\w+>$/;
 const SWITCH_FUNCTION = `
 function __isOn(id) {
-	if (globalThis.__mutant === undefined) globalThis.__isMutantLate = true;
+	if (globalThis.__mutant === undefined) {
+		globalThis.__isMutantLate = true;
+		(globalThis.__reached ??= new Set()).add(id);
+	}
 	return globalThis.__mutant === id;
 }
 `;

@@ -16,7 +16,8 @@ export type Entry = {
 	line: number;
 	/** What the change replaces, and with what. */
 	change: string;
-	verdict: Verdict;
+	/** `unreached`: no test runs the code. */
+	verdict: Verdict | "unreached";
 	/** The tests that noticed: `<test file> > <full name>`. */
 	noticedBy: string[];
 };
@@ -31,7 +32,7 @@ function byFile(entries: readonly Entry[]): Map<string, Entry[]> {
 	return Map.groupBy(entries, (entry) => `${entry.workspace}/${entry.file}`);
 }
 
-function countOf(entries: readonly Entry[], verdict: Verdict): number {
+function countOf(entries: readonly Entry[], verdict: Entry["verdict"]): number {
 	return entries.filter((entry) => entry.verdict === verdict).length;
 }
 
@@ -48,7 +49,10 @@ export function silentTests(
 	);
 	const judged = new Set(
 		entries
-			.filter((entry) => entry.verdict !== "error")
+			.filter(
+				(entry) =>
+					entry.verdict === "killed" || entry.verdict === "survived"
+			)
 			.map((entry) => `${entry.workspace}/${entry.file}`)
 	);
 	return ownTests.filter(
@@ -61,49 +65,49 @@ export function silentTests(
 /** The report as Markdown. */
 export function summaryOf(
 	entries: readonly Entry[],
-	ownTests: readonly OwnTest[],
-	untested: readonly string[]
+	ownTests: readonly OwnTest[]
 ): string {
 	const killed = countOf(entries, "killed");
 	const survived = countOf(entries, "survived");
+	const unreached = countOf(entries, "unreached");
 	const rows = [...byFile(entries)]
 		.map(([file, all]) => ({
 			file,
 			missed: countOf(all, "survived"),
-			judged: countOf(all, "survived") + countOf(all, "killed"),
+			unreached: countOf(all, "unreached"),
+			killed: countOf(all, "killed"),
 		}))
-		.filter((row) => row.missed > 0)
+		.filter((row) => row.missed + row.unreached > 0)
 		.toSorted(
 			(left, right) =>
-				right.missed - left.missed ||
+				right.missed + right.unreached - left.missed - left.unreached ||
 				compareCodeUnits(left.file, right.file)
 		);
 	const silent = silentTests(entries, ownTests);
 	const share = Math.round(
-		(killed * PERCENT) / Math.max(1, killed + survived)
+		(killed * PERCENT) / Math.max(1, killed + survived + unreached)
 	);
 	return [
 		"# Full mutation pass",
 		"",
-		`${entries.length} changes: ${killed} noticed, ${survived} missed (${share}% noticed), ${countOf(entries, "timeout")} timed out, ${countOf(entries, "error")} not valid code or not loadable.`,
+		`${entries.length} changes: ${killed} noticed, ${survived} missed by the tests that run them, ${unreached} that no test runs (${share}% noticed), ${countOf(entries, "timeout")} timed out, ${countOf(entries, "error")} not valid code or not loadable.`,
 		"",
-		`## Modules with the most missed changes (${rows.length} in all)`,
+		`## Modules with the most unnoticed changes (${rows.length} in all)`,
 		"",
-		"| Module | Missed | Judged |",
-		"| --- | --- | --- |",
+		"| Module | Missed | No test runs it | Noticed |",
+		"| --- | --- | --- | --- |",
 		...rows
 			.slice(0, TABLE_ROWS)
-			.map((row) => `| ${row.file} | ${row.missed} | ${row.judged} |`),
+			.map(
+				(row) =>
+					`| ${row.file} | ${row.missed} | ${row.unreached} | ${row.killed} |`
+			),
 		"",
 		`## Tests that noticed nothing (${silent.length})`,
 		"",
 		"Read each one before you delete it: it may guard another module.",
 		"",
 		...silent.map((test) => `- ${test.workspace}/${test.name}`),
-		"",
-		`## Modules that no test names (${untested.length})`,
-		"",
-		...untested.map((file) => `- ${file}`),
 		"",
 	].join("\n");
 }

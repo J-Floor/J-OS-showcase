@@ -5,6 +5,8 @@
  *
  * Usage: bun scripts/quality/full-pass.ts [--workers=<n>] [path...]
  * A path (`apps/web/convex/people.ts`, `apps/web/convex/`) limits the pass.
+ * It first runs every test file once to measure which code it reaches, so a
+ * change is tried on the tests that run it, whatever they name.
  * It reads the last commit and works in temporary worktrees. Ctrl-C stops it
  * after the changes in progress; the same command on the same commit goes on
  * from there. Results: reports/mutation/<commit>/summary.md and journal.jsonl.
@@ -22,53 +24,28 @@ import path from "node:path";
 
 import { err, ok, type Result } from "neverthrow";
 
-import { chunked } from "../../apps/web/src/lib/chunks.ts";
+import {
+	describeRunnerFetchError,
+	ensureTurboTestBinary,
+} from "../../packages/config-vite/src/fetch.ts";
 import { guarded, withTemporaryDirectory } from "../result.ts";
 
 import { interleaved, type Judgement, judgeInStages } from "./batch.ts";
-import {
-	addCheckouts,
-	output,
-	planOf,
-	ROOT,
-	runTests,
-	testSources,
-	usesOurRunner,
-} from "./checkout.ts";
+import { addCheckouts, output, ROOT, usesOurRunner } from "./checkout.ts";
 import { describeChange } from "./codeCheck.ts";
+import { type Mutant, provenTests, verdictOf } from "./mutants.ts";
 import {
-	type Mutant,
-	provenTests,
-	type TestReport,
-	testStages,
-	verdictOf,
-} from "./mutants.ts";
-import { type Entry, type OwnTest, summaryOf } from "./passReport.ts";
+	type PassOptions,
+	type Plan,
+	planWorkspace,
+	relativeName,
+	type Task,
+} from "./passPlan.ts";
+import { type Entry, summaryOf } from "./passReport.ts";
 
 const WORKERS_FLAG = "--workers=";
 const SPARE_CORES = 2;
 const MEMORY_PER_WORKER = 1_500_000_000;
-const CHANGES_PER_TASK = 30;
-const BASELINE_LIMIT_MILLISECONDS = 3_600_000;
-const COPY_MARK = /\.zz[0-9a-f]+(?=\.test\.)/;
-
-type Baseline = {
-	durations: Map<string, number>;
-	/** The green test files and the full names of their passing tests. */
-	tests: Map<string, string[]>;
-};
-
-type Task = {
-	workspace: string;
-	stages: string[][];
-	mutants: Mutant[];
-	durations: Map<string, number>;
-};
-
-type Plan = { tasks: Task[]; ownTests: OwnTest[]; untested: string[] };
-
-type Options = { workers: number; paths: string[]; folder: string };
-
 /** Set by Ctrl-C. */
 const interruption = { isStopping: false };
 
@@ -100,126 +77,11 @@ function workspaces(paths: readonly string[]): string[] {
 		);
 }
 
-/** A test file's path from its package, whichever checkout and copy it ran in. */
-function relativeName(name: string, workspace: string): string {
-	const marker = `/${workspace}/`;
-	return name
-		.slice(name.lastIndexOf(marker) + marker.length)
-		.replace(COPY_MARK, "");
-}
-
-/** Reads the green files of a run: how long each took, and its tests. */
-function baselineOf(report: TestReport, workspace: string): Baseline {
-	const green = report.testResults.filter((file) => file.status === "passed");
-	return {
-		durations: new Map(
-			green.map((file) => [
-				relativeName(file.name, workspace),
-				file.endTime - file.startTime,
-			])
-		),
-		tests: new Map(
-			green.map((file) => [
-				relativeName(file.name, workspace),
-				file.assertionResults
-					.filter((test) => test.status === "passed")
-					.map((test) => test.fullName),
-			])
-		),
-	};
-}
-
-/** Runs all named tests on the unchanged code: a red file cannot judge. */
-async function measure(
-	checkout: string,
+function entryFor(
 	workspace: string,
-	files: string[],
-	jobs: number
-): Promise<Result<Baseline, Error>> {
-	console.log(`${workspace}: running ${files.length} test files unchanged`);
-	const { report } = await runTests(checkout, files, {
-		workspace,
-		isBailing: false,
-		limit: BASELINE_LIMIT_MILLISECONDS,
-		jobs,
-	});
-	if (report === undefined)
-		return err(
-			new Error(`${workspace}: the unchanged tests gave no report`)
-		);
-	const baseline = baselineOf(report, workspace);
-	const red = files.filter((file) => !baseline.tests.has(file));
-	for (const file of red)
-		console.log(`${workspace}/${file}: red before any change, left out`);
-	return baseline.tests.size > 0
-		? ok(baseline)
-		: err(
-				new Error(
-					`${workspace}: no test file is green before any change`
-				)
-			);
-}
-
-/** The tasks of one package, without the changes the journal already has. */
-async function planWorkspace(
-	workspace: string,
-	checkout: string,
-	options: Options,
-	done: ReadonlySet<string>
-): Promise<Result<Plan, Error>> {
-	const plan = await planOf(workspace, []);
-	if (plan.isErr()) return err(plan.error);
-	const sources = await testSources(workspace);
-	if (sources.isErr()) return err(sources.error);
-	const byModule = [
-		...Map.groupBy(plan.value, (mutant) => mutant.file),
-	].filter(
-		([module]) =>
-			options.paths.length === 0 ||
-			options.paths.some((entry) =>
-				`${workspace}/${module}`.startsWith(entry)
-			)
-	);
-	const stagesOf = new Map(
-		byModule.map(([module]) => [module, testStages(module, sources.value)])
-	);
-	const files = [...new Set([...stagesOf.values()].flat(2))];
-	const untested = byModule
-		.filter(([module]) => stagesOf.get(module)?.length === 0)
-		.map(([module]) => `${workspace}/${module}`);
-	if (files.length === 0) return ok({ tasks: [], ownTests: [], untested });
-	const baseline = await measure(checkout, workspace, files, options.workers);
-	if (baseline.isErr()) return err(baseline.error);
-	const { durations, tests } = baseline.value;
-	const ownTests: OwnTest[] = [];
-	const perModule = byModule.map(([module, mutants]) => {
-		const stages = (stagesOf.get(module) ?? [])
-			.map((stage) => stage.filter((file) => tests.has(file)))
-			.filter((stage) => stage.length > 0);
-		if (stages.length === 0) return [];
-		ownTests.push(
-			...stages[0].flatMap((file) =>
-				(tests.get(file) ?? []).map((name) => ({
-					name: `${file} > ${name}`,
-					workspace,
-					module,
-				}))
-			)
-		);
-		const open = mutants.filter(
-			(mutant) => !done.has(`${workspace} ${mutant.mutant_id}`)
-		);
-		return chunked(open, CHANGES_PER_TASK).map((batch) => ({
-			workspace,
-			stages,
-			mutants: batch,
-			durations,
-		}));
-	});
-	return ok({ tasks: interleaved(perModule), ownTests, untested });
-}
-
-function entryOf(workspace: string, { mutant, outcome }: Judgement): Entry {
+	mutant: Mutant,
+	result: Pick<Entry, "verdict" | "noticedBy">
+): Entry {
 	const source = readFileSync(path.join(ROOT, workspace, mutant.file));
 	return {
 		workspace,
@@ -227,12 +89,22 @@ function entryOf(workspace: string, { mutant, outcome }: Judgement): Entry {
 		file: mutant.file,
 		line: mutant.line,
 		change: describeChange(source, mutant),
+		...result,
+	};
+}
+
+function unreached(workspace: string, mutant: Mutant): Entry {
+	return entryFor(workspace, mutant, { verdict: "unreached", noticedBy: [] });
+}
+
+function entryOf(workspace: string, { mutant, outcome }: Judgement): Entry {
+	return entryFor(workspace, mutant, {
 		verdict: verdictOf(outcome),
 		noticedBy: provenTests(outcome.report).map(
 			({ file, test }) =>
 				`${relativeName(file, workspace)} > ${test.fullName}`
 		),
-	};
+	});
 }
 
 function readJournal(file: string): Entry[] {
@@ -265,19 +137,21 @@ async function judgeAll(
 				isStoppingEarly: false,
 				durations,
 			};
-			const outcomes = await judgeInStages(place, stages, mutants);
+			const outcomes =
+				stages.length > 0
+					? await judgeInStages(place, stages, mutants)
+					: [];
+			const entries =
+				stages.length > 0
+					? outcomes.map((outcome) => entryOf(workspace, outcome))
+					: mutants.map((mutant) => unreached(workspace, mutant));
 			appendFileSync(
 				journal,
-				outcomes
-					.map(
-						(outcome) =>
-							`${JSON.stringify(entryOf(workspace, outcome))}\n`
-					)
-					.join("")
+				entries.map((entry) => `${JSON.stringify(entry)}\n`).join("")
 			);
-			judged += outcomes.length;
+			judged += entries.length;
 			console.log(
-				`${judged}/${total} ${workspace}/${mutants[0].file}: ${outcomes.length} changes`
+				`${judged}/${total} ${workspace}/${mutants[0].file}: ${entries.length} changes`
 			);
 		}
 	}
@@ -285,9 +159,18 @@ async function judgeAll(
 }
 
 async function pass(
-	options: Options,
+	options: PassOptions,
 	directory: string
 ): Promise<Result<void, Error>> {
+	// Every worktree starts with this copy; a slow line would time out in each.
+	const runner = await ensureTurboTestBinary(ROOT, {
+		fetch: (url) => fetch(url),
+		onStatus: (message) => {
+			console.log(`full pass: ${message}`);
+		},
+	});
+	if (runner.isErr())
+		return err(new Error(describeRunnerFetchError(runner.error)));
 	const checkouts = await addCheckouts(directory, options.workers);
 	if (checkouts.isErr()) return err(checkouts.error);
 	const [first = directory] = checkouts.value;
@@ -298,7 +181,11 @@ async function pass(
 	console.log(`full pass: ${done.size} changes already judged`);
 	const plans: Plan[] = [];
 	for (const workspace of workspaces(options.paths)) {
-		const plan = await planWorkspace(workspace, first, options, done);
+		const plan = await planWorkspace(
+			{ checkout: first, workspace },
+			options,
+			done
+		);
 		if (plan.isErr()) return err(plan.error);
 		plans.push(plan.value);
 	}
@@ -311,8 +198,7 @@ async function pass(
 		path.join(options.folder, "summary.md"),
 		summaryOf(
 			readJournal(journal),
-			plans.flatMap((plan) => plan.ownTests),
-			plans.flatMap((plan) => plan.untested)
+			plans.flatMap((plan) => plan.ownTests)
 		)
 	);
 	console.log(
