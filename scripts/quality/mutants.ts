@@ -1,0 +1,169 @@
+/**
+ * The pure part of the mutation run: which modules this week, which tests can
+ * see a module, what a mutant's source is, and what a test run says about it.
+ */
+import path from "node:path";
+
+import { compareCodeUnits } from "../sort.ts";
+
+const MILLISECONDS_PER_WEEK = 604_800_000;
+const EXTENSION = /\.tsx?$/;
+const TEST_FILE = /\.test\.tsx?$/;
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+const CONVEX_ROOT = "convex/";
+
+/** Modules mutated together, one group a week, in this order. */
+export const GROUPS: readonly (readonly string[])[] = [
+	[
+		"convex/auth.ts",
+		"convex/lib/authGuard.ts",
+		"convex/lib/permissions.ts",
+		"convex/lib/roles.ts",
+		"src/lib/ability.tsx",
+	],
+	[
+		"convex/door.ts",
+		"convex/doorActions.ts",
+		"convex/doorInternal.ts",
+		"convex/lib/doorActuation.ts",
+		"convex/lib/doorLocks.ts",
+		"convex/lib/doorPresence.ts",
+	],
+	["convex/people.ts"],
+	["convex/applications.ts"],
+	["convex/visitors.ts"],
+];
+
+/** The stages of modules whose tests cannot be found by name: nothing names
+ *  `authGuard`, which every backend function goes through, and most page tests
+ *  name `ability` only to render as some role. */
+export const CHOSEN_STAGES: ReadonlyMap<string, string[][]> = new Map([
+	[
+		"convex/lib/authGuard.ts",
+		[
+			["convex/functions.test.ts", "convex/permissions.test.ts"],
+			[
+				"convex/projects.test.ts",
+				"convex/security.invariants.test.ts",
+				"convex/tasks.test.ts",
+			],
+		],
+	],
+	[
+		"src/lib/ability.tsx",
+		[["src/lib/ability.test.tsx", "src/lib/ability.table.test.ts"]],
+	],
+]);
+
+/** One planned change, as `fallow mutation --plan` lists it. Spans count bytes. */
+export type Mutant = {
+	mutant_id: string;
+	file: string;
+	line: number;
+	operator: string;
+	span: [number, number];
+	change: { from: string; to: string };
+	disposition: string;
+};
+
+/** What one test run says about the code it ran on. */
+export type Verdict = "killed" | "survived" | "timeout" | "error";
+
+/** The part of the runner's JSON report that a verdict needs. */
+export type TestReport = {
+	testResults: {
+		/** The path of the test file. */
+		name: string;
+		status: string;
+		/** Why the file failed outside its tests, such as at import. */
+		message?: string;
+		assertionResults: { fullName: string; title: string; status: string }[];
+	}[];
+};
+
+export type RunOutcome = {
+	isTimedOut: boolean;
+	exitCode: number | null;
+	/** Undefined when the runner wrote none. */
+	report: TestReport | undefined;
+};
+
+export type TestSource = { file: string; source: string };
+
+/** The group for a date: each week takes the next one, and then starts over. */
+export function groupOfWeek(now: number): readonly string[] {
+	const week = Math.floor(now / MILLISECONDS_PER_WEEK);
+	return GROUPS[week % GROUPS.length] ?? [];
+}
+
+/** The mutants to run, in an order that ignores their place in the file, so
+ *  that a run cut by its time budget is still a fair sample. */
+export function runnable(mutants: readonly Mutant[]): Mutant[] {
+	return mutants
+		.filter((mutant) => mutant.disposition === "planned")
+		.toSorted((left, right) =>
+			compareCodeUnits(left.mutant_id, right.mutant_id)
+		);
+}
+
+/** Matches an import of the module, or a call to it through Convex's `api`. */
+function mentionOf(module: string): RegExp {
+	const bare = module.replace(EXTENSION, "");
+	const name = path.basename(bare).replaceAll(REGEX_SPECIAL, String.raw`\$&`);
+	const imported = String.raw`/${name}(?:\.[jt]sx?)?["']`;
+	if (!bare.startsWith(CONVEX_ROOT)) return new RegExp(imported);
+	const reference = bare
+		.slice(CONVEX_ROOT.length)
+		.split("/")
+		.map((part) => part.replaceAll(REGEX_SPECIAL, String.raw`\$&`))
+		.join(String.raw`\.`);
+	return new RegExp(
+		String.raw`${imported}|\b(?:api|internal)\.${reference}\b`
+	);
+}
+
+/** Whether `file` is the module's own test: next to it, under its name. */
+function isOwnTest(module: string, file: string): boolean {
+	const bare = module.replace(EXTENSION, "");
+	return TEST_FILE.test(file) && file.startsWith(`${bare}.`);
+}
+
+/**
+ * The tests that name the module, in the two stages they run in: its own test
+ * file first, which kills most mutants, then the others for what is left.
+ * A test that reaches the module only through other code is in neither, unless
+ * `CHOSEN_STAGES` lists it.
+ */
+export function testStages(
+	module: string,
+	tests: readonly TestSource[]
+): string[][] {
+	const chosen = CHOSEN_STAGES.get(module);
+	if (chosen !== undefined) return chosen;
+	const mention = mentionOf(module);
+	const own = tests.filter((test) => isOwnTest(module, test.file));
+	const others = tests.filter(
+		(test) => !isOwnTest(module, test.file) && mention.test(test.source)
+	);
+	return [own, others]
+		.map((stage) => stage.map((test) => test.file))
+		.filter((stage) => stage.length > 0);
+}
+
+/** The first failed test of a report. */
+export function firstFailure(
+	report: TestReport | undefined
+): string | undefined {
+	return report?.testResults
+		.flatMap((file) => file.assertionResults)
+		.find((test) => test.status === "failed")?.fullName;
+}
+
+/** Reads a run. Failing without a failed test means the code did not load. */
+export function verdictOf(outcome: RunOutcome): Verdict {
+	if (outcome.isTimedOut) return "timeout";
+	if (firstFailure(outcome.report) !== undefined) return "killed";
+	return outcome.exitCode === 0 && outcome.report !== undefined
+		? "survived"
+		: "error";
+}

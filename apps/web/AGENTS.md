@@ -64,6 +64,12 @@ project references. For a targeted type check run
   destroyed work here before.
 - When a fixture breaks because a field became required, fix the fixture. Do not
   weaken what the test asserted to make it pass.
+- **A changed test must notice a change in our code.** CI makes small changes to
+  the modules a changed test names, and warns when the test fails on none
+  (`scripts/quality/changed-tests.ts`; it runs heavy, so leave it to CI). A test
+  of Ark or the browser fails on none: delete it, or assert what we add. A test
+  that cannot pass the check, such as one that reads a stylesheet, says why on
+  the line above it: `// no-mutant: <reason>`.
 - Fixtures whose order matters share one timestamp constant. Never rely on
   two separate `Date.now()` calls tying. A test that is green locally and
   red on a slow CI runner, around order or focus, has a timing assumption.

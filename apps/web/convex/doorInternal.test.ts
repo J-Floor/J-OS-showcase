@@ -486,6 +486,42 @@ describe("doorInternal door position cache", () => {
 		});
 	});
 
+	it("an accepted action leaves its marker on a door that was never checked", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.doorInternal.clearDoorPositionCache, {
+			slot: "upstairs",
+		});
+		const evidence = await backend.query(
+			internal.doorInternal.offlineEvidence,
+			{ slot: "upstairs" }
+		);
+		expect(evidence.lastPosition?.position).toBe("unknown");
+	});
+
+	it("an accepted action forgets the door's stored read failure", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.doorInternal.recordReadFailure, {
+			slot: "upstairs",
+			failedAt: 2_000,
+		});
+		const sinceBefore = { slot: "upstairs" as const, newerThan: 1_000 };
+		expect(
+			await backend.query(
+				internal.doorInternal.recentReadFailure,
+				sinceBefore
+			)
+		).toBe(2_000);
+		await backend.mutation(internal.doorInternal.clearDoorPositionCache, {
+			slot: "upstairs",
+		});
+		expect(
+			await backend.query(
+				internal.doorInternal.recentReadFailure,
+				sinceBefore
+			)
+		).toBeNull();
+	});
+
 	it("offlineEvidence gives the stored condition, the poll's read time and the newest cached position in one read", async () => {
 		const backend = convexTest(schema, modules);
 		await storeLockFault(backend, {

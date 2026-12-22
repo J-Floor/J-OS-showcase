@@ -85,35 +85,6 @@ describe("Combobox", () => {
 		});
 	});
 
-	// jsdom never fires zag's outside press, so this passes with or without
-	// keepOpenOnPressIn; the optionCollection unit test guards that fix.
-	test("pressing the field's own control while open keeps the list open", async () => {
-		const onOpenChange = vi.fn();
-		render(() => (
-			<Combobox.Root
-				label="Topic"
-				onOpenChange={(details) => {
-					onOpenChange(details.open);
-				}}
-			>
-				{options()}
-			</Combobox.Root>
-		));
-		open();
-		await screen.findByRole("listbox");
-		onOpenChange.mockClear();
-		const point = { clientX: 500, clientY: 500 };
-		fireEvent.pointerDown(control(), { ...point, pointerType: "mouse" });
-		fireEvent.pointerUp(control(), point);
-		fireEvent.click(control(), point);
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(screen.getByRole("combobox")).toHaveAttribute(
-			"aria-expanded",
-			"true"
-		);
-		expect(onOpenChange).not.toHaveBeenCalled();
-	});
-
 	test("a click on the empty control area focuses the input", () => {
 		render(() => <Combobox.Root label="Topic">{options()}</Combobox.Root>);
 		// The press must not move focus off the input to the box.

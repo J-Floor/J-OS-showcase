@@ -22,23 +22,6 @@ async function open(): Promise<void> {
 	await screen.findByRole("listbox");
 }
 
-const FRAME_MS = 50;
-/** Away from the list's (zero, jsdom) box, so zag reads the press as outside it. */
-const OUTSIDE_POINT = 500;
-
-/** zag starts listening for outside presses a timeout after the list opens. */
-async function settleOutsideTracking(): Promise<void> {
-	await new Promise((resolve) => setTimeout(resolve, FRAME_MS));
-}
-
-/** A mouse press on `element`: pointerdown, then the click it ends in. */
-function pressOutsideTheList(element: HTMLElement): void {
-	const point = { clientX: OUTSIDE_POINT, clientY: OUTSIDE_POINT };
-	fireEvent.pointerDown(element, { ...point, pointerType: "mouse" });
-	fireEvent.pointerUp(element, point);
-	fireEvent.click(element, point);
-}
-
 function optionLabels(): (string | null)[] {
 	return screen.getAllByRole("option").map((option) => option.textContent);
 }
@@ -108,35 +91,6 @@ describe("Select", () => {
 		expect(screen.getByRole("option", { name: "Pro" })).not.toHaveAttribute(
 			"data-disabled"
 		);
-	});
-
-	// jsdom never fires zag's outside press, so this passes with or without
-	// keepOpenOnPressIn; the optionCollection unit test guards that fix.
-	test("pressing the chevron while open closes the list once", async () => {
-		const onOpenChange = vi.fn();
-		render(() => (
-			<Select.Root
-				label="Plan"
-				onOpenChange={(details) => {
-					onOpenChange(details.open);
-				}}
-			>
-				<Select.Option value="basic">Basic</Select.Option>
-			</Select.Root>
-		));
-		await open();
-		onOpenChange.mockClear();
-		const chevron = document.querySelector<HTMLElement>(
-			'[data-scope="select"][data-part="indicator"]'
-		);
-		if (!chevron) throw new Error("No chevron rendered.");
-		await settleOutsideTracking();
-		pressOutsideTheList(chevron);
-		await new Promise((resolve) => setTimeout(resolve, FRAME_MS));
-		await waitFor(() => {
-			expect(trigger()).toHaveAttribute("aria-expanded", "false");
-		});
-		expect(onOpenChange.mock.calls).toEqual([[false]]);
 	});
 
 	test("typeahead on the closed trigger matches the option labels", async () => {

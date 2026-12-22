@@ -1,5 +1,10 @@
 /**
- * The `jos` oxlint JS plugin. Its one rule, `no-hand-rolled-machine`, reports
+ * The `jos` oxlint JS plugin.
+ *
+ * `test-names-our-code` reports a test file that imports none of our code and
+ * reads no files: it can only test a library or the browser.
+ *
+ * `no-hand-rolled-machine` reports
  * a state machine's event that code branches on by hand: a `switch` on the
  * event's `type`, an `===` or `!==` comparison of it, or `TABLE[event.type]`.
  * Declare the machine with @j-os/machine instead.
@@ -431,8 +436,62 @@ const rule = {
 	},
 };
 
+const NO_CODE_ID = "none";
+/** Helpers for tests: importing one is not importing the code under test. */
+const TEST_HELPER = /(?:^|\/)(?:test|test-stubs)\//;
+/** Modules through which a test reads our files or runs our commands. */
+const FILE_ACCESS = /^(?:node:)?(?:fs|child_process)(?:\/promises)?$/;
+
+/** Whether an import of `source` can bring in the code under test. */
+function bringsOurCode(source: string): boolean {
+	if (FILE_ACCESS.test(source)) return true;
+	return PROJECT_IMPORT.test(source) && !TEST_HELPER.test(source);
+}
+
+const testNamesOurCode = {
+	meta: {
+		type: "problem",
+		messages: {
+			[NO_CODE_ID]:
+				"This test file imports none of our code and reads no files, so it cannot test the app.",
+		},
+	},
+	create(context: RuleContext) {
+		let hasOurCode = false;
+		function note(source: AstNode): void {
+			const { value } = source as AstNode & { value?: unknown };
+			if (typeof value === "string" && bringsOurCode(value))
+				hasOurCode = true;
+		}
+		return {
+			ImportDeclaration(node: AstNode) {
+				note((node as AstNode & { source: AstNode }).source);
+			},
+			ImportExpression(node: AstNode) {
+				note((node as AstNode & { source: AstNode }).source);
+			},
+			/** `import.meta.glob` loads or reads our files by pattern. */
+			MemberExpression(node: AstNode) {
+				const { object, property } = node as MemberNode;
+				if (
+					object.type === "MetaProperty" &&
+					nameOf(property) === "glob"
+				)
+					hasOurCode = true;
+			},
+			"Program:exit"(node: AstNode) {
+				if (hasOurCode) return;
+				context.report({ node, messageId: NO_CODE_ID, data: {} });
+			},
+		};
+	},
+};
+
 // oxlint-disable-next-line import/no-default-export -- oxlint loads a JS plugin from its default export
 export default {
 	meta: { name: "jos" },
-	rules: { "no-hand-rolled-machine": rule },
+	rules: {
+		"no-hand-rolled-machine": rule,
+		"test-names-our-code": testNamesOurCode,
+	},
 };

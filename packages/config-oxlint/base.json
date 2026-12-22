@@ -452,7 +452,8 @@
 		{
 			"files": ["**/*.test.*"],
 			"rules": {
-				"jos/no-hand-rolled-machine": "off"
+				"jos/no-hand-rolled-machine": "off",
+				"jos/test-names-our-code": "error"
 			}
 		},
 		{

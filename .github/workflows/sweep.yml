@@ -30,9 +30,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun scripts/quality/sweep.ts
 
-      - name: Mutation report (fallow)
+      - name: Mutation report
         if: ${{ !cancelled() }}
-        run: bash scripts/quality/mutation.sh
+        run: bun scripts/quality/mutation.ts
 
       - name: Upload mutation report
         if: ${{ !cancelled() }}

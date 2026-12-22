@@ -190,7 +190,7 @@ jobs:
   code-health:
     name: Code health
     needs: [test, other]
-    timeout-minutes: 15
+    timeout-minutes: 30
     # Runs after a red test job too, so a test failure does not hide a duplicate.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -251,3 +251,10 @@ jobs:
           bun packages/native/src/run.ts jos-quality code-health
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
           "${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.merge.outcome == 'success' }}"
+
+      # Reports only: each changed test should notice a small change in our
+      # code. Tries for at most 10 minutes, and only when the tests are green.
+      - name: Changed tests notice a change in our code
+        if: ${{ github.event_name == 'pull_request' && needs.test.result == 'success' && needs.other.result == 'success' }}
+        continue-on-error: true
+        run: bun scripts/quality/changed-tests.ts --base=origin/${{ github.base_ref }}

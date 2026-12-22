@@ -70,7 +70,8 @@
 		"oxfmt": "catalog:",
 		"oxlint": "catalog:",
 		"turbo": "^2.11.14",
-		"typescript": "catalog:"
+		"typescript": "catalog:",
+		"vite": "catalog:"
 	},
 	"overrides": {
 		"convex": "catalog:",

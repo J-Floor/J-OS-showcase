@@ -1,5 +1,5 @@
 /**
- * Tests the `jos` oxlint plugin's `no-hand-rolled-machine` rule. Each fixture
+ * Tests the `jos` oxlint plugin's rules. Each fixture
  * is written to a temporary folder, linted by the installed oxlint with a
  * config that loads jos-plugin.ts, and the JSON findings are checked.
  */
@@ -254,8 +254,12 @@ export function isOpen(event: DemoEvent): boolean {
 
 let folder = "";
 
-/** Lints `files` (names in the folder) and returns oxlint's JSON findings. */
-async function lint(files: string[]): Promise<Finding[]> {
+/** Lints `files` (names in the folder) with one rule and returns oxlint's
+ *  JSON findings. */
+async function lint(
+	files: string[],
+	rule = "no-hand-rolled-machine"
+): Promise<Finding[]> {
 	const command = oxlintCommand();
 	if (command.isErr()) throw command.error;
 	const configPath = join(folder, ".oxlintrc.json");
@@ -264,7 +268,7 @@ async function lint(files: string[]): Promise<Finding[]> {
 		JSON.stringify({
 			categories: { correctness: "off" },
 			jsPlugins: [PLUGIN_PATH],
-			rules: { "jos/no-hand-rolled-machine": "error" },
+			rules: { [`jos/${rule}`]: "error" },
 		})
 	);
 	const proc = Bun.spawn({
@@ -323,4 +327,33 @@ describe("no-hand-rolled-machine ignores", () => {
 			expect(await lint([name])).toEqual([]);
 		});
 	}
+});
+
+const OUR_CODE_RULE = "test-names-our-code";
+
+/** Test files by what they bring in, and whether that is our code. */
+const TEST_IMPORTS: [name: string, source: string, isOurCode: boolean][] = [
+	["a-module", 'import { add } from "../lib/add.ts";', true],
+	["a-package", 'import { ok } from "@j-os/result";', true],
+	["a-lazy-module", 'const page = () => import("./page.tsx");', true],
+	["a-glob", 'const files = import.meta.glob("./*.ts");', true],
+	["files", 'import { readFileSync } from "node:fs";', true],
+	["a-command", 'import { spawnSync } from "node:child_process";', true],
+	["a-library", 'import { Dialog } from "@ark-ui/solid";', false],
+	["a-helper", 'import { seed } from "../test-stubs/seed.ts";', false],
+	["nothing", "const three = 1 + 2;", false],
+];
+
+describe("test-names-our-code", () => {
+	test.each(TEST_IMPORTS)(
+		"a test file with %s",
+		async (name, source, isOurCode) => {
+			const file = `${name}.test.ts`;
+			writeFileSync(join(folder, file), `${source}\n`);
+			const findings = await lint([file], OUR_CODE_RULE);
+			expect(findings.map((finding) => finding.code)).toEqual(
+				isOurCode ? [] : [`jos(${OUR_CODE_RULE})`]
+			);
+		}
+	);
 });

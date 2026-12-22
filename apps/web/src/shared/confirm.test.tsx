@@ -30,7 +30,7 @@ function Harness(props: { onResult: (isConfirmed: boolean) => void }) {
 	);
 }
 
-/**
+/*
  * The requirement this task exists for — the CONFIRM button takes initial
  * focus, so a decision fired by key can be completed with Enter — cannot be
  * verified here, and this records why rather than pretending otherwise.
@@ -56,10 +56,6 @@ function Harness(props: { onResult: (isConfirmed: boolean) => void }) {
  *
  * Re-verify by hand if `initialFocusEl` in confirm.tsx changes.
  */
-// oxlint-disable-next-line vitest/no-disabled-tests -- skipped browser-only test, the reason is documented above
-test.skip("the confirm button takes initial focus (browser-only, see comment)", () => {
-	// Intentionally empty: see the comment above.
-});
 
 test("confirming resolves true", async () => {
 	const results: boolean[] = [];
