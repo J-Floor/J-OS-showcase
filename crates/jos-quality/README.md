@@ -2,7 +2,7 @@
 
 The J-OS quality gate as one Rust binary: duplication (dryer), CRAP risk scores (crapper), the
 package inventory and the icon subset check. dryer and crapper run as libraries from the
-`J-Floor/ub-tools-rs` fork; Oxc parses TypeScript; Allsorts reads the icon fonts.
+`stanlrt/ub-tools-rs` fork; Oxc parses TypeScript; Allsorts reads the icon fonts.
 
 ```
 jos-quality [--repo <dir>] packages | roots <pkg> | dry-files | dry

@@ -120,6 +120,10 @@ function fillFromFile(
 	);
 }
 
+function typeChangeRefused(shown: SlideMode): string {
+	return `This slide shows ${shown === "html" ? "HTML" : "an image"}. Add a new slide to change its type.`;
+}
+
 /** The draft's fields. It is filled when the sheet opens (blank, or from the
  *  slide once its record is here) and never re-filled by a later refetch of
  *  the same slide, which would wipe what is being typed. */
@@ -130,6 +134,8 @@ function createSlideDraft(options: FormOptions) {
 		String(TV_LIMITS.durationDefault)
 	);
 	const [htmlText, setHtmlText] = createSignal("");
+	// Counted once per change: the sheet reads it many times on each one.
+	const htmlSize = createMemo(() => htmlBytes(htmlText()));
 	// The text the slide's file held when it was loaded: what "changed" is
 	// measured against, so a title-only edit uploads nothing.
 	const [loadedHtml, setLoadedHtml] = createSignal<string>();
@@ -171,9 +177,7 @@ function createSlideDraft(options: FormOptions) {
 			return;
 		}
 		if (options.slideId() !== undefined && result.kind !== mode()) {
-			setPickError(
-				`This slide shows ${mode() === "html" ? "HTML" : "an image"}. Add a new slide to change its type.`
-			);
+			setPickError(typeChangeRefused(mode()));
 			return;
 		}
 		if (result.kind === "html") {
@@ -200,12 +204,13 @@ function createSlideDraft(options: FormOptions) {
 		changeMode,
 		durationError: (): string | null => durationProblem(duration()),
 		isHtmlTooLong: (): boolean =>
-			mode() === "html" && htmlBytes(htmlText()) > TV_LIMITS.htmlMax,
+			mode() === "html" && htmlSize() > TV_LIMITS.htmlMax,
 		title,
 		setTitle,
 		duration,
 		setDuration,
 		htmlText,
+		htmlSize,
 		setHtmlText,
 		htmlChanged: (): boolean => htmlText() !== (loadedHtml() ?? ""),
 		file,

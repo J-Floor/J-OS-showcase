@@ -14,7 +14,6 @@ import {
 	TV_IMAGE_ACCEPT,
 	TV_LIMITS,
 } from "../../../../convex/lib/tv/constants.ts";
-import { htmlBytes } from "../../../../convex/lib/tv/htmlBytes.ts";
 import { NAME_MAX } from "../../../../convex/lib/validate.ts";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx";
@@ -35,8 +34,8 @@ type SlideSheetProps = SheetOpenProps & {
 	slideId: string | undefined;
 };
 
-function htmlCount(text: string): string {
-	return `${htmlBytes(text).toLocaleString("en")} of ${TV_LIMITS.htmlMax.toLocaleString("en")} bytes`;
+function htmlCount(bytes: number): string {
+	return `${bytes.toLocaleString("en")} of ${TV_LIMITS.htmlMax.toLocaleString("en")} bytes`;
 }
 
 function isMode(value: unknown): value is SlideMode {
@@ -141,8 +140,8 @@ function SlideFields(props: { form: SlideForm }): JSX.Element {
 					rows={12}
 					spellcheck={false}
 					invalid={props.form.isHtmlTooLong()}
-					helperText={htmlCount(props.form.htmlText())}
-					errorText={`Too long: ${htmlCount(props.form.htmlText())}.`}
+					helperText={htmlCount(props.form.htmlSize())}
+					errorText={`Too long: ${htmlCount(props.form.htmlSize())}.`}
 					value={props.form.htmlText()}
 					onInput={props.form.setHtmlText}
 				/>

@@ -261,7 +261,7 @@ dependencies = [
 [[package]]
 name = "crapper"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
+source = "git+https://github.com/stanlrt/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "regex",
@@ -376,7 +376,7 @@ dependencies = [
 [[package]]
 name = "dryer"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
+source = "git+https://github.com/stanlrt/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "serde",
@@ -1258,7 +1258,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_instrument"
 version = "0.22.0"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "oxc_allocator 0.158.0",
  "oxc_ast 0.158.0",
@@ -1282,7 +1282,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_report"
 version = "0.2.7"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "oxc_coverage_types",
 ]
@@ -1290,7 +1290,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_reports"
 version = "0.4.6"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "cow-utils",
  "oxc_coverage_report",
@@ -1303,7 +1303,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_source_maps"
 version = "0.9.0"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "oxc_coverage_types",
  "serde_json",
@@ -1314,7 +1314,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_types"
 version = "0.4.2"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "rustc-hash",
  "serde",
@@ -1324,7 +1324,7 @@ dependencies = [
 [[package]]
 name = "oxc_coverage_v8"
 version = "0.5.0"
-source = "git+https://github.com/J-Floor/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
+source = "git+https://github.com/stanlrt/oxc-coverage?rev=9681fe0546392229c29279ea37fcf9afe1ae1351#9681fe0546392229c29279ea37fcf9afe1ae1351"
 dependencies = [
  "oxc_coverage_types",
  "rustc-hash",
@@ -2378,7 +2378,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "ub-runtime"
 version = "0.1.0"
-source = "git+https://github.com/J-Floor/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
+source = "git+https://github.com/stanlrt/ub-tools-rs?rev=90ef23ce1d48647f1fdb7dbc56331d1c893f11c8#90ef23ce1d48647f1fdb7dbc56331d1c893f11c8"
 dependencies = [
  "rayon",
  "sha2 0.10.9",

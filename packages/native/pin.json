@@ -87,8 +87,8 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-a9f8ed82b3e4",
-				"sourceDigest": "fe6b7ec1ff848ce93817a6e8a0ce9dd77d1b63ca2ba17641aa95ec6674014514",
+				"tag": "rust-tools-b2d50c71c9d3",
+				"sourceDigest": "367bb7724cdd4bbe84b4272a1802bc2a366865333854598e04a5e77ccfe80312",
 				"platforms": {
 					"linux-x64": {
 						"asset": "vite-hooks-linux-x64.node",
@@ -104,7 +104,7 @@
 					},
 					"win32-x64": {
 						"asset": "vite-hooks-win32-x64.node",
-						"sha256": "f4798f3ffff0a55981d87b7df7989f4c28287885a026e9cc6fc05585daddc260"
+						"sha256": "c7cee9df71f82ae90c7d298afa78d137109ba467efa258095a4dcb77da4015ff"
 					}
 				}
 			}
@@ -120,24 +120,24 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-a9f8ed82b3e4",
-				"sourceDigest": "4d082d3570e1a07408a96fca740bdb38f657dbfbdb5fc1d041770612bc8ab659",
+				"tag": "rust-tools-b2d50c71c9d3",
+				"sourceDigest": "cd593a33c34a3b8e5a594dbe872a57cc72daff6eaf84374f2b75760830b1f219",
 				"platforms": {
 					"linux-x64": {
 						"asset": "jos-quality-linux-x64",
-						"sha256": "a2a08d45f7ac6bd83c37047e32754cfdd640520ea7542946080bb7a497b2eb01"
+						"sha256": "8982748820c5c3d956863af48492c1185279284d6a06dc8158d19b3f46d7a600"
 					},
 					"linux-arm64": {
 						"asset": "jos-quality-linux-arm64",
-						"sha256": "5a7faccb9ee308ebb2d0ce8d90b7dfcbeb4eadcb10d87ceb62d09179c370934d"
+						"sha256": "8dd8a8b4a31f3d0c6eb6514b7313c45fa9d9e82e2c137c6fa0a5ffbe77f2554e"
 					},
 					"darwin-arm64": {
 						"asset": "jos-quality-darwin-arm64",
-						"sha256": "6026dab0c1e2d426272243d8bf5db7d072e0b6fea30927c4596cc22480945d47"
+						"sha256": "ebbe3420a6d451296ad5c21ea0b3a4b39a0751ceea15a0d0ee6b2731a422b836"
 					},
 					"win32-x64": {
 						"asset": "jos-quality-win32-x64.exe",
-						"sha256": "8e6351b0e53a54288defbac387d632b4d1ccfdad9e47dd266e0d92bc430b6f4f"
+						"sha256": "f00c453f834de96a895b8c56962783339b98e6e246c3224026e961196edee5b6"
 					}
 				}
 			}
@@ -153,24 +153,24 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-a9f8ed82b3e4",
-				"sourceDigest": "3dcc6583b12cb55e4f79b984dabb4549c3487b92fb71106b9a488e405a3b2020",
+				"tag": "rust-tools-b2d50c71c9d3",
+				"sourceDigest": "4c507ebeef6da06a24410cb08b9e73191768093113ce6460e432a6ecabb441cd",
 				"platforms": {
 					"linux-x64": {
 						"asset": "jos-coverage-linux-x64",
-						"sha256": "707829a3986d24393a4b1956f36a01536976e327720177f73484afbcdabaf4d3"
+						"sha256": "a8878d747aaca2e08de2127e266fb4505833c12c884bf900d39bf3749880b759"
 					},
 					"linux-arm64": {
 						"asset": "jos-coverage-linux-arm64",
-						"sha256": "b221d813069d169b9e25974f0bf142f91fce3559c4fa461e9127fc3eed3b889e"
+						"sha256": "2cf34e06e58f39145c45bbb1d55b6145369dbdb6bf324d148bbef2ba3e21887d"
 					},
 					"darwin-arm64": {
 						"asset": "jos-coverage-darwin-arm64",
-						"sha256": "1b7a5926855f5f9a693aa1262fc64e1fb43348d63981f8b2dda5871ba1fb7701"
+						"sha256": "71f657abaf5c300a0a01ac9166c6862f51b004d48ef0bb051e6115942318349e"
 					},
 					"win32-x64": {
 						"asset": "jos-coverage-win32-x64.exe",
-						"sha256": "3710ed812d447fb99adcf8a3a4af3c87c36d8450e368520470a1b2a624d381df"
+						"sha256": "677b15367b44ec0da4501ec635219ac3ece6686255ea961afbab769ce3a32212"
 					}
 				}
 			}

@@ -21,7 +21,7 @@
 			"clsx": "^2.1.1",
 			"convex": "1.51.1",
 			"convex-solidjs": "0.0.3",
-			"convex-test": "https://github.com/J-Floor/convex-test/releases/download/jos-v0.0.76-2/convex-test-0.0.76.tgz",
+			"convex-test": "https://github.com/stanlrt/convex-test/releases/download/jos-v0.0.76-2/convex-test-0.0.76.tgz",
 			"fallow": "3.54.0",
 			"neverthrow": "8.2.0",
 			"happy-dom": "^21.0.4",

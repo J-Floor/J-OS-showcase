@@ -677,6 +677,22 @@ test("pasted HTML over the limit shows the count and cannot be saved", async () 
 	expect(call("tvContent:addConfigSlide")).toHaveLength(0);
 });
 
+test("a change of the pasted HTML counts its bytes once", async () => {
+	renderSheet();
+	fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+	await screen.findByRole("textbox", { name: "HTML" });
+	const pasted = "<p>counted once</p>";
+	const encode = vi.spyOn(TextEncoder.prototype, "encode");
+	typeInto("HTML", pasted);
+	expect(
+		await screen.findByText(`${pasted.length} of 400,000 bytes`)
+	).toBeInTheDocument();
+	expect(encode.mock.calls.filter(([text]) => text === pasted)).toHaveLength(
+		1
+	);
+	encode.mockRestore();
+});
+
 test("an upload is not discarded when the save merely fails to get through (the save may have gone through)", async () => {
 	convexMock.mutate.mockImplementation((name) => {
 		if (name === "tv:generateUploadUrl") return Promise.resolve(UPLOAD_URL);

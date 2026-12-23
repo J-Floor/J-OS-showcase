@@ -40,7 +40,7 @@ afterEach(() => {
 describe("turbo-test binary pin resolution", () => {
 	test("fails closed on unsupported platform or malformed digest", () => {
 		const pin: RunnerPin = {
-			repo: "J-Floor/turbo-test",
+			repo: "stanlrt/turbo-test",
 			tag: "jos-v0.8.10-1",
 			platforms: {
 				"linux-x64": {
@@ -69,7 +69,7 @@ describe("turbo-test binary pin resolution", () => {
 		const payload = new TextEncoder().encode("#!/bin/sh\necho ok\n");
 		const digest = sha256Hex(payload);
 		const pin: RunnerPin = {
-			repo: "J-Floor/turbo-test",
+			repo: "stanlrt/turbo-test",
 			tag: "jos-v0.8.10-1",
 			platforms: {
 				"linux-x64": { asset: "turbo-test-linux-x64", sha256: digest },
@@ -111,7 +111,7 @@ describe("turbo-test binary pin resolution", () => {
 		const expectedPayload = new TextEncoder().encode("good-binary");
 		const digest = sha256Hex(expectedPayload);
 		const pin: RunnerPin = {
-			repo: "J-Floor/turbo-test",
+			repo: "stanlrt/turbo-test",
 			tag: "jos-v0.8.10-1",
 			platforms: {
 				"linux-x64": { asset: "turbo-test-linux-x64", sha256: digest },
@@ -150,7 +150,7 @@ describe("turbo-test binary pin resolution", () => {
 		writeFileSync(path.join(staleDirectory, "turbo-test.exe"), "stale");
 
 		const pin: RunnerPin = {
-			repo: "J-Floor/turbo-test",
+			repo: "stanlrt/turbo-test",
 			tag: "jos-v0.8.10-1",
 			platforms: {
 				"win32-x64": {
