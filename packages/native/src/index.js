@@ -5,7 +5,7 @@
  * A released addon (the Solid compiler, Sass) comes from a J-Floor fork
  * release, pinned in pin.json by the archive's SHA-256, the addon binary's
  * SHA-256 and a digest of every file in the extracted distribution. The leak
- * scanner (leakproof) is a program pinned the same way.
+ * scanner (leak-lint) is a program pinned the same way.
  *
  * A source tool is built from this repository's crates: the Vite hooks addon
  * and the Rust binaries (jos-quality, jos-coverage). It is found by a digest

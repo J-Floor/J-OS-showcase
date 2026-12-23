@@ -88,7 +88,7 @@ pull before you push again. To build a tool yourself, install Rust and run
 `bun run native:build <tool>`.
 
 **Security.** CI runs a dependency audit. `bun run leaks` looks for secrets and
-personal data with [leakproof](https://github.com/stanlrt/leakproof), in CI and
+personal data with [leak-lint](https://github.com/stanlrt/leak-lint), in CI and
 before every `git push`.
 
 ## Runtime

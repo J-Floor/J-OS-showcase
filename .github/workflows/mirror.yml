@@ -43,8 +43,8 @@ jobs:
 
       # The install above runs no postinstall, so the scanner is fetched here
       # and checked against packages/native/pin.json.
-      - name: Install leakproof
-        run: bun packages/native/src/fetch.ts --only leakproof
+      - name: Install leak-lint
+        run: bun packages/native/src/fetch.ts --only leak-lint
 
       # A short-lived token from the org-owned "J-OS bot" GitHub App (not
       # tied to any person's account). This job scopes it to J-OS-showcase; the

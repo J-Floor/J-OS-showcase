@@ -20,7 +20,7 @@ const DEFAULT_REF = "origin/main";
 const SHOWCASE_REPOSITORY = "J-Floor/J-OS-showcase";
 
 type RunDeps = {
-	/** Another leakproof config, for tests. */
+	/** Another leak-lint config, for tests. */
 	config?: string;
 };
 

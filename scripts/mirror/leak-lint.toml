@@ -1,4 +1,4 @@
-# What the public mirror may contain. Read by leakproof through gate.ts.
+# What the public mirror may contain. Read by leak-lint through gate.ts.
 
 # Generated files: IDs and deployment names are not looked for here.
 ignore = ["bun.lock", "**/_generated/**"]

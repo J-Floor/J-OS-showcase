@@ -80,15 +80,15 @@ export function scanWorkingTree(
 }
 
 /**
- * The repository's leakproof config without the rules that find the planted
+ * The repository's leak-lint config without the rules that find the planted
  * key, written under `.git` in `repository` so that no scan reads it.
  */
 export function withoutSecretRule(repository: string): string {
 	const config = readFileSync(
-		join(import.meta.dir, "leakproof.toml"),
+		join(import.meta.dir, "leak-lint.toml"),
 		"utf8"
 	);
-	const path = join(repository, ".git", "leakproof.toml");
+	const path = join(repository, ".git", "leak-lint.toml");
 	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(
 		path,

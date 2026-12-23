@@ -1,5 +1,5 @@
 /**
- * How a denylist entry becomes a hash, for the builder. leakproof reads the
+ * How a denylist entry becomes a hash, for the builder. leak-lint reads the
  * same hashes; the gate tests build a list here and scan with it.
  */
 export type HashKind = "name" | "email" | "raw";

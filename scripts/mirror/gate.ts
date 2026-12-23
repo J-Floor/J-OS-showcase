@@ -1,6 +1,6 @@
 /**
- * The mirror gate. leakproof (https://github.com/stanlrt/leakproof) looks for
- * secrets and personal data with the rules in leakproof.toml, and a planted
+ * The mirror gate. leak-lint (https://github.com/stanlrt/leak-lint) looks for
+ * secrets and personal data with the rules in leak-lint.toml, and a planted
  * tree proves that every layer still fires.
  */
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -36,7 +36,7 @@ export type Finding = {
 };
 export type GateOptions = {
 	denylist: Set<string>;
-	/** The leakproof config; tests pass their own. */
+	/** The leak-lint config; tests pass their own. */
 	config?: string;
 	/** Scan only these files, relative to the directory. */
 	files?: readonly string[];
@@ -44,10 +44,10 @@ export type GateOptions = {
 	only?: "secrets";
 };
 
-const LEAKPROOF_CONFIG = join(import.meta.dir, "leakproof.toml");
-const DENYLIST_VARIABLE = "LEAKPROOF_DENYLIST";
-const LEAKPROOF_CLEAN = 0;
-const LEAKPROOF_FOUND = 1;
+const LEAK_LINT_CONFIG = join(import.meta.dir, "leak-lint.toml");
+const DENYLIST_VARIABLE = "LEAK_LINT_DENYLIST";
+const LEAK_LINT_CLEAN = 0;
+const LEAK_LINT_FOUND = 1;
 const GITLEAKS_ALLOW = ["gitleaks", "allow"].join(":");
 
 /**
@@ -70,15 +70,15 @@ export function parseDenylist(
 	return ok(new Set(lines));
 }
 
-type LeakproofRun = { args: string[]; input?: string; denylist?: string };
+type LeakLintRun = { args: string[]; input?: string; denylist?: string };
 
-/** What leakproof printed. Any exit but "clean" and "found" is an `Err`. */
-function leakproof({
+/** What leak-lint printed. Any exit but "clean" and "found" is an `Err`. */
+function leakLint({
 	args,
 	input = "",
 	denylist = "",
-}: LeakproofRun): Result<string, Error> {
-	return checkedReleaseBinary("leakproof")
+}: LeakLintRun): Result<string, Error> {
+	return checkedReleaseBinary("leak-lint")
 		.mapErr((message) => new Error(message))
 		.andThen((binary) =>
 			attempt(() =>
@@ -89,9 +89,9 @@ function leakproof({
 			)
 		)
 		.andThen(({ exitCode, stdout, stderr }) =>
-			exitCode === LEAKPROOF_CLEAN || exitCode === LEAKPROOF_FOUND
+			exitCode === LEAK_LINT_CLEAN || exitCode === LEAK_LINT_FOUND
 				? ok(stdout.toString())
-				: err(new Error(`leakproof: ${stderr.toString().trim()}`))
+				: err(new Error(`leak-lint: ${stderr.toString().trim()}`))
 		);
 }
 
@@ -100,24 +100,24 @@ export function shapeCovered(
 	lines: readonly string[]
 ): Result<boolean[], Error> {
 	if (lines.length === 0) return ok([]);
-	return leakproof({
-		args: ["shapes", "--config", LEAKPROOF_CONFIG],
+	return leakLint({
+		args: ["shapes", "--config", LEAK_LINT_CONFIG],
 		input: lines.map((line) => `${line}\n`).join(""),
 	}).andThen((output) => {
 		const layers = output.split("\n").slice(0, -1);
 		return layers.length === lines.length
 			? ok(layers.map((found) => found !== ""))
-			: err(new Error("leakproof answered for another number of lines."));
+			: err(new Error("leak-lint answered for another number of lines."));
 	});
 }
 
 /** The findings in a directory. A file whose path is on the denylist is shown as `<path redacted>`. */
 export function scan(
 	directory: string,
-	{ denylist, config = LEAKPROOF_CONFIG, files, only }: GateOptions
+	{ denylist, config = LEAK_LINT_CONFIG, files, only }: GateOptions
 ): Result<Finding[], Error> {
 	if (denylist.size === 0) return err(new Error("The denylist is empty."));
-	return leakproof({
+	return leakLint({
 		args: [
 			"scan",
 			directory,

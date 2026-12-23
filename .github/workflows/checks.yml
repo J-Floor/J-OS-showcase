@@ -161,7 +161,7 @@ jobs:
       # one that installs nothing. A step here, not its own job, so it adds
       # seconds rather than a billed runner minute.
       - name: Scan for secrets
-        uses: stanlrt/leakproof@594600c62fee6caa5c67e580b667801bff2d40f9 # v0.2.0
+        uses: stanlrt/leak-lint@94de57eb0755b44f8f31e2c1b36b99adec804b16 # v1.1.0
         with:
           only: secrets
 

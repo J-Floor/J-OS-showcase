@@ -13,7 +13,7 @@ import { nativeToolFetches } from "./tools.ts";
  * `--only <tool>` fetches that tool alone; an unknown name fails.
  *
  *   bun run native:fetch
- *   bun run native:fetch --only leakproof
+ *   bun run native:fetch --only leak-lint
  *   bun run native:fetch --archive solid-compiler=out/dom-expressions-compiler-linux-x64-gnu.tar.gz
  */
 
