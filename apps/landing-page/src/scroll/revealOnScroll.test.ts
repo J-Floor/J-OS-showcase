@@ -49,6 +49,7 @@ it("plays on the way down, stays when scrolled past, and replays after going bel
 	vi.stubGlobal("matchMedia", () => ({ matches: true }));
 	const state = stubObserver();
 	const element = document.createElement("div");
+	element.getAnimations = () => [];
 	revealOnScroll(element);
 	expect(element.hasAttribute("data-armed")).toBe(true);
 	state.callback?.([seen(0.5, 100)]);
@@ -67,4 +68,19 @@ it("leaves the content showing when motion is reduced", () => {
 	const element = document.createElement("div");
 	revealOnScroll(element);
 	expect(element.hasAttribute("data-armed")).toBe(false);
+});
+
+it("does not rewind an entrance that is itself moving the element below the line", () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	const state = stubObserver();
+	const element = document.createElement("div");
+	let playState: AnimationPlayState = "running";
+	element.getAnimations = () => [{ playState } as Animation];
+	revealOnScroll(element);
+	state.callback?.([seen(0.1, 800)]);
+	state.callback?.([seen(0, 848)]);
+	expect(element.hasAttribute("data-in")).toBe(true);
+	playState = "finished";
+	state.callback?.([seen(0, 900)]);
+	expect(element.hasAttribute("data-in")).toBe(false);
 });

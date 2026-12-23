@@ -177,325 +177,329 @@ $phone: (
 
 /* The mosaic: every photo is a full-screen layer clipped to its slot. */
 
-.track[data-live] {
-	/* Every stage eases in and out: smoothstep of its own 0 to 1. */
+@media screen {
+	.track[data-live] {
+		/* Every stage eases in and out: smoothstep of its own 0 to 1. */
 
-	/* One long scroll in three parts (lengths in world/timeline.ts): the people story, the space, the world. */
-	--sp: clamp(0, calc(var(--progress, 0) * 2.35), 1);
-	--ss: clamp(0, calc((var(--progress, 0) - 0.2553) / 0.3546), 1);
-	--sw: clamp(0, calc((var(--progress, 0) - 0.5745) / 0.4255), 1);
-	--intro: calc(var(--sp) * 1.4);
+		/* One long scroll in three parts (lengths in world/timeline.ts): the people story, the space, the world. */
+		--sp: clamp(0, calc(var(--progress, 0) * 2.35), 1);
+		--ss: clamp(0, calc((var(--progress, 0) - 0.2553) / 0.3546), 1);
+		--sw: clamp(0, calc((var(--progress, 0) - 0.5745) / 0.4255), 1);
+		--intro: calc(var(--sp) * 1.4);
 
-	/* How visible the opening statement is; the dimming behind it follows. */
-	--ov: clamp(0, calc((0.22 - var(--intro)) / 0.1), 1);
-	--a-raw: clamp(0, calc((var(--intro) - 0.14) / 0.14), 1);
-	--a: calc(var(--a-raw) * var(--a-raw) * (3 - 2 * var(--a-raw)));
+		/* How visible the opening statement is; the dimming behind it follows. */
+		--ov: clamp(0, calc((0.22 - var(--intro)) / 0.1), 1);
+		--a-raw: clamp(0, calc((var(--intro) - 0.14) / 0.14), 1);
+		--a: calc(var(--a-raw) * var(--a-raw) * (3 - 2 * var(--a-raw)));
 
-	.stage {
-		position: sticky;
-		inset-block-start: 0;
-		display: block;
-		block-size: 100svb;
-		margin-inline: 0;
-		overflow: hidden;
-		background: var(--site-deep);
-	}
-
-	.scene {
-		--e: 0;
-		--t-raw: clamp(
-			0,
-			calc((var(--intro) - 0.25 - var(--i) * 0.02) / 0.08),
-			1
-		);
-		--t: calc(var(--t-raw) * var(--t-raw) * (3 - 2 * var(--t-raw)));
-
-		position: absolute;
-		inset: 0;
-		z-index: var(--i);
-		background: none;
-		opacity: var(--t);
-		clip-path: inset(
-			calc((1 - var(--e)) * var(--top) * 1%)
-				calc((1 - var(--e)) * var(--right) * 1%)
-				calc((1 - var(--e)) * var(--bottom) * 1%)
-				calc((1 - var(--e)) * var(--left) * 1%) round
-				calc((1 - var(--e)) * 1rem)
-		);
-
-		@include slot-vars($desktop);
-
-		&[data-index="0"] {
-			--e: calc(1 - var(--a));
-			--t: 1;
-		}
-	}
-
-	/* The photo shrinks into its slot while the clip closes around it. */
-	.frame {
-		position: absolute;
-		inset: 0;
-		overflow: visible;
-		transform: translate(
-				calc((var(--cx) - 0.5) * (1 - var(--e)) * 100%),
-				calc((var(--cy) - 0.5) * (1 - var(--e)) * 100%)
-			)
-			scale(calc(var(--m) + (1 - var(--m)) * var(--e)));
-
-		& img {
-			block-size: 100%;
-			aspect-ratio: auto;
-			filter: grayscale(1) brightness(calc(1 - var(--ov) * 0.46));
-		}
-	}
-
-	/* The captions are for the plain list; here the statement and the pictures speak. */
-	.scene figcaption {
-		display: none;
-	}
-
-	/* The opening statement: huge, heavy and centred on the photo. */
-	.overture {
-		position: absolute;
-		inset: 0;
-		z-index: 20;
-		display: grid;
-		gap: var(--space-md);
-		place-content: center;
-		justify-items: center;
-		margin: 0;
-		padding: var(--site-gutter);
-		text-align: center;
-		opacity: var(--ov);
-		pointer-events: none;
-		transform: translateY(calc((1 - var(--ov)) * -3rem));
-	}
-
-	/* Phone: the words are gone by the time the photo is half lit again, so they never ghost over the brightening crowd. */
-	@media (width <= 42rem) {
-		.overture {
-			opacity: clamp(0, calc((var(--ov) - 0.5) * 2), 1);
-		}
-	}
-
-	/* A soft shade behind the words, so they stay readable over the busiest part of the photo. */
-	.overture::before {
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background: radial-gradient(
-			ellipse at center,
-			rgb(22 22 22 / 22%),
-			rgb(22 22 22 / 8%) 60%,
-			transparent 80%
-		);
-		content: "";
-	}
-
-	.overtureTitle {
-		display: block;
-		font-size: clamp(3.5rem, 15vi, 14rem);
-		font-weight: 800;
-		letter-spacing: -0.055em;
-		line-height: 0.86;
-	}
-
-	.overtureLine {
-		display: block;
-		white-space: pre-line;
-		max-inline-size: 40ch;
-		font-size: var(--text-intro);
-		font-weight: var(--weight-medium);
-		line-height: var(--leading-ui);
-	}
-
-	/* Once all the tiles are in place and have held for a beat, scrolling pans sideways to a second mosaic: one big card ringed by four pictures. The card opens to full screen and the page scrolls on from there. */
-
-	--pan-raw: clamp(0, calc((var(--sp) - 0.3) / 0.18), 1);
-	--pan: calc(var(--pan-raw) * var(--pan-raw) * (3 - 2 * var(--pan-raw)));
-	--o-raw: clamp(0, calc((var(--sp) - 0.44) / 0.42), 1);
-	--o: calc(var(--o-raw) * var(--o-raw) * (3 - 2 * var(--o-raw)));
-
-	block-size: 1410svb;
-
-	.world {
-		position: absolute;
-		inset: 0;
-		display: block;
-		transform: translateX(calc(var(--pan) * -100%));
-	}
-
-	.chapter {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		display: block;
-		overflow: hidden;
-		background: var(--site-deep);
-		pointer-events: none;
-		transform: translateX(calc((1 - var(--pan)) * 100%));
-	}
-
-	.chapterTile {
-		position: absolute;
-		overflow: hidden;
-		border-radius: 1rem;
-		background: var(--site-panel);
-
-		@include slot-box($desktop);
-
-		& img {
+		.stage {
+			position: sticky;
+			inset-block-start: 0;
 			display: block;
-			inline-size: 100%;
-			block-size: 100%;
-			object-fit: cover;
-			object-position: var(--photo-position, 50% 50%);
-			filter: grayscale(1);
+			block-size: 100svb;
+			margin-inline: 0;
+			overflow: hidden;
+			background: var(--site-deep);
 		}
-	}
 
-	/* The map of the space and the world, drawn by script (see world/mapStage.ts) over the card, clipped with it. */
-	.mapCanvas {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		display: block;
-		inline-size: 100%;
-		block-size: 100%;
-		pointer-events: none;
-	}
+		.scene {
+			--e: 0;
+			--t-raw: clamp(
+				0,
+				calc((var(--intro) - 0.25 - var(--i) * 0.02) / 0.08),
+				1
+			);
+			--t: calc(var(--t-raw) * var(--t-raw) * (3 - 2 * var(--t-raw)));
 
-	/* The few city names of the Europe map, placed by script next to their dots. */
-	.mapLabels {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		pointer-events: none;
-
-		& > span {
 			position: absolute;
-			opacity: var(--show, 0);
-			inset: 0 auto auto 0;
+			inset: 0;
+			z-index: var(--i);
+			background: none;
+			opacity: var(--t);
+			clip-path: inset(
+				calc((1 - var(--e)) * var(--top) * 1%)
+					calc((1 - var(--e)) * var(--right) * 1%)
+					calc((1 - var(--e)) * var(--bottom) * 1%)
+					calc((1 - var(--e)) * var(--left) * 1%) round
+					calc((1 - var(--e)) * 1rem)
+			);
+
+			@include slot-vars($desktop);
+
+			&[data-index="0"] {
+				--e: calc(1 - var(--a));
+				--t: 1;
+			}
+		}
+
+		/* The photo shrinks into its slot while the clip closes around it. */
+		.frame {
+			position: absolute;
+			inset: 0;
+			overflow: visible;
 			transform: translate(
-				calc(var(--x, 0px) + 0.9rem),
-				calc(var(--y, 0px) - 50%)
-			);
-			color: var(--site-text);
-			font-family: var(--button-font);
-			font-size: 1rem;
-			font-weight: var(--weight-strong);
-			letter-spacing: var(--button-tracking);
-			text-transform: var(--button-case);
-			white-space: nowrap;
+					calc((var(--cx) - 0.5) * (1 - var(--e)) * 100%),
+					calc((var(--cy) - 0.5) * (1 - var(--e)) * 100%)
+				)
+				scale(calc(var(--m) + (1 - var(--m)) * var(--e)));
+
+			& img {
+				block-size: 100%;
+				aspect-ratio: auto;
+				filter: grayscale(1) brightness(calc(1 - var(--ov) * 0.46));
+			}
 		}
-	}
 
-	/* The card is the people's window again; it opens the way the people did. */
-	.chapterWindow {
-		position: absolute;
-		inset: 0;
-		overflow: hidden;
-		clip-path: inset(
-			calc((1 - var(--o)) * var(--top) * 1%)
-				calc((1 - var(--o)) * var(--right) * 1%)
-				calc((1 - var(--o)) * var(--bottom) * 1%)
-				calc((1 - var(--o)) * var(--left) * 1%) round
-				calc((1 - var(--o)) * 1rem)
-		);
+		/* The captions are for the plain list; here the statement and the pictures speak. */
+		.scene figcaption {
+			display: none;
+		}
 
-		@include slot-vars($desktop);
-	}
+		/* The opening statement: huge, heavy and centred on the photo. */
+		.overture {
+			position: absolute;
+			inset: 0;
+			z-index: 20;
+			display: grid;
+			gap: var(--space-md);
+			place-content: center;
+			justify-items: center;
+			margin: 0;
+			padding: var(--site-gutter);
+			text-align: center;
+			opacity: var(--ov);
+			pointer-events: none;
+			transform: translateY(calc((1 - var(--ov)) * -3rem));
+		}
 
-	.chapterFrame {
-		position: absolute;
-		inset: 0;
-		transform: translate(
-				calc((var(--cx) - 0.5) * (1 - var(--o)) * 100%),
-				calc((var(--cy) - 0.5) * (1 - var(--o)) * 100%)
-			)
-			scale(calc(var(--m) + (1 - var(--m)) * var(--o)));
+		/* Phone: the words are gone by the time the photo is half lit again, so they never ghost over the brightening crowd. */
+		@media (width <= 42rem) {
+			.overture {
+				opacity: clamp(0, calc((var(--ov) - 0.5) * 2), 1);
+			}
+		}
 
-		& img {
+		/* A soft shade behind the words, so they stay readable over the busiest part of the photo. */
+		.overture::before {
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			background: radial-gradient(
+				ellipse at center,
+				rgb(22 22 22 / 22%),
+				rgb(22 22 22 / 8%) 60%,
+				transparent 80%
+			);
+			content: "";
+		}
+
+		.overtureTitle {
+			display: block;
+			font-size: clamp(3.5rem, 15vi, 14rem);
+			font-weight: 800;
+			letter-spacing: -0.055em;
+			line-height: 0.86;
+		}
+
+		.overtureLine {
+			display: block;
+			white-space: pre-line;
+			max-inline-size: 40ch;
+			font-size: var(--text-intro);
+			font-weight: var(--weight-medium);
+			line-height: var(--leading-ui);
+		}
+
+		/* Once all the tiles are in place and have held for a beat, scrolling pans sideways to a second mosaic: one big card ringed by four pictures. The card opens to full screen and the page scrolls on from there. */
+
+		--pan-raw: clamp(0, calc((var(--sp) - 0.3) / 0.18), 1);
+		--pan: calc(var(--pan-raw) * var(--pan-raw) * (3 - 2 * var(--pan-raw)));
+		--o-raw: clamp(0, calc((var(--sp) - 0.44) / 0.42), 1);
+		--o: calc(var(--o-raw) * var(--o-raw) * (3 - 2 * var(--o-raw)));
+
+		block-size: 1410svb;
+
+		.world {
+			position: absolute;
+			inset: 0;
+			display: block;
+			transform: translateX(calc(var(--pan) * -100%));
+		}
+
+		.chapter {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			display: block;
+			overflow: hidden;
+			background: var(--site-deep);
+			pointer-events: none;
+			transform: translateX(calc((1 - var(--pan)) * 100%));
+		}
+
+		.chapterTile {
+			position: absolute;
+			overflow: hidden;
+			border-radius: 1rem;
+			background: var(--site-panel);
+
+			@include slot-box($desktop);
+
+			& img {
+				display: block;
+				inline-size: 100%;
+				block-size: 100%;
+				object-fit: cover;
+				object-position: var(--photo-position, 50% 50%);
+				filter: grayscale(1);
+			}
+		}
+
+		/* The map of the space and the world, drawn by script (see world/mapStage.ts) over the card, clipped with it. */
+		.mapCanvas {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
 			display: block;
 			inline-size: 100%;
 			block-size: 100%;
-			object-fit: cover;
-			object-position: var(--photo-position, 50% 50%);
-			filter: grayscale(1);
+			pointer-events: none;
 		}
-	}
 
-	/* S.4: the map rides in the card, then steps aside for the words. */
-	.chapterFrame[data-map="true"]::after {
-		content: "";
-		position: absolute;
-		inset: 0;
-		background: rgb(22 22 22);
+		/* The few city names of the Europe map, placed by script next to their dots. */
+		.mapLabels {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			pointer-events: none;
 
-		/* A flat dark layer deepens with the zoom; cheaper than re-filtering the photo each frame. */
-		opacity: clamp(
-			0,
-			calc(
-				0.76 + (0.45 * var(--o) + 0.2 * var(--ss)) * 0.24 + var(--sw) *
-					0.3
-			),
-			1
-		);
-	}
+			& > span {
+				position: absolute;
+				opacity: var(--show, 0);
+				inset: 0 auto auto 0;
+				transform: translate(
+					calc(var(--x, 0px) + 0.9rem),
+					calc(var(--y, 0px) - 50%)
+				);
+				color: var(--site-text);
+				font-family: var(--button-font);
+				font-size: 1rem;
+				font-weight: var(--weight-strong);
+				letter-spacing: var(--button-tracking);
+				text-transform: var(--button-case);
+				white-space: nowrap;
+			}
+		}
 
-	.chapterMap {
-		--se: clamp(0, calc(var(--ss) * 4), 1);
-		--step: calc(var(--se) * var(--se) * (3 - 2 * var(--se)));
-
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-
-		/* Only a box: the map canvas below reads where it is and draws the map there. */
-		visibility: hidden;
-		transform: translate(calc(var(--step) * 20%), 0)
-			scale(
-				calc(
-					(1.5 + (1 - var(--o)) * 0.7) / 2.2 *
-						(1 - var(--step) * 0.08)
-				)
+		/* The card is the people's window again; it opens the way the people did. */
+		.chapterWindow {
+			position: absolute;
+			inset: 0;
+			overflow: hidden;
+			clip-path: inset(
+				calc((1 - var(--o)) * var(--top) * 1%)
+					calc((1 - var(--o)) * var(--right) * 1%)
+					calc((1 - var(--o)) * var(--bottom) * 1%)
+					calc((1 - var(--o)) * var(--left) * 1%) round
+					calc((1 - var(--o)) * 1rem)
 			);
 
-		/* Centred by position, not by the grid: a box wider than the card would otherwise start at its edge and push Zurich off centre. */
-		& > div {
-			position: absolute;
-			inset: 50% auto auto 50%;
-			inline-size: auto;
-			block-size: 220%;
-			max-block-size: none;
-			translate: -50% -50%;
+			@include slot-vars($desktop);
 		}
 
-		@media (width <= 42rem) {
-			transform: translate(0, calc(var(--step) * 22%))
+		.chapterFrame {
+			position: absolute;
+			inset: 0;
+			transform: translate(
+					calc((var(--cx) - 0.5) * (1 - var(--o)) * 100%),
+					calc((var(--cy) - 0.5) * (1 - var(--o)) * 100%)
+				)
+				scale(calc(var(--m) + (1 - var(--m)) * var(--o)));
+
+			& img {
+				display: block;
+				inline-size: 100%;
+				block-size: 100%;
+				object-fit: cover;
+				object-position: var(--photo-position, 50% 50%);
+				filter: grayscale(1);
+			}
+		}
+
+		/* S.4: the map rides in the card, then steps aside for the words. */
+		.chapterFrame[data-map="true"]::after {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background: rgb(22 22 22);
+
+			/* A flat dark layer deepens with the zoom; cheaper than re-filtering the photo each frame. */
+			opacity: clamp(
+				0,
+				calc(
+					0.76 + (0.45 * var(--o) + 0.2 * var(--ss)) * 0.24 +
+						var(--sw) * 0.3
+				),
+				1
+			);
+		}
+
+		.chapterMap {
+			--se: clamp(0, calc(var(--ss) * 4), 1);
+			--step: calc(var(--se) * var(--se) * (3 - 2 * var(--se)));
+
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+
+			/* Only a box: the map canvas below reads where it is and draws the map there. */
+			visibility: hidden;
+			transform: translate(calc(var(--step) * 20%), 0)
 				scale(
 					calc(
 						(1.5 + (1 - var(--o)) * 0.7) / 2.2 *
-							(1 - var(--step) * 0.12)
+							(1 - var(--step) * 0.08)
 					)
 				);
-		}
-	}
 
-	@media (width <= 42rem) {
-		.chapterTile {
-			@include slot-box($phone);
+			/* Centred by position, not by the grid: a box wider than the card would otherwise start at its edge and push Zurich off centre. */
+			& > div {
+				position: absolute;
+				inset: 50% auto auto 50%;
+				inline-size: auto;
+				block-size: 220%;
+				max-block-size: none;
+				translate: -50% -50%;
+			}
+
+			@media (width <= 42rem) {
+				transform: translate(0, calc(var(--step) * 22%))
+					scale(
+						calc(
+							(1.5 + (1 - var(--o)) * 0.7) / 2.2 *
+								(1 - var(--step) * 0.12)
+						)
+					);
+			}
 		}
 
-		.chapterWindow {
-			@include slot-vars($phone);
+		@media (width <= 42rem) {
+			.chapterTile {
+				@include slot-box($phone);
+			}
+
+			.chapterWindow {
+				@include slot-vars($phone);
+			}
 		}
 	}
 }
 
 @media (width <= 42rem) {
-	.track[data-live] .scene {
-		@include slot-vars($phone);
+	@media screen {
+		.track[data-live] .scene {
+			@include slot-vars($phone);
+		}
 	}
 }
 
@@ -511,11 +515,13 @@ $phone: (
  * world/timeline.ts: 11.3 screens, the world from 5.3).
  */
 @media (width <= 42rem) {
-	:global([data-space="b"]) .track[data-live] {
-		--sp: clamp(0, calc(var(--progress, 0) * 1.8833), 1);
-		--ss: clamp(0, calc((var(--progress, 0) - 0.3186) / 0.4425), 1);
-		--sw: clamp(0, calc((var(--progress, 0) - 0.469) / 0.531), 1);
+	@media screen {
+		:global([data-space="b"]) .track[data-live] {
+			--sp: clamp(0, calc(var(--progress, 0) * 1.8833), 1);
+			--ss: clamp(0, calc((var(--progress, 0) - 0.3186) / 0.4425), 1);
+			--sw: clamp(0, calc((var(--progress, 0) - 0.469) / 0.531), 1);
 
-		block-size: 1130svb;
+			block-size: 1130svb;
+		}
 	}
 }

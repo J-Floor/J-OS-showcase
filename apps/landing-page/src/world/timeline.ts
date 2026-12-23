@@ -34,6 +34,11 @@ function part(
 	return Math.min(1, Math.max(0, (progress * screens - start) / length));
 }
 
+/** The progress of the stage (0 to 1) at which the world scroll is `world` of the way through. */
+export function progressAtWorld(world: number, timeline = fullTimeline) {
+	return (timeline.worldStart + world * WORLD_SCREENS) / timeline.screens;
+}
+
 /** How far along each part of the stage is, 0 to 1. */
 export function phasesOf(progress: number, timeline = fullTimeline) {
 	const { screens, worldStart } = timeline;

@@ -161,122 +161,132 @@
  * is at full width, and what is left then goes around it.
  */
 
-:global([data-live]) .backers {
-	--edge: clamp(var(--space-xs), 2svb, var(--space-lg));
+@media screen {
+	:global([data-live]) .backers {
+		--edge: clamp(var(--space-xs), 2svb, var(--space-lg));
 
-	position: absolute;
-	inset: 0;
-	z-index: 6;
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
-	gap: var(--edge);
-	visibility: hidden;
-	padding: calc(var(--site-header-height) + var(--space-xs))
-		var(--site-gutter) var(--edge);
-	pointer-events: none;
-
-	a {
-		pointer-events: auto;
-	}
-
-	.mapSlot {
-		display: block;
-		flex: 1 1 0;
-		min-block-size: 0;
-		max-block-size: calc((100vi - 2 * var(--site-gutter)) * 0.6);
-	}
-
-	.heading {
-		flex: none;
-		opacity: clamp(0, calc(var(--tiers, 0) * 8), 1);
-		transform: translateY(
-			calc((1 - clamp(0, calc(var(--tiers, 0) * 8), 1)) * 1.5rem)
-		);
-	}
-
-	.title {
-		max-inline-size: none;
-		font-size: clamp(1.75rem, 8vi, 4.5rem);
-	}
-
-	.lead {
-		font-size: var(--text-small);
-	}
-
-	.groups {
-		flex: none;
-		display: grid;
+		position: absolute;
+		inset: 0;
+		z-index: 6;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
 		gap: var(--edge);
-	}
+		padding: calc(var(--site-header-height) + var(--space-xs))
+			var(--site-gutter) var(--edge);
+		pointer-events: none;
 
-	.group {
-		--reveal: clamp(
-			0,
-			calc((var(--tiers, 0) - var(--i, 0) * 0.4) / 0.6),
-			1
-		);
-
-		min-inline-size: 0;
-		opacity: var(--reveal);
-		transform: translateY(calc((1 - var(--reveal)) * 1.5rem));
-
-		&:nth-child(2) {
-			--i: 1;
+		.mapSlot {
+			display: block;
+			flex: 1 1 0;
+			min-block-size: 0;
+			max-block-size: calc((100vi - 2 * var(--site-gutter)) * 0.6);
 		}
-	}
 
-	.groupTitle {
-		padding-block: var(--space-xs);
-		font-size: 0.625rem;
-	}
+		.heading {
+			flex: none;
+			opacity: clamp(0, calc(var(--tiers, 0) * 8), 1);
+			transform: translateY(
+				calc((1 - clamp(0, calc(var(--tiers, 0) * 8), 1)) * 1.5rem)
+			);
+		}
 
-	.list {
-		gap: 0 clamp(0.75rem, 1.5svb, 1.5rem);
-	}
+		.title {
+			max-inline-size: none;
+			font-size: clamp(1.75rem, 8vi, 4.5rem);
+		}
 
-	.item a {
-		min-block-size: calc(2.5rem * var(--logo-k));
-		padding: 0.125rem 0.4375rem;
-	}
+		.lead {
+			font-size: var(--text-small);
+		}
 
-	/* The event partners drift in two rows, one each way, the logos repeated once so each band loops. */
-	.group[data-moving="true"] {
-		.marquee {
+		.groups {
+			flex: none;
 			display: grid;
-			grid-auto-flow: column;
-			grid-auto-columns: max-content;
-			overflow: clip;
-			inline-size: 100%;
+			gap: var(--edge);
+		}
+
+		.group {
+			--reveal: clamp(
+				0,
+				calc((var(--tiers, 0) - var(--i, 0) * 0.4) / 0.6),
+				1
+			);
+
+			min-inline-size: 0;
+			opacity: var(--reveal);
+			transform: translateY(calc((1 - var(--reveal)) * 1.5rem));
+
+			&:nth-child(2) {
+				--i: 1;
+			}
+		}
+
+		.groupTitle {
+			padding-block: var(--space-xs);
+			font-size: 0.625rem;
 		}
 
 		.list {
-			display: grid;
-			grid-auto-flow: column;
-			grid-template-rows: auto;
-			justify-content: start;
-			gap: 0 var(--space-lg);
-			padding-inline-end: var(--space-lg);
-			animation: drift 60s linear infinite;
-		}
-
-		/* The second row drifts the other way. */
-		.marquee[data-direction="right"] .list {
-			animation-direction: reverse;
-		}
-
-		.copy {
-			display: grid;
+			gap: 0 clamp(0.75rem, 1.5svb, 1.5rem);
 		}
 
 		.item a {
-			min-block-size: calc(2.25rem * var(--logo-k));
+			min-block-size: calc(2.5rem * var(--logo-k));
+			padding: 0.125rem 0.4375rem;
+		}
+
+		/* The event partners drift in two rows, one each way, the logos repeated once so each band loops. */
+		.group[data-moving="true"] {
+			.marquee {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: max-content;
+				overflow: clip;
+				inline-size: 100%;
+			}
+
+			.list {
+				display: grid;
+				grid-auto-flow: column;
+				grid-template-rows: auto;
+				justify-content: start;
+				gap: 0 var(--space-lg);
+				padding-inline-end: var(--space-lg);
+				animation: drift 60s linear infinite;
+			}
+
+			/* The second row drifts the other way. */
+			.marquee[data-direction="right"] .list {
+				animation-direction: reverse;
+			}
+
+			.copy {
+				display: grid;
+			}
+
+			.item a {
+				min-block-size: calc(2.25rem * var(--logo-k));
+			}
 		}
 	}
 }
 
-:global([data-live][data-tiers]) .backers {
-	visibility: visible;
+/*
+ * Before the tiers come in, the section is only transparent, never hidden:
+ * a keyboard or a screen reader reaches every partner (world/followFocus.ts
+ * scrolls to them). Only taps have to wait.
+ */
+@media screen {
+	:global([data-live][data-tiers]) .backers a {
+		pointer-events: auto;
+	}
+}
+
+@media screen {
+	:global([data-live]:not([data-tiers])) .backers :is(.track, .list) {
+		animation-play-state: paused;
+	}
 }
 
 @keyframes drift {
@@ -287,36 +297,38 @@
 
 @media (width > 42rem) {
 	/* The title, the map, the tiers; the logos grow with the screen's height. */
-	:global([data-live]) .backers {
-		--logo-k: 0.8;
+	@media screen {
+		:global([data-live]) .backers {
+			--logo-k: 0.8;
 
-		@media (height >= 50rem) {
-			--logo-k: 0.9;
-		}
+			@media (height >= 50rem) {
+				--logo-k: 0.9;
+			}
 
-		@media (height >= 62rem) {
-			--logo-k: 1.15;
-		}
+			@media (height >= 62rem) {
+				--logo-k: 1.15;
+			}
 
-		@media (height >= 67rem) {
-			--logo-k: 1.3;
-		}
+			@media (height >= 67rem) {
+				--logo-k: 1.3;
+			}
 
-		@media (height >= 85rem) {
-			--logo-k: 1.6;
-		}
+			@media (height >= 85rem) {
+				--logo-k: 1.6;
+			}
 
-		.heading {
-			justify-items: center;
-			text-align: center;
-		}
+			.heading {
+				justify-items: center;
+				text-align: center;
+			}
 
-		.title {
-			font-size: clamp(2rem, 3.4vi, 3.5rem);
-		}
+			.title {
+				font-size: clamp(2rem, 3.4vi, 3.5rem);
+			}
 
-		.lead {
-			font-size: var(--text-intro);
+			.lead {
+				font-size: var(--text-intro);
+			}
 		}
 	}
 }
@@ -327,54 +339,56 @@
  * aside for the map.
  */
 @media (width > 42rem) and (height <= 30rem) {
-	:global([data-live]) .backers {
-		--logo-k: 0.6;
+	@media screen {
+		:global([data-live]) .backers {
+			--logo-k: 0.6;
 
-		.lead {
-			display: none;
-		}
+			.lead {
+				display: none;
+			}
 
-		.title {
-			font-size: 1.5rem;
-		}
+			.title {
+				font-size: 1.5rem;
+			}
 
-		/* Each tier's name sits beside its logos rather than above them. */
-		.group {
-			display: grid;
-			grid-template-columns: 7rem minmax(0, 1fr);
-			align-items: center;
-			border-block-start: var(--rule-width) solid var(--site-rule);
-		}
+			/* Each tier's name sits beside its logos rather than above them. */
+			.group {
+				display: grid;
+				grid-template-columns: 7rem minmax(0, 1fr);
+				align-items: center;
+				border-block-start: var(--rule-width) solid var(--site-rule);
+			}
 
-		.groupTitle {
-			padding-block: 0;
-			border-block-start: 0;
-		}
+			.groupTitle {
+				padding-block: 0;
+				border-block-start: 0;
+			}
 
-		.track {
-			display: grid;
-			min-inline-size: 0;
-		}
+			.track {
+				display: grid;
+				min-inline-size: 0;
+			}
 
-		.group .marquee {
-			display: grid;
-			grid-auto-flow: column;
-			grid-auto-columns: max-content;
-			overflow: clip;
-			inline-size: 100%;
-		}
+			.group .marquee {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: max-content;
+				overflow: clip;
+				inline-size: 100%;
+			}
 
-		.group .list {
-			display: grid;
-			grid-auto-flow: column;
-			justify-content: start;
-			gap: 0 var(--space-lg);
-			padding-inline-end: var(--space-lg);
-			animation: drift 60s linear infinite;
-		}
+			.group .list {
+				display: grid;
+				grid-auto-flow: column;
+				justify-content: start;
+				gap: 0 var(--space-lg);
+				padding-inline-end: var(--space-lg);
+				animation: drift 60s linear infinite;
+			}
 
-		.group .copy {
-			display: grid;
+			.group .copy {
+				display: grid;
+			}
 		}
 	}
 }
@@ -392,288 +406,301 @@
 }
 
 @media (width <= 42rem) {
-	:global([data-live]) .backers {
-		--heading-in: clamp(0, calc(var(--tiers, 0) * 8), 1);
+	@media screen {
+		:global([data-live]) .backers {
+			--heading-in: clamp(0, calc(var(--tiers, 0) * 8), 1);
 
-		.heading {
-			display: contents;
-		}
+			.heading {
+				display: contents;
+			}
 
-		.title,
-		.lead {
-			flex: none;
-			opacity: var(--heading-in);
-			transform: translateY(calc((1 - var(--heading-in)) * 1.5rem));
-		}
+			.title,
+			.lead {
+				flex: none;
+				opacity: var(--heading-in);
+				transform: translateY(calc((1 - var(--heading-in)) * 1.5rem));
+			}
 
-		/*
+			/*
 		 * The title arrives as the space words leave (`--sw`, the world part
 		 * of the stage), so the pull back to the whole world is never a dark
 		 * screen with nothing to read. It shows before the rest of the section.
 		 */
-		.title {
-			--heading-in: clamp(0, calc((var(--sw, 0) - 0.1) / 0.12), 1);
+			.title {
+				--heading-in: clamp(0, calc((var(--sw, 0) - 0.1) / 0.12), 1);
 
-			order: 1;
-			visibility: visible;
-			font-size: clamp(1.375rem, 7vi, 1.75rem);
-		}
+				order: 1;
+				font-size: clamp(1.375rem, 7vi, 1.75rem);
+			}
 
-		.mapSlot {
-			order: 2;
-		}
+			.mapSlot {
+				order: 2;
+			}
 
-		.lead {
-			order: 3;
-		}
+			.lead {
+				order: 3;
+			}
 
-		/* The logos get the larger share of what the title and lead leave. */
-		.groups {
-			order: 4;
-			flex: 1.4 1 0;
-			min-block-size: 0;
-			align-content: end;
-		}
-
-		:global([data-site-root]:not([data-backers="b"])) & {
-			/* The logos share the whole height left under the map: rows stretch, logos grow with them. */
+			/* The logos get the larger share of what the title and lead leave. */
 			.groups {
-				align-content: stretch;
-				grid-template-rows: minmax(0, 1fr);
-
-				.group {
-					display: grid;
-					grid-area: 1 / 1;
-					grid-template-rows: auto minmax(0, 1fr);
-					block-size: 100%;
-				}
-			}
-
-			.group:nth-child(1) {
-				--reveal: min(
-					clamp(0, calc((var(--tiers, 0) - 0.05) / 0.2), 1),
-					clamp(0, calc((0.6 - var(--tiers, 0)) / 0.1), 1)
-				);
-			}
-
-			.group:nth-child(2) {
-				--reveal: clamp(0, calc((var(--tiers, 0) - 0.55) / 0.15), 1);
-			}
-
-			.group .track,
-			.group .marquee {
-				display: block;
-				block-size: 100%;
+				order: 4;
+				flex: 1.4 1 0;
 				min-block-size: 0;
+				align-content: end;
 			}
 
-			/* The event partners are two bands: they share the height between them. */
-			.group[data-moving="true"] .track {
-				display: grid;
-				grid-template-rows: repeat(2, minmax(0, 1fr));
-			}
+			:global([data-site-root]:not([data-backers="b"])) & {
+				/* The logos share the whole height left under the map: rows stretch, logos grow with them. */
+				.groups {
+					align-content: stretch;
+					grid-template-rows: minmax(0, 1fr);
 
-			.group .list,
-			.group[data-moving="true"] .list {
-				display: grid;
-				grid-auto-flow: row;
-				grid-template-columns: repeat(3, minmax(0, 1fr));
-				gap: 0.25rem 0.5rem;
-				grid-auto-rows: minmax(0, 1fr);
-				place-items: center center;
-				block-size: 100%;
-				padding: 0;
-				animation: none;
-			}
+					.group {
+						display: grid;
+						grid-area: 1 / 1;
+						grid-template-rows: auto minmax(0, 1fr);
+						block-size: 100%;
+					}
+				}
 
-			.group .copy,
-			.group[data-moving="true"] .copy {
-				display: none;
-			}
+				.group:nth-child(1) {
+					--reveal: min(
+						clamp(0, calc((var(--tiers, 0) - 0.05) / 0.2), 1),
+						clamp(0, calc((0.6 - var(--tiers, 0)) / 0.1), 1)
+					);
+				}
 
-			.group .item {
-				inline-size: 100%;
-				block-size: 100%;
+				.group:nth-child(2) {
+					--reveal: clamp(
+						0,
+						calc((var(--tiers, 0) - 0.55) / 0.15),
+						1
+					);
+				}
 
-				a {
+				.group .track,
+				.group .marquee {
+					display: block;
+					block-size: 100%;
+					min-block-size: 0;
+				}
+
+				/* The event partners are two bands: they share the height between them. */
+				.group[data-moving="true"] .track {
+					display: grid;
+					grid-template-rows: repeat(2, minmax(0, 1fr));
+				}
+
+				.group .list,
+				.group[data-moving="true"] .list {
+					display: grid;
+					grid-auto-flow: row;
+					grid-template-columns: repeat(3, minmax(0, 1fr));
+					gap: 0.25rem 0.5rem;
+					grid-auto-rows: minmax(0, 1fr);
+					place-items: center center;
+					block-size: 100%;
+					padding: 0;
+					animation: none;
+				}
+
+				.group .copy,
+				.group[data-moving="true"] .copy {
+					display: none;
+				}
+
+				.group .item {
 					inline-size: 100%;
 					block-size: 100%;
-					min-block-size: 0;
-					padding: 0;
+
+					a {
+						inline-size: 100%;
+						block-size: 100%;
+						min-block-size: 0;
+						padding: 0;
+					}
+
+					img {
+						inline-size: min(
+							100%,
+							calc(var(--logo-width, 6rem) * 1.25)
+						);
+						block-size: min(
+							100%,
+							calc(var(--logo-height, 2rem) * 1.25)
+						);
+					}
 				}
 
-				img {
-					inline-size: min(
-						100%,
-						calc(var(--logo-width, 6rem) * 1.25)
-					);
-					block-size: min(
-						100%,
-						calc(var(--logo-height, 2rem) * 1.25)
-					);
-				}
-			}
-
-			.group[data-moving="true"] .list {
-				grid-auto-flow: row dense;
-				grid-template-columns: repeat(5, minmax(0, 1fr));
-				gap: 0.25rem 0.375rem;
-			}
-
-			.group[data-moving="true"] .item img {
-				inline-size: min(100%, calc(var(--logo-width, 6rem) * 0.8));
-				block-size: min(100%, calc(var(--logo-height, 2rem) * 0.8));
-			}
-
-			/* The one logo with a caption takes two cells, its name under it. */
-			.group[data-moving="true"] .item:has(.caption) {
-				grid-column: span 2;
-
-				a {
-					block-size: 100%;
-					flex-wrap: nowrap;
-					gap: 0.125rem;
-				}
-
-				/* In a short row the logo gives way so its name still fits under it. */
-				img {
-					flex: 0 1 auto;
-					min-block-size: 0;
-					block-size: calc(var(--logo-height, 2rem) * 0.8);
-				}
-			}
-
-			.caption {
-				font-size: 0.5rem;
-			}
-
-			// Short screens: tighter gaps and smaller logos; the rows still share the height they have.
-			@media (height <= 44rem) {
 				.group[data-moving="true"] .list {
-					gap: 0.125rem 0.375rem;
+					grid-auto-flow: row dense;
+					grid-template-columns: repeat(5, minmax(0, 1fr));
+					gap: 0.25rem 0.375rem;
 				}
 
 				.group[data-moving="true"] .item img {
-					inline-size: min(
-						100%,
-						calc(var(--logo-width, 6rem) * 0.55)
-					);
-					block-size: min(
-						100%,
-						calc(var(--logo-height, 2rem) * 0.55)
-					);
+					inline-size: min(100%, calc(var(--logo-width, 6rem) * 0.8));
+					block-size: min(100%, calc(var(--logo-height, 2rem) * 0.8));
 				}
 
-				.group[data-moving="true"] .item:has(.caption) img {
-					block-size: calc(var(--logo-height, 2rem) * 0.55);
+				/* The one logo with a caption takes two cells, its name under it. */
+				.group[data-moving="true"] .item:has(.caption) {
+					grid-column: span 2;
+
+					a {
+						block-size: 100%;
+						flex-wrap: nowrap;
+						gap: 0.125rem;
+					}
+
+					/* In a short row the logo gives way so its name still fits under it. */
+					img {
+						flex: 0 1 auto;
+						min-block-size: 0;
+						block-size: calc(var(--logo-height, 2rem) * 0.8);
+					}
+				}
+
+				.caption {
+					font-size: 0.5rem;
+				}
+
+				// Short screens: tighter gaps and smaller logos; the rows still share the height they have.
+				@media (height <= 44rem) {
+					.group[data-moving="true"] .list {
+						gap: 0.125rem 0.375rem;
+					}
+
+					.group[data-moving="true"] .item img {
+						inline-size: min(
+							100%,
+							calc(var(--logo-width, 6rem) * 0.55)
+						);
+						block-size: min(
+							100%,
+							calc(var(--logo-height, 2rem) * 0.55)
+						);
+					}
+
+					.group[data-moving="true"] .item:has(.caption) img {
+						block-size: calc(var(--logo-height, 2rem) * 0.55);
+					}
 				}
 			}
 		}
 	}
 
 	/*
-	 * A: the tier that has faded out takes no taps and no focus. The hand-off
+	 * A: the tier that has faded out takes no taps. The hand-off
 	 * point (`data-tiers`, from mapStage) sits inside the crossfade above.
 	 */
-	:global([data-site-root]:not([data-backers="b"]))
-		:global([data-live][data-tiers="sponsors"])
-		.backers
-		.group:nth-child(2),
-	:global([data-site-root]:not([data-backers="b"]))
-		:global([data-live][data-tiers="event-partners"])
-		.backers
-		.group:nth-child(1) {
-		visibility: hidden;
+	@media screen {
+		:global([data-site-root]:not([data-backers="b"]))
+			:global([data-live][data-tiers="sponsors"])
+			.backers
+			.group:nth-child(2)
+			a,
+		:global([data-site-root]:not([data-backers="b"]))
+			:global([data-live][data-tiers="event-partners"])
+			.backers
+			.group:nth-child(1)
+			a {
+			pointer-events: none;
+		}
 	}
 
-	:global([data-backers="b"]) :global([data-live]) .backers .group {
-		overflow: clip;
+	@media screen {
+		:global([data-backers="b"]) :global([data-live]) .backers .group {
+			overflow: clip;
 
-		.track {
-			display: flex;
-			flex-wrap: nowrap;
-			inline-size: max-content;
-			animation: drift-half 45s linear infinite;
-		}
-
-		.marquee,
-		.marquee[data-direction="right"] {
-			display: contents;
-		}
-
-		.list,
-		&[data-moving="true"] .list,
-		.marquee[data-direction="right"] .list {
-			display: flex;
-			flex: none;
-			flex-wrap: nowrap;
-			justify-content: start;
-			gap: 0 var(--space-lg);
-			padding-inline-end: var(--space-lg);
-			animation: none;
-		}
-
-		.copy {
-			display: flex;
-			flex-wrap: nowrap;
-		}
-
-		.item {
-			max-inline-size: none;
-
-			a {
-				flex-flow: row nowrap;
-				min-block-size: 2rem;
+			.track {
+				display: flex;
+				flex-wrap: nowrap;
+				inline-size: max-content;
+				animation: drift-half 45s linear infinite;
 			}
 
-			img {
-				inline-size: calc(var(--logo-width, 6rem) * 0.9);
-				block-size: calc(var(--logo-height, 2rem) * 0.9);
-				max-block-size: 2rem;
+			.marquee,
+			.marquee[data-direction="right"] {
+				display: contents;
 			}
-		}
 
-		&[data-moving="true"] .item img {
-			inline-size: calc(var(--logo-width, 6rem) * 0.7);
-			block-size: calc(var(--logo-height, 2rem) * 0.7);
-		}
+			.list,
+			&[data-moving="true"] .list,
+			.marquee[data-direction="right"] .list {
+				display: flex;
+				flex: none;
+				flex-wrap: nowrap;
+				justify-content: start;
+				gap: 0 var(--space-lg);
+				padding-inline-end: var(--space-lg);
+				animation: none;
+			}
 
-		/* One row: the first half, the second half, then both again. */
-		.marquee[data-direction="left"] .list {
-			order: 1;
-		}
+			.copy {
+				display: flex;
+				flex-wrap: nowrap;
+			}
 
-		.marquee[data-direction="right"] .list {
-			order: 2;
-		}
+			.item {
+				max-inline-size: none;
 
-		.marquee[data-direction="left"] .copy {
-			order: 3;
-		}
+				a {
+					flex-flow: row nowrap;
+					min-block-size: 2rem;
+				}
 
-		.marquee[data-direction="right"] .copy {
-			order: 4;
+				img {
+					inline-size: calc(var(--logo-width, 6rem) * 0.9);
+					block-size: calc(var(--logo-height, 2rem) * 0.9);
+					max-block-size: 2rem;
+				}
+			}
+
+			&[data-moving="true"] .item img {
+				inline-size: calc(var(--logo-width, 6rem) * 0.7);
+				block-size: calc(var(--logo-height, 2rem) * 0.7);
+			}
+
+			/* One row: the first half, the second half, then both again. */
+			.marquee[data-direction="left"] .list {
+				order: 1;
+			}
+
+			.marquee[data-direction="right"] .list {
+				order: 2;
+			}
+
+			.marquee[data-direction="left"] .copy {
+				order: 3;
+			}
+
+			.marquee[data-direction="right"] .copy {
+				order: 4;
+			}
 		}
 	}
 }
 
 @media (width <= 42rem) and (prefers-reduced-motion: reduce) {
 	/* Still: the same logos as a wrapped grid, no looping copy. */
-	:global([data-backers="b"]) :global([data-live]) .backers .group {
-		.track {
-			inline-size: auto;
-			animation: none;
-		}
+	@media screen {
+		:global([data-backers="b"]) :global([data-live]) .backers .group {
+			.track {
+				inline-size: auto;
+				animation: none;
+			}
 
-		.list,
-		.marquee[data-direction="right"] .list {
-			flex-wrap: wrap;
-			justify-content: center;
-			padding-inline-end: 0;
-		}
+			.list,
+			.marquee[data-direction="right"] .list {
+				flex-wrap: wrap;
+				justify-content: center;
+				padding-inline-end: 0;
+			}
 
-		.copy {
-			display: none;
+			.copy {
+				display: none;
+			}
 		}
 	}
 }

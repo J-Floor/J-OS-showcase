@@ -112,6 +112,24 @@ describe("client entry", () => {
 		);
 	});
 
+	it("keeps the very same cards when the refresh brings the same list", async () => {
+		const coming: WebsiteEvent = {
+			...prerendered,
+			startsAt: Date.parse("2099-12-03T17:00:00Z"),
+			endsAt: Date.parse("2099-12-03T19:00:00Z"),
+		};
+		mountPrerendered([coming]);
+		const card = document.querySelector("#events li");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(Response.json([coming]))
+		);
+		await import("./entry-client.tsx");
+		await settle();
+		expect(card).not.toBeNull();
+		expect(document.querySelector("#events li")).toBe(card);
+	});
+
 	it("keeps the prerendered list when the refresh is not OK", async () => {
 		mountPrerendered();
 		vi.stubGlobal(

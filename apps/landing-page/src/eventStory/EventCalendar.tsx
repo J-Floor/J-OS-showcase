@@ -1,26 +1,24 @@
-import { For, onCleanup, onMount, Show, type Component } from "solid-js";
+import { For, Show, type Component } from "solid-js";
 
-import type { HouseEvent } from "../content.ts";
+import { eventGroups, type HouseEvent } from "../content.ts";
 import { Card, GroupTitle, NoUpcoming } from "../EventCards.tsx";
-import { revealOnScroll } from "../scroll/revealOnScroll.ts";
 
-import { entriesOf, type Entry } from "./entries.ts";
 import styles from "./EventCalendar.module.scss";
 
-/** How many cards a row holds: the next few and the latest few. */
+/** How many cards a row holds on a wide screen; the highlights fill one row. */
 const PER_ROW = 4;
 
-function Row(props: { entries: Entry[]; now: number; title: string }) {
+function Row(props: { events: HouseEvent[]; now: number; title: string }) {
 	return (
-		<Show when={props.entries.length > 0}>
+		<Show when={props.events.length > 0}>
 			<GroupTitle>{props.title}</GroupTitle>
 			<ul class={styles.dealRow}>
-				<For each={props.entries}>
-					{(entry, index) => (
+				<For each={props.events}>
+					{(event, index) => (
 						<Card
-							event={entry.event}
+							event={event}
 							now={props.now}
-							order={index()}
+							order={index() % PER_ROW}
 						/>
 					)}
 				</For>
@@ -31,7 +29,7 @@ function Row(props: { entries: Entry[]; now: number; title: string }) {
 
 /**
  * The events calendar: each card drops in as it scrolls into view, one after
- * another within a row. The next events come first, then what just happened,
+ * another within a row. Every coming event is listed, then what just happened,
  * dimmed. Without motion it is a plain grid of cards.
  */
 export function EventCalendar(props: {
@@ -39,38 +37,21 @@ export function EventCalendar(props: {
 	events: HouseEvent[];
 	intro: Component;
 }) {
-	function entries() {
-		return entriesOf(props.events, props.now);
+	function groups() {
+		return eventGroups(props.events, props.now);
 	}
-	function coming() {
-		return entries()
-			.filter((entry) => !entry.isPast)
-			.slice(0, PER_ROW);
-	}
-	function past() {
-		return entries()
-			.filter((entry) => entry.isPast)
-			.slice(0, PER_ROW);
-	}
-	let calendar!: HTMLDivElement;
-	onMount(() => {
-		for (const card of calendar.querySelectorAll<HTMLElement>("li"))
-			onCleanup(revealOnScroll(card));
-	});
 	return (
-		<div ref={calendar} class={styles.calendar}>
+		<div class={styles.calendar}>
 			<props.intro />
-			<Show when={coming().length === 0}>
+			<Show when={groups().upcoming.length === 0}>
 				<NoUpcoming />
 			</Show>
-			<Show when={entries().length > 0}>
-				<Row entries={coming()} now={props.now} title="Upcoming" />
-				<Row
-					entries={past()}
-					now={props.now}
-					title="Recent highlights"
-				/>
-			</Show>
+			<Row events={groups().upcoming} now={props.now} title="Upcoming" />
+			<Row
+				events={groups().recent.slice(0, PER_ROW)}
+				now={props.now}
+				title="Recent highlights"
+			/>
 		</div>
 	);
 }

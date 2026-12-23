@@ -1,9 +1,17 @@
 import { onCleanup, onMount } from "solid-js";
 
+import { PHONE_QUERY } from "./breakpoints.ts";
 import styles from "./HeroBackground.module.scss";
 
 const POSTER = "/assets/hero/poster.webp";
-const VIDEO = "/assets/hero/background.mp4";
+const AV1 = 'video/mp4; codecs="av01.0.08M.08"';
+
+/** The video for this screen: 720p on a phone, 1080p on anything larger, in AV1 where the browser plays it and H.264 elsewhere. */
+function videoFor(video: HTMLVideoElement) {
+	const lines = matchMedia(PHONE_QUERY).matches ? "720" : "1080";
+	const codec = video.canPlayType(AV1) === "probably" ? ".av1" : "";
+	return `/assets/hero/background-${lines}${codec}.mp4`;
+}
 
 function bindAutoplayingVideo(video: HTMLVideoElement) {
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -19,7 +27,7 @@ function bindAutoplayingVideo(video: HTMLVideoElement) {
 			return;
 		}
 		video.muted = true;
-		if (!video.getAttribute("src")) video.src = VIDEO;
+		if (!video.getAttribute("src")) video.src = videoFor(video);
 		void video
 			.play()
 			.then(() => {

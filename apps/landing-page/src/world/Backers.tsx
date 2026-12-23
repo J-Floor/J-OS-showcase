@@ -57,6 +57,8 @@ function Band(props: { items: Partner[]; direction?: "left" | "right" }) {
 
 function Tier(props: {
 	id: string;
+	/** Its place in the order the tiers come up. */
+	order: number;
 	label: string;
 	items: Partner[];
 	isMoving?: boolean;
@@ -69,6 +71,7 @@ function Tier(props: {
 		<section
 			ref={group}
 			class={styles.group}
+			data-partner-tier={props.order}
 			data-moving={props.isMoving === true}
 			aria-labelledby={`backers-${props.id}`}
 		>
@@ -120,9 +123,15 @@ export function Backers() {
 			</div>
 			<div class={styles.mapSlot} data-map-slot aria-hidden="true" />
 			<div class={styles.groups}>
-				<Tier id="sponsors" label="Sponsors" items={sponsors} />
+				<Tier
+					id="sponsors"
+					order={0}
+					label="Sponsors"
+					items={sponsors}
+				/>
 				<Tier
 					id="event-partners"
+					order={1}
 					label="Event partners"
 					items={eventPartners}
 					isMoving

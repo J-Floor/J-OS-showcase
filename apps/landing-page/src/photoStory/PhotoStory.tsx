@@ -8,6 +8,7 @@ import { spaceCopy } from "../space/spaceCopy.ts";
 import { SpaceMap } from "../space/SpaceMap.tsx";
 import { Backers } from "../world/Backers.tsx";
 import { mapLabels } from "../world/cities.ts";
+import { followFocus } from "../world/followFocus.ts";
 import { createMapStage } from "../world/mapStage.ts";
 import { fullTimeline, mapFirstTimeline } from "../world/timeline.ts";
 
@@ -138,6 +139,9 @@ export function PhotoStory() {
 	let world: ReturnType<typeof createMapStage> | undefined;
 	let latest = 0;
 	const isSpaceAfterTrack = createIsSpaceAfterTrack();
+	function timeline() {
+		return isSpaceAfterTrack() ? mapFirstTimeline : fullTimeline;
+	}
 	function startMap(parts: {
 		canvas: HTMLCanvasElement;
 		anchor: HTMLElement;
@@ -146,8 +150,7 @@ export function PhotoStory() {
 		world = createMapStage({
 			track,
 			...parts,
-			timeline: () =>
-				isSpaceAfterTrack() ? mapFirstTimeline : fullTimeline,
+			timeline,
 		});
 		// The chapter mounts after the scroll is first read, so it starts from that reading.
 		world.update(latest);
@@ -167,6 +170,9 @@ export function PhotoStory() {
 				world?.update(progress);
 			},
 		});
+	});
+	onMount(() => {
+		onCleanup(followFocus(track, timeline));
 	});
 	onCleanup(() => {
 		stop?.();

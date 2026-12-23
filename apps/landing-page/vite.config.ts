@@ -34,10 +34,13 @@ function photoSizesOnly(): Plugin {
 	};
 }
 
+/** Also true for the server that entry-client.test.ts starts, whose mode is "development". */
+const isTesting = process.env["VITEST"] !== undefined;
+
 export default defineConfig(({ mode }) => ({
 	plugins: [
 		solidPlugin(mode, { ssr: true }),
-		mode === "test" ? photoSizesOnly() : imagetools(),
+		isTesting ? photoSizesOnly() : imagetools(),
 	],
 	resolve: { conditions: ["browser"] },
 	test: {

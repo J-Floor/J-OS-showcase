@@ -292,6 +292,23 @@
 	background: var(--site-deep);
 }
 
+/*
+ * A link to the mission lands inside the pinned scroll, where the whole
+ * statement and its figures are in (about 0.78 of the way, see MissionPin),
+ * not above it on a still empty screen.
+ */
+@media (height >= 40rem) {
+	@media screen {
+		.website .missionSection:has(.missionTrack[data-live]) {
+			scroll-margin-block-start: -170svb;
+
+			@media (width <= 42rem) {
+				scroll-margin-block-start: -150svb;
+			}
+		}
+	}
+}
+
 // The statement and its figures sit centred, with room either side on wide screens.
 .missionColumn {
 	max-inline-size: var(--measure-mission);
@@ -300,66 +317,68 @@
 
 // The mission holds one full screen while its words arrive (see MissionPin).
 @media (height >= 40rem) {
-	.missionTrack[data-live] {
-		block-size: 320svb;
+	@media screen {
+		.missionTrack[data-live] {
+			block-size: 320svb;
 
-		.missionPin {
-			position: sticky;
-			inset-block-start: 0;
-			display: grid;
-			block-size: 100svb;
-			padding-block: 5rem var(--space-md);
-		}
+			.missionPin {
+				position: sticky;
+				inset-block-start: 0;
+				display: grid;
+				block-size: 100svb;
+				padding-block: 5rem var(--space-md);
+			}
 
-		// The words and figures stay together, centred, with more air than the plain layout.
-		.missionColumn {
-			display: grid;
-			align-content: center;
-			gap: clamp(var(--space-lg), 8svb, 4.5rem);
-			block-size: 100%;
-		}
+			// The words and figures stay together, centred, with more air than the plain layout.
+			.missionColumn {
+				display: grid;
+				align-content: center;
+				gap: clamp(var(--space-lg), 8svb, 4.5rem);
+				block-size: 100%;
+			}
 
-		.statement {
-			gap: 1em;
-		}
+			.statement {
+				gap: 1em;
+			}
 
-		.statementLead {
-			margin-block-end: 0.75em;
-		}
+			.statementLead {
+				margin-block-end: 0.75em;
+			}
 
-		.website & .metrics {
-			margin-block-start: 0;
-		}
+			.website & .metrics {
+				margin-block-start: 0;
+			}
 
-		.pinItem,
-		.pinFade {
-			--r: clamp(0, calc((var(--progress, 0) - var(--at)) / 0.14), 1);
-			--e: calc(var(--r) * var(--r) * (3 - 2 * var(--r)));
-			--b: calc(var(--r) - 1);
+			.pinItem,
+			.pinFade {
+				--r: clamp(0, calc((var(--progress, 0) - var(--at)) / 0.14), 1);
+				--e: calc(var(--r) * var(--r) * (3 - 2 * var(--r)));
+				--b: calc(var(--r) - 1);
 
-			// Ease out with a little overshoot (easeOutBack), so words settle with spring.
-			--back: calc(
-				1 + 2.7016 * var(--b) * var(--b) * var(--b) + 1.7016 *
-					var(--b) * var(--b)
-			);
+				// Ease out with a little overshoot (easeOutBack), so words settle with spring.
+				--back: calc(
+					1 + 2.7016 * var(--b) * var(--b) * var(--b) + 1.7016 *
+						var(--b) * var(--b)
+				);
 
-			opacity: var(--e);
-		}
+				opacity: var(--e);
+			}
 
-		.pinItem {
-			transform: translateY(calc((1 - var(--back)) * 2.5rem));
-		}
+			.pinItem {
+				transform: translateY(calc((1 - var(--back)) * 2.5rem));
+			}
 
-		// The whole screen arrives with the same spring, so the stop feels soft.
-		.missionColumn {
-			--a: clamp(0, calc(var(--progress, 0) / 0.25), 1);
-			--ab: calc(var(--a) - 1);
-			--aback: calc(
-				1 + 2.7016 * var(--ab) * var(--ab) * var(--ab) + 1.7016 *
-					var(--ab) * var(--ab)
-			);
+			// The whole screen arrives with the same spring, so the stop feels soft.
+			.missionColumn {
+				--a: clamp(0, calc(var(--progress, 0) / 0.25), 1);
+				--ab: calc(var(--a) - 1);
+				--aback: calc(
+					1 + 2.7016 * var(--ab) * var(--ab) * var(--ab) + 1.7016 *
+						var(--ab) * var(--ab)
+				);
 
-			transform: scale(calc(0.94 + 0.06 * var(--aback)));
+				transform: scale(calc(0.94 + 0.06 * var(--aback)));
+			}
 		}
 	}
 }
@@ -715,28 +734,30 @@
 }
 
 @media (height <= 44rem) {
-	.missionTrack[data-live] {
-		.missionPin {
-			padding-block: var(--site-header-height) var(--space-sm);
-		}
+	@media screen {
+		.missionTrack[data-live] {
+			.missionPin {
+				padding-block: var(--site-header-height) var(--space-sm);
+			}
 
-		.missionColumn {
-			gap: var(--space-md);
-		}
+			.missionColumn {
+				gap: var(--space-md);
+			}
 
-		.statement {
-			gap: 0.5em;
-			font-size: clamp(1rem, min(2.4vi, 3.2svb), 1.5rem);
-		}
+			.statement {
+				gap: 0.5em;
+				font-size: clamp(1rem, min(2.4vi, 3.2svb), 1.5rem);
+			}
 
-		.statementLead {
-			margin-block-end: 0.4em;
-			font-size: calc(var(--text-statement) * 1.5);
-		}
+			.statementLead {
+				margin-block-end: 0.4em;
+				font-size: calc(var(--text-statement) * 1.5);
+			}
 
-		.metrics {
-			gap: var(--space-sm) var(--space-md);
-			padding-block-start: var(--space-sm);
+			.metrics {
+				gap: var(--space-sm) var(--space-md);
+				padding-block-start: var(--space-sm);
+			}
 		}
 	}
 }

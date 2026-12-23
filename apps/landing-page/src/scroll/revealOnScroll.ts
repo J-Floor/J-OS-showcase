@@ -20,6 +20,13 @@ export function entranceFor(sighting: Sighting) {
 	return "keep";
 }
 
+/** True while the element's own entrance is moving it, so where it is now is not where it rests. */
+function isEntering(element: HTMLElement) {
+	return element
+		.getAnimations()
+		.some((animation) => animation.playState === "running");
+}
+
 /**
  * Arms `element` for an entrance (`data-armed`) and plays it (`data-in`) each
  * time the reader scrolls down to it. The CSS hides the armed parts until
@@ -43,7 +50,8 @@ export function revealOnScroll(element: HTMLElement) {
 						(entry.rootBounds?.top ?? 0),
 				});
 				if (action === "play") element.dataset.in = "";
-				if (action === "rewind") delete element.dataset.in;
+				if (action === "rewind" && !isEntering(element))
+					delete element.dataset.in;
 			}
 		},
 		{ rootMargin: "0px 0px -15% 0px", threshold: [0, ANY_SLIVER] }

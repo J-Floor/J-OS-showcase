@@ -239,8 +239,20 @@ export const BINARIES: readonly { path: string; sha256: string }[] = [
 		sha256: "a30ddcd349703aff7464c34bef3fffdff405ee50c113440d7c8693c02d210972",
 	},
 	{
-		path: "apps/landing-page/public/assets/hero/background.mp4",
-		sha256: "afcdaa1939c33bf4bc5429d059036a438471845e9049159964f503d1ff3a1fc3",
+		path: "apps/landing-page/public/assets/hero/background-1080.av1.mp4",
+		sha256: "b50c984cfcba1ac259d2f6b04d5a1d748b01030594e15dfabb7d07dff044cbeb",
+	},
+	{
+		path: "apps/landing-page/public/assets/hero/background-1080.mp4",
+		sha256: "969f31e5121aec8700a4b2143dae2ca80e3ba373e4c64b0b8d2a76f3ce7de76f",
+	},
+	{
+		path: "apps/landing-page/public/assets/hero/background-720.av1.mp4",
+		sha256: "16ce557a9802b7dafd52ebaa190668e263943ad3db56b7bfc2c32103dd449900",
+	},
+	{
+		path: "apps/landing-page/public/assets/hero/background-720.mp4",
+		sha256: "bba7a3d3c775d3f1e3efed419e701d7d6536dc31faa4d65e9fba1421aa7abeb2",
 	},
 	{
 		path: "apps/landing-page/public/assets/hero/poster.webp",

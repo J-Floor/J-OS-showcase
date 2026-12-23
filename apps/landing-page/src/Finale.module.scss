@@ -80,33 +80,37 @@ $pinned: "(width >= 58rem) and (height >= 40rem)";
 	}
 }
 
-.track[data-armed] {
-	.pin > section > picture > img {
-		opacity: 0.4;
-	}
+@media screen {
+	.track[data-armed] {
+		.pin > section > picture > img {
+			opacity: 0.4;
+		}
 
-	.footerLayer footer > * {
-		opacity: 0;
-		visibility: hidden;
+		.footerLayer footer > * {
+			opacity: 0;
+			visibility: hidden;
+		}
 	}
 }
 
-.track[data-in] {
-	.pin > section > picture > img {
-		animation: settle 1.4s cubic-bezier(0.65, 0, 0.35, 1) both;
-	}
+@media screen {
+	.track[data-in] {
+		.pin > section > picture > img {
+			animation: settle 1.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+		}
 
-	.footerLayer footer > * {
-		animation: arrive 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
-		animation-delay: calc(0.5s + var(--k, 0) * 0.15s);
-		visibility: visible;
-	}
+		.footerLayer footer > * {
+			animation: arrive 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+			animation-delay: calc(0.5s + var(--k, 0) * 0.15s);
+			visibility: visible;
+		}
 
-	.footerLayer footer > :nth-child(2) {
-		--k: 1;
-	}
+		.footerLayer footer > :nth-child(2) {
+			--k: 1;
+		}
 
-	.footerLayer footer > :nth-child(3) {
-		--k: 2;
+		.footerLayer footer > :nth-child(3) {
+			--k: 2;
+		}
 	}
 }

@@ -33,6 +33,12 @@ export function tiersOf(world: number) {
 	return clamp01((world - begin) / (TIERS_END - begin));
 }
 
+/** How far through the world scroll the tiers are `tiers` of the way in: `tiersOf` the other way round. */
+export function worldOfTiers(tiers: number) {
+	const begin = ZOOM_LENGTH - TIERS_OVERLAP;
+	return begin + tiers * (TIERS_END - begin);
+}
+
 type ScreenBox = Pick<DOMRect, "left" | "top" | "width" | "height">;
 
 /** Where `inner` sits inside `outer` in the canvas's own pixels, even while the card around both is scaled. */

@@ -1,4 +1,4 @@
-import { Show, type JSX } from "solid-js";
+import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import {
 	eventDay,
@@ -8,6 +8,7 @@ import {
 	type HouseEvent,
 } from "./content.ts";
 import styles from "./EventCards.module.scss";
+import { revealOnScroll } from "./scroll/revealOnScroll.ts";
 
 type CardProps = { event: HouseEvent; now: number };
 
@@ -30,8 +31,13 @@ function Register(props: CardProps) {
 
 /** An event's card: its date, title, words, time and where to register; `order` is its place in the calendar's entrance. */
 export function Card(props: CardProps & { order: number }) {
+	let card!: HTMLLIElement;
+	onMount(() => {
+		onCleanup(revealOnScroll(card));
+	});
 	return (
 		<li
+			ref={card}
 			class={styles.card}
 			style={{ "--order": props.order }}
 			data-past={eventState(props.event, props.now) === "Past event"}

@@ -32,8 +32,13 @@ async function fetchEvents(): Promise<HouseEvent[] | undefined> {
 }
 const root = document.getElementById("root");
 if (root) {
+	// The refresh usually brings the same list: the cards then stay as they are.
 	const [events, setEvents] = createSignal(
-		prerenderedEvents(root.dataset.events)
+		prerenderedEvents(root.dataset.events),
+		{
+			equals: (shown, fresh) =>
+				JSON.stringify(shown) === JSON.stringify(fresh),
+		}
 	);
 	const path = location.pathname.replace(/\/$/, "") || "/";
 	// Hydrate with the prerender time so markup matches, then advance it.

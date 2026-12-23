@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { HouseEvent } from "./content.ts";
@@ -50,4 +51,24 @@ it("omits empty descriptions and links only upcoming registrations", () => {
 	const link = rows[0].querySelector("a");
 	expect(link?.getAttribute("href")).toBe("https://example.com/r");
 	expect(link?.textContent).toBe("Register ↗");
+});
+it("lists every upcoming event, so each can be registered for", () => {
+	const events = [1, 2, 3, 4, 5, 6].map((day) => ({
+		...upcoming,
+		title: `Evening ${day}`,
+		start: `2026-12-0${day}T17:00:00.000Z`,
+		end: `2026-12-0${day}T19:00:00.000Z`,
+	}));
+	render(() => <Events now={now} events={events} />);
+	expect(screen.getAllByRole("link", { name: /Register/u })).toHaveLength(6);
+});
+it("keeps the same cards when only the clock moves on", () => {
+	const [clock, setClock] = createSignal(now);
+	const { container } = render(() => (
+		<Events now={clock()} events={[upcoming, past]} />
+	));
+	const before = [...container.querySelectorAll("li")];
+	setClock(now + 1000);
+	expect([...container.querySelectorAll("li")]).toEqual(before);
+	expect(container.querySelector("li")).toBe(before[0]);
 });

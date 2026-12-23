@@ -34,13 +34,17 @@
 	}
 }
 
-.dealRow > li[data-armed] {
-	opacity: 0;
+@media screen {
+	.dealRow > li[data-armed] {
+		opacity: 0;
+	}
 }
 
-.dealRow > li[data-in] {
-	animation: deal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
-	animation-delay: calc(var(--order, 0) * 0.12s);
+@media screen {
+	.dealRow > li[data-in] {
+		animation: deal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+		animation-delay: calc(var(--order, 0) * 0.12s);
+	}
 }
 
 /*

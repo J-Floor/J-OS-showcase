@@ -360,26 +360,28 @@ describe("test-names-our-code", () => {
 
 const IMG_RULE = "responsive-img";
 
-/** One image by how it is written, and the word its finding carries, if any. */
-const IMAGES: [name: string, source: string, finding: string | undefined][] = [
-	["bare", '<img src="/a.webp" alt="" loading="lazy" />', "srcset"],
-	["dynamic", '<img src={photo} alt="" loading="lazy" />', "srcset"],
-	["unloaded", '<picture><img src="/a.webp" alt="" /></picture>', "loading="],
-	[
-		"complete",
-		'<picture><img src="/a.webp" alt="" loading="lazy" /></picture>',
-		undefined,
-	],
-	["vector", '<img src="/logo.svg" alt="" />', undefined],
+/** One image by how it is written, and whether the rule reports it. */
+const IMAGES: [name: string, source: string, isReported: boolean][] = [
+	["bare", '<img src="/a.webp" alt="" />', true],
+	["dynamic", '<img src={photo} alt="" />', true],
+	["pictured", '<picture><img src="/a.webp" alt="" /></picture>', true],
+	["vector", '<img src="/logo.svg" alt="" />', false],
+	["component", '<Photo photo={photo} sizes="100vw" alt="" />', false],
 ];
 
 describe("responsive-img", () => {
-	test.each(IMAGES)("an image that is %s", async (name, source, finding) => {
-		const file = `${name}-img.tsx`;
-		writeFileSync(join(folder, file), `export const image = ${source};\n`);
-		const findings = await lint([file], IMG_RULE);
-		const messages = findings.map(({ message }) => message);
-		expect(messages).toHaveLength(finding === undefined ? 0 : 1);
-		expect(messages[0] ?? "").toContain(finding ?? "");
-	});
+	test.each(IMAGES)(
+		"an image that is %s",
+		async (name, source, isReported) => {
+			const file = `${name}-img.tsx`;
+			writeFileSync(
+				join(folder, file),
+				`export const image = ${source};\n`
+			);
+			const findings = await lint([file], IMG_RULE);
+			expect(findings.map((finding) => finding.code)).toEqual(
+				isReported ? [`jos(${IMG_RULE})`] : []
+			);
+		}
+	);
 });

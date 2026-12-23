@@ -10,8 +10,6 @@ type JsxOpeningNode = AstNode & {
 	attributes: JsxAttributeNode[];
 };
 
-type JsxElementNode = AstNode & { openingElement: JsxOpeningNode };
-
 function attributeOf(
 	element: JsxOpeningNode,
 	name: string
@@ -26,23 +24,12 @@ function isSvg(element: JsxOpeningNode): boolean {
 	return typeof source === "string" && source.endsWith(".svg");
 }
 
-function isInPicture(element: JsxOpeningNode): boolean {
-	const outer = element.parent?.parent;
-	return (
-		outer?.type === "JSXElement" &&
-		(outer as JsxElementNode).openingElement.name.name === "picture"
-	);
-}
-
 /** The `responsive-img` rule, described in jos-plugin.ts. */
 export const responsiveImg = {
 	meta: {
 		type: "problem",
 		messages: {
-			picture:
-				"Put this <img> in a <picture> with a srcset, so a phone does not load the desktop file.",
-			loading:
-				'Say when this <img> loads: loading="lazy", or "eager" when it is on the first screen.',
+			raw: "Show this image with the Photo component, which gives each screen a file of its size. A raw <img> sends every screen the same file.",
 		},
 	},
 	create(context: RuleContext) {
@@ -50,10 +37,7 @@ export const responsiveImg = {
 			JSXOpeningElement(node: AstNode) {
 				const element = node as JsxOpeningNode;
 				if (element.name.name !== "img" || isSvg(element)) return;
-				if (!isInPicture(element))
-					context.report({ node, messageId: "picture", data: {} });
-				else if (attributeOf(element, "loading") === undefined)
-					context.report({ node, messageId: "loading", data: {} });
+				context.report({ node, messageId: "raw", data: {} });
 			},
 		};
 	},

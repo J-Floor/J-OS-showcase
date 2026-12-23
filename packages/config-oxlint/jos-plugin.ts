@@ -4,9 +4,10 @@
  * `test-names-our-code` reports a test file that imports none of our code and
  * reads no files: it can only test a library or the browser.
  *
- * `responsive-img` reports an `<img>` outside a `<picture>`, which sends every
- * screen the same file, and one inside a `<picture>` that does not say when it
- * loads. An image whose `src` is written as an `.svg` path is ignored.
+ * `responsive-img` reports a raw `<img>`, also inside a `<picture>`: it sends
+ * every screen the same file, or files nobody checked. The `Photo` component
+ * is the one place that draws photos, from the sizes the build made. An image
+ * whose `src` is written as an `.svg` path is ignored.
  *
  * `no-hand-rolled-machine` reports
  * a state machine's event that code branches on by hand: a `switch` on the
