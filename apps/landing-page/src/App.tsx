@@ -5,6 +5,7 @@ import { Footer } from "./Footer.tsx";
 import { revealHeaderOnScroll } from "./headerReveal.ts";
 import { Home } from "./Home.tsx";
 import { MobileMenu, type NavLink } from "./MobileMenu.tsx";
+import { MobileOptions } from "./mobileOptions/MobileOptions.tsx";
 import { enhanceEntrances } from "./motion.ts";
 import { site } from "./site.ts";
 import { enhanceSmoothScroll } from "./smoothScroll.ts";
@@ -42,7 +43,7 @@ function Header(props: { isHome: boolean }) {
 					{(link) => <a href={link.href}>{link.label}</a>}
 				</For>
 				<a class={styles.primary} href={site.apply}>
-					Apply for membership <span aria-hidden="true">↗</span>
+					Apply
 				</a>
 			</nav>
 			<MobileMenu links={navLinks} apply={site.apply} />
@@ -66,7 +67,7 @@ function Contact() {
 			</a>
 			<div class={styles.actions}>
 				<a class={styles.primary} href={site.apply}>
-					Apply for membership ↗
+					Apply ↗
 				</a>
 				<a href={site.linkedin}>Find us on LinkedIn ↗</a>
 			</div>
@@ -119,6 +120,7 @@ export function App(props: {
 				root = element;
 			}}
 			class={styles.website}
+			data-site-root
 		>
 			<a
 				class={styles.skip}
@@ -159,7 +161,12 @@ export function App(props: {
 					<Home now={props.now} events={props.events} />
 				</Show>
 			</main>
-			<Footer />
+			<Show when={props.path !== "/"}>
+				<Footer />
+			</Show>
+			<Show when={props.path === "/"}>
+				<MobileOptions />
+			</Show>
 		</div>
 	);
 }

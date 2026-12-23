@@ -1,104 +1,31 @@
-import { For, Show } from "solid-js";
-
-import {
-	eventDate,
-	eventGroups,
-	eventState,
-	eventTime,
-	type HouseEvent,
-} from "./content.ts";
+import type { HouseEvent } from "./content.ts";
+import { EventCalendar } from "./eventStory/EventCalendar.tsx";
 import styles from "./Website.module.scss";
-const MAX_ENTRANCE_ROWS = 3;
-function EventRow(props: { event: HouseEvent; now: number; order?: number }) {
-	function status() {
-		return eventState(props.event, props.now);
-	}
-	function destination() {
-		return status() === "Past event" ? undefined : props.event.registration;
-	}
+
+function EventsIntro() {
 	return (
-		<li
-			class={styles.eventRow}
-			data-entrance={props.order === undefined ? undefined : "row"}
-			data-order={props.order}
-		>
-			<div class={styles.eventDate}>
-				<time dateTime={props.event.start}>
-					{eventDate(props.event.start)}
-				</time>
-				<span>
-					{eventTime(props.event.start)}–{eventTime(props.event.end)}
-					<br />
-					Zurich time
-				</span>
-			</div>
-			<div>
-				<h4>{props.event.title}</h4>
-				<Show when={props.event.description}>
-					<p>{props.event.description}</p>
-				</Show>
-			</div>
-			<div class={styles.eventAction}>
-				<span>{status()}</span>
-				<Show when={destination()}>
-					{(url) => <a href={url()}>Register ↗</a>}
-				</Show>
-			</div>
-		</li>
+		<div class={styles.sectionIntro} data-entrance="heading">
+			<h2 id="events-title">Upcoming events.</h2>
+			<p>
+				We open our doors regularly to gather the community around good
+				conversations and new ideas.
+			</p>
+		</div>
 	);
 }
+
 export function Events(props: { now: number; events: HouseEvent[] }) {
-	function groups() {
-		return eventGroups(props.events, props.now);
-	}
 	return (
 		<section
 			id="events"
 			class={styles.section}
 			aria-labelledby="events-title"
 		>
-			<div class={styles.sectionIntro} data-entrance="heading">
-				<p class={styles.label}>Come into the conversation</p>
-				<h2 id="events-title">
-					Good things happen
-					<br />
-					when people gather.
-				</h2>
-				<p>
-					Ideas shared in person. New perspectives. A reason to come
-					back.
-				</p>
-			</div>
-			<h3 class={styles.groupTitle}>Upcoming</h3>
-			<Show
-				when={groups().upcoming.length}
-				fallback={
-					<p>
-						No upcoming events. Explore recent highlights or{" "}
-						<a href="/contact">get in touch</a>.
-					</p>
-				}
-			>
-				<ul class={styles.eventList}>
-					<For each={groups().upcoming}>
-						{(event, index) => (
-							<EventRow
-								event={event}
-								now={props.now}
-								{...(index() < MAX_ENTRANCE_ROWS
-									? { order: index() }
-									: {})}
-							/>
-						)}
-					</For>
-				</ul>
-			</Show>
-			<h3 class={styles.groupTitle}>Recent highlights</h3>
-			<ul class={styles.eventList}>
-				<For each={groups().recent}>
-					{(event) => <EventRow event={event} now={props.now} />}
-				</For>
-			</ul>
+			<EventCalendar
+				now={props.now}
+				events={props.events}
+				intro={EventsIntro}
+			/>
 		</section>
 	);
 }

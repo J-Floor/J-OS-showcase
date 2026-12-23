@@ -1,34 +1,32 @@
-import { For } from "solid-js";
+import { For, useContext } from "solid-js";
 
-import { metrics, photoSlots } from "./content.ts";
+import { metrics } from "./content.ts";
 import { CountUp } from "./CountUp.tsx";
+import { FIGURES_AT, FiguresShown, MissionPin } from "./MissionPin.tsx";
+import { PhotoStory } from "./photoStory/PhotoStory.tsx";
 import styles from "./Website.module.scss";
 
-function Photo(props: { index: number }) {
-	function photo() {
-		return photoSlots[props.index];
-	}
+function Figures() {
+	const areShown = useContext(FiguresShown);
 	return (
-		<figure
-			class={styles.photo}
-			data-kind={photo().ratio}
-			data-entrance="image"
+		<dl
+			class={`${styles.metrics} ${styles.pinFade}`}
+			style={{ "--at": FIGURES_AT }}
 		>
-			<div class={styles.photoField}>
-				<img
-					src={photo().src}
-					alt={photo().alt}
-					width={photo().width}
-					height={photo().height}
-					loading="lazy"
-					decoding="async"
-					style={{ "--photo-position": photo().position }}
-				/>
-			</div>
-			<figcaption>{photo().title}</figcaption>
-		</figure>
+			<For each={metrics}>
+				{(metric) => (
+					<div>
+						<dt>{metric.label}</dt>
+						<dd>
+							<CountUp {...metric} start={areShown} />
+						</dd>
+					</div>
+				)}
+			</For>
+		</dl>
 	);
 }
+
 export function Mission() {
 	return (
 		<section
@@ -36,52 +34,64 @@ export function Mission() {
 			class={`${styles.section} ${styles.missionSection}`}
 			aria-labelledby="mission-title"
 		>
-			<div class={styles.missionColumn}>
-				<div class={styles.mission}>
-					<h2 id="mission-title" class={styles.missionLabel}>
-						Our Mission
-					</h2>
-					<div class={styles.statement}>
-						<p data-entrance="reveal">
-							<span class={styles.statementLead}>
-								We believe there is no playbook for innovation.
-							</span>{" "}
-							<br />
-							<br />
-							We believe in the power of ambitious people <br />{" "}
-							building side by side.
-						</p>
-						<p data-entrance="reveal" data-order="1">
-							J floor is the community of founders and builders
-							behind Switzerland’s next wave of great ventures.
-						</p>
-						<p data-entrance="reveal" data-order="2">
-							From our base in the heart of Zurich, founders and
-							builders explore, research, build, ship, and raise
-							the bar for each other.
-						</p>
-					</div>
-				</div>
-				<dl class={styles.metrics}>
-					<For each={metrics}>
-						{(metric) => (
-							<div>
-								<dt>{metric.label}</dt>
-								<dd>
-									<CountUp {...metric} />
-								</dd>
+			<MissionPin>
+				<div class={styles.missionColumn}>
+					<div class={styles.mission}>
+						<h2
+							id="mission-title"
+							class={`${styles.missionLabel} ${styles.pinItem}`}
+							style={{ "--at": 0.02 }}
+						>
+							Our Mission
+						</h2>
+						<div class={styles.statement}>
+							<div
+								class={styles.pinItem}
+								style={{ "--at": 0.08 }}
+							>
+								<p data-entrance="reveal">
+									<span class={styles.statementLead}>
+										There is no playbook for innovation.
+									</span>{" "}
+									<span
+										class={styles.pinFade}
+										style={{ "--at": 0.2 }}
+									>
+										We believe in the power of ambitious
+										people{" "}
+										<br class={styles.desktopBreak} />{" "}
+										building side by side.
+									</span>
+								</p>
 							</div>
-						)}
-					</For>
-				</dl>
-			</div>
-			<div class={styles.photoGallery}>
-				<Photo index={0} />
-				<div class={styles.photoPair}>
-					<Photo index={1} />
-					<Photo index={2} />
+							<div
+								class={styles.pinItem}
+								style={{ "--at": 0.34 }}
+							>
+								<p data-entrance="reveal" data-order="1">
+									From our base in the heart of Zurich, we
+									research, <br class={styles.desktopBreak} />
+									build, ship, and raise the bar for each
+									other.
+								</p>
+							</div>
+							<div
+								class={styles.pinItem}
+								style={{ "--at": 0.48 }}
+							>
+								<p data-entrance="reveal" data-order="2">
+									<b>J floor</b> is the community of founders
+									and <br class={styles.desktopBreak} />
+									builders behind the next wave of great
+									ventures.
+								</p>
+							</div>
+						</div>
+					</div>
+					<Figures />
 				</div>
-			</div>
+			</MissionPin>
+			<PhotoStory />
 		</section>
 	);
 }

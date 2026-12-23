@@ -66,6 +66,7 @@
       "name": "@j-os/landing-page",
       "version": "0.0.1",
       "dependencies": {
+        "@j-os/machine": "workspace:*",
         "@j-os/result": "workspace:*",
         "neverthrow": "catalog:",
         "solid-js": "catalog:",

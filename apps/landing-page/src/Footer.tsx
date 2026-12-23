@@ -21,20 +21,14 @@ export function Footer() {
 				</address>
 				<p class={styles.footerRegistration}>{site.registration}</p>
 			</div>
-			<nav class={styles.footerGroup} aria-labelledby="footer-contact">
-				<h2 id="footer-contact" class={styles.footerHeading}>
-					Contact
-				</h2>
+			<nav class={styles.footerGroup} aria-label="Contact">
 				<a href={`mailto:${site.email}`}>{site.email}</a>
 				<a href={site.privacy}>Privacy policy</a>
 			</nav>
-			<nav class={styles.footerGroup} aria-labelledby="footer-community">
-				<h2 id="footer-community" class={styles.footerHeading}>
-					Community
-				</h2>
-				<a href={site.apply}>Apply for membership</a>
+			<nav class={styles.footerGroup} aria-label="Community">
+				<a href={site.apply}>Apply</a>
 				<a href={site.linkedin}>LinkedIn</a>
-				<a href={site.luma}>Events on Luma</a>
+				<a href={site.luma}>Luma</a>
 			</nav>
 		</footer>
 	);

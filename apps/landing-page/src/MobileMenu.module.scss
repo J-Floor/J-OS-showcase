@@ -174,6 +174,7 @@
 		font-weight: var(--weight-medium);
 		letter-spacing: var(--tracking-heading);
 		text-decoration: none;
+		text-transform: uppercase;
 
 		&.apply {
 			gap: var(--space-xs);
@@ -182,9 +183,11 @@
 			border-radius: var(--pill);
 			background: var(--site-text);
 			color: var(--site-deep);
-			font-size: 1rem;
+			font-family: var(--button-font);
+			font-size: var(--button-size);
 			font-weight: var(--weight-strong);
-			letter-spacing: normal;
+			letter-spacing: var(--button-tracking);
+			text-transform: var(--button-case);
 		}
 	}
 }

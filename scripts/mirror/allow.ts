@@ -184,15 +184,51 @@ export const BINARIES: readonly { path: string; sha256: string }[] = [
 	},
 	{
 		path: "apps/landing-page/public/assets/community/community.webp",
-		sha256: "ede49a23cdf29268b467167d4ee7150a45627b800b29d7115e5081a6e38a0ebf",
+		sha256: "065382d73b18aa1b93e8e7dfd2b29a9194590de25e03d906a7c9128859089b28",
 	},
 	{
-		path: "apps/landing-page/public/assets/community/lounge.webp",
-		sha256: "bba2226b75b56c2aaa97c3910280c387e27ca62d8c12b9d0e8f9c03937c1ab4a",
+		path: "apps/landing-page/public/assets/community/desks.webp",
+		sha256: "2fad67b924b9bd871f068e005dd2ef275b020150dba5a2e6604ba139421c1f5f",
 	},
 	{
-		path: "apps/landing-page/public/assets/community/workspace.webp",
-		sha256: "e9c4925c1863f3c057c492d2743b36f4db61ef72ee892537b8704fda07aee526",
+		path: "apps/landing-page/public/assets/community/event.webp",
+		sha256: "e9eab679ed666c5c3022f738c640e59b6bdd352b312020289d6033355f63593a",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/hackathon.webp",
+		sha256: "c5685196bcbb82e8d25ab90a479b9ab2248aa51d61a1f0200c9cffe0e97d783d",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/robot.webp",
+		sha256: "5c8ffe575eb2cacb573874e093110559c8813d2b8f514b1fb5154dd35ec20980",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/sofas.webp",
+		sha256: "4cd8002a5f1f7428fd27e5da38baceacbb1f83083e152768eba925e7225f7ae6",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/team.webp",
+		sha256: "1dd5707e008a7e8a651b7aec9d4a2c090040dbadd759b3f6ec711cb1cf95c50d",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/lounge-motion.webp",
+		sha256: "e19c15158298ed6ef7d57eddcec9d76b6f994cc77415234fda632fc0b631ffc5",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/renovation.webp",
+		sha256: "e8a9fad627039ea3877ca203ac00eee77430ed8229fc115b84baf27d2e21dd06",
+	},
+	{
+		path: "apps/landing-page/public/assets/community/table.webp",
+		sha256: "b45b12393e93889c65f353482c05e10995bb0e3d74aa0c9753cb9c024bf85733",
+	},
+	{
+		path: "apps/landing-page/public/assets/partners/eiii.png",
+		sha256: "1ced18edff0fd6eeca58ed98f278806addcf4c28f9e6a7c67e822ed746614772",
+	},
+	{
+		path: "apps/landing-page/public/assets/partners/eurotech-federation.png",
+		sha256: "a1fb855f3e2b2bc5ef99e70ef4d5c223df10fc72b93fa8df8fa8d0004ed6e68c",
 	},
 	{
 		path: "apps/landing-page/public/assets/fonts/azeret-mono.woff2",

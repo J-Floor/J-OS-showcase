@@ -22,8 +22,8 @@
 	--text-nav-small: 0.875rem;
 	--text-metric: clamp(2rem, 5vi, 5rem);
 	--text-statement: clamp(1.125rem, min(2.8vi, 3.5svb), 3rem);
-	--leading-statement: 1.4;
-	--leading-statement-small: 1.5;
+	--leading-statement: 1.2;
+	--leading-statement-small: 1.3;
 	--measure-mission: 88rem;
 	--photo-caption-text: #fff;
 	--photo-caption-solid: #161616;
@@ -47,7 +47,7 @@
 
 	color-scheme: dark;
 
-	--core-grey-900: #232323;
+	--core-grey-900: #1b1b1b;
 	--core-grey-950: #161616;
 	--core-grey-800: #2b2b2b;
 	--core-grey-300: #bdb8b3;
@@ -78,14 +78,20 @@
 	--weight-body: 400;
 	--weight-medium: 500;
 	--weight-strong: 600;
+	--weight-heavy: 800;
 	--leading-body: 1.6;
 	--leading-tight: 1.15;
 	--tracking-tight: -0.02em;
+	--tracking-display: -0.045em;
 	--pill: 100vmax;
+	--button-font: var(--site-mono);
+	--button-case: uppercase;
+	--button-tracking: 0.04em;
+	--button-size: var(--text-small);
 	--rule-width: 1px;
 	--press-opacity: 0.8;
 	--full-opacity: 1;
-	--nav-surface: rgb(35 35 35 / 96%);
+	--nav-surface: rgb(22 22 22 / 96%);
 
 	background: var(--site-bg);
 	color: var(--site-text);

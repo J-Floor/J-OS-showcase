@@ -1,0 +1,109 @@
+/* Event cards: what is coming, then what happened. */
+
+.groupTitle {
+	padding-block: var(--space-xl) var(--space-md);
+	color: var(--site-support);
+	font-family: var(--site-mono);
+	font-size: var(--text-small);
+	font-weight: var(--weight-medium);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.empty {
+	color: var(--site-support);
+}
+
+.register {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	min-block-size: 2.75rem;
+	font-family: var(--button-font);
+	font-size: var(--button-size);
+	font-weight: var(--weight-strong);
+	letter-spacing: var(--button-tracking);
+	text-transform: var(--button-case);
+}
+
+.card {
+	position: relative;
+	display: grid;
+	grid-template-rows: auto auto 1fr auto;
+	gap: var(--space-sm);
+	padding: var(--space-md);
+	border-radius: 1.25rem;
+	background: var(--site-panel);
+
+	/* The card is the link: Register's hit area covers the whole card. */
+	.register::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+	}
+
+	&:has(.register:focus-visible) {
+		outline: 2px solid var(--site-support);
+		outline-offset: 3px;
+	}
+
+	/* `scale`, not `transform`: the deal-in animation owns `transform`. */
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		&:has(.register) {
+			transition: scale 200ms ease;
+
+			&:hover {
+				z-index: 1;
+				scale: 1.03;
+			}
+		}
+	}
+
+	&[data-past="true"] {
+		background: transparent;
+		box-shadow: inset 0 0 0 var(--rule-width) var(--site-rule);
+		color: var(--site-support);
+	}
+
+	h4 {
+		font-size: var(--text-intro);
+		line-height: var(--leading-tight);
+	}
+
+	p {
+		color: var(--site-support);
+		font-size: var(--text-body);
+	}
+}
+
+.chip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-xs);
+
+	b {
+		font-size: var(--text-metric);
+		font-weight: var(--weight-heavy);
+		line-height: 1;
+		letter-spacing: var(--tracking-display);
+	}
+
+	span {
+		color: var(--site-support);
+		font-family: var(--site-mono);
+		text-transform: uppercase;
+	}
+}
+
+.cardFoot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	color: var(--site-support);
+	font-family: var(--site-mono);
+	font-size: var(--text-small);
+}

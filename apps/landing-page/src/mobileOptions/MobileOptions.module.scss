@@ -1,0 +1,63 @@
+.panel {
+	position: fixed;
+	z-index: 100;
+	inset-inline: 0.5rem;
+	inset-block-end: 0.5rem;
+	display: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--site-rule);
+	border-radius: 0.75rem;
+	background: var(--site-panel);
+	color: var(--site-text);
+	font-family: var(--site-mono);
+	font-size: var(--text-nav-small);
+	line-height: var(--leading-control);
+
+	@media (width <= 42rem) {
+		display: flex;
+	}
+
+	@media print {
+		display: none;
+	}
+}
+
+.group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.label {
+	margin-inline-end: 0.25rem;
+	color: var(--site-support);
+}
+
+.toggle,
+.option {
+	min-inline-size: 2.75rem;
+	min-block-size: 2.75rem;
+	padding: 0 0.5rem;
+	border: 1px solid var(--site-rule);
+	border-radius: 0.5rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-transform: uppercase;
+	touch-action: manipulation;
+}
+
+.toggle {
+	margin-inline-start: auto;
+}
+
+.option[aria-pressed="true"] {
+	border-color: var(--site-text);
+	background: var(--site-text);
+	color: var(--site-deep);
+}

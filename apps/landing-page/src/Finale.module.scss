@@ -1,0 +1,112 @@
+/*
+ * The last section and the footer as one thing. Plain they are stacked
+ * blocks. On a wide, tall screen they share one screen: the invitation sits
+ * vertically centred over the photo and the footer lies across its foot.
+ * Once the finale has come into view (`data-in`, set by `revealOnScroll`) the
+ * photo settles and the footer's parts arrive one after another. The sections
+ * inside belong to other modules, so they are reached by tag: the invitation
+ * is the pin's `section`, the footer's parts are `footer > *`.
+ */
+
+$pinned: "(width >= 58rem) and (height >= 40rem)";
+
+@keyframes settle {
+	from {
+		opacity: 0.4;
+		scale: 1.12;
+	}
+
+	to {
+		opacity: 1;
+		scale: 1;
+	}
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(2rem);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.track {
+	display: block;
+}
+
+.footerLayer {
+	display: block;
+}
+
+@media #{$pinned} {
+	.track {
+		.pin {
+			display: grid;
+			block-size: 100svb;
+			background: var(--site-bg);
+			overflow: clip;
+
+			& > * {
+				grid-area: 1 / 1;
+			}
+
+			& > section {
+				block-size: 100%;
+				min-block-size: 0;
+				align-content: center;
+
+				// The footer lies across the foot of this screen: centre the invitation in what is left above it.
+				padding-block-end: 17rem;
+
+				// A layer of dark over the photo so the footer reads over it.
+				&::before {
+					content: "";
+					position: absolute;
+					inset: 0;
+					z-index: -1;
+					background: rgb(27 27 27 / 65%);
+				}
+			}
+		}
+
+		.footerLayer {
+			align-self: end;
+			padding-block-end: var(--space-md);
+		}
+	}
+}
+
+.track[data-armed] {
+	.pin > section > img {
+		opacity: 0.4;
+	}
+
+	.footerLayer footer > * {
+		opacity: 0;
+		visibility: hidden;
+	}
+}
+
+.track[data-in] {
+	.pin > section > img {
+		animation: settle 1.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+	}
+
+	.footerLayer footer > * {
+		animation: arrive 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+		animation-delay: calc(0.5s + var(--k, 0) * 0.15s);
+		visibility: visible;
+	}
+
+	.footerLayer footer > :nth-child(2) {
+		--k: 1;
+	}
+
+	.footerLayer footer > :nth-child(3) {
+		--k: 2;
+	}
+}

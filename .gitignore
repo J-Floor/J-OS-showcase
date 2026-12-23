@@ -24,6 +24,8 @@ coverage/
 # Written by `uv run` in local development; the server installs the sidecar from pyproject.toml
 apps/chat-ingest/sidecar/uv.lock
 **/lint-typed-scratch/
+.pnpm-store
+
 /target
 
 .turbo-test

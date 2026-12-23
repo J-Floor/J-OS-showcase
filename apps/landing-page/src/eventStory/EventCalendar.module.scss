@@ -1,0 +1,84 @@
+/*
+ * The events calendar: a grid of cards. Each card, once it has come into view
+ * (`data-in`, set by `revealOnScroll`), deals in, staggered within its row.
+ * Without script or with reduced motion the cards just show.
+ */
+
+.calendar {
+	display: grid;
+	gap: var(--space-lg);
+}
+
+.dealRow {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+	gap: var(--space-md);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	@media (width >= 58rem) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@keyframes deal {
+	from {
+		opacity: 0;
+		transform: translateY(3rem);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.dealRow > li[data-armed] {
+	opacity: 0;
+}
+
+.dealRow > li[data-in] {
+	animation: deal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+	animation-delay: calc(var(--order, 0) * 0.12s);
+}
+
+/*
+ * Phone. Option A (the default, also without the attribute) is one stacked
+ * column; each card arrives as reached, as above. Option B turns each row
+ * into a swipe row: cards snap, the next one peeks. A card off to the side
+ * never intersects the viewport, so the arrival is off there: cards just show.
+ */
+@media (width <= 42rem) {
+	.dealRow {
+		grid-template-columns: minmax(0, 1fr);
+
+		:global([data-events="b"]) & {
+			grid-template-columns: none;
+			grid-auto-flow: column;
+			grid-auto-columns: 80%;
+			/* stylelint-disable-next-line logical-css/require-logical-properties, defensive-css/require-scrollbar-gutter -- Safari has no overflow-inline, and the row hides its scrollbar, so there is no gutter to keep */
+			overflow-x: auto;
+			overscroll-behavior-inline: contain;
+			scroll-snap-type: x mandatory;
+			scroll-padding-inline: var(--space-sm);
+			scrollbar-width: none;
+
+			&::-webkit-scrollbar {
+				display: none;
+			}
+
+			> li {
+				scroll-snap-align: start;
+			}
+
+			> li[data-armed] {
+				opacity: 1;
+			}
+
+			> li[data-in] {
+				animation: none;
+			}
+		}
+	}
+}

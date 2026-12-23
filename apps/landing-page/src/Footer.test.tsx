@@ -25,13 +25,9 @@ it("exposes contact and community destinations as named text links", () => {
 	const destinations = [
 		[contact, "contact@thejfloor.com", "mailto:contact@thejfloor.com"],
 		[contact, "Privacy policy", "https://app.thejfloor.com/privacy"],
-		[
-			community,
-			"Apply for membership",
-			"https://app.thejfloor.com/sign-up",
-		],
+		[community, "Apply", "https://app.thejfloor.com/sign-up"],
 		[community, "LinkedIn", "https://www.linkedin.com/company/j-floor/"],
-		[community, "Events on Luma", "https://luma.com/user/jfloor"],
+		[community, "Luma", "https://luma.com/user/jfloor"],
 	] as const;
 	for (const [group, name, href] of destinations) {
 		expect(group.getByRole("link", { name }).getAttribute("href")).toBe(

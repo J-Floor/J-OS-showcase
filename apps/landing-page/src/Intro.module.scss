@@ -7,8 +7,8 @@
 	--intro-gap: clamp(1rem, 6svb, 4rem);
 	--intro-finale-gap: clamp(2rem, 6svb, 4.5rem);
 	--intro-heading-gap: clamp(1.5rem, 4svb, 2.5rem);
-	--intro-heading-size: clamp(2.25rem, 5vi, 4.5rem);
-	--intro-sentence-size: clamp(1.125rem, 4.8vi, 1.5rem);
+	--intro-heading-size: min(clamp(2.75rem, 6.6vi, 6rem), 11svb);
+	--intro-sentence-size: min(clamp(1.75rem, 4.2vi, 3.75rem), 7svb);
 	--intro-mark-offset: 38.2813%;
 	--intro-height: 100dvb;
 	--intro-padding-top: max(
@@ -45,8 +45,8 @@
 
 @media (width >= 64rem) and (height >= 40rem) {
 	.intro {
-		--intro-heading-size: min(clamp(4.5rem, 7.5vi, 8rem), 11svb);
-		--intro-sentence-size: min(clamp(2.25rem, 4vi, 4rem), 6svb);
+		--intro-heading-size: min(clamp(2.75rem, 6.6vi, 6rem), 11svb);
+		--intro-sentence-size: min(clamp(1.75rem, 4.2vi, 3.75rem), 7svb);
 		--intro-logo-width: min(clamp(26rem, 36vi, 38rem), 48svb);
 		--intro-finale-gap: clamp(3rem, 6svb, 4rem);
 	}
@@ -74,9 +74,9 @@
 		var(--intro-composition-bottom);
 	align-content: center;
 	text-align: center;
-	font-family: var(--site-mono);
-	font-weight: var(--weight-medium);
-	letter-spacing: var(--tracking-tight);
+	font-family: var(--site-font);
+	font-weight: var(--weight-strong);
+	letter-spacing: var(--tracking-heading);
 
 	.heading {
 		margin-block-end: var(--intro-heading-gap);

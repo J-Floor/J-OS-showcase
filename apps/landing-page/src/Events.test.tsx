@@ -1,10 +1,17 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { HouseEvent } from "./content.ts";
 import { Events } from "./Events.tsx";
 
-afterEach(cleanup);
+beforeEach(() => {
+	// Motion off, so the calendar renders as the plain list.
+	vi.stubGlobal("matchMedia", () => ({ matches: false }));
+});
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 const now = Date.parse("2026-11-15T12:00:00Z");
 const upcoming: HouseEvent = {
 	title: "Soon",

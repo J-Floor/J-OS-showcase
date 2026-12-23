@@ -139,11 +139,11 @@ describe("client entry", () => {
 			endsAt: renderedAt + 2000,
 		};
 		mountPrerendered([endedSince]);
-		expect(document.body.textContent).toContain("Upcoming");
+		expect(document.querySelector('[data-past="false"]')).not.toBeNull();
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
 		await import("./entry-client.tsx");
 		await vi.waitFor(() => {
-			expect(document.body.textContent).toContain("Past event");
+			expect(document.querySelector('[data-past="true"]')).not.toBeNull();
 		});
 	});
 

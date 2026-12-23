@@ -1,0 +1,361 @@
+/*
+ * The space story. The map rides in the people story's last card (see
+ * PhotoStory); this layer holds the words that arrive beside it. Plain version
+ * first: heading, three facts and the map. That is what you get without
+ * script, with reduced motion and in print. Inside a live track (`data-live`)
+ * the layer covers the pinned stage, the map in the card takes over and
+ * `--ss` (0 to 1, the second half of the scroll) brings the words in.
+ */
+
+/* Plain version. */
+
+.layer {
+	display: grid;
+	gap: var(--space-xl);
+	grid-template-columns: 1fr 1fr;
+	align-items: center;
+	padding-block: var(--space-xl);
+}
+
+.copy {
+	display: grid;
+	gap: var(--space-lg);
+	grid-column: 2;
+	grid-row: 1;
+
+	h2 {
+		font-size: clamp(2.5rem, 6.5vi, 6rem);
+		font-weight: 700;
+		letter-spacing: -0.04em;
+		line-height: 0.98;
+	}
+}
+
+.intro {
+	max-inline-size: 34ch;
+	color: var(--site-text);
+	font-size: var(--text-intro);
+	line-height: var(--leading-ui);
+}
+
+.groups {
+	display: grid;
+	gap: var(--space-lg);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: grid;
+		gap: var(--space-md);
+		grid-template-columns: 3.5rem 1fr;
+		align-items: start;
+		max-inline-size: 38rem;
+	}
+
+	h3 {
+		font-size: var(--text-intro);
+		font-weight: 600;
+		line-height: var(--leading-ui);
+	}
+
+	span {
+		display: block;
+		margin-block-start: 0.25rem;
+		color: var(--site-support);
+		font-size: var(--text-body);
+		line-height: var(--leading-ui);
+	}
+}
+
+.icon {
+	inline-size: 3.5rem;
+	block-size: 3.5rem;
+	color: var(--site-text);
+
+	:global(.quiet) {
+		opacity: 0.45;
+	}
+
+	:global(.fill) {
+		fill: currentcolor;
+		stroke: none;
+	}
+}
+
+.mapWrap {
+	grid-column: 1;
+	grid-row: 1;
+}
+
+@media (width <= 42rem) {
+	.layer {
+		grid-template-columns: 1fr;
+	}
+
+	.copy,
+	.mapWrap {
+		grid-column: 1;
+	}
+
+	.copy {
+		grid-row: 1;
+	}
+
+	.mapWrap {
+		grid-row: 2;
+	}
+}
+
+/* Live: words beside the map, over the photo that has just filled the screen. */
+
+:global([data-live]) .layer {
+	--fact-start: 0.08;
+	--fact-step: 0.17;
+	--fact-length: 0.2;
+
+	position: absolute;
+	inset: 0;
+	z-index: 5;
+	grid-template-columns: 1fr;
+	align-content: center;
+	padding-block: var(--site-header-height) var(--space-xl);
+	padding-inline: var(--site-gutter);
+	pointer-events: none;
+
+	/* The words step aside as the world takes over. */
+	opacity: calc(1 - clamp(0, calc(var(--sw, 0) * 14), 1));
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+
+		/* Anchored to the words' width (40rem): where they run over the map, it stays dark enough to read them. */
+		background: linear-gradient(
+			90deg,
+			rgb(22 22 22 / 94%),
+			rgb(22 22 22 / 88%) 36rem,
+			rgb(22 22 22 / 55%) 50rem,
+			transparent 64rem
+		);
+		opacity: clamp(0, calc(var(--ss) * 4), 1);
+	}
+
+	> * {
+		position: relative;
+	}
+
+	/* The map in the card is the one shown. */
+	.mapWrap {
+		display: none;
+	}
+
+	.copy {
+		grid-column: 1;
+		justify-self: start;
+		max-inline-size: 40rem;
+
+		& h2 {
+			opacity: clamp(0, calc((var(--ss) - 0.05) * 8), 1);
+		}
+	}
+
+	.intro,
+	.groups li {
+		/* Per item: --i only exists on the item itself. */
+		--fact-in: clamp(
+			0,
+			calc(
+				(var(--ss) - var(--fact-start) - var(--i) * var(--fact-step)) /
+					var(--fact-length)
+			),
+			1
+		);
+
+		opacity: var(--fact-in);
+		transform: translateY(calc((1 - var(--fact-in)) * 1.25rem));
+	}
+
+	@media (width <= 42rem) {
+		align-content: start;
+
+		&::before {
+			background: linear-gradient(
+				180deg,
+				rgb(22 22 22 / 90%),
+				rgb(22 22 22 / 82%) 70%,
+				rgb(22 22 22 / 30%)
+			);
+		}
+	}
+
+	/*
+	 * Phone option C: the intro and each fact take turns over the map. Each
+	 * one fades in over --fact-length, holds, and has faded out again by the
+	 * time the next begins (the last one stays). All sit in one cell.
+	 */
+	@media (width <= 42rem) {
+		:global([data-space="c"]) & {
+			--fact-start: 0.05;
+			--fact-step: 0.23;
+			--fact-length: 0.07;
+
+			.copy {
+				grid-template-areas: "title" "body";
+
+				h2 {
+					grid-area: title;
+				}
+			}
+
+			.intro,
+			.groups {
+				grid-area: body;
+			}
+
+			.groups li {
+				grid-area: 1 / 1;
+			}
+
+			.intro,
+			.groups li {
+				--fact-out: clamp(
+					0,
+					calc(
+						(
+								var(--fact-start) + (var(--i) + 1) *
+									var(--fact-step) - var(--ss)
+							) /
+							var(--fact-length)
+					),
+					1
+				);
+
+				opacity: min(var(--fact-in), var(--fact-out));
+			}
+
+			.groups li:last-child {
+				opacity: var(--fact-in);
+			}
+		}
+	}
+
+	// Short screens: smaller icons and text, tighter gaps, so all three facts fit.
+	@media (height <= 44rem) {
+		padding-block-end: var(--space-sm);
+
+		.copy {
+			gap: var(--space-sm);
+
+			h2 {
+				font-size: clamp(1.75rem, 6vi, 3rem);
+			}
+		}
+
+		.intro {
+			font-size: 1.0625rem;
+		}
+
+		.groups {
+			gap: var(--space-sm);
+
+			li {
+				gap: var(--space-sm);
+				grid-template-columns: 2.5rem 1fr;
+			}
+
+			h3 {
+				font-size: 1.0625rem;
+			}
+
+			span {
+				margin-block-start: 0.125rem;
+				font-size: 0.875rem;
+				line-height: 1.35;
+			}
+		}
+
+		.icon {
+			inline-size: 2.5rem;
+			block-size: 2.5rem;
+		}
+	}
+
+	// A phone on its side: too short for three stacked facts, so they sit side by side, and
+	// what does not fit runs off the bottom rather than under the header.
+	@media (height <= 28rem) and (width > 42rem) {
+		align-content: safe center;
+
+		// The third fact reaches over the map, so the scrim covers the full width.
+		&::before {
+			background: rgb(22 22 22 / 72%);
+		}
+
+		.copy {
+			max-inline-size: 48rem;
+
+			h2 {
+				font-size: clamp(1.5rem, 8svb, 3rem);
+			}
+		}
+
+		.intro {
+			font-size: 0.9375rem;
+		}
+
+		.groups {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: var(--space-md);
+
+			li {
+				grid-template-columns: 1fr;
+				gap: var(--space-xs);
+			}
+
+			h3 {
+				font-size: 0.9375rem;
+			}
+
+			span {
+				font-size: 0.8125rem;
+			}
+		}
+
+		.icon {
+			inline-size: 2rem;
+			block-size: 2rem;
+		}
+	}
+}
+
+/*
+ * Phone option B: the words are a plain block after the pinned track (see
+ * PhotoStory); the map stays on the pinned stage.
+ */
+@media (width <= 42rem) {
+	:global([data-space="b"]) .layer {
+		margin-block-start: var(--section-space);
+
+		.mapWrap {
+			display: none;
+		}
+	}
+}
+
+/* The map. */
+
+/* The map's box. On the pinned stage the stage's canvas draws into it; the plain version draws its own still map. */
+.map {
+	position: relative;
+	inline-size: 100%;
+	aspect-ratio: 1601 / 2000;
+	max-block-size: 90svb;
+}
+
+.still {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}

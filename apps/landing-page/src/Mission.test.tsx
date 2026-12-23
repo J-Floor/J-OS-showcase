@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { metrics, photoSlots } from "./content.ts";
+import { metrics, storyScenes } from "./content.ts";
 import { Mission } from "./Mission.tsx";
 import { stubViewport } from "./stubViewport.ts";
 
@@ -17,13 +17,13 @@ it("states the mission, its metrics and its photos", () => {
 	expect(section.id).toBe("mission");
 	const text = section.textContent
 		.replaceAll("’", "'")
-		.replaceAll(/\s+/gu, " ");
+		.replaceAll(/\s+/gu, "");
 	for (const line of [
-		"We believe there is no playbook for innovation. We believe in the power of ambitious people building side by side.",
-		"J floor is the community of founders and builders behind Switzerland's next wave of great ventures.",
-		"From our base in the heart of Zurich, founders and builders explore, research, build, ship, and raise the bar for each other.",
+		"There is no playbook for innovation. We believe in the power of ambitious people building side by side.",
+		"J floor is the community of founders and builders behind the next wave of great ventures.",
+		"From our base in the heart of Zurich, we research, build, ship, and raise the bar for each other.",
 	])
-		expect(text).toContain(line);
+		expect(text).toContain(line.replaceAll(/\s+/gu, ""));
 	expect(section.querySelectorAll("p")).toHaveLength(3);
 	for (const metric of metrics)
 		expect(
@@ -31,6 +31,8 @@ it("states the mission, its metrics and its photos", () => {
 				name: `${metric.prefix}${metric.value}${metric.suffix}`,
 			})
 		).toBeTruthy();
-	for (const photo of photoSlots)
-		expect(screen.getByRole("img", { name: photo.alt })).toBeTruthy();
+	for (const scene of storyScenes)
+		expect(
+			screen.getAllByRole("img", { name: scene.photo.alt }).length
+		).toBeGreaterThan(0);
 });

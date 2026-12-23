@@ -130,7 +130,7 @@ function MenuEntries(props: {
 							props.onChoose();
 						}}
 					>
-						Apply for membership <span aria-hidden="true">↗</span>
+						Apply
 					</a>
 				</li>
 			</ul>
