@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- the one list of HTTP routes; what each route does lives in lib/ */
 import { httpRouter } from "convex/server";
 
 import { internal } from "./_generated/api";
@@ -26,7 +27,8 @@ import {
 	PRESENCE_PATH,
 	presenceHttpResponse,
 } from "./lib/doorPresence.ts";
-import { LEGACY_STATS_PATH, statsAccess } from "./lib/legacyStats.ts";
+import { LEGACY_STATS_PATH } from "./lib/legacyStats.ts";
+import { MIRROR_NAMES_PATH, mirrorNamesResponse } from "./lib/mirrorNames.ts";
 import {
 	HTTP_OK,
 	OCCUPANCY_WEBHOOK_PATH,
@@ -43,6 +45,7 @@ import {
 	startPairingResponse,
 } from "./lib/pairing/http.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
+import { tokenAccess } from "./lib/secret.ts";
 import { TV_LIMITS, TV_PATHS } from "./lib/tv/constants.ts";
 import {
 	type DeviceDeps,
@@ -119,7 +122,7 @@ http.route({
 	path: LEGACY_STATS_PATH,
 	method: "GET",
 	handler: httpAction(async (context, request) => {
-		const access = await statsAccess(
+		const access = await tokenAccess(
 			request.headers.get("authorization"),
 			process.env.LEGACY_STATS_TOKEN
 		);
@@ -130,6 +133,23 @@ http.route({
 			await context.runQuery(internal.appViews.legacyStats, {})
 		);
 	}),
+});
+
+/**
+ * Everyone's names as hashes, for the job that publishes the public mirror: it
+ * refuses to publish a file that holds one. Unauthenticated as a user on
+ * purpose: CI is not a person. It must carry the bearer token
+ * (`MIRROR_NAMES_TOKEN`); with no token configured the route answers 404.
+ */
+http.route({
+	path: MIRROR_NAMES_PATH,
+	method: "GET",
+	handler: httpAction((context, request) =>
+		mirrorNamesResponse(request, {
+			token: process.env.MIRROR_NAMES_TOKEN,
+			people: () => context.runQuery(internal.mirrorNames.everyone, {}),
+		})
+	),
 });
 
 type HttpContext = Parameters<Parameters<typeof httpAction>[0]>[0];

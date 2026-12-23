@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { bearerMatches, secretMatches } from "./secret.ts";
+import { bearerMatches, secretMatches, tokenAccess } from "./secret.ts";
 
 const SECRET = "s3cret-for-tests";
 
@@ -22,3 +22,17 @@ test.each([
 ] as const)("bearerMatches: %s", async (_case, header, secret, matches) => {
 	expect(await bearerMatches(header, secret)).toBe(matches);
 });
+
+test.each([
+	[null, undefined, "not found"],
+	["Bearer x", "", "not found"],
+	[null, "t", "unauthorized"],
+	["Bearer wrong", "t", "unauthorized"],
+	["t", "t", "unauthorized"],
+	["Bearer t", "t", "ok"],
+] as const)(
+	"tokenAccess(%j, %j) is %s",
+	async (authorization, token, access) => {
+		expect(await tokenAccess(authorization, token)).toBe(access);
+	}
+);

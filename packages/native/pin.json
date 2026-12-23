@@ -76,45 +76,45 @@
 		},
 		"leak-lint": {
 			"repo": "stanlrt/leak-lint",
-			"tag": "v1.1.0",
-			"rev": "94de57eb0755b44f8f31e2c1b36b99adec804b16",
+			"tag": "v1.4.0",
+			"rev": "5694f1081ab73095a5e1278833e2a61996c640ce",
 			"build": "cargo build --release",
 			"entry": "leak-lint",
 			"platforms": {
 				"darwin-arm64": {
 					"asset": "leak-lint-aarch64-apple-darwin.tar.gz",
-					"sha256": "64d83c1c0465d8f54c3b0c0a2babdab20018d11e098390e62d8092c4c4547902",
+					"sha256": "0552f28958ecb8d73f0d89cd22cd1b699c3a6962b46dfb26de7b8978a0630960",
 					"binary": "leak-lint",
-					"binarySha256": "9620a22f307c4b92d0ba1c9165158e65a210b74ed57b2ff04e68c000ee460074",
-					"treeSha256": "221749fa6104c5045a064b70c5e7f71f5d242520a4b92f09bdfa15887c0b9685"
+					"binarySha256": "e612e848f080b7ba8402be9cf03b6eec5d55084afe164c964ea9a584061412f7",
+					"treeSha256": "6c213912e2094e2cb7a879a41dab58613be6983d20a5c0812f39653fa057e810"
 				},
 				"darwin-x64": {
 					"asset": "leak-lint-x86_64-apple-darwin.tar.gz",
-					"sha256": "ec277caf3a78bb68b2afa983920c012bd3cafba6d7acf2c9be36fe25630cb497",
+					"sha256": "ac6fc898aa65cf1fdbe93708e095978398ee860cb5cebeb51c9caf4eeabfd424",
 					"binary": "leak-lint",
-					"binarySha256": "4ab22f5c45d92577d33d7e666eaa80dd2d2b922229276a9eb31e703632302fca",
-					"treeSha256": "ec88f3d685a233a4cb7bf0db800ad3607d1ce4f88597b2e4fe1fd8d38c66c23a"
+					"binarySha256": "8936a585f8e8ba3e86079d9885fe6f5705cb5b580bc6a72df484fb8bdf56c86f",
+					"treeSha256": "7de013d3eb646be6bb9ab8363a211b6182931d4e014c8bc8fea0b8462172ccf0"
 				},
 				"linux-arm64": {
 					"asset": "leak-lint-aarch64-unknown-linux-gnu.tar.gz",
-					"sha256": "a85091e4f54097e9f715a3e011eb82d5a7ad3c187bc8fe9d7b31c310671675ab",
+					"sha256": "05078c80fbea923e04a4d3b9542200e872194b9fe421aae322aa685b06217aed",
 					"binary": "leak-lint",
-					"binarySha256": "30866fe9c5e39a2a675ddfe3a98618c6a4f653def1fd01d0611595608cf58782",
-					"treeSha256": "6ac41bd31fefc58f6dd3175c0b225272b93aca79e7a8fb670b2b205d576d756e"
+					"binarySha256": "8306b885ad7ff7add5a85507eaf1652b4b33dd06f50ac472c6c23656d9eba002",
+					"treeSha256": "9f1542e9206d601fb5969e536615ecf4f2a30e83b74cd80f589e99f0309bd816"
 				},
 				"linux-x64": {
 					"asset": "leak-lint-x86_64-unknown-linux-gnu.tar.gz",
-					"sha256": "bc1a947a668584a5afbb143a07aef0b2181a68b8532dcf106747ade4c3a4bab3",
+					"sha256": "538aa96d3e2b13af3fb420d31128baa53ff5ee37a7ffb433d045450e3d10de37",
 					"binary": "leak-lint",
-					"binarySha256": "f570d92c9144722d5c59b0443b69a0fb20f59a92b33d0bf9f65482ab2015afcb",
-					"treeSha256": "4f99ea27bf23028b566278b2bec01b1a8b520cc1ad9e79020a637bac9bd1cae3"
+					"binarySha256": "a11cb43bc3c0b6306b6a9826295f55c75eec46681f2e093440dc923a75429b7f",
+					"treeSha256": "2c3820278ea1ee901d0af0b4efb59984086d28bc08cd3e907f2f11b3a7fc2578"
 				},
 				"win32-x64": {
 					"asset": "leak-lint-x86_64-pc-windows-msvc.tar.gz",
-					"sha256": "373051fb0214813e7e67d98cc05bd84065255c5a59a97da7fdf0e37e3af3a88e",
+					"sha256": "2e71e7e420c92c87e7d348d48501a99f58e8ca6bdd44f3e25b7166f3e676e048",
 					"binary": "leak-lint.exe",
-					"binarySha256": "88aaf53f9dc8732c6655c944fecf9b5093699a886c692411423f752e174ac686",
-					"treeSha256": "7a5834fce86e624533b2b73140bc4b4718e6a10dce8f8e7f750e6c36b0d565eb"
+					"binarySha256": "9b07c6db6d899bba8cebc91df018a7750bb102ac12ea25aa8312783139a08af6",
+					"treeSha256": "6e92b1619034ce53cd9fe5171872439a3914315504462702d4ab66c152235472"
 				}
 			}
 		}

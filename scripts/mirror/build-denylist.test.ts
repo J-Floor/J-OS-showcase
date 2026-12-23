@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { HASH_HEX_LENGTH } from "../../apps/web/convex/lib/privateNames.ts";
 import { compareCodeUnits } from "../sort.ts";
 
 import {
@@ -12,7 +13,7 @@ import {
 	rawHashes,
 	readSkipList,
 } from "./build-denylist.ts";
-import { HASH_HEX_LENGTH, hashKey, type HashKind, isHash } from "./denyHash.ts";
+import { hashKey, type HashKind, isHash } from "./denyHash.ts";
 
 let directory: string;
 

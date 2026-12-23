@@ -6,12 +6,14 @@ import {
 	errAsync,
 	ok,
 	okAsync,
-	type Result,
+	Result,
 	type ResultAsync,
 } from "neverthrow";
 
 import { attempt, withTemporaryDirectory } from "../result.ts";
 
+import { readSkipList } from "./build-denylist.ts";
+import { hashKey } from "./denyHash.ts";
 import { type Finding, gate, parseDenylist } from "./gate.ts";
 import { actionsDisabled, publish } from "./publish.ts";
 import { snapshot } from "./snapshot.ts";
@@ -28,6 +30,7 @@ type Args = {
 	dryRun: boolean;
 	ref: string;
 	denylistFile: string | undefined;
+	peopleFile: string | undefined;
 	repoDir: string;
 };
 
@@ -40,11 +43,19 @@ function valueOf(
 	return value === "" ? err(new Error(`${flag} needs a value`)) : ok(value);
 }
 
+const VALUE_FLAGS = new Map<string, Exclude<keyof Args, "dryRun">>([
+	["--ref", "ref"],
+	["--denylist-file", "denylistFile"],
+	["--people-file", "peopleFile"],
+	["--repo", "repoDir"],
+]);
+
 function parseArgs(argv: string[]): Result<Args, Error> {
 	const args: Args = {
 		dryRun: false,
 		ref: DEFAULT_REF,
 		denylistFile: undefined,
+		peopleFile: undefined,
 		repoDir: process.cwd(),
 	};
 	for (let index = 0; index < argv.length; index++) {
@@ -53,19 +64,13 @@ function parseArgs(argv: string[]): Result<Args, Error> {
 			args.dryRun = true;
 			continue;
 		}
-		if (
-			flag !== "--ref" &&
-			flag !== "--denylist-file" &&
-			flag !== "--repo"
-		) {
+		const field = VALUE_FLAGS.get(flag);
+		if (field === undefined)
 			return err(new Error(`Unknown argument: ${flag}`));
-		}
 		index += 1;
 		const value = valueOf(argv, index, flag);
 		if (value.isErr()) return err(value.error);
-		if (flag === "--ref") args.ref = value.value;
-		else if (flag === "--denylist-file") args.denylistFile = value.value;
-		else args.repoDir = value.value;
+		args[field] = value.value;
 	}
 	return ok(args);
 }
@@ -81,16 +86,35 @@ function report(findings: Finding[]): void {
 	console.log(`Gate failed with ${findings.length} finding(s).`);
 }
 
+function readHashes(file: string): Result<Set<string>, Error> {
+	return attempt(() => readFileSync(file, "utf8")).andThen((text) =>
+		parseDenylist(text)
+	);
+}
+
+/** Everyone the server knows, as it hashed them, without the ordinary words and demo names of the skip list. */
+function readPeople(file: string): Result<Set<string>, Error> {
+	return Result.combine([readHashes(file), readSkipList()]).map(
+		([people, skipped]) =>
+			people.difference(
+				new Set([...skipped].map((key) => hashKey("name", key)))
+			)
+	);
+}
+
+/** The hand-typed list, plus the people file when one is given. */
 function readDenylist(
-	args: Args,
+	{ denylistFile, peopleFile }: Args,
 	environment: Record<string, string | undefined>
 ): Result<Set<string>, Error> {
-	const file = args.denylistFile;
-	const raw: Result<string | undefined, Error> =
-		file === undefined
-			? ok(environment.MIRROR_DENYLIST)
-			: attempt(() => readFileSync(file, "utf8"));
-	return raw.andThen((text) => parseDenylist(text));
+	const typed =
+		denylistFile === undefined
+			? parseDenylist(environment.MIRROR_DENYLIST)
+			: readHashes(denylistFile);
+	if (peopleFile === undefined) return typed;
+	return typed.andThen((list) =>
+		readPeople(peopleFile).map((people) => list.union(people))
+	);
 }
 
 function printPublished(result: {

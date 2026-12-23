@@ -69,6 +69,7 @@ const NOT_LOGGED: Record<string, string> = {
 		"anonymous device, no actor; the pairing is logged when the TV claims it (tv.device_paired)",
 	"http.ts:route GET TV_PATHS.manifest": "read",
 	"http.ts:route GET LEGACY_STATS_PATH": "read",
+	"http.ts:route GET MIRROR_NAMES_PATH": "read",
 	"http.ts:route GET TV_PATHS.slide": "read",
 	"http.ts:route GET TV_PATHS.pack": "read",
 	"http.ts:route GET TV_PATHS.schedule": "read",

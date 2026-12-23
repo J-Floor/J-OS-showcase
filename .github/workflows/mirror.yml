@@ -30,6 +30,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # Everyone the app knows, as hashes: J-OS never sends a name. Fresh for
+      # every run, so someone who joined today counts. Without it the job stops
+      # here and publishes nothing. The token reaches this step only, before
+      # any dependency code runs.
+      - name: Fetch the names
+        env:
+          MIRROR_NAMES_TOKEN: ${{ secrets.MIRROR_NAMES_TOKEN }}
+          # The path is MIRROR_NAMES_PATH in apps/web/convex/lib/mirrorNames.ts.
+          NAMES_URL: ${{ vars.CONVEX_SITE_URL }}/mirror/names
+        run: |
+          curl -fsS --retry 3 -H "Authorization: Bearer $MIRROR_NAMES_TOKEN" "$NAMES_URL" > "$RUNNER_TEMP/names.txt"
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -77,4 +89,4 @@ jobs:
           fi
           flags=""
           if [ "$DRY_RUN" = "true" ]; then flags="--dry-run"; fi
-          bun scripts/mirror/run.ts --ref HEAD $flags
+          bun scripts/mirror/run.ts --ref HEAD --people-file "$RUNNER_TEMP/names.txt" $flags

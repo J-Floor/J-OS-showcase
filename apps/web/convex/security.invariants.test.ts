@@ -92,6 +92,8 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 		"public by design: only the fields a board member chose to publish; read-only; served through the website's edge cache",
 	"http.ts:route LEGACY_STATS_PATH":
 		"CI reads anonymous build counts with a shared bearer token (lib/legacyStats.ts)",
+	"http.ts:route MIRROR_NAMES_PATH":
+		"the mirror job reads everyone's names as truncated hashes, never the names, with a shared bearer token (lib/mirrorNames.ts)",
 	"http.ts:route OCCUPANCY_WEBHOOK_PATH":
 		"the counter webhook: the caller is a device, not a person; it must carry the shared secret, and it carries only anonymous counts",
 	"http.ts:route CHAT_PATHS.picture":

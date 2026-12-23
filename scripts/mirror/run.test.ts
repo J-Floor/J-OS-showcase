@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { hashesOfPeople } from "../../apps/web/convex/lib/privateNames.ts";
+
+import { hashKey } from "./denyHash.ts";
 import { PLANTED } from "./gate.ts";
 import { main } from "./run.ts";
 import {
@@ -46,6 +49,16 @@ afterEach(() => {
 	rmSync(repository, { recursive: true, force: true });
 });
 
+/** The exit code of a dry run over one file, with this people file. */
+async function runWith(people: string, text: string) {
+	commitAll(repository, { "a.txt": text });
+	const file = join(repository, ".git", "people.txt");
+	writeFileSync(file, people);
+	return main([...ARGS, "--repo", repository, "--people-file", file], {
+		MIRROR_DENYLIST: DENYLIST,
+	});
+}
+
 describe("main", () => {
 	test("an empty denylist exits 1", async () => {
 		commitAll(repository, { "a.txt": "hello\n" });
@@ -87,6 +100,45 @@ describe("main", () => {
 		expect(output.toLowerCase()).not.toContain(NAME.toLowerCase());
 	});
 
+	describe("with a people file", () => {
+		test("someone in it is a finding", async () => {
+			const people = await hashesOfPeople([
+				{
+					email: "zoe@example.com",
+					firstName: "Zoë",
+					lastName: "Livelist",
+				},
+			]);
+			const code = await runWith(people.join("\n"), "by Zoe Livelist\n");
+			expect(code).toBe(1);
+			expect(logs.join("\n")).toContain("denylist a.txt:1");
+		});
+
+		test("the hand-typed list still counts", async () => {
+			const code = await runWith(hashKey("name", "zoe livelist"), NAME);
+			expect(code).toBe(1);
+			expect(logs.join("\n")).toContain("denylist a.txt:1");
+		});
+
+		test("a surname on the skip list is no finding", async () => {
+			const code = await runWith(
+				[
+					hashKey("name", "johnson"),
+					hashKey("name", "zoe johnson"),
+				].join("\n"),
+				"Johnson\n"
+			);
+			expect(code).toBe(0);
+		});
+
+		test.each([[""], ["<html>not found</html>"]])(
+			"a list that is %j publishes nothing",
+			async (people) => {
+				expect(await runWith(people, "hello\n")).toBe(1);
+			}
+		);
+	});
+
 	test("a self-test miss names the layer", async () => {
 		commitAll(repository, { "a.txt": "hello\n" });
 		const code = await main(
@@ -116,7 +168,7 @@ describe("main", () => {
 		expect(code).toBe(1);
 	});
 
-	test.each([["--denylist-file"], ["--ref"], ["--repo"]])(
+	test.each([["--denylist-file"], ["--people-file"], ["--ref"], ["--repo"]])(
 		"%s without a value exits 1 instead of falling back",
 		async (flag) => {
 			commitAll(repository, { "a.txt": "hello\n" });

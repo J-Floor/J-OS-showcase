@@ -92,7 +92,7 @@ export function withoutSecretRule(repository: string): string {
 	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(
 		path,
-		`${config}\n[secrets]\ndisabled = ["aws-access-token", "generic-api-key"]\n`
+		`${config}\n[secrets]\nignore_rules = ["aws-access-token", "generic-api-key"]\n`
 	);
 	return path;
 }

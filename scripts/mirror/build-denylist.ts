@@ -3,14 +3,13 @@ import { join } from "node:path";
 
 import { err, ok, Result } from "neverthrow";
 
+import { nameForms, nameKey } from "../../apps/web/convex/lib/privateNames.ts";
 import { attempt } from "../result.ts";
 import { compareCodeUnits } from "../sort.ts";
 
 import {
 	MAX_RAW_SPAN,
-	nameForms,
 	nameHash,
-	nameKey,
 	RAW_DELIMITERS,
 	rawEntryHashes,
 	storedEmailHashes,

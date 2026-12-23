@@ -32,3 +32,15 @@ export async function bearerMatches(
 		: null;
 	return secretMatches(given, expected);
 }
+
+export type TokenAccess = "ok" | "unauthorized" | "not found";
+
+/** Whether a CI job may read a route: it must carry the configured token.
+ *  With no token configured the route does not exist. */
+export async function tokenAccess(
+	authorization: string | null,
+	token: string | undefined
+): Promise<TokenAccess> {
+	if (!token) return "not found";
+	return (await bearerMatches(authorization, token)) ? "ok" : "unauthorized";
+}

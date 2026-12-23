@@ -10,10 +10,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import {
+	HASH_HEX_LENGTH,
+	hashesOfPeople,
+} from "../../apps/web/convex/lib/privateNames.ts";
 import { compareCodeUnits } from "../sort.ts";
 
 import { buildDenylist } from "./build-denylist.ts";
-import { HASH_HEX_LENGTH, hashKey } from "./denyHash.ts";
+import { hashKey } from "./denyHash.ts";
 import {
 	type Finding,
 	gate,
@@ -827,6 +831,28 @@ describe("allowed names", () => {
 				"Laurent, Stanislas\nLaurent Stanislas\nLaurent\nstanislas-laurent\n",
 		});
 		expect(await scanned(directory, { ...options, denylist })).toEqual([]);
+	});
+
+	test("the server's hashes find a person in the files", async () => {
+		const denylist = new Set(
+			await hashesOfPeople([
+				{
+					email: "zoe@jfloor.test",
+					firstName: "Zoë",
+					lastName: "Testperson",
+				},
+			])
+		);
+		const directory = tree({
+			"a.txt":
+				"Zoe Testperson\ntestperson-zoe.md\nby Testperson\nZOE@jfloor.test\nZoe",
+		});
+		const findings = await scanned(directory, { denylist });
+		expect(
+			findings
+				.filter((finding) => finding.layer === "denylist")
+				.map((finding) => finding.line)
+		).toEqual([1, 2, 3, 4]);
 	});
 
 	test("another person still flags", async () => {
