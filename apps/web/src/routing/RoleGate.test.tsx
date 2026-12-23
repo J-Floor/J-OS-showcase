@@ -80,6 +80,7 @@ afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 function Child() {
@@ -459,3 +460,60 @@ test.each([96, 400])(
 		expect(screen.getByText("app")).toBeInTheDocument();
 	}
 );
+
+function stubOnline(isOnline: boolean) {
+	vi.spyOn(navigator, "onLine", "get").mockReturnValue(isOnline);
+}
+
+test("explains a boot that makes no progress, first by percent, then by connection", async () => {
+	state.session = SIGNED_IN;
+	renderGate();
+	const status = screen.getByRole("status");
+	await vi.advanceTimersByTimeAsync(1999);
+	expect(status).toHaveTextContent(/^$/u);
+	await vi.advanceTimersByTimeAsync(1);
+	expect(status).toHaveTextContent(/^Loading · 25%$/u);
+	await vi.advanceTimersByTimeAsync(5999);
+	expect(status).toHaveTextContent(/^Loading · 25%$/u);
+	await vi.advanceTimersByTimeAsync(1);
+	expect(status).toHaveTextContent("Your connection seems slow");
+});
+
+test("the hint goes once the gate decides, and the page cap shows none", async () => {
+	vi.mocked(whenModuleReady).mockReturnValue(deferredPage().promise);
+	state.session = SIGNED_IN;
+	state.onboarding = { needsOnboarding: false };
+	renderGate("/space");
+	await vi.advanceTimersByTimeAsync(2000);
+	const status = screen.getByRole("status");
+	expect(status).toHaveTextContent("Loading · 25%");
+	setRole("member");
+	expect(status).toHaveTextContent(/^$/u);
+	await vi.advanceTimersByTimeAsync(SPLASH_PAGE_CAP_MS);
+	expectSplashOnly();
+	expect(status).toHaveTextContent(/^$/u);
+});
+
+test("a full logo after an update waits without a percent", async () => {
+	markUpdateBoot();
+	state.session = { isPending: true, data: null };
+	renderGate();
+	await vi.advanceTimersByTimeAsync(2000);
+	expect(screen.getByRole("status")).toHaveTextContent(/^Loading…$/u);
+});
+
+test("says at once that the device is offline, until it is back online", async () => {
+	stubOnline(false);
+	state.session = { isPending: true, data: null };
+	renderGate();
+	const status = screen.getByRole("status");
+	expect(status).toHaveTextContent("You’re offline");
+	window.dispatchEvent(new Event("online"));
+	expect(status).toHaveTextContent(/^$/u);
+	await vi.advanceTimersByTimeAsync(2000);
+	expect(status).toHaveTextContent("Loading · 5%");
+	window.dispatchEvent(new Event("offline"));
+	expect(status).toHaveTextContent("You’re offline");
+	cleanup();
+	expect(vi.getTimerCount()).toBe(0);
+});

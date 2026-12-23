@@ -9,6 +9,7 @@ import {
 	updateProgress,
 } from "../lib/pwaUpdates.ts";
 
+import { LogoCaption } from "./LogoCaption.tsx";
 import styles from "./UpdatingOverlay.module.scss";
 
 /** Makes the app root inert for as long as it is mounted, so Tab and screen
@@ -78,7 +79,7 @@ export function UpdatingOverlay(props: { onLogoComplete: () => void }) {
 							onComplete={props.onLogoComplete}
 						/>
 					</div>
-					<p class={styles.label}>{caption()}</p>
+					<LogoCaption text={caption()} />
 				</div>
 			</Portal>
 		</Show>

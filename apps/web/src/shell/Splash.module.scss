@@ -1,3 +1,9 @@
 .logo {
 	font-size: var(--jf-dimension-logo-lg);
 }
+
+/* Out of flow, so the logo stays centred on the splash. */
+.hint {
+	position: absolute;
+	inset: 0;
+}

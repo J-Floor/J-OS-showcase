@@ -1,5 +1,3 @@
-@use "@j-os/design-system/typography" as typo;
-
 .overlay {
 	position: fixed;
 	inset: 0;
@@ -16,13 +14,4 @@
 	.logo {
 		font-size: var(--jf-dimension-logo-lg);
 	}
-}
-
-.label {
-	@include typo.jf-typo-body-regular;
-
-	position: absolute;
-	inset-block-start: calc(50% + var(--jf-dimension-logo-lg) * 0.75);
-	margin: 0;
-	font-variant-numeric: tabular-nums;
 }

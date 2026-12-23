@@ -1,0 +1,18 @@
+@use "@j-os/design-system/typography" as typo;
+
+.caption {
+	@include typo.jf-typo-body-regular;
+
+	position: absolute;
+	inset-block-start: calc(50% + var(--jf-dimension-logo-lg) * 0.75);
+	inset-inline: var(--jf-spacing-away);
+	margin: 0;
+	color: var(--jf-fg-strong);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.detail {
+	display: block;
+	color: var(--jf-fg-muted);
+}

@@ -3,6 +3,7 @@ import { Show } from "solid-js";
 
 import { authClient } from "../../lib/auth.ts";
 import { ottPending } from "../../shared/data/convex.ts";
+import { useSessionAnswer } from "../../shared/data/useSessionAnswer.ts";
 import { LoadingScreen } from "../../shared/LoadingScreen.tsx";
 
 import styles from "./OnboardingRoute.module.scss";
@@ -15,10 +16,11 @@ import { OnboardingWizard } from "./OnboardingWizard.tsx";
  */
 export function OnboardingRoute() {
 	const session = authClient.useSession();
+	const answer = useSessionAnswer(session);
 	return (
 		<main class={styles.main}>
 			<Show
-				when={!session().isPending && !ottPending()}
+				when={!answer.isPending() && !ottPending()}
 				fallback={<LoadingScreen />}
 			>
 				<Show

@@ -18,14 +18,12 @@ import {
 
 import { api } from "../../convex/_generated/api";
 import { AbilityProvider, Can } from "../lib/ability.tsx";
-import { authClient } from "../lib/auth.ts";
 import { BUILD_ID } from "../lib/buildId.ts";
 import { ignoreFailure } from "../lib/call.ts";
 import { APP_NAME } from "../lib/constants.ts";
 import { isUpdating } from "../lib/pwaUpdates.ts";
 import { consumeUpdateBoot } from "../lib/updateBoot.ts";
 import { AppErrorBoundary } from "../shared/AppErrorBoundary.tsx";
-import { ottPending } from "../shared/data/convex.ts";
 import { useQuery } from "../shared/data/useQuery.ts";
 import { LoadingScreen } from "../shared/LoadingScreen.tsx";
 import { signInHref } from "../shared/signInReturn.ts";
@@ -34,9 +32,9 @@ import { modules } from "../shell/registry.ts";
 import { railLanding } from "../shell/Sidebar/brandLanding.ts";
 import { Splash } from "../shell/Splash.tsx";
 
-import { gateOf, bootViewOf, splashProgress } from "./bootMachine.ts";
+import { bootViewOf, splashProgress } from "./bootMachine.ts";
 import { useBootSplash } from "./useBootSplash.ts";
-import { useRole } from "./useRole.ts";
+import { useGate } from "./useGate.ts";
 import { viewKeysFor } from "./viewKeys.ts";
 
 export function ModuleRoutes() {
@@ -175,28 +173,11 @@ export function ViewTracker() {
  *  - otherwise         → the app, with the CASL ability provided
  */
 export function RoleGate(props: ParentProps) {
-	const session = authClient.useSession();
 	const location = useLocation();
-	const role = useRole();
-	const onboarding = useQuery(api.onboarding.getState, {});
-
-	function signedIn() {
-		return Boolean(session().data);
-	}
+	const { gate, signedIn, isSessionPending } = useGate();
 	const lastPath = useQuery(api.people.getLastPath, {}, () => ({
 		enabled: signedIn() && location.pathname === "/",
 	}));
-	const isSessionPending = createMemo(
-		() => session().isPending || ottPending()
-	);
-	const gate = createMemo(() =>
-		gateOf({
-			isSessionPending: isSessionPending(),
-			isSignedIn: signedIn(),
-			role: role.data(),
-			needsOnboarding: onboarding.data()?.needsOnboarding,
-		})
-	);
 	const page = createMemo(() => {
 		let path = location.pathname;
 		if (path === "/") {
@@ -223,7 +204,13 @@ export function RoleGate(props: ParentProps) {
 		<BrandReveal
 			ready={view().kind !== "splash"}
 			animate={gate().kind === "app" && !isUpdating()}
-			splash={<Splash progress={progress()} onComplete={onComplete} />}
+			splash={
+				<Splash
+					progress={progress()}
+					isGatePending={gate().kind === "pending"}
+					onComplete={onComplete}
+				/>
+			}
 			landing={railLanding}
 		>
 			<AppErrorBoundary>
