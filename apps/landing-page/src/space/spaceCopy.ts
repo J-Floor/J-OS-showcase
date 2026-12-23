@@ -1,4 +1,4 @@
-import { mapPhoto } from "../content.ts";
+import { mapPhoto } from "../photos.ts";
 
 export const spaceCopy = {
 	title: "A base to build and ship.",

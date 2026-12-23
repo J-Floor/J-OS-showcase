@@ -1,5 +1,5 @@
 /* oxlint-disable max-lines -- one cohesive catalogue of partner entries */
-export type PartnerGroup = "sponsors" | "contributors" | "events";
+type PartnerGroup = "sponsors" | "contributors" | "events";
 export type Partner = {
 	name: string;
 	url: string;

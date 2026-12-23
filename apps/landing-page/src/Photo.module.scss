@@ -1,0 +1,4 @@
+/* Only the image takes part in layout, so it is sized by the box around the picture. */
+.picture {
+	display: contents;
+}

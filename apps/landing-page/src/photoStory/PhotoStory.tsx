@@ -1,6 +1,7 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 
-import { chapterPhotos, storyScenes } from "../content.ts";
+import { Photo } from "../Photo.tsx";
+import { chapterPhotos, storyScenes } from "../photos.ts";
 import { trackProgress } from "../scroll/trackProgress.ts";
 import { SpaceLayer } from "../space/Space.tsx";
 import { spaceCopy } from "../space/spaceCopy.ts";
@@ -16,6 +17,8 @@ import { Scene, type StoryScene } from "./Scene.tsx";
 /** The card that opens full screen is the space itself: the lounge with the J on the wall. */
 const chapterPhoto = spaceCopy.photo;
 const hero = storyScenes[0];
+/** The four pictures around the card, as wide as their slots in PhotoStory.module.scss need. */
+const SIDE_SIZES = "(width <= 42rem) max(43vw, 24vh), max(25vw, 44vh)";
 /**
  * Scrolling pans the page sideways to a second mosaic: one big card ringed by
  * four pictures, which opens to full screen under centred text as the people
@@ -45,7 +48,13 @@ function Chapter(props: {
 						data-index={position() + 1}
 						style={{ "--photo-position": photo.position }}
 					>
-						<img src={photo.src} alt="" />
+						<Photo
+							photo={photo}
+							sizes={SIDE_SIZES}
+							alt=""
+							loading="eager"
+							fetchpriority="low"
+						/>
 					</div>
 				)}
 			</For>
@@ -55,7 +64,13 @@ function Chapter(props: {
 				style={{ "--photo-position": props.photo.position }}
 			>
 				<div class={styles.chapterFrame} data-map="true">
-					<img src={props.photo.src} alt="" />
+					<Photo
+						photo={props.photo}
+						sizes="max(100vw, 75vh)"
+						alt=""
+						loading="eager"
+						fetchpriority="low"
+					/>
 					<div class={styles.chapterMap}>
 						<SpaceMap
 							anchor={(box) => {

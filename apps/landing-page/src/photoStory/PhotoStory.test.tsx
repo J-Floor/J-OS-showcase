@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { storyScenes } from "../content.ts";
+import { storyScenes } from "../photos.ts";
 
 import { PhotoStory } from "./PhotoStory.tsx";
 

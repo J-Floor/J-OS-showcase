@@ -8,7 +8,7 @@ const LAT_SPAN = 22;
 const HALF_TURN = 180;
 const RAD = Math.PI / HALF_TURN;
 
-export const UNITS_PER_DEGREE = UNITS_TALL / LAT_SPAN;
+const UNITS_PER_DEGREE = UNITS_TALL / LAT_SPAN;
 const SQUEEZE = Math.cos(ZURICH_LAT * RAD);
 
 /** A place on the map grid, in the same units as the Europe dot map. */
@@ -18,5 +18,3 @@ export function worldPoint(lon: number, lat: number) {
 		y: (ZURICH_LAT + HALF_LAT - lat) * UNITS_PER_DEGREE,
 	};
 }
-
-export const degrees = RAD;

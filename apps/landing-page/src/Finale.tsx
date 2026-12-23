@@ -1,8 +1,9 @@
 import { onCleanup, onMount } from "solid-js";
 
-import { mapPhoto } from "./content.ts";
 import styles from "./Finale.module.scss";
 import { Footer } from "./Footer.tsx";
+import { Photo } from "./Photo.tsx";
+import { mapPhoto } from "./photos.ts";
 import { magnet } from "./scroll/magnet.ts";
 import { revealOnScroll } from "./scroll/revealOnScroll.ts";
 import { site } from "./site.ts";
@@ -26,14 +27,11 @@ export function Finale() {
 					class={website.invitation}
 					aria-labelledby="invitation-title"
 				>
-					<img
+					<Photo
 						class={website.invitationPhoto}
-						src={mapPhoto.src}
-						width={mapPhoto.width}
-						height={mapPhoto.height}
+						photo={mapPhoto}
+						sizes="max(100vw, 75vh)"
 						alt=""
-						loading="lazy"
-						decoding="async"
 					/>
 					<h2 id="invitation-title">
 						This is J floor.

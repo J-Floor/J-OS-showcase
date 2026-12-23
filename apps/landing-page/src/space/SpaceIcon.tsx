@@ -4,7 +4,7 @@ import { Dynamic } from "solid-js/web";
  * Pictograms for the space groups: square corners, one bold white shape and
  * quieter grey ones beside it. Decorative: the words next to them say it all.
  */
-export type SpaceIconName = "build" | "idea" | "own";
+type SpaceIconName = "build" | "idea" | "own";
 
 const STROKE = 3;
 

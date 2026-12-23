@@ -4,6 +4,10 @@
  * `test-names-our-code` reports a test file that imports none of our code and
  * reads no files: it can only test a library or the browser.
  *
+ * `responsive-img` reports an `<img>` outside a `<picture>`, which sends every
+ * screen the same file, and one inside a `<picture>` that does not say when it
+ * loads. An image whose `src` is written as an `.svg` path is ignored.
+ *
  * `no-hand-rolled-machine` reports
  * a state machine's event that code branches on by hand: a `switch` on the
  * event's `type`, an `===` or `!==` comparison of it, or `TABLE[event.type]`.
@@ -26,8 +30,10 @@
  * `includes(event.type)`, and `event["type"]`.
  */
 
+import { responsiveImg } from "./responsive-img.ts";
+
 /** The ESTree node fields the rule reads. Oxlint passes the full AST. */
-type AstNode = { type: string; parent?: AstNode };
+export type AstNode = { type: string; parent?: AstNode };
 
 type IdentifierNode = AstNode & { type: "Identifier"; name: string };
 
@@ -85,7 +91,7 @@ type Variable = { defs: Definition[] };
 type Scope = { set: Map<string, Variable>; upper: Scope | null };
 
 /** The parts of oxlint's rule context the rule uses. */
-type RuleContext = {
+export type RuleContext = {
 	sourceCode: { getScope(node: AstNode): Scope };
 	report(diagnostic: {
 		node: AstNode;
@@ -492,6 +498,7 @@ export default {
 	meta: { name: "jos" },
 	rules: {
 		"no-hand-rolled-machine": rule,
+		"responsive-img": responsiveImg,
 		"test-names-our-code": testNamesOurCode,
 	},
 };

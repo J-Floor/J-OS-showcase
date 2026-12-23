@@ -154,6 +154,7 @@ export function PictureField(props: {
 			<span class={styles.label}>{props.label}</span>
 			<Show when={props.picture.shownUrl()}>
 				{(url) => (
+					// oxlint-disable-next-line jos/responsive-img -- an uploaded picture has one file
 					<img class={styles.image} src={url()} alt={props.label} />
 				)}
 			</Show>

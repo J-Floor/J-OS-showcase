@@ -1,8 +1,9 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { metrics, storyScenes } from "./content.ts";
+import { metrics } from "./content.ts";
 import { Mission } from "./Mission.tsx";
+import { storyScenes } from "./photos.ts";
 import { stubViewport } from "./stubViewport.ts";
 
 afterEach(() => {

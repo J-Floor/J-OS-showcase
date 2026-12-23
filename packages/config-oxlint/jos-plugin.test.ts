@@ -357,3 +357,29 @@ describe("test-names-our-code", () => {
 		}
 	);
 });
+
+const IMG_RULE = "responsive-img";
+
+/** One image by how it is written, and the word its finding carries, if any. */
+const IMAGES: [name: string, source: string, finding: string | undefined][] = [
+	["bare", '<img src="/a.webp" alt="" loading="lazy" />', "srcset"],
+	["dynamic", '<img src={photo} alt="" loading="lazy" />', "srcset"],
+	["unloaded", '<picture><img src="/a.webp" alt="" /></picture>', "loading="],
+	[
+		"complete",
+		'<picture><img src="/a.webp" alt="" loading="lazy" /></picture>',
+		undefined,
+	],
+	["vector", '<img src="/logo.svg" alt="" />', undefined],
+];
+
+describe("responsive-img", () => {
+	test.each(IMAGES)("an image that is %s", async (name, source, finding) => {
+		const file = `${name}-img.tsx`;
+		writeFileSync(join(folder, file), `export const image = ${source};\n`);
+		const findings = await lint([file], IMG_RULE);
+		const messages = findings.map(({ message }) => message);
+		expect(messages).toHaveLength(finding === undefined ? 0 : 1);
+		expect(messages[0] ?? "").toContain(finding ?? "");
+	});
+});

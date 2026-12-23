@@ -36,6 +36,7 @@
 		"sass": "workspace:*",
 		"typescript": "catalog:",
 		"vite": "catalog:",
+		"vite-imagetools": "12.0.2",
 		"vite-plugin-solid": "catalog:",
 		"vitest": "catalog:"
 	},

@@ -21,6 +21,7 @@ function Logo(props: { partner: Partner; isCopy?: boolean }) {
 				title={props.partner.name}
 				tabIndex={props.isCopy ? -1 : undefined}
 			>
+				{/* oxlint-disable-next-line jos/responsive-img -- partner logos are small single files */}
 				<img
 					src={`/assets/partners/${props.partner.file}`}
 					alt={props.isCopy ? "" : props.partner.name}
@@ -36,8 +37,8 @@ function Logo(props: { partner: Partner; isCopy?: boolean }) {
 	);
 }
 
-/** One drifting band: the logos once, and once more so it loops without a gap. */
-function Band(props: { items: Partner[]; direction: "left" | "right" }) {
+/** One band: the logos once, and once more so it loops without a gap. It drifts when it has a direction. */
+function Band(props: { items: Partner[]; direction?: "left" | "right" }) {
 	return (
 		<div class={styles.marquee} data-direction={props.direction}>
 			<ul class={styles.list}>
@@ -77,25 +78,7 @@ function Tier(props: {
 			<div class={styles.track}>
 				<Show
 					when={props.isMoving}
-					fallback={
-						<div class={styles.marquee}>
-							<ul class={styles.list}>
-								<For each={props.items}>
-									{(partner) => <Logo partner={partner} />}
-								</For>
-							</ul>
-							<ul
-								class={`${styles.list} ${styles.copy}`}
-								aria-hidden="true"
-							>
-								<For each={props.items}>
-									{(partner) => (
-										<Logo partner={partner} isCopy />
-									)}
-								</For>
-							</ul>
-						</div>
-					}
+					fallback={<Band items={props.items} />}
 				>
 					<Band items={firstHalf(props.items)} direction="left" />
 					<Band items={secondHalf(props.items)} direction="right" />

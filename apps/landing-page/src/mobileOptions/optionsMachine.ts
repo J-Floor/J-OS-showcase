@@ -10,7 +10,7 @@ export type Options = {
 	backers: "a" | "b";
 	events: "a" | "b";
 };
-export const initialOptions: Options = {
+const initialOptions: Options = {
 	space: "a",
 	backers: "a",
 	events: "a",

@@ -55,6 +55,7 @@ export function HeroBackground() {
 	});
 	return (
 		<div class={styles.background} data-hero-background aria-hidden="true">
+			{/* oxlint-disable-next-line jos/responsive-img -- the poster is one 38 KB file, and the video shows the same one */}
 			<img
 				src={POSTER}
 				alt=""

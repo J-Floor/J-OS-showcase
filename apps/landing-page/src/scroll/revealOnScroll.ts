@@ -2,7 +2,7 @@
 const ANY_SLIVER = 0.01;
 
 /** What the observer reports for the element, reduced to what the decision needs. */
-export type Sighting = {
+type Sighting = {
 	ratio: number;
 	isBelow: boolean;
 };

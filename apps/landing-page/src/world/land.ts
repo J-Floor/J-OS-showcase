@@ -25,7 +25,7 @@ export function dotRadius(scale: number) {
 }
 
 /** The group a dot belongs to: its level and its ring as one index. */
-export function groupOf(level: number, ring: number) {
+function groupOf(level: number, ring: number) {
 	return level * RINGS + ring;
 }
 

@@ -329,6 +329,7 @@
 		"oxc/bad-bitwise-operator": "error",
 		"react/jsx-no-duplicate-props": "error",
 		"jos/no-hand-rolled-machine": "error",
+		"jos/responsive-img": "error",
 		"react/jsx-no-script-url": "error",
 		"react/jsx-no-undef": "error",
 		"react/self-closing-comp": "warn",
@@ -453,6 +454,7 @@
 			"files": ["**/*.test.*"],
 			"rules": {
 				"jos/no-hand-rolled-machine": "off",
+				"jos/responsive-img": "off",
 				"jos/test-names-our-code": "error"
 			}
 		},

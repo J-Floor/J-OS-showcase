@@ -3,9 +3,42 @@ import {
 	solidPlugin,
 	solidTestInline,
 } from "@j-os/config-vite";
-import { defineConfig } from "vitest/config";
+import { imagetools } from "vite-imagetools";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/** Tests read which sizes a photo has, so they get those without encoding a single image. */
+function photoSizesOnly(): Plugin {
+	return {
+		name: "photo-sizes-only",
+		enforce: "pre",
+		load(id) {
+			const [file, query] = id.split("?", 2);
+			const directives = new URLSearchParams(query);
+			if (directives.get("as") !== "picture") return;
+			const widths = directives.get("w")?.split(";") ?? [];
+			const srcsets = directives
+				.get("format")
+				?.split(";")
+				.map((format) => [
+					format,
+					widths
+						.map((width) => `${file}-${width}.${format} ${width}w`)
+						.join(", "),
+				]);
+			const picture = {
+				sources: Object.fromEntries(srcsets ?? []),
+				img: { src: file, w: 4, h: 3 },
+			};
+			return `export default ${JSON.stringify(picture)}`;
+		},
+	};
+}
+
 export default defineConfig(({ mode }) => ({
-	plugins: [solidPlugin(mode, { ssr: true })],
+	plugins: [
+		solidPlugin(mode, { ssr: true }),
+		mode === "test" ? photoSizesOnly() : imagetools(),
+	],
 	resolve: { conditions: ["browser"] },
 	test: {
 		environment: "jsdom",

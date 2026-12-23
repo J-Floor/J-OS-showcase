@@ -12,7 +12,7 @@ const FIRST_DOT = 8;
 /** The Europe map's own window on the lattice, in map units: Zurich sits at its middle. */
 export const europeWindow = { width: 1601, height: 2000 } as const;
 
-export type Dots = { x: Float32Array; y: Float32Array };
+type Dots = { x: Float32Array; y: Float32Array };
 
 function levelOf(row: number, column: number) {
 	if (row % 4 === 0 && column % 4 === 0) return 2;

@@ -25,7 +25,7 @@ const FIT_MARGIN = 0.94;
 export function clamp01(value: number) {
 	return Math.min(1, Math.max(0, value));
 }
-export function smooth(value: number) {
+function smooth(value: number) {
 	const along = clamp01(value);
 	return along * along * (3 - 2 * along);
 }
