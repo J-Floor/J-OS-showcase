@@ -47,6 +47,7 @@ vi.mock("../data/tasksData.tsx", async (importOriginal) => ({
 }));
 
 import { renderAs } from "../../../../test-stubs/renderAs.tsx";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 
 import { ProjectSheet } from "./ProjectSheet.tsx";
 import { TaskSheet } from "./TaskSheet.tsx";
@@ -80,6 +81,8 @@ function renderTask(props: { task?: unknown; open?: boolean } = {}) {
 		<ConfirmProvider>
 			<TaskSheet
 				open={props.open ?? true}
+				// Prebuilt, as on a row hover: the keys are mounted before it opens.
+				prebuild
 				onOpenChange={onOpenChange}
 				task={"task" in props ? (props.task as never) : task}
 			/>
@@ -93,6 +96,7 @@ function renderProject(props: { project?: unknown; open?: boolean } = {}) {
 		<ConfirmProvider>
 			<ProjectSheet
 				open={props.open ?? true}
+				prebuild
 				onOpenChange={() => {}}
 				onTaskClick={() => {}}
 				project={
@@ -116,7 +120,7 @@ test("Delete asks first, then deletes the task once", async () => {
 test("Delete is ignored while typing in the task sheet", async () => {
 	renderTask();
 	fireEvent.keyDown(screen.getByLabelText(/Title/), { key: "Delete" });
-	await Promise.resolve();
+	await flush();
 	expect(screen.queryByRole("dialog", { name: "Delete task?" })).toBeNull();
 	expect(mutate).not.toHaveBeenCalled();
 });
@@ -124,7 +128,7 @@ test("Delete is ignored while typing in the task sheet", async () => {
 test("Delete does nothing while the task sheet is closed", async () => {
 	renderTask({ open: false });
 	fireEvent.keyDown(document.body, { key: "Delete" });
-	await Promise.resolve();
+	await flush();
 	expect(screen.queryByRole("dialog", { name: "Delete task?" })).toBeNull();
 	expect(mutate).not.toHaveBeenCalled();
 });
@@ -132,7 +136,7 @@ test("Delete does nothing while the task sheet is closed", async () => {
 test("Delete does nothing on the task create form", async () => {
 	renderTask({ task: undefined });
 	fireEvent.keyDown(document.body, { key: "Delete" });
-	await Promise.resolve();
+	await flush();
 	expect(screen.queryByRole("dialog", { name: "Delete task?" })).toBeNull();
 	expect(mutate).not.toHaveBeenCalled();
 });
@@ -202,7 +206,7 @@ test("Delete is ignored while typing in the project sheet", async () => {
 	fireEvent.keyDown(screen.getByPlaceholderText("Project name"), {
 		key: "Delete",
 	});
-	await Promise.resolve();
+	await flush();
 	expect(
 		screen.queryByRole("dialog", { name: "Delete project?" })
 	).toBeNull();
@@ -212,7 +216,7 @@ test("Delete is ignored while typing in the project sheet", async () => {
 test("Delete does nothing while the project sheet is closed", async () => {
 	renderProject({ open: false });
 	fireEvent.keyDown(document.body, { key: "Delete" });
-	await Promise.resolve();
+	await flush();
 	expect(
 		screen.queryByRole("dialog", { name: "Delete project?" })
 	).toBeNull();

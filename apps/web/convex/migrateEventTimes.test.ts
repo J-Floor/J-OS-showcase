@@ -83,10 +83,6 @@ describe("preserveAsZoned", () => {
 		expect(zoned.utc).toBe(ms);
 		expect(utcFromLocal(zoned.local)).toBe(ms);
 	});
-	it("yields a parseable IXDTF string", () => {
-		const zoned = preserveAsZoned(Date.UTC(2026, 8, 20), ZURICH);
-		expect(() => utcFromLocal(zoned.local)).not.toThrow();
-	});
 });
 
 // --- Steps 2-5: convex-test (logic only, see file-top note) ----------------

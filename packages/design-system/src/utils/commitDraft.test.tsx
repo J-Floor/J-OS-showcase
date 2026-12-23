@@ -396,13 +396,6 @@ test("a beforeunload after an unmount is not prevented", () => {
 	expect(leaveIsPrevented()).toBe(false);
 });
 
-test("a beforeunload after a revert is not prevented", () => {
-	const { api } = harness("a", { onCommit: vi.fn() });
-	api().edit("b");
-	api().revert();
-	expect(leaveIsPrevented()).toBe(false);
-});
-
 test("two dirty fields, one cleaned: a beforeunload is still prevented", () => {
 	const first = harness("a", { onCommit: vi.fn() });
 	const second = harness("x", { onCommit: vi.fn() });

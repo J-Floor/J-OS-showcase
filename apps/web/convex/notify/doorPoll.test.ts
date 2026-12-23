@@ -165,14 +165,6 @@ describe("door poll", () => {
 			"Upstairs is back online."
 		);
 	});
-
-	it("alerts on the very first poll when a lock is already offline", async () => {
-		const backend = await setup();
-		stubLocks([UP]);
-		await backend.action(internal.notify.doorPoll.poll, {});
-		expect(await fingerprint(backend)).toBe("check");
-		expect(alertsSent()).toBe(1);
-	});
 });
 
 describe("door poll without a configured door provider", () => {

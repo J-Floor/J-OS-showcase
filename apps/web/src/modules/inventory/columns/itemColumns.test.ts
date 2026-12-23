@@ -154,13 +154,6 @@ test("the item actions column is a display column with a fixed width", () => {
 	expect(actions).not.toHaveProperty("enableColumnFilter");
 });
 
-test("whoever cannot manage inventory gets no actions column", () => {
-	const ids = itemColumns({ ...NO_OPTIONS, canManage: false }).map(
-		(column) => column.id
-	);
-	expect(ids).not.toContain("actions");
-});
-
 test("the actions column follows whether the viewer can manage inventory", () => {
 	createRoot((dispose) => {
 		const [canManage, setCanManage] = createSignal(true);

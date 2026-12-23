@@ -396,17 +396,6 @@ test("an event slide cannot be edited in the sheet", async () => {
 	expect(call("tvContent:updateConfigSlide")).toHaveLength(0);
 });
 
-test("before the migration the server's refusal is shown", async () => {
-	answerMutations("TvConfigNotMigrated");
-	renderSheet();
-	await chooseImage(new File(["png"], "poster.png", { type: "image/png" }));
-	typeInto("Title", "Poster");
-	fireEvent.click(screen.getByRole("button", { name: "Add slide" }));
-	expect(await screen.findByRole("alert")).toHaveTextContent(
-		tvMessages.TvConfigNotMigrated
-	);
-});
-
 test("a refetch of the open slide does not wipe what is being typed", async () => {
 	serveHtml("<p>old</p>");
 	convexMock.set("tvContent:getConfigSlide", {

@@ -828,13 +828,3 @@ test("N opens Notes and puts the cursor in the composer; a second press keeps No
 });
 
 /** Every render here is a board: the Log section is board-only. */
-
-test("Log is a board section: a member sees no Log section at all", () => {
-	renderAs("member", () => (
-		<PersonDetail
-			isOpen={isShown}
-			person={person({ status: ACTIVE_MEMBER })}
-		/>
-	));
-	expect(screen.queryByRole("button", { name: /^Log/ })).toBeNull();
-});

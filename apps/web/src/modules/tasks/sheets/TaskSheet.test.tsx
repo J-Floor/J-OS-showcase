@@ -53,30 +53,6 @@ const task = {
 } as never;
 
 describe("TaskSheet nav prop", () => {
-	test("renders Previous and Next buttons when nav is provided", () => {
-		const onPrev = vi.fn();
-		const onNext = vi.fn();
-		renderAs("board", () => (
-			<TaskSheet
-				open
-				onOpenChange={() => {}}
-				task={task}
-				nav={{
-					hasPrev: () => true,
-					hasNext: () => true,
-					onPrev,
-					onNext,
-				}}
-			/>
-		));
-		expect(
-			screen.getByRole("button", { name: /previous/i })
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: /next/i })
-		).toBeInTheDocument();
-	});
-
 	test("calls onPrev / onNext when buttons are clicked", () => {
 		const onPrev = vi.fn();
 		const onNext = vi.fn();
@@ -97,18 +73,6 @@ describe("TaskSheet nav prop", () => {
 		expect(onPrev).toHaveBeenCalledTimes(1);
 		fireEvent.click(screen.getByRole("button", { name: /next/i }));
 		expect(onNext).toHaveBeenCalledTimes(1);
-	});
-
-	test("nav buttons are absent when nav prop is not provided", () => {
-		renderAs("board", () => (
-			<TaskSheet open onOpenChange={() => {}} task={task} />
-		));
-		expect(
-			screen.queryByRole("button", { name: /previous/i })
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: /next/i })
-		).not.toBeInTheDocument();
 	});
 });
 

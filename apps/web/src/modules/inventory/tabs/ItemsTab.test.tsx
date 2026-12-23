@@ -19,6 +19,7 @@ import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 import { AbilityProvider, type Role } from "../../../lib/ability.tsx";
 import { ConfirmProvider } from "../../../shared/confirm.tsx";
 import { createEntitySelection } from "../../../shared/entity/createEntitySelection.ts";
@@ -326,7 +327,7 @@ test("the batch keys are ignored while typing, on another tab, over a sheet and 
 	fireEvent.keyDown(document, { key: "Delete" });
 	fireEvent.keyDown(document, { key: "p" });
 
-	await Promise.resolve();
+	await flush();
 	expect(mockRemove).not.toHaveBeenCalled();
 	expect(mockGenerate).not.toHaveBeenCalled();
 });

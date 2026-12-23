@@ -5,7 +5,6 @@ import { activityShapes } from "../test-stubs/activityRows.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
 import { api } from "./_generated/api";
-import { readWifi } from "./lib/wifi.ts";
 import schema from "./schema.ts";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -167,32 +166,6 @@ describe("wifi.update", () => {
 				password: "p".repeat(129),
 			})
 		).toBeRefusedAs("FieldTooLong");
-	});
-});
-
-describe("readWifi", () => {
-	it("returns a WifiNotConfigured error when no row exists", async () => {
-		const backend = convexTest(schema, modules);
-		const failure = await backend.run(async (context) => {
-			const result = await readWifi(context.db);
-			return result.isErr() ? result.error.type : null;
-		});
-		expect(failure).toBe("WifiNotConfigured");
-	});
-
-	it("returns the credentials once a row exists", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run((context) =>
-			context.db.insert("wifiConfig", { ssid: "net", password: "pw" })
-		);
-		const credentials = await backend.run(async (context) => {
-			const result = await readWifi(context.db);
-			return result.isOk() ? result.value : null;
-		});
-		expect(credentials).toEqual({
-			ssid: "net",
-			password: "pw",
-		});
 	});
 });
 

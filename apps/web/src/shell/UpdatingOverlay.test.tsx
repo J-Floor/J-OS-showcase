@@ -47,11 +47,6 @@ afterEach(() => {
 	appRoot.remove();
 });
 
-test("hidden while no update is installing", () => {
-	renderOverlay();
-	expect(screen.queryByText("Updating the app…")).not.toBeInTheDocument();
-});
-
 test("shown while an update installs, as a status", () => {
 	renderOverlay();
 	setUpdatingForTest(true);

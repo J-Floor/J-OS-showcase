@@ -939,5 +939,5 @@ test("Log section: the board's perk sheet shows the section, and its log waits u
 test("Log section: a member's perk sheet has no log section", () => {
 	renderSheet("member", { perk: perkRow() });
 	expect(backend.queried).not.toContain("log:forSubject");
-	expect(screen.queryByText("Open in log")).toBeNull();
+	expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 });

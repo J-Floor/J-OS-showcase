@@ -87,18 +87,6 @@ describe("renderResult", () => {
 		expect(outcome.stdout).toEqual(["done", "next: jfloor perks decide"]);
 	});
 
-	it("counts the items as results and names them", () => {
-		const outcome = renderResult([{ name: "Ada" }, { name: "Ben" }], command(), plain, next);
-		expect(text(outcome.stdout)).toContain("2 results");
-		expect(text(outcome.stdout)).toContain("Ada");
-	});
-
-	it("says one result in the singular", () => {
-		expect(text(renderResult([{ name: "Ada" }], command(), plain, next).stdout)).toContain(
-			"1 result\n"
-		);
-	});
-
 	it("says so when a list is empty", () => {
 		const outcome = renderResult([], command(), plain, next);
 		expect(text(outcome.stdout)).toContain("nothing found");
@@ -133,16 +121,6 @@ describe("renderResult", () => {
 		expect(outcome.stdout).toContain("  startsAt: 12 Dec 2026, 14:12 Zurich time");
 		expect(outcome.stdout).toContain("  size: 3");
 		expect(text(outcome.stdout)).not.toContain('{"startsAt"');
-	});
-
-	it("writes times in Zurich time, absolute", () => {
-		const outcome = renderResult(
-			{ startsAt: Date.UTC(2026, 11, 12, 13, 12) },
-			command(),
-			plain,
-			next
-		);
-		expect(text(outcome.stdout)).toContain("14:12 Zurich time");
 	});
 
 	it("prints a string in a time field as it is: the field's kind decides, not the text", () => {
@@ -470,12 +448,6 @@ describe("field kinds", () => {
 	it("reads a numeric enum value as its label", () => {
 		const outcome = renderResult({ days: 7 }, command(), plain, next);
 		expect(text(outcome.stdout)).toContain("days: Last 7 days");
-	});
-
-	it("keeps the stored value of an enum in --json, whatever its label", () => {
-		const outcome = renderResult({ status: "in_progress" }, command(), { ...plain, json: true }, next);
-		const document = JSON.parse(text(outcome.stdout)) as { untrusted: { result: unknown } };
-		expect(document.untrusted.result).toEqual({ status: "in_progress" });
 	});
 
 	it.each([

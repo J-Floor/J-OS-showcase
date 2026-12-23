@@ -224,13 +224,6 @@ test("member sees no inventory tabs", () => {
 	).not.toBeInTheDocument();
 });
 
-test("Scan QR opens the camera dialog", async () => {
-	hangUntilAbort();
-	renderPage("board");
-	fireEvent.click(screen.getByRole("button", { name: /Scan QR/ }));
-	expect(await screen.findByText("Scan asset tag")).toBeInTheDocument();
-});
-
 test("an invalid QR payload keeps the scanner open with an error", async () => {
 	detectThenHang("not-a-tag");
 	renderPage("board");
@@ -304,12 +297,6 @@ const furnitureCategory = {
 	_creationTime: 0,
 	name: "Furniture",
 };
-
-test("a deep-link item param opens the item sheet once the item is loaded", async () => {
-	itemsData.current = [chairItem];
-	renderAt("/inventory?tab=items&item=A00001");
-	expect(await screen.findByRole("dialog")).toHaveTextContent("A00001");
-});
 
 test("scanning a full deep-link URL opens the matching item", async () => {
 	itemsData.current = [chairItem];

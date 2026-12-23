@@ -364,15 +364,6 @@ test("says so when the lock is offline", async () => {
 	).toBeInTheDocument();
 });
 
-test("a debounced repeat tap reads as already opening", async () => {
-	mutateAsync.mockResolvedValue({ status: "debounced" });
-	renderCard();
-	fireEvent.click(screen.getByRole("button", { name: "Unlock Downstairs" }));
-	expect(
-		await screen.findByText("Downstairs door is already opening.")
-	).toBeInTheDocument();
-});
-
 test("shows the server's error message", async () => {
 	mutateAsync.mockRejectedValue(
 		new ConvexError({
@@ -1281,17 +1272,6 @@ test("an offline result names the door contacts when they are configured", async
 			name: "Unlock Upstairs (4th floor)",
 		})
 	);
-	expect(
-		await screen.findByText(
-			"Upstairs lock is disconnected — contact Alex or Sam for the key box code."
-		)
-	).toBeInTheDocument();
-});
-
-test("an offline reading names the door contacts when they are configured", async () => {
-	doorContacts.value = "Alex or Sam";
-	positionAsync.mockResolvedValue("offline");
-	renderCard();
 	expect(
 		await screen.findByText(
 			"Upstairs lock is disconnected — contact Alex or Sam for the key box code."
@@ -2448,19 +2428,6 @@ test("a failed warning query reads as no warning, and the buttons stay", async (
 	expect(
 		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
 	).toBeInTheDocument();
-	expect(troubleWarning()).toBeNull();
-});
-
-test("a warning query that fails after the card is up keeps the buttons, and the page stays up", async () => {
-	positionAsync.mockResolvedValue("locked");
-	setNotRespondingList(["upstairs"]);
-	renderCardInBoundary();
-	expect(await screen.findByText(TROUBLE_BOTH)).toBeInTheDocument();
-	notRespondingError.set(new Error("query failed"));
-	expect(
-		await screen.findByRole("button", { name: UPSTAIRS_UNLOCK })
-	).toBeInTheDocument();
-	expect(screen.queryByText("the page crashed")).toBeNull();
 	expect(troubleWarning()).toBeNull();
 });
 

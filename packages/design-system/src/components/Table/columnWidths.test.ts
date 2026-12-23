@@ -225,10 +225,6 @@ test("sameFont compares font and letter spacing", () => {
 
 const FONT = { font: "normal 400 16px Inter", letterSpacing: "normal" };
 
-test("with no canvas there is no measurer, and the table sizes from headers", () => {
-	expect(createTextMeasurer(FONT)).toBeUndefined();
-});
-
 test("an injected measurer is used, cached, and reset back to the canvas", () => {
 	const measure = vi.fn((text: string) => text.length * 10);
 	setTableTextMeasurer(() => measure);

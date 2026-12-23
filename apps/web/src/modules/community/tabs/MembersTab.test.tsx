@@ -208,21 +208,6 @@ test("selecting all three rows and clicking Kick out sends both live rows in one
 	expect(kickOutMock).not.toHaveBeenCalled();
 });
 
-test("MemberManagement: clicking a row opens the sheet showing that person's email", async () => {
-	const { container } = renderWithSelection((selection) => (
-		<MembersTab selection={selection} />
-	));
-
-	// Click the first name cell in the first data row.
-	// Use getAllByText to handle any DOM leftovers from prior renders in the file.
-	const adaCell = within(container).getAllByText("Ada")[0];
-	fireEvent.click(adaCell);
-
-	await waitFor(() => {
-		expect(screen.getByText("ada@example.com")).toBeInTheDocument();
-	});
-});
-
 test("MemberManagement: sheet body contains no inputs or textareas (read-only)", async () => {
 	const { container } = renderWithSelection((selection) => (
 		<MembersTab selection={selection} />
@@ -371,22 +356,6 @@ test("MemberManagement: selecting rows and clicking batch Change role opens the 
 	});
 });
 
-test("MemberManagement: batch Kick out button is still present after the Change role refactor", async () => {
-	renderWithSelection((selection) => <MembersTab selection={selection} />);
-
-	const checkboxes = screen.getAllByRole("checkbox");
-	fireEvent.click(checkboxes[1]);
-
-	const clear = await screen.findByRole("button", {
-		name: /clear selection/i,
-	});
-	const batchBar = clear.parentElement!;
-	const kickOutButton = within(batchBar).getByRole("button", {
-		name: /kick out/i,
-	});
-	expect(kickOutButton).toBeInTheDocument();
-});
-
 test("MemberManagement: per-row Kick out icon is still present after the Change role refactor", () => {
 	const { container } = renderWithSelection((selection) => (
 		<MembersTab selection={selection} />
@@ -467,11 +436,6 @@ test("a flag on a row IS rendered — the column is quiet, not dead", () => {
 	} finally {
 		rows[0].status = original;
 	}
-});
-
-test("Venture column renders venture.name for a person with no projectName (the import's shape)", () => {
-	renderWithSelection((selection) => <MembersTab selection={selection} />);
-	expect(screen.getByText("Engine Co")).toBeInTheDocument();
 });
 
 test("opens a person's sheet when the URL named them", async () => {

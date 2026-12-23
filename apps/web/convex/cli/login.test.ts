@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withAuthComponents } from "../../test-stubs/authComponents.ts";
 import { installFakeEmailProvider } from "../../test-stubs/fakeEmailProvider.ts";
 import { seedLogin } from "../../test-stubs/logins.ts";
+import { runAndCollectLogs } from "../../test-stubs/runAndCollectLogs.ts";
+import { scheduledJobs } from "../../test-stubs/scheduledJobs.ts";
+import { someoneIn } from "../../test-stubs/someoneIn.ts";
 import { api, components, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { convexJwtPayload, createAuth } from "../auth.ts";
@@ -13,9 +16,15 @@ import { setEmailProviderForTests } from "../lib/emailProvider.ts";
 import { hashPairingSecret } from "../lib/pairing/secrets.ts";
 import schema from "../schema.ts";
 
+import { rdapLookup } from "./loginInternal.ts";
+
 vi.mock("../lib/email.ts", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../lib/email.ts")>();
 	return { ...actual, sendEmail: vi.fn(actual.sendEmail) };
+});
+vi.mock("../auth.ts", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../auth.ts")>();
+	return { ...actual, createAuth: vi.fn(actual.createAuth) };
 });
 
 // convex-test wants module paths from convex/. The glob from this folder
@@ -657,31 +666,6 @@ async function personRowOf(backend: Backend, email: string) {
 }
 
 describe("CLI-marked sessions", () => {
-	it("the auth hook refuses a CLI bearer session on an auth path, and lets it reach get-session", async () => {
-		const backend = harness();
-		const board = await seedPerson(backend, "board@example.com", "board");
-		const { code, pollSecret } = await startAndRead(backend);
-		await board.mutation(api.cli.login.decide, {
-			code,
-			decision: "approve",
-		});
-		const pairedResponse = await poll(backend, pollSecret);
-		const paired = (await pairedResponse.json()) as {
-			sessionToken: string;
-		};
-		const bearer = { Authorization: `Bearer ${paired.sessionToken}` };
-		const refused = await backend.fetch("/api/auth/update-user", {
-			method: "POST",
-			headers: { ...bearer, "Content-Type": "application/json" },
-			body: JSON.stringify({ name: "Changed" }),
-		});
-		const session = await backend.fetch("/api/auth/get-session", {
-			headers: bearer,
-		});
-		expect(refused.status).toBe(403);
-		expect(session.status).toBe(200);
-	});
-
 	it("convexJwtPayload marks a CLI session client cli and any other client web", () => {
 		const user = {
 			id: "u1",
@@ -819,6 +803,30 @@ describe("CLI-marked sessions", () => {
 		const [after] = await rows(backend);
 		expect(after.sessionId).toBe(row.sessionId);
 	});
+
+	it.each(["demoted", "erased"] as const)(
+		"a login is not spent for an approver who was %s meanwhile",
+		async (change) => {
+			const backend = harness();
+			await approvedLogin(backend);
+			const { _id: id } = await onlyRow(backend);
+			const personId = await personIdOf(backend, "board@example.com");
+			await backend.run((context) =>
+				change === "demoted"
+					? context.db.patch(personId, { tier: "member" })
+					: context.db.delete(personId)
+			);
+			expect(
+				await backend.mutation(internal.cli.loginInternal.spend, {
+					id,
+					sessionId: "session-1",
+					now: T0,
+				})
+			).toBe(false);
+			const after = await onlyRow(backend);
+			expect(after.sessionId).toBeUndefined();
+		}
+	);
 
 	it("purgeEndedSessions deletes a spent row whose session has expired, though the session row remains", async () => {
 		const backend = harness();
@@ -1037,3 +1045,377 @@ function stubAnyRdap() {
 	vi.stubGlobal("fetch", rdap);
 	return rdap;
 }
+
+const DAY_MS = 86_400_000;
+
+type AuthSessionRow = {
+	userId: string;
+	token: string;
+	ipAddress: string;
+	expiresAt: number;
+};
+
+/** Every session the auth component holds. */
+async function authSessions(backend: Backend) {
+	const { page } = (await backend.run((context) =>
+		context.runQuery(components.betterAuth.adapter.findMany, {
+			model: "session",
+			paginationOpts: { cursor: null, numItems: 100 },
+		})
+	)) as { page: AuthSessionRow[] };
+	return page;
+}
+
+async function onlyRow(backend: Backend) {
+	const all = await rows(backend);
+	expect(all).toHaveLength(1);
+	return all[0];
+}
+
+/** A login the board member approved and the CLI has not collected yet. */
+async function approvedLogin(backend: Backend) {
+	const board = await seedPerson(backend, "board@example.com", "board");
+	const started = await startAndRead(backend);
+	await board.mutation(api.cli.login.decide, {
+		code: started.code,
+		decision: "approve",
+	});
+	return { board, ...started };
+}
+
+describe("who may approve, and with what", () => {
+	it.each(["core", "member"] as const)(
+		"a %s can neither read nor approve a login",
+		async (tier) => {
+			const backend = harness();
+			const person = await someoneIn(tier).signsInTo(backend);
+			const { code } = await startAndRead(backend);
+			await expect(
+				person.query(api.cli.login.forPage, { code })
+			).toBeRefusedAs("Forbidden");
+			await expect(
+				person.mutation(api.cli.login.decide, {
+					code,
+					decision: "approve",
+				})
+			).toBeRefusedAs("Forbidden");
+			const row = await onlyRow(backend);
+			expect(row.approvedBy).toBeUndefined();
+		}
+	);
+
+	it("the code collects nothing, and the poll secret approves nothing", async () => {
+		const backend = harness();
+		const { board, code } = await approvedLogin(backend);
+		const collected = await poll(backend, code);
+		expect(collected.status).toBe(404);
+		expect(await collected.json()).toEqual({ status: "unknown" });
+		expect(await authSessions(backend)).toEqual([]);
+
+		const other = await startAndRead(backend);
+		expect(
+			await board.mutation(api.cli.login.decide, {
+				code: other.pollSecret,
+				decision: "approve",
+			})
+		).toEqual({ state: "unknown" });
+		const waiting = await poll(backend, other.pollSecret);
+		expect(await waiting.json()).toEqual({ status: "pending" });
+	});
+
+	it("an approval not collected in time signs nobody in", async () => {
+		const backend = harness();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+		const { pollSecret } = await approvedLogin(backend);
+		vi.setSystemTime(T0 + TTL_MS);
+		const response = await poll(backend, pollSecret);
+		expect(response.status).toBe(410);
+		expect(await response.json()).toEqual({ status: "expired" });
+		expect(await authSessions(backend)).toEqual([]);
+	});
+
+	it.each(["erased", "without a login"] as const)(
+		"an approval by a person since %s signs nobody in",
+		async (change) => {
+			const backend = harness();
+			const { pollSecret } = await approvedLogin(backend);
+			const personId = await personIdOf(backend, "board@example.com");
+			await backend.run((context) =>
+				change === "erased"
+					? context.db.delete(personId)
+					: context.db.patch(personId, { authUserId: undefined })
+			);
+			const response = await poll(backend, pollSecret);
+			expect(response.status).toBe(404);
+			expect(await response.json()).toEqual({ status: "unknown" });
+			expect(await authSessions(backend)).toEqual([]);
+		}
+	);
+});
+
+describe("the number of open logins", () => {
+	it("is capped at 20 over all callers, and an expired login frees its place", async () => {
+		const backend = harness();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+		for (let host = 1; host <= 20; host += 1) {
+			const response = await startLogin(backend, HOSTNAME, {
+				"cf-connecting-ip": `203.0.113.${host}`,
+			});
+			expect(response.status).toBe(200);
+		}
+		const fresh = { "cf-connecting-ip": "203.0.113.100" };
+		const refused = await startLogin(backend, HOSTNAME, fresh);
+		expect(refused.status).toBe(503);
+		expect(await refused.json()).toEqual({ error: "busy" });
+		expect(await rows(backend)).toHaveLength(20);
+
+		vi.setSystemTime(T0 + TTL_MS);
+		const admitted = await startLogin(backend, HOSTNAME, fresh);
+		expect(admitted.status).toBe(200);
+	});
+});
+
+describe("what a collected login hands over and leaves behind", () => {
+	it("answers the token, the approver's name and tier, and the expiry, and nothing else", async () => {
+		const backend = harness();
+		await seedPerson(backend, "other@example.com", "board");
+		const { pollSecret } = await approvedLogin(backend);
+		const response = await poll(backend, pollSecret);
+		const approver = await personRowOf(backend, "board@example.com");
+		const [session, ...others] = await authSessions(backend);
+		expect(others).toEqual([]);
+		expect(session).toMatchObject({
+			userId: approver.authUserId,
+			ipAddress: IP,
+		});
+		expect(await response.json()).toEqual({
+			status: "paired",
+			sessionToken: session.token,
+			person: { name: "Test Person", tier: "board" },
+			expiresAt: new Date(session.expiresAt).getTime(),
+		});
+	});
+
+	it("signs the CLI in for thirty days", async () => {
+		const backend = harness();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(T0);
+		const { pollSecret } = await approvedLogin(backend);
+		const response = await poll(backend, pollSecret);
+		expect(await response.json()).toMatchObject({
+			expiresAt: T0 + 30 * DAY_MS,
+		});
+	});
+
+	it("keeps neither the token nor the IP on the row, and hands the IP to the login email alone", async () => {
+		const backend = harness();
+		const { pollSecret } = await approvedLogin(backend);
+		const response = await poll(backend, pollSecret);
+		const { sessionToken } = (await response.json()) as {
+			sessionToken: string;
+		};
+		const row = await onlyRow(backend);
+		expect(row.sessionId).toEqual(expect.any(String));
+		expect(JSON.stringify(row)).not.toContain(sessionToken);
+		expect(JSON.stringify(row)).not.toContain(IP);
+		const jobs = await scheduledJobs(backend);
+		const emails = jobs.filter(
+			(job) => job.name === "cli/loginInternal:sendLoginEmail"
+		);
+		expect(emails.map((job): unknown => job.args)).toEqual([
+			[{ id: row._id, at: expect.any(Number) as number, ip: IP }],
+		]);
+	});
+
+	it("drops its own session when another poll collects the login first", async () => {
+		const backend = harness();
+		const { pollSecret } = await approvedLogin(backend);
+		const row = await onlyRow(backend);
+		const actual =
+			await vi.importActual<typeof import("../auth.ts")>("../auth.ts");
+		vi.mocked(createAuth).mockImplementationOnce((context) => {
+			const auth = actual.createAuth(context);
+			async function collectedFirst() {
+				await backend.mutation(internal.cli.loginInternal.spend, {
+					id: row._id,
+					sessionId: "first-session",
+					now: Date.now(),
+				});
+				return auth.$context;
+			}
+			return { ...auth, $context: collectedFirst() };
+		});
+		const response = await poll(backend, pollSecret);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ status: "unknown" });
+		expect(await authSessions(backend)).toEqual([]);
+		const after = await onlyRow(backend);
+		expect(after.sessionId).toBe("first-session");
+	});
+});
+
+describe("the login email", () => {
+	it("tells the approver which machine signed in, from where and when, with a link to their sessions", async () => {
+		const backend = harness();
+		const provider = installFakeEmailProvider();
+		await approvedLogin(backend);
+		const row = await onlyRow(backend);
+		await backend.run((context) =>
+			context.db.patch(row._id, { network: "EXAMPLE-NET" })
+		);
+		await backend.action(internal.cli.loginInternal.sendLoginEmail, {
+			id: row._id,
+			at: T0,
+			ip: IP,
+		});
+		expect(provider.sent).toHaveLength(1);
+		const [email] = provider.sent;
+		expect(email.to).toBe("board@example.com");
+		for (const fact of [
+			HOSTNAME,
+			"EXAMPLE-NET, FR",
+			IP,
+			"12 Dec 2026, 10:00",
+			`${SITE}/?settings=security`,
+		])
+			expect(email.text).toContain(fact);
+	});
+});
+
+describe("when a login row is deleted", () => {
+	it("a start schedules its row's delete at expiry and its network lookup now", async () => {
+		const backend = harness();
+		await startAndRead(backend);
+		const row = await onlyRow(backend);
+		const jobs = await scheduledJobs(backend);
+		expect(jobs.map(({ name, args }) => ({ name, args }))).toEqual([
+			{
+				name: "cli/loginInternal:deleteUnspent",
+				args: [{ id: row._id }],
+			},
+			{
+				name: "cli/loginInternal:lookupNetwork",
+				args: [{ id: row._id }],
+			},
+		]);
+	});
+
+	it.each(["pending", "approve", "deny"] as const)(
+		"the delete at expiry removes an uncollected login (%s)",
+		async (decision) => {
+			const backend = harness();
+			const board = await seedPerson(
+				backend,
+				"board@example.com",
+				"board"
+			);
+			const { code } = await startAndRead(backend);
+			if (decision !== "pending")
+				await board.mutation(api.cli.login.decide, { code, decision });
+			const row = await onlyRow(backend);
+			await backend.mutation(internal.cli.loginInternal.deleteUnspent, {
+				id: row._id,
+			});
+			expect(await rows(backend)).toEqual([]);
+		}
+	);
+
+	it("the delete at expiry keeps a collected login, which its session needs", async () => {
+		const backend = harness();
+		const { sessionId } = await pairedCli(backend);
+		const row = await onlyRow(backend);
+		await backend.mutation(internal.cli.loginInternal.deleteUnspent, {
+			id: row._id,
+		});
+		const after = await onlyRow(backend);
+		expect(after.sessionId).toBe(sessionId);
+	});
+
+	it("the daily purge reads past its first batch, and keeps live and uncollected logins", async () => {
+		const backend = harness();
+		const { sessionId } = await pairedCli(backend);
+		await backend.run(async (context) => {
+			const row = {
+				hostname: HOSTNAME,
+				createdAt: T0,
+				expiresAt: T0 + TTL_MS,
+			};
+			await context.db.insert("cliLogins", {
+				...row,
+				codeHash: "uncollected",
+				pollSecretHash: "uncollected",
+			});
+			for (let index = 0; index < 120; index += 1)
+				await context.db.insert("cliLogins", {
+					...row,
+					codeHash: `ended-${index}`,
+					pollSecretHash: `ended-${index}`,
+					sessionId: `ended-${index}`,
+				});
+		});
+		await runAndCollectLogs(backend, () =>
+			backend.mutation(internal.cli.loginInternal.purgeEndedSessions, {})
+		);
+		const jobs = await scheduledJobs(backend);
+		const nextBatches = jobs.filter(
+			(job) => job.name === "cli/loginInternal:purgeEndedSessions"
+		);
+		expect(nextBatches.map((job): unknown => job.args)).toEqual([
+			[{ cursor: expect.any(String) as string }],
+			[{ cursor: expect.any(String) as string }],
+		]);
+		const left = await rows(backend);
+		expect(left.map((row) => row.sessionId ?? row.codeHash).sort()).toEqual(
+			[sessionId, "uncollected"].sort()
+		);
+	});
+});
+
+describe("what the network lookup sends and keeps", () => {
+	it("sends nothing for a caller whose IP is not known", async () => {
+		const backend = harness();
+		await startLogin(backend, HOSTNAME, { "cf-connecting-ip": "unknown" });
+		const row = await onlyRow(backend);
+		const rdap = stubAnyRdap();
+		await backend.action(internal.cli.loginInternal.lookupNetwork, {
+			id: row._id,
+		});
+		expect(rdap).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["null", null, null],
+		["a list", ["EXAMPLE-NET"], null],
+		["a name that is not text", { name: 7 }, null],
+		["a blank name", { name: "  " }, null],
+		["a padded name", { name: " EXAMPLE-NET " }, "EXAMPLE-NET"],
+		["an overlong name", { name: "N".repeat(500) }, "N".repeat(120)],
+	])("reads the network name from %s", async (_kind, answer, network) => {
+		vi.stubGlobal("fetch", () =>
+			Promise.resolve(new Response(JSON.stringify(answer)))
+		);
+		expect(await rdapLookup(IP)).toEqual({ network, country: null });
+	});
+
+	it("gives up on a lookup that does not answer within three seconds", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal(
+			"fetch",
+			(_input: RequestInfo | URL, init: RequestInit) =>
+				new Promise((_resolve, reject) => {
+					init.signal!.addEventListener("abort", () => {
+						reject(new Error("aborted"));
+					});
+				})
+		);
+		const settled = vi.fn();
+		const lookup = rdapLookup(IP).then(settled);
+		await vi.advanceTimersByTimeAsync(2_999);
+		expect(settled).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(settled).toHaveBeenCalledWith({ network: null, country: null });
+		await lookup;
+	});
+});

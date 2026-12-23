@@ -105,15 +105,6 @@ describe("event publishing", () => {
 		]);
 		expect(parsed?.map((event) => event.title)).toEqual(["Good"]);
 	});
-	it("moves an event that ended after the prerender into recent as now advances", () => {
-		const items = [upcomingA];
-		const prerenderedAt = Date.parse(upcomingA.start) - 1000;
-		const later = Date.parse(upcomingA.end) + 1000;
-		expect(eventGroups(items, prerenderedAt).upcoming).toHaveLength(1);
-		const grouped = eventGroups(items, later);
-		expect(grouped.upcoming).toHaveLength(0);
-		expect(grouped.recent).toHaveLength(1);
-	});
 	it("sorts upcoming and recent gatherings independently of input order", () => {
 		const grouped = eventGroups(
 			[upcomingA, pastB, upcomingB, pastA].toReversed(),

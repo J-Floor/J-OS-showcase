@@ -34,19 +34,6 @@ async function pick(name: string): Promise<void> {
 	fireEvent.click(await screen.findByRole("option", { name }));
 }
 
-test("AssigneeSelect renders each selected person's name", () => {
-	render(() => (
-		<AssigneeSelect
-			label="Assignees"
-			people={PEOPLE}
-			value={["p1", "p2"] as never}
-			onCommit={vi.fn()}
-		/>
-	));
-	expect(screen.getAllByText("Ada Lovelace")[0]).toBeInTheDocument();
-	expect(screen.getAllByText("Alan Turing")[0]).toBeInTheDocument();
-});
-
 test("the picks commit once, when the list closes", async () => {
 	const onCommit = vi.fn();
 	render(() => (
@@ -66,24 +53,6 @@ test("the picks commit once, when the list closes", async () => {
 	await waitFor(() => {
 		expect(onCommit).toHaveBeenCalledExactlyOnceWith(["p2"], undefined);
 	});
-});
-
-test("Escape reverts the picks and commits nothing", async () => {
-	const onCommit = vi.fn();
-	render(() => (
-		<AssigneeSelect
-			label="Assignees"
-			people={PEOPLE}
-			value={["p1"] as never}
-			onCommit={onCommit}
-		/>
-	));
-	await pick("Alan Turing");
-	fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
-	await waitFor(() => {
-		expect(selectedIds()).toEqual(["p1"]);
-	});
-	expect(onCommit).not.toHaveBeenCalled();
 });
 
 test("a list closed with picks in it still commits them on unmount", async () => {

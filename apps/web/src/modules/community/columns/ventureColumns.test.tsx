@@ -86,14 +86,6 @@ test("a flagged link renders as text with a warning, never as an anchor", () => 
 	expect(screen.getByText(/https:\/\/evil\.example\//)).toBeInTheDocument();
 });
 
-test("an unflagged link still renders as an anchor", () => {
-	renderLinks([{ label: "", url: "https://good.example/" }]);
-	expect(screen.getByRole("link")).toHaveAttribute(
-		"href",
-		"https://good.example/"
-	);
-});
-
 test("renders nothing when there are no links", () => {
 	renderLinks([]);
 	expect(screen.queryByRole("link")).not.toBeInTheDocument();

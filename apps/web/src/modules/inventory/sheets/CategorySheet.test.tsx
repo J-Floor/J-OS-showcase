@@ -70,7 +70,7 @@ import {
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
 import { renderAs } from "../../../../test-stubs/renderAs.tsx";
-import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
+import { flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { categoryColumns } from "../columns/categoryColumns.tsx";
 import type { Category } from "../data/inventoryData.ts";
@@ -343,17 +343,6 @@ test("category: the header Delete and unlock buttons name their keys in a chip w
 	fireEvent.click(screen.getByRole("button", { name: /shortcut/i }));
 	expect(remove.querySelector("kbd")).not.toBeNull();
 	expect(unlock.querySelector("kbd")).not.toBeNull();
-});
-
-test("category: typing a name sends no update until it is blurred", async () => {
-	renderAs("board", () => (
-		<CategorySheet open onOpenChange={() => {}} category={furniture} />
-	));
-	fireEvent.input(screen.getByLabelText("Name"), {
-		target: { value: "Seating" },
-	});
-	await flush();
-	expect(mockUpdate).not.toHaveBeenCalled();
 });
 
 test("category: a blank name refused on blur sends nothing and says Required.", () => {

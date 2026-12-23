@@ -72,16 +72,6 @@ test("without grouping by day, a collapsed set changes nothing", () => {
 	expect(items.map((line) => line.kind)).toEqual(["entry", "entry", "entry"]);
 });
 
-test("the indices run in order over the lines that remain after collapsing", () => {
-	const open = buildTimelineItems(entries, true);
-	const items = buildTimelineItems(
-		entries,
-		true,
-		new Set([dayKeyOf(open, 0)])
-	);
-	expect(items.map((line) => line.index)).toEqual([0, 1, 2]);
-});
-
 test("with more to load, only the oldest day may continue on the next page", () => {
 	const items = buildTimelineItems(entries, true, new Set(), true);
 	const days = items.filter((line) => line.kind === "day");

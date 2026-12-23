@@ -190,7 +190,7 @@ jobs:
   code-health:
     name: Code health
     needs: [test, other]
-    timeout-minutes: 30
+    timeout-minutes: 15
     # Runs after a red test job too, so a test failure does not hide a duplicate.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -252,10 +252,11 @@ jobs:
           "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
           "${{ needs.test.result == 'success' && needs.other.result == 'success' && steps.merge.outcome == 'success' }}"
 
-      # Reports only: each changed test should notice a small change in our code,
-      # and each touched line should have a test that notices one. Tries for at
-      # most 10 minutes, and only when the tests are green.
+      # Reports only: each changed test should fail on a small change in our code,
+      # and each touched line should have a test that fails on one. The run units
+      # above say which test files run a line. Stops after 3 minutes, and runs
+      # only when the tests are green.
       - name: Tests notice small changes to this branch's code
         if: ${{ github.event_name == 'pull_request' && needs.test.result == 'success' && needs.other.result == 'success' }}
         continue-on-error: true
-        run: bun scripts/quality/check-changes.ts --base=origin/${{ github.base_ref }}
+        run: bun scripts/quality/check-changes.ts --base=origin/${{ github.base_ref }} --units="$RUNNER_TEMP/units"

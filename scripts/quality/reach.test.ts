@@ -14,12 +14,14 @@ function fileReport(name: string, failures: string[]): FileReport {
 		assertionResults: [
 			{
 				title: "ok",
+				ancestorTitles: [],
 				fullName: "ok",
 				status: "passed",
 				failureMessages: [],
 			},
 			...failures.map((message) => ({
 				title: "t",
+				ancestorTitles: [],
 				fullName: "t",
 				status: "failed",
 				failureMessages: [message],

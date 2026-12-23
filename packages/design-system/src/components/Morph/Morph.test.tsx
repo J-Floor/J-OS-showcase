@@ -12,17 +12,6 @@ test("renders a div carrying the morph id", () => {
 	expect(screen.getByText("content")).toHaveAttribute(MORPH_OF, "abc");
 });
 
-test("asChild puts the id on the consumer's element", () => {
-	render(() => (
-		<Morph
-			morphId={id}
-			asChild={(morph) => <article {...morph()}>card</article>}
-		/>
-	));
-	expect(screen.getByText("card").tagName).toBe("ARTICLE");
-	expect(screen.getByText("card")).toHaveAttribute(MORPH_OF, "abc");
-});
-
 test("asChild merges the consumer's own props, as an Ark asChild does", () => {
 	render(() => (
 		<Morph

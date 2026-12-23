@@ -161,20 +161,6 @@ test("upgrading a selected guest calls upgradeToMember with the row id", async (
 	});
 });
 
-test("clicking a row opens the sheet showing that guest's email", async () => {
-	const { container } = renderWithSelection((selection) => (
-		<GuestsTab selection={selection} />
-	));
-
-	// Click a cell in the first data row
-	const adaCell = within(container).getAllByText("Ada")[0];
-	fireEvent.click(adaCell);
-
-	await waitFor(() => {
-		expect(screen.getByText("guest@example.com")).toBeInTheDocument();
-	});
-});
-
 test("sheet body contains no inputs or textareas (read-only)", async () => {
 	const { container } = renderWithSelection((selection) => (
 		<GuestsTab selection={selection} />

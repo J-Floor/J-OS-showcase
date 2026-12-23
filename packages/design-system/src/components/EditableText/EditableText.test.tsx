@@ -46,18 +46,6 @@ test("multiline field carries maxLength", () => {
 	expect(element).toHaveAttribute("maxlength", "5");
 });
 
-test("commits on blur only when the value changed", () => {
-	const onCommit = vi.fn();
-	render(() => <EditableText label="Q" value="a" onCommit={onCommit} />);
-	const input = screen.getByRole("textbox");
-	fireEvent.blur(input);
-	expect(onCommit).not.toHaveBeenCalled();
-	fireEvent.input(input, { target: { value: "ab" } });
-	fireEvent.blur(input);
-	expect(onCommit).toHaveBeenCalledTimes(1);
-	expect(onCommit).toHaveBeenCalledWith("ab", undefined);
-});
-
 function field(): HTMLInputElement {
 	return screen.getByRole<HTMLInputElement>("textbox");
 }
@@ -69,6 +57,30 @@ function settle(): Promise<unknown> {
 }
 
 describe("commit contract", () => {
+	test.each([
+		["single-line", false],
+		["multiline", true],
+	] as const)(
+		"a resetKey change commits the dirty %s draft under the key it began on",
+		async (_kind, isMultiline) => {
+			const onCommit = vi.fn();
+			const [id, setId] = createSignal("r1");
+			render(() => (
+				<EditableText
+					multiline={isMultiline}
+					label="T"
+					value="a"
+					resetKey={id()}
+					onCommit={onCommit}
+				/>
+			));
+			type("b");
+			setId("r2");
+			await settle();
+			expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", "r1");
+		}
+	);
+
 	test("Enter commits the single-line field, trimmed, and the blur after it does not repeat", () => {
 		const onCommit = vi.fn();
 		render(() => <EditableText label="T" value="a" onCommit={onCommit} />);

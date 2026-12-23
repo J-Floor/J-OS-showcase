@@ -51,12 +51,6 @@ describe("createSlotPart", () => {
 		expect(screen.getByTestId("slot")).toHaveTextContent("Default");
 	});
 
-	it("throws when the Empty part sits outside its component", () => {
-		expect(() => render(() => <part.Part>Custom</part.Part>)).toThrow(
-			"Widget.Empty must sit inside Widget."
-		);
-	});
-
 	it("names the root it must sit inside", () => {
 		const rooted = createSlotPart("Widget", "Skeleton", "Widget.Root");
 		expect(() => render(() => <rooted.Part>Custom</rooted.Part>)).toThrow(

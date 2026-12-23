@@ -19,6 +19,7 @@ function mutant(fields: Partial<Mutant>): Mutant {
 		mutant_id: "a",
 		file: "convex/door.ts",
 		line: 1,
+		column: 1,
 		operator: "relational-operator",
 		span: [0, 0],
 		change: { from: "", to: "" },
@@ -36,6 +37,7 @@ function reportOf(...statuses: string[]): TestReport {
 				startTime: 0,
 				endTime: 1,
 				assertionResults: statuses.map((status, index) => ({
+					ancestorTitles: [],
 					fullName: `test ${index}`,
 					title: `test ${index}`,
 					failureMessages: [],

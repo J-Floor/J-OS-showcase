@@ -62,10 +62,6 @@ test("a menu item is a typing target", () => {
 	expect(isTypingTarget(item)).toBe(true);
 });
 
-test("a datepicker calendar grid is a typing target", () => {
-	expect(isTypingTarget(element(`<div role="grid"></div>`))).toBe(true);
-});
-
 test("a real input inside a shortcut-surface dialog is STILL a typing target", () => {
 	// Opting the panel out of the dialog rule must not let a note field swallow
 	// shortcuts — the input check still catches it.

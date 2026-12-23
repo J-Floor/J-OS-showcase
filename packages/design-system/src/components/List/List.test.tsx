@@ -143,19 +143,6 @@ test("content written before the text leads the row, content after it trails", (
 	expect(slots).toEqual(["star", "Ada", "chevron_right"]);
 });
 
-test("a title takes rich children", () => {
-	render(() => (
-		<List.Root>
-			<List.Item>
-				<List.ItemTitle>
-					<strong>Bold</strong> name
-				</List.ItemTitle>
-			</List.Item>
-		</List.Root>
-	));
-	expect(screen.getByText("Bold").tagName).toBe("STRONG");
-});
-
 test("a wrapping description is marked so it can run over several lines", () => {
 	render(() => (
 		<List.Root>

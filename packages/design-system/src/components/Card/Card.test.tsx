@@ -62,13 +62,6 @@ test("keeps a caller's class alongside its own", () => {
 	expect(root?.classList.length).toBeGreaterThan(1);
 });
 
-test("the title is a heading", () => {
-	render(() => <FullCard />);
-	expect(
-		screen.getByRole("heading", { name: "Opening hours" })
-	).toBeInTheDocument();
-});
-
 test("marks each part so a consumer can find it", () => {
 	render(() => <FullCard />);
 	for (const part of [

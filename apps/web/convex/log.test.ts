@@ -241,7 +241,7 @@ describe("log.listSince", () => {
 		const asMember = backend.withIdentity({ email: MEMBER });
 		await expect(
 			asMember.query(api.log.listSince, { filter: {}, since: null })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -292,7 +292,7 @@ describe("log.entityLabel", () => {
 		const asMember = backend.withIdentity({ email: MEMBER });
 		await expect(
 			asMember.query(api.log.entityLabel, { entity: "events:e1" })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 

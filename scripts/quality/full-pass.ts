@@ -1,7 +1,14 @@
 /**
  * The full mutation pass: makes every small change fallow can plan, in every
  * package tested by turbo-test, and records which tests notice each one. It
- * takes hours on many cores and is meant for a strong machine, not for CI.
+ * takes many hours and is not for CI. A pull request checks its own changes
+ * (`check-changes.ts`), so a full pass is rarely needed.
+ *
+ * It starts 4 workers unless told otherwise, does not start without room in
+ * memory, and stops by itself when memory gets low. On a machine that others
+ * use, also give it a hard limit, so that it can only end itself:
+ *   systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0 \\
+ *     nice -n 19 bun scripts/quality/full-pass.ts
  *
  * Usage: bun scripts/quality/full-pass.ts [--workers=<n>] [path...]
  * A path (`apps/web/convex/people.ts`, `apps/web/convex/`) limits the pass.
@@ -19,7 +26,6 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 
 import { err, ok, type Result } from "neverthrow";
@@ -31,9 +37,19 @@ import {
 import { guarded, withTemporaryDirectory } from "../result.ts";
 
 import { interleaved, type Judgement, judgeInStages } from "./batch.ts";
-import { addCheckouts, output, ROOT, usesOurRunner } from "./checkout.ts";
-import { describeChange } from "./codeCheck.ts";
-import { type Mutant, provenTests, verdictOf } from "./mutants.ts";
+import {
+	addCheckouts,
+	availableMemory,
+	output,
+	ROOT,
+	usesOurRunner,
+} from "./checkout.ts";
+import {
+	describeChange,
+	type Mutant,
+	provenTests,
+	verdictOf,
+} from "./mutants.ts";
 import {
 	type PassOptions,
 	type Plan,
@@ -43,20 +59,37 @@ import {
 } from "./passPlan.ts";
 import { type Entry, summaryOf } from "./passReport.ts";
 
+const BYTES_PER_GIGABYTE = 1_000_000_000;
 const WORKERS_FLAG = "--workers=";
-const SPARE_CORES = 2;
+/** Few on purpose: other work may run on the same machine. */
+const DEFAULT_WORKERS = 4;
 const MEMORY_PER_WORKER = 1_500_000_000;
+/** Below this the pass stops by itself, before the machine starts to swap. */
+const MEMORY_TO_KEEP_FREE = 4_000_000_000;
 /** Set by Ctrl-C. */
 const interruption = { isStopping: false };
 
-function defaultWorkers(): number {
-	return Math.max(
-		1,
-		Math.min(
-			availableParallelism() - SPARE_CORES,
-			Math.floor(totalmem() / MEMORY_PER_WORKER)
-		)
-	);
+/** How many workers to start: an error when there is no room for them. */
+function workersOf(flag: string | undefined): Result<number, Error> {
+	const workers =
+		flag === undefined
+			? DEFAULT_WORKERS
+			: Number(flag.slice(WORKERS_FLAG.length));
+	if (!Number.isInteger(workers) || workers < 1)
+		return err(new Error(`${WORKERS_FLAG} needs a number`));
+	const needed = workers * MEMORY_PER_WORKER + MEMORY_TO_KEEP_FREE;
+	const available = availableMemory();
+	return available < needed
+		? err(
+				new Error(
+					`${workers} workers need ${gigabytes(needed)} GB of free memory, and ${gigabytes(available)} GB is free. Use fewer with ${WORKERS_FLAG}`
+				)
+			)
+		: ok(workers);
+}
+
+function gigabytes(bytes: number): string {
+	return (bytes / BYTES_PER_GIGABYTE).toFixed(1);
 }
 
 function workspaces(paths: readonly string[]): string[] {
@@ -129,6 +162,11 @@ async function judgeAll(
 			task !== undefined && !interruption.isStopping;
 			task = waiting.shift()
 		) {
+			if (availableMemory() < MEMORY_TO_KEEP_FREE) {
+				interruption.isStopping = true;
+				console.log("full pass: memory is low, stopping by itself");
+				return;
+			}
 			const { workspace, stages, mutants, durations } = task;
 			// Every test runs to its end, so that each one's catches are known.
 			const place = {
@@ -211,12 +249,9 @@ async function main(commandArguments: string[]): Promise<Result<void, Error>> {
 	const flag = commandArguments.find((entry) =>
 		entry.startsWith(WORKERS_FLAG)
 	);
-	const workers =
-		flag === undefined
-			? defaultWorkers()
-			: Number(flag.slice(WORKERS_FLAG.length));
-	if (!Number.isInteger(workers) || workers < 1)
-		return err(new Error(`${WORKERS_FLAG} needs a number`));
+	const counted = workersOf(flag);
+	if (counted.isErr()) return err(counted.error);
+	const workers = counted.value;
 	const paths = commandArguments.filter((entry) => entry !== flag);
 	if (workspaces(paths).length === 0)
 		return err(new Error(`no package to test in ${paths.join(", ")}`));

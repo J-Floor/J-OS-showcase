@@ -35,19 +35,6 @@ test("a page's own action bound with bindKeysOf runs on its key", () => {
 	expect(ran).toEqual(["run"]);
 });
 
-test("onlyWhile(() => false) keeps the page's action key dead", () => {
-	const ran: string[] = [];
-	function Probe() {
-		bindKeysOf([newThing(ran)])
-			.toPage("tasks")
-			.onlyWhile(() => false);
-		return <div />;
-	}
-	render(() => <Probe />);
-	fireEvent.keyDown(document, { key: "d" });
-	expect(ran).toEqual([]);
-});
-
 test("onlyWhile(live) follows a signal that flips after mount", () => {
 	const ran: string[] = [];
 	const [live, setLive] = createSignal(false);

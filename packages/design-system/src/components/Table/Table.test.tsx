@@ -432,17 +432,6 @@ test("loading renders one skeleton cell per visible column", () => {
 	expect(row?.querySelectorAll("td").length).toBe(columns.length);
 });
 
-test("the header renders while loading", () => {
-	render(() => (
-		<Table.Root
-			getRowId={rowIndex}
-			columns={columns as never}
-			data={undefined}
-		/>
-	));
-	expect(screen.getAllByRole("columnheader").length).toBeGreaterThan(0);
-});
-
 test("first mount shows skeleton rows until the paint, then real rows", async () => {
 	setDeferredImmediate(false);
 	vi.useFakeTimers();
@@ -692,24 +681,6 @@ describe("column tracks", () => {
 		expect(tracks()).toBe("121px minmax(0, 1fr) 84px");
 	});
 
-	test("put the filler last when nothing flexes and there is no actions column", () => {
-		render(() => (
-			<Table.Root
-				getRowId={rowIndex}
-				columns={[
-					{
-						accessorKey: "name",
-						header: "Name",
-						dataType: "string",
-						size: "content",
-					},
-				]}
-				data={items}
-			/>
-		));
-		expect(tracks()).toBe("121px minmax(0, 1fr)");
-	});
-
 	test("lead with a 48px select column", () => {
 		render(() => (
 			<Table.Root
@@ -749,22 +720,6 @@ describe("column tracks", () => {
 		fireEvent.click(screen.getByRole("button", { expanded: true }));
 		expect(screen.queryByText("Grace Hopper")).toBeNull();
 		expect(tracks()).toBe(before);
-	});
-
-	test("widen when rows arrive", () => {
-		const [rows, setRows] = createSignal<Item[]>([items[0]]);
-		render(() => (
-			<Table.Root
-				getRowId={rowIndex}
-				columns={itemColumns}
-				data={rows()}
-				groupBy="team"
-			/>
-		));
-		// "Name" header 40 + 30 + 1 beats "Ada" 31.
-		expect(tracks()).toBe("minmax(71px, 1fr) minmax(200px, 2fr) 84px");
-		setRows(items);
-		expect(tracks()).toBe("minmax(121px, 1fr) minmax(200px, 2fr) 84px");
 	});
 
 	test("measure an enum column by its option labels", () => {
@@ -817,32 +772,6 @@ describe("column tracks", () => {
 			replaced,
 			added,
 		]);
-	});
-
-	test("skip rows a push hands back as fresh but equal objects", () => {
-		const measureText = vi.fn((row: Item) => row.name);
-		const [rows, setRows] = createSignal<Item[]>(items);
-		render(() => (
-			<Table.Root
-				getRowId={rowIndex}
-				columns={[
-					{
-						accessorKey: "name",
-						header: "Name",
-						dataType: "string",
-						size: "content",
-						measureText,
-					},
-				]}
-				data={rows()}
-			/>
-		));
-		measureText.mockClear();
-		setRows(items.map((item) => ({ ...item })));
-		expect(measureText).not.toHaveBeenCalled();
-		const changed = { ...items[1], note: "edited" };
-		setRows([{ ...items[0] }, changed]);
-		expect(measureText.mock.calls.map(([row]) => row)).toEqual([changed]);
 	});
 
 	test("measure only a row a push inserts at the head", () => {

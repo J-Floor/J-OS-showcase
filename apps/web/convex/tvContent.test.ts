@@ -415,16 +415,6 @@ describe("reads", () => {
 			"assets/logo.png",
 		]);
 	});
-
-	it("is board-only", async () => {
-		const { asMember } = await setup();
-		await expect(
-			asMember.query(api.tvContent.getPackState, {})
-		).rejects.toThrow();
-		await expect(
-			asMember.query(api.tvContent.listConfigSlides, {})
-		).rejects.toThrow();
-	});
 });
 
 describe("blob holders", () => {

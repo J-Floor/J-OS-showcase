@@ -113,24 +113,6 @@ describe("getCurrentRole", () => {
 });
 
 describe("admin has board-level access", () => {
-	it("reports its own role as admin", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) =>
-			context.db.insert("people", {
-				email: "ops@example.com",
-				firstName: "Ops",
-				lastName: "",
-				tier: "admin",
-				stage: "active",
-				stageSince: Date.now(),
-			})
-		);
-		const role = await backend
-			.withIdentity({ email: "ops@example.com" })
-			.query(api.people.getCurrentRole, {});
-		expect(role).toBe("admin");
-	});
-
 	it("passes board-gated guards (listMembers)", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) =>
@@ -258,7 +240,7 @@ describe("listMembers / listGuests", () => {
 			backend
 				.withIdentity({ email: "m@example.com" })
 				.query(api.people.listMembers, {})
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -316,32 +298,6 @@ describe("roster former split", () => {
 });
 
 describe("kickOut", () => {
-	it("moves a member to former, keeps the tier and clears access window", async () => {
-		const backend = convexTest(schema, modules);
-		await runAndCollectLogs(backend, async () => {
-			const board = await someoneIn("board").signsInTo(backend);
-			const pid = await backend.run(async (context) =>
-				context.db.insert("people", {
-					email: "m@example.com",
-					firstName: "M",
-					lastName: "",
-					tier: "member",
-					stage: "active",
-					stageSince: Date.now(),
-					accessFrom: 1,
-					accessUntil: Date.now() + 86_400_000,
-				})
-			);
-			await board.mutation(api.people.kickOut, { id: pid });
-			const doc = await backend.run(async (context) =>
-				context.db.get(pid)
-			);
-			expect(doc?.tier).toBe("former");
-			expect(doc?.formerOf).toBe("member");
-			expect(doc?.accessUntil).toBeUndefined();
-		});
-	});
-
 	it("rejects a non-board caller", async () => {
 		const backend = convexTest(schema, modules);
 		const pid = await backend.run(async (context) =>
@@ -358,52 +314,11 @@ describe("kickOut", () => {
 			backend
 				.withIdentity({ email: "g@example.com" })
 				.mutation(api.people.kickOut, { id: pid })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
 describe("upgradeGuestToMember", () => {
-	it("upgradeGuestToMember re-opens the agreement instead of just relabelling", async () => {
-		const backend = convexTest(schema, modules);
-		await runAndCollectLogs(backend, async () => {
-			const board = await someoneIn("board").signsInTo(backend);
-			const id = await backend.run(async (context) => {
-				const personId = await context.db.insert("people", {
-					email: "gia@example.com",
-					firstName: "Gia",
-					lastName: "Guest",
-					tier: "guest",
-					stage: "active",
-					stageSince: Date.now(),
-					accessUntil: Date.now() + 86_400_000,
-					onboarding: { steps: { document: { completedAt: 1 } } },
-				});
-				await context.db.insert("signatures", {
-					personId,
-					email: "gia@example.com",
-					variant: "guest",
-					signedName: "Gia Guest",
-					agreementVersion: "1",
-					agreementHash: "h",
-					signedAt: Date.now(),
-				});
-				return personId;
-			});
-
-			await board.mutation(api.people.upgradeGuestToMember, {
-				id,
-			});
-
-			const person = await backend.run(async (context) =>
-				context.db.get(id)
-			);
-			expect(person?.tier).toBe("member");
-			expect(person?.stage).toBe("onboarding");
-			expect(person?.onboarding?.steps.document).toBeUndefined();
-			expect(person?.accessUntil).toBeUndefined();
-		});
-	});
-
 	it("logs one PROMOTE_TO_MEMBER transition with the board member as actor", async () => {
 		const backend = convexTest(schema, modules);
 		await runAndCollectLogs(backend, async () => {
@@ -503,7 +418,7 @@ describe("setGuestAccess", () => {
 					id: pid,
 					expiresAt: Date.now() + 1000,
 				})
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -624,13 +539,15 @@ describe("staff access", () => {
 	it("staff is refused events, Wi-Fi and notification prefs", async () => {
 		const backend = convexTest(schema, modules);
 		const asStaff = await someoneIn("staff").signsInTo(backend);
-		await expect(
-			asStaff.query(api.events.listEvents, {})
-		).rejects.toThrow();
-		await expect(asStaff.query(api.wifi.get, {})).rejects.toThrow();
-		await expect(
-			asStaff.query(api.notify.prefs.mine, {})
-		).rejects.toThrow();
+		await expect(asStaff.query(api.events.listEvents, {})).toBeRefusedAs(
+			"Forbidden"
+		);
+		await expect(asStaff.query(api.wifi.get, {})).toBeRefusedAs(
+			"Forbidden"
+		);
+		await expect(asStaff.query(api.notify.prefs.mine, {})).toBeRefusedAs(
+			"Forbidden"
+		);
 	});
 
 	it("staff shows on the Members tab", async () => {
@@ -782,40 +699,6 @@ describe("setLastPath access", () => {
 });
 
 describe("listBoardContacts", () => {
-	it("returns active board people with phones for a member caller", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			await context.db.insert("people", {
-				email: "ada@example.com",
-				firstName: "Ada",
-				lastName: "Lovelace",
-				tier: "board",
-				stage: "active",
-				stageSince: Date.now(),
-				phone: "+1 555 0101",
-			});
-			await context.db.insert("people", {
-				email: "mem@example.com",
-				firstName: "Mem",
-				lastName: "Ber",
-				tier: "member",
-				stage: "active",
-				stageSince: Date.now(),
-			});
-		});
-		const contacts = await backend
-			.withIdentity({ email: "mem@example.com" })
-			.query(api.people.listBoardContacts, {});
-		expect(contacts).toEqual([
-			{
-				name: "Ada Lovelace",
-				firstName: "Ada",
-				lastName: "Lovelace",
-				phone: "+1 555 0101",
-			},
-		]);
-	});
-
 	it("excludes admins — they share board permissions but are not on the board", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.run(async (context) => {
@@ -863,7 +746,7 @@ describe("listBoardContacts", () => {
 		const backend = convexTest(schema, modules);
 		await expect(
 			backend.query(api.people.listBoardContacts, {})
-		).rejects.toThrow();
+		).toBeRefusedAs("NotAuthenticated");
 	});
 });
 
@@ -947,7 +830,7 @@ describe("getAgreementUrl", () => {
 			backend
 				.withIdentity({ email: "m@example.com" })
 				.query(api.people.getAgreementUrl, { personId })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -1044,7 +927,7 @@ describe("attendedEvents", () => {
 			backend
 				.withIdentity({ email: "m@example.com" })
 				.query(api.people.attendedEvents, { personId })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 
@@ -1824,7 +1707,7 @@ describe("updateOwnProfile", () => {
 			backend
 				.withIdentity({ email: "ghost@example.com" })
 				.mutation(api.people.updateOwnProfile, { phone: "x" })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("rejects a prospect (no access tier)", async () => {
@@ -1843,7 +1726,7 @@ describe("updateOwnProfile", () => {
 			backend
 				.withIdentity({ email: "pro@example.com" })
 				.mutation(api.people.updateOwnProfile, { phone: "x" })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 });
 

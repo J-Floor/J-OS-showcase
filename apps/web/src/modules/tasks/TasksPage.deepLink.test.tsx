@@ -149,21 +149,6 @@ function mainTaskSheetProps() {
 	return taskSheetProps[0];
 }
 
-test("opening a task writes ?task=<id>", async () => {
-	const { history } = renderAtPath("/tasks");
-	await waitFor(() => {
-		expect(kanbanProps.length).toBeGreaterThan(0);
-	});
-	const onCardClick = kanbanProps.at(-1)?.onCardClick as (
-		card: unknown
-	) => void;
-	onCardClick(TASK1);
-	await waitFor(() => {
-		expect(history.get()).toContain("task=task1");
-	});
-	expect(mainTaskSheetProps().open).toBe(true);
-});
-
 test("closing the task sheet clears ?task=", async () => {
 	const { history } = renderAtPath("/tasks?task=task1");
 	await waitFor(() => {

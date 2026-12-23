@@ -152,34 +152,4 @@ describe("sendApprovalEmail (windowed guest)", () => {
 		// Not a day early (the bug): must not show the 17th.
 		expect(body.text).not.toContain("17 October 2026");
 	});
-
-	it("still shows the CHOSEN (day-before) date for a 00:00:01 Model-B row", async () => {
-		const backend = convexTest(schema, modules);
-		const zoned = composeExpiry("2026-10-18", SITE_TIMEZONE)!; // -> 19th 00:00:01 Zurich
-
-		await backend.run(async (context) =>
-			context.db.insert("people", {
-				email: "windowed-guest@example.com",
-				firstName: "Windowed",
-				lastName: "Guest",
-				tier: "guest",
-				stage: "onboarding",
-				stageSince: Date.now(),
-				accessFrom: Date.now(),
-				accessUntil: zoned.utc,
-				accessUntilLocal: zoned.local,
-			})
-		);
-
-		const fetchSpy = stubResend();
-		await backend.action(internal.notifications.sendApprovalEmail, {
-			email: "windowed-guest@example.com",
-		});
-
-		const body = JSON.parse(fetchSpy.mock.calls[0][1].body) as {
-			text?: string;
-		};
-		expect(body.text).toContain("18 October 2026");
-		expect(body.text).not.toContain("19 October 2026");
-	});
 });

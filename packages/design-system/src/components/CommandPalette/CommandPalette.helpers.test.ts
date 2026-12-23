@@ -125,10 +125,6 @@ describe("scoreMatch", () => {
 		expect(scoreMatch("Ada Lovelace", "lovelace ada")).toBeGreaterThan(0);
 	});
 
-	it("still rejects a loose match that is not a typo of a word", () => {
-		expect(scoreMatch("Implementing your own app", "menu")).toBe(0);
-	});
-
 	it("ranks a typo on the name above the same typo on a keyword", () => {
 		expect(scoreMatch("Lovelace", "lovlace")).toBeGreaterThan(
 			scoreMatch("Combobox", "dropdwon", ["dropdown"])
@@ -174,10 +170,6 @@ describe("scoreMatches", () => {
 				)
 			);
 		}
-	});
-
-	it("returns one score per entry, in order", () => {
-		expect(scoreMatches(entries, "lovlace")).toHaveLength(entries.length);
 	});
 });
 

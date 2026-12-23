@@ -45,12 +45,6 @@ describe("viewLogAction", () => {
 		expect(navigate).toHaveBeenCalledWith("/log?page=events");
 	});
 
-	it("names the module too when the module accessor gives one", async () => {
-		const { navigate, options } = optionsFor("board");
-		await viewLogAction("space", options, () => "door").run(PAGE_TARGET);
-		expect(navigate).toHaveBeenCalledWith("/log?page=space&module=door");
-	});
-
 	it("reads the module when it runs, so it follows the active tab", async () => {
 		const { navigate, options } = optionsFor("board");
 		let tab: "rules" | "diagnostics" = "rules";

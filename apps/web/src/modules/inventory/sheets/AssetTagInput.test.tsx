@@ -142,7 +142,7 @@ test("typing a full tag passes it on at once, without leaving the group", () => 
 });
 
 test("leaving the group with a complete tag sends nothing: the tag is create-only", () => {
-	const { letter, changes } = renderInput("A12");
+	const { letter, changes } = renderInput("A00001");
 	fireEvent.focusOut(letter(), { relatedTarget: document.body });
 	expect(changes).toEqual([]);
 });

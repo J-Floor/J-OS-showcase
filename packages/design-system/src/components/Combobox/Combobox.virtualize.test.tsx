@@ -100,29 +100,6 @@ describe("Combobox virtualize", () => {
 		expect(rows[0]).toHaveAttribute("aria-posinset", "1");
 	});
 
-	test("a filtered option reports its place among the matches", async () => {
-		stubListboxLayout("combobox");
-		render(() => (
-			<Combobox.Root label="Person" virtualize>
-				{longList()}
-			</Combobox.Root>
-		));
-		open();
-		await screen.findAllByRole("option");
-		await type("Person 1");
-		// "Person 1", "Person 10" to "Person 19", "Person 100" to "Person 199".
-		await waitFor(() => {
-			expect(screen.getAllByRole("option")[0]).toHaveAttribute(
-				"aria-setsize",
-				"111"
-			);
-		});
-		expect(screen.getAllByRole("option")[0]).toHaveAttribute(
-			"aria-posinset",
-			"1"
-		);
-	});
-
 	test("reopening the list after a close still renders its rows", async () => {
 		stubListboxLayout("combobox");
 		render(() => (

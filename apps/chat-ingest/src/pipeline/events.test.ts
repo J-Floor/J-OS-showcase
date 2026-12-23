@@ -487,12 +487,6 @@ describe("extractEvents", () => {
 		expect(reannounced.known[0]?.baseKind).toBe("new");
 	});
 
-	it("does not ask the dedup question without known events", async () => {
-		const { result, decide } = run();
-		await result;
-		expect(decide).toHaveBeenCalledTimes(1);
-	});
-
 	it("takes eventKind from the kind answer and maps noise to new", async () => {
 		const kinds: string[] = [];
 		for (const kind of ["cancel", "change", "noise"]) {

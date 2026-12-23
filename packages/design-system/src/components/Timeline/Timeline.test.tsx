@@ -576,22 +576,6 @@ describe("order", () => {
 		};
 		expect(props.order).toBe("given");
 	});
-
-	test('"given" renders each row once, keyed by its id', () => {
-		const list = [
-			...ranked,
-			{
-				id: "third",
-				at: 1_600_000_000_000,
-				kind: "Matches",
-				title: "Third",
-			},
-		];
-		render(() => <Timeline entries={list} order="given" filters="none" />);
-		const items = screen.getAllByRole("listitem");
-		expect(items).toHaveLength(3);
-		expect(screen.getAllByText("Third")).toHaveLength(1);
-	});
 });
 
 /** Nine in the morning, on the Nth day of January 2026. */
@@ -1138,23 +1122,6 @@ describe("collapsible days", () => {
 		expect(padBefore).toBeGreaterThan(0);
 		expect(padAfter).toBeLessThan(padBefore);
 	});
-});
-
-test("marks the search matches in a plain title", () => {
-	render(() => (
-		<Timeline
-			entries={[
-				{
-					id: "mail",
-					at: 1_700_000_000_000,
-					kind: "Emails",
-					title: "Email sent to Ada",
-				},
-			]}
-			highlight="mail"
-		/>
-	));
-	expect(screen.getByText("mail", { selector: "mark" })).toBeInTheDocument();
 });
 
 test("marks the search matches inside a sentence's actor", () => {

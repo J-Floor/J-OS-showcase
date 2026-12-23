@@ -205,6 +205,49 @@ describe("the CLI session guard reads carriers as the library does", () => {
 		expect(response.status).toBe(200);
 	});
 
+	it("lets a CLI session sign itself out, which ends it", async () => {
+		const backend = harness();
+		const raw = await sessionFor(
+			backend,
+			"cli@example.com",
+			`${CLI_USER_AGENT_PREFIX}laptop`
+		);
+		const response = await backend.fetch("/api/auth/sign-out", {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${raw}`,
+				"Content-Type": "application/json",
+			},
+			body: "{}",
+		});
+		expect(response.status).toBe(200);
+		const left: unknown = await backend.run((context) =>
+			context.runQuery(components.betterAuth.adapter.findOne, {
+				model: "session",
+				where: [{ field: "token", value: raw }],
+			})
+		);
+		expect(left).toBeNull();
+	});
+
+	it("refuses a CLI session on a path that needs no session", async () => {
+		const backend = harness();
+		const raw = await sessionFor(
+			backend,
+			"cli@example.com",
+			`${CLI_USER_AGENT_PREFIX}laptop`
+		);
+		const response = await backend.fetch("/api/auth/sign-in/magic-link", {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${raw}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify({ email: "cli@example.com" }),
+		});
+		expect(response.status).toBe(403);
+	});
+
 	it("lets a stale, well-formed web cookie reach the magic-link sign-in", async () => {
 		const backend = harness();
 		const name = await sessionCookieName(backend);

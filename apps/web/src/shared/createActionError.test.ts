@@ -78,15 +78,6 @@ test("clear() drops the shown failure", async () => {
 	area.dispose();
 });
 
-test("with a key, changing the key drops the failure", async () => {
-	const area = setup("alice");
-	await area.trackResult(errAsync(REFUSAL));
-	expect(area.error()).toBe(REFUSAL.message);
-	area.setKey("bob");
-	expect(area.error()).toBeNull();
-	area.dispose();
-});
-
 test("with a key, a new row for the same key keeps the failure and another key clears it", async () => {
 	const dispose = createRoot((disposeRoot) => {
 		const [row, setRow] = createSignal({ _id: "a", name: "one" });

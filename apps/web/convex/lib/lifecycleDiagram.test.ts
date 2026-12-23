@@ -14,7 +14,9 @@ describe("lifecycle diagram", () => {
 	it("declares every state as a node", () => {
 		const mermaid = toMermaid();
 		for (const state of ALL_STATES) {
-			expect(mermaid).toContain(state.replace(".", "_"));
+			expect(mermaid).toContain(
+				`state "${state}" as ${state.replace(".", "_")}\n`
+			);
 		}
 	});
 

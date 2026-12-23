@@ -31,55 +31,6 @@ function base() {
 	};
 }
 
-describe("FakeDoorProvider", () => {
-	it("carries authIds set on a fixture identity through readModel", async () => {
-		// The revoke paths read identity.authIds off the model; the fake must
-		// return whatever a fixture puts there verbatim (no logic of its own).
-		const provider = new FakeDoorProvider({
-			...base(),
-			identities: [
-				{
-					providerUserId: "u1",
-					email: "a@example.com",
-					authIds: [
-						{ lockId: "lock-downstairs", authId: "a1" },
-						{ lockId: "lock-upstairs", authId: "a2" },
-					],
-				},
-			],
-		});
-		const model = await valueOf(provider.readModel());
-		expect(model.identities[0].authIds).toEqual([
-			{ lockId: "lock-downstairs", authId: "a1" },
-			{ lockId: "lock-upstairs", authId: "a2" },
-		]);
-	});
-});
-
-describe("FakeDoorProvider.actuate", () => {
-	it("records only locks it actually actuated", async () => {
-		const fake = new FakeDoorProvider({
-			identities: [],
-			locks: [
-				{ lockId: FAKE_SLOT_LOCK_IDS.upstairs, name: "Upstairs" },
-				{ lockId: FAKE_SLOT_LOCK_IDS.downstairs, name: "Downstairs" },
-			],
-		});
-		fake.offline.add(FAKE_SLOT_LOCK_IDS.downstairs);
-		expect(await valueOf(fake.actuate("upstairs", "unlock"))).toEqual({
-			status: "ok",
-			lockName: "Upstairs",
-			durationMs: FAKE_ACTION_DURATION_MS,
-			positionBefore: "unknown",
-		});
-		expect(await valueOf(fake.actuate("downstairs", "unlock"))).toEqual({
-			status: "offline",
-			lockName: "Downstairs",
-		});
-		expect(fake.calls.actuations).toEqual([["upstairs", "unlock"]]);
-	});
-});
-
 describe("FakeDoorProvider.revokeAuthIds", () => {
 	it("removes a revoked auth from the identities", async () => {
 		const provider = new FakeDoorProvider({

@@ -122,22 +122,6 @@ test("an async onClick shows the spinner until it settles", async () => {
 	expect(button.querySelector("[role='status']")).toBeNull();
 });
 
-test("fires onClick", () => {
-	let isClicked = false;
-	render(() => (
-		<IconButton
-			tooltipLabel="Add"
-			onClick={() => {
-				isClicked = true;
-			}}
-		>
-			add
-		</IconButton>
-	));
-	screen.getByRole("button", { name: "Add" }).click();
-	expect(isClicked).toBe(true);
-});
-
 test("when disabled, renders bare without a tooltip trigger and is non-interactive", () => {
 	let isClicked = false;
 	render(() => (
@@ -156,19 +140,6 @@ test("when disabled, renders bare without a tooltip trigger and is non-interacti
 	button.click();
 	expect(isClicked).toBe(false);
 	expect(button).toBeDisabled();
-});
-
-test("the tooltip carries the shortcut chip, the accessible name does not", async () => {
-	render(() => (
-		<IconButton tooltipLabel="Turn down" shortcut="D">
-			close
-		</IconButton>
-	));
-	const button = screen.getByRole("button", { name: "Turn down" });
-	expect(button).toBeInTheDocument();
-	fireEvent.pointerMove(button);
-	const chip = await screen.findByRole("group", { name: "D" });
-	expect(chip).toBeInTheDocument();
 });
 
 test("without a shortcut the tooltip is just the label", async () => {

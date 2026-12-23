@@ -14,10 +14,6 @@ const PROD = {
 const CHECKOUT_MESSAGE = "missing or unreadable";
 
 describe("parseHostedEndpoints", () => {
-	it("accepts the two Convex URLs", () => {
-		expect(parseHostedEndpoints(PROD)._unsafeUnwrap()).toEqual(PROD);
-	});
-
 	it.each([
 		{
 			name: "a foreign host",

@@ -105,6 +105,23 @@ describe("commit contract", () => {
 		expect(field().value).toBe("");
 	});
 
+	test("a resetKey change commits the dirty draft under the key it began on", async () => {
+		const onCommit = vi.fn();
+		const [id, setId] = createSignal("r1");
+		render(() => (
+			<TextArea
+				label="Notes"
+				value="a"
+				resetKey={id()}
+				onCommit={onCommit}
+			/>
+		));
+		type("b");
+		setId("r2");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("b", "r1");
+	});
+
 	test("a dirty draft commits when the textarea unmounts", () => {
 		const onCommit = vi.fn();
 		const { unmount } = render(() => (

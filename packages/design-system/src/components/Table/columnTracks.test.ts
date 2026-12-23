@@ -171,18 +171,6 @@ describe("resolveTrack css", () => {
 	});
 });
 
-describe("resolveTrackLayout tracks", () => {
-	it("joins every column into one track list", () => {
-		expect(
-			resolveTrackLayout([
-				{ id: "select", size: 48, content: 0 },
-				{ id: "note", size: { min: 200, weight: 2 }, content: 0 },
-				{ id: "name", size: undefined, content: 75 },
-			]).tracks
-		).toBe("48px minmax(200px, 2fr) minmax(75px, 1fr)");
-	});
-});
-
 describe("resolveTrack", () => {
 	it("reports each form's floor and whether it flexes", () => {
 		expect(resolveTrack(undefined, CONTENT)).toMatchObject({

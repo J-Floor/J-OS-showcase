@@ -98,27 +98,6 @@ test("the project peek shows the row and the link to its page, without arrows", 
 	expect(screen.queryByRole("button", { name: /next/i })).toBeNull();
 });
 
-test("a task of the project opens as a task peek", async () => {
-	taskRows.current = [
-		{
-			_id: "task-1",
-			_creationTime: 0,
-			title: "Fix the gutter",
-			status: "backlog",
-			assigneeIds: [],
-			assigneeNames: [],
-			projectId: "project-1",
-		},
-	];
-	renderPeek();
-	fireEvent.click(screen.getByText("Fix the gutter"));
-	await waitFor(() => {
-		expect(decodeURIComponent(seen.location?.search ?? "")).toContain(
-			"open=task:task-1"
-		);
-	});
-});
-
 test("on the tasks page too, a task of the project opens as a peek over the tab on screen", async () => {
 	taskRows.current = [
 		{

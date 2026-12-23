@@ -197,11 +197,6 @@ describe("sha256HexOfText", () => {
 			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 		);
 	});
-	it("hashes to 64 hex characters, deterministically", async () => {
-		const first = await sha256HexOfText("salt:person");
-		expect(first).toMatch(/^[0-9a-f]{64}$/);
-		expect(await sha256HexOfText("salt:person")).toBe(first);
-	});
 });
 
 describe("randomHex", () => {

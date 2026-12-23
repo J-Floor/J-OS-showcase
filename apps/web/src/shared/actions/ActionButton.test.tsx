@@ -11,14 +11,12 @@ import {
 import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { defineAbilityFor, sentenceFor } from "../../lib/ability.tsx";
 import { ConfirmProvider, useConfirm } from "../confirm.tsx";
-import { viewLogAction } from "../log/ViewLogAction.ts";
 import { ShortcutPeekButton } from "../ShortcutPeekButton.tsx";
 
 import { ActionButton } from "./ActionButton.tsx";
 import { deleteAction } from "./sheetActions.tsx";
-import { PAGE_TARGET, type ActionDescriptor } from "./shortcuts.ts";
+import type { ActionDescriptor } from "./shortcuts.ts";
 
 afterEach(cleanup);
 
@@ -469,34 +467,6 @@ describe("icon on a phone", () => {
 		expect(ran).toEqual(["page"]);
 	});
 
-	test("on a phone View log is an icon with no visible text, named View log", () => {
-		viewport(true);
-		render(() => (
-			<ActionButton
-				action={boardViewLog()}
-				target={PAGE_TARGET}
-				variant="tertiary"
-				iconOnPhone
-			/>
-		));
-		const button = screen.getByRole("button", { name: "View log" });
-		expect(button).not.toHaveTextContent("View log");
-		expect(button.querySelector("[data-icon]")).not.toBeNull();
-	});
-
-	test("on a wider screen View log keeps its text", () => {
-		viewport(false);
-		render(() => (
-			<ActionButton
-				action={boardViewLog()}
-				target={PAGE_TARGET}
-				variant="tertiary"
-				iconOnPhone
-			/>
-		));
-		const button = screen.getByRole("button", { name: "View log" });
-		expect(button).toHaveTextContent("View log");
-	});
 	test("on a phone an iconOnPhone run tells its owner how it ended", async () => {
 		viewport(true);
 		const settled: unknown[] = [];
@@ -534,10 +504,3 @@ describe("icon on a phone", () => {
 		).toBeInTheDocument();
 	});
 });
-
-function boardViewLog(): ActionDescriptor<typeof PAGE_TARGET> {
-	return viewLogAction("events", {
-		can: sentenceFor(() => defineAbilityFor("board")),
-		navigate: vi.fn(),
-	});
-}

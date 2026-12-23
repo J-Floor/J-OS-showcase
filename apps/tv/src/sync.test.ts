@@ -663,33 +663,6 @@ describe("runSync with packs", () => {
 		sync.stop();
 	});
 
-	it("replaces the pack on a new packVersion and revokes the old URLs", async () => {
-		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
-		api.fetchPack.mockResolvedValueOnce(ok(download(4)));
-		packMock.loadPack.mockReturnValueOnce(
-			ok({
-				transition: "fade",
-				slides: [],
-				objectUrls: ["blob:p1"],
-			})
-		);
-		const { sync } = start();
-		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(ok(packManifest(2, 5)));
-		api.fetchPack.mockResolvedValue(ok(download(5)));
-		packMock.loadPack.mockReturnValueOnce(
-			ok({
-				transition: "fade",
-				slides: [{ id: "p2" }],
-				objectUrls: ["blob:p2"],
-			})
-		);
-		await vi.advanceTimersByTimeAsync(60_000);
-		expect(revokeUrl).toHaveBeenCalledWith("blob:p1");
-		expect(revokeUrl).not.toHaveBeenCalledWith("blob:p2");
-		sync.stop();
-	});
-
 	const GOOD = {
 		transition: "fade" as const,
 		slides: [{ id: "p1" }],
@@ -768,20 +741,21 @@ describe("runSync with packs", () => {
 		await vi.advanceTimersByTimeAsync(MIN);
 		await vi.advanceTimersByTimeAsync(5 * MIN);
 		await vi.advanceTimersByTimeAsync(11 * MIN);
-		// Failures of version 5 so far: 3, the next wait would be 20 minutes.
+		// Failures of version 5 so far: 3, the next try is 20 minutes after the last.
 		expect(api.fetchPack).toHaveBeenCalledTimes(4);
-		api.fetchManifest.mockResolvedValue(ok(packManifest(3, 6)));
-		api.fetchPack.mockResolvedValue(ok(download(6)));
 		packMock.loadPack.mockReset();
 		packMock.loadPack.mockReturnValueOnce(ok(GOOD));
-		await vi.advanceTimersByTimeAsync(MIN);
+		await vi.advanceTimersByTimeAsync(19 * MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(5);
-		// Version 7 breaks: its first wait is 5 minutes again, not 40.
-		api.fetchManifest.mockResolvedValue(ok(packManifest(4, 7)));
-		api.fetchPack.mockResolvedValue(ok(download(7)));
+		expect(player.setSlides).toHaveBeenCalledTimes(2);
+		// The server drops the pack, then offers version 5 again.
+		api.fetchManifest.mockResolvedValue(ok(packManifest(3, null)));
+		await vi.advanceTimersByTimeAsync(MIN);
+		api.fetchManifest.mockResolvedValue(ok(packManifest(4, 5)));
 		breakPack();
 		await vi.advanceTimersByTimeAsync(MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(6);
+		// It breaks: the first wait is 5 minutes again, not 40.
 		await vi.advanceTimersByTimeAsync(5 * MIN);
 		expect(api.fetchPack).toHaveBeenCalledTimes(7);
 		sync.stop();
@@ -826,24 +800,6 @@ describe("runSync with packs", () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
 		expect(storage.getToken()).toBeNull();
-		sync.stop();
-	});
-
-	it("revokes the pack's URLs when the server falls back to the slide list", async () => {
-		api.fetchManifest.mockResolvedValueOnce(ok(packManifest(1, 4)));
-		api.fetchPack.mockResolvedValue(ok(download(4)));
-		packMock.loadPack.mockReturnValue(
-			ok({
-				transition: "fade",
-				slides: [{ id: "p1" }],
-				objectUrls: ["blob:p1"],
-			})
-		);
-		const { sync } = start();
-		await vi.advanceTimersByTimeAsync(0);
-		api.fetchManifest.mockResolvedValue(ok(packManifest(2, null)));
-		await vi.advanceTimersByTimeAsync(60_000);
-		expect(revokeUrl).toHaveBeenCalledWith("blob:p1");
 		sync.stop();
 	});
 

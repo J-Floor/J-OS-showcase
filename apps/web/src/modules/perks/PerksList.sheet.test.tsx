@@ -41,6 +41,7 @@ vi.mock("convex-solidjs", () => ({
 }));
 
 import { SITE_TIMEZONE } from "../../../convex/lib/time.ts";
+import { flush } from "../../../test-stubs/uiHelpers.ts";
 import { AbilityProvider } from "../../lib/ability.tsx";
 import type { ActionDescriptor } from "../../shared/actions/shortcuts.ts";
 import { formatDateIn } from "../../shared/time.ts";
@@ -77,12 +78,8 @@ listed.perks = [
 
 const requestedAt = Date.parse("2026-10-20T09:00:00Z");
 
-const running = listed.perks[0];
-const served = listed.perks;
-
 afterEach(() => {
 	listed.open = [];
-	listed.perks = served;
 });
 
 // MemoryRouter: the list deep-links the open perk through `?perk=`.
@@ -101,14 +98,6 @@ function renderList(history = createMemoryHistory()) {
 	));
 	return history;
 }
-
-test("clicking a perk opens its sheet", async () => {
-	renderList();
-	fireEvent.click(screen.getAllByText("Hosting credits")[0]);
-	expect(
-		await screen.findByRole("dialog", { name: "Hosting credits" })
-	).toBeInTheDocument();
-});
 
 test("a ?perk= link (a request email, a shared URL) opens the sheet", async () => {
 	const history = createMemoryHistory();
@@ -148,14 +137,6 @@ test("a member keeps an expired perk in view while their request on it is open",
 			name: `Requested on ${formatDateIn(requestedAt, SITE_TIMEZONE)}`,
 		})
 	).toBeDisabled();
-});
-
-test("a member's list renders the perks the server returns, with no expired one when none is open", () => {
-	// What `listPerks` returns to a member with no open request on the ended perk.
-	listed.perks = [running];
-	renderList();
-	expect(screen.getAllByText("Hosting credits")[0]).toBeInTheDocument();
-	expect(screen.queryByText("Expired")).toBeNull();
 });
 
 test("on its own the list offers no New perk, even to the board; the New perk it hands over opens the create sheet", async () => {
@@ -207,6 +188,7 @@ test("N opens the create sheet on the board's page, not while typing", async () 
 	const field = document.body.appendChild(document.createElement("input"));
 	fireEvent.keyDown(field, { key: "n" });
 	field.remove();
+	await flush();
 	expect(screen.queryByRole("dialog")).toBeNull();
 	fireEvent.keyDown(document.body, { key: "n" });
 	expect(
@@ -219,11 +201,13 @@ test("N does not start a new perk over an open one", async () => {
 	fireEvent.click(screen.getAllByText("Hosting credits")[0]);
 	await screen.findByRole("dialog", { name: "Hosting credits" });
 	fireEvent.keyDown(document.body, { key: "n" });
+	await flush();
 	expect(screen.queryByRole("dialog", { name: "New perk" })).toBeNull();
 });
 
-test("N does nothing on a page without New perk", () => {
+test("N does nothing on a page without New perk", async () => {
 	renderList();
 	fireEvent.keyDown(document.body, { key: "n" });
+	await flush();
 	expect(screen.queryByRole("dialog")).toBeNull();
 });

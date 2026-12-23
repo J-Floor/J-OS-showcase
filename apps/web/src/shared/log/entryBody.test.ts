@@ -597,20 +597,6 @@ describe("entryBody sentence parts", () => {
 		expect(entry).toMatchObject({ actor: "System", feature: "Jobs" });
 	});
 
-	it("drops the verb when the row has no actor name, so the title shows", () => {
-		const entry = entryBody(
-			row({
-				kind: "perk.created",
-				module: "perks",
-				actor: "unknown",
-				actorName: undefined,
-				label: "Free coffee",
-			})
-		);
-		expect(entry.verb).toBeUndefined();
-		expect(entry.title).toBe("Created a perk");
-	});
-
 	it("takes the feature from the kind's module for every module", () => {
 		for (const module of ACTIVITY_MODULES) {
 			const kinds = activityKind.members

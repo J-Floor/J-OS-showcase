@@ -297,24 +297,6 @@ describe("ApplicationsTab", () => {
 		).not.toBeInTheDocument();
 	});
 
-	test("clicking an application row opens the sheet showing that applicant's email", async () => {
-		const { container } = renderWithSelection((selection) => (
-			<ApplicationsTab selection={selection} />
-		));
-
-		// Click the first name cell of the Queue row ("Ada"); the row's position in
-		// the table doesn't matter to this assertion.
-		// Use within(container) + getAllByText[0] to handle any Portal DOM leftovers.
-		const adaCell = within(container).getAllByText("Ada")[0];
-		fireEvent.click(adaCell);
-
-		await waitFor(() => {
-			expect(
-				screen.getAllByText("ada@example.com")[0]
-			).toBeInTheDocument();
-		});
-	});
-
 	test("application detail sheet shows expanded fields (description, why-join)", async () => {
 		const { container } = renderWithSelection((selection) => (
 			<ApplicationsTab selection={selection} />

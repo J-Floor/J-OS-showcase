@@ -302,17 +302,6 @@ describe("packResponse", () => {
 describe("manifest scheduleVersion", () => {
 	const auth = "Bearer abc";
 
-	it("is null without a schedule", async () => {
-		const response = await manifestResponse(
-			request("/tv/manifest", auth),
-			makeDeps()
-		);
-		expect(await response.json()).toEqual({
-			...MANIFEST,
-			scheduleVersion: null,
-		});
-	});
-
 	it("carries the schedule's version", async () => {
 		const deps = makeDeps({
 			schedule: () => Promise.resolve({ version: 7, days: [] }),

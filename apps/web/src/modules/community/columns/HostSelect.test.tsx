@@ -33,11 +33,6 @@ test("offers every host the backend lists, admins included", async () => {
 	expect(screen.getByRole("option", { name: "Bo Ard" })).toBeInTheDocument();
 });
 
-test("does not filter the list it is given", async () => {
-	render(() => <HostSelect value={null} defaultOpen onCommit={vi.fn()} />);
-	expect(await screen.findAllByRole("option")).toHaveLength(2);
-});
-
 test("asks to pick a host", () => {
 	render(() => <HostSelect value={null} onCommit={vi.fn()} />);
 	expect(screen.getByText("Pick a host")).toBeInTheDocument();

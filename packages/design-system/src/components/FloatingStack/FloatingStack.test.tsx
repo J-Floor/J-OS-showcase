@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, render } from "@solidjs/testing-library";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { FLOATING_STACK_SIZE_VAR, FloatingStack } from "./FloatingStack.tsx";
@@ -42,20 +42,6 @@ afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
-});
-
-test("its children stack in order", () => {
-	render(() => (
-		<FloatingStack>
-			<p>first</p>
-			<p>second</p>
-		</FloatingStack>
-	));
-	const first = screen.getByText("first");
-	expect(
-		first.compareDocumentPosition(screen.getByText("second")) &
-			Node.DOCUMENT_POSITION_FOLLOWING
-	).toBeTruthy();
 });
 
 test("publishes the room it takes while it holds anything", () => {

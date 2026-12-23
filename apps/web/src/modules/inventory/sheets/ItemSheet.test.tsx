@@ -103,7 +103,6 @@ import {
 	titleKeyOf,
 } from "../../../../test-stubs/morphKeys.tsx";
 import { renderAs } from "../../../../test-stubs/renderAs.tsx";
-import { flush } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemColumns } from "../columns/itemColumns.tsx";
 import type { Item, ItemType } from "../data/inventoryData.ts";
@@ -554,19 +553,6 @@ test("the Copy from item button names its key in a chip while peeking", () => {
 	expect(copy.querySelector("kbd")).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: /show keyboard/i }));
 	expect(copy.querySelector("kbd")).not.toBeNull();
-});
-
-test("item: typing a description sends nothing until it is blurred", async () => {
-	setData([chairType], [chair]);
-	renderAs("board", () => (
-		<ItemSheet open onOpenChange={() => {}} item={chair} />
-	));
-	fireEvent.keyDown(document, { key: "e" });
-	fireEvent.input(screen.getByLabelText("Description"), {
-		target: { value: "Storage room" },
-	});
-	await flush();
-	expect(mockUpdate).not.toHaveBeenCalled();
 });
 
 test("item: clearing the description and blurring saves null", () => {

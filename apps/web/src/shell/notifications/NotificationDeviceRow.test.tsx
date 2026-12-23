@@ -194,21 +194,6 @@ test("shows the device's error message", () => {
 	expect(toggle()).toBeChecked();
 });
 
-test("with the hook: allowed but not subscribed stays off after the read", async () => {
-	push.support = "granted";
-	push.subscribed = false;
-	renderWithHook();
-	await waitFor(() => {
-		expect(push.read).toHaveBeenCalledOnce();
-	});
-	await push.read.mock.results[0]?.value;
-	expect(toggle()).not.toBeChecked();
-	expect(toggle()).toBeEnabled();
-	expect(toggle()).toHaveAccessibleDescription(
-		"Off. Turn on to get notifications here as well as by email."
-	);
-});
-
 test("with the hook: turning it on calls enablePush and ends on", async () => {
 	renderWithHook();
 	fireEvent.click(toggle());

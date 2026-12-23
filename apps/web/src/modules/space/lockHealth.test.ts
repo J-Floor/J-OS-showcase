@@ -21,7 +21,7 @@ describe("lockHealthSummary", () => {
 		expect(summary.tone).toBe("neutral");
 	});
 
-	it("flags an offline door by name with an error tone", () => {
+	it("flags one offline door with an error tone", () => {
 		const summary = lockHealthSummary({
 			configured: 2,
 			unavailable: [{ name: "Upstairs" }],

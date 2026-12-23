@@ -6,10 +6,8 @@ import {
 	isExemptLine,
 	isTitled,
 	namedModules,
-	ranked,
 	testBlocks,
 } from "./changedTests.ts";
-import type { Mutant } from "./mutants.ts";
 
 const SOURCE = `import { add } from "./add.ts";
 
@@ -26,18 +24,6 @@ test.each([1, 2])("adds %s to $name", (value) => {
 	expect(add(value, 0)).toBe(value);
 });
 `;
-
-function mutantAt(line: number): Mutant {
-	return {
-		mutant_id: String(line),
-		file: "convex/a.ts",
-		line,
-		operator: "relational-operator",
-		span: [0, 0],
-		change: { from: "", to: "" },
-		disposition: "planned",
-	};
-}
 
 describe("the changed tests of a diff", () => {
 	test("reads added lines per file, and none from a deletion", () => {
@@ -75,6 +61,27 @@ describe("the changed tests of a diff", () => {
 		]);
 	});
 
+	test("an import that starts with `test` is not a test", () => {
+		const source = 'import {\n	test,\n	expect,\n} from "vitest";\n';
+		expect(testBlocks(source)).toEqual([]);
+	});
+
+	test("the title of a test over a table is not a value of the table", () => {
+		const source = `it.each([
+	["demoted", (role: string) => role],
+	["erased", noRole],
+] as const)(
+	"is refused when %s",
+	(change) => {
+		expect(change).toBe("refused");
+	}
+);
+`;
+		expect(testBlocks(source).map((block) => block.title)).toEqual([
+			"is refused when %s",
+		]);
+	});
+
 	test("a title with holes matches its filled-in reports", () => {
 		const [, , block] = testBlocks(SOURCE);
 		expect(isTitled(block, "adds 1 to Ada")).toBe(true);
@@ -101,19 +108,6 @@ describe("the modules a test names", () => {
 			"convex/lib/b.ts",
 			"convex/people.ts",
 		]);
-	});
-});
-
-describe("the order of the changes", () => {
-	const module = "export const one = 1;\n\nexport const two = 2;\n// end";
-	test("touched code first, then exports the tests name, then the rest", () => {
-		const order = ranked(
-			[mutantAt(1), mutantAt(3), mutantAt(4)],
-			module,
-			new Set([4]),
-			"expect(one)"
-		);
-		expect(order.map((mutant) => mutant.line)).toEqual([4, 1, 3]);
 	});
 });
 

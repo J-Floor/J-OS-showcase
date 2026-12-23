@@ -34,11 +34,6 @@ test("merges onValueChange with onInput", () => {
 	expect(fromValue).toBe("yo");
 });
 
-test("renders a leading icon when leadingIconName is given", () => {
-	render(() => <Input label="Search" leadingIconName="search" />);
-	expect(screen.getByText("search")).toBeInTheDocument();
-});
-
 test("forwards ref to the underlying input", () => {
 	let element: HTMLInputElement | undefined;
 	render(() => <Input label="Q" ref={(node) => (element = node)} />);

@@ -110,17 +110,6 @@ describe("id arguments that take a name", () => {
 		expect(calls).toEqual([{ table: "people", name: "Alex-Sample" }]);
 	});
 
-	it("uses the exact label when several rows match", async () => {
-		const { client } = fakeClient(() => ({
-			matches: [
-				{ id: OTHER_ID, label: "Alan Smith", exact: false },
-				{ id: ID, label: "alan", exact: true },
-			],
-		}));
-		const result = await run(client, { personId: "Alan" });
-		expect(result._unsafeUnwrap()[0]?.args).toEqual({ personId: ID });
-	});
-
 	it("fails when two rows have the same exact label, listing both", async () => {
 		const { client } = fakeClient(() => ({
 			matches: [

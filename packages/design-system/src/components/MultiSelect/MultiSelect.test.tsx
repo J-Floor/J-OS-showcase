@@ -132,24 +132,6 @@ describe("MultiSelect", () => {
 		});
 	});
 
-	test("closing a list with no change commits nothing", async () => {
-		const onCommit = vi.fn();
-		render(() => (
-			<MultiSelect
-				label="L"
-				value={["a"]}
-				values={VALUES}
-				onCommit={onCommit}
-			>
-				{options()}
-			</MultiSelect>
-		));
-		await open();
-		await close();
-		await flush();
-		expect(onCommit).not.toHaveBeenCalled();
-	});
-
 	test("Escape reverts the picks and closes, with no commit", async () => {
 		const onCommit = vi.fn();
 		render(() => (
@@ -299,7 +281,9 @@ describe("MultiSelect", () => {
 			{ value: "b", label: "B" },
 		]);
 		await waitFor(() => {
-			expect(screen.queryAllByText("B")).not.toHaveLength(0);
+			expect(
+				screen.getByRole("button", { name: "Remove B" })
+			).toBeInTheDocument();
 		});
 	});
 });

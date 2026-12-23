@@ -91,13 +91,14 @@ test("a select has no clear control unless it allows clearing", () => {
 	expect(screen.queryByRole("button", { name: /clear/i })).toBeNull();
 });
 
-test("a required select has no clear control", () => {
+test("a required select has no clear control, even if it allows clearing", () => {
 	render(() => (
 		<OptionSelect
 			label="Letter"
 			options={OPTIONS}
 			value="a"
 			required
+			allowClearing
 			onCommit={() => {}}
 		/>
 	));

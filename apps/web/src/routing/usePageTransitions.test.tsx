@@ -145,7 +145,9 @@ test("without the API navigation is not intercepted", async () => {
 		seen.push(event.defaultPrevented);
 	};
 	app();
+	// From the index route a navigation counts as a redirect: land on a page first.
 	go("/a");
+	await screen.findByText("Page A");
 	go("/b");
 	expect(seen).toEqual([false, false]);
 	await vi.waitFor(() => {

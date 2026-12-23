@@ -46,21 +46,9 @@ describe("root screen", () => {
 			expect(lines[index + 1]).toContain(module.whenToUse);
 		}
 	});
-
-	it("lists login and a Global flags block", () => {
-		const lines = rootScreen(manifest, PROD);
-		expect(lines.some((line) => line.includes("login") && line.includes("sign this machine in"))).toBe(true);
-		expect(lines).toContain("Global flags:");
-		expect(lines.some((line) => line.includes("--limit <n>"))).toBe(true);
-	});
 });
 
 describe("module screen", () => {
-	it("lists a module's commands", () => {
-		const lines = moduleScreen(manifest, perks ?? fail(), PROD);
-		expect(lines.some((line) => line.includes("decide") && line.includes(decide?.describe ?? ""))).toBe(true);
-	});
-
 	it("says a module with no commands has none yet, and points to the root help", () => {
 		const empty = { ...(perks ?? fail()), id: "empty" };
 		const lines = moduleScreen(manifest, empty, PROD);

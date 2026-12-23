@@ -177,10 +177,6 @@ describe("sharedLinks", () => {
 });
 
 describe("slideSize", () => {
-	it("is large for a short thread", () => {
-		expect(slideSize({ title: TITLE, messages: thread(2) })).toBe("large");
-	});
-
 	it("moves from large to medium to small to undefined as the thread grows", () => {
 		const sizes = [2, 3, 4, 5].map((count) =>
 			slideSize({ title: TITLE, messages: thread(count) })

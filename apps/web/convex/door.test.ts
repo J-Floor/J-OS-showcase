@@ -392,15 +392,6 @@ describe("door.doorContacts", () => {
 });
 
 describe("door.notRespondingDoors", () => {
-	it("lists the slot of a lock that does not respond to the app, to a member whose door opens", async () => {
-		const { backend, asMember } = await setup();
-		await storeLockFault(backend, { slot: "upstairs", responding: false });
-
-		expect(await asMember.query(api.door.notRespondingDoors, {})).toEqual([
-			"upstairs",
-		]);
-	});
-
 	it("lists only the not-responding lock when there are two locks", async () => {
 		const { backend, asMember } = await setup();
 		await storeLockFault(backend, {

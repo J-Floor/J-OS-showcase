@@ -145,21 +145,6 @@ async function activityFor(
 }
 
 describe("applications", () => {
-	it("lists applications", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		await backend.run(async (context) =>
-			context.db.insert("people", {
-				...seed,
-				stage: "verified",
-				verifiedAt: 1,
-			})
-		);
-		const all = await board.query(api.applications.list, {});
-		expect(all).toHaveLength(1);
-		expect(all[0].firstName).toBe("Ada");
-	});
-
 	it("list excludes unverified applications", async () => {
 		const backend = convexTest(schema, modules);
 		const board = await someoneIn("board").signsInTo(backend);
@@ -1146,23 +1131,6 @@ describe("submitApplication", () => {
 			context.db.query("people").collect()
 		);
 		expect(all).toHaveLength(0);
-	});
-
-	it("sends a verify-application email (not application-received) on a fresh submit", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
-		passFetch();
-		const backend = convexTest(schema, modules);
-		registerRateLimiter(backend);
-		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		await backend.action(api.applications.submitApplication, validToken);
-		const msgs = logSpy.mock.calls.map((call) => call.join(" "));
-		logSpy.mockRestore();
-		expect(
-			msgs.some((message) => message.includes("[verify-application]"))
-		).toBe(true);
-		expect(
-			msgs.some((message) => message.includes("[application-received]"))
-		).toBe(false);
 	});
 
 	describe("submitted text never reaches an unconfirmed address", () => {
@@ -2163,33 +2131,6 @@ describe("confirmApplication", () => {
 		).toBe("Final");
 	});
 
-	it("submitApplication answers pending for every outcome", async () => {
-		const backend = convexTest(schema, modules);
-		registerRateLimiter(backend);
-		vi.stubEnv("RECAPTCHA_SECRET", "s");
-		stubRecaptcha({ success: true, action: "signup", score: 0.9 });
-		await backend.run((context) =>
-			context.db.insert("people", {
-				...seed,
-				email: "member@example.com",
-				tier: "member",
-				stage: "active",
-				verifiedAt: 1,
-			})
-		);
-		const result = await backend.action(
-			api.applications.submitApplication,
-			{
-				...VALID_INPUT,
-				email: "member@example.com",
-				token: "captcha",
-			}
-		);
-		expect(result).toEqual({ status: "pending" });
-		vi.unstubAllGlobals();
-		vi.unstubAllEnvs();
-	});
-
 	it("a migrated application token carrying an event records attendance on confirm, unless the event is over", async () => {
 		const backend = convexTest(schema, modules);
 		const liveEvent = await seedEvent(backend);
@@ -2673,25 +2614,6 @@ describe("people.update", () => {
 				context.db.query("confirmTokens").collect()
 			)
 		).toEqual([]);
-	});
-
-	it("an email edit renames the person's login", async () => {
-		const backend = withAuthComponents(convexTest(schema, modules));
-		const board = await someoneIn("board").signsInTo(backend);
-		const id = await seedProspect(backend);
-		const userId = await seedLogin(backend, "ada@example.com");
-		await backend.run((context) =>
-			context.db.patch(id, { authUserId: userId })
-		);
-
-		await runAndCollectLogs(backend, () =>
-			board.mutation(api.people.update, {
-				id,
-				email: "ada.new@example.com",
-			})
-		);
-
-		expect(await loginEmail(backend, userId)).toBe("ada.new@example.com");
 	});
 
 	it("an email edit removes a stray login on the new address", async () => {

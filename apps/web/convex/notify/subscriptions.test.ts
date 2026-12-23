@@ -62,7 +62,7 @@ describe("push subscriptions", () => {
 			backend
 				.withIdentity({ email: "p@example.org" })
 				.mutation(api.notify.subscriptions.subscribe, SUB)
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("rejects staff, who get no notifications", async () => {

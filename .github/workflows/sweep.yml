@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Install dependencies
         uses: ./.github/actions/install
@@ -29,3 +31,15 @@ jobs:
       - name: Coverage and risk scores (crapper)
         if: ${{ !cancelled() }}
         run: bun scripts/quality/sweep.ts
+
+      # Reports only. A pull request has 3 minutes for this check; here the
+      # changes of the week get what a large one did not reach. It stops by
+      # itself after 20 minutes, far from the job's limit. The coverage is the
+      # one that the step above wrote.
+      - name: Tests notice small changes to this week's code
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 35
+        run: |
+          base=$(git rev-list -1 --before="8 days ago" HEAD)
+          bun scripts/quality/check-changes.ts --base="$base" --minutes=20

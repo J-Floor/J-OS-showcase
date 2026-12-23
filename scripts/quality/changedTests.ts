@@ -1,22 +1,22 @@
 /**
- * The pure part of the changed-test check: which tests a diff touched, which
- * modules a test file names, which changes to try first, and what a run proves.
+ * Reads a diff and a test file: which tests a branch touched, and which modules
+ * a test file names.
  */
 import path from "node:path";
 
-import type { Mutant } from "./mutants.ts";
-
 const HUNK = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/;
 const FILE_HEADER = "+++ b/";
-const TEST_CALL = /^\s*(?:it|test)\b(?!\.skip)/;
+const TEST_CALL = /^\s*(?:it|test)(?!\.skip)\s*[.(]/;
 const TITLE = /(["'`])((?:\\.|(?!\1)[^\\])+)\1/;
+const TABLE_CALL = /^\s*(?:it|test)(?:\.\w+)*\.(?:each|for)\b/;
+/** The title of a test over a table comes after the table: `each([…])("…")`. */
+const TABLE_TITLE = /\)\(\s*(["'`])((?:\\.|(?!\1)[^\\])+)\1/;
 const TITLE_HOLE = /\$\{[^}]*\}|%[a-z%]|\$[\w.]+/g;
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 const RELATIVE_IMPORT = /["'](\.{1,2}\/[^"']+\.tsx?)["']/g;
 const API_CALL = /\b(?:api|internal)((?:\.\w+)+)/g;
 const EXEMPTION = /\/\/ no-mutant: \S/;
 const CLOSING = /^[})\]].*\);$/;
-const EXPORT = /^export (?:async )?(?:const|function|class) (\w+)/;
 const NOT_APP_CODE =
 	/\.(?:test|testing|demo)\.|(?:^|\/)(?:test|test-stubs|_generated)\//;
 
@@ -74,7 +74,8 @@ export function testBlocks(source: string): TestBlock[] {
 	return starts.flatMap((start, order) => {
 		const end = endOf(lines, start, starts[order + 1] ?? lines.length);
 		const text = lines.slice(start, end).join("\n");
-		const title = TITLE.exec(text)?.[2];
+		const pattern = TABLE_CALL.test(text) ? TABLE_TITLE : TITLE;
+		const title = pattern.exec(text)?.[2];
 		if (title === undefined) return [];
 		const above = lines[start - 1] ?? "";
 		return [
@@ -101,14 +102,19 @@ export function changedBlocks(
 	);
 }
 
-/** Whether a reported title comes from this test, its holes filled in. */
-export function isTitled(block: TestBlock, reported: string): boolean {
+/** A pattern for the titles this test reports, its holes filled in. */
+export function titlePatternOf(block: TestBlock): string {
 	const pattern = block.title
 		.replaceAll(/\\(.)/g, "$1")
 		.split(TITLE_HOLE)
 		.map((part) => part.replaceAll(REGEX_SPECIAL, String.raw`\$&`))
 		.join("[^]*");
-	return new RegExp(`^${pattern}$`).test(reported);
+	return `^${pattern}$`;
+}
+
+/** Whether a reported title comes from this test. */
+export function isTitled(block: TestBlock, reported: string): boolean {
+	return new RegExp(titlePatternOf(block)).test(reported);
 }
 
 /** The app modules a test file names, by import or through Convex's `api`,
@@ -137,36 +143,6 @@ export function namedModules(
 	return [...new Set(candidates)].filter(
 		(candidate) => !NOT_APP_CODE.test(candidate) && isFile(candidate)
 	);
-}
-
-/** The export that holds a line: the last one declared at or above it. */
-function exportAt(lines: readonly string[], line: number): string | undefined {
-	for (let index = line - 1; index >= 0; index -= 1) {
-		const name = EXPORT.exec(lines[index] ?? "")?.[1];
-		if (name !== undefined) return name;
-	}
-	return undefined;
-}
-
-/**
- * Orders the changes to one module by how likely the changed tests see them:
- * first in code the diff touched, then in an export the tests name, then the
- * rest. Within a rank the given order stays, so the same diff always tries the
- * same changes.
- */
-export function ranked(
-	mutants: readonly Mutant[],
-	moduleSource: string,
-	touched: ReadonlySet<number>,
-	tests: string
-): Mutant[] {
-	const lines = moduleSource.split("\n");
-	const words = new Set(tests.match(/\w+/g));
-	const inTouchedCode = mutants.filter((mutant) => touched.has(mutant.line));
-	const inNamedExport = mutants.filter((mutant) =>
-		words.has(exportAt(lines, mutant.line) ?? "")
-	);
-	return [...new Set([...inTouchedCode, ...inNamedExport, ...mutants])];
 }
 
 /** Whether a `// no-mutant: <reason>` comment is on the line or right above. */

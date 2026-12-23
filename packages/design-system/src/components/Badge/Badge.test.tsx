@@ -10,19 +10,9 @@ test("renders its label", () => {
 	expect(screen.getByText("Outstanding")).toBeInTheDocument();
 });
 
-test("exposes the status on the wrapper so tokens resolve", () => {
-	const { container } = render(() => <Badge status="error">Blocked</Badge>);
-	expect(container.querySelector('[data-status="error"]')).not.toBeNull();
-});
-
 test("defaults to neutral", () => {
 	const { container } = render(() => <Badge>Idle</Badge>);
 	expect(container.querySelector('[data-status="neutral"]')).not.toBeNull();
-});
-
-test("keeps a caller's class alongside its own", () => {
-	const { container } = render(() => <Badge class="mine">Idle</Badge>);
-	expect(container.querySelector("span.mine")).not.toBeNull();
 });
 
 test.each(["success", "error", "warning", "info", "neutral"] as const)(

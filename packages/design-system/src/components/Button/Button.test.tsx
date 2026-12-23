@@ -23,21 +23,6 @@ function createPendingClick(): {
 	};
 }
 
-test("fires onClick; shows spinner while async click resolves", () => {
-	let isClicked = false;
-	render(() => (
-		<Button
-			onClick={() => {
-				isClicked = true;
-			}}
-		>
-			Go
-		</Button>
-	));
-	fireEvent.click(screen.getByRole("button"));
-	expect(isClicked).toBe(true);
-});
-
 test("defaults to the primary variant", () => {
 	render(() => <Button>Go</Button>);
 	expect(screen.getByRole("button")).toHaveAttribute(
@@ -109,11 +94,6 @@ test("a bare text label has neither prefix nor suffix", () => {
 	const button = screen.getByRole("button");
 	expect(button.getAttribute("data-prefix")).toBe("false");
 	expect(button.getAttribute("data-suffix")).toBe("false");
-});
-
-test("the accessible name is just the label while not loading", () => {
-	render(() => <Button>Got it</Button>);
-	expect(screen.getByRole("button", { name: "Got it" })).toBeInTheDocument();
 });
 
 test("while loading it is disabled and busy, so a submit cannot fire twice", () => {

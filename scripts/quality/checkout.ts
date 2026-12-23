@@ -4,6 +4,7 @@
  */
 import { spawn } from "node:child_process";
 import { constants, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { freemem } from "node:os";
 import path from "node:path";
 
 import { err, ok, type Result } from "neverthrow";
@@ -136,6 +137,19 @@ export async function runTests(
 			() => JSON.parse(readFileSync(reportFile, "utf8")) as TestReport
 		).unwrapOr(undefined),
 	};
+}
+
+const BYTES_PER_KIBIBYTE = 1024;
+
+/** Memory that new work can use without swapping, in bytes. */
+export function availableMemory(): number {
+	const meminfo = attempt(() => readFileSync("/proc/meminfo", "utf8"));
+	const kibibytes = /^MemAvailable:\s+(\d+) kB$/m.exec(
+		meminfo.unwrapOr("")
+	)?.[1];
+	return kibibytes === undefined
+		? freemem()
+		: Number(kibibytes) * BYTES_PER_KIBIBYTE;
 }
 
 /** Whether a workspace package runs its tests with the runner driven here. */

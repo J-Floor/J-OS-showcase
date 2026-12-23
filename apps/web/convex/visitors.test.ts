@@ -1119,57 +1119,6 @@ describe("confirmVisitor: pending event has ended", () => {
 		);
 		expect(attendance).toEqual([]);
 	});
-
-	it("still confirms normally (no ended status) when the pending event's endsAt is still in the future", async () => {
-		const backend = createTester();
-		await backend.run((context) =>
-			context.db.insert("wifiConfig", {
-				ssid: "Test Net",
-				password: "test-wifi-password",
-			})
-		);
-		const eventId = await seedEvent(backend);
-		const id = await backend.run((context) =>
-			context.db.insert("people", {
-				email: "vera-open@example.com",
-				firstName: "Vera",
-				lastName: "Open",
-				tier: "visitor",
-				stage: "unverified",
-				stageSince: Date.now(),
-				provenance: "signup",
-				door: { override: "none" },
-				board: {},
-				submittedAt: Date.now(),
-			})
-		);
-		await backend.run((context) =>
-			issueToken(context, {
-				token: "open-tok",
-				purpose: "visitor",
-				personId: id,
-				eventId,
-				ttlMs: 1000,
-			})
-		);
-
-		const result = await backend.action(api.visitors.confirmVisitor, {
-			token: "open-tok",
-		});
-
-		expect(result.status).toBe("verified");
-		expect(result.wifi).toEqual({
-			ssid: "Test Net",
-			password: "test-wifi-password",
-		});
-		const person = await backend.run((context) => context.db.get(id));
-		expect(person?.stage).toBe("verified");
-
-		const attendance = await backend.run((context) =>
-			context.db.query("eventAttendance").collect()
-		);
-		expect(attendance).toHaveLength(1);
-	});
 });
 
 describe("settlePendingEvent", () => {

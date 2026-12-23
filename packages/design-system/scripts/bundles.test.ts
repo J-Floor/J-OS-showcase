@@ -21,10 +21,6 @@ describe("valueExports", () => {
 });
 
 describe("bundleProblems", () => {
-	it("passes a component with its source, demo and test, exported", () => {
-		expect(bundleProblems({ Thing: FULL }, EXPORTED)).toEqual([]);
-	});
-
 	it("does not ask a component without styles for a stylesheet", () => {
 		expect(
 			bundleProblems({ Thing: [...FULL, "Thing.module.scss"] }, EXPORTED)

@@ -177,12 +177,6 @@ describe("presence token", () => {
 		const token = await signedToken("not json");
 		expect(await verifyPresenceToken(SECRET, token, NOW)).toBe(false);
 	});
-	it("verifies a freshly minted token", async () => {
-		const token = await mintPresenceToken(SECRET, NOW);
-		expect(await verifyPresenceToken(SECRET, token, NOW + 1_000)).toBe(
-			true
-		);
-	});
 	it("rejects an expired token", async () => {
 		const token = await mintPresenceToken(SECRET, NOW);
 		expect(

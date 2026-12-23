@@ -60,13 +60,14 @@ test("a pick has no clear control unless the field allows clearing", () => {
 	expect(screen.queryByRole("button", { name: /clear/i })).toBeNull();
 });
 
-test("a required pick has no clear control", () => {
+test("a required pick has no clear control, even if the field allows clearing", () => {
 	render(() => (
 		<PersonSelect
 			label="Leader"
 			people={[PEOPLE[0]]}
 			value={"p1" as never}
 			required
+			allowClearing
 			onCommit={() => {}}
 		/>
 	));

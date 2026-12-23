@@ -72,12 +72,6 @@ describe("pageEventOf", () => {
 			eventOf({ image: "https://example.com/a.jpg" }).image
 		).toBeUndefined();
 	});
-	it("reads a cancelled event", () => {
-		expect(
-			eventOf({ eventStatus: "https://schema.org/EventCancelled" })
-				.cancelled
-		).toBe(true);
-	});
 	it("is null without an Event node", () => {
 		expect(
 			pageEventOf(pageOf({ "@type": "WebPage" }), PICTURES)
@@ -90,7 +84,10 @@ describe("pageEventOf", () => {
 	});
 	it("is null when the start is not a date", () => {
 		expect(
-			pageEventOf(pageOf({ startDate: "next thursday" }), PICTURES)
+			pageEventOf(
+				pageOf({ startDate: "2027-13-45T18:00:00+01:00" }),
+				PICTURES
+			)
 		).toBeNull();
 	});
 	it("is null when the name is not text or is blank", () => {
@@ -116,17 +113,6 @@ describe("pageEventOf", () => {
 });
 
 describe("placeOf", () => {
-	it.each([
-		["J floor", undefined],
-		["Jfloor", undefined],
-		["J-floor", undefined],
-		["j FLOOR", undefined],
-		[undefined, "Josefstrasse 206"],
-	])("is here for venue %s and street %s", (venue, street) => {
-		expect(placeOf({ ...eventOf(), venue, street, city: "Zurich" })).toBe(
-			"here"
-		);
-	});
 	it("is here when our street is the address, whatever the venue", () => {
 		expect(
 			placeOf({

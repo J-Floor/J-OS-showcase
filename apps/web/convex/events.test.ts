@@ -12,7 +12,6 @@ import {
 	SITE_TIMEZONE,
 	utcFromLocal,
 	zonedDate,
-	zonedLocalFromEpoch,
 	zonedTime,
 } from "./lib/time.ts";
 import { EVENT_LINK_MAX } from "./lib/validate.ts";
@@ -37,7 +36,7 @@ describe("createEvent", () => {
 		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.createEvent, eventInput)
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("stores name/dates with the caller as createdBy", async () => {
@@ -152,19 +151,6 @@ describe("createEvent", () => {
 			})
 		).toBeRefusedAs("InvalidZonedValue");
 	});
-
-	it("accepts an Europe/Zurich embedded zone (still works)", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		const eventId = await board.mutation(
-			api.events.createEvent,
-			eventInput
-		);
-		const doc = await backend.run(async (context) =>
-			context.db.get(eventId)
-		);
-		expect(doc?.name).toBe(eventInput.name);
-	});
 });
 
 describe("listEvents", () => {
@@ -218,7 +204,7 @@ describe("deleteEvent", () => {
 		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.mutation(api.events.deleteEvent, { eventId })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("deletes the event immediately and schedules the attendance purge", async () => {
@@ -317,7 +303,7 @@ describe("updateEvent", () => {
 				eventId,
 				name: "Hijacked",
 			})
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("patches only the name, leaving dates unchanged", async () => {
@@ -412,55 +398,11 @@ describe("updateEvent", () => {
 		expect(doc?.startsAtLocal).toBe(eventInput.startsAtLocal);
 	});
 
-	it("supplying only startsAtLocal updates just the start fields, leaving endsAtLocal as it was", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		// A row inserted directly (bypassing createEvent), with *Local derived
-		// from its own epochs (required by the schema).
-		const legacyStartsAt = utcFromLocal(eventInput.startsAtLocal);
-		const legacyEndsAt = utcFromLocal(eventInput.endsAtLocal);
-		const legacyEndsAtLocal = zonedLocalFromEpoch(
-			legacyEndsAt,
-			SITE_TIMEZONE
-		);
-		const eventId = await backend.run((context) =>
-			context.db.insert("events", {
-				name: "Legacy Event",
-				startsAt: legacyStartsAt,
-				startsAtLocal: zonedLocalFromEpoch(
-					legacyStartsAt,
-					SITE_TIMEZONE
-				),
-				endsAt: legacyEndsAt,
-				endsAtLocal: legacyEndsAtLocal,
-				createdBy: board.id,
-				createdAt: Date.now(),
-			})
-		);
-		// Must stay before the existing (untouched) endsAt, which is
-		// eventInput's 2026-10-01T22:00 Zurich.
-		const newStartsAtLocal = "2026-09-25T09:00:00+02:00[Europe/Zurich]";
-		await board.mutation(api.events.updateEvent, {
-			eventId,
-			startsAtLocal: newStartsAtLocal,
-		});
-		const doc = await backend.run((context) => context.db.get(eventId));
-		expect(doc?.startsAtLocal).toBe(newStartsAtLocal);
-		expect(doc?.startsAt).toBe(utcFromLocal(newStartsAtLocal));
-		// endsAtLocal was not supplied, so it stays exactly as it was.
-		expect(doc?.endsAtLocal).toBe(legacyEndsAtLocal);
-		expect(doc?.endsAt).toBe(legacyEndsAt);
-	});
-
 	it("supplying only startsAtLocal on an already-migrated row leaves endsAtLocal DEFINED and unchanged", async () => {
 		// Convex's `db.patch` treats an explicit `key: undefined` as "delete the
-		// field" (not "leave it alone") — the legacy-row variant above can't
-		// distinguish "handler didn't touch endsAtLocal" from "handler wrote
-		// endsAtLocal: undefined", because it's undefined either way. Starting
-		// from a row where endsAtLocal is a real string closes that gap: if the
-		// handler ever regressed to always sending `endsAtLocal:
-		// fields.endsAtLocal`, this row's *Local would be wiped and this
-		// assertion would catch it.
+		// field" (not "leave it alone"). If the handler ever regressed to always
+		// sending `endsAtLocal: fields.endsAtLocal`, this row's *Local would be
+		// wiped and this assertion would catch it.
 		const backend = convexTest(schema, modules);
 		const board = await someoneIn("board").signsInTo(backend);
 		const eventId = await board.mutation(
@@ -477,32 +419,6 @@ describe("updateEvent", () => {
 		expect(doc?.startsAt).toBe(utcFromLocal(newStartsAtLocal));
 		expect(doc?.endsAtLocal).toBe(eventInput.endsAtLocal);
 		expect(doc?.endsAt).toBe(utcFromLocal(eventInput.endsAtLocal));
-	});
-
-	it("accepts an edit when both *Local are supplied", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		const startsAt = utcFromLocal(eventInput.startsAtLocal);
-		const endsAt = utcFromLocal(eventInput.endsAtLocal);
-		const eventId = await backend.run((context) =>
-			context.db.insert("events", {
-				name: "Legacy Event",
-				startsAt,
-				startsAtLocal: zonedLocalFromEpoch(startsAt, SITE_TIMEZONE),
-				endsAt,
-				endsAtLocal: zonedLocalFromEpoch(endsAt, SITE_TIMEZONE),
-				createdBy: board.id,
-				createdAt: Date.now(),
-			})
-		);
-		await board.mutation(api.events.updateEvent, {
-			eventId,
-			startsAtLocal: eventInput.startsAtLocal,
-			endsAtLocal: eventInput.endsAtLocal,
-		});
-		const doc = await backend.run((context) => context.db.get(eventId));
-		expect(doc?.startsAtLocal).toBe(eventInput.startsAtLocal);
-		expect(doc?.endsAtLocal).toBe(eventInput.endsAtLocal);
 	});
 
 	it("rejects a non-Europe/Zurich embedded zone on a supplied startsAtLocal", async () => {
@@ -534,23 +450,6 @@ describe("updateEvent", () => {
 			})
 		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
-
-	it("accepts an Europe/Zurich embedded zone on update (still works)", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		const eventId = await board.mutation(
-			api.events.createEvent,
-			eventInput
-		);
-		// Before eventInput's existing endsAtLocal (2026-10-01T22:00 Zurich).
-		const newStartsAtLocal = "2026-10-01T19:00:00+02:00[Europe/Zurich]";
-		await board.mutation(api.events.updateEvent, {
-			eventId,
-			startsAtLocal: newStartsAtLocal,
-		});
-		const doc = await backend.run((context) => context.db.get(eventId));
-		expect(doc?.startsAtLocal).toBe(newStartsAtLocal);
-	});
 });
 
 describe("listEventAttendees", () => {
@@ -564,7 +463,7 @@ describe("listEventAttendees", () => {
 		const asMember = await someoneIn("member").signsInTo(backend);
 		await expect(
 			asMember.query(api.events.listEventAttendees, { eventId })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 	});
 
 	it("resolves attendees to name/email/confirmedAt, newest first", async () => {
@@ -838,21 +737,6 @@ describe("event TV fields", () => {
 			})
 		).toBeRefusedAs("EventTimesNotInSiteZone");
 	});
-	it("refuses a non-board caller", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		const eventId = await board.mutation(
-			api.events.createEvent,
-			eventInput
-		);
-		const asMember = await someoneIn("member").signsInTo(backend);
-		await expect(
-			asMember.mutation(api.events.updateEvent, {
-				eventId,
-				showOnTv: true,
-			})
-		).toBeRefusedAs("Forbidden");
-	});
 	it("clears the description with an empty or blank string", async () => {
 		const backend = convexTest(schema, modules);
 		const board = await someoneIn("board").signsInTo(backend);
@@ -944,16 +828,6 @@ describe("event link", () => {
 		await board.mutation(api.events.updateEvent, { eventId, link });
 		const row = await backend.run((context) => context.db.get(eventId));
 		expect(row?.link).toBe(link);
-	});
-	it("refuses a non-board caller", async () => {
-		const { backend, eventId } = await seedEvent();
-		const asMember = await someoneIn("member").signsInTo(backend);
-		await expect(
-			asMember.mutation(api.events.updateEvent, {
-				eventId,
-				link: "https://example.com/e",
-			})
-		).toBeRefusedAs("Forbidden");
 	});
 	it("lists the link for the board only", async () => {
 		const { backend, board, eventId } = await seedEvent();

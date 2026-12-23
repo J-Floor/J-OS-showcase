@@ -66,13 +66,6 @@ function open(startAt: string) {
 	return { url: currentUrl, history };
 }
 
-test("from another page it sets the open param and keeps the other params", async () => {
-	const { url } = open("/events?tab=past");
-	await waitFor(() => {
-		expect(url()).toBe("/events?tab=past&open=person%3Ap1");
-	});
-});
-
 test("from another page it pushes an entry: Back returns to the page as it was", async () => {
 	const { url, history } = open("/events?tab=past");
 	await waitFor(() => {

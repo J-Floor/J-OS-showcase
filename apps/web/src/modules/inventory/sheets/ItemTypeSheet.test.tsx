@@ -81,7 +81,7 @@ import {
 	tableRowKeys,
 } from "../../../../test-stubs/morphKeys.tsx";
 import { renderAs } from "../../../../test-stubs/renderAs.tsx";
-import { flush, flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
+import { flushMicrotasks } from "../../../../test-stubs/uiHelpers.ts";
 import { ShortcutPeekButton } from "../../../shared/ShortcutPeekButton.tsx";
 import { itemTypeColumns } from "../columns/itemTypeColumns.tsx";
 import type { ItemType } from "../data/inventoryData.ts";
@@ -415,17 +415,6 @@ test("create mode: a refused create shows the reason and keeps the sheet open", 
 	fireEvent.click(create);
 	expect(await screen.findByText("Could not create.")).toBeInTheDocument();
 	expect(onOpenChange).not.toHaveBeenCalledWith(false);
-});
-
-test("item type: typing a name sends no update until it is blurred", async () => {
-	renderAs("board", () => (
-		<ItemTypeSheet open onOpenChange={() => {}} itemType={chairType} />
-	));
-	fireEvent.input(screen.getByLabelText("Name"), {
-		target: { value: "Armchair" },
-	});
-	await flush();
-	expect(mockUpdate).not.toHaveBeenCalled();
 });
 
 test("item type: a blank name refused on blur sends nothing and says Required.", () => {

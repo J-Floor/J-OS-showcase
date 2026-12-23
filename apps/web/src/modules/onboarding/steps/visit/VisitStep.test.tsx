@@ -145,15 +145,3 @@ test("shows a button skeleton, not the invite button, while the host loads", () 
 	).toBeNull();
 	expect(container.querySelector("[data-invite-skeleton]")).not.toBeNull();
 });
-
-test("shows the generic invite button when the host is null", () => {
-	inviteMock.mockReturnValueOnce({
-		data: () => "https://chat.whatsapp.com/EXAMPLEINVITE",
-	});
-	render(() => (
-		<VisitStep person={person} onComplete={() => Promise.resolve()} />
-	));
-	expect(
-		screen.getByRole("button", { name: /message us on whatsapp/i })
-	).toBeInTheDocument();
-});

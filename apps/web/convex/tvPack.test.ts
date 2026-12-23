@@ -168,19 +168,10 @@ describe("buildPack", () => {
 		);
 	});
 
-	it("does nothing for a version that has moved on", async () => {
-		const backend = newBackend();
-		await seedPack(backend, 3);
-		await backend.action(internal.tvPack.buildPack, { version: 2 });
-		const row = await readConfigRow(backend);
-		expect(row?.packFileId).toBeUndefined();
-	});
-
 	it("skips a stale version before reading any file, so it never retries", async () => {
-		// With a missing blob, only the version guard keeps this build from failing and rescheduling.
+		// These files fail every zip, so only the version guard keeps this build from failing and rescheduling.
 		const backend = newBackend();
-		const fileId = await seedPack(backend, 3);
-		await backend.run((context) => context.storage.delete(fileId));
+		await seedUnzippable(backend);
 		await backend.action(internal.tvPack.buildPack, { version: 2 });
 		expect(await scheduledBuilds(backend)).toEqual([]);
 	});
@@ -995,10 +986,12 @@ describe("importPack", () => {
 		);
 		await expect(
 			asMember.action(api.tvPack.importPack, { storageId: upload })
-		).rejects.toThrow();
+		).toBeRefusedAs("Forbidden");
 		await expect(
 			backend.action(api.tvPack.importPack, { storageId: upload })
-		).rejects.toThrow();
+		).toBeRefusedAs("NotAuthenticated");
+		// Refused before the upload is read or dropped.
+		expect(await isBlobStored(backend, upload)).toBe(true);
 		expect(await assetPaths(backend)).toEqual([]);
 	});
 

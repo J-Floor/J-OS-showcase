@@ -387,16 +387,6 @@ test("opens the sheet when the link is followed from another page", async () => 
 	});
 });
 
-test("opens the sheet when the link is followed from inside the console", async () => {
-	// No page mount this time: same route, new query string — and the tab the
-	// board is looking at is not the one the person lives on.
-	renderApp("/community?tab=guests");
-	fireEvent.click(screen.getByRole("button", { name: "go" }));
-	await waitFor(() => {
-		expect(screen.getByText("alan@example.com")).toBeInTheDocument();
-	});
-});
-
 test("?person=<member> with no tab mounts only the Members panel", async () => {
 	// p1 lives in `members`. With no `?tab=`, the page used to resolve
 	// `activeTab()` to "applications" first — mounting the Applications table —

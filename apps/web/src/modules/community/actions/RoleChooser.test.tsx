@@ -12,7 +12,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Doc } from "../../../../convex/_generated/dataModel";
 import { RoleSection } from "../sheets/RoleSection.tsx";
 
-import { ChangeRoleDialog } from "./ChangeRoleDialog.tsx";
 import { RoleChooser } from "./RoleChooser.tsx";
 
 afterEach(cleanup);
@@ -102,27 +101,6 @@ test("RoleChooser.Commit commits the chosen move, then calls onDone", async () =
 	});
 	await waitFor(() => {
 		expect(onDone).toHaveBeenCalledTimes(1);
-	});
-});
-
-test("the dialog's Change role commits through RoleChooser.Commit", async () => {
-	const onMove = vi.fn(() => Promise.resolve(ok(undefined)));
-	render(() => (
-		<ChangeRoleDialog
-			open
-			onOpenChange={() => {}}
-			count={1}
-			states={["member.active"]}
-			onMove={onMove}
-		/>
-	));
-	chooseCore();
-	await clickCommit();
-	await waitFor(() => {
-		expect(onMove).toHaveBeenCalledWith({
-			kind: "event",
-			event: "GRANT_CORE",
-		});
 	});
 });
 

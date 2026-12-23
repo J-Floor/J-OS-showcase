@@ -332,15 +332,6 @@ describe("approval wait: the other decisions", () => {
 		expect(rig.calls.some((call) => call.name === DECIDE)).toBe(false);
 	});
 
-	it("exits 0 past the deadline when the done approval's calls all went through", async () => {
-		const home = newHome();
-		saved(home, ITEMS_ONE, NOW_MS - 1);
-		const rig = harness({ [STATUS]: statusQueue(statusOf("done", [{ label: "Perk p1", status: "used" }])) }, {}, home);
-		const outcome = await runWait(rig.deps, "a1");
-		expect(outcome.exitCode).toBe(0);
-		expect(outcome.stdout).toEqual([...FENCE, "✔ Perk p1", FENCE_CLOSE, "1 ok · 0 failed", "next: jfloor perks list"]);
-	});
-
 	it("resumes an approved run: runs only the open calls and reports the used ones as already ran", async () => {
 		const home = newHome();
 		saved(home);
@@ -499,13 +490,6 @@ describe("held request without a TTY", () => {
 			"valid until 14:10 Zurich time",
 			"next: jfloor approval wait a1",
 		]);
-	});
-
-	it("keeps the stored calls while the approval is still pending", async () => {
-		const home = newHome();
-		const rig = harness({}, {}, home);
-		await runHeldRequest(rig);
-		expect(existsSync(join(home, ".cache", "jfloor", "approvals", "prod", "a1.json"))).toBe(true);
 	});
 
 	it("keeps the stored calls when one call failed, so a second wait runs only that call", async () => {

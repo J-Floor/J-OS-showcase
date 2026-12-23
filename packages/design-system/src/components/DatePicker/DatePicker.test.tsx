@@ -146,6 +146,20 @@ test("the label names the date segments", () => {
 	expect(screen.getByRole("group", { name: "Due" })).toBeInTheDocument();
 });
 
+test("the error text describes the segment group", () => {
+	render(() => (
+		<DatePicker
+			label="Due"
+			value="2026-01-01"
+			invalid
+			errorText="Too late."
+		/>
+	));
+	expect(
+		screen.getByRole("group", { name: "Due" })
+	).toHaveAccessibleDescription("Too late.");
+});
+
 test("clicking the label focuses the first segment", () => {
 	const { container } = render(() => <DatePicker label="Due" />);
 	fireEvent.click(screen.getByText("Due"));
@@ -215,25 +229,6 @@ test("a click on a segment keeps that segment focused", () => {
 	segments[1].focus();
 	fireEvent.click(segments[1]);
 	expect(segments[1]).toHaveFocus();
-});
-
-test("the segment group is named by the label", () => {
-	render(() => <DatePicker label="Due" value="2026-01-01" />);
-	expect(screen.getByRole("group", { name: "Due" })).toBeInTheDocument();
-});
-
-test("the error text describes the segment group", () => {
-	render(() => (
-		<DatePicker
-			label="Due"
-			value="2026-01-01"
-			invalid
-			errorText="Too late."
-		/>
-	));
-	expect(
-		screen.getByRole("group", { name: "Due" })
-	).toHaveAccessibleDescription("Too late.");
 });
 
 test("the helper text describes the segment group while valid", () => {
@@ -601,25 +596,6 @@ describe("segment edits the field did not report", () => {
 			await waitFor(() => {
 				expect(segmentText("day")).toBe("30");
 			});
-			expect(onCommit).not.toHaveBeenCalled();
-		});
-
-		test("an emptied segment never commits", async () => {
-			const onCommit = vi.fn();
-			render(() => (
-				<>
-					<DatePicker
-						label="Due"
-						value="2026-11-15"
-						onCommit={onCommit}
-					/>
-					<button type="button">elsewhere</button>
-				</>
-			));
-			clearSegment("day");
-			screen.getByRole("button", { name: "elsewhere" }).focus();
-			await flush();
-			await flush();
 			expect(onCommit).not.toHaveBeenCalled();
 		});
 

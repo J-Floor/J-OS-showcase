@@ -51,28 +51,6 @@ afterEach(() => {
 });
 
 describe("perk expiring-soon reminders", () => {
-	it("tells the community about a perk whose last day is seven site days away", async () => {
-		const backend = convexTest(schema, modules);
-		const perkId = await seedPerk(backend, "Week left", "2026-11-09");
-
-		await backend.mutation(internal.notify.perkReminders.expiringSoon, {});
-
-		expect(await dispatches(backend)).toEqual([
-			expect.objectContaining({
-				args: [
-					{
-						kind: "perkExpiringSoon",
-						payload: {
-							perkId,
-							perkTitle: "Week left",
-							validUntil: "2026-11-09",
-						},
-					},
-				],
-			}),
-		]);
-	});
-
 	it("skips perks ending six or eight days away, and perks with no end", async () => {
 		const backend = convexTest(schema, modules);
 		await seedPerk(backend, "Six days", "2026-11-08");

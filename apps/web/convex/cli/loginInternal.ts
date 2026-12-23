@@ -138,7 +138,8 @@ export const claimState = internalQuery({
 
 /**
  * Spends an approved row for one minted session. Returns false when another
- * poll spent it first (or it was denied), so the caller can drop its session.
+ * poll spent it first, it was denied, or its approver is no longer board level,
+ * so the caller can drop its session.
  * On success the IP is cleared from the row, and the login email is scheduled
  * with the IP it needs: one email per minted session.
  */
@@ -152,6 +153,9 @@ export const spend = internalMutation({
 			approver === undefined ||
 			loginStateOf(row, args.now) !== "approved"
 		)
+			return false;
+		const person = await context.db.get(approver);
+		if (person?.authUserId === undefined || !isBoardLevel(person.tier))
 			return false;
 		await context.db.patch(row._id, {
 			sessionId: args.sessionId,

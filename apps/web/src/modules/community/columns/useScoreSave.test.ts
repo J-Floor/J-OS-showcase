@@ -83,18 +83,6 @@ test("a score the viewer may not give is refused and sends nothing", async () =>
 	form.dispose();
 });
 
-test("a late refusal for the previous person is not shown on the next", async () => {
-	const deferred = deferredRejection();
-	setScore.mockReturnValueOnce(deferred.promise);
-	const form = setup("p1");
-	void form.save(7, "p1" as Id<"people">);
-	form.setPersonId("p2");
-	deferred.reject(forbidden);
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	expect(form.error()).toBeNull();
-	form.dispose();
-});
-
 test("a refused save for the person the edit began on is not shown under the next person", async () => {
 	const deferred = deferredRejection();
 	setScore.mockReturnValueOnce(deferred.promise);

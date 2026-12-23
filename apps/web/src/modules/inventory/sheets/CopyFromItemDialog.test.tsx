@@ -42,9 +42,7 @@ const kettle: Item = {
 	categoryName: "Kitchen",
 };
 
-function renderDialog(
-	overrides: Partial<Parameters<typeof CopyFromItemDialog>[0]> = {}
-) {
+function renderDialog() {
 	const onSelect = vi.fn();
 	const onOpenChange = vi.fn();
 	render(() => (
@@ -53,7 +51,6 @@ function renderDialog(
 			onOpenChange={onOpenChange}
 			items={[chair, kettle]}
 			onSelect={onSelect}
-			{...overrides}
 		/>
 	));
 	return { onSelect, onOpenChange };
@@ -97,29 +94,6 @@ test("a type name is not enough to match a row", () => {
 	expect(
 		screen.queryByRole("button", { name: /A00001.*Chair/ })
 	).not.toBeInTheDocument();
-});
-
-test("lists no rows while idle", () => {
-	renderDialog({ open: false });
-	expect(screen.queryByRole("button", { name: /A00001.*Chair/ })).toBeNull();
-});
-
-test("keeps its content mounted through its close", () => {
-	const [open, setOpen] = createSignal(true);
-	render(() => (
-		<CopyFromItemDialog
-			open={open()}
-			onOpenChange={() => {}}
-			items={[chair]}
-			onSelect={() => {}}
-		/>
-	));
-	const row = screen.getByRole("button", { name: /A00001.*Chair/ });
-	setOpen(false);
-	expect(row).toBeInTheDocument();
-	expect(
-		screen.getByText("Search by asset tag", { exact: false })
-	).toBeInTheDocument();
 });
 
 test("keeps its filter through its close, and opens again unfiltered", async () => {

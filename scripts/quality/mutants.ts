@@ -37,6 +37,7 @@ export type Mutant = {
 	mutant_id: string;
 	file: string;
 	line: number;
+	column: number;
 	operator: string;
 	span: [number, number];
 	change: { from: string; to: string };
@@ -57,9 +58,11 @@ export type TestReport = {
 		/** Why the file failed outside its tests, such as at import. */
 		message?: string;
 		assertionResults: {
+			ancestorTitles: string[];
 			fullName: string;
 			title: string;
 			status: string;
+			duration?: number | null;
 			failureMessages: string[];
 		}[];
 	}[];
@@ -164,4 +167,17 @@ export function verdictOf(outcome: RunOutcome): Verdict {
 	return outcome.exitCode === 0 && outcome.report !== undefined
 		? "survived"
 		: "error";
+}
+
+const EXCERPT_LENGTH = 60;
+
+/** The first line of what a change replaces, and what it puts there. */
+export function describeChange(source: Buffer, mutant: Mutant): string {
+	const [excerpt = ""] = source
+		.subarray(...mutant.span)
+		.toString()
+		.trim()
+		.split("\n");
+	const to = mutant.change.to === "" ? "nothing" : `\`${mutant.change.to}\``;
+	return `\`${excerpt.slice(0, EXCERPT_LENGTH)}\` to ${to}`;
 }

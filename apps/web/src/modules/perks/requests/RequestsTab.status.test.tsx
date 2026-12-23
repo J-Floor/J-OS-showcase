@@ -15,6 +15,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { PerkRequestRow } from "../../../../convex/perkRequests.ts";
+import { flush } from "../../../../test-stubs/uiHelpers.ts";
 
 import { RequestsTab } from "./RequestsTab.tsx";
 
@@ -139,8 +140,9 @@ test("picking a status in a row saves it for that row's request, and opens nothi
 	});
 	expect(backend.otherMutation).not.toHaveBeenCalled();
 	// The cell is `disableRowClick`: neither the click that opened the picker
-	// nor the pick itself reached the row, which would open the perk's peek.
-	expect(history.get()).not.toContain("open=");
+	// nor the pick itself reached the row, which would open its request.
+	await flush();
+	expect(history.get()).not.toContain("request=");
 });
 
 /** The table's rows top to bottom: each group header by its key, each

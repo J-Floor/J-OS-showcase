@@ -8,6 +8,7 @@ import type { Stage } from "../../../convex/lib/lifecycleTypes.ts";
 import type { PersonRow } from "../../../convex/people.ts";
 import { keyedIn } from "../../../test-stubs/morphKeys.tsx";
 import { withRowDecisions } from "../../../test-stubs/personRow.ts";
+import { flush } from "../../../test-stubs/uiHelpers.ts";
 import { OPEN_DIALOG_CONTENT } from "../../shared/dialogSelectors.ts";
 import { PeekContext } from "../../shared/entity/PeekContext.tsx";
 
@@ -206,6 +207,7 @@ test("an action key acts on the person the open peek shows, and only while it is
 	makeMember.mockClear();
 	setOpen(false);
 	fireEvent.keyDown(document, { key: "M" });
+	await flush();
 	expect(makeMember).not.toHaveBeenCalled();
 });
 
@@ -220,6 +222,7 @@ test("a member's action key acts on the open peek only", async () => {
 	kickOut.mockClear();
 	setOpen(false);
 	fireEvent.keyDown(document, { key: "K" });
+	await flush();
 	expect(kickOut).not.toHaveBeenCalled();
 });
 
@@ -234,6 +237,7 @@ test("a guest's action key acts on the open peek only", async () => {
 	kickOut.mockClear();
 	setOpen(false);
 	fireEvent.keyDown(document, { key: "K" });
+	await flush();
 	expect(kickOut).not.toHaveBeenCalled();
 });
 
@@ -251,6 +255,7 @@ test("an applicant's score key scores the open peek's person, and only while it 
 	mutateAsync.mockClear();
 	setOpen(false);
 	fireEvent.keyDown(document, { key: "5" });
+	await flush();
 	expect(mutateAsync).not.toHaveBeenCalled();
 });
 
@@ -264,6 +269,7 @@ test("while the rosters are still answering, the footer has no actions and no ke
 	fireEvent.keyDown(document, { key: "K" });
 	fireEvent.keyDown(document, { key: "M" });
 	fireEvent.keyDown(document, { key: "5" });
+	await flush();
 	expect(kickOut).not.toHaveBeenCalled();
 	expect(makeMember).not.toHaveBeenCalled();
 	expect(mutateAsync).not.toHaveBeenCalled();
@@ -276,6 +282,7 @@ test("a person in no roster gets the sheet without footer actions", async () => 
 	expect(screen.queryByRole("button", { name: /Kick out/ })).toBeNull();
 	expect(screen.queryByRole("button", { name: /Make member/ })).toBeNull();
 	fireEvent.keyDown(document, { key: "K" });
+	await flush();
 	expect(kickOut).not.toHaveBeenCalled();
 });
 

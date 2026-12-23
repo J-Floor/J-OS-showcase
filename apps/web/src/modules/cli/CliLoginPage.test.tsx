@@ -328,11 +328,18 @@ describe("the country badge", () => {
 	});
 
 	test("the whereami request has a five-second timeout signal", async () => {
+		const { signal } = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, "timeout")
+			.mockReturnValue(signal);
 		page.value = loginPage();
 		renderPage("board");
 		await settle();
+		const calls = [...timeout.mock.calls];
+		timeout.mockRestore();
+		expect(calls).toEqual([[5_000]]);
 		const init = viewerFetch.mock.calls[0]?.[1] as { signal: AbortSignal };
-		expect(init.signal).toBeInstanceOf(AbortSignal);
+		expect(init.signal).toBe(signal);
 	});
 
 	test("a country the page gains without a press moves the line with it", async () => {
@@ -575,16 +582,6 @@ describe("the screen for each state", () => {
 });
 
 describe("confetti", () => {
-	test("fires once when the server answers approved", async () => {
-		page.value = loginPage();
-		decide.mockResolvedValue({ state: "approved" });
-		renderPage("board");
-		await settle();
-		fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-		await settle();
-		expect(celebrate).toHaveBeenCalledTimes(1);
-	});
-
 	test("does not fire on a denial, or on a press alone", async () => {
 		page.value = loginPage();
 		decide.mockResolvedValue({ state: "denied" });

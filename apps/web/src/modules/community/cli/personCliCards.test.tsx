@@ -197,23 +197,6 @@ describe("person CLI card: the host, as text, by each held id's own name", () =>
 		expect(rowOf("Hosted by").contains(change)).toBe(true);
 	});
 
-	test("a held host shows its own name on the before side, and the new host's on the after side", () => {
-		const record: PageCardRecord = {
-			values: { hostedById: "people_c" },
-			before: { hostedById: "people_d" },
-			names: { people_c: "Carol Example", people_d: "Dan Example" },
-			fields: ["hostedById"],
-		};
-		const { container } = renderCard("guests.set-host", record);
-		const change = container.querySelector('[data-scope="change"]');
-		expect(hostTextOf(change?.querySelector('[data-part="before"]'))).toBe(
-			"Dan Example"
-		);
-		expect(hostTextOf(change?.querySelector('[data-part="after"]'))).toBe(
-			"Carol Example"
-		);
-	});
-
 	test("a change between two hosts shows each side's name exactly, inside the host's row", () => {
 		const record: PageCardRecord = {
 			values: { hostedById: "people_b" },

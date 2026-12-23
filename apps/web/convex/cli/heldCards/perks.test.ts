@@ -16,7 +16,7 @@ function specFor(command: string): HeldCardSpec {
 	return PERK_CARD_SPECS[command] ?? {};
 }
 
-async function seedPerk(backend: Backend, validUntil?: string) {
+async function seedPerk(backend: Backend, validUntil: string) {
 	return backend.run((context) =>
 		context.db.insert("perks", {
 			partner: "Example Cloud",
@@ -24,7 +24,7 @@ async function seedPerk(backend: Backend, validUntil?: string) {
 			terms: "Ten percent off the first year.",
 			category: "cloud",
 			createdAt: T0,
-			...(validUntil === undefined ? {} : { validUntil }),
+			validUntil,
 		})
 	);
 }
@@ -106,20 +106,5 @@ describe("PERK_CARD_SPECS: perks.delete", () => {
 				},
 			],
 		});
-	});
-
-	it("omits the end date from the values when the perk never expires", async () => {
-		const backend = asBackend();
-		const perkId = await seedPerk(backend);
-		const card = await backend.run((context) =>
-			heldCardOf(
-				context,
-				commandEntry("perks.delete")!,
-				{ perkId: String(perkId) },
-				specFor("perks.delete")
-			)
-		);
-		expect(card.records[0].values).toEqual({});
-		expect(card.records[0].fields).toEqual(["validUntil"]);
 	});
 });

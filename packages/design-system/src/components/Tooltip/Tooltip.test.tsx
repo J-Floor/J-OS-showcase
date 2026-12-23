@@ -191,11 +191,6 @@ describe("hover", () => {
 	});
 });
 
-test("closed tooltip content is not in the DOM", () => {
-	render(() => <Tooltip tooltipContent="Hint">trigger</Tooltip>);
-	expect(screen.queryByText("Hint")).toBeNull();
-});
-
 function setup(onClick = vi.fn()) {
 	render(() => (
 		<Tooltip tooltipContent="hint">

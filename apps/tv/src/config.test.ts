@@ -13,8 +13,4 @@ describe("config", () => {
 		expect(apiBase()).toBe("https://api.example.com");
 		expect(appBase()).toBe("https://app.example.com");
 	});
-
-	it("leaves a clean URL alone", () => {
-		expect(apiBase()).toBe("https://api.example.com");
-	});
 });

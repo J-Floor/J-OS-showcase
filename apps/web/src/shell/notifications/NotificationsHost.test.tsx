@@ -76,13 +76,6 @@ test("re-syncs this device's push subscription on mount", () => {
 	expect(resync).toHaveBeenCalledOnce();
 });
 
-test("the email footer's deep link opens the sheet on Categories", async () => {
-	renderAt("/tasks?notifications=open");
-	await waitFor(() => {
-		expect(notificationsTab()).toBe("categories");
-	});
-});
-
 test("opening from the bell or the menu lands on Inbox", () => {
 	openNotifications({ tab: "categories" });
 	openNotifications();

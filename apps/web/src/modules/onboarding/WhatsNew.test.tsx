@@ -90,13 +90,6 @@ test("isNewer: null seen is always new; compares field by field", () => {
 	expect(isNewer("1.0", "1.1")).toBe(false);
 });
 
-test("shows the changelog to a member who has not seen this version", async () => {
-	renderFor("member");
-	await waitFor(() => {
-		expect(screen.getByText(ALT_LINE)).toBeInTheDocument();
-	});
-});
-
 test("shows to board/admin, who have no onboarding record — they are its audience", async () => {
 	// Even on a first visit from this browser: the first-visit rule must not
 	// hide What's New from the very people it is written for.

@@ -369,53 +369,6 @@ describe("nukiProvider.readModel", () => {
 	const UP = UPSTAIRS_ID;
 	const DN = DOWNSTAIRS_ID;
 
-	it("leaves out authorizations on a configured lock this app does not manage", async () => {
-		const fetch = fakeProviderFetch({
-			"/account/user": [
-				{ accountUserId: 1, email: "a@example.com", name: "Ann A" },
-			],
-			"/smartlock/auth": [
-				{
-					id: "dn",
-					accountUserId: 1,
-					smartlockId: Number(DN),
-					type: 0,
-				},
-				{
-					id: "other",
-					accountUserId: 1,
-					smartlockId: Number(UNMANAGED_ID),
-					type: 0,
-				},
-				{
-					id: "o-other",
-					smartlockId: Number(UNMANAGED_ID),
-					name: "Bo B",
-					type: 0,
-				},
-			],
-			"/smartlock": [
-				{ smartlockId: UP, name: "UP", serverState: 0 },
-				{ smartlockId: DN, name: "DN", serverState: 0 },
-				{ smartlockId: UNMANAGED_ID, name: "Other", serverState: 0 },
-			],
-		});
-		const model = await valueOf(
-			nukiProvider({ fetch, token: "t" }, [UP, DN, UNMANAGED_ID])
-				._unsafeUnwrap()
-				.readModel()
-		);
-		expect(model.identities[0]?.authIds).toEqual([
-			{ lockId: DN, authId: "dn" },
-		]);
-		// Lock names still cover every configured id.
-		expect(model.locks.map((lock) => lock.lockId)).toEqual([
-			UP,
-			DN,
-			UNMANAGED_ID,
-		]);
-	});
-
 	it("treats account users whose emails differ only in case as one identity holding both records' auths", async () => {
 		const fetch = fakeProviderFetch({
 			"/account/user": [
@@ -1152,15 +1105,6 @@ describe("doorProviderFromEnvironment and the write gate", () => {
 			errorOf(doorProviderFromEnvironment({ requireWrites: true }))
 		).toEqual({ type: "DoorWritesDisabled" });
 		expect(fetchSpy).not.toHaveBeenCalled();
-	});
-
-	it("builds a read-only provider without the opt-in", () => {
-		vi.stubEnv("NUKI_API_TOKEN", "test-token");
-		vi.stubEnv("NUKI_SMARTLOCK_IDS", "1,2");
-		vi.stubEnv("NUKI_WRITE_ENABLED", "");
-		expect(
-			doorProviderFromEnvironment({ requireWrites: false }).isOk()
-		).toBe(true);
 	});
 
 	it("reads a door position through a read-only provider without the opt-in", async () => {

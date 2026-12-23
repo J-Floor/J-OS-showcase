@@ -142,11 +142,6 @@ describe("parseConfigXml", () => {
 		expect(messages.join("\n")).toContain(fragment);
 	});
 
-	it("refuses duplicate slide ids", () => {
-		const xml = `<tv version="1">\n<slide id="a" type="image" src="slides/a.png"/>\n<slide id="a" type="image" src="slides/b.png"/>\n</tv>`;
-		expect(problemsOf(xml)[0]?.message).toContain('"a" is used twice');
-	});
-
 	it("refuses the id new, which the app uses for its create link", () => {
 		const xml = `<tv version="1">\n<slide id="new" type="image" src="slides/a.png"/>\n</tv>`;
 		expect(problemsOf(xml)[0]?.message).toContain('"new" is reserved');

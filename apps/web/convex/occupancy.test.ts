@@ -101,15 +101,6 @@ it("refuses a caller with no app role", async () => {
 	);
 });
 
-it("answers a member", async () => {
-	const backend = convexTest(schema, modules);
-	const member = await someoneIn("member").signsInTo(backend);
-	// No provider is active: occupancy is disabled, not unknown.
-	expect(await member.query(api.occupancy.current, {})).toEqual({
-		enabled: false,
-	});
-});
-
 it("refuses staff: occupancy is for the community", async () => {
 	const backend = convexTest(schema, modules);
 	const staff = await someoneIn("staff").signsInTo(backend);

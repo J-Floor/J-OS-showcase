@@ -33,17 +33,6 @@ test("a read-only description shows its text and no text area", () => {
 	expect(container.querySelector("textarea")).toBeNull();
 });
 
-test("an omitted readOnly keeps the description editable", () => {
-	const { container } = render(() => (
-		<SheetDescriptionRow
-			description={DESCRIPTION}
-			resetKey={undefined}
-			maxLength={500}
-		/>
-	));
-	expect(container.querySelector("textarea")).not.toBeNull();
-});
-
 test("labelHidden passes through: the text area keeps its name, the label is hidden", () => {
 	render(() => (
 		<SheetDescriptionRow

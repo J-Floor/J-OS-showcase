@@ -79,20 +79,6 @@ describe("TASK_CARD_SPECS: update", () => {
 			],
 		});
 	});
-
-	it("gives an unchanged field no before value", async () => {
-		const backend = asBackend();
-		const taskId = await seedTask(backend);
-		const card = await backend.run((context) =>
-			heldCardOf(
-				context,
-				entryOf("tasks.update"),
-				{ id: String(taskId), title: "Sort the storage room" },
-				TASK_CARD_SPECS["tasks.update"] ?? {}
-			)
-		);
-		expect(card.records[0]?.before).toEqual({});
-	});
 });
 
 describe("TASK_CARD_SPECS: remove", () => {

@@ -510,7 +510,7 @@ test("R does nothing once a request is open", () => {
 });
 
 test("R does nothing while the sheet is closed", () => {
-	renderSheet("member", { perk, open: false });
+	renderSheet("member", { perk, open: false, prebuild: true });
 	fireEvent.keyDown(document.body, { key: "r" });
 	expect(mutateAsync).not.toHaveBeenCalled();
 });

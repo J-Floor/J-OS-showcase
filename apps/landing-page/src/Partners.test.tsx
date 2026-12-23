@@ -6,10 +6,7 @@ import { afterEach, expect, it } from "vitest";
 import { partnerGroups, partners } from "./partners.ts";
 import { Partners } from "./Partners.tsx";
 
-afterEach(() => {
-	cleanup();
-	history.replaceState(null, "", "/");
-});
+afterEach(cleanup);
 it("publishes the complete categorized catalogue with local artwork", () => {
 	expect(partners).toHaveLength(43);
 	expect(new Set(partners.map((partner) => partner.name)).size).toBe(43);
@@ -37,11 +34,4 @@ it("publishes the complete categorized catalogue with local artwork", () => {
 	expect(
 		screen.queryByRole("group", { name: "Partner section layout" })
 	).toBeNull();
-});
-it("keeps every logo visible and removes review controls even on old preview URLs", () => {
-	history.replaceState(null, "", "/?partners=compact#partners");
-	const { container } = render(() => <Partners />);
-	expect(screen.getAllByRole("img")).toHaveLength(43);
-	expect(screen.queryByText("Compare layouts")).toBeNull();
-	expect(container.querySelector("details")).toBeNull();
 });

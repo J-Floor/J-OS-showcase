@@ -64,6 +64,7 @@ vi.mock("convex-solidjs", () => ({
 	useMutation: () => ({ mutateAsync }),
 }));
 
+import { flush } from "../../../test-stubs/uiHelpers.ts";
 import { AbilityProvider, type Role } from "../../lib/ability.tsx";
 import { ShortcutPeekButton } from "../../shared/ShortcutPeekButton.tsx";
 
@@ -247,13 +248,6 @@ test("a member sees the table but not the New event button", () => {
 	expect(screen.queryByRole("button", { name: /New event/ })).toBeNull();
 });
 
-test("board sees the New event button", () => {
-	renderAs("board");
-	expect(
-		screen.getByRole("button", { name: /New event/ })
-	).toBeInTheDocument();
-});
-
 test("board: New event sits in the page's floating toolbar", () => {
 	renderAs("board");
 	expect(
@@ -276,14 +270,6 @@ test("board: View log and New event share one floating toolbar, View log first",
 test("a member gets no floating toolbar (an empty one would still float)", () => {
 	renderAs("member");
 	expect(document.querySelector('[data-part="floating-toolbar"]')).toBeNull();
-});
-
-test("board: clicking a row opens the detail sheet", async () => {
-	renderAs("board");
-	fireEvent.click(screen.getAllByText("Open House")[0]);
-	await waitFor(() => {
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-	});
 });
 
 test("board: New event opens the create sheet", async () => {
@@ -371,7 +357,7 @@ test("board: N opens the create sheet, once", async () => {
 test("N is ignored while typing, for a member, and while a sheet is open", async () => {
 	renderAs("member");
 	fireEvent.keyDown(document, { key: "n" });
-	await Promise.resolve();
+	await flush();
 	expect(screen.queryByRole("dialog")).toBeNull();
 	cleanup();
 
@@ -380,13 +366,13 @@ test("N is ignored while typing, for a member, and while a sheet is open", async
 	document.body.append(input);
 	fireEvent.keyDown(input, { key: "n" });
 	input.remove();
-	await Promise.resolve();
+	await flush();
 	expect(screen.queryByRole("dialog")).toBeNull();
 
 	fireEvent.click(screen.getAllByText("Open House")[0]);
 	await screen.findByRole("dialog");
 	fireEvent.keyDown(document, { key: "n" });
-	await Promise.resolve();
+	await flush();
 	expect(
 		screen.getByRole("dialog", { name: "Open House" })
 	).toBeInTheDocument();

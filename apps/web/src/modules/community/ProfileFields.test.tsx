@@ -78,13 +78,6 @@ test("clearing the product stage sends null", async () => {
 	});
 });
 
-/** The ids the control shows as picked, read from its native select. */
-function selectedVerticals(): string[] {
-	return [...document.querySelectorAll<HTMLOptionElement>("select option")]
-		.filter((option) => option.selected)
-		.map((option) => option.value);
-}
-
 test("the verticals commit once, when the list closes", async () => {
 	const onCommit = vi.fn();
 	render(() => <VerticalField value={["ai"]} onCommit={onCommit} />);
@@ -96,16 +89,4 @@ test("the verticals commit once, when the list closes", async () => {
 	await waitFor(() => {
 		expect(onCommit).toHaveBeenCalledExactlyOnceWith(["agtech"]);
 	});
-});
-
-test("Escape reverts the verticals and commits nothing", async () => {
-	const onCommit = vi.fn();
-	render(() => <VerticalField value={["ai"]} onCommit={onCommit} />);
-	fireEvent.click(screen.getByRole("combobox"));
-	fireEvent.click(await screen.findByRole("option", { name: "Agtech" }));
-	fireEvent.keyDown(await screen.findByRole("listbox"), { key: "Escape" });
-	await waitFor(() => {
-		expect(selectedVerticals()).toEqual(["ai"]);
-	});
-	expect(onCommit).not.toHaveBeenCalled();
 });

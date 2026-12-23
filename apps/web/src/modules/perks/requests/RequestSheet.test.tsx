@@ -95,6 +95,7 @@ function renderSheet(
 		request?: PerkRequestRow;
 		loading?: boolean;
 		open?: boolean;
+		prebuild?: boolean;
 		role?: "board" | "member";
 	} = {
 		request: REQUEST,
@@ -117,6 +118,7 @@ function renderSheet(
 							<OpenLinkProvider>
 								<RequestSheet
 									open={props.open ?? true}
+									prebuild={props.prebuild}
 									onOpenChange={() => {}}
 									request={props.request}
 									loading={props.loading}
@@ -266,7 +268,7 @@ test("shows the request's history section, and its log waits until opened", () =
 
 test("a member sees no history section", () => {
 	renderSheet({ request: REQUEST, role: "member" });
-	expect(within(sheet()).queryByText("History")).toBeNull();
+	expect(within(sheet()).queryByRole("button", { name: "Log" })).toBeNull();
 	expect(
 		backend.queried.some((query) => query.name === "log:forSubject")
 	).toBe(false);
@@ -330,7 +332,8 @@ test("C moves a new request to Contacted", async () => {
 });
 
 test("the keys do nothing while the sheet is closed", async () => {
-	renderSheet({ request: REQUEST, open: false });
+	// Prebuilt, as on a row hover: its keys are mounted before it opens.
+	renderSheet({ request: REQUEST, open: false, prebuild: true });
 	fireEvent.keyDown(document.body, { key: "g" });
 	await new Promise((resolve) => {
 		setTimeout(resolve, 0);

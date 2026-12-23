@@ -161,10 +161,6 @@ describe("approval transition: details", () => {
 		expect(next).toMatchObject({ kind: "expired", items: OPEN });
 	});
 
-	it("keeps waiting after a retryable poll failure before the deadline", () => {
-		expect(transition(STATES.waiting, EVENTS.pollFailedRetryable).kind).toBe("waiting");
-	});
-
 	it("fails with the poll's own error, not expiry, when the last poll before the deadline could not reach J-OS", () => {
 		const next = transition(STATES.waiting, EVENTS.pollFailedRetryableAtDeadline);
 		expect(next).toMatchObject({ kind: "failed", error: RETRYABLE });

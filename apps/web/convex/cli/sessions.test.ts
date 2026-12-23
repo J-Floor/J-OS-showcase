@@ -180,6 +180,53 @@ describe("cli.sessions.mine", () => {
 		});
 	});
 
+	it("shows where a session signed in, never its token, its IP or who approved it", async () => {
+		const backend = harness();
+		const alice = await seedPerson(backend, "alice@example.com", "board");
+		const sessionId = await seedSession(backend, alice.authUserId, {
+			cli: true,
+		});
+		const loginId = await seedLoginRow(backend, sessionId);
+		await backend.run((context) =>
+			context.db.patch(loginId, {
+				ip: "203.0.113.7",
+				approvedBy: alice.personId,
+			})
+		);
+
+		expect(
+			await asSignedIn(backend, alice.authUserId).query(
+				api.cli.sessions.mine,
+				{}
+			)
+		).toEqual([
+			{
+				sessionId,
+				hostname: "laptop.example.com",
+				network: "Example Net",
+				country: "FR",
+				lastUsedAt: T0,
+				expiresAt: T0 + TTL_MS,
+			},
+		]);
+	});
+
+	it("still lists a session whose login row is gone, by its own hostname", async () => {
+		const backend = harness();
+		const alice = await seedPerson(backend, "alice@example.com", "board");
+		const sessionId = await seedSession(backend, alice.authUserId, {
+			cli: true,
+			hostname: "desktop",
+		});
+
+		const sessions = await asSignedIn(backend, alice.authUserId).query(
+			api.cli.sessions.mine,
+			{}
+		);
+
+		expect(sessions).toMatchObject([{ sessionId, hostname: "desktop" }]);
+	});
+
 	it("lists a CLI session behind more than a page of web sessions", async () => {
 		const backend = harness();
 		const alice = await seedPerson(backend, "alice@example.com", "board");
@@ -478,6 +525,19 @@ describe("demotion ends CLI sessions", () => {
 
 		expect(await sessionExists(backend, cli)).toBe(true);
 		expect(await loginRowExists(backend, cli)).toBe(true);
+	});
+
+	it("revokeAllFor does nothing for a person erased before the job runs", async () => {
+		const backend = harness();
+		const { personId } = await seedPerson(
+			backend,
+			"gone@example.com",
+			"member"
+		);
+		await backend.run((context) => context.db.delete(personId));
+		await expect(
+			backend.mutation(internal.cli.sessions.revokeAllFor, { personId })
+		).resolves.toBeNull();
 	});
 
 	it("revokeAllFor does nothing for a person with no login", async () => {

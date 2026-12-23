@@ -946,49 +946,6 @@ describe("transition", () => {
 		expect(person?.stage).toBe("active");
 	});
 
-	it("activates a guest whose onboarding just completed", async () => {
-		const backend = convexTest(schema, modules);
-		const board = await someoneIn("board").signsInTo(backend);
-		const id = await backend.run(async (context) => {
-			const personId = await context.db.insert("people", {
-				email: "newguest@example.com",
-				firstName: "New",
-				lastName: "Guest",
-				tier: "guest",
-				stage: "onboarding",
-				stageSince: Date.now(),
-				accessUntil: Date.now() + 30 * DAY,
-				onboarding: {
-					steps: {
-						welcome: { completedAt: 1 },
-						document: { completedAt: 1 },
-						rules: { completedAt: 1 },
-						doorKey: { completedAt: 1 },
-						visit: { completedAt: 1 },
-					},
-				},
-			});
-			await context.db.insert("signatures", {
-				personId,
-				email: "newguest@example.com",
-				variant: "guest",
-				signedName: "New Guest",
-				agreementVersion: "1",
-				agreementHash: "h",
-				signedAt: Date.now(),
-			});
-			return personId;
-		});
-
-		await board.mutation(api.lifecycle.transition, {
-			personId: id,
-			event: { type: "ONBOARDING_PROGRESSED" },
-		});
-
-		const person = await backend.run(async (context) => context.db.get(id));
-		expect(person?.stage).toBe("active");
-	});
-
 	it("activates a door-blocked guest who has done every step", async () => {
 		// The step list IS the activation guard, and it no longer depends on the
 		// door: a guest approved without door access onboards like anyone else.

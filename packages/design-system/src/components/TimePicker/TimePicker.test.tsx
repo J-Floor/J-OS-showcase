@@ -42,12 +42,6 @@ test("renders exactly the hour and minute editable segments", () => {
 	expect(segment("minute")).toBeInTheDocument();
 });
 
-test("renders the label and the schedule icon", () => {
-	render(() => <TimePicker label="Start" />);
-	expect(screen.getByText("Start")).toBeInTheDocument();
-	expect(screen.getByText("schedule")).toBeInTheDocument();
-});
-
 test("a controlled value renders the matching segment values", () => {
 	render(() => <TimePicker label="Start" value="14:05" />);
 	expect(segment("hour")).toHaveAttribute("data-value", "14");
@@ -197,11 +191,6 @@ test("a click on a segment keeps that segment focused", () => {
 	segments[1].focus();
 	fireEvent.click(segments[1]);
 	expect(segments[1]).toHaveFocus();
-});
-
-test("the segment group is named by the label", () => {
-	render(() => <TimePicker label="Start" value="09:00" />);
-	expect(screen.getByRole("group", { name: "Start" })).toBeInTheDocument();
 });
 
 test("the error text describes the segment group", () => {

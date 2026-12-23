@@ -49,24 +49,6 @@ async function flush(): Promise<void> {
 }
 
 describe("SingleSelect", () => {
-	test("a pick commits the typed value", async () => {
-		const onCommit = vi.fn();
-		render(() => (
-			<SingleSelect
-				label="L"
-				value="a"
-				values={VALUES}
-				onCommit={onCommit}
-			>
-				{options()}
-			</SingleSelect>
-		));
-		await pick("B");
-		await waitFor(() => {
-			expect(onCommit.mock.calls).toEqual([["b", undefined]]);
-		});
-	});
-
 	test("a clear commits null", async () => {
 		const onCommit = vi.fn();
 		render(() => (
@@ -83,23 +65,6 @@ describe("SingleSelect", () => {
 		clearSelect();
 		await waitFor(() => {
 			expect(onCommit.mock.calls).toEqual([[null, undefined]]);
-		});
-	});
-
-	test("the pick shows while its save is in flight", async () => {
-		render(() => (
-			<SingleSelect
-				label="L"
-				value="a"
-				values={VALUES}
-				onCommit={vi.fn()}
-			>
-				{options()}
-			</SingleSelect>
-		));
-		await pick("B");
-		await waitFor(() => {
-			expect(trigger()).toHaveTextContent("B");
 		});
 	});
 

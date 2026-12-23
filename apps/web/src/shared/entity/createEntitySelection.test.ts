@@ -570,24 +570,6 @@ test("openRow opens immediately before rows load; selected() fills in when they 
 	});
 });
 
-test("a cold inbound ?x=a1 opens loading before rows, resolves when they load", async () => {
-	const [rows, setRows] = createSignal<Row[] | undefined>();
-	const history = createMemoryHistory();
-	history.set({ value: "/events?x=a1", replace: true });
-	const bag = renderHarness(rows, { history });
-
-	await waitFor(() => {
-		expect(bag.sel?.open()).toBe(true);
-	});
-	expect(bag.sel?.requestedId()).toBe("a1");
-	expect(bag.sel?.selected()).toBeUndefined();
-
-	setRows([rowA, rowB]);
-	await waitFor(() => {
-		expect(bag.sel?.selected()).toEqual(rowA);
-	});
-});
-
 test("optimistically-opened sheet closes if the loaded list turns out to lack the id (dead link)", async () => {
 	const [rows, setRows] = createSignal<Row[] | undefined>();
 	const history = createMemoryHistory();

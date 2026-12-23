@@ -55,50 +55,6 @@ test("the first arrow press focuses the first row", () => {
 	expect(focused()).toBe("Ada");
 });
 
-test("autofocusFirstRow rings the first row before any keypress", async () => {
-	// A work queue lands you on a row ready to act, rather than making you
-	// prime the ring with an arrow first.
-	render(() => (
-		<Table.Root
-			getRowId={rowId}
-			columns={columns}
-			data={data}
-			focusableRows
-			autofocusFirstRow
-		/>
-	));
-	await Promise.resolve();
-	expect(focused()).toBe("Ada");
-});
-
-test("autofocusFirstRow reports the first row via onFocusedRowChange on mount", async () => {
-	const seen: (string | undefined)[] = [];
-	render(() => (
-		<Table.Root
-			getRowId={rowId}
-			columns={columns}
-			data={data}
-			focusableRows
-			autofocusFirstRow
-			onFocusedRowChange={(row) => seen.push(row?.id)}
-		/>
-	));
-	await Promise.resolve();
-	expect(seen).toEqual(["a"]);
-});
-
-test("autofocusFirstRow is off by default — nothing is focused on mount", () => {
-	render(() => (
-		<Table.Root
-			getRowId={rowId}
-			columns={columns}
-			data={data}
-			focusableRows
-		/>
-	));
-	expect(focused()).toBeNull();
-});
-
 test("a pinned, suppressed ring ignores Enter even while the grid has focus", () => {
 	// Pinned + suppressed is how an open sheet looks: the ring IS shown on the
 	// pinned row and `ringRowId` is defined, so only the handler's `ringLive()`

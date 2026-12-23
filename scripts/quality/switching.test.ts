@@ -18,6 +18,7 @@ function mutantOf(source: string, id: string, change: Change): Mutant {
 		mutant_id: id,
 		file: FILE,
 		line: 1,
+		column: 1,
 		operator: change.operator ?? "call-expression",
 		span: [start, start + Buffer.byteLength(change.find)],
 		change: { from: change.from ?? change.find, to: change.to },

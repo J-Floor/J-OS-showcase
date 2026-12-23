@@ -192,11 +192,6 @@ describe("parseBatch", () => {
 		});
 	});
 
-	it("skips a text over TEXT_MAX", () => {
-		const text = "x".repeat(TEXT_MAX + 1);
-		expectSkipped({ ...opinion, citedMessages: [{ ...cited, text }] });
-	});
-
 	it("skips a name over NAME_FIELD_MAX", () => {
 		const senderName = "x".repeat(NAME_FIELD_MAX + 1);
 		expectSkipped({

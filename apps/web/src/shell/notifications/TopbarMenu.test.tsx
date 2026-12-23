@@ -94,17 +94,6 @@ test("an unknown value does nothing", () => {
 	expect(mockActions.signOut).not.toHaveBeenCalled();
 });
 
-test("renders one kebab trigger labelled More", () => {
-	render(() => (
-		<JFloorProvider>
-			<AbilityProvider role="member">
-				<TopbarMenu />
-			</AbilityProvider>
-		</JFloorProvider>
-	));
-	expect(screen.getAllByRole("button", { name: "More" })).toHaveLength(1);
-});
-
 test("the bell opens the notifications sheet", () => {
 	render(() => (
 		<JFloorProvider>

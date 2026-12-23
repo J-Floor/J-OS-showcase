@@ -247,6 +247,29 @@ const CASES: Case[] = [
 		expected: () => [],
 	},
 	{
+		name: "the poll that collects an approved login",
+		arrange: async (world) => {
+			const { code, pollSecret } = await startAt(
+				world.backend,
+				HOSTNAME,
+				"203.0.113.17"
+			);
+			await world.asBoard.mutation(api.cli.login.decide, {
+				code,
+				decision: "approve",
+			});
+			return () => poll(world.backend, pollSecret);
+		},
+		expected: (world) => [
+			{
+				kind: "cli.signed_in",
+				actor: "person",
+				personId: world.board,
+				label: HOSTNAME,
+			},
+		],
+	},
+	{
 		name: "a lost spend race logs nothing: only the winning sign-in is written",
 		arrange: async (world) => {
 			const { code, pollSecret } = await startAt(

@@ -104,10 +104,16 @@ test("an allowing ability emits one item per row, navigating to a relative path 
 
 test("a denying ability never subscribes rows and never emits", async () => {
 	const emit = vi.fn();
-	renderSource("member", emit);
+	const useRows = vi.fn(() => rowsOfBoth);
+	render(() => (
+		<AbilityProvider role="member">
+			<EntitySource descriptor={{ ...descriptor, useRows }} emit={emit} />
+		</AbilityProvider>
+	));
 
 	// Give any stray effect a tick to fire before asserting the negative.
 	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(useRows).not.toHaveBeenCalled();
 	expect(emit).not.toHaveBeenCalled();
 });
 

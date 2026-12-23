@@ -13,6 +13,7 @@ import {
 	screen,
 	waitFor,
 } from "@solidjs/testing-library";
+import { HotkeysProvider } from "@tanstack/solid-hotkeys";
 import { For, createSignal, type JSX } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -36,6 +37,16 @@ import {
 afterEach(cleanup);
 
 type Person = { _id: string; deniable: boolean };
+
+/** The app root's hotkey defaults (`app.tsx`). Without them the library drops
+ *  every plain key typed in a field, before our own typing check is asked. */
+function AppHotkeys(props: { children: JSX.Element }) {
+	return (
+		<HotkeysProvider defaultOptions={{ hotkey: { ignoreInputs: false } }}>
+			{props.children}
+		</HotkeysProvider>
+	);
+}
 
 function setup(options: {
 	target?: Person;
@@ -69,7 +80,11 @@ function setup(options: {
 		});
 		return <div />;
 	}
-	render(() => <Probe />);
+	render(() => (
+		<AppHotkeys>
+			<Probe />
+		</AppHotkeys>
+	));
 	return { ran, advanced, cleared };
 }
 
@@ -123,14 +138,31 @@ test("the focused row is the fallback, and focus advances", async () => {
 });
 
 test("with no target the key does nothing", () => {
-	const { ran } = setup({});
+	const ran: unknown[] = [];
+	const deny: ActionDescriptor<Person> = {
+		...denyAction([]),
+		run: (target) => {
+			ran.push(target);
+		},
+	};
+	function Probe() {
+		createActionKeys<Person>({
+			scope: "applications",
+			actions: () => [deny],
+			active: () => true,
+		});
+		return null;
+	}
+	render(() => <Probe />);
 	fireEvent.keyDown(document, { key: "d" });
 	expect(ran).toEqual([]);
 });
 
-test("an action that does not apply does nothing, silently", () => {
+test("an action that does not apply does nothing, silently", async () => {
 	const { ran, advanced } = setup({ focused: person("focused", false) });
 	fireEvent.keyDown(document, { key: "d" });
+	// A wrong advance would land in a microtask, after the handler returns.
+	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(ran).toEqual([]);
 	expect(advanced).toEqual([]);
 });
@@ -333,7 +365,11 @@ function bindOne(
 		});
 		return <div />;
 	}
-	render(() => <Probe />);
+	render(() => (
+		<AppHotkeys>
+			<Probe />
+		</AppHotkeys>
+	));
 	return ran;
 }
 

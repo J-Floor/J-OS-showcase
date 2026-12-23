@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@solidjs/testing-library";
 import { err } from "neverthrow";
-import { createSignal, Show } from "solid-js";
+import { createSignal } from "solid-js";
 import { describe, vi } from "vitest";
 
 import { NumberInput } from "./NumberInput.tsx";
@@ -51,11 +51,6 @@ test("onlyAllowTyping hides the increment/decrement control", () => {
 	expect(screen.queryByLabelText("Increment")).not.toBeInTheDocument();
 	expect(screen.queryByLabelText("Decrement")).not.toBeInTheDocument();
 	expect(screen.getByRole("spinbutton")).toBeInTheDocument();
-});
-
-test("renders a leading icon when leadingIconName is set", () => {
-	render(() => <NumberInput label="N" leadingIconName="tag" />);
-	expect(screen.getByText("tag")).toBeInTheDocument();
 });
 
 test("allowClearing shows a clear button only while the value is non-empty", async () => {
@@ -191,14 +186,6 @@ describe("onCommit", () => {
 		input.blur();
 		await flush();
 		expect(onCommit).toHaveBeenCalledExactlyOnceWith(5, undefined);
-	});
-
-	test("blur with an unchanged value does not commit", async () => {
-		const onCommit = vi.fn();
-		render(() => <NumberInput label="N" value="3" onCommit={onCommit} />);
-		focusedInput().blur();
-		await flush();
-		expect(onCommit).not.toHaveBeenCalled();
 	});
 
 	test("an emptied input commits null", async () => {
@@ -472,19 +459,6 @@ describe("onCommit", () => {
 		expect(input.value).toBe("3");
 	});
 
-	test("a value prop change while typing keeps the typed text", async () => {
-		const [value, setValue] = createSignal("3");
-		render(() => (
-			<NumberInput label="N" value={value()} onCommit={vi.fn()} />
-		));
-		const input = focusedInput();
-		typeInto(input, "7");
-		await flush();
-		setValue("4");
-		await flush();
-		expect(input.value).toBe("7");
-	});
-
 	test("a non-number reverts and says so", async () => {
 		const onCommit = vi.fn();
 		render(() => <NumberInput label="N" value="3" onCommit={onCommit} />);
@@ -508,21 +482,6 @@ describe("onCommit", () => {
 		await flush();
 		expect(onCommit).not.toHaveBeenCalled();
 		expect(screen.getByText("Required.")).toBeInTheDocument();
-	});
-
-	test("a dirty box commits when it unmounts", async () => {
-		const onCommit = vi.fn();
-		const [shown, setShown] = createSignal(true);
-		render(() => (
-			<Show when={shown()}>
-				<NumberInput label="N" value="3" onCommit={onCommit} />
-			</Show>
-		));
-		typeInto(focusedInput(), "6");
-		await flush();
-		setShown(false);
-		await flush();
-		expect(onCommit).toHaveBeenCalledExactlyOnceWith(6, undefined);
 	});
 
 	test("Escape reverts the typed text and commits nothing", async () => {

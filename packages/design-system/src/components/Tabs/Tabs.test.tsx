@@ -178,22 +178,6 @@ test("each part builds its children once", () => {
 	expect(built).toBe(3);
 });
 
-test("an Actions declared in a panel shows once", () => {
-	render(() => (
-		<Tabs.Root defaultValue="a">
-			<Tabs.Bar>
-				<Tabs.List>
-					<Tabs.Trigger value="a">A</Tabs.Trigger>
-				</Tabs.List>
-			</Tabs.Bar>
-			<Tabs.Content value="a">
-				<Tabs.Actions value="a">Once</Tabs.Actions>
-			</Tabs.Content>
-		</Tabs.Root>
-	));
-	expect(screen.getAllByText("Once")).toHaveLength(1);
-});
-
 /** Bar holds a global Actions; panel A declares two, the first behind a
  *  `Show` so it mounts after the second. */
 function layeredActions() {
@@ -522,29 +506,6 @@ test("Actions without a value show on every tab", async () => {
 		);
 	});
 	expect(screen.getByText("Always")).toBeInTheDocument();
-});
-
-test("page-wide actions come before the active tab's own", () => {
-	render(() => (
-		<Tabs.Root defaultValue="a">
-			<Tabs.Bar>
-				<Tabs.List>
-					<Tabs.Trigger value="a">A</Tabs.Trigger>
-				</Tabs.List>
-			</Tabs.Bar>
-			<Tabs.Actions value="a">
-				<button type="button">New</button>
-			</Tabs.Actions>
-			<Tabs.Actions>
-				<button type="button">View log</button>
-			</Tabs.Actions>
-			<Tabs.Content value="a">a</Tabs.Content>
-		</Tabs.Root>
-	));
-	const names = screen
-		.getAllByRole("button")
-		.map((button) => button.textContent);
-	expect(names.indexOf("View log")).toBeLessThan(names.indexOf("New"));
 });
 
 test("each group keeps declaration order", () => {

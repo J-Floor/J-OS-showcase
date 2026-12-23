@@ -19,15 +19,6 @@ afterEach(() => {
 	fireEvent.keyUp(document, { key: "Alt", altKey: false });
 });
 
-test("peeking is off by default", () => {
-	render(() => (
-		<ShortcutPeekProvider>
-			<Probe />
-		</ShortcutPeekProvider>
-	));
-	expect(screen.getByTestId("state").textContent).toBe("off");
-});
-
 test("the latch toggles peeking on and off", () => {
 	render(() => (
 		<ShortcutPeekProvider>

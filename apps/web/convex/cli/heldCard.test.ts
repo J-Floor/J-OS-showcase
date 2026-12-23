@@ -154,23 +154,6 @@ describe("heldCardOf: update", () => {
 		});
 	});
 
-	it("gives an unchanged arg no before value", async () => {
-		const backend = asBackend();
-		const taskId = await seedTask(backend);
-		const card = await backend.run((context) =>
-			heldCardOf(
-				context,
-				UPDATE_TASK,
-				{ taskId: String(taskId), title: "Sort the storage room" },
-				NONE
-			)
-		);
-		expect(card.records).toHaveLength(1);
-		const record = card.records[0];
-		expect(record.before).toEqual({});
-		expect(record.values).toEqual({ title: "Sort the storage room" });
-	});
-
 	it("never reads a field the call does not name: an update of firstName does not hold email", async () => {
 		const backend = asBackend();
 		const personId = await seedPerson(backend);

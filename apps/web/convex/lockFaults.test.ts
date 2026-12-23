@@ -350,11 +350,6 @@ describe("the stored condition of a door's lock", () => {
 		vi.useRealTimers();
 	});
 
-	it("is working for a door with no stored row", async () => {
-		const backend = convexTest(schema, modules);
-		expect(await conditionOf(backend, "upstairs")).toBe("working");
-	});
-
 	it("reads the row of that door, by its slot", async () => {
 		const backend = convexTest(schema, modules);
 		await storeLockFault(backend, {

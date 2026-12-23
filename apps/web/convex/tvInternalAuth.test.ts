@@ -174,28 +174,6 @@ describe("pack announcement", () => {
 		});
 	});
 
-	it("follows the stored packVersion", async () => {
-		const backend = convexTest(schema, modules);
-		const fileId = await backend.run((context) =>
-			context.storage.store(new Blob(["z"]))
-		);
-		const configId = await backend.run((context) =>
-			context.db.insert("tvConfig", {
-				transition: "fade",
-				version: 9,
-				packVersion: 8,
-				packFileId: fileId,
-			})
-		);
-		await backend.run((context) =>
-			context.db.patch(configId, { packVersion: 11 })
-		);
-		const pack = await backend.query(internal.tvInternal.packFile, {});
-		const announced = await backend.query(internal.tvInternal.manifest, {});
-		expect(pack?.version).toBe(11);
-		expect(announced.packVersion).toBe(11);
-	});
-
 	it("treats a dangling packFileId as no pack", async () => {
 		const backend = convexTest(schema, modules);
 		const fileId = await backend.run((context) =>

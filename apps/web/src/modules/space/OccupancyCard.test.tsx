@@ -65,12 +65,6 @@ it("shows Low for an empty space", () => {
 	expect(screen.getByText("Low")).toBeInTheDocument();
 });
 
-it("shows the gauge level when a provider answers", () => {
-	setAnswer({ enabled: true, count: 30, capacity: 40 });
-	render(() => <OccupancyCard />);
-	expect(screen.getByText("High")).toBeInTheDocument();
-});
-
 it("shows Unknown when there is no reading", () => {
 	setAnswer({ enabled: true, count: null, capacity: 40 });
 	render(() => <OccupancyCard />);

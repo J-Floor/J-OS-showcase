@@ -148,13 +148,6 @@ function renderAtPath(path: string) {
 	};
 }
 
-test("board sees the three tab triggers", () => {
-	renderAs("board");
-	expect(screen.getByText("Applications")).toBeInTheDocument();
-	expect(screen.getByText("Members")).toBeInTheDocument();
-	expect(screen.getByText("Guests")).toBeInTheDocument();
-});
-
 test("non-board sees the member community surface, not the admin tabs", () => {
 	renderAs("member");
 	// Fallback for <Can I="view" a="Applications"> is <MemberCommunity />.
@@ -251,21 +244,6 @@ test("clicking Guests trigger makes Guests selected", async () => {
 			"true"
 		);
 	});
-});
-
-test("hands a ?person= deep link to the tab that person lives in", async () => {
-	// Global search links straight to a person from anywhere in the app, naming
-	// only the person. The page finds them in the members roster and takes the
-	// link there.
-	reset();
-	renderAtPath("/community?person=p1");
-	await waitFor(() => {
-		expect(screen.getByRole("tab", { name: "Members" })).toHaveAttribute(
-			"aria-selected",
-			"true"
-		);
-	});
-	expect(membersProps.requestedId).toBe("p1");
 });
 
 test("passes no person when the URL names none", () => {

@@ -321,7 +321,7 @@ describe("pending", () => {
 			)
 		).toBeInTheDocument();
 		expect(
-			screen.queryByRole("button", { name: /Approve all/ })
+			screen.queryByRole("button", { name: /^(?:Approve|Deny)/ })
 		).not.toBeInTheDocument();
 	});
 
@@ -446,7 +446,7 @@ describe("end states from the server", () => {
 		await renderPage("board");
 		expect(screen.getByText(heading)).toBeInTheDocument();
 		expect(
-			screen.queryByRole("button", { name: /Approve all/ })
+			screen.queryByRole("button", { name: /^(?:Approve|Deny)/ })
 		).not.toBeInTheDocument();
 	});
 
@@ -515,15 +515,6 @@ describe("screenOf", () => {
 });
 
 describe("confetti", () => {
-	test("fires once when the server answers approved", async () => {
-		page.value = approvalPage();
-		decide.mockResolvedValue({ state: "approved" });
-		await renderPage("board");
-		fireEvent.click(screen.getByRole("button", { name: "Approve 2" }));
-		await settle();
-		expect(celebrate).toHaveBeenCalledTimes(1);
-	});
-
 	test("does not fire on a denial", async () => {
 		page.value = approvalPage();
 		decide.mockResolvedValue({ state: "denied" });

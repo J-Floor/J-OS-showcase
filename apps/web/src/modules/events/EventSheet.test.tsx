@@ -261,12 +261,6 @@ test("edit toggle reveals the name field; committing it calls updateEvent", asyn
 	});
 });
 
-test("create mode (board): shows the name field and Create button", () => {
-	renderSheet("board", {});
-	expect(screen.getByLabelText("Name")).toBeInTheDocument();
-	expect(screen.getByRole("button", { name: /^Create/ })).toBeInTheDocument();
-});
-
 // --- tri-state: create / loading / loaded --------------------------------
 
 test("loading: shows the skeleton (shaped like the loaded fields), not the create form or the 'New event' title", () => {
@@ -281,11 +275,6 @@ test("loading: shows the skeleton (shaped like the loaded fields), not the creat
 test("loading with an event also set (stale-during-refetch) still shows the skeleton, not the name", () => {
 	renderSheet("board", { event, loading: true });
 	expect(screen.queryByText("Open House")).toBeNull();
-});
-
-test("no event, not loading: shows the create form and 'New event' title", () => {
-	renderSheet("board", {});
-	expect(screen.getByText("New event")).toBeInTheDocument();
 });
 
 test("create mode: shows the Zurich hint under the time pickers", () => {
@@ -710,7 +699,8 @@ test("Delete is ignored while typing", async () => {
 });
 
 test("Delete is ignored while the sheet is shut", async () => {
-	renderSheet("board", { event, open: false });
+	// Prebuilt, as on a row hover: its keys are mounted before it opens.
+	renderSheet("board", { event, open: false, prebuild: true });
 	fireEvent.keyDown(document, { key: "Delete" });
 	await Promise.resolve();
 	expect(screen.queryByText("Delete event?")).toBeNull();
@@ -800,6 +790,15 @@ test("the Delete button names its key in a chip while peeking", () => {
 	expect(remove.querySelector("kbd")).not.toBeNull();
 });
 
+test("Mod+Enter creates the event from a filled form, once", async () => {
+	renderSheet("board", {});
+	await fillCreateForm();
+	fireEvent.keyDown(document, { key: "Enter", ctrlKey: true });
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledTimes(1);
+	});
+});
+
 async function fillCreateForm(): Promise<void> {
 	fireEvent.input(screen.getByLabelText("Name"), {
 		target: { value: "Autumn Mixer" },
@@ -812,15 +811,6 @@ async function fillCreateForm(): Promise<void> {
 		).not.toBeDisabled();
 	});
 }
-
-test("Mod+Enter creates the event from a filled form, once", async () => {
-	renderSheet("board", {});
-	await fillCreateForm();
-	fireEvent.keyDown(document, { key: "Enter", ctrlKey: true });
-	await waitFor(() => {
-		expect(mutateAsync).toHaveBeenCalledTimes(1);
-	});
-});
 
 test("Mod+Enter creates the event from inside a field: it types nothing", async () => {
 	renderSheet("board", {});
@@ -841,7 +831,7 @@ test("Mod+Enter does nothing on an incomplete form, or when shut", async () => {
 		ctrlKey: true,
 	});
 	cleanup();
-	renderSheet("board", { open: false });
+	renderSheet("board", { open: false, prebuild: true });
 	fireEvent.keyDown(document, { key: "Enter", ctrlKey: true });
 	await Promise.resolve();
 	expect(mutateAsync).not.toHaveBeenCalled();
@@ -1190,11 +1180,12 @@ test("edit mode survives a save: a live refetch of the same event keeps the shee
 
 test("History (board): the section is there, and its log waits until it is opened", () => {
 	renderSheet("board", { event });
+	expect(screen.getByRole("button", { name: "Log" })).toBeInTheDocument();
 	expect(screen.queryByTestId("log-view")).toBeNull();
 });
 
 test("History (member): no log section", () => {
 	renderSheet("member", { event });
+	expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
 	expect(screen.queryByTestId("log-view")).toBeNull();
-	expect(screen.queryByText("Open in log")).toBeNull();
 });

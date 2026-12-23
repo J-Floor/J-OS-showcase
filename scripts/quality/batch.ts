@@ -13,6 +13,7 @@ import path from "node:path";
 import { chunked } from "../../apps/web/src/lib/chunks.ts";
 
 import { runTests } from "./checkout.ts";
+import { withFirstImport } from "./jobs.ts";
 import {
 	type Mutant,
 	type RunOutcome,
@@ -83,17 +84,6 @@ globalThis.__mutant = "${id}";
 `;
 }
 
-/** The test file with that import first, below a first-line `// @…` setting. */
-function withSwitch(source: string, specifier: string): string {
-	const lines = source.split("\n");
-	const head = (lines[0] ?? "").startsWith("//") ? 1 : 0;
-	return [
-		...lines.slice(0, head),
-		`import "${specifier}";`,
-		...lines.slice(head),
-	].join("\n");
-}
-
 /** Writes the copies for one change and returns their names. */
 function writeCopies(
 	root: string,
@@ -115,7 +105,10 @@ function writeCopies(
 		const specifier = relative.startsWith(".") ? relative : `./${relative}`;
 		writeFileSync(
 			path.join(root, copy),
-			withSwitch(readFileSync(path.join(root, test), "utf8"), specifier)
+			withFirstImport(
+				readFileSync(path.join(root, test), "utf8"),
+				specifier
+			)
 		);
 		return copy;
 	});

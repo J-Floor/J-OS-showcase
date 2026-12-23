@@ -19,8 +19,4 @@ describe("escapeHtml", () => {
 			"&lt;script&gt;alert(1)&lt;/script&gt;"
 		);
 	});
-
-	it("leaves plain text untouched", () => {
-		expect(escapeHtml("Ada Lovelace")).toBe("Ada Lovelace");
-	});
 });

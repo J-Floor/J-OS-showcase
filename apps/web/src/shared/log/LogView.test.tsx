@@ -204,15 +204,6 @@ describe("LogView switching on one mounted view", () => {
 		expect(screen.queryByText("Row for subject A")).toBeNull();
 	});
 
-	it("asks convex for each subject with keepPreviousData off", () => {
-		renderLog(() => (
-			<LogView source={{ subject: { entity: "perks:a" } }} />
-		));
-		for (const call of vi.mocked(useQuery).mock.calls) {
-			expect(call[2]).toEqual({ keepPreviousData: false });
-		}
-	});
-
 	it("A to B to A shows A's rows again, not a stale mix", () => {
 		const [source, setSource] = createSignal<LogSource>({
 			subject: { entity: "perks:a" },

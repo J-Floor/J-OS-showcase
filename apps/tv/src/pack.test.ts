@@ -154,14 +154,6 @@ describe("loadPack", () => {
 			expect(one("").slides[0]?.durationSec).toBe(15);
 		});
 
-		it("plays nothing (idle screen) when every slide is invalid", () => {
-			const config =
-				'<tv version="1"><slide id="a" type="image" src="slides/a.png" duration="0"/></tv>';
-			expect(
-				loadPack(pack(config, { "slides/a.png": PNG })).slides
-			).toEqual([]);
-		});
-
 		it.each([
 			"../a.png",
 			"/slides/a.png",

@@ -84,7 +84,9 @@ function __isOn(id) {
 		globalThis.__isMutantLate = true;
 		(globalThis.__reached ??= new Set()).add(id);
 	}
-	return globalThis.__mutant === id;
+	if (globalThis.__mutant !== id) return false;
+	(globalThis.__hits ??= new Set()).add(id);
+	return true;
 }
 `;
 

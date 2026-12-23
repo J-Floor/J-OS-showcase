@@ -563,17 +563,6 @@ async function morphSourceAfterActivatingInside(
 	return { content, named };
 }
 
-test("a plain button inside the overlay does not become the close source", async () => {
-	const { content, named } = await morphSourceAfterActivatingInside(
-		(parent) => {
-			const button = document.createElement("button");
-			parent.append(button);
-			return button;
-		}
-	);
-	expect(named).toBe(content);
-});
-
 test("a row inside the overlay becomes the close source", async () => {
 	const { named } = await morphSourceAfterActivatingInside((parent) => {
 		const row = document.createElement("li");

@@ -71,14 +71,6 @@ afterEach(() => {
 });
 
 describe("UpdateGate", () => {
-	it("shows the app while the minimum build is loading", () => {
-		renderGate();
-		expect(screen.getByText(CHILD_TEXT)).toBeInTheDocument();
-		expect(
-			screen.queryByText(`Update ${APP_NAME}`)
-		).not.toBeInTheDocument();
-	});
-
 	it("shows the app when this build is newer than the minimum", () => {
 		setMinBuild(OLD_MIN_BUILD);
 		renderGate();

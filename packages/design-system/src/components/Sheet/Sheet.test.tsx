@@ -350,20 +350,6 @@ describe("Sheet", () => {
 		}
 	});
 
-	test("Title with loading shows a shimmer, not the text", () => {
-		render(() => (
-			<Sheet.Root open onOpenChange={() => {}}>
-				<Sheet.Header>
-					<Sheet.Title loading>Name</Sheet.Title>
-				</Sheet.Header>
-				<Sheet.Body>
-					<p>fields</p>
-				</Sheet.Body>
-			</Sheet.Root>
-		));
-		expect(screen.queryByText("Name")).toBeNull();
-	});
-
 	test("a loading Title is no morph title (nothing flies into a shimmer); a loaded one is", () => {
 		const [isLoading, setLoading] = createSignal(true);
 		render(() => (

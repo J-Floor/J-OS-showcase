@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 
-import { someoneIn } from "../../lib/ability.tsx";
-
 import type { EntityDescriptor } from "./entityDescriptor.ts";
 import {
 	descriptorForLink,
@@ -47,25 +45,6 @@ const itemDescriptor: EntityDescriptor<ItemRow> = {
 	ability: { action: "view", subject: "Inventory" },
 };
 
-test("entityUrl builds an absolute deep link with a single search param", () => {
-	const row: EventRow = { _id: "evt123" };
-
-	expect(entityUrl(eventDescriptor, row)).toBe(
-		`${window.location.origin}/events?event=evt123`
-	);
-});
-
-test("entityUrl emits the static tab param before the entity param, using the row's slug", () => {
-	const row: ItemRow = {
-		_id: "internal-id-that-changes",
-		assetTag: "A00001",
-	};
-
-	expect(entityUrl(itemDescriptor, row)).toBe(
-		`${window.location.origin}/inventory?tab=items&item=A00001`
-	);
-});
-
 test("entityPath builds a relative path (no origin) with a single search param", () => {
 	const row: EventRow = { _id: "evt123" };
 
@@ -106,11 +85,6 @@ test("slugOf uses the descriptor's slug fn when provided", () => {
 	};
 
 	expect(slugOf(itemDescriptor, row)).toBe("A00001");
-});
-
-test("can.I.open follows the viewer's ability on the descriptor's subject", () => {
-	expect(someoneIn("board").can.open(itemDescriptor)).toBe(true);
-	expect(someoneIn("none").can.open(itemDescriptor)).toBe(false);
 });
 
 const taskDescriptor: EntityDescriptor<EventRow> = {

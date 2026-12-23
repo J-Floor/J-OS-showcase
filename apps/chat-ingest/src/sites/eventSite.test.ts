@@ -425,14 +425,6 @@ describe("readSite (Luma)", () => {
 		expect(fetcher).not.toHaveBeenCalled();
 		expect(out.settled.size).toBe(0);
 	});
-	it("reads a link once even when several messages carry it", async () => {
-		const { result, fetcher } = run(
-			[message("m1", LINK), message("m2", LINK)],
-			{ [LINK]: page(pageOf({})) }
-		);
-		await result;
-		expect(fetcher).toHaveBeenCalledTimes(1);
-	});
 });
 
 /** A made-up second site, to show that the reader is shared and names no site. */

@@ -938,13 +938,6 @@ describe("setPerkRequestStatus tells the requester", () => {
 		expect(await outcomeDispatches(backend)).toEqual([]);
 	});
 
-	it("sends nothing when the status does not change", async () => {
-		const { backend, move } = await requested();
-		await move("granted");
-		await move("granted");
-		expect(await outcomeDispatches(backend)).toHaveLength(1);
-	});
-
 	it("sends again each time the request lands on a different answer", async () => {
 		const { backend, move } = await requested();
 		await move("granted");

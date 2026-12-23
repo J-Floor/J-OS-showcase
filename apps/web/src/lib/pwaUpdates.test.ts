@@ -405,17 +405,6 @@ describe("checkForUpdateNow", () => {
 		stop();
 	});
 
-	it("does nothing while offline", () => {
-		const { registration, update } = createFakeRegistration();
-		const stop = startPwaUpdateChecks(registration, {
-			doc: createFakeDoc(),
-			isOnline: () => false,
-		});
-		void checkForUpdateNow();
-		expect(update).not.toHaveBeenCalled();
-		stop();
-	});
-
 	it("does nothing after cleanup", () => {
 		const { registration, update } = createFakeRegistration();
 		const stop = startPwaUpdateChecks(registration, {

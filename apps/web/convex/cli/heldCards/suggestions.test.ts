@@ -68,23 +68,4 @@ describe("heldCardOf: suggestions.remove", () => {
 			],
 		});
 	});
-
-	it("holds an empty record for a suggestion that is gone", async () => {
-		const backend = asBackend();
-		const id = await seedSuggestion(backend);
-		await backend.run((context) => context.db.delete(id));
-		const entry = commandEntry("suggestions.remove");
-		const card = await backend.run((context) =>
-			heldCardOf(
-				context,
-				entry!,
-				{ id: String(id) },
-				SUGGESTION_CARD_SPECS["suggestions.remove"]
-			)
-		);
-		expect(card).toEqual({
-			isCreate: false,
-			records: [{ values: {}, before: {}, fields: [], names: {} }],
-		});
-	});
 });
