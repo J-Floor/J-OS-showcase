@@ -12,16 +12,16 @@ import {
 
 import { attempt, withTemporaryDirectory } from "../result.ts";
 
-import { type Finding, gate, parseDenylist, runGitleaks } from "./gate.ts";
+import { type Finding, gate, parseDenylist } from "./gate.ts";
 import { actionsDisabled, publish } from "./publish.ts";
 import { snapshot } from "./snapshot.ts";
 
 const DEFAULT_REF = "origin/main";
 const SHOWCASE_REPOSITORY = "J-Floor/J-OS-showcase";
-const REDACTED_PATH = "<path redacted>";
 
 type RunDeps = {
-	gitleaks?: (directory: string) => ResultAsync<Finding[], Error>;
+	/** Another leakproof config, for tests. */
+	config?: string;
 };
 
 type Args = {
@@ -71,22 +71,12 @@ function parseArgs(argv: string[]): Result<Args, Error> {
 }
 
 function report(findings: Finding[]): void {
-	const deniedPaths = new Set(
-		findings
-			.filter(
-				(finding) => finding.layer === "denylist" && finding.line === 0
-			)
-			.map((finding) => finding.file)
-	);
 	for (const finding of findings) {
 		if (finding.layer === "self-test") {
 			console.log(`Self-test missed: ${finding.file}`);
 			continue;
 		}
-		const file = deniedPaths.has(finding.file)
-			? REDACTED_PATH
-			: finding.file;
-		console.log(`${finding.layer} ${file}:${finding.line}`);
+		console.log(`${finding.layer} ${finding.file}:${finding.line}`);
 	}
 	console.log(`Gate failed with ${findings.length} finding(s).`);
 }
@@ -135,10 +125,9 @@ function mirror(
 		.asyncAndThen(({ args, denylist }) =>
 			snapshot({ repoDir: args.repoDir, ref: args.ref, outDir: tree })
 				.andThen(({ removed }) =>
-					gate(tree, {
-						denylist,
-						gitleaks: dependencies.gitleaks ?? runGitleaks(),
-					}).map((findings) => ({ findings, removed }))
+					gate(tree, { ...dependencies, denylist }).map(
+						(findings) => ({ findings, removed })
+					)
 				)
 				.andThen(
 					({ findings, removed }): ResultAsync<number, Error> => {

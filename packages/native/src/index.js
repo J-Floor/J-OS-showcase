@@ -4,7 +4,8 @@
  *
  * A released addon (the Solid compiler, Sass) comes from a J-Floor fork
  * release, pinned in pin.json by the archive's SHA-256, the addon binary's
- * SHA-256 and a digest of every file in the extracted distribution.
+ * SHA-256 and a digest of every file in the extracted distribution. The leak
+ * scanner (leakproof) is a program pinned the same way.
  *
  * A source tool is built from this repository's crates: the Vite hooks addon
  * and the Rust binaries (jos-quality, jos-coverage). It is found by a digest
@@ -225,6 +226,21 @@ export function checkedReleaseEntry(name, context = DEFAULT_CONTEXT) {
 		);
 	}
 	return ok(join(directory, entry.entry));
+}
+
+/**
+ * The binary of a released tool that is a program, not an addon, once it and
+ * every file beside it match pin.json.
+ * @param {string} name
+ * @param {NativeContext} context
+ * @returns {import("neverthrow").Result<string, string>}
+ */
+export function checkedReleaseBinary(name, context = DEFAULT_CONTEXT) {
+	return checkedReleaseEntry(name, context)
+		.andThen(() => releasePlatform(name, context))
+		.map(({ platform }) =>
+			join(releaseDirectory(name, platform, context), platform.binary)
+		);
 }
 
 /** @type {Map<string, unknown>} */

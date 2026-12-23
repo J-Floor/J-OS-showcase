@@ -10,7 +10,10 @@ import { nativeToolFetches } from "./tools.ts";
  * runs. A failure is reported and the rest still run; the exit code is 1 when
  * any download or check failed.
  *
+ * `--only <tool>` fetches that tool alone; an unknown name fails.
+ *
  *   bun run native:fetch
+ *   bun run native:fetch --only leakproof
  *   bun run native:fetch --archive solid-compiler=out/dom-expressions-compiler-linux-x64-gnu.tar.gz
  */
 
@@ -24,8 +27,17 @@ function localArchives(argv: string[]): Map<string, string> {
 	return archives;
 }
 
-const tools = nativeToolFetches(localArchives(process.argv.slice(2)));
+const argv = process.argv.slice(2);
+const onlyIndex = argv.indexOf("--only");
+const only = onlyIndex === -1 ? undefined : (argv[onlyIndex + 1] ?? "");
+const tools = nativeToolFetches(localArchives(argv)).filter(
+	(tool) => only === undefined || tool.name === only
+);
 let hasFailed = false;
+if (tools.length === 0) {
+	console.error(`no tool "${only ?? ""}" in pin.json`);
+	hasFailed = true;
+}
 for (const tool of tools) {
 	const outcome = await tool.fetch();
 	if (outcome.isErr()) {

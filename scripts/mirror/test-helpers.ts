@@ -1,36 +1,16 @@
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { okAsync, type Result, type ResultAsync } from "neverthrow";
+import type { Result } from "neverthrow";
 
 import { rawEntryHashes } from "./denyHash.ts";
-import { type Finding, type GateOptions, PLANTED, scan } from "./gate.ts";
-import { copyWorkingTree, listWorkingTree } from "./leakCheck.ts";
+import { type Finding, PLANTED, scan } from "./gate.ts";
+import { listWorkingTree } from "./leakCheck.ts";
 import { isExcludedPath } from "./snapshot.ts";
-
-const AWS_KEY_PATTERN = new RegExp(`${["AKI", "A"].join("")}[A-Z2-7]{16}`);
-const ALL_FILES = new Bun.Glob("**");
 
 /** The hashed denylist for plaintext test entries, built as `--raw` lines are. */
 export function hashedDenylist(...entries: string[]): Set<string> {
 	return new Set(entries.flatMap((entry) => rawEntryHashes(entry)));
-}
-
-export function fakeGitleaks(directory: string): ResultAsync<Finding[], Error> {
-	const findings: Finding[] = [];
-	const files = ALL_FILES.scanSync({ cwd: directory, dot: true });
-	for (const file of files) {
-		const full = join(directory, file);
-		if (!lstatSync(full).isFile()) continue;
-		readFileSync(full, "utf8")
-			.split("\n")
-			.forEach((line, index) => {
-				if (AWS_KEY_PATTERN.test(line)) {
-					findings.push({ layer: "gitleaks", file, line: index + 1 });
-				}
-			});
-	}
-	return okAsync(findings);
 }
 
 export function git(cwd: string, ...args: string[]): string {
@@ -72,31 +52,54 @@ export function commitAll(
 
 /** The value of a Result expected to be `Ok`; an `Err` fails the test. */
 export async function unwrapped<Value>(
-	pending: PromiseLike<Result<Value, Error>>
+	pending: PromiseLike<Result<Value, Error>> | Result<Value, Error>
 ): Promise<Value> {
 	const result = await pending;
 	return result._unsafeUnwrap();
 }
 
-/** The gate's findings in the files of a checkout that the mirror publishes, scanned in a copy under `scratch`. */
-export function scanWorkingTree(options: {
-	repository: string;
-	scratch: string;
-	gitleaks: GateOptions["gitleaks"];
-}): Promise<Finding[]> {
-	const { repository, scratch, gitleaks } = options;
+/**
+ * The gate's findings in a checkout, scanned in place: everything in the files
+ * that the mirror publishes, or the secrets in the files that stay private.
+ */
+export function scanWorkingTree(
+	repository: string,
+	scope: "published" | "private"
+): Promise<Finding[]> {
+	const isPrivate = scope === "private";
 	const files = listWorkingTree(repository).filter(
-		(path) => !isExcludedPath(path)
+		(path) => isExcludedPath(path) === isPrivate
 	);
-	copyWorkingTree(repository, scratch, files);
 	return unwrapped(
-		scan(scratch, { denylist: hashedDenylist(PLANTED.name), gitleaks })
+		scan(repository, {
+			denylist: hashedDenylist(PLANTED.name),
+			files,
+			...(isPrivate ? { only: "secrets" as const } : {}),
+		})
 	);
+}
+
+/**
+ * The repository's leakproof config without the rules that find the planted
+ * key, written under `.git` in `repository` so that no scan reads it.
+ */
+export function withoutSecretRule(repository: string): string {
+	const config = readFileSync(
+		join(import.meta.dir, "leakproof.toml"),
+		"utf8"
+	);
+	const path = join(repository, ".git", "leakproof.toml");
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(
+		path,
+		`${config}\n[secrets]\ndisabled = ["aws-access-token", "generic-api-key"]\n`
+	);
+	return path;
 }
 
 /** The error of a Result expected to be `Err`; an `Ok` fails the test. */
 export async function failed<Value>(
-	pending: PromiseLike<Result<Value, Error>>
+	pending: PromiseLike<Result<Value, Error>> | Result<Value, Error>
 ): Promise<Error> {
 	const result = await pending;
 	return result._unsafeUnwrapErr();

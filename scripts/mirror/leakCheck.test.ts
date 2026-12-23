@@ -1,10 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import {
-	chmodSync,
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readFileSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -12,13 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import {
-	checkLeaks,
-	copyWorkingTree,
-	GATE_FILE,
-	GITLEAKS_MISSING_NOTICE,
-	listWorkingTree,
-} from "./leakCheck.ts";
+import { checkLeaks, GATE_FILE, listWorkingTree } from "./leakCheck.ts";
 import { git } from "./test-helpers.ts";
 
 const TIMEOUT_MS = 60_000;
@@ -72,18 +63,6 @@ describe("listWorkingTree", () => {
 	});
 });
 
-describe("copyWorkingTree", () => {
-	test("copies exactly those files", () => {
-		const repository = makeRepository();
-		const destination = temporary();
-		copyWorkingTree(repository, destination);
-		for (const path of ["src/a.ts", "untracked.ts", SPACED, NEWLINED])
-			expect(existsSync(join(destination, path))).toBe(true);
-		expect(existsSync(join(destination, ".env.local"))).toBe(false);
-		expect(existsSync(join(destination, "dir-link"))).toBe(false);
-	});
-});
-
 function gateRepository(body: string) {
 	const repository = temporary();
 	git(repository, "init", "-q");
@@ -93,16 +72,6 @@ function gateRepository(body: string) {
 		`import { describe, expect, test } from "bun:test";\n${body}\n`
 	);
 	return repository;
-}
-
-function fakeGitleaks(exitCode: number) {
-	const binary = join(temporary(), "gitleaks");
-	writeFileSync(
-		binary,
-		`#!/bin/sh\necho "gitleaks ran"\nexit ${String(exitCode)}\n`
-	);
-	chmodSync(binary, 0o755);
-	return binary;
 }
 
 describe("checkLeaks", () => {
@@ -124,11 +93,9 @@ describe("checkLeaks", () => {
 			expect(result.cause).toContain("merge main");
 	});
 
-	test("passes with a notice when gitleaks is absent", () => {
+	test("passes when the real-tree suite passes", () => {
 		const result = checkLeaks(gateRepository(passing), TIMEOUT_MS);
 		expect(result.status).toBe("pass");
-		if (result.status === "pass")
-			expect(result.notices).toEqual([GITLEAKS_MISSING_NOTICE]);
 	});
 
 	test("a failed assertion in the real-tree suite is a leak", () => {
@@ -165,75 +132,11 @@ describe("checkLeaks", () => {
 		expect(checkLeaks(repository, TIMEOUT_MS).status).toBe("error");
 	});
 
-	test("hands the gitleaks binary to the gate", () => {
-		const bin = fakeGitleaks(0);
-		const repository = gateRepository(
-			`describe("real tree", () => { test("scan", () => { expect(process.env.GITLEAKS_BIN).toBe(${JSON.stringify(bin)}); }); });`
-		);
-		expect(checkLeaks(repository, TIMEOUT_MS, bin).status).toBe("pass");
-		expect(checkLeaks(repository, TIMEOUT_MS).status).toBe("leak");
-	});
-
-	test.each<[number, ReturnType<typeof checkLeaks>["status"]]>([
-		[0, "pass"],
-		[1, "leak"],
-		[2, "error"],
-	])("gitleaks exiting %p is %p", (exitCode, status) => {
-		const result = checkLeaks(
-			gateRepository(passing),
-			TIMEOUT_MS,
-			fakeGitleaks(exitCode)
-		);
-		expect(result.status).toBe(status);
-	});
-
-	test("a gitleaks that cannot start is an error", () => {
-		const result = checkLeaks(
-			gateRepository(passing),
-			TIMEOUT_MS,
-			join(temporary(), "nope")
-		);
-		expect(result.status).toBe("error");
-	});
-
-	test.skipIf(process.getuid?.() === 0)(
-		"a working tree that cannot be copied is an error, not a throw",
-		() => {
-			const repository = gateRepository(passing);
-			write(repository, "locked.txt", "x\n");
-			chmodSync(join(repository, "locked.txt"), 0o000);
-			const result = checkLeaks(repository, TIMEOUT_MS, fakeGitleaks(0));
-			chmodSync(join(repository, "locked.txt"), 0o600);
-			expect(result.status).toBe("error");
-			if (result.status === "error")
-				expect(result.cause).toContain("EACCES");
-		}
-	);
-
 	test("a gate that runs past the timeout is an error", () => {
 		const repository = gateRepository(
 			'describe("real tree", () => { test("scan", async () => { await Bun.sleep(5000); }, 10000); });'
 		);
 		const result = checkLeaks(repository, SHORT_TIMEOUT_MS);
 		expect(result.status).toBe("error");
-	});
-});
-
-describe("workflow gitleaks pins", () => {
-	const REPO_ROOT = join(import.meta.dir, "..", "..");
-	function pins(workflow: string) {
-		const text = readFileSync(
-			join(REPO_ROOT, ".github", "workflows", workflow),
-			"utf8"
-		);
-		return ["GITLEAKS_VERSION", "GITLEAKS_SHA256"].map(
-			(name) => new RegExp(`${name}: "([^"]+)"`).exec(text)?.[1]
-		);
-	}
-
-	test("checks.yml installs the same gitleaks release as mirror.yml", () => {
-		const mirror = pins("mirror.yml");
-		expect(mirror.every((pin) => pin !== undefined)).toBe(true);
-		expect(pins("checks.yml")).toEqual(mirror);
 	});
 });

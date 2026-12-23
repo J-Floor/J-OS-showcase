@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
 	chmodSync,
-	existsSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -10,8 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-import { okAsync } from "neverthrow";
 
 import { compareCodeUnits } from "../sort.ts";
 
@@ -23,23 +20,21 @@ import {
 	type GateOptions,
 	parseDenylist,
 	PLANTED,
-	runGitleaks,
 	scan,
 } from "./gate.ts";
 import {
 	failed,
-	fakeGitleaks,
 	git,
 	hashedDenylist,
 	scanWorkingTree,
 	unwrapped,
+	withoutSecretRule,
 	writeTree,
 } from "./test-helpers.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const APPROVED_BINARY = "apps/web/public/pwa-64x64.png";
 const GITLEAKS_ALLOW = ["gitleaks", "allow"].join(":");
-const REAL_GITLEAKS = process.env.GITLEAKS_BIN;
 const NAME = PLANTED.name;
 
 let root: string;
@@ -75,10 +70,7 @@ function gated(
 	return unwrapped(gate(directory, gateOptions));
 }
 
-const options: GateOptions = {
-	denylist: hashedDenylist(NAME),
-	gitleaks: fakeGitleaks,
-};
+const options: GateOptions = { denylist: hashedDenylist(NAME) };
 
 function nfd(text: string): string {
 	return text.normalize("NFD");
@@ -95,19 +87,6 @@ async function deniedLines(entries: string[], lines: string[]) {
 	return findings
 		.filter((finding) => finding.layer === "denylist")
 		.map((finding) => finding.line);
-}
-
-function obeysTreeConfig(directory: string) {
-	return existsSync(join(directory, ".gitleaks.toml"))
-		? okAsync([])
-		: fakeGitleaks(directory);
-}
-
-function fakeBinary(body: string): string {
-	const path = join(root, "gitleaks");
-	writeFileSync(path, `#!/bin/sh\n${body}\n`);
-	chmodSync(path, 0o755);
-	return path;
 }
 
 function builtDenylist(...names: string[]): Set<string> {
@@ -172,12 +151,8 @@ describe("denylist matching", () => {
 			[`people/${NAME.toUpperCase()}.txt`]: "nothing here\n",
 		});
 		expect(await scanned(directory, options)).toEqual([
+			{ layer: "denylist", file: "<path redacted>", line: 0 },
 			{ layer: "denylist", file: "notes.txt", line: 2 },
-			{
-				layer: "denylist",
-				file: `people/${NAME.toUpperCase()}.txt`,
-				line: 0,
-			},
 		]);
 	});
 
@@ -341,9 +316,9 @@ describe("denylist matching", () => {
 		).toEqual([1]);
 	});
 
-	test("an empty denylist fails closed", async () => {
+	test("an empty denylist fails closed", () => {
 		const directory = tree({ "a.txt": "x\n" });
-		const result = await scan(directory, {
+		const result = scan(directory, {
 			...options,
 			denylist: new Set(),
 		});
@@ -731,22 +706,30 @@ describe("scan layers", () => {
 		]);
 	});
 
-	test("gitleaks findings are kept, stripped to layer, file and line", async () => {
-		const directory = tree({ "a.txt": "clean\n" });
-		const leaky = {
-			layer: "gitleaks",
-			file: "a.txt",
-			line: 7,
-			secret: PLANTED.awsKey,
-		} as Finding;
+	test("a key is a finding that names its rule, never the key", async () => {
+		const directory = tree({ "a.txt": `ok\nid = ${PLANTED.awsKey}\n` });
+		const findings = await scanned(directory, options);
+		expect(findings).toEqual([
+			{
+				layer: "secret",
+				file: "a.txt",
+				line: 2,
+				rule: "aws-access-token",
+			},
+		]);
+	});
+
+	test("a scan for secrets only leaves personal data alone", async () => {
+		const directory = tree({
+			"a.txt": `${PLANTED.email}\n${PLANTED.awsKey}\n`,
+		});
 		const findings = await scanned(directory, {
 			...options,
-			gitleaks: () => okAsync([leaky]),
+			only: "secrets",
 		});
-		expect(findings).toEqual([
-			{ layer: "gitleaks", file: "a.txt", line: 7 },
+		expect(findings.map(({ layer, line }) => [layer, line])).toEqual([
+			["secret", 2],
 		]);
-		expect(JSON.stringify(findings)).not.toContain(PLANTED.awsKey);
 	});
 
 	test("clean values raise nothing", async () => {
@@ -769,13 +752,12 @@ describe("scan layers", () => {
 		const planted = Object.values(PLANTED);
 		const directory = tree({
 			"all.txt": planted.join("\n"),
-			[`${NAME}.txt`]: "x\n",
+			[`${NAME}.txt`]: `${PLANTED.email}\n`,
 		});
 		const findings = await scanned(directory, options);
 		expect(findings.length).toBeGreaterThan(0);
 		const json = JSON.stringify(findings).toLowerCase();
 		for (const value of planted) {
-			if (value === NAME) continue;
 			expect(json).not.toContain(value.toLowerCase());
 		}
 	});
@@ -809,108 +791,12 @@ describe("gate", () => {
 	test("a broken layer fails the self-test without scanning the tree", async () => {
 		const directory = tree({ "a.ts": `const to = "${PLANTED.email}";\n` });
 		expect(
-			await gated(directory, { ...options, gitleaks: () => okAsync([]) })
-		).toEqual([{ layer: "self-test", file: "gitleaks", line: 0 }]);
+			await gated(directory, {
+				...options,
+				config: withoutSecretRule(directory),
+			})
+		).toEqual([{ layer: "self-test", file: "secret", line: 0 }]);
 	});
-
-	test("a gitleaks that obeys the tree's own config fails the self-test", async () => {
-		const directory = tree({ "a.ts": "export const x = 1;\n" });
-		expect(
-			await gated(directory, { ...options, gitleaks: obeysTreeConfig })
-		).toEqual([{ layer: "self-test", file: "gitleaks", line: 0 }]);
-	});
-});
-
-describe("runGitleaks", () => {
-	const WRITE_REPORT = `directory="$2"
-while [ $# -gt 0 ]; do
-	if [ "$1" = "--report-path" ]; then out="$2"; fi
-	shift
-done`;
-
-	test("a missing binary rejects", async () => {
-		const directory = tree({ "a.txt": "x\n" });
-		expect(
-			await failed(runGitleaks("/nonexistent/gitleaks")(directory))
-		).toBeInstanceOf(Error);
-	});
-
-	test("parses File and StartLine into relative findings", async () => {
-		const directory = tree({ "sub/a.txt": "x\n" });
-		const binary = fakeBinary(`${WRITE_REPORT}
-printf '[{"File":"%s/sub/a.txt","StartLine":4,"Secret":"REDACTED","Match":"REDACTED"}]' "$directory" > "$out"`);
-		expect(await unwrapped(runGitleaks(binary)(directory))).toEqual([
-			{ layer: "gitleaks", file: "sub/a.txt", line: 4 },
-		]);
-	});
-
-	test("pins the config, ignores allow comments and ignore files, runs from a clean cwd", async () => {
-		const directory = tree({ "a.txt": "x\n" });
-		const log = join(root, "invocation.txt");
-		const binary =
-			fakeBinary(`printf '%s\\n' "$@" "cwd=$PWD" "env=\${GITLEAKS_CONFIG:-unset}" > "${log}"
-${WRITE_REPORT}
-printf '[]' > "$out"`);
-		const previous = process.env.GITLEAKS_CONFIG;
-		process.env.GITLEAKS_CONFIG = join(root, "elsewhere.toml");
-		try {
-			await runGitleaks(binary)(directory);
-		} finally {
-			if (previous === undefined) delete process.env.GITLEAKS_CONFIG;
-			else process.env.GITLEAKS_CONFIG = previous;
-		}
-		const args = readFileSync(log, "utf8").split("\n");
-		function after(flag: string) {
-			return args[args.indexOf(flag) + 1];
-		}
-		expect(after("--config")).toBe(join(import.meta.dir, "gitleaks.toml"));
-		expect(args).toContain("--ignore-gitleaks-allow");
-		const ignorePath = after("--gitleaks-ignore-path");
-		expect(ignorePath.startsWith(tmpdir())).toBe(true);
-		const cwd =
-			args.find((argument) => argument.startsWith("cwd="))?.slice(4) ??
-			"";
-		expect(cwd.startsWith(tmpdir())).toBe(true);
-		expect(cwd.startsWith(directory)).toBe(false);
-		expect(args).toContain("env=unset");
-	});
-
-	test("a non-zero exit rejects", async () => {
-		const directory = tree({ "a.txt": "x\n" });
-		const binary = fakeBinary(`${WRITE_REPORT}
-printf '[]' > "$out"
-exit 1`);
-		expect(await failed(runGitleaks(binary)(directory))).toBeInstanceOf(
-			Error
-		);
-	});
-
-	test("a malformed report rejects without echoing it", async () => {
-		const directory = tree({ "a.txt": "x\n" });
-		const binary = fakeBinary(`${WRITE_REPORT}
-printf 'not json ${PLANTED.phone}' > "$out"`);
-		const error = await failed(runGitleaks(binary)(directory));
-		expect(error).toBeInstanceOf(Error);
-		expect(error.message).not.toContain(PLANTED.phone);
-	});
-
-	test.skipIf(!REAL_GITLEAKS)(
-		"the real binary ignores the tree's config, ignore file and allow comments",
-		async () => {
-			const key = `aws_access_key_id = ${PLANTED.awsKey}`;
-			const directory = tree({
-				".gitleaks.toml": 'title = "no rules"\n',
-				"a.txt": `${key}\n`,
-				"b.txt": `${key} # ${GITLEAKS_ALLOW}\n`,
-			});
-			const findings = await unwrapped(
-				runGitleaks(REAL_GITLEAKS)(directory)
-			);
-			expect(
-				findings.map((finding) => finding.file).sort(compareCodeUnits)
-			).toEqual(["a.txt", "b.txt"]);
-		}
-	);
 });
 
 describe("allowed names", () => {
@@ -920,16 +806,16 @@ describe("allowed names", () => {
 	test("the credit line is flagged without the allowlist, clean with it", async () => {
 		const denylist = builtDenylist("Stanislas Laurent");
 		const directory = tree({ "README.md": CREDIT });
+		const config = join(tree({ "empty.toml": "" }), "empty.toml");
 		const without = await scanned(directory, {
 			...options,
 			denylist,
-			allowedNames: [],
+			config,
 		});
 		expect(without.map((finding) => finding.layer)).toEqual(["denylist"]);
 		const withList = await scanned(directory, {
 			...options,
 			denylist,
-			allowedNames: ["Stanislas Laurent"],
 		});
 		expect(withList).toEqual([]);
 	});
@@ -961,11 +847,7 @@ function scannedCheckout(files: Record<string, string>) {
 	const repository = mkdtempSync(join(root, "repo-"));
 	git(repository, "init", "-q");
 	writeTree(repository, files);
-	return scanWorkingTree({
-		repository,
-		scratch: mkdtempSync(join(root, "copy-")),
-		gitleaks: () => okAsync([]),
-	});
+	return scanWorkingTree(repository, "published");
 }
 
 describe("a working tree", () => {

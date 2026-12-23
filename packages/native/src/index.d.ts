@@ -88,6 +88,10 @@ export function checkedReleaseEntry(
 	name: string,
 	context?: NativeContext
 ): Result<string, string>;
+export function checkedReleaseBinary(
+	name: string,
+	context?: NativeContext
+): Result<string, string>;
 export function loadReleased(name: string): Result<unknown, string>;
 /** The pinned release's build for one platform: its repo, its tag and its row. */
 export type PinnedBuild = SourceReleasePlatform & {

@@ -46,7 +46,9 @@ export function guarded<Value>(
  */
 export function withTemporaryDirectory<Value>(
 	prefix: string,
-	use: (directory: string) => PromiseLike<Result<Value, Error>>
+	use: (
+		directory: string
+	) => PromiseLike<Result<Value, Error>> | Result<Value, Error>
 ): ResultAsync<Value, Error> {
 	return attempt(() => mkdtempSync(join(tmpdir(), prefix))).asyncAndThen(
 		(directory) =>

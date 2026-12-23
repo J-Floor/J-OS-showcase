@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { gitCheckout, recordLocalBuild, withRelease } from "./sourceFixture.ts";
 
 import {
+	checkedReleaseBinary,
 	checkedReleaseEntry,
 	checkedSourceBinary,
 	directoryDigest,
@@ -96,6 +97,15 @@ describe("released addons", () => {
 		expect(checkedReleaseEntry("fake", context)._unsafeUnwrap()).toBe(
 			join(directory, "index.js")
 		);
+	});
+
+	it("returns the binary of a released program, checked the same way", () => {
+		const { context, directory } = releaseFixture();
+		expect(checkedReleaseBinary("fake", context)._unsafeUnwrap()).toBe(
+			join(directory, BINARY)
+		);
+		appendFileSync(join(directory, BINARY), "x");
+		expect(checkedReleaseBinary("fake", context).isErr()).toBe(true);
 	});
 
 	it("is not installed until native:fetch puts it in the cache", () => {

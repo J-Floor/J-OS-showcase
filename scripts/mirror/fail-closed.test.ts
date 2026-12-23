@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseDenylist, PLANTED, runGitleaks } from "./gate.ts";
+import { parseDenylist, PLANTED } from "./gate.ts";
 import { actionsDisabled, publish } from "./publish.ts";
 import { snapshot } from "./snapshot.ts";
 import { commitAll, git, hashedDenylist, writeTree } from "./test-helpers.ts";
@@ -77,49 +77,8 @@ function lock(path: string) {
 	locked.push(path);
 }
 
-function script(name: string, body: string): string {
-	const directory = join(root, "bin");
-	mkdirSync(directory, { recursive: true });
-	const path = join(directory, name);
-	writeFileSync(path, body);
-	chmodSync(path, 0o755);
-	return path;
-}
-
-const REPORT_ARGS = `dir="$2"
-while [ $# -gt 0 ]; do
-  if [ "$1" = "--report-path" ]; then out="$2"; fi
-  shift
-done`;
-
-function fakeGitleaks(body: string): string {
-	return script("gitleaks", `#!/bin/sh\n${REPORT_ARGS}\n${body}\n`);
-}
-
-/** A gitleaks that reports every AWS-style key, so the gate self-test passes. */
-function workingGitleaks(): string {
-	return script(
-		"gitleaks",
-		`#!${process.execPath}
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-const args = process.argv.slice(2);
-const dir = args[1];
-const out = args[args.indexOf("--report-path") + 1];
-const findings = [];
-const walk = (d) => { for (const n of readdirSync(d)) { const f = join(d, n);
-  const s = statSync(f, { throwIfNoEntry: false });
-  if (s?.isDirectory()) walk(f);
-  else if (s?.isFile()) readFileSync(f, "utf8").split("\\n").forEach((l, i) => {
-    if (new RegExp(["AKI", "A[A-Z2-7]{16}"].join("")).test(l)) findings.push({ File: f, StartLine: i + 1 }); }); } };
-walk(dir);
-writeFileSync(out, JSON.stringify(findings));
-`
-	);
-}
-
-/** A PATH holding git and tar only, plus `extra` when given. */
-function toolPath(extra?: string): string {
+/** A PATH holding git and tar only. */
+function toolPath(): string {
 	const tools = join(root, "tools");
 	mkdirSync(tools, { recursive: true });
 	for (const name of ["git", "tar"]) {
@@ -127,7 +86,7 @@ function toolPath(extra?: string): string {
 		if (found !== null && !existsSync(join(tools, name)))
 			symlinkSync(found, join(tools, name));
 	}
-	return extra === undefined ? tools : `${extra}:${tools}`;
+	return tools;
 }
 
 function cli(
@@ -209,7 +168,7 @@ function gateCheckout(body: string): string {
 }
 
 function leaksCli(cwd: string) {
-	return cli(LEAKS, [], { PATH: toolPath(), GITLEAKS_BIN: "" }, cwd);
+	return cli(LEAKS, [], { PATH: toolPath() }, cwd);
 }
 
 describe("denylist", () => {
@@ -230,101 +189,6 @@ describe("denylist", () => {
 			failed: true,
 			message: "The denylist has a line that is not a truncated hash.",
 		});
-	});
-});
-
-describe("runGitleaks", () => {
-	test("a missing binary fails", async () => {
-		expect(
-			await outcome(() =>
-				runGitleaks(join(root, "nope", "gitleaks"))(scannedTree())
-			)
-		).toEqual({
-			failed: true,
-			message: "gitleaks could not be started; is it installed?",
-		});
-	});
-
-	test.skipIf(isRoot)("a binary that cannot start fails", async () => {
-		const binary = fakeGitleaks("exit 0");
-		chmodSync(binary, 0o600);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "gitleaks could not be started; is it installed?",
-			}
-		);
-	});
-
-	test("a bad exit fails", async () => {
-		const binary = fakeGitleaks(`printf '[]' > "$out"\nexit 3`);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "gitleaks exited with code 3.",
-			}
-		);
-	});
-
-	test("a missing report fails", async () => {
-		const binary = fakeGitleaks("exit 0");
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "The gitleaks report is missing or not valid JSON.",
-			}
-		);
-	});
-
-	test("an unreadable report fails", async () => {
-		const binary = fakeGitleaks(`mkdir "$out"`);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "The gitleaks report is missing or not valid JSON.",
-			}
-		);
-	});
-
-	test("a report that is not JSON fails without echoing it", async () => {
-		const binary = fakeGitleaks(
-			`printf 'not json ${PLANTED.phone}' > "$out"`
-		);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "The gitleaks report is missing or not valid JSON.",
-			}
-		);
-	});
-
-	test("a report that is not a list fails", async () => {
-		const binary = fakeGitleaks(`printf '{"File":"a.txt"}' > "$out"`);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "The gitleaks report is not a list.",
-			}
-		);
-	});
-
-	test.each([
-		['[{"File":1,"StartLine":1}]'],
-		['[{"File":"a.txt","StartLine":"1"}]'],
-	])("a report row of the wrong shape (%s) fails", async (report) => {
-		const binary = fakeGitleaks(`printf '%s' '${report}' > "$out"`);
-		expect(await outcome(() => runGitleaks(binary)(scannedTree()))).toEqual(
-			{
-				failed: true,
-				message: "The gitleaks report has an unexpected shape.",
-			}
-		);
-	});
-
-	test("a report row that is not an object fails", async () => {
-		const binary = fakeGitleaks(`printf '[null]' > "$out"`);
-		const result = await outcome(() => runGitleaks(binary)(scannedTree()));
-		expect(result.failed).toBe(true);
 	});
 });
 
@@ -487,32 +351,7 @@ describe("run.ts", () => {
 		expect(result.stderr).toStartWith("git archive failed (128): ");
 	});
 
-	test("a missing gitleaks exits 1", () => {
-		const result = runMirror(
-			["--dry-run", "--ref", "HEAD", "--repo", repository()],
-			{
-				MIRROR_DENYLIST: DENYLIST,
-			}
-		);
-		expect(result.code).toBe(1);
-		expect(result.stderr).toBe(
-			"gitleaks could not be started; is it installed?\n"
-		);
-	});
-
-	test("a failing gitleaks exits 1", () => {
-		fakeGitleaks("exit 3");
-		const result = cli(
-			RUN,
-			["--dry-run", "--ref", "HEAD", "--repo", repository()],
-			{ PATH: toolPath(join(root, "bin")), MIRROR_DENYLIST: DENYLIST }
-		);
-		expect(result.code).toBe(1);
-		expect(result.stderr).toBe("gitleaks exited with code 3.\n");
-	});
-
 	test("a finding exits 1 without the matched value", () => {
-		workingGitleaks();
 		const result = cli(
 			RUN,
 			[
@@ -522,7 +361,7 @@ describe("run.ts", () => {
 				"--repo",
 				repository({ "a.txt": `Signed, ${PLANTED.name}\n` }),
 			],
-			{ PATH: toolPath(join(root, "bin")), MIRROR_DENYLIST: DENYLIST }
+			{ PATH: toolPath(), MIRROR_DENYLIST: DENYLIST }
 		);
 		expect(result.code).toBe(1);
 		expect(result.stdout).toContain("denylist a.txt:1");
@@ -531,9 +370,8 @@ describe("run.ts", () => {
 	});
 
 	test("a clean dry run exits 0; a real run without a token exits 1", () => {
-		workingGitleaks();
 		const environment = {
-			PATH: toolPath(join(root, "bin")),
+			PATH: toolPath(),
 			MIRROR_DENYLIST: DENYLIST,
 		};
 		const source = repository();

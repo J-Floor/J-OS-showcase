@@ -87,9 +87,9 @@ hashes to `packages/native/pin.json` on that branch. After CI commits the pins,
 pull before you push again. To build a tool yourself, install Rust and run
 `bun run native:build <tool>`.
 
-**Security.** CI runs a dependency audit and gitleaks. `bun run leaks` runs
-the public-mirror leak gate, and the push hook runs it before every
-`git push`.
+**Security.** CI runs a dependency audit. `bun run leaks` looks for secrets and
+personal data with [leakproof](https://github.com/stanlrt/leakproof), in CI and
+before every `git push`.
 
 ## Runtime
 

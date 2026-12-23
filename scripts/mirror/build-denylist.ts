@@ -15,7 +15,7 @@ import {
 	rawEntryHashes,
 	storedEmailHashes,
 } from "./denyHash.ts";
-import { isShapeCovered } from "./gate.ts";
+import { shapeCovered } from "./gate.ts";
 
 const MIN_NAME_WORDS = 2;
 const SKIP_FILE = join(import.meta.dir, "denylist-skip.txt");
@@ -84,13 +84,22 @@ function rawLineProblem(line: string): string | undefined {
  * number only, on a line the gate could not match whole.
  */
 export function rawHashes(lines: string[]): Result<RawResult, Error> {
+	return shapeCovered(lines).andThen((covered) =>
+		uncoveredHashes(lines, covered)
+	);
+}
+
+function uncoveredHashes(
+	lines: string[],
+	covered: boolean[]
+): Result<RawResult, Error> {
 	let skipped = 0;
 	const hashes: string[] = [];
 	for (const [index, line] of lines.entries()) {
 		if (line.trim() === "") continue;
 		const problem = rawLineProblem(line);
 		if (problem !== undefined) return err(rawLineError(index, problem));
-		if (isShapeCovered(line)) {
+		if (covered[index]) {
 			skipped += 1;
 			continue;
 		}
