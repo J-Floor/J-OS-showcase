@@ -57,6 +57,10 @@ jobs:
         if: steps.scope.outputs.affected == 'true'
         run: bunx --bun turbo run typecheck --filter=@j-os/landing-page
 
+      - name: Encoded videos
+        if: steps.scope.outputs.affected == 'true'
+        uses: ./.github/actions/videos
+
       - name: Build website
         if: steps.scope.outputs.affected == 'true'
         env:

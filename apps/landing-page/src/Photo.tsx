@@ -21,7 +21,7 @@ export function Photo(props: {
 				srcset={props.photo.picture.sources.avif}
 				sizes={props.sizes}
 			/>
-			{/* oxlint-disable-next-line jos/responsive-img -- the one place that draws photos, from the sizes the build made */}
+			{/* oxlint-disable-next-line jos/responsive-media -- the one place that draws photos, from the sizes the build made */}
 			<img
 				class={props.class}
 				alt={props.alt}

@@ -246,6 +246,10 @@ jobs:
         if: steps.scope.outputs.docs-only != 'true'
         run: bun run fallow
 
+      - name: Encoded videos
+        if: steps.scope.outputs.docs-only != 'true'
+        uses: ./.github/actions/videos
+
       # Builds run on every PR because Deploy only runs after merge: a broken
       # build would otherwise pass its PR and turn main red.
       - name: Builds

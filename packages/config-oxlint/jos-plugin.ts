@@ -4,10 +4,11 @@
  * `test-names-our-code` reports a test file that imports none of our code and
  * reads no files: it can only test a library or the browser.
  *
- * `responsive-img` reports a raw `<img>`, also inside a `<picture>`: it sends
- * every screen the same file, or files nobody checked. The `Photo` component
- * is the one place that draws photos, from the sizes the build made. An image
- * whose `src` is written as an `.svg` path is ignored.
+ * `responsive-media` reports a raw `<img>`, also inside a `<picture>`, and a
+ * raw `<video>`: it sends every screen the same file, or files nobody checked.
+ * The `Photo` and `LoopingVideo` components are the places that draw them, from
+ * the files the build made. An image whose `src` is written as an `.svg` path
+ * is ignored.
  *
  * `no-hand-rolled-machine` reports
  * a state machine's event that code branches on by hand: a `switch` on the
@@ -31,7 +32,7 @@
  * `includes(event.type)`, and `event["type"]`.
  */
 
-import { responsiveImg } from "./responsive-img.ts";
+import { responsiveMedia } from "./responsive-media.ts";
 
 /** The ESTree node fields the rule reads. Oxlint passes the full AST. */
 export type AstNode = { type: string; parent?: AstNode };
@@ -499,7 +500,7 @@ export default {
 	meta: { name: "jos" },
 	rules: {
 		"no-hand-rolled-machine": rule,
-		"responsive-img": responsiveImg,
+		"responsive-media": responsiveMedia,
 		"test-names-our-code": testNamesOurCode,
 	},
 };

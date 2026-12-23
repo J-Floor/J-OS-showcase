@@ -358,30 +358,26 @@ describe("test-names-our-code", () => {
 	);
 });
 
-const IMG_RULE = "responsive-img";
+const MEDIA_RULE = "responsive-media";
 
-/** One image by how it is written, and whether the rule reports it. */
-const IMAGES: [name: string, source: string, isReported: boolean][] = [
+/** One image or video by how it is written, and whether the rule reports it. */
+const MEDIA: [name: string, source: string, isReported: boolean][] = [
 	["bare", '<img src="/a.webp" alt="" />', true],
 	["dynamic", '<img src={photo} alt="" />', true],
 	["pictured", '<picture><img src="/a.webp" alt="" /></picture>', true],
 	["vector", '<img src="/logo.svg" alt="" />', false],
+	["filmed", "<video src={clip} muted />", true],
+	["looping", '<LoopingVideo files={clip} poster="/p.webp" />', false],
 	["component", '<Photo photo={photo} sizes="100vw" alt="" />', false],
 ];
 
-describe("responsive-img", () => {
-	test.each(IMAGES)(
-		"an image that is %s",
-		async (name, source, isReported) => {
-			const file = `${name}-img.tsx`;
-			writeFileSync(
-				join(folder, file),
-				`export const image = ${source};\n`
-			);
-			const findings = await lint([file], IMG_RULE);
-			expect(findings.map((finding) => finding.code)).toEqual(
-				isReported ? [`jos(${IMG_RULE})`] : []
-			);
-		}
-	);
+describe("responsive-media", () => {
+	test.each(MEDIA)("one that is %s", async (name, source, isReported) => {
+		const file = `${name}-media.tsx`;
+		writeFileSync(join(folder, file), `export const media = ${source};\n`);
+		const findings = await lint([file], MEDIA_RULE);
+		expect(findings.map((finding) => finding.code)).toEqual(
+			isReported ? [`jos(${MEDIA_RULE})`] : []
+		);
+	});
 });

@@ -21,7 +21,7 @@ function Logo(props: { partner: Partner; isCopy?: boolean }) {
 				title={props.partner.name}
 				tabIndex={props.isCopy ? -1 : undefined}
 			>
-				{/* oxlint-disable-next-line jos/responsive-img -- partner logos are small single files */}
+				{/* oxlint-disable-next-line jos/responsive-media -- partner logos are small single files */}
 				<img
 					src={`/assets/partners/${props.partner.file}`}
 					alt={props.isCopy ? "" : props.partner.name}

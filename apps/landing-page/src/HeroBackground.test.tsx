@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import {
 	afterEach,
@@ -12,6 +10,7 @@ import {
 
 import { PHONE_QUERY } from "./breakpoints.ts";
 import { HeroBackground } from "./HeroBackground.tsx";
+import { LoopingVideo } from "./LoopingVideo.tsx";
 
 let playSpy: MockInstance<() => Promise<void>>;
 let pauseSpy: MockInstance<() => void>;
@@ -96,20 +95,23 @@ it("keeps the poster available when autoplay is rejected", async () => {
 		"/assets/hero/poster.webp"
 	);
 });
+const files = {
+	phone: { av1: "/phone.av1.mp4", h264: "/phone.h264.mp4" },
+	wide: { av1: "/wide.av1.mp4", h264: "/wide.h264.mp4" },
+};
 it.each([
-	["a phone", true, "probably", "background-720.av1.mp4"],
-	["a laptop", false, "probably", "background-1080.av1.mp4"],
-	["a phone without AV1", true, "", "background-720.mp4"],
-	["a laptop without AV1", false, "", "background-1080.mp4"],
-] as const)("gives %s its own video", (_name, phone, support, file) => {
+	["a phone", true, "probably", files.phone.av1],
+	["a laptop", false, "probably", files.wide.av1],
+	["a phone without AV1", true, "", files.phone.h264],
+	["a laptop without AV1", false, "", files.wide.h264],
+] as const)("gives %s its own video", (_name, phone, support, url) => {
 	isPhone = phone;
 	vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
 		support
 	);
-	const view = render(() => <HeroBackground />);
+	const view = render(() => <LoopingVideo files={files} poster="/p.webp" />);
 	intersect(true);
 	expect(view.container.querySelector("video")?.getAttribute("src")).toBe(
-		`/assets/hero/${file}`
+		url
 	);
-	expect(existsSync(`public/assets/hero/${file}`)).toBe(true);
 });

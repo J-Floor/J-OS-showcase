@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import {
 	codeHealthCoverage,
 	solidPlugin,
@@ -5,6 +7,10 @@ import {
 } from "@j-os/config-vite";
 import { imagetools } from "vite-imagetools";
 import { defineConfig, type Plugin } from "vitest/config";
+
+import { videos } from "./scripts/videos/plugin.ts";
+
+const REPOSITORY = path.resolve(import.meta.dirname, "../..");
 
 /** Tests read which sizes a photo has, so they get those without encoding a single image. */
 function photoSizesOnly(): Plugin {
@@ -41,6 +47,7 @@ export default defineConfig(({ mode }) => ({
 	plugins: [
 		solidPlugin(mode, { ssr: true }),
 		isTesting ? photoSizesOnly() : imagetools(),
+		videos(REPOSITORY),
 	],
 	resolve: { conditions: ["browser"] },
 	test: {

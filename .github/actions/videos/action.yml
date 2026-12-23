@@ -1,0 +1,17 @@
+# Keeps the website's encoded videos between runs, so a build encodes only a
+# new video or a new setting. Each file sits in a folder named after the
+# original, the settings and the ffmpeg version, so a file restored from
+# another key is either the right one or unused. Run it before a step that
+# builds the website; it saves the videos when the job ends.
+name: "Encoded videos"
+description: "Restores the website's encoded videos, and saves new ones."
+
+runs:
+  using: composite
+  steps:
+    - name: Encoded videos
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/videos
+        key: videos-v1-${{ hashFiles('apps/landing-page/src/videos/**', 'apps/landing-page/scripts/videos/encode.ts', 'apps/landing-page/scripts/videos/ffmpeg.json') }}
+        restore-keys: videos-v1-

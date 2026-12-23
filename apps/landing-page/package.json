@@ -28,6 +28,7 @@
 		"@j-os/config-typescript": "workspace:*",
 		"@j-os/config-vite": "workspace:*",
 		"@j-os/lint-typed": "workspace:*",
+		"@j-os/native": "workspace:*",
 		"@solidjs/testing-library": "catalog:",
 		"@testing-library/jest-dom": "catalog:",
 		"@types/node": "^26.6.11",

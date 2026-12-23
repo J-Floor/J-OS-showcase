@@ -73,6 +73,7 @@ function Scanner(props: ScannerProps): JSX.Element {
 					</span>
 				</Dialog.Description>
 			</Dialog.Header>
+			{/* oxlint-disable-next-line jos/responsive-media -- it shows the camera, not a file */}
 			<video
 				ref={setVideoElement}
 				class={styles.video}

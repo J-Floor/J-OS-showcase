@@ -178,7 +178,7 @@ function PictureControl(props: {
 				<Show when={url.data()}>
 					{(source) => (
 						<div class={styles.preview}>
-							{/* oxlint-disable-next-line jos/responsive-img -- an uploaded picture has one file */}
+							{/* oxlint-disable-next-line jos/responsive-media -- an uploaded picture has one file */}
 							<img
 								class={styles.image}
 								src={source()}

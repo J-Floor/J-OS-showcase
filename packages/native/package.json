@@ -8,6 +8,7 @@
 			"types": "./src/index.d.ts",
 			"default": "./src/index.js"
 		},
+		"./download": "./src/download.ts",
 		"./solid": {
 			"types": "./src/solid.d.ts",
 			"default": "./src/solid.js"

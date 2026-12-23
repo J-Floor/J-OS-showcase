@@ -24,20 +24,22 @@ function isSvg(element: JsxOpeningNode): boolean {
 	return typeof source === "string" && source.endsWith(".svg");
 }
 
-/** The `responsive-img` rule, described in jos-plugin.ts. */
-export const responsiveImg = {
+/** The `responsive-media` rule, described in jos-plugin.ts. */
+export const responsiveMedia = {
 	meta: {
 		type: "problem",
 		messages: {
-			raw: "Show this image with the Photo component, which gives each screen a file of its size. A raw <img> sends every screen the same file.",
+			img: "Show this image with the Photo component, which gives each screen a file of its size. A raw <img> sends every screen the same file.",
+			video: "Play this video with the LoopingVideo component, which gives each screen a file of its size. A raw <video> sends every screen the same file.",
 		},
 	},
 	create(context: RuleContext) {
 		return {
 			JSXOpeningElement(node: AstNode) {
 				const element = node as JsxOpeningNode;
-				if (element.name.name !== "img" || isSvg(element)) return;
-				context.report({ node, messageId: "raw", data: {} });
+				const { name } = element.name;
+				if (name === "video" || (name === "img" && !isSvg(element)))
+					context.report({ node, messageId: name, data: {} });
 			},
 		};
 	},
