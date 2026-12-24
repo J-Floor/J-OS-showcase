@@ -49,6 +49,7 @@ function OpeningWho(
 ): JSX.Element {
 	const opener = useRecordOpener(() => props.href);
 	return (
+		// oxlint-disable-next-line react/forbid-elements -- a whole-row button that is also the morph opener and hover-intent target; Button's styles would fight the row
 		<button
 			type="button"
 			class={styles.open}
@@ -80,6 +81,7 @@ export function PersonListItem(props: PersonListItemProps): JSX.Element {
 	const trailing = children(() => props.children);
 	function row(attributes: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
 		return (
+			// oxlint-disable-next-line jos/no-hidden-role -- the attributes are Morph's asChild bag, which the row must pass on as it is; the rule cannot see into it
 			<div {...attributes} class={styles.row}>
 				<Show
 					when={props.href}

@@ -66,6 +66,7 @@ export function HostSelectCell(props: { row: PersonRow }): JSX.Element {
 				<Show
 					when={engaged()}
 					fallback={
+						// oxlint-disable-next-line react/forbid-elements -- a full-width cell placeholder that opens the picker on Enter and Space; Button would add its own padding and look
 						<button
 							type="button"
 							class={styles.placeholder}

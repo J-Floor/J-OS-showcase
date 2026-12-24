@@ -47,6 +47,7 @@ export function Blank(props: BlankProps): JSX.Element {
 				<span class={styles.sizer} aria-hidden="true">
 					{sizerText(props.value, props.placeholder)}
 				</span>
+				{/* oxlint-disable-next-line react/forbid-elements -- a blank as wide as its text, where the browser's autofill must fill it; Input would change the size */}
 				<input
 					class={styles.input}
 					type={props.type ?? "text"}
@@ -109,6 +110,7 @@ export function StageBlank<Value extends string>(
 				>
 					{shown()}
 				</span>
+				{/* oxlint-disable-next-line react/forbid-elements -- a select sized to its text inside the letter blank, and the phone's own picker opens for it; Select would change the size */}
 				<select
 					class={styles.select}
 					aria-label={props.label}
@@ -153,6 +155,7 @@ export function LongBlank(props: {
 			<span class={styles.sizer} aria-hidden="true">
 				{`${sizerText(props.value, props.placeholder)} `}
 			</span>
+			{/* oxlint-disable-next-line react/forbid-elements -- a textarea that grows with its text, inside the letter's width-follows-text blank; TextArea would change the size */}
 			<textarea
 				rows={2}
 				maxlength={props.maxLength}

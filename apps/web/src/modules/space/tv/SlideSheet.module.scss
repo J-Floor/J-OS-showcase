@@ -16,10 +16,6 @@
 	border-radius: var(--jf-radius-container);
 }
 
-.fileInput {
-	display: none;
-}
-
 .hint {
 	@include typo.jf-typo-body-small;
 

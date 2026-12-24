@@ -89,6 +89,7 @@ function AgreementValue(props: {
 	const agreement = useOpenAgreement();
 	return (
 		<Status status={props.line.tone}>
+			{/* oxlint-disable-next-line react/forbid-elements -- an underlined bare-button text link inside a Status; Button has no link-text look */}
 			<button
 				type="button"
 				class={styles.link}

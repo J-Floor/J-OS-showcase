@@ -29,10 +29,6 @@
 	gap: var(--jf-spacing-near);
 }
 
-.fileInput {
-	display: none;
-}
-
 .hint {
 	@include typo.jf-typo-body-small;
 

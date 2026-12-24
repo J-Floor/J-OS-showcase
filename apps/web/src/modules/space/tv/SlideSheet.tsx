@@ -15,6 +15,7 @@ import {
 	TV_LIMITS,
 } from "../../../../convex/lib/tv/constants.ts";
 import { NAME_MAX } from "../../../../convex/lib/validate.ts";
+import { FileInput } from "../../../shared/components/FileInput.tsx";
 import { useQuery } from "../../../shared/data/useQuery.ts";
 import { EntitySheetHeader } from "../../../shared/entity/EntitySheetHeader.tsx";
 import { SheetFooter } from "../../../shared/entity/SheetFooter.tsx";
@@ -61,17 +62,13 @@ function FilePicker(props: {
 				if (dropped) props.onPick(dropped);
 			}}
 		>
-			<input
-				ref={input}
-				class={styles.fileInput}
-				type="file"
-				accept={FILE_ACCEPT}
-				aria-label="Slide file"
-				onChange={(event) => {
-					const chosen = event.currentTarget.files?.[0];
-					event.currentTarget.value = "";
-					if (chosen) props.onPick(chosen);
+			<FileInput
+				ref={(element) => {
+					input = element;
 				}}
+				accept={FILE_ACCEPT}
+				label="Slide file"
+				onPick={props.onPick}
 			/>
 			<Button
 				variant="secondary"

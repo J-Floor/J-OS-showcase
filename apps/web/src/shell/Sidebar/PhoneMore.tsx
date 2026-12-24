@@ -29,6 +29,7 @@ export function MoreButton(props: {
 		);
 	}
 	return (
+		// oxlint-disable-next-line react/forbid-elements -- a bottom-nav item with its own morph slot and nav look; Button would change the look
 		<button
 			type="button"
 			class={`${styles.item} ${styles.more}`}

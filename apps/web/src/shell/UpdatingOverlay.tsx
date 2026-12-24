@@ -61,6 +61,7 @@ export function UpdatingOverlay(props: { onLogoComplete: () => void }) {
 				>
 					<div
 						class={styles.progress}
+						// oxlint-disable-next-line jos/no-hidden-role -- the logo itself is the bar; Ark's Progress puts the role on its track, not around the logo, and the test pins the logo as the bar
 						role="progressbar"
 						aria-label="Download progress"
 						aria-valuenow={

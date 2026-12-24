@@ -3,6 +3,7 @@ import {
 	Input,
 	Kbd,
 	NumberInput,
+	Tooltip,
 	fieldColumn,
 	type EnumOption,
 	type JfColumnDefinition,
@@ -150,13 +151,22 @@ export function NotesCell(props: {
 		<div class={styles.noteCell} data-note-cell>
 			<Show when={latestNote(props.row)}>
 				{(entry) => (
-					<div class={styles.latest} title={entry().text}>
-						<Avatar
-							name={noteAuthor(props.row, entry().authorId)}
-							class={styles.noteAvatar}
-						/>
-						<span class={styles.latestText}>{entry().text}</span>
-					</div>
+					<Tooltip.Anchor
+						label={
+							<span class={styles.wholeNote}>{entry().text}</span>
+						}
+						triggerTabIndex={0}
+					>
+						<div class={styles.latest}>
+							<Avatar
+								name={noteAuthor(props.row, entry().authorId)}
+								class={styles.noteAvatar}
+							/>
+							<span class={styles.latestText}>
+								{entry().text}
+							</span>
+						</div>
+					</Tooltip.Anchor>
 				)}
 			</Show>
 			<Input

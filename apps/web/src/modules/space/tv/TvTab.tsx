@@ -176,6 +176,7 @@ function DragHandle(props: {
 	return (
 		// The activators sit on a wrapper: IconButton's tooltip puts its own
 		// pointer handlers on the button and would replace them there.
+		// oxlint-disable-next-line jos/no-hidden-role -- the drag library's activators are pointer and key handlers only; they carry no role or title
 		<span class={styles.grip} {...props.activators}>
 			<IconButton tooltipLabel={`Drag ${props.title} to reorder`}>
 				{ICONS.reorder}

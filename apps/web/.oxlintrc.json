@@ -75,6 +75,158 @@
 					}
 				]
 			}
+		},
+		{
+			"files": ["src/**/*.tsx"],
+			"excludeFiles": ["src/**/*.test.tsx"],
+			"rules": {
+				"react/forbid-elements": [
+					"error",
+					{
+						"forbid": [
+							{
+								"element": "input",
+								"message": "Use the design system's `Input`, `SearchInput`, `NumberInput`, `Combobox`, `DatePicker`, `TimePicker`, `Checkbox` or `Switch`. For a custom look, build on the Ark part (`Field.Input`, `Combobox.Input`), so keyboard and screen reader support come with it. For a file, use `FileInput` from src/shared/components."
+							},
+							{
+								"element": "button",
+								"message": "Use the design system's `Button`, `IconButton`, `ProgressButton` or `ToggleChip`."
+							},
+							{
+								"element": "select",
+								"message": "Use the design system's `Select` or `Combobox`. For a custom look, build on the Ark part (`Select.Trigger`), so keyboard and screen reader support come with it."
+							},
+							{
+								"element": "datalist",
+								"message": "Use the design system's `Combobox`, which lists its options itself."
+							},
+							{
+								"element": "textarea",
+								"message": "Use the design system's `TextArea`. For a custom look, build on the Ark part (`Field.Textarea`), so keyboard and screen reader support come with it."
+							},
+							{
+								"element": "dialog",
+								"message": "Use the design system's `Dialog` or `Sheet`. For a custom look, build on the Ark part (`Dialog.Content`), so focus and keyboard support come with it."
+							},
+							{
+								"element": "table",
+								"message": "Use the design system's `Table`."
+							},
+							{
+								"element": "progress",
+								"message": "Use the design system's `ProgressBar`."
+							},
+							{
+								"element": "details",
+								"message": "Use the design system's `Accordion`. For a custom look, build on the Ark part (`Accordion.Item`), so keyboard support comes with it."
+							},
+							{
+								"element": "menu",
+								"message": "Use the design system's `Menu`. For a custom look, build on the Ark part (`Menu.Trigger`), so keyboard support comes with it."
+							},
+							{
+								"element": "kbd",
+								"message": "Use the design system's `Kbd`."
+							},
+							{
+								"element": "code",
+								"message": "Use the design system's `InlineCode`."
+							},
+							{
+								"element": "mark",
+								"message": "Use the design system's `Highlight`."
+							}
+						]
+					}
+				],
+				"react/forbid-dom-props": [
+					"error",
+					{
+						"forbid": [
+							{
+								"propName": "title",
+								"message": "Use the design system's `Tooltip.Anchor`: the browser's own tooltip does not show on touch or keyboard focus."
+							}
+						]
+					}
+				],
+				"jos/no-hidden-role": [
+					"error",
+					{
+						"roles": [
+							{
+								"values": ["dialog", "alertdialog"],
+								"message": "Use the design system's `Dialog` or `Sheet`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": [
+									"menu",
+									"menubar",
+									"menuitem",
+									"menuitemcheckbox",
+									"menuitemradio"
+								],
+								"message": "Use the design system's `Menu`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["tab", "tablist", "tabpanel"],
+								"message": "Use the design system's `Tabs`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["switch"],
+								"message": "Use the design system's `Switch`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["checkbox"],
+								"message": "Use the design system's `Checkbox`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["button"],
+								"message": "Use the design system's `Button` or `IconButton`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["textbox"],
+								"message": "Use the design system's `Input` or `TextArea`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["searchbox"],
+								"message": "Use the design system's `SearchInput`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["spinbutton"],
+								"message": "Use the design system's `NumberInput`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["combobox", "listbox", "option"],
+								"message": "Use the design system's `Combobox` or `Select`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["radio", "radiogroup"],
+								"message": "Use the design system's `Segment`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["tooltip"],
+								"message": "Use the design system's `Tooltip`: it brings the role, the keyboard and the focus with it."
+							},
+							{
+								"values": ["progressbar"],
+								"message": "Use the design system's `ProgressBar`: it brings the role and its values with it."
+							},
+							{
+								"values": [
+									"table",
+									"grid",
+									"row",
+									"cell",
+									"gridcell",
+									"columnheader"
+								],
+								"message": "Use the design system's `Table`: it brings the role, the keyboard and the focus with it."
+							}
+						]
+					}
+				]
+			}
 		}
 	]
 }

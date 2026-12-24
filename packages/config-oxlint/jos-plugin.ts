@@ -4,6 +4,10 @@
  * `test-names-our-code` reports a test file that imports none of our code and
  * reads no files: it can only test a library or the browser.
  *
+ * `no-hidden-role` reports a `role` that is not fixed text, or one a design
+ * system component replaces, and a spread on a plain element that can hide a
+ * `role`. See no-hidden-role.ts.
+ *
  * `responsive-media` reports a raw `<img>`, also inside a `<picture>`, and a
  * raw `<video>`: it sends every screen the same file, or files nobody checked.
  * The `Photo` and `LoopingVideo` components are the places that draw them, from
@@ -32,6 +36,7 @@
  * `includes(event.type)`, and `event["type"]`.
  */
 
+import { noHiddenRole } from "./no-hidden-role.ts";
 import { responsiveMedia } from "./responsive-media.ts";
 
 /** The ESTree node fields the rule reads. Oxlint passes the full AST. */
@@ -95,6 +100,8 @@ type Scope = { set: Map<string, Variable>; upper: Scope | null };
 /** The parts of oxlint's rule context the rule uses. */
 export type RuleContext = {
 	sourceCode: { getScope(node: AstNode): Scope };
+	/** The rule's options from the config, as oxlint passes them. */
+	options?: unknown[];
 	report(diagnostic: {
 		node: AstNode;
 		messageId: string;
@@ -500,6 +507,7 @@ export default {
 	meta: { name: "jos" },
 	rules: {
 		"no-hand-rolled-machine": rule,
+		"no-hidden-role": noHiddenRole,
 		"responsive-media": responsiveMedia,
 		"test-names-our-code": testNamesOurCode,
 	},

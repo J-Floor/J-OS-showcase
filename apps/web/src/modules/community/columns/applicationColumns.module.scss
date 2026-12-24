@@ -30,6 +30,16 @@
 	text-overflow: ellipsis;
 }
 
+/* The note in its tooltip: its own line breaks, and at most twelve lines. */
+.wholeNote {
+	display: -webkit-box;
+	overflow: hidden;
+	white-space: pre-line;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 12;
+	line-clamp: 12;
+}
+
 /* Holds the score field so its peek chip can sit in the corner without shifting
    layout. */
 .scoreCell {

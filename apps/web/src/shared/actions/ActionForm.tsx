@@ -23,6 +23,7 @@ export function ActionForm<Target>(props: {
 				void runAction(props.action, props.target);
 			}}
 		>
+			{/* oxlint-disable-next-line react/forbid-elements -- hidden implicit-submit button so Enter submits the form; Button would render visible */}
 			<button type="submit" hidden tabIndex={-1} aria-hidden="true" />
 			{props.children}
 		</form>

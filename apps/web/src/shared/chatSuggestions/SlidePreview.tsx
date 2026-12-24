@@ -32,6 +32,7 @@ export function SlidePreview(props: { srcdoc: string }) {
 		>
 			<iframe
 				class={styles.slide}
+				// oxlint-disable-next-line react/forbid-dom-props -- an iframe's title is its accessible name; a tooltip cannot name it
 				title="Slide preview"
 				tabIndex={-1}
 				sandbox="allow-same-origin"

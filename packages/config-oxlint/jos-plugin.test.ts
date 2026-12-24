@@ -258,7 +258,8 @@ let folder = "";
  *  JSON findings. */
 async function lint(
 	files: string[],
-	rule = "no-hand-rolled-machine"
+	rule = "no-hand-rolled-machine",
+	options?: unknown
 ): Promise<Finding[]> {
 	const command = oxlintCommand();
 	if (command.isErr()) throw command.error;
@@ -268,7 +269,10 @@ async function lint(
 		JSON.stringify({
 			categories: { correctness: "off" },
 			jsPlugins: [PLUGIN_PATH],
-			rules: { [`jos/${rule}`]: "error" },
+			rules: {
+				[`jos/${rule}`]:
+					options === undefined ? "error" : ["error", options],
+			},
 		})
 	);
 	const proc = Bun.spawn({
@@ -379,5 +383,148 @@ describe("responsive-media", () => {
 		expect(findings.map((finding) => finding.code)).toEqual(
 			isReported ? [`jos(${MEDIA_RULE})`] : []
 		);
+	});
+});
+
+const HIDDEN_ROLE_RULE = "no-hidden-role";
+const HIDDEN_ROLE_ID = `jos(${HIDDEN_ROLE_RULE})`;
+const ROLE_GROUPS = {
+	roles: [
+		{ values: ["dialog", "alertdialog"], message: "LISTED: use Dialog." },
+	],
+};
+const SPREAD_TEXT = "Write the props out";
+const NOT_FIXED_TEXT = "Give `role` fixed text";
+
+/** Each refused form, with the text its message must hold. */
+const HIDDEN_ROLE_REFUSED: [name: string, source: string, text: string][] = [
+	["variable role", "<div role={kind} />", NOT_FIXED_TEXT],
+	["template with a value", "<div role={`a${kind}`} />", NOT_FIXED_TEXT],
+	["call result", "<div role={pick()} />", NOT_FIXED_TEXT],
+	[
+		"condition with a variable",
+		'<div role={failed ? "alert" : kind} />',
+		NOT_FIXED_TEXT,
+	],
+	[
+		"and with a variable on the right",
+		"<div role={ok && kind} />",
+		NOT_FIXED_TEXT,
+	],
+	[
+		"nullish with a variable",
+		'<div role={kind ?? "status"} />',
+		NOT_FIXED_TEXT,
+	],
+	["listed string", '<div role="dialog" />', "LISTED"],
+	[
+		"listed inside a condition",
+		'<div role={a ? "status" : "dialog"} />',
+		"LISTED",
+	],
+	["object role key", "<div {...{ role: kind }} />", NOT_FIXED_TEXT],
+	["spread of a parameter", "<div {...props} />", SPREAD_TEXT],
+	["spread of a member", "<div {...a.b} />", SPREAD_TEXT],
+	["listed text with a type", '<div role={"dialog" as const} />', "LISTED"],
+	["listed attr:role", '<div attr:role="dialog" />', "LISTED"],
+	["attr:title", '<div attr:title="x" />', "Tooltip.Anchor"],
+	[
+		"title in a spread object",
+		'<div {...{ title: "x" }} />',
+		"Tooltip.Anchor",
+	],
+	["variable behind a check", "<div {...(isOpen && rest)} />", SPREAD_TEXT],
+	[
+		"spread condition with a parameter",
+		"<div {...(ok ? { id: 1 } : props)} />",
+		SPREAD_TEXT,
+	],
+	[
+		"component role from the design system",
+		'import { Card } from "@j-os/design-system";\nexport const x = <Card role={kind} />;',
+		NOT_FIXED_TEXT,
+	],
+	[
+		"listed role on a design-system component",
+		'import { Card } from "@j-os/design-system";\nexport const x = <Card role="dialog" />;',
+		"LISTED",
+	],
+	[
+		"member of a design-system component",
+		'import { Card } from "@j-os/design-system";\nexport const x = <Card.Root role="dialog" />;',
+		"LISTED",
+	],
+	[
+		"aliased design-system import",
+		'import { Card as Panel } from "@j-os/design-system";\nexport const x = <Panel role="dialog" />;',
+		"LISTED",
+	],
+	[
+		"Ark subpath import",
+		'import { Dialog } from "@ark-ui/solid/dialog";\nexport const x = <Dialog role={kind} />;',
+		NOT_FIXED_TEXT,
+	],
+];
+
+/** Each allowed form: the rule says nothing about it. */
+const HIDDEN_ROLE_ALLOWED: [name: string, source: string][] = [
+	["fixed attribute", '<div role="status" />'],
+	["fixed expression", '<div role={"status"} />'],
+	["fixed template", "<div role={`status`} />"],
+	["undefined", "<div role={undefined} />"],
+	["condition of fixed texts", '<div role={failed ? "alert" : "status"} />'],
+	[
+		"nested condition of fixed texts",
+		'<div role={a ? (b ? "status" : "alert") : "status"} />',
+	],
+	["and with fixed right side", '<div role={ok && "status"} />'],
+	[
+		"fixed role on a design-system component",
+		'import { Card } from "@j-os/design-system";\nexport const x = <Card role="status" />;',
+	],
+	[
+		"component outside the design system",
+		'import { AbilityProvider } from "./ability.tsx";\nexport const x = <AbilityProvider role="board" />;',
+	],
+	["fixed text with a type", '<div role={"status" as const} />'],
+	[
+		"typed condition",
+		'<div role={(ok ? "status" : "alert") satisfies string} />',
+	],
+	["spread behind a check", '<div {...(isOpen && { "data-x": "" })} />'],
+	["written-out spread without role", '<div {...{ "data-x": "" }} />'],
+	[
+		"imported spread",
+		'import { morphTitle } from "./morph.ts";\nexport const x = <div {...morphTitle} />;',
+	],
+	["call spread", "<div {...morphPart(field)} />"],
+	["call spread of a member", "<div {...rootProps()} />"],
+	[
+		"condition of allowed spreads",
+		'import { a } from "./a.ts";\nexport const x = <div {...(ok ? a : { id: 1 })} />;',
+	],
+	[
+		"spread on a design-system component",
+		'import { Card } from "@j-os/design-system";\nexport const x = <Card {...props} />;',
+	],
+];
+
+describe("no-hidden-role refuses", () => {
+	test.each(HIDDEN_ROLE_REFUSED)("%s", async (name, source, text) => {
+		const file = `hidden-${name.replaceAll(/\W+/g, "-")}.tsx`;
+		writeFileSync(join(folder, file), `${source}\n`);
+		const findings = await lint([file], HIDDEN_ROLE_RULE, ROLE_GROUPS);
+		expect(findings.map((finding) => finding.code)).toEqual([
+			HIDDEN_ROLE_ID,
+		]);
+		expect(findings[0]?.message).toContain(text);
+	});
+});
+
+describe("no-hidden-role allows", () => {
+	test.each(HIDDEN_ROLE_ALLOWED)("%s", async (name, source) => {
+		const file = `allowed-${name.replaceAll(/\W+/g, "-")}.tsx`;
+		writeFileSync(join(folder, file), `${source}\n`);
+		expect(await lint([file], HIDDEN_ROLE_RULE, ROLE_GROUPS)).toEqual([]);
 	});
 });

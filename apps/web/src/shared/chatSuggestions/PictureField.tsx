@@ -6,6 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TV_IMAGE_ACCEPT } from "../../../convex/lib/tv/constants.ts";
 import { ignoreFailure } from "../../lib/call.ts";
+import { FileInput } from "../components/FileInput.tsx";
 import { useQuery } from "../data/useQuery.ts";
 import { InlineError } from "../InlineError.tsx";
 import { uploadPictureFile } from "../pictureUpload.ts";
@@ -159,17 +160,15 @@ export function PictureField(props: {
 				)}
 			</Show>
 			<div class={styles.actions}>
-				<input
-					ref={input}
-					class={styles.fileInput}
-					type="file"
+				<FileInput
+					ref={(element) => {
+						input = element;
+					}}
 					accept={TV_IMAGE_ACCEPT}
-					aria-label={`${props.label} file`}
+					label={`${props.label} file`}
 					disabled={props.picture.isUploading()}
-					onChange={(event) => {
-						const chosen = event.currentTarget.files?.[0];
-						event.currentTarget.value = "";
-						if (chosen) props.picture.choose(chosen);
+					onPick={(chosen) => {
+						props.picture.choose(chosen);
 					}}
 				/>
 				<Show

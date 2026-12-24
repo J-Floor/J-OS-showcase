@@ -1,4 +1,4 @@
-import { Chart, EmptyState, Status } from "@j-os/design-system";
+import { Chart, EmptyState, Status, Tooltip } from "@j-os/design-system";
 import { useSearchParams } from "@solidjs/router";
 import { useAction } from "convex-solidjs";
 import {
@@ -127,9 +127,13 @@ function createAutoRefresh(
 /** A name in a figure tile: its own type, one line, the full name on hover. */
 function CountryValue(props: { name: string }): JSX.Element {
 	return (
-		<span class={styles.textValue} title={props.name}>
-			{props.name}
-		</span>
+		<Tooltip.Anchor
+			label={props.name}
+			class={styles.countryAnchor}
+			triggerTabIndex={0}
+		>
+			<span class={styles.textValue}>{props.name}</span>
+		</Tooltip.Anchor>
 	);
 }
 

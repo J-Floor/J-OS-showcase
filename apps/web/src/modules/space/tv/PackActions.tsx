@@ -12,6 +12,7 @@ import {
 	TV_PACK_ZIP_TYPES,
 } from "../../../../convex/lib/tv/constants.ts";
 import { call } from "../../../lib/call.ts";
+import { FileInput } from "../../../shared/components/FileInput.tsx";
 import { useConfirm } from "../../../shared/confirm.tsx";
 import {
 	createActionError,
@@ -178,17 +179,13 @@ export function PackActions(props: {
 
 	return (
 		<section class={styles.pack}>
-			<input
-				ref={input}
-				class={styles.fileInput}
-				type="file"
-				accept=".zip,application/zip"
-				aria-label="Pack file"
-				onChange={(event) => {
-					const chosen = event.currentTarget.files?.[0];
-					event.currentTarget.value = "";
-					if (chosen) void upload(chosen);
+			<FileInput
+				ref={(element) => {
+					input = element;
 				}}
+				accept=".zip,application/zip"
+				label="Pack file"
+				onPick={(chosen) => void upload(chosen)}
 			/>
 			<Button
 				variant="secondary"

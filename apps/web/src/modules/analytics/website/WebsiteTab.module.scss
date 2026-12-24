@@ -7,6 +7,12 @@
 	@include insights.insights-page;
 }
 
+/* The tooltip's span around a country name: a block, so the name still fills the tile and cuts with an ellipsis. */
+.countryAnchor {
+	display: block;
+	min-inline-size: 0;
+}
+
 /* A word in a tile built for figures: sans heading type on one line, so a long
    country name fits the column instead of running out of it. */
 .textValue {

@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TV_IMAGE_ACCEPT } from "../../../convex/lib/tv/constants.ts";
 import { call, type ClientError } from "../../lib/call.ts";
+import { FileInput } from "../../shared/components/FileInput.tsx";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import {
 	type CardMode,
@@ -196,18 +197,14 @@ function PictureControl(props: {
 					}
 				>
 					<div class={styles.actions}>
-						<input
-							ref={input}
-							class={styles.fileInput}
-							type="file"
+						<FileInput
+							ref={(element) => {
+								input = element;
+							}}
 							accept={TV_IMAGE_ACCEPT}
 							disabled={picture.isBusy()}
-							aria-label="Event picture file"
-							onChange={(event) => {
-								const chosen = event.currentTarget.files?.[0];
-								event.currentTarget.value = "";
-								if (chosen) void picture.upload(chosen);
-							}}
+							label="Event picture file"
+							onPick={(chosen) => void picture.upload(chosen)}
 						/>
 						<Button
 							variant="secondary"

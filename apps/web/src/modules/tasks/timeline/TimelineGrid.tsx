@@ -203,6 +203,7 @@ function TimelineBarView(
 							props.barDrag.barWidth(props.bar, props.timeline())
 						),
 					}}
+					// oxlint-disable-next-line react/forbid-dom-props -- the bar is placed absolutely and dragged: a tooltip would need a wrapper around it, or its own pointer handlers and styles on it
 					title={props.bar.name}
 					onPointerDown={(event) => {
 						props.barDrag.barPointerDown(event, props.bar);

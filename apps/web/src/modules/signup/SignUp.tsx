@@ -137,6 +137,7 @@ export function SignUp() {
 					<SubmitErrorBanner message={form.problem()} />
 
 					<div class={styles.foot}>
+						{/* oxlint-disable-next-line react/forbid-elements -- the board's submit pill in the letter palette; Button's pill variant has other colours and font */}
 						<button
 							type="submit"
 							class={styles.pill}

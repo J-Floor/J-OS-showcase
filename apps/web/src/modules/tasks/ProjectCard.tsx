@@ -27,6 +27,7 @@ export function ProjectCard(props: {
 			onHoverIntent={props.onHoverIntent}
 			morphId={props.id}
 			asChild={(card) => (
+				// oxlint-disable-next-line react/forbid-elements -- the whole card is the button, and Card draws its look; Button would add its own look over it
 				<button
 					{...card()}
 					type="button"
