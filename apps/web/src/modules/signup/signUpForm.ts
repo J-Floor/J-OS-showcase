@@ -4,8 +4,8 @@ import { createMemo, createSignal } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { MAX_LINKS } from "../../../convex/lib/safeUrl.ts";
 import { call } from "../../lib/call.ts";
-import { getCaptchaToken } from "../../shared/publicForm/captchaToken.ts";
 import type { SignUpPrefill } from "../../shared/publicForm/signUpPrefill.ts";
+import type { Captcha } from "../../shared/publicForm/turnstile.ts";
 import { buildLinks } from "../../shared/venture/links.ts";
 import type {
 	FundingStage,
@@ -166,7 +166,8 @@ function focusSubmit(form: HTMLFormElement) {
  *  reads where the sheet is on screen, taken once the server accepts. */
 export function createSignUpForm(
 	prefill: SignUpPrefill,
-	sheetBox: () => SheetBox | undefined
+	sheetBox: () => SheetBox | undefined,
+	captcha: Captcha
 ) {
 	const submit = useAction(api.applications.submitApplication);
 	const fields = createSignUpFields(prefill);
@@ -219,7 +220,7 @@ export function createSignUpForm(
 		}
 
 		send({ type: "submit", isValid: true });
-		const token = await getCaptchaToken("signup");
+		const token = await captcha.takeToken();
 		if (token.isErr()) {
 			refuse(form, SUBMIT_FAILED);
 			return;

@@ -81,18 +81,46 @@ beforeEach(() => {
 	}));
 	window.scrollTo = scrollTo;
 	scrollTo.mockClear();
-	window.grecaptcha = {
-		ready: (callback) => {
-			callback();
-		},
-		execute: () => Promise.resolve("captcha-token"),
-	};
+	answerTurnstile((options) => {
+		options.callback("captcha-token");
+	});
 });
 
 afterEach(() => {
 	cleanup();
-	delete window.grecaptcha;
+	delete window.turnstile;
+	for (const script of document.head.querySelectorAll("script")) {
+		script.remove();
+	}
 });
+
+const TURNSTILE_SCRIPT =
+	"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+/** A fake window.turnstile that answers each widget on the next tick, as the
+ *  real widget does after its challenge. */
+function answerTurnstile(answer: (options: TurnstileRenderOptions) => void) {
+	window.turnstile = {
+		render: (_container, options) => {
+			queueMicrotask(() => {
+				answer(options);
+			});
+			return "widget-1";
+		},
+		remove: () => null,
+		reset: () => null,
+	};
+}
+
+/** Renders the page, then lets the Turnstile script load: the real loader
+ *  renders only after the script's load event. */
+function renderSignUp() {
+	const page = render(() => <SignUp />);
+	document.head
+		.querySelector(`script[src="${TURNSTILE_SCRIPT}"]`)
+		?.dispatchEvent(new Event("load"));
+	return page;
+}
 
 function type(label: string, value: string) {
 	fireEvent.input(screen.getByLabelText(label), { target: { value } });
@@ -167,7 +195,7 @@ test("prefills first name, last name, and email from navigation state", () => {
 		email: "a@example.com",
 	};
 
-	render(() => <SignUp />);
+	renderSignUp();
 
 	expect(screen.getByLabelText("First name")).toHaveValue("A");
 	expect(screen.getByLabelText("Last name")).toHaveValue("B");
@@ -175,7 +203,7 @@ test("prefills first name, last name, and email from navigation state", () => {
 });
 
 test("leaves the fields blank and editable when there is no navigation state", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	expect(screen.getByLabelText("First name")).toHaveValue("");
 	expect(screen.getByLabelText("Last name")).toHaveValue("");
@@ -186,7 +214,7 @@ test("leaves the fields blank and editable when there is no navigation state", (
 });
 
 test("the email hint says it is the login, and the team hint says to apply separately", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	expect(
 		screen.getByText(
@@ -199,7 +227,7 @@ test("the email hint says it is the login, and the team hint says to apply separ
 });
 
 test("the whole submit flow sends the answers and the captcha token, then says the email explains what to do", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	type("Who referred you? (optional)", "Mary Somerville");
 	await fillIndustry();
@@ -232,7 +260,7 @@ test("the whole submit flow sends the answers and the captcha token, then says t
 });
 
 test("an invalid submit lists each wrong field under its paragraph and moves focus to the first", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	submit();
 
@@ -250,7 +278,7 @@ test("an invalid submit lists each wrong field under its paragraph and moves foc
 });
 
 test("a wrong field is described by the paragraph's list of its problems", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	submit();
 	await screen.findByText("First name: Required.");
@@ -268,7 +296,7 @@ test("a wrong field is described by the paragraph's list of its problems", async
 });
 
 test("each blank stops at the server's limit for its answer", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	expect(limit("First name")).toBe(String(NAME_MAX));
 	expect(limit("Last name")).toBe(String(NAME_MAX));
@@ -287,7 +315,7 @@ test("each blank stops at the server's limit for its answer", () => {
 
 test("a refused server call puts focus back on the submit button", async () => {
 	mutateAsync.mockRejectedValueOnce(new Error("boom"));
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	await fillIndustry();
 	screen.getByLabelText("First name").focus();
@@ -304,9 +332,32 @@ test("a refused server call puts focus back on the submit button", async () => {
 	).toHaveFocus();
 });
 
+test("a failed Turnstile check shows the message, keeps every answer, and sends nothing", async () => {
+	answerTurnstile((options) => {
+		options["error-callback"]("110200");
+	});
+	renderSignUp();
+	fillLetter();
+	await fillIndustry();
+
+	submit();
+
+	expect(
+		await screen.findByText(
+			"Something went wrong submitting your application. Please try again."
+		)
+	).toBeInTheDocument();
+	expect(mutateAsync).not.toHaveBeenCalled();
+	expect(screen.getByLabelText("First name")).toHaveValue("Ada");
+	expect(
+		screen.getByLabelText("Why do you want to join J floor?")
+	).toHaveValue("To build.");
+	expect(folding.props).toBeNull();
+});
+
 test("a refused server call shows the message and keeps every answer", async () => {
 	mutateAsync.mockRejectedValueOnce(new Error("boom"));
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	await fillIndustry();
 
@@ -327,7 +378,7 @@ test("a refused server call shows the message and keeps every answer", async () 
 
 test("while the application is sent the form is disabled, and a second submit sends nothing", async () => {
 	mutateAsync.mockImplementation(() => new Promise(() => null));
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	await fillIndustry();
 
@@ -351,7 +402,7 @@ test("while the application is sent the form is disabled, and a second submit se
 });
 
 test("a second link appears once the first has a value, and typing in it keeps the same field and focus", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	expect(screen.queryAllByLabelText(LINK_LABEL)).toHaveLength(0);
 
 	type(
@@ -369,7 +420,7 @@ test("a second link appears once the first has a value, and typing in it keeps t
 });
 
 test("an invalid link is refused and listed under the contact paragraph", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	type("Link to your profile (LinkedIn, X, GitHub, or site)", "not-a-url");
 
@@ -387,7 +438,7 @@ test("an invalid link is refused and listed under the contact paragraph", async 
 });
 
 test("team size keeps only digits, up to three", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	type("Team size", "1a2-3456");
 
@@ -395,7 +446,7 @@ test("team size keeps only digits, up to three", () => {
 });
 
 test("industries can be picked by searching, several in a row, with the list still open", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fireEvent.click(screen.getByRole("button", { name: INDUSTRY }));
 
 	await pickIndustry("AI", "AI / ML");
@@ -454,7 +505,7 @@ test("the industry list works from the keyboard: arrows, search, Enter for sever
 });
 
 test("the industry trigger's name says it is required and what is picked", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	expect(screen.getByRole("button", { name: INDUSTRY })).toHaveAccessibleName(
 		"Industry / vertical, required: none picked"
 	);
@@ -468,7 +519,7 @@ test("the industry trigger's name says it is required and what is picked", async
 });
 
 test("Escape closes the industry list, and so does a press outside it", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fireEvent.click(screen.getByRole("button", { name: INDUSTRY }));
 	await screen.findByLabelText("Search industries");
 	await waitFor(() => {
@@ -500,7 +551,7 @@ test("Escape closes the industry list, and so does a press outside it", async ()
 });
 
 test("a search with no match says so and offers Other", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fireEvent.click(screen.getByRole("button", { name: INDUSTRY }));
 
 	fireEvent.input(await screen.findByLabelText("Search industries"), {
@@ -513,7 +564,7 @@ test("a search with no match says so and offers Other", async () => {
 });
 
 test("the signature shows the name once there is one", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
 
 	type("First name", "Ada");
@@ -523,7 +574,7 @@ test("the signature shows the name once there is one", () => {
 });
 
 test("links the privacy notice under the submit button", () => {
-	render(() => <SignUp />);
+	renderSignUp();
 
 	const link = screen.getByRole("link", { name: "Privacy notice" });
 	expect(link).toHaveAttribute("href", "/privacy");
@@ -533,7 +584,7 @@ test("links the privacy notice under the submit button", () => {
 });
 
 test("accepted with motion: the folding screen shows with the sheet's box, focus goes to the heading, and the page is sent when the fold ends", async () => {
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	await fillIndustry();
 
@@ -563,7 +614,7 @@ test("accepted with motion: the folding screen shows with the sheet's box, focus
 
 test("accepted with reduced motion: no folding, the page goes to its top, and the sent heading has focus", async () => {
 	isReducedMotion = true;
-	render(() => <SignUp />);
+	renderSignUp();
 	fillLetter();
 	await fillIndustry();
 
@@ -577,4 +628,220 @@ test("accepted with reduced motion: no folding, the page goes to its top, and th
 	).not.toBeInTheDocument();
 	expect(folding.props).toBeNull();
 	expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});
+
+/** A Turnstile the test plays: each render makes a widget, and the test
+ *  calls its callbacks with the tokens it wants. */
+function installSolver() {
+	const widgets: TurnstileRenderOptions[] = [];
+	const fake = {
+		render: vi.fn(
+			(_container: HTMLElement, options: TurnstileRenderOptions) => {
+				widgets.push(options);
+				return `widget-${widgets.length}`;
+			}
+		),
+		remove: vi.fn(() => null),
+		reset: vi.fn(() => null),
+	};
+	window.turnstile = fake;
+	function latest(): TurnstileRenderOptions {
+		const options = widgets.at(-1);
+		if (!options) throw new Error("no widget rendered");
+		return options;
+	}
+	function solve(token: string) {
+		latest().callback(token);
+	}
+	return { fake, latest, solve };
+}
+
+function focusForm() {
+	fireEvent.focusIn(
+		screen
+			.getByRole("button", { name: /Submit application/ })
+			.closest("form")!
+	);
+}
+
+/** Lets the pending promise chain and a zero-delay timer run. */
+function settle() {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const SUBMIT_FAILED_MESSAGE =
+	"Something went wrong submitting your application. Please try again.";
+
+test("focus renders one widget, and a second focus renders none", async () => {
+	const solver = installSolver();
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	focusForm();
+	await settle();
+
+	expect(solver.fake.render).toHaveBeenCalledTimes(1);
+});
+
+test("a submit with a token that is already ready sends it without a new check", async () => {
+	const solver = installSolver();
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	solver.solve("token-ready");
+	fillLetter();
+	await fillIndustry();
+
+	submit();
+
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ token: "token-ready" })
+		);
+	});
+	expect(solver.fake.render).toHaveBeenCalledTimes(1);
+});
+
+test("a submit before the token is ready waits for it, then sends it", async () => {
+	const solver = installSolver();
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	fillLetter();
+	await fillIndustry();
+
+	submit();
+	await settle();
+	expect(mutateAsync).not.toHaveBeenCalled();
+
+	solver.solve("token-late");
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ token: "token-late" })
+		);
+	});
+});
+
+test("a token is never sent twice: after a refused answer, the next submit sends a new token", async () => {
+	const solver = installSolver();
+	mutateAsync.mockRejectedValueOnce(new Error("boom"));
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	solver.solve("token-first");
+	fillLetter();
+	await fillIndustry();
+	submit();
+	expect(await screen.findByText(SUBMIT_FAILED_MESSAGE)).toBeInTheDocument();
+	expect(solver.fake.reset).toHaveBeenCalledWith("widget-1");
+
+	solver.solve("token-second");
+	submit();
+
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledTimes(2);
+	});
+	expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
+		token: "token-first",
+	});
+	expect(mutateAsync.mock.calls[1]?.[0]).toMatchObject({
+		token: "token-second",
+	});
+});
+
+test("expiry renews by itself, and the submit sends the renewed token", async () => {
+	const solver = installSolver();
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	solver.solve("token-old");
+	solver.latest()["expired-callback"]();
+	solver.solve("token-renewed");
+	fillLetter();
+	await fillIndustry();
+
+	submit();
+
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ token: "token-renewed" })
+		);
+	});
+});
+
+test("expiry with no renewal fails the submit 30 seconds after the click", async () => {
+	const solver = installSolver();
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	solver.latest()["expired-callback"]();
+	fillLetter();
+	await fillIndustry();
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	try {
+		submit();
+		await vi.advanceTimersByTimeAsync(29_999);
+		expect(
+			screen.queryByText(SUBMIT_FAILED_MESSAGE)
+		).not.toBeInTheDocument();
+
+		await vi.advanceTimersByTimeAsync(1);
+		expect(screen.getByText(SUBMIT_FAILED_MESSAGE)).toBeInTheDocument();
+		expect(mutateAsync).not.toHaveBeenCalled();
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test("an error while writing shows no message, and the next submit starts a new check", async () => {
+	const solver = installSolver();
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => null);
+	renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+	solver.latest()["error-callback"]("110200");
+	await settle();
+	expect(screen.queryByText(SUBMIT_FAILED_MESSAGE)).not.toBeInTheDocument();
+	expect(warn).toHaveBeenCalledWith(expect.stringContaining("110200"));
+	fillLetter();
+	await fillIndustry();
+
+	submit();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(2);
+	});
+	solver.solve("token-after-error");
+
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ token: "token-after-error" })
+		);
+	});
+});
+
+test("unmount removes the widget", async () => {
+	const solver = installSolver();
+	const page = renderSignUp();
+	focusForm();
+	await waitFor(() => {
+		expect(solver.fake.render).toHaveBeenCalledTimes(1);
+	});
+
+	page.unmount();
+
+	expect(solver.fake.remove).toHaveBeenCalledWith("widget-1");
 });

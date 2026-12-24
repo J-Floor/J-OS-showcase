@@ -185,15 +185,15 @@ export default defineConfig(({ mode }) => ({
 			root: import.meta.dirname,
 			directories: ["src", "convex"],
 		}),
-		// Deterministic public env for tests. `VITE_RECAPTCHA_SITE_KEY` normally
+		// Deterministic public env for tests. `VITE_TURNSTILE_SITE_KEY` normally
 		// comes from a local `.env.local` (gitignored), which CI does not have — so
-		// a test that drives the reCAPTCHA-gated submit path (e.g. VisitorRegister)
-		// passes locally but fails on CI where `SITE_KEY` is empty and onSubmit
-		// short-circuits. Give every test a fixed key (grecaptcha itself is mocked).
+		// a test that drives the Turnstile-gated submit path (e.g. VisitorRegister)
+		// passes locally but fails on CI where the site key is empty and onSubmit
+		// short-circuits. Give every test a fixed key (window.turnstile is mocked).
 		// `EMAIL_DEV_LOG` makes sendEmail log each email's devLog line (there is no
 		// RESEND_API_KEY in tests); the Convex tests read those lines.
 		env: {
-			VITE_RECAPTCHA_SITE_KEY: "test-recaptcha-site-key",
+			VITE_TURNSTILE_SITE_KEY: "test-turnstile-site-key",
 			EMAIL_DEV_LOG: "1",
 		},
 		// The full suite runs 50+ files in parallel; on a loaded machine the

@@ -84,8 +84,9 @@ jobs:
         working-directory: target/apps/web
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY_STAGING }}
-          # Staging shares the dev reCAPTCHA site key, which lists the staging domain.
-          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY_DEV }}
+          # The one Turnstile widget (thejfloor.com and its subdomains, plus
+          # localhost) serves staging too; the server's TURNSTILE_HOSTNAMES tells them apart.
+          VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
           # Public key, kept as a repo variable: a deploy key may deploy but
           # not read the environment. Must match staging's VAPID_PUBLIC_KEY.
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY_STAGING }}
@@ -95,6 +96,12 @@ jobs:
           # its functions untouched.
           STAGING_CONVEX_URL: ${{ vars.CONVEX_URL_STAGING }}
         run: |
+          # An empty site key builds fine and then every form submission
+          # fails, so stop before the backend deploy and the build.
+          if [ -z "$VITE_TURNSTILE_SITE_KEY" ]; then
+            echo "::error::The VITE_TURNSTILE_SITE_KEY repository secret is empty. Set it before deploying."
+            exit 1
+          fi
           if [ "$BACKEND" = "true" ]; then
             bunx --bun convex deploy -y \
               --cmd-url-env-var-name VITE_CONVEX_URL \

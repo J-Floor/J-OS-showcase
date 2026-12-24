@@ -18,11 +18,13 @@ import { call } from "../../lib/call.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
 import { createFieldErrors } from "../../shared/fieldErrors.ts";
 import { ICONS } from "../../shared/icons.ts";
-import { getCaptchaToken } from "../../shared/publicForm/captchaToken.ts";
 import { emailError } from "../../shared/publicForm/isValidEmail.ts";
 import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
-import { useRecaptchaScript } from "../../shared/publicForm/recaptcha.ts";
 import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
+import {
+	createCaptcha,
+	type Captcha,
+} from "../../shared/publicForm/turnstile.ts";
 
 import { NameFields } from "./NameFields.tsx";
 import styles from "./VisitorRegister.module.scss";
@@ -130,9 +132,12 @@ function outcomeView(outcome: RegisterOutcome | null, name: string): View {
 	return outcome === "ended" ? { kind: "ended" } : { kind: "form", name };
 }
 
-/** The visitor form: its fields, validation, and the reCAPTCHA-gated
+/** The visitor form: its fields, validation, and the Turnstile-gated
  *  registration it submits. */
-function createRegistration(options: { eventId: Accessor<string | null> }) {
+function createRegistration(options: {
+	eventId: Accessor<string | null>;
+	captcha: Captcha;
+}) {
 	const register = useAction(api.visitors.registerVisitor);
 	const [firstName, setFirstName] = createSignal("");
 	const [lastName, setLastName] = createSignal("");
@@ -170,7 +175,7 @@ function createRegistration(options: { eventId: Accessor<string | null> }) {
 		if (!id) return;
 
 		setSubmitting(true);
-		const token = await getCaptchaToken("visitor");
+		const token = await options.captcha.takeToken();
 		if (token.isErr()) {
 			setSubmitError(REGISTER_FAILED);
 			setSubmitting(false);
@@ -201,6 +206,7 @@ function createRegistration(options: { eventId: Accessor<string | null> }) {
 		setLastName,
 		email,
 		setEmail,
+		warmUp: options.captcha.warmUp,
 		submitting,
 		submitError,
 		outcome,
@@ -241,6 +247,9 @@ function RegistrationForm(props: {
 			</p>
 			<form
 				class={styles.form}
+				onFocusIn={() => {
+					props.registration.warmUp();
+				}}
 				onSubmit={(event) => void props.registration.onSubmit(event)}
 				noValidate
 			>
@@ -321,7 +330,7 @@ function createVisitorEvent() {
  * A signed-in, entitled member is checked in directly via
  * `eventCheckIn.checkInToEvent` — no form. Everyone else (signed-out, or a
  * signed-in-but-not-entitled visitor) sees the name/email form, gated by
- * invisible reCAPTCHA v3, which submits via `visitors.registerVisitor` (which
+ * invisible Cloudflare Turnstile, which submits via `visitors.registerVisitor` (which
  * emails a confirm link — see `VisitorConfirm` for what happens next).
  */
 export function VisitorRegister() {
@@ -332,8 +341,11 @@ export function VisitorRegister() {
 		event,
 		eventId: eventIdParameter,
 	});
-	const registration = createRegistration({ eventId: eventIdParameter });
-	useRecaptchaScript("visitor");
+	const captcha = createCaptcha("visitor");
+	const registration = createRegistration({
+		eventId: eventIdParameter,
+		captcha,
+	});
 
 	const view = createMemo<View>(() =>
 		pageView({

@@ -1,7 +1,7 @@
 export type InputError =
 	| { type: "FieldTooLong" }
-	| { type: "RecaptchaFailed" }
-	| { type: "RecaptchaUnavailable" }
+	| { type: "CaptchaFailed" }
+	| { type: "CaptchaUnavailable" }
 	| { type: "InvalidAssetTag" }
 	| { type: "InvalidZonedValue" }
 	| { type: "TooManyLinks" }
@@ -17,9 +17,9 @@ export type InputError =
 
 export const inputMessages: Record<InputError["type"], string> = {
 	FieldTooLong: "One of the fields is too long.",
-	RecaptchaFailed: "Couldn't verify you're human. Please try again.",
-	RecaptchaUnavailable:
-		"We couldn't check the reCAPTCHA. Try again in a moment.",
+	CaptchaFailed: "Couldn't verify you're human. Please try again.",
+	CaptchaUnavailable:
+		"We couldn't check that you're human. Try again in a moment.",
 	InvalidAssetTag:
 		"Asset tag must be one uppercase letter followed by five digits (e.g. A00000).",
 	InvalidZonedValue: "That is not a valid date and time.",

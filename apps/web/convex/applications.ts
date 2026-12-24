@@ -43,9 +43,9 @@ import {
 } from "./lib/rateLimit.ts";
 import type { ReapplyDecision } from "./lib/reapply.ts";
 import { reapplyDecision } from "./lib/reapply.ts";
-import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { refuse, unwrap } from "./lib/result.ts";
 import { parseSafeLinks } from "./lib/safeUrl.ts";
+import { turnstileConfig, verifyTurnstileToken } from "./lib/turnstile.ts";
 import {
 	EMAIL_MAX,
 	NAME_MAX,
@@ -66,7 +66,7 @@ import {
 } from "./schema.ts";
 
 // Shared input validators for a public application submission. The `action`
-// verifies a reCAPTCHA token alongside these; the internal mutation writes them.
+// verifies a Turnstile token alongside these; the internal mutation writes them.
 const applicationInput = {
 	firstName: v.string(),
 	lastName: v.string(),
@@ -550,7 +550,7 @@ export const reapplyContext = internalQuery({
 });
 
 /**
- * Internal: only the reCAPTCHA-verified `submitApplication` action reaches this.
+ * Internal: only the Turnstile-verified `submitApplication` action reaches this.
  * One `people` row per email. A first application inserts the row; a
  * re-application by a row that is still unverified overwrites it; any other
  * re-application is STAGED on the confirm token and applied only when the
@@ -635,7 +635,7 @@ export const insertApplication = internalMutation({
 	},
 });
 
-// Public, unauthenticated submit for the `/sign-up` page. The reCAPTCHA check is
+// Public, unauthenticated submit for the `/sign-up` page. The Turnstile check is
 // the gate; on success it hands off to the internal insert mutation. Actions can
 // fetch in the default runtime, so no "use node".
 export const submitApplication = publicEndpoint.asAction({
@@ -644,12 +644,11 @@ export const submitApplication = publicEndpoint.asAction({
 		// Distinct server-side error (not the generic bot message) so ops can
 		// diagnose a misconfigured deployment rather than seeing it surface as a
 		// user-facing verification failure.
-		const secret = process.env.RECAPTCHA_SECRET;
-		invariant(secret, "reCAPTCHA is not configured");
+		const config = turnstileConfig();
 		const { token, ...typed } = args;
-		if (!unwrap(await verifyRecaptchaToken(secret, token, "signup")))
-			refuse({ type: "RecaptchaFailed" });
-		// Global cap after reCAPTCHA, so failed bots cannot spend it and lock
+		if (!unwrap(await verifyTurnstileToken(token, "signup", config)))
+			refuse({ type: "CaptchaFailed" });
+		// Global cap after Turnstile, so failed bots cannot spend it and lock
 		// real applicants out. Exhausted looks exactly like delivered (parity).
 		if (!(await mayPublicSubmit(context, "application"))) {
 			return { status: "pending" };

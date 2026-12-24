@@ -16,7 +16,7 @@ import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
-import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
+import { stubTurnstile } from "../test-stubs/stubTurnstile.ts";
 
 import { api, components, internal } from "./_generated/api";
 import { validateApplicationInput } from "./applications.ts";
@@ -28,7 +28,6 @@ import {
 	PUBLIC_SUBMIT_PER_HOUR,
 	rateLimiter,
 } from "./lib/rateLimit.ts";
-import { passesRecaptcha } from "./lib/recaptcha.ts";
 import { SITE_TIMEZONE, zonedLocalFromEpoch } from "./lib/time.ts";
 import schema from "./schema.ts";
 
@@ -68,7 +67,7 @@ const TOKEN = "a".repeat(64);
 const VALID_INPUT = appInput;
 
 // Only a confirm token's hash is stored, so a test that clicks the link reads
-// the raw token from the email the action sent. Passes reCAPTCHA as `signup`.
+// the raw token from the email the action sent. Passes Turnstile as `signup`.
 function emailedConfirmToken(): () => string {
 	process.env.RESEND_API_KEY = "re_test";
 	onTestFinished(() => {
@@ -88,7 +87,7 @@ function emailedConfirmToken(): () => string {
 					Promise.resolve({
 						success: true,
 						action: "signup",
-						score: 0.9,
+						hostname: "example.com",
 					}),
 			});
 		})
@@ -958,16 +957,17 @@ describe("insertApplication validation", () => {
 });
 
 function passFetch() {
-	stubRecaptcha({
+	stubTurnstile({
 		success: true,
 		action: "signup",
-		score: 0.9,
+		hostname: "example.com",
 	});
 }
 
 function captureEmails() {
 	process.env.RESEND_API_KEY = "re_test";
-	process.env.RECAPTCHA_SECRET = "secret";
+	process.env.TURNSTILE_SECRET = "secret";
+	process.env.TURNSTILE_HOSTNAMES = "example.com";
 	const sent: string[] = [];
 	vi.stubGlobal(
 		"fetch",
@@ -982,7 +982,7 @@ function captureEmails() {
 					Promise.resolve({
 						success: true,
 						action: "signup",
-						score: 0.9,
+						hostname: "example.com",
 					}),
 			});
 		})
@@ -999,24 +999,25 @@ describe("submitApplication", () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 	});
 
-	it("throws a distinct error when the reCAPTCHA secret is not configured", async () => {
-		delete process.env.RECAPTCHA_SECRET;
+	it("throws a distinct error when the Turnstile secret is not configured", async () => {
+		delete process.env.TURNSTILE_SECRET;
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).rejects.toThrow("reCAPTCHA is not configured");
+		).rejects.toThrow("Turnstile secret is not configured");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
 		expect(all).toHaveLength(0);
 	});
 
-	it("reports a rejected fetch as RecaptchaUnavailable (no row)", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("reports a rejected fetch as CaptchaUnavailable (no row)", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(() => Promise.reject(new Error("network down")))
@@ -1025,15 +1026,16 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).toBeRefusedAs("RecaptchaUnavailable");
+		).toBeRefusedAs("CaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
 		expect(all).toHaveLength(0);
 	});
 
-	it("reports a non-2xx response as RecaptchaUnavailable (no row)", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("reports a non-2xx response as CaptchaUnavailable (no row)", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(() =>
@@ -1043,7 +1045,7 @@ describe("submitApplication", () => {
 						Promise.resolve({
 							success: true,
 							action: "signup",
-							score: 0.9,
+							hostname: "example.com",
 						}),
 				})
 			)
@@ -1052,15 +1054,16 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).toBeRefusedAs("RecaptchaUnavailable");
+		).toBeRefusedAs("CaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
 		expect(all).toHaveLength(0);
 	});
 
-	it("reports a non-JSON body as RecaptchaUnavailable (no row)", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("reports a non-JSON body as CaptchaUnavailable (no row)", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(() =>
@@ -1074,7 +1077,7 @@ describe("submitApplication", () => {
 		registerRateLimiter(backend);
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).toBeRefusedAs("RecaptchaUnavailable");
+		).toBeRefusedAs("CaptchaUnavailable");
 		const all = await backend.run(async (context) =>
 			context.db.query("people").collect()
 		);
@@ -1082,11 +1085,12 @@ describe("submitApplication", () => {
 	});
 
 	it("inserts a pending row on a passing verification and does not store the token", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
-		stubRecaptcha({
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
+		stubTurnstile({
 			success: true,
 			action: "signup",
-			score: 0.9,
+			hostname: "example.com",
 		});
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1113,11 +1117,12 @@ describe("submitApplication", () => {
 	});
 
 	it("throws on invalid input even when verification passes", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
-		stubRecaptcha({
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
+		stubTurnstile({
 			success: true,
 			action: "signup",
-			score: 0.9,
+			hostname: "example.com",
 		});
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1212,7 +1217,8 @@ describe("submitApplication", () => {
 	});
 
 	it("blocks (writes no row) and emails when the person already has access", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1249,7 +1255,8 @@ describe("submitApplication", () => {
 	});
 
 	it("matches an active member whatever the case of the submitted email", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1294,7 +1301,8 @@ describe("submitApplication", () => {
 	])(
 		"rejects %s identically for a member and an unknown address",
 		async (_name, bad) => {
-			process.env.RECAPTCHA_SECRET = "secret";
+			process.env.TURNSTILE_SECRET = "secret";
+			process.env.TURNSTILE_HOSTNAMES = "example.com";
 			passFetch();
 			const backend = convexTest(schema, modules);
 			registerRateLimiter(backend);
@@ -1330,15 +1338,16 @@ describe("submitApplication", () => {
 	);
 
 	it("submit writes an UNVERIFIED row and logs the verify email (not received)", async () => {
-		process.env.RECAPTCHA_SECRET = "x";
+		process.env.TURNSTILE_SECRET = "x";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 		// Stub siteverify to succeed.
-		stubRecaptcha({
+		stubTurnstile({
 			success: true,
 			action: "signup",
-			score: 0.9,
+			hostname: "example.com",
 		});
 		const result = await backend.action(
 			api.applications.submitApplication,
@@ -1378,7 +1387,8 @@ describe("submitApplication", () => {
 	});
 
 	it("blocks (writes no row) and emails when a denial is within the debounce", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1416,7 +1426,8 @@ describe("submitApplication", () => {
 	});
 
 	it("blocks and emails already-under-review when a verified pending application exists", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1468,7 +1479,8 @@ describe("submitApplication", () => {
 	});
 
 	it("a confirmed event visitor's application is staged: same person, nothing changes until confirmed, attendance kept", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		const emailedToken = emailedConfirmToken();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1544,7 +1556,8 @@ describe("submitApplication", () => {
 	});
 
 	it("lets an unconfirmed event visitor apply, then records attendance on apply confirm", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		const emailedToken = emailedConfirmToken();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1625,7 +1638,8 @@ describe("submitApplication", () => {
 	});
 
 	it("throttles a burst of confirm emails to one applicant address, but still returns pending", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1660,7 +1674,8 @@ describe("submitApplication", () => {
 	});
 
 	it("a different applicant address in the same window is unaffected by another address's throttling", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1696,7 +1711,8 @@ describe("submitApplication", () => {
 	});
 
 	it("a throttled confirm-path re-submit leaves the armed row untouched and fires no REAPPLY", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1745,7 +1761,8 @@ describe("submitApplication", () => {
 	});
 
 	it("throttles a burst of already-active emails to one address, but still returns pending each time", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1782,7 +1799,8 @@ describe("submitApplication", () => {
 	});
 
 	it("throttles a burst of reapply-after emails to one denied address, but still returns pending each time", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1819,8 +1837,9 @@ describe("submitApplication", () => {
 		).toHaveLength(EMAIL_LIMIT_COUNT);
 	});
 
-	it("the global publicSubmit cap, checked after reCAPTCHA passes, answers pending, warns and writes nothing", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("the global publicSubmit cap, checked after Turnstile passes, answers pending, warns and writes nothing", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
@@ -1844,9 +1863,14 @@ describe("submitApplication", () => {
 		warn.mockRestore();
 	});
 
-	it("a failed reCAPTCHA does not spend the global publicSubmit cap", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
-		stubRecaptcha({ success: false, action: "signup", score: 0 });
+	it("a failed Turnstile does not spend the global publicSubmit cap", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
+		stubTurnstile({
+			success: false,
+			action: "signup",
+			hostname: "example.com",
+		});
 		const backend = convexTest(schema, modules);
 		registerRateLimiter(backend);
 		for (let index = 0; index < PUBLIC_SUBMIT_PER_HOUR - 1; index++) {
@@ -1856,49 +1880,11 @@ describe("submitApplication", () => {
 		}
 		await expect(
 			backend.action(api.applications.submitApplication, validToken)
-		).toBeRefusedAs("RecaptchaFailed");
+		).toBeRefusedAs("CaptchaFailed");
 		const { ok } = await backend.run((context) =>
 			rateLimiter.limit(context, "publicSubmit")
 		);
 		expect(ok).toBe(true);
-	});
-});
-
-describe("passesRecaptcha", () => {
-	it("accepts a successful verification for the matching action above threshold", () => {
-		expect(
-			passesRecaptcha(
-				{ success: true, action: "signup", score: 0.5 },
-				"signup"
-			)
-		).toBe(true);
-	});
-
-	it("rejects a low score", () => {
-		expect(
-			passesRecaptcha(
-				{ success: true, action: "signup", score: 0.4 },
-				"signup"
-			)
-		).toBe(false);
-	});
-
-	it("rejects a mismatched action", () => {
-		expect(
-			passesRecaptcha(
-				{ success: true, action: "login", score: 0.9 },
-				"signup"
-			)
-		).toBe(false);
-	});
-
-	it("rejects an unsuccessful verification", () => {
-		expect(
-			passesRecaptcha(
-				{ success: false, action: "signup", score: 0.9 },
-				"signup"
-			)
-		).toBe(false);
 	});
 });
 

@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
-import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@solidjs/testing-library";
 import type { FunctionReturnType } from "convex/server";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 
@@ -57,17 +63,45 @@ afterEach(() => {
 	mutateAsync.mockImplementation(() =>
 		Promise.resolve({ status: "pending" })
 	);
-	delete (window as { grecaptcha?: unknown }).grecaptcha;
+	delete window.turnstile;
+	for (const script of document.head.querySelectorAll("script")) {
+		script.remove();
+	}
 });
+
+const TURNSTILE_SCRIPT =
+	"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+/** The real loader renders a widget only after the script's load event. */
+function loadTurnstileScript() {
+	document.head
+		.querySelector(`script[src="${TURNSTILE_SCRIPT}"]`)
+		?.dispatchEvent(new Event("load"));
+}
+
+function answerTurnstile(answer: (options: TurnstileRenderOptions) => void) {
+	window.turnstile = {
+		render: (_container, options) => {
+			queueMicrotask(() => {
+				answer(options);
+			});
+			return "widget-1";
+		},
+		remove: () => null,
+		reset: () => null,
+	};
+}
 
 function renderAtPath(path: string) {
 	const history = createMemoryHistory();
 	history.set({ value: path, scroll: false, replace: true });
-	return render(() => (
+	const page = render(() => (
 		<MemoryRouter history={history}>
 			<Route path="*" component={() => <VisitorRegister />} />
 		</MemoryRouter>
 	));
+	loadTurnstileScript();
+	return page;
 }
 
 test("renders the event name and the first/last/email fields", () => {
@@ -124,13 +158,37 @@ test("shows an ended state and no form when the event has ended", () => {
 	expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
 });
 
+test("a failed Turnstile check shows the message and keeps the answers, and registers nothing", async () => {
+	answerTurnstile((options) => {
+		options["error-callback"]("110200");
+	});
+	renderAtPath("/visitor?event=ev1");
+
+	fireEvent.input(screen.getByLabelText("First name"), {
+		target: { value: "Ada" },
+	});
+	fireEvent.input(screen.getByLabelText("Last name"), {
+		target: { value: "Lovelace" },
+	});
+	fireEvent.input(screen.getByLabelText("Email"), {
+		target: { value: "ada@example.com" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: /register/i }));
+
+	expect(
+		await screen.findByText(
+			"Something went wrong registering. Please try again."
+		)
+	).toBeInTheDocument();
+	expect(mutateAsync).not.toHaveBeenCalled();
+	expect(screen.getByLabelText("First name")).toHaveValue("Ada");
+	expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
+});
+
 test('shows an ended state after registerVisitor returns status "ended"', async () => {
-	(window as { grecaptcha?: unknown }).grecaptcha = {
-		ready: (callback: () => void) => {
-			callback();
-		},
-		execute: () => Promise.resolve("token"),
-	};
+	answerTurnstile((options) => {
+		options.callback("token");
+	});
 	mutateAsync.mockResolvedValueOnce({ status: "ended" });
 	renderAtPath("/visitor?event=ev1");
 
@@ -164,4 +222,52 @@ test("RegisterOutcome is registerVisitor's status", () => {
 	expectTypeOf<RegisterOutcome>().toEqualTypeOf<
 		FunctionReturnType<typeof api.visitors.registerVisitor>["status"]
 	>();
+});
+
+test("focus renders one widget, and a submit before its token waits for it, then sends it", async () => {
+	let renderedOptions: TurnstileRenderOptions | undefined;
+	const fake = {
+		render: vi.fn(
+			(_container: HTMLElement, options: TurnstileRenderOptions) => {
+				renderedOptions = options;
+				return "widget-1";
+			}
+		),
+		remove: vi.fn(() => null),
+		reset: vi.fn(() => null),
+	};
+	window.turnstile = fake;
+	renderAtPath("/visitor?event=ev1");
+	const form = screen
+		.getByRole("button", { name: /register/i })
+		.closest("form");
+	fireEvent.focusIn(form!);
+	fireEvent.focusIn(form!);
+	await waitFor(() => {
+		expect(fake.render).toHaveBeenCalledTimes(1);
+	});
+
+	fireEvent.input(screen.getByLabelText("First name"), {
+		target: { value: "Ada" },
+	});
+	fireEvent.input(screen.getByLabelText("Last name"), {
+		target: { value: "Lovelace" },
+	});
+	fireEvent.input(screen.getByLabelText("Email"), {
+		target: { value: "ada@example.com" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: /register/i }));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 0);
+	});
+	expect(mutateAsync).not.toHaveBeenCalled();
+
+	if (!renderedOptions) throw new Error("no widget rendered");
+	renderedOptions.callback("token-visitor");
+	await waitFor(() => {
+		expect(mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ token: "token-visitor" })
+		);
+	});
+	expect(fake.render).toHaveBeenCalledTimes(1);
 });

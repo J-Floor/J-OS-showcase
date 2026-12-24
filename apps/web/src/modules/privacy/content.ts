@@ -83,7 +83,7 @@ export const PRIVACY_SECTIONS: readonly {
 			{
 				kind: "p",
 				lead: "Why.",
-				text: "To assess your application and reply to you, or to let you into the event and give you Wi-Fi access. Both forms are checked by Google reCAPTCHA to keep out spam, and the links in an application, a profile, or any description or note you write in the app are checked against Google Safe Browsing for malware and phishing.",
+				text: "To assess your application and reply to you, or to let you into the event and give you Wi-Fi access. Both forms are protected against spam by Cloudflare Turnstile, which receives your IP address and browser data. Cloudflare also uses this data, on its own responsibility, to improve its bot detection. Its invisible mode is covered by the Turnstile Privacy Addendum (https://www.cloudflare.com/turnstile-privacy-policy/). The links in an application, a profile, or any description or note you write in the app are checked against Google Safe Browsing for malware and phishing.",
 			},
 			{
 				kind: "p",
@@ -172,8 +172,8 @@ export const PRIVACY_SECTIONS: readonly {
 				items: [
 					"Convex, Inc. (USA): our database and backend. Holds all the data described in this policy. Our deployment is hosted in the EU (Ireland).",
 					"Resend, Inc. (USA): sends our emails. Receives your name, email address and the content of each email we send you.",
-					"Cloudflare, Inc. (USA, global network): network, security and DNS for the app and the website. Receives your IP address and request data when you visit.",
-					"Google LLC (USA): reCAPTCHA spam protection on the application and visitor forms (your IP address and browser data); and a Safe Browsing check of the links you add to an application, a profile, or any description, note or terms you write in the app (the links).",
+					"Cloudflare, Inc. (USA, global network): network, security and DNS for the app and the website, and Turnstile spam protection on the application and visitor forms. Receives your IP address and request data when you visit, and your browser data on those forms. Turnstile terms: https://www.cloudflare.com/turnstile-privacy-policy/",
+					"Google LLC (USA): a Safe Browsing check of the links you add to an application, a profile, or any description, note or terms you write in the app (the links).",
 					"Hetzner Online GmbH (Germany, EU): hosts the files of the web app. Receives your IP address and request data.",
 					"Our door-lock provider (Austria, EU): opens the doors. Receives your name on your door authorisation and the lock and unlock actions.",
 					"Browser push services (Google, Apple or Mozilla, chosen by your browser; USA): only if you turn on notifications. Receive a device address and an encrypted notification.",

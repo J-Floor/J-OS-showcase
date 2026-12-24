@@ -4,9 +4,9 @@ import { onMount, Show } from "solid-js";
 
 import { prefersReducedMotion } from "../../lib/prefersReducedMotion.ts";
 import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
-import { useRecaptchaScript } from "../../shared/publicForm/recaptcha.ts";
 import type { SignUpPrefill } from "../../shared/publicForm/signUpPrefill.ts";
 import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
+import { createCaptcha } from "../../shared/publicForm/turnstile.ts";
 
 import { Envelope } from "./letter/Envelope.tsx";
 import { FoldingLetter } from "./letter/FoldingLetter.tsx";
@@ -86,7 +86,7 @@ function AfterSend(props: { form: SignUpForm; sheet: SheetBox | undefined }) {
 
 /**
  * Public, unauthenticated `/sign-up` page: the application as a letter to
- * the board. It verifies the submitter with invisible reCAPTCHA v3 and
+ * the board. It verifies the submitter with invisible Cloudflare Turnstile and
  * submits via the `applications.submitApplication` action.
  */
 export function SignUp() {
@@ -101,8 +101,8 @@ export function SignUp() {
 		const { left, top, width, height } = sheet.getBoundingClientRect();
 		return { left, top, width, height };
 	}
-	const form = createSignUpForm(nav.state ?? {}, sheetBox);
-	useRecaptchaScript("signup");
+	const captcha = createCaptcha("signup");
+	const form = createSignUpForm(nav.state ?? {}, sheetBox, captcha);
 
 	function writing() {
 		const kind = form.state().kind;
@@ -121,6 +121,9 @@ export function SignUp() {
 			>
 				<form
 					class={styles.form}
+					onFocusIn={() => {
+						captcha.warmUp();
+					}}
 					onSubmit={(event) => void form.onSubmit(event)}
 					noValidate
 				>

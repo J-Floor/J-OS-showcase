@@ -18,7 +18,7 @@ const IMPORT_ENV = {
 	SITE_URL: "https://example.com",
 	CONVEX_SITE_URL: "https://example.com",
 	EMAIL_DEV_LOG: "1",
-	VITE_RECAPTCHA_SITE_KEY: "test-recaptcha-site-key",
+	VITE_TURNSTILE_SITE_KEY: "test-turnstile-site-key",
 };
 Object.assign(process.env, IMPORT_ENV);
 

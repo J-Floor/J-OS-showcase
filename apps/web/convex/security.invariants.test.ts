@@ -55,11 +55,11 @@ const PUBLIC_ON_PURPOSE: Record<string, string> = {
 	"auth.ts:getCurrentUser":
 		"returns the caller's own auth user (or null); nothing about anyone else",
 	"applications.ts:submitApplication":
-		"the public application form; reCAPTCHA, rate limit, identical reply for every address",
+		"the public application form; Turnstile, rate limit, identical reply for every address",
 	"applications.ts:confirmApplication":
 		"the emailed confirm link; authorised by the single-use hashed token",
 	"visitors.ts:registerVisitor":
-		"the public visitor form; reCAPTCHA, rate limit, identical reply for every address",
+		"the public visitor form; Turnstile, rate limit, identical reply for every address",
 	"visitors.ts:confirmVisitor":
 		"the emailed visitor confirm link; authorised by the single-use hashed token, and returns the Wi-Fi credentials to whoever holds it",
 	"eventCheckIn.ts:confirmEventInvite":

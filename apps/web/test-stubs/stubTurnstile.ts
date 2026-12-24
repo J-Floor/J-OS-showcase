@@ -1,12 +1,12 @@
 import { vi } from "vitest";
 
-// Stubs the global fetch so reCAPTCHA siteverify answers with `verdict`.
+// Stubs the global fetch so Turnstile siteverify answers with `verdict`.
 // Returns the mock so a test can count the calls. Undo with
 // `vi.unstubAllGlobals()`.
-export function stubRecaptcha(verdict: {
+export function stubTurnstile(verdict: {
 	success: boolean;
 	action: string;
-	score: number;
+	hostname: string;
 }) {
 	const fetchMock = vi.fn(() =>
 		Promise.resolve({

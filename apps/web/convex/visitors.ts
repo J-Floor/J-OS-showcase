@@ -1,4 +1,3 @@
-import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
@@ -26,8 +25,8 @@ import type { InputError } from "./lib/errors/input.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
 import { internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { mayPublicSubmit, rateLimiter } from "./lib/rateLimit.ts";
-import { verifyRecaptchaToken } from "./lib/recaptcha.ts";
 import { refuse, unwrap } from "./lib/result.ts";
+import { turnstileConfig, verifyTurnstileToken } from "./lib/turnstile.ts";
 import { EMAIL_MAX, NAME_MAX, requiredText } from "./lib/validate.ts";
 import type { Wifi } from "./lib/wifi.ts";
 
@@ -63,7 +62,7 @@ function checkedName(
 }
 
 /**
- * Public visitor sign-up for a hackathon-style event: reCAPTCHA-gated, then a
+ * Public visitor sign-up for a hackathon-style event: Turnstile-gated, then a
  * confirm-by-email step exactly like `applications.submitApplication` — but
  * this flow is registration-only. It must NEVER dispatch a lifecycle event:
  * the application confirm fires `VERIFY_EMAIL`, which emails the whole
@@ -82,11 +81,10 @@ export const registerVisitor = publicEndpoint.asAction({
 		context,
 		args
 	): Promise<{ status: "pending" | "no-event" | "ended" }> => {
-		const secret = process.env.RECAPTCHA_SECRET;
-		invariant(secret, "reCAPTCHA is not configured");
-		if (!unwrap(await verifyRecaptchaToken(secret, args.token, "visitor")))
-			refuse({ type: "RecaptchaFailed" });
-		// Global cap after reCAPTCHA, so failed bots cannot spend it and lock
+		const config = turnstileConfig();
+		if (!unwrap(await verifyTurnstileToken(args.token, "visitor", config)))
+			refuse({ type: "CaptchaFailed" });
+		// Global cap after Turnstile, so failed bots cannot spend it and lock
 		// real visitors out. Exhausted looks exactly like delivered (parity).
 		if (!(await mayPublicSubmit(context, "visitor")))
 			return { status: "pending" };
@@ -163,7 +161,7 @@ export const registerVisitor = publicEndpoint.asAction({
 });
 
 /**
- * Internal: only the reCAPTCHA-verified `registerVisitor` action reaches this.
+ * Internal: only the Turnstile-verified `registerVisitor` action reaches this.
  *
  * - No existing person: insert a fresh `visitor`/`unverified` row and a
  *   visitor-purpose confirm token for the event.

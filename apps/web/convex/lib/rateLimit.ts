@@ -120,7 +120,7 @@ export async function sendEmailLimited(
 
 /**
  * The global cap on the public sign-up forms, spent only by submissions that
- * passed reCAPTCHA. Exhausted logs a warning so ops sees the trip; the caller
+ * passed Turnstile. Exhausted logs a warning so ops sees the trip; the caller
  * answers exactly as it does on the delivered path.
  */
 export async function mayPublicSubmit(

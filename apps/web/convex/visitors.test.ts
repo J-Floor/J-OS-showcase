@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
-import { stubRecaptcha } from "../test-stubs/stubRecaptcha.ts";
+import { stubTurnstile } from "../test-stubs/stubTurnstile.ts";
 
 import { api, internal } from "./_generated/api";
 import type { ActivityKind } from "./lib/activity/kinds.ts";
@@ -64,7 +64,11 @@ async function seedEndedEvent(backend: Tester) {
 }
 
 function passFetch() {
-	stubRecaptcha({ success: true, action: "visitor", score: 0.9 });
+	stubTurnstile({
+		success: true,
+		action: "visitor",
+		hostname: "example.com",
+	});
 }
 
 const VISITOR_INPUT = {
@@ -77,11 +81,12 @@ const VISITOR_INPUT = {
 describe("registerVisitor", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
+		delete process.env.TURNSTILE_HOSTNAMES;
 	});
 
-	it("throws a distinct error when the reCAPTCHA secret is not configured", async () => {
-		delete process.env.RECAPTCHA_SECRET;
+	it("throws a distinct error when the Turnstile secret is not configured", async () => {
+		delete process.env.TURNSTILE_SECRET;
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
 		await expect(
@@ -89,7 +94,7 @@ describe("registerVisitor", () => {
 				...VISITOR_INPUT,
 				eventId,
 			})
-		).rejects.toThrow("reCAPTCHA is not configured");
+		).rejects.toThrow("Turnstile secret is not configured");
 		const all = await backend.run((context) =>
 			context.db.query("people").collect()
 		);
@@ -97,8 +102,26 @@ describe("registerVisitor", () => {
 		expect(all).toHaveLength(1);
 	});
 
-	it("the global publicSubmit cap, checked after reCAPTCHA passes, answers pending, warns and writes nothing", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("throws a distinct error when TURNSTILE_HOSTNAMES is not configured", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		delete process.env.TURNSTILE_HOSTNAMES;
+		const backend = createTester();
+		const eventId = await seedEvent(backend);
+		await expect(
+			backend.action(api.visitors.registerVisitor, {
+				...VISITOR_INPUT,
+				eventId,
+			})
+		).rejects.toThrow("Turnstile hostnames are not configured");
+		const all = await backend.run((context) =>
+			context.db.query("people").collect()
+		);
+		expect(all).toHaveLength(1);
+	});
+
+	it("the global publicSubmit cap, checked after Turnstile passes, answers pending, warns and writes nothing", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -122,8 +145,9 @@ describe("registerVisitor", () => {
 		expect(all).toHaveLength(1);
 	});
 
-	it("an unreachable reCAPTCHA is RecaptchaUnavailable, not a failed check, and writes nothing", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+	it("an unreachable Turnstile is CaptchaUnavailable, not a failed check, and writes nothing", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(() => Promise.reject(new Error("network down")))
@@ -135,16 +159,21 @@ describe("registerVisitor", () => {
 				...VISITOR_INPUT,
 				eventId,
 			})
-		).toBeRefusedAs("RecaptchaUnavailable");
+		).toBeRefusedAs("CaptchaUnavailable");
 		const all = await backend.run((context) =>
 			context.db.query("people").collect()
 		);
 		expect(all).toHaveLength(1);
 	});
 
-	it("a failed reCAPTCHA does not spend the global publicSubmit cap", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
-		stubRecaptcha({ success: false, action: "visitor", score: 0 });
+	it("a failed Turnstile does not spend the global publicSubmit cap", async () => {
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
+		stubTurnstile({
+			success: false,
+			action: "visitor",
+			hostname: "example.com",
+		});
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
 		for (let index = 0; index < PUBLIC_SUBMIT_PER_HOUR - 1; index++) {
@@ -157,7 +186,7 @@ describe("registerVisitor", () => {
 				...VISITOR_INPUT,
 				eventId,
 			})
-		).toBeRefusedAs("RecaptchaFailed");
+		).toBeRefusedAs("CaptchaFailed");
 		const { ok } = await backend.run((context) =>
 			rateLimiter.limit(context, "publicSubmit")
 		);
@@ -165,7 +194,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("stores the names trimmed", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -188,7 +218,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("refuses a blank first name and writes no person row", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -211,7 +242,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("new email creates a visitor/unverified person with a visitor confirm token for the event, and sends the confirm email", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -262,7 +294,8 @@ describe("registerVisitor", () => {
 	// left untouched.
 
 	it("resends for an existing unverified visitor: token changes, still exactly one row and one live token", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -304,7 +337,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("rejects malformed input server-side (bad email) and writes nothing", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -323,7 +357,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("caps names at 200 characters", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -343,7 +378,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("returns no-event for a missing event", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		// Create then delete an event to get a validly-typed but non-existent id.
@@ -367,7 +403,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("throttles a burst of visitor emails to one address, but still returns pending", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -402,7 +439,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("a different address in the same window is unaffected by another address's throttling", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -440,7 +478,8 @@ describe("registerVisitor", () => {
 	});
 
 	it("throttles a burst of event-invite emails (non-visitor tier) the same way", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -488,7 +527,7 @@ describe("registerVisitor", () => {
 describe("registerVisitor: typed text never reaches an inbox", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 		delete process.env.RESEND_API_KEY;
 	});
 
@@ -502,12 +541,13 @@ describe("registerVisitor: typed text never reaches an inbox", () => {
 	async function registerAgainst(
 		existing: { tier: "visitor" | "member"; firstName: string } | null
 	) {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		process.env.RESEND_API_KEY = "re_test";
-		const fetchMock = stubRecaptcha({
+		const fetchMock = stubTurnstile({
 			success: true,
 			action: "visitor",
-			score: 0.9,
+			hostname: "example.com",
 		});
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -568,11 +608,12 @@ describe("registerVisitor: typed text never reaches an inbox", () => {
 describe("registerVisitor: event has ended", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 	});
 
 	it("returns ended and writes no person row or email for an event whose endsAt has passed", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEndedEvent(backend);
@@ -604,7 +645,8 @@ describe("registerVisitor: event has ended", () => {
 	});
 
 	it("does not consume the per-address rate limit: a follow-up register for an open event still sends", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		// Seed the board identity once — seedEvent/seedEndedEvent each seed
@@ -656,11 +698,12 @@ describe("registerVisitor: event has ended", () => {
 describe("throttle does not clobber the armed token", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 	});
 
 	it("a throttled visitor re-register leaves the armed people row byte-identical (no token clobber)", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -710,7 +753,8 @@ describe("throttle does not clobber the armed token", () => {
 	});
 
 	it("a throttled non-visitor re-register leaves the armed eventInvite token untouched (no invite clobber)", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
@@ -763,12 +807,13 @@ describe("throttle does not clobber the armed token", () => {
 // Only the token's hash is stored, so the raw token is read from the link
 // in the email that was sent (the stubbed fetch to the mail provider).
 async function registerAndGetToken(backend: Tester) {
-	process.env.RECAPTCHA_SECRET = "secret";
+	process.env.TURNSTILE_SECRET = "secret";
+	process.env.TURNSTILE_HOSTNAMES = "example.com";
 	process.env.RESEND_API_KEY = "test-key";
-	const fetchMock = stubRecaptcha({
+	const fetchMock = stubTurnstile({
 		success: true,
 		action: "visitor",
-		score: 0.9,
+		hostname: "example.com",
 	});
 	const eventId = await seedEvent(backend);
 	await backend.action(api.visitors.registerVisitor, {
@@ -798,7 +843,7 @@ async function registerAndGetToken(backend: Tester) {
 describe("confirmVisitor", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 		delete process.env.RESEND_API_KEY;
 	});
 
@@ -1023,7 +1068,7 @@ describe("confirmVisitor", () => {
 describe("confirmVisitor: pending event has ended", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 	});
 
 	it("returns ended with no wifi and writes no attendance when the pending event's endsAt has passed", async () => {
@@ -1279,11 +1324,12 @@ describe("non-visitor event invite (no clobber of the people row)", () => {
 describe("registerVisitor sends the right email for the right tier", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		delete process.env.RECAPTCHA_SECRET;
+		delete process.env.TURNSTILE_SECRET;
 	});
 
 	it("a non-visitor email gets an event-invite email (not the visitor verify email) and an eventInvite token, and returns neutral pending", async () => {
-		process.env.RECAPTCHA_SECRET = "secret";
+		process.env.TURNSTILE_SECRET = "secret";
+		process.env.TURNSTILE_HOSTNAMES = "example.com";
 		passFetch();
 		const backend = createTester();
 		const eventId = await seedEvent(backend);
