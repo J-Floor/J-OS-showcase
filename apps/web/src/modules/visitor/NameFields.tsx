@@ -1,6 +1,6 @@
 import { Input } from "@j-os/design-system";
 
-import type { FieldErrorProps } from "../fieldErrors.ts";
+import type { FieldErrorProps } from "../../shared/fieldErrors.ts";
 
 import styles from "./NameFields.module.scss";
 
@@ -10,7 +10,7 @@ type NameField = {
 	error: FieldErrorProps;
 };
 
-/** The first- and last-name pair every public form opens with, side by side
+/** The first- and last-name pair the visitor form opens with, side by side
  *  (stacked on narrow screens). */
 export function NameFields(props: {
 	disabled: boolean;

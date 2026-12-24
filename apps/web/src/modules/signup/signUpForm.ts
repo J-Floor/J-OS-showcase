@@ -4,7 +4,6 @@ import { createMemo, createSignal } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { MAX_LINKS } from "../../../convex/lib/safeUrl.ts";
 import { call } from "../../lib/call.ts";
-import { createFieldErrors } from "../../shared/fieldErrors.ts";
 import { getCaptchaToken } from "../../shared/publicForm/captchaToken.ts";
 import type { SignUpPrefill } from "../../shared/publicForm/signUpPrefill.ts";
 import { buildLinks } from "../../shared/venture/links.ts";
@@ -19,6 +18,13 @@ import {
 	validateSignUp,
 	type SignUpValues,
 } from "./signUpValidation.ts";
+import {
+	initialSubmission,
+	submissionTransition,
+	type SheetBox,
+	type SubmissionEvent,
+	type SubmissionState,
+} from "./submissionMachine.ts";
 
 const SUBMIT_FAILED =
 	"Something went wrong submitting your application. Please try again.";
@@ -137,40 +143,85 @@ function applicationPayload(
 	};
 }
 
-/**
- * The sign-up form's state: its fields, their errors (revealed only once the
- * user has tried to submit, so the form doesn't shout before they've had a
- * chance to fill it in), and the reCAPTCHA-gated submission.
- */
-export function createSignUpForm(prefill: SignUpPrefill) {
+/** The name the letter is signed with: trimmed, nothing until there is one. */
+function signedName(fields: SignUpFields): string {
+	return [fields.firstName().trim(), fields.lastName().trim()]
+		.filter((part) => part !== "")
+		.join(" ");
+}
+
+/** Moves focus to the first wrong control, so the reader starts there. */
+function focusFirstWrong(form: HTMLFormElement) {
+	form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+}
+
+/** Puts focus back on the submit button after a refusal: everything in the
+ *  form is disabled while submitting, which drops focus. */
+function focusSubmit(form: HTMLFormElement) {
+	form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+}
+
+/** The form's answers, its validation and its submission. `send` takes the
+ *  submission machine's events; the state is the one signal. `sheetBox`
+ *  reads where the sheet is on screen, taken once the server accepts. */
+export function createSignUpForm(
+	prefill: SignUpPrefill,
+	sheetBox: () => SheetBox | undefined
+) {
 	const submit = useAction(api.applications.submitApplication);
 	const fields = createSignUpFields(prefill);
-	const [showErrors, setShowErrors] = createSignal(false);
-	const [submitting, setSubmitting] = createSignal(false);
-	const [submitError, setSubmitError] = createSignal<string | null>(null);
-	const [done, setDone] = createSignal(false);
+	const [state, setState] = createSignal<SubmissionState>(initialSubmission);
+
+	function send(event: SubmissionEvent) {
+		setState((current) => submissionTransition(current, event));
+	}
 
 	const errors = createMemo(() => validateSignUp(readValues(fields)));
 	const isValid = createMemo(() => isSignUpValid(errors()));
-	const { errProps } = createFieldErrors(showErrors);
+	function submitting() {
+		const kind = state().kind;
+		return kind === "submitting" || kind === "folding";
+	}
+	function showsErrors() {
+		const current = state();
+		return current.kind === "writing" && current.showsErrors;
+	}
+	function problem() {
+		const current = state();
+		return current.kind === "writing" ? current.problem : null;
+	}
 
-	async function onSubmit(event: Event) {
+	/** The server or the captcha refused: show why, and put focus back on submit. */
+	function refuse(form: HTMLFormElement, problem: string) {
+		send({ type: "refused", problem });
+		queueMicrotask(() => {
+			focusSubmit(form);
+		});
+	}
+
+	async function onSubmit(
+		event: SubmitEvent & { currentTarget: HTMLFormElement }
+	) {
 		event.preventDefault();
-		if (submitting()) return;
-		setSubmitError(null);
-		setShowErrors(true);
-		if (!isValid()) return;
+		if (state().kind !== "writing") return;
+		// Read the form before the first await: the event's target is gone after it.
+		const form = event.currentTarget;
 		// isValid() guarantees both stages were chosen; narrow `… | ""` -> the
 		// enum type for the payload instead of casting.
 		const product = fields.productStage();
 		const funding = fields.fundingStage();
-		if (product === "" || funding === "") return;
+		if (!isValid() || product === "" || funding === "") {
+			send({ type: "submit", isValid: false });
+			queueMicrotask(() => {
+				focusFirstWrong(form);
+			});
+			return;
+		}
 
-		setSubmitting(true);
+		send({ type: "submit", isValid: true });
 		const token = await getCaptchaToken("signup");
 		if (token.isErr()) {
-			setSubmitError(SUBMIT_FAILED);
-			setSubmitting(false);
+			refuse(form, SUBMIT_FAILED);
 			return;
 		}
 		const result = await call(
@@ -179,22 +230,28 @@ export function createSignUpForm(prefill: SignUpPrefill) {
 			),
 			SUBMIT_FAILED
 		);
-		setSubmitting(false);
 		if (result.isErr()) {
-			setSubmitError(result.error.message);
+			refuse(form, result.error.message);
 			return;
 		}
-		setDone(true);
+		send({ type: "accepted", sheet: sheetBox() });
+	}
+
+	function onFolded() {
+		send({ type: "folded" });
 	}
 
 	return {
 		fields,
 		errors,
-		errProps,
+		isValid,
+		state,
+		problem,
+		signedName: () => signedName(fields),
 		submitting,
-		submitError,
-		done,
+		showsErrors,
 		onSubmit,
+		onFolded,
 	};
 }
 

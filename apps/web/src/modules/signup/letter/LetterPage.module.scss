@@ -1,0 +1,113 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the boards' px sizes, the photo's 900px band), copied from the approved boards */
+@use "@j-os/design-system/breakpoints" as bp;
+@use "@j-os/design-system/hover" as hover;
+@use "./letter" as letter;
+
+.page {
+	@include letter.palette;
+
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 36px;
+	box-sizing: border-box;
+	min-block-size: 100dvb;
+	padding: 32px 24px 72px;
+	background: var(--letter-ground);
+	color: var(--letter-on-dark);
+	font: 400 17px/1.55 var(--letter-sans);
+	color-scheme: dark;
+
+	@include bp.phone {
+		gap: 28px;
+		padding: 16px 0 56px;
+	}
+}
+
+.photo {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	overflow: hidden;
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0 0 auto;
+		block-size: 900px;
+		background-position: center;
+		background-repeat: no-repeat;
+		background-size: cover;
+		filter: grayscale(1);
+	}
+
+	&::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(
+			rgb(27 27 27 / 58%),
+			rgb(27 27 27 / 72%) 500px,
+			var(--letter-ground) 900px
+		);
+	}
+
+	&[data-photo="arrival"]::before {
+		background-image: url("./photos/arrival.webp");
+		background-repeat: no-repeat;
+	}
+
+	&[data-photo="people"]::before {
+		background-image: url("./photos/people.webp");
+		background-repeat: no-repeat;
+	}
+}
+
+// The page clips what flies out of the envelope while the letter folds, and
+// the photo fades in over the same time as the board.
+.folding {
+	overflow: clip;
+
+	& .photo {
+		animation: photo-in 0.7s both;
+	}
+}
+
+@keyframes photo-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.homeLink {
+	align-self: flex-start;
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	min-block-size: 44px;
+	color: var(--letter-on-dark);
+	text-decoration: none;
+
+	@include bp.phone {
+		margin-inline-start: 20px;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--letter-on-dark);
+		outline-offset: 3px;
+	}
+
+	@media (hover: hover) {
+		@include hover.hover {
+			opacity: 0.8;
+		}
+	}
+}
+
+// The framed mark, about 72px high.
+.mark {
+	color: var(--letter-on-dark);
+	font-size: 72px;
+}

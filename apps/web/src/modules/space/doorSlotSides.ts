@@ -7,6 +7,8 @@ import {
 	onCleanup,
 } from "solid-js";
 
+import { prefersReducedMotion } from "../../lib/prefersReducedMotion.ts";
+
 import { type SlotState } from "./doorSlotMachine.ts";
 import { OTHER_SIDE, type Side, isBothState, sideOf } from "./doorView.ts";
 
@@ -17,15 +19,11 @@ export const DOOR_BUTTON_ATTRIBUTE = "data-door-button";
  *  ends. Matches `--jf-animation-duration-morph` (UnlockCard.module.scss): the
  *  transition normally ends the exit first. */
 const MORPH_MS = 250;
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /** The fallback's wait: none when motion is reduced, since no transition
  *  plays then and the exit would never end on its own. */
 function exitFallbackMs(): number {
-	return typeof window.matchMedia === "function" &&
-		window.matchMedia(REDUCED_MOTION).matches
-		? 0
-		: MORPH_MS;
+	return prefersReducedMotion() ? 0 : MORPH_MS;
 }
 
 /** One side sliding out. Each exit is its own object, so ending one exit never

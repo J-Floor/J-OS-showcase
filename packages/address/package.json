@@ -1,0 +1,24 @@
+{
+	"name": "@j-os/address",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"scripts": {
+		"format": "oxfmt --write -c ../../.oxfmtrc.json \"*.ts\"",
+		"lint": "bun run --sequential --no-exit-on-error lint:oxlint lint:typed",
+		"lint:oxlint": "bun ../../packages/lint-typed/src/oxlint.ts .",
+		"lint:typed": "bun ../../packages/lint-typed/src/cli.ts",
+		"typecheck": "bun ../../packages/lint-typed/src/typecheck.ts --noEmit"
+	},
+	"devDependencies": {
+		"@j-os/config-oxlint": "workspace:*",
+		"@j-os/config-typescript": "workspace:*",
+		"@j-os/lint-typed": "workspace:*",
+		"@types/bun": "1.4.5",
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
+	}
+}

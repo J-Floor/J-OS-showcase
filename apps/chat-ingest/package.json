@@ -14,6 +14,7 @@
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"src/**/*.ts\""
 	},
 	"dependencies": {
+		"@j-os/address": "workspace:*",
 		"@j-os/result": "workspace:*",
 		"@whiskeysockets/baileys": "7.1.1",
 		"neverthrow": "catalog:"

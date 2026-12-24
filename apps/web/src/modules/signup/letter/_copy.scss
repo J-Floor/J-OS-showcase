@@ -1,0 +1,38 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value -- the copy's own measures (the 20px gap, the tight tracking), copied from the approved boards */
+@use "@j-os/design-system/breakpoints" as bp;
+
+// The copy under the envelope on the dark page: the sent and confirmation
+// screens share it, so the two read the same.
+@mixin after {
+	display: grid;
+	justify-items: center;
+	gap: 20px;
+	max-inline-size: 860px;
+	text-align: center;
+
+	& h1 {
+		margin: 0;
+		font: 800 clamp(34px, 4.6vi, 60px) / 1 var(--letter-sans);
+		letter-spacing: -0.045em;
+		text-wrap: balance;
+	}
+
+	@include bp.phone {
+		padding: 0 20px;
+	}
+}
+
+@mixin lead {
+	max-inline-size: 34em;
+	margin: 0;
+	color: var(--letter-muted-on-dark);
+	font: 400 20px/1.5 var(--letter-sans);
+
+	& strong {
+		color: var(--letter-on-dark);
+	}
+
+	@include bp.phone {
+		font-size: 18px;
+	}
+}

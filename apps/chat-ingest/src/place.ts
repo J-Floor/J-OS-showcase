@@ -1,4 +1,44 @@
-const OURS = /\bj[\s-]*floor\b|\bjosefstr(?:asse|aße|\.)?\s*206[a-z]?\b/gi;
+import { ADDRESS } from "@j-os/address";
+import { invariant } from "@j-os/result";
+
+const LETTER_OR_DIGIT_BEFORE = "(?<![\\p{L}\\p{N}])";
+const LETTER_OR_DIGIT_AFTER = "(?![\\p{L}\\p{N}])";
+/** The ending of a street name, as any of its spellings writes it. */
+const STREET_ENDING = /(strasse|straße|str\.|str)$/i;
+/** The spellings that may follow "str" in a source: "strasse", "straße", "str." or "str". */
+const STREET_SPELLINGS = "(?:asse|aße|\\.)?";
+
+function escapeRegExp(text: string): string {
+	return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * A regex source for a street with its house number, as text writes it. The
+ * number follows the last space, so "Neue Hard 12" is the name "Neue Hard" and
+ * the number "12". A name ending in strasse, straße, str. or str matches each of
+ * those spellings; any other name matches as written. Letters and digits may not
+ * touch the match, so "206" does not match "2060" and "Ämtlerstrasse" is whole.
+ */
+export function streetPattern(street: string): string {
+	const words = street.trim().split(/\s+/);
+	const number = words.pop() ?? "";
+	const last = words.pop();
+	invariant(last, `"${street}" needs a house number after the name`);
+	const ending = STREET_ENDING.exec(last);
+	const lastPattern = ending
+		? escapeRegExp(`${last.slice(0, ending.index)}str`) + STREET_SPELLINGS
+		: escapeRegExp(last);
+	const nameSource = [
+		...words.map((word) => escapeRegExp(word)),
+		lastPattern,
+	].join("\\s+");
+	return `${LETTER_OR_DIGIT_BEFORE}${nameSource}\\s*${escapeRegExp(number)}[a-z]?${LETTER_OR_DIGIT_AFTER}`;
+}
+
+const OURS = new RegExp(
+	`\\bj[\\s-]*floor\\b|${streetPattern(ADDRESS.street)}`,
+	"giu"
+);
 const NOT_A_WORD = /[^\p{L}\p{N}]+/u;
 /** A postcode, a district or a floor: "8005", "Kreis 5", "2nd floor", "2. Stock". */
 const NUMBER = /^\d+(?:st|nd|rd|th)?$/;

@@ -1,6 +1,6 @@
-// Page shell and form layout shared by the public screens (sign-in, sign-up,
-// visitor register, visitor confirm). Each *.module.scss `@use`s this and `@include`s
-// the mixins into its own selectors, keeping the rules that differ.
+// Page shell and form layout shared by the public screens (sign-in, visitor
+// register, visitor confirm, TV pairing). Each *.module.scss `@use`s this and
+// `@include`s the mixins into its own selectors, keeping the rules that differ.
 
 @mixin screen($place: start center) {
 	display: grid;

@@ -1,5 +1,5 @@
 // member.typ — J floor Membership Agreement
-// AGREEMENT_VERSION: member-2026-10
+// AGREEMENT_VERSION: member-2026-12
 #import "lib.typ": agreement
 #show: agreement.with(title: "Membership Agreement", new-party-label: "New Member")
 

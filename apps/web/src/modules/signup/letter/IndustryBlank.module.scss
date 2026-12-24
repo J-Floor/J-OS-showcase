@@ -1,0 +1,151 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the trigger's inset and chevron, the list's 236px scroll height), copied from the approved boards */
+@use "./letter" as letter;
+
+// The punctuation after the trigger stays on its last line. The trigger
+// wraps inside itself, so the unit cannot break.
+.unit {
+	font: inherit;
+	white-space: nowrap;
+}
+
+.root {
+	font: inherit;
+}
+
+.trigger {
+	display: inline-block;
+	margin: 0;
+	border: 0;
+	color: var(--letter-ink);
+	font: inherit;
+	text-align: start;
+	white-space: normal;
+	cursor: pointer;
+	box-decoration-break: clone;
+
+	@include letter.field;
+
+	&::after {
+		@include letter.chevron;
+
+		display: inline-block;
+		margin: 0 3px 4px 10px;
+	}
+
+	&[data-empty] {
+		color: var(--letter-soft);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--letter-ink);
+		outline-offset: 2px;
+	}
+
+	// After the hover rule, so a wrong trigger keeps its red line under the pointer.
+	&[aria-invalid="true"] {
+		border-block-end-color: var(--letter-red);
+		border-block-end-width: 2.5px;
+	}
+}
+
+// The positioner stays in place once the list has closed; only the list takes
+// clicks.
+.positioner {
+	pointer-events: none;
+}
+
+// The list is portalled out of the letter, so it carries the palette itself.
+.list {
+	@include letter.palette;
+
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-block-size: var(--available-height);
+	overflow: hidden;
+	border: 1px solid var(--letter-rule-subtle);
+	border-radius: 4px;
+	background: rgb(247 244 241);
+	color: var(--letter-ink);
+	font: 400 18px / 1.4 var(--letter-mono);
+	word-spacing: -0.3em;
+	box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
+	z-index: calc(var(--jf-z-index-overlay-base) + var(--layer-index, 0));
+	pointer-events: auto;
+
+	&[data-state="open"] {
+		display: flex;
+		flex-flow: column nowrap;
+	}
+}
+
+.find {
+	box-sizing: border-box;
+	min-block-size: 48px;
+	margin: 0;
+	padding: 0 16px;
+	border: 0;
+	border-block-end: 1px solid var(--letter-rule-subtle);
+	border-radius: 0;
+	background: none;
+	color: var(--letter-ink);
+	font: inherit;
+	word-spacing: inherit;
+	outline: 0;
+
+	&::placeholder {
+		color: var(--letter-soft);
+		opacity: 1;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--letter-ink);
+		outline-offset: -2px;
+	}
+}
+
+.options {
+	font: inherit;
+	max-block-size: 236px;
+	padding: 8px 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+}
+
+.option {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	min-block-size: 44px;
+	padding: 0 16px;
+	font: inherit;
+	word-spacing: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	// The label is a span, and the check a div, which the design system gives
+	// a sans face.
+	& > * {
+		font: inherit;
+	}
+
+	&[data-state="checked"] {
+		background: var(--letter-paper);
+	}
+
+	// The option Enter picks: the arrow keys, typing and the pointer move it.
+	&[data-highlighted] {
+		background: var(--letter-paper);
+		box-shadow: inset 3px 0 var(--letter-ink);
+	}
+}
+
+.none {
+	margin: 0;
+	padding: 12px 16px;
+	color: var(--letter-soft);
+	font: 500 14px/1.5 var(--letter-sans);
+	word-spacing: 0;
+}

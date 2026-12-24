@@ -1,46 +1,44 @@
-import { Button, Icon, Logo } from "@j-os/design-system";
+import { Spinner } from "@j-os/design-system";
 import { useLocation } from "@solidjs/router";
 import { onMount, Show } from "solid-js";
 
-import { celebrate } from "../../lib/celebrate.ts";
-import { ICONS } from "../../shared/icons.ts";
+import { prefersReducedMotion } from "../../lib/prefersReducedMotion.ts";
 import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
 import { useRecaptchaScript } from "../../shared/publicForm/recaptcha.ts";
 import type { SignUpPrefill } from "../../shared/publicForm/signUpPrefill.ts";
 import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
 
+import { Envelope } from "./letter/Envelope.tsx";
+import { FoldingLetter } from "./letter/FoldingLetter.tsx";
+import { Letter } from "./letter/Letter.tsx";
+import { HomeLink, LetterPage } from "./letter/LetterPage.tsx";
 import styles from "./SignUp.module.scss";
-import {
-	IdentityFields,
-	IndustryField,
-	LinkFields,
-	MotivationFields,
-	StageFields,
-	TeamFields,
-	VentureFields,
-} from "./SignUpFields.tsx";
-import { createSignUpForm } from "./signUpForm.ts";
+import { createSignUpForm, type SignUpForm } from "./signUpForm.ts";
+import type { SheetBox } from "./submissionMachine.ts";
 
 /** What the applicant sees once the form is sent: the application is not
- *  sent until they click the link in the email. */
-function SubmittedNotice(props: { email: string }) {
+ *  sent until they click the link in the email. Its heading takes focus as
+ *  soon as this screen mounts, so focus is never lost while the letter
+ *  folds, and stays there at "sent". */
+function SubmittedNotice(props: { email: string; revealing: boolean }) {
+	let heading: HTMLHeadingElement | undefined;
+	onMount(() => {
+		heading?.focus({ preventScroll: true });
+	});
 	return (
 		<div
-			class={styles.thanks}
-			ref={(element) => {
-				onMount(() => {
-					celebrate(element);
-				});
-			}}
+			class={styles.after}
+			classList={{ [styles.reveal]: props.revealing }}
 		>
-			<Icon class={styles.celebration}>{ICONS.registered}</Icon>
-			<h1>Click the button in the email to send your application</h1>
-			<p class={styles.intro}>
+			<h1 ref={heading} tabIndex={-1}>
+				Click the button in the email to send your application
+			</h1>
+			<p class={styles.lead}>
 				We've sent a confirmation link to {props.email}. Click it to
 				send your application to the board.{" "}
 				<strong>Your application is NOT SENT yet.</strong>
 			</p>
-			<p class={styles.intro}>
+			<p class={styles.lead}>
 				Already have access, or an application in review? The email
 				tells you what to do instead.
 			</p>
@@ -48,57 +46,115 @@ function SubmittedNotice(props: { email: string }) {
 	);
 }
 
+/** The screen after "Submit": the letter folds into the envelope, then the
+ *  same envelope stays in place as "sent". Mounted without a sheet (reduced
+ *  motion), there is nothing to fold, so the page goes to its top itself. */
+function AfterSend(props: { form: SignUpForm; sheet: SheetBox | undefined }) {
+	function from() {
+		return {
+			name: props.form.signedName(),
+			email: props.form.fields.email().trim(),
+		};
+	}
+	onMount(() => {
+		if (props.sheet === undefined) window.scrollTo(0, 0);
+	});
+	return (
+		<>
+			<HomeLink />
+			<Show
+				when={props.sheet}
+				keyed
+				fallback={<Envelope from={from()} />}
+			>
+				{(sheet) => (
+					<FoldingLetter
+						sheet={sheet}
+						letter={() => <Letter form={props.form} />}
+						envelope={<Envelope from={from()} />}
+						onFolded={props.form.onFolded}
+					/>
+				)}
+			</Show>
+			<SubmittedNotice
+				email={props.form.fields.email().trim()}
+				revealing={props.sheet !== undefined}
+			/>
+		</>
+	);
+}
+
 /**
- * Public, unauthenticated `/sign-up` page. Mirrors the live Notion application
- * form, verifies the submitter with invisible reCAPTCHA v3, and submits via the
- * `applications.submitApplication` action (the reCAPTCHA check is the gate).
+ * Public, unauthenticated `/sign-up` page: the application as a letter to
+ * the board. It verifies the submitter with invisible reCAPTCHA v3 and
+ * submits via the `applications.submitApplication` action.
  */
 export function SignUp() {
 	// Visitors converting to full applicants arrive with their name + email
 	// already known (passed as router navigation state); prefill but keep
 	// every field editable.
 	const nav = useLocation<SignUpPrefill>();
-	const form = createSignUpForm(nav.state ?? {});
+	let sheet: HTMLDivElement | undefined;
+	/** Where the sheet is now, or nothing when motion is reduced. */
+	function sheetBox(): SheetBox | undefined {
+		if (prefersReducedMotion() || sheet === undefined) return undefined;
+		const { left, top, width, height } = sheet.getBoundingClientRect();
+		return { left, top, width, height };
+	}
+	const form = createSignUpForm(nav.state ?? {}, sheetBox);
 	useRecaptchaScript("signup");
 
+	function writing() {
+		const kind = form.state().kind;
+		return kind === "writing" || kind === "submitting";
+	}
+	function foldingSheet(): SheetBox | undefined {
+		const current = form.state();
+		return current.kind === "folding" ? current.sheet : undefined;
+	}
+
 	return (
-		<main class={styles.screen}>
-			<div class={styles.card}>
-				<Logo class={styles.logo} title="J floor" />
-				<Show
-					when={!form.done()}
-					fallback={<SubmittedNotice email={form.fields.email()} />}
+		<LetterPage photo="arrival" folding={form.state().kind === "folding"}>
+			<Show
+				when={writing()}
+				fallback={<AfterSend form={form} sheet={foldingSheet()} />}
+			>
+				<form
+					class={styles.form}
+					onSubmit={(event) => void form.onSubmit(event)}
+					noValidate
 				>
-					<h1>Apply to J floor</h1>
-					<p class={styles.intro}>
-						Tell us about you and what you're building.
-					</p>
-					<form
-						class={styles.form}
-						onSubmit={(event) => void form.onSubmit(event)}
-						noValidate
-					>
-						<IdentityFields form={form} />
-						<VentureFields form={form} />
-						<StageFields form={form} />
-						<IndustryField form={form} />
-						<TeamFields form={form} />
-						<LinkFields form={form} />
-						<MotivationFields form={form} />
+					<Letter
+						form={form}
+						sheetRef={(element) => {
+							sheet = element;
+						}}
+					/>
 
-						<SubmitErrorBanner message={form.submitError()} />
+					<SubmitErrorBanner message={form.problem()} />
 
-						<Button
+					<div class={styles.foot}>
+						<button
 							type="submit"
-							class={styles.submit}
-							isLoading={form.submitting()}
+							class={styles.pill}
+							aria-busy={form.submitting()}
+							disabled={form.submitting()}
 						>
-							<Icon>send</Icon>Submit application
-						</Button>
+							<Show when={form.submitting()}>
+								<Spinner />
+							</Show>
+							Submit application
+						</button>
+						<Show when={form.showsErrors() && !form.isValid()}>
+							<p class={styles.err}>
+								Your letter still has blanks. They are marked in
+								red.
+							</p>
+						</Show>
 						<PrivacyNoticeLine />
-					</form>
-				</Show>
-			</div>
-		</main>
+					</div>
+				</form>
+			</Show>
+		</LetterPage>
 	);
 }

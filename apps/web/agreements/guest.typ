@@ -1,5 +1,5 @@
 // guest.typ — J floor Guest Agreement
-// AGREEMENT_VERSION: guest-2026-10
+// AGREEMENT_VERSION: guest-2026-12
 #import "lib.typ": agreement
 #show: agreement.with(title: "Guest Agreement", new-party-label: "New Guest")
 

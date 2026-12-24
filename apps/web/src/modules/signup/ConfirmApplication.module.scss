@@ -1,0 +1,9 @@
+@use "./letter/copy" as copy;
+
+.after {
+	@include copy.after;
+}
+
+.lead {
+	@include copy.lead;
+}

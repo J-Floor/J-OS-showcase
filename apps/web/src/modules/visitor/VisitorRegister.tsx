@@ -20,11 +20,11 @@ import { createFieldErrors } from "../../shared/fieldErrors.ts";
 import { ICONS } from "../../shared/icons.ts";
 import { getCaptchaToken } from "../../shared/publicForm/captchaToken.ts";
 import { emailError } from "../../shared/publicForm/isValidEmail.ts";
-import { NameFields } from "../../shared/publicForm/NameFields.tsx";
 import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
 import { useRecaptchaScript } from "../../shared/publicForm/recaptcha.ts";
 import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
 
+import { NameFields } from "./NameFields.tsx";
 import styles from "./VisitorRegister.module.scss";
 
 const REGISTER_FAILED = "Something went wrong registering. Please try again.";

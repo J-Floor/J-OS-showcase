@@ -24,13 +24,25 @@
 
 #let _logo-height = 36pt
 
-#let _header(title) = align(bottom, grid(
+// The J's top sits at y = 47.1884 of the logo's 296-unit viewBox. The title's
+// capitals start at the cap height, so padding it by the same share of the
+// logo height puts them level with the J's top.
+#let _logo-j-top = 47.1884 / 296
+
+#let _header(title) = grid(
   columns: (auto, 1fr),
   column-gutter: 12pt,
-  align: (left + bottom, left + bottom),
+  align: (left + top, left + top),
   image("logo-framed.svg", height: _logo-height),
-  text(font: _display-font, size: 15pt, weight: "bold", title),
-))
+  pad(top: _logo-height * _logo-j-top, text(
+    font: _display-font,
+    size: 15pt,
+    weight: "bold",
+    top-edge: "cap-height",
+    bottom-edge: "baseline",
+    title,
+  )),
+)
 
 // ─── Footer: rule + tagline + page number ────────────────────────────────────
 

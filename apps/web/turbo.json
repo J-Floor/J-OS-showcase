@@ -29,6 +29,7 @@
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/address/**",
 				"$TURBO_ROOT$/packages/machine/*.ts",
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]
@@ -64,6 +65,7 @@
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/address/**",
 				"$TURBO_ROOT$/packages/machine/*.ts",
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]
@@ -78,6 +80,7 @@
 				"$TURBO_ROOT$/packages/config-oxlint/**",
 				"$TURBO_ROOT$/packages/lint-typed/**",
 				"$TURBO_ROOT$/packages/result/**",
+				"$TURBO_ROOT$/packages/address/**",
 				"$TURBO_ROOT$/packages/machine/*.ts",
 				"$TURBO_ROOT$/packages/machine/package.json"
 			]

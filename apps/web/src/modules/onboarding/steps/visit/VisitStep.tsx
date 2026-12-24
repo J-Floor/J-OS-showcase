@@ -1,3 +1,4 @@
+import { ADDRESS } from "@j-os/address";
 import { Button, Icon, Query, Skeleton } from "@j-os/design-system";
 import type { FunctionReturnType } from "convex/server";
 import { Show } from "solid-js";
@@ -9,7 +10,7 @@ import type { OnboardingStepProps } from "../../types.ts";
 
 import styles from "./VisitStep.module.scss";
 
-const STREET_ADDRESS = "Josefstrasse 206, 8005 Zürich";
+const STREET_ADDRESS = `${ADDRESS.street}, ${ADDRESS.postalCode} ${ADDRESS.city}`;
 const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(STREET_ADDRESS)}`;
 
 type OnboardingHost = FunctionReturnType<

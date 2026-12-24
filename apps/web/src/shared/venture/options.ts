@@ -21,6 +21,14 @@ export type Vertical = Infer<typeof vertical>;
 
 type Option<Value extends string> = { value: Value; label: string };
 
+/** The label of the option holding `value`, else the raw value. */
+export function optionLabel<Value extends string>(
+	options: readonly { value: Value; label: string }[],
+	value: Value
+): string {
+	return options.find((option) => option.value === value)?.label ?? value;
+}
+
 export const productStageOptions: Option<ProductStage>[] =
 	optionsFor(PRODUCT_STAGE_LABELS);
 

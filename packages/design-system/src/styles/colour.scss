@@ -61,11 +61,18 @@
 	--core-red-450: #cf3f4e;
 	--core-red-550: #b81e3a;
 
-	// Semantic — light-dark(light, dark). Default to light so portaled overlays
-	// (Tooltip/Select/Popover render to document.body, outside [data-theme])
-	// resolve light-dark() correctly; [data-theme] overrides per subtree.
+	// Default to light so portaled overlays (Tooltip/Select/Popover render to
+	// document.body, outside [data-theme]) resolve light-dark() correctly;
+	// [data-theme] overrides per subtree.
 	color-scheme: light;
+}
 
+// Semantic — light-dark(light, dark). Declared on every themed element, not
+// only on the root: the build turns light-dark() into variables that resolve
+// where the token is declared, so a subtree with its own theme would otherwise
+// inherit the root's colours.
+:root,
+[data-theme] {
 	--jf-surface-bg-base: light-dark(var(--core-grey-0), var(--core-grey-900));
 	--jf-surface-bg-raised: light-dark(
 		var(--core-grey-50),

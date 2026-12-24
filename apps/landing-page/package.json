@@ -17,6 +17,7 @@
 		"format": "oxfmt --write -c ../../.oxfmtrc.json \"{src,functions}/**/*.{ts,tsx,css,scss}\""
 	},
 	"dependencies": {
+		"@j-os/address": "workspace:*",
 		"@j-os/machine": "workspace:*",
 		"@j-os/result": "workspace:*",
 		"neverthrow": "catalog:",

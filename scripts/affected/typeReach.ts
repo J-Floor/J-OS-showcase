@@ -58,6 +58,7 @@ const TURBO_INPUT_PREFIXES = [
 	"packages/config-oxlint/",
 	"packages/lint-typed/",
 	"packages/result/",
+	"packages/address/",
 	"packages/machine/",
 ];
 const TYPE_SCRIPT_FOLDERS = ["apps/", "packages/"];

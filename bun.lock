@@ -20,6 +20,7 @@
     "apps/chat-ingest": {
       "name": "@j-os/chat-ingest",
       "dependencies": {
+        "@j-os/address": "workspace:*",
         "@j-os/result": "workspace:*",
         "@whiskeysockets/baileys": "7.1.1",
         "neverthrow": "catalog:",
@@ -66,6 +67,7 @@
       "name": "@j-os/landing-page",
       "version": "0.0.1",
       "dependencies": {
+        "@j-os/address": "workspace:*",
         "@j-os/machine": "workspace:*",
         "@j-os/result": "workspace:*",
         "neverthrow": "catalog:",
@@ -126,7 +128,9 @@
         "@casl/ability": "^7.1.4",
         "@convex-dev/better-auth": "^0.13.1",
         "@convex-dev/rate-limiter": "^0.4.3",
+        "@fontsource/square-peg": "5.3.1",
         "@internationalized/date": "^3.12.4",
+        "@j-os/address": "workspace:*",
         "@j-os/design-system": "workspace:*",
         "@j-os/machine": "workspace:*",
         "@j-os/result": "workspace:*",
@@ -190,6 +194,18 @@
         "workbox-core": "^7.4.1",
         "workbox-precaching": "^7.4.1",
         "workbox-routing": "^7.4.1",
+      },
+    },
+    "packages/address": {
+      "name": "@j-os/address",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@j-os/config-oxlint": "workspace:*",
+        "@j-os/config-typescript": "workspace:*",
+        "@j-os/lint-typed": "workspace:*",
+        "@types/bun": "1.4.5",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "packages/config-oxlint": {
@@ -776,6 +792,8 @@
 
     "@fontsource-variable/material-symbols-sharp": ["@fontsource-variable/material-symbols-sharp@5.3.12", "", {}, "sha512-XEyr7k+JU3B6vD5Z//5d7rBGh+aCjavzwkOW4szuoKDiPNtTz5DRmr+LWBAuTp20miACQZbFKCja7QP/Sn65tA=="],
 
+    "@fontsource/square-peg": ["@fontsource/square-peg@5.3.1", "", {}, "sha512-3+LrmvaHupeH9ttMG5Z33lbyexmN8OyZqGwV+PNB0Wh/8XZ/SvfkAFsRI32MAoEywrFxl53jNfSKUI48LoETNg=="],
+
     "@hapi/boom": ["@hapi/boom@9.1.4", "", { "dependencies": { "@hapi/hoek": "9.x.x" } }, "sha512-Ls1oH8jaN1vNsqcaHVYJrKmgMcKsC1wcp8bujvXrHaAqD2iDYq3HoOwsxwo09Cuda5R5nC0o0IxlrlTuvPuzSw=="],
 
     "@hapi/hoek": ["@hapi/hoek@9.3.0", "", {}, "sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ=="],
@@ -839,6 +857,8 @@
     "@internationalized/number": ["@internationalized/number@3.6.9", "", { "dependencies": { "@swc/helpers": "^0.5.0" } }, "sha512-GgWy2caO/+hV9sT/oCTWGHvbjmJMPT9kkXzoKRLnkEq7adghhR7UprhvY9sXrKfrp3NcDfhF6QQHXR1KfQbB8g=="],
 
     "@isaacs/cliui": ["@isaacs/cliui@8.0.2", "", { "dependencies": { "string-width": "5.1.2", "string-width-cjs": "npm:string-width@4.2.3", "strip-ansi": "7.2.0", "strip-ansi-cjs": "npm:strip-ansi@6.0.1", "wrap-ansi": "8.1.0", "wrap-ansi-cjs": "npm:wrap-ansi@7.0.0" } }, "sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA=="],
+
+    "@j-os/address": ["@j-os/address@workspace:packages/address"],
 
     "@j-os/chat-ingest": ["@j-os/chat-ingest@workspace:apps/chat-ingest"],
 

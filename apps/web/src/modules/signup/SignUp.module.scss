@@ -1,37 +1,91 @@
-@use "../../shared/publicForm/publicPage" as page;
-
-.screen {
-	@include page.screen;
-}
-
-.card {
-	@include page.card;
-}
-
-.logo {
-	@include page.logo;
-}
-
-.card > h1 {
-	@include page.heading;
-}
-
-.intro {
-	@include page.intro;
-}
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the submit pill and the confirmation copy's own measures, copied from the approved boards */
+@use "@j-os/design-system/breakpoints" as bp;
+@use "./letter/copy" as copy;
 
 .form {
-	@include page.form;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: 100%;
+	max-inline-size: 860px;
+	gap: 16px;
 }
 
-.submit {
-	@include page.submit;
+// Above the sheet's shadow, so the pill is not greyed. 36px below the sheet
+// (28px on phones): the form's gap plus this margin.
+.foot {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	margin-block-start: 20px;
+	text-align: center;
+
+	@include bp.phone {
+		margin-block-start: 12px;
+		padding: 0 20px;
+	}
 }
 
-.thanks {
-	@include page.centred;
+// The submit button is the board's pill, not the app's button.
+.pill {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 48px;
+	padding: 0 24px;
+	border: 1px solid var(--letter-paper);
+	border-radius: 99px;
+	background: var(--letter-paper);
+	color: var(--letter-ink);
+	font: 600 13px/1.4 var(--letter-mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	cursor: pointer;
+
+	&:disabled {
+		cursor: progress;
+		opacity: 0.7;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--letter-on-dark);
+		outline-offset: 3px;
+	}
 }
 
-.celebration[data-icon] {
-	@include page.celebration;
+.err {
+	margin: 0;
+	color: var(--letter-error-on-dark);
+	font: 600 14px/1.45 var(--letter-sans);
+}
+
+// The copy after the letter is sent, on the dark page.
+.after {
+	@include copy.after;
+
+	// The heading takes focus from code, and is not interactive: no ring.
+	& > h1 {
+		outline: 0;
+	}
+}
+
+// While the letter folds, the copy comes in at the end of the turn, as on the
+// board. Once "sent", it is simply there.
+.reveal > * {
+	animation: show 0.5s 3.9s both;
+}
+
+@keyframes show {
+	from {
+		opacity: 0;
+		translate: 0 12px;
+	}
+}
+
+.lead {
+	@include copy.lead;
 }

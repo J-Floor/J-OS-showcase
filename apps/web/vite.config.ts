@@ -129,7 +129,13 @@ export default defineConfig(({ mode }) => ({
 							// Static assets served straight from dist — never route their
 							// requests through the SW app-shell fallback or precache them.
 							// Also denied for navigation in src/sw/sw.ts; add a new static directory to both.
-							globIgnores: ["agreements/**", "email/**"],
+							// The signature font of the public apply letter: only that page uses it,
+							// so signed-in users do not download it with the shell.
+							globIgnores: [
+								"agreements/**",
+								"email/**",
+								"assets/square-peg-*.woff2",
+							],
 						},
 					}),
 					manifestWithoutThemeColorPlugin(),

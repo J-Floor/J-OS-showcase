@@ -1,3 +1,5 @@
+import { ADDRESS } from "@j-os/address";
+
 export const site = {
 	name: "J floor",
 	origin: "https://thejfloor.com",
@@ -7,8 +9,8 @@ export const site = {
 	privacy: "https://app.thejfloor.com/privacy",
 	contact: "/contact",
 	luma: "https://luma.com/user/jfloor",
-	street: "Josefstrasse 206",
-	locality: "8005 Zürich, Switzerland",
+	street: ADDRESS.street,
+	locality: `${ADDRESS.postalCode} ${ADDRESS.city}, ${ADDRESS.country}`,
 	registration: "CHE-319.745.061",
 };
 export function pageMeta(path: string) {

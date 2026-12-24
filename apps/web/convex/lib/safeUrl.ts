@@ -4,7 +4,7 @@ import { err, ok, type Result } from "neverthrow";
 import type { InputError } from "./errors/input.ts";
 
 export const MAX_LINKS = 4;
-const MAX_URL_LENGTH = 2000;
+export const MAX_URL_LENGTH = 2000;
 const MAX_LABEL_LENGTH = 200;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 

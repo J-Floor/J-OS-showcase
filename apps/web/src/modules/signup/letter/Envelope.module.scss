@@ -1,0 +1,94 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the envelope's own measures (its 8:5 ratio, the stamp's perforation, the postmark's tilt), copied from the approved boards */
+@use "@j-os/design-system/breakpoints" as bp;
+@use "./letter" as letter;
+
+.envelope {
+	@include letter.palette;
+	@include letter.envelope-box;
+
+	position: relative;
+	background: var(--letter-paper);
+	color: var(--letter-ink);
+	box-shadow: 0 30px 80px rgb(0 0 0 / 50%);
+	font: 500 clamp(13px, 2.4vi, 17px) / 1.6 var(--letter-mono);
+	word-spacing: -0.3em;
+	color-scheme: light;
+}
+
+// The face is a div, which the design system gives a sans face: the envelope's
+// own type instead, so the lines below inherit it. The sender's spans are
+// spans, which the design system also gives a sans face, so they inherit too.
+.front {
+	position: absolute;
+	inset: 0;
+	font: inherit;
+}
+
+.from {
+	font: inherit;
+	position: absolute;
+	inset-block-start: 8%;
+	inset-inline-start: 6%;
+	max-inline-size: 56%;
+	font-size: 0.86em;
+	overflow-wrap: anywhere;
+
+	& > span {
+		font: inherit;
+		word-spacing: inherit;
+	}
+}
+
+.to {
+	font: inherit;
+	position: absolute;
+	inset-block-start: 46%;
+	inset-inline-start: 44%;
+	overflow-wrap: anywhere;
+
+	// Five lines must fit under the stamp's row on a 320px envelope.
+	@include bp.phone {
+		inset-block-start: 40%;
+		line-height: 1.5;
+	}
+}
+
+// The perforated white edge: dots cut into the stamp's border.
+.stamp {
+	position: absolute;
+	inset-block-start: 8%;
+	inset-inline-end: 6%;
+	inline-size: 17%;
+	aspect-ratio: 3 / 4;
+	padding: 1.1%;
+	background: radial-gradient(circle, transparent 3px, rgb(255 255 255) 3.4px)
+		-5px -5px / 10px 10px;
+}
+
+.stampFace {
+	container-type: size;
+	display: grid;
+	block-size: 100%;
+	place-items: center;
+	background: rgb(247 244 241);
+}
+
+.stampMark {
+	font-size: 72cqb;
+	color: var(--letter-ink);
+}
+
+// The postmark's date is set in the letter's mono face, as the rest of the page.
+.postmarkDate {
+	font-family: var(--letter-mono);
+}
+
+.postmark {
+	position: absolute;
+	inset-block-start: 7%;
+	inset-inline-end: 17%;
+	inline-size: 42%;
+	color: var(--letter-ink);
+	opacity: 0.85;
+	transform: rotate(-7deg);
+}

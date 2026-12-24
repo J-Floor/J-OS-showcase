@@ -1,0 +1,271 @@
+// The letter's own measures, copied from the approved boards
+// (docs/superpowers/specs/2026-12-23-apply-letter-canvas/TypedFilled.dc.html).
+// Values that depend on the sheet's size come in as custom properties from
+// foldGeometry.ts.
+// stylelint-disable scale-unlimited/declaration-strict-value -- the letter's own measures, copied from the approved boards
+@use "./letter" as letter;
+
+// The turn's length is --turn, set from TURN_MS in FoldingLetter.tsx; the
+// lowered distance is --lowered, set from LOWERED in foldGeometry.ts. Only the
+// keyframe percentages below are written here.
+$turn-ease: cubic-bezier(0.65, 0, 0.35, 1);
+$fold-ease: cubic-bezier(0.45, 0, 0.55, 1);
+
+.envelope {
+	@include letter.palette;
+	@include letter.envelope-box;
+
+	--envelope-lining: rgb(163 157 153);
+	--envelope-flap: rgb(205 199 194);
+	--envelope-pocket: rgb(216 211 206);
+	--envelope-sheet-back: rgb(239 235 231);
+
+	position: relative;
+	perspective: 1800px;
+}
+
+.turn,
+.front,
+.back {
+	position: absolute;
+	inset: 0;
+}
+
+.playing .turn {
+	transform-style: preserve-3d;
+	animation: turn var(--turn) $turn-ease both;
+}
+
+// The envelope passed in brings its own paper, shadow and margins. Here it fills
+// the box exactly, so it sits where the plain Envelope sits.
+.front {
+	backface-visibility: hidden;
+}
+
+// Two classes, so this beats the Envelope's own phone width.
+.envelope .front > * {
+	margin: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.back {
+	transform: rotateY(180deg);
+	backface-visibility: hidden;
+
+	& > * {
+		position: absolute;
+	}
+}
+
+.lining {
+	inset: 0;
+	background: var(--envelope-lining);
+	animation: rise var(--turn) $turn-ease both;
+}
+
+.flap {
+	inset-block-start: 0;
+	inset-inline: 0;
+	block-size: 60%;
+	z-index: 4;
+	background: var(--envelope-flap);
+	clip-path: polygon(0 0, 100% 0, 50% 100%);
+	transform-origin: 50% 0;
+	animation:
+		riseflap var(--turn) $turn-ease both,
+		flap var(--turn) $turn-ease both;
+}
+
+.pocket {
+	inset: 0;
+	z-index: 3;
+	background: linear-gradient(var(--envelope-pocket), var(--letter-paper));
+	clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+	animation: rise var(--turn) $turn-ease both;
+}
+
+.folded {
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: var(--sheet-width);
+	block-size: var(--sheet-height);
+	z-index: 2;
+	transform-origin: 0 0;
+	animation: travel var(--turn) $turn-ease both;
+}
+
+.panel {
+	position: absolute;
+	inset-block-start: var(--panel-top);
+	inset-inline-start: 0;
+	inline-size: var(--sheet-width);
+	block-size: var(--panel-height);
+	z-index: var(--panel-z);
+	overflow: hidden;
+	background: var(--envelope-sheet-back);
+	transform-origin: 50% 0;
+	animation-name: foldup;
+	animation-timing-function: $fold-ease;
+	animation-fill-mode: both;
+	animation-duration: var(--panel-each), 1ms;
+
+	// The second animation ("gone") starts when this panel's fold ends.
+	animation-delay:
+		var(--panel-start), calc(var(--panel-start) + var(--panel-each));
+
+	&.leaves {
+		animation-name: foldup, gone;
+		animation-timing-function: $fold-ease, linear;
+	}
+
+	// The bottom panel stays where it is: nothing folds it.
+	&.still {
+		animation: none;
+
+		.copy {
+			animation: none;
+		}
+	}
+}
+
+.copy {
+	position: absolute;
+	inset-block-start: var(--copy-shift);
+	inset-inline: 0;
+	animation: gone 1ms both;
+	animation-delay: var(--copy-blank);
+
+	// The copied sheet sits flush in its panel: no margin, no shadow.
+	& > * {
+		margin: 0;
+		box-shadow: none;
+	}
+}
+
+// Every keyframe percentage below is a share of --turn (TURN_MS, 4400 ms, in
+// FoldingLetter.tsx). Here the letter starts to fold at about 18% (800 ms,
+// FOLDING_STARTS_MS) and the last fold ends at about 44% (1940 ms,
+// FOLDING_STARTS_MS + FOLDING_TAKES_MS, in foldGeometry.ts). Change them together.
+@keyframes travel {
+	0% {
+		transform: var(--from);
+	}
+
+	18%,
+	43% {
+		transform: var(--fit);
+	}
+
+	56%,
+	59% {
+		transform: var(--above);
+	}
+
+	72%,
+	100% {
+		transform: var(--inside);
+	}
+}
+
+@keyframes foldup {
+	0% {
+		transform: perspective(2600px) rotateX(0);
+		filter: none;
+	}
+
+	50% {
+		filter: brightness(0.86);
+	}
+
+	100% {
+		transform: perspective(2600px) rotateX(180deg);
+		filter: none;
+	}
+}
+
+// The writing on a panel's back is hidden with opacity, not visibility: a
+// visible descendant shows through the mirrored back.
+@keyframes gone {
+	0% {
+		opacity: 1;
+	}
+
+	1%,
+	100% {
+		opacity: 0;
+	}
+}
+
+@keyframes rise {
+	0%,
+	41% {
+		opacity: 0;
+		translate: 0 70%;
+	}
+
+	55%,
+	100% {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+// The flap is 60% of the envelope tall, so 116.667% of its own height is the
+// same 70% of the envelope the rest of the envelope moves. Its percentages are
+// shares of --turn, like travel's: see the note above @keyframes travel.
+@keyframes riseflap {
+	0%,
+	41% {
+		opacity: 0;
+		translate: 0 116.667%;
+	}
+
+	55%,
+	100% {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes flap {
+	0%,
+	72% {
+		transform: perspective(1400px) rotateX(180deg);
+		z-index: 1;
+	}
+
+	72.1% {
+		z-index: 4;
+	}
+
+	82% {
+		transform: perspective(1400px) rotateX(0);
+	}
+}
+
+// --lowered is the envelope's lowered distance: LOWERED (0.42) of its height in
+// foldGeometry.ts. The turn ends at --turn; SignUp.module.scss shows the copy
+// from 3.9s, which ends with the turn (3.9s + 0.5s), so keep that in step too.
+@keyframes turn {
+	0%,
+	84% {
+		transform: rotateY(180deg);
+		translate: 0 var(--lowered);
+	}
+
+	100% {
+		transform: none;
+		translate: 0 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.playing .turn {
+		animation: none;
+	}
+
+	.back {
+		display: none;
+	}
+}

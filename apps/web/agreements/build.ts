@@ -39,8 +39,8 @@ const STATIC_FONTS = resolve(ROOT, "static-fonts");
 const GEN_FONTS = resolve(ROOT, "../convex/agreements/generated/fonts.ts");
 
 const VARIANTS = [
-	{ key: "member", version: "member-2026-10" },
-	{ key: "guest", version: "guest-2026-10" },
+	{ key: "member", version: "member-2026-12" },
+	{ key: "guest", version: "guest-2026-12" },
 ] as const;
 
 const TYPST_VERSION = "0.15.0";
