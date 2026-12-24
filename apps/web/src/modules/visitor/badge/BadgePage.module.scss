@@ -1,0 +1,94 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the strap's and the stage's measures (120px strap, 400px card width, -160px pivot, 0.7 s turn), copied from the approved boards */
+@use "@j-os/design-system/breakpoints" as bp;
+
+// The strap comes from the top edge of the screen, so the stage takes back
+// the page's own padding there. A swing wider than a phone is cut at its
+// edge; it must not make the page scroll sideways.
+.stage {
+	margin-block-start: -32px;
+	overflow: clip visible;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: 100%;
+	min-inline-size: 0;
+	gap: 0;
+
+	@include bp.phone {
+		box-sizing: border-box;
+		margin-block-start: -16px;
+		padding-inline: 20px;
+	}
+}
+
+// The whole badge and its strap swing from the pivot above the strap.
+.swing {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: 100%;
+	transform-origin: 50% -160px;
+}
+
+// The strap's frame: the ring and the two bands are drawn into it, and it
+// sits on the badge's slot.
+.strap {
+	position: relative;
+	z-index: 1;
+	flex: none;
+	inline-size: 120px;
+	block-size: 104px;
+	pointer-events: none;
+
+	& svg {
+		position: absolute;
+		inset-inline-start: 0;
+		inset-block-end: -46px;
+		inline-size: 120px;
+		block-size: 150px;
+		overflow: visible;
+	}
+
+	/* stylelint-disable-next-line media-feature-name-disallowed-list -- the boards' 700px step, a min-width the design system's max-only breakpoints do not offer */
+	@media (width >= 700px) {
+		block-size: 132px;
+	}
+}
+
+.hold {
+	inline-size: 100%;
+	max-inline-size: 400px;
+	perspective: 1400px;
+}
+
+// The two sides share one grid cell and turn about the middle.
+.flip {
+	display: grid;
+	transform-style: preserve-3d;
+	transform-origin: 50% 50%;
+	transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.turned {
+	transform: rotateY(180deg);
+}
+
+.side {
+	grid-area: 1 / 1;
+	min-inline-size: 0;
+	backface-visibility: hidden;
+}
+
+.rear {
+	transform: rotateY(180deg);
+}
+
+.off .side > * {
+	filter: grayscale(1) brightness(0.86);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.flip {
+		transition: none;
+	}
+}

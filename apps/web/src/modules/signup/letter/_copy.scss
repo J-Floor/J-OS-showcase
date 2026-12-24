@@ -12,7 +12,7 @@
 
 	& h1 {
 		margin: 0;
-		font: 800 clamp(34px, 4.6vi, 60px) / 1 var(--letter-sans);
+		font: 800 clamp(34px, 4.6vi, 60px) / 1 var(--paper-sans);
 		letter-spacing: -0.045em;
 		text-wrap: balance;
 	}
@@ -25,11 +25,11 @@
 @mixin lead {
 	max-inline-size: 34em;
 	margin: 0;
-	color: var(--letter-muted-on-dark);
-	font: 400 20px/1.5 var(--letter-sans);
+	color: var(--paper-muted-on-dark);
+	font: 400 20px/1.5 var(--paper-sans);
 
 	& strong {
-		color: var(--letter-on-dark);
+		color: var(--paper-on-dark);
 	}
 
 	@include bp.phone {

@@ -159,5 +159,5 @@ skip_ignored = true
 "apps/landing-page/public/assets/partners/hits-white-white.png" = "d92ceedb99f1a6eb7d05c279138b33cbf453e5f49e149cbea2d9cf21f78a7bb0"
 "apps/landing-page/public/assets/partners/lutes-white-white.png" = "8f2481239a14b84150ddd3c571c93cfc5223c7d42b189a8ff6b332e6d57d341e"
 "apps/landing-page/public/assets/partners/swisscom-ventures-white.png" = "5018ce2bb2a9ebe0c37a66b2bc538486a8dc8913dc5922a7a77a268907bec4e4"
-"apps/web/src/modules/signup/letter/photos/arrival.webp" = "3aaa079c20afc86e5741639ca1fbff0be8560dd330a402a058492d992754347d"
-"apps/web/src/modules/signup/letter/photos/people.webp" = "882fdf96ed32a2920dce504f70b39a7e6d4fc24d5fc171a72257813c6d1cb418"
+"apps/web/src/shared/paper/photos/arrival.webp" = "3aaa079c20afc86e5741639ca1fbff0be8560dd330a402a058492d992754347d"
+"apps/web/src/shared/paper/photos/people.webp" = "882fdf96ed32a2920dce504f70b39a7e6d4fc24d5fc171a72257813c6d1cb418"

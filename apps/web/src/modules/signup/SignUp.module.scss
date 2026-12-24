@@ -37,11 +37,11 @@
 	gap: 8px;
 	min-block-size: 48px;
 	padding: 0 24px;
-	border: 1px solid var(--letter-paper);
+	border: 1px solid var(--paper-paper);
 	border-radius: 99px;
-	background: var(--letter-paper);
-	color: var(--letter-ink);
-	font: 600 13px/1.4 var(--letter-mono);
+	background: var(--paper-paper);
+	color: var(--paper-ink);
+	font: 600 13px/1.4 var(--paper-mono);
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	cursor: pointer;
@@ -52,15 +52,15 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--letter-on-dark);
+		outline: 2px solid var(--paper-on-dark);
 		outline-offset: 3px;
 	}
 }
 
 .err {
 	margin: 0;
-	color: var(--letter-error-on-dark);
-	font: 600 14px/1.45 var(--letter-sans);
+	color: var(--paper-error-on-dark);
+	font: 600 14px/1.45 var(--paper-sans);
 }
 
 // The copy after the letter is sent, on the dark page.

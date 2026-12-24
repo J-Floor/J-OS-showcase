@@ -1,10 +1,10 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the boards' px sizes, the photo's 900px band), copied from the approved boards */
 @use "@j-os/design-system/breakpoints" as bp;
 @use "@j-os/design-system/hover" as hover;
-@use "./letter" as letter;
+@use "./paper" as paper;
 
 .page {
-	@include letter.palette;
+	@include paper.palette;
 
 	position: relative;
 	isolation: isolate;
@@ -15,9 +15,9 @@
 	box-sizing: border-box;
 	min-block-size: 100dvb;
 	padding: 32px 24px 72px;
-	background: var(--letter-ground);
-	color: var(--letter-on-dark);
-	font: 400 17px/1.55 var(--letter-sans);
+	background: var(--paper-ground);
+	color: var(--paper-on-dark);
+	font: 400 17px/1.55 var(--paper-sans);
 	color-scheme: dark;
 
 	@include bp.phone {
@@ -50,7 +50,7 @@
 		background: linear-gradient(
 			rgb(27 27 27 / 58%),
 			rgb(27 27 27 / 72%) 500px,
-			var(--letter-ground) 900px
+			var(--paper-ground) 900px
 		);
 	}
 
@@ -87,7 +87,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	min-block-size: 44px;
-	color: var(--letter-on-dark);
+	color: var(--paper-on-dark);
 	text-decoration: none;
 
 	@include bp.phone {
@@ -95,7 +95,7 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--letter-on-dark);
+		outline: 2px solid var(--paper-on-dark);
 		outline-offset: 3px;
 	}
 
@@ -108,6 +108,6 @@
 
 // The framed mark, about 72px high.
 .mark {
-	color: var(--letter-on-dark);
+	color: var(--paper-on-dark);
 	font-size: 72px;
 }

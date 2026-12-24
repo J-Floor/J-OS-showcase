@@ -3,6 +3,7 @@ import { useLocation } from "@solidjs/router";
 import { onMount, Show } from "solid-js";
 
 import { prefersReducedMotion } from "../../lib/prefersReducedMotion.ts";
+import { HomeLink, PaperPage } from "../../shared/paper/PaperPage.tsx";
 import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
 import type { SignUpPrefill } from "../../shared/publicForm/signUpPrefill.ts";
 import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
@@ -11,7 +12,6 @@ import { createCaptcha } from "../../shared/publicForm/turnstile.ts";
 import { Envelope } from "./letter/Envelope.tsx";
 import { FoldingLetter } from "./letter/FoldingLetter.tsx";
 import { Letter } from "./letter/Letter.tsx";
-import { HomeLink, LetterPage } from "./letter/LetterPage.tsx";
 import styles from "./SignUp.module.scss";
 import { createSignUpForm, type SignUpForm } from "./signUpForm.ts";
 import type { SheetBox } from "./submissionMachine.ts";
@@ -114,7 +114,7 @@ export function SignUp() {
 	}
 
 	return (
-		<LetterPage photo="arrival" folding={form.state().kind === "folding"}>
+		<PaperPage photo="arrival" folding={form.state().kind === "folding"}>
 			<Show
 				when={writing()}
 				fallback={<AfterSend form={form} sheet={foldingSheet()} />}
@@ -159,6 +159,6 @@ export function SignUp() {
 					</div>
 				</form>
 			</Show>
-		</LetterPage>
+		</PaperPage>
 	);
 }

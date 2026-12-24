@@ -1,13 +1,14 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the blank's 6px inset, 1.5px rule, chevron), copied from the approved boards */
 @use "@j-os/design-system/hover" as hover;
 @use "./letter" as letter;
+@use "../../../shared/paper/paper" as paper;
 
 // A blank's text is the sentence's own type, so the controls only reset what
 // the browser adds and inherit the rest.
 // The unit is a span, which the design system gives a sans face: it takes the
 // sentence's type instead, and so do the controls inside it.
 .unit {
-	@include letter.palette;
+	@include paper.palette;
 
 	font: inherit;
 	white-space: nowrap;
@@ -31,15 +32,15 @@
 	}
 
 	&:focus-within {
-		border-color: var(--letter-ink);
-		background: var(--letter-field);
-		outline: 2px solid var(--letter-ink);
+		border-color: var(--paper-ink);
+		background: var(--paper-field);
+		outline: 2px solid var(--paper-ink);
 		outline-offset: 2px;
 	}
 
 	&:has([aria-invalid="true"]) {
-		border-color: var(--letter-red);
-		box-shadow: 0 1px 0 var(--letter-red);
+		border-color: var(--paper-red);
+		box-shadow: 0 1px 0 var(--paper-red);
 	}
 }
 
@@ -60,7 +61,7 @@
 
 // The text is soft while it is the placeholder.
 .empty {
-	color: var(--letter-soft);
+	color: var(--paper-soft);
 }
 
 .input,
@@ -71,7 +72,7 @@
 	border: 0;
 	border-radius: 0;
 	background: none;
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 	font: inherit;
 	letter-spacing: inherit;
 	word-spacing: inherit;
@@ -79,7 +80,7 @@
 	appearance: none;
 
 	&::placeholder {
-		color: var(--letter-soft);
+		color: var(--paper-soft);
 		opacity: 1;
 	}
 }
@@ -129,7 +130,7 @@
 // The long answer: a grid of one cell, where the sizer makes the height and
 // the textarea fills it.
 .long {
-	@include letter.palette;
+	@include paper.palette;
 
 	display: grid;
 	font: inherit;
@@ -155,28 +156,28 @@
 		overflow: hidden;
 		resize: none;
 		border-radius: 3px 3px 0 0;
-		background-color: var(--letter-field-tint);
+		background-color: var(--paper-field-tint);
 		background-repeat: no-repeat;
 		background-image: repeating-linear-gradient(
 			transparent 0 calc(var(--letter-line) - 5px),
-			var(--letter-ruled) calc(var(--letter-line) - 5px)
+			var(--paper-ruled) calc(var(--letter-line) - 5px)
 				calc(var(--letter-line) - 4px),
 			transparent calc(var(--letter-line) - 4px) var(--letter-line)
 		);
 
 		&:placeholder-shown {
-			background-color: var(--letter-field);
+			background-color: var(--paper-field);
 		}
 
 		@media (hover: hover) {
 			@include hover.hover {
-				background-color: var(--letter-field);
+				background-color: var(--paper-field);
 			}
 		}
 
 		&:focus {
-			background-color: var(--letter-field);
-			outline: 2px solid var(--letter-ink);
+			background-color: var(--paper-field);
+			outline: 2px solid var(--paper-ink);
 			outline-offset: 2px;
 		}
 
@@ -184,7 +185,7 @@
 			background-repeat: no-repeat;
 			background-image: repeating-linear-gradient(
 				transparent 0 calc(var(--letter-line) - 6px),
-				var(--letter-red) calc(var(--letter-line) - 6px)
+				var(--paper-red) calc(var(--letter-line) - 6px)
 					calc(var(--letter-line) - 4px),
 				transparent calc(var(--letter-line) - 4px) var(--letter-line)
 			);

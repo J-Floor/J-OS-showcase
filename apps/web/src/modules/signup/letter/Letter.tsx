@@ -1,4 +1,4 @@
-import { Logo } from "@j-os/design-system";
+import { Letterhead } from "@j-os/design-system";
 import { createUniqueId, Show, type JSX } from "solid-js";
 
 import { LOCALE } from "../../../../convex/lib/time.ts";
@@ -49,11 +49,17 @@ export function Letter(props: LetterProps): JSX.Element {
 
 	return (
 		<div class={styles.sheet} data-theme="light" ref={props.sheetRef}>
-			<header class={styles.mast}>
-				<Logo class={styles.mark} />
-				<h1>Application to {APP_NAME}</h1>
-				<span class={styles.date}>{today()}</span>
-			</header>
+			<Letterhead.Root class={styles.mast}>
+				<Letterhead.Title
+					class={styles.title}
+					asChild={(props) => <h1 {...props()} />}
+				>
+					Application to {APP_NAME}
+				</Letterhead.Title>
+				<Letterhead.Aside class={styles.date}>
+					{today()}
+				</Letterhead.Aside>
+			</Letterhead.Root>
 
 			<fieldset class={styles.fields} disabled={props.form.submitting()}>
 				<p class={styles.para}>Dear {APP_NAME},</p>

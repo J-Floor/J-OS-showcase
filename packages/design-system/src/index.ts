@@ -60,6 +60,12 @@ export {
 } from "./components/Chart/Chart.tsx";
 export { LOGO_PART, Logo, type LogoProps } from "./components/Logo/Logo.tsx";
 export {
+	Letterhead,
+	type LetterheadAsideProps,
+	type LetterheadRootProps,
+	type LetterheadTitleProps,
+} from "./components/Letterhead/Letterhead.tsx";
+export {
 	Status,
 	useStatusIcon,
 	type StatusProps,

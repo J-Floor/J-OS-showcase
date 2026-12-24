@@ -1,7 +1,7 @@
 import type { Accessor } from "solid-js";
 
 /** What a field takes to show its error: `invalid` and the text. */
-export type FieldErrorProps = {
+type FieldErrorProps = {
 	invalid: boolean;
 	errorText: string | undefined;
 };

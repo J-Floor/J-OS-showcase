@@ -1,0 +1,61 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the badge's own measures (the 124px code, the 17px network line, the #f7f4f1 panel), copied from the approved Wifi board */
+// The light panel on the badge: the code beside the network and the password.
+.wifi {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 18px;
+	align-items: center;
+	margin-block-start: 28px;
+	padding: 16px;
+	border-radius: 12px;
+	background: #f7f4f1;
+	color: #161616;
+	color-scheme: light;
+}
+
+.qr {
+	display: block;
+	flex: none;
+	inline-size: 124px;
+	block-size: 124px;
+	fill: #161616;
+}
+
+.details {
+	min-inline-size: 0;
+	margin: 0;
+
+	dt {
+		color: #5d5856;
+		font: 400 14px / 1.5 var(--paper-sans);
+	}
+
+	dd {
+		margin: 0 0 10px;
+		font: 600 17px / 1.35 var(--paper-mono);
+		word-spacing: -0.3em;
+		overflow-wrap: anywhere;
+
+		&:last-child {
+			margin: 0;
+		}
+	}
+}
+
+// The dots keep the panel's mono face: base styles give a span the sans one.
+.dots {
+	font: inherit;
+}
+
+// Read by screens and by no eye: the dots stand for the password.
+.hidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}

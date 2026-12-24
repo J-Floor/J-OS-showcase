@@ -1,29 +1,6 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value -- the letter's own mobile size, copied from the approved boards */
-// The letter's own colours and faces, copied from the approved boards. Each
-// module of the letter includes this mixin on its root, so a copy of the
-// letter (the envelope, a portalled popover) reads the same values wherever
-// it renders. The app theme does not reach these: the letter is always light
-// paper on a dark page.
 @use "@j-os/design-system/breakpoints" as bp;
 @use "@j-os/design-system/hover" as hover;
-
-@mixin palette {
-	--letter-paper: rgb(227 222 219);
-	--letter-ground: rgb(27 27 27);
-	--letter-ink: var(--core-grey-950);
-	--letter-soft: rgb(93 88 86);
-	--letter-red: var(--core-red-700);
-	--letter-ruled: rgb(163 157 153);
-	--letter-rule-subtle: var(--core-grey-300);
-	--letter-field-tint: rgb(255 255 255 / 38%);
-	--letter-field: rgb(255 255 255);
-	--letter-on-dark: rgb(227 222 219);
-	--letter-muted-on-dark: var(--core-grey-300);
-	--letter-error-on-dark: rgb(247 171 177);
-	--letter-mono: var(--jf-typography-mono);
-	--letter-sans: var(--jf-typography-sans);
-	--letter-script: "Square Peg", cursive;
-}
 
 // The envelope's box: its width (the sheet's 640px, or the phone's gutters),
 // its 8:5 ratio and its margins. The envelope and the folding letter share it.
@@ -44,23 +21,23 @@
 	box-sizing: border-box;
 	max-inline-size: calc(100% - 2ch);
 	padding: 1px 6px 0;
-	border-block-end: 1.5px solid var(--letter-soft);
+	border-block-end: 1.5px solid var(--paper-soft);
 	border-radius: 3px 3px 0 0;
-	background: var(--letter-field-tint);
+	background: var(--paper-field-tint);
 	line-height: 26px;
 	letter-spacing: inherit;
 	word-spacing: inherit;
 	vertical-align: baseline;
 
 	&[data-empty] {
-		border-block-end: 2px solid var(--letter-ink);
-		background: var(--letter-field);
+		border-block-end: 2px solid var(--paper-ink);
+		background: var(--paper-field);
 	}
 
 	@media (hover: hover) {
 		@include hover.hover {
-			border-color: var(--letter-ink);
-			background: var(--letter-field);
+			border-color: var(--paper-ink);
+			background: var(--paper-field);
 		}
 	}
 }
@@ -70,7 +47,7 @@
 	content: "";
 	inline-size: 7px;
 	block-size: 7px;
-	border: solid var(--letter-ink);
+	border: solid var(--paper-ink);
 	border-width: 0 1.5px 1.5px 0;
 	transform: rotate(45deg);
 }
@@ -79,7 +56,7 @@
 // The design system sets a sans face on every p, span and div, so each element
 // that writes its own font includes this.
 @mixin type {
-	font: 400 18px / var(--letter-line) var(--letter-mono);
+	font: 400 18px / var(--letter-line) var(--paper-mono);
 	word-spacing: -0.3em;
 
 	@include bp.phone {

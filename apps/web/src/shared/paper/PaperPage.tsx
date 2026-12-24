@@ -1,17 +1,17 @@
 import { Logo } from "@j-os/design-system";
 import type { JSX } from "solid-js";
 
-import { APP_NAME } from "../../../lib/constants.ts";
+import { APP_NAME } from "../../lib/constants.ts";
 
-import styles from "./LetterPage.module.scss";
+import styles from "./PaperPage.module.scss";
 
-type LetterPhoto = "arrival" | "people";
+type PaperPhoto = "arrival" | "people";
 
 /** The dark page behind the letter: a grey photo fading into the ground.
  *  Always dark, whatever the app theme. While the letter folds (`folding`),
  *  the page clips what flies out and the photo fades in. */
-export function LetterPage(props: {
-	photo: LetterPhoto;
+export function PaperPage(props: {
+	photo: PaperPhoto;
 	folding?: boolean | undefined;
 	children: JSX.Element;
 }) {

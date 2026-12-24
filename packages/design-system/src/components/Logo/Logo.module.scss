@@ -1,4 +1,5 @@
 @use "sass:math";
+@use "../../styles/lockup" as lockup;
 
 /* `:where()` keeps the defaults at zero specificity, so a caller's `class`
    always wins over them whatever order the stylesheets load in. */
@@ -15,15 +16,6 @@
 	   surface) and the SVG `currentColor` fills follow. */
 	color: var(--jf-fg-strong);
 }
-
-/* The frame's box (FRAME_VIEW_BOX in Logo.tsx), and the J's 60x60 square
-   inside it (the monogram's box, moved to where the J sits;
-   FULL_MARK_VIEW_BOX). */
-$view-width: 131.221;
-$view-height: 296;
-$mark-x: 35.8959;
-$mark-y: 42.1884;
-$mark-size: 60;
 
 .svg {
 	display: block;
@@ -44,10 +36,18 @@ $mark-size: 60;
 
 .fullMark {
 	position: absolute;
-	inset-block-start: math.percentage(math.div($mark-y, $view-height));
-	inset-inline-start: math.percentage(math.div($mark-x, $view-width));
-	inline-size: math.percentage(math.div($mark-size, $view-width));
-	block-size: math.percentage(math.div($mark-size, $view-height));
+	inset-block-start: math.percentage(
+		math.div(lockup.$mark-y, lockup.$view-height)
+	);
+	inset-inline-start: math.percentage(
+		math.div(lockup.$mark-x, lockup.$view-width)
+	);
+	inline-size: math.percentage(
+		math.div(lockup.$mark-size, lockup.$view-width)
+	);
+	block-size: math.percentage(
+		math.div(lockup.$mark-size, lockup.$view-height)
+	);
 }
 
 .fill {

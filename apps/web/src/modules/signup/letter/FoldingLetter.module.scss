@@ -4,6 +4,7 @@
 // foldGeometry.ts.
 // stylelint-disable scale-unlimited/declaration-strict-value -- the letter's own measures, copied from the approved boards
 @use "./letter" as letter;
+@use "../../../shared/paper/paper" as paper;
 
 // The turn's length is --turn, set from TURN_MS in FoldingLetter.tsx; the
 // lowered distance is --lowered, set from LOWERED in foldGeometry.ts. Only the
@@ -12,7 +13,7 @@ $turn-ease: cubic-bezier(0.65, 0, 0.35, 1);
 $fold-ease: cubic-bezier(0.45, 0, 0.55, 1);
 
 .envelope {
-	@include letter.palette;
+	@include paper.palette;
 	@include letter.envelope-box;
 
 	--envelope-lining: rgb(163 157 153);
@@ -80,7 +81,7 @@ $fold-ease: cubic-bezier(0.45, 0, 0.55, 1);
 .pocket {
 	inset: 0;
 	z-index: 3;
-	background: linear-gradient(var(--envelope-pocket), var(--letter-paper));
+	background: linear-gradient(var(--envelope-pocket), var(--paper-paper));
 	clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
 	animation: rise var(--turn) $turn-ease both;
 }

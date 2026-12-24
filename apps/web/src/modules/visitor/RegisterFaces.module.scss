@@ -1,0 +1,56 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the badge's own measures (16px link type, 14px error type, the 2px and 3px rules), copied from the approved boards */
+@use "@j-os/design-system/hover" as hover;
+
+// The name-and-email error line: one line for both names, under the names.
+.nameError {
+	margin: 8px 0;
+	color: var(--paper-red);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+// The text link on the back of the badge that turns it to the form.
+.change {
+	margin-block-start: 12px;
+	padding: 12px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: 600 16px / 1.4 var(--paper-sans);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	text-align: start;
+	cursor: pointer;
+
+	@media (hover: hover) {
+		@include hover.hover {
+			opacity: 0.8;
+		}
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--paper-ink);
+		outline-offset: 2px;
+	}
+}
+
+// The server's answer, clear of the email line above it.
+.refusal {
+	margin-block-start: 16px;
+
+	&:empty {
+		display: none;
+	}
+}
+
+// Under the badge, on the dark page: the board's size and colour, which the
+// line and its link take over.
+.privacy {
+	margin-block-start: 28px;
+
+	& p,
+	& a {
+		color: var(--paper-muted-on-dark);
+		font: 400 14px / 1.5 var(--paper-sans);
+	}
+}

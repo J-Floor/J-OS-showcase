@@ -1,0 +1,22 @@
+// The paper's own colours and faces, copied from the approved boards. Each
+// module of the letter and the page includes this mixin on its root, so a copy
+// of the letter (the envelope, a portalled popover) reads the same values
+// wherever it renders. The app theme does not reach these: the letter is always
+// light paper on a dark page.
+@mixin palette {
+	--paper-paper: rgb(227 222 219);
+	--paper-ground: rgb(27 27 27);
+	--paper-ink: var(--core-grey-950);
+	--paper-soft: rgb(93 88 86);
+	--paper-red: var(--core-red-700);
+	--paper-ruled: rgb(163 157 153);
+	--paper-rule-subtle: var(--core-grey-300);
+	--paper-field-tint: rgb(255 255 255 / 38%);
+	--paper-field: rgb(255 255 255);
+	--paper-on-dark: rgb(227 222 219);
+	--paper-muted-on-dark: var(--core-grey-300);
+	--paper-error-on-dark: rgb(247 171 177);
+	--paper-mono: var(--jf-typography-mono);
+	--paper-sans: var(--jf-typography-sans);
+	--paper-script: "Square Peg", cursive;
+}

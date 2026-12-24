@@ -26,7 +26,8 @@
 
 // The J's top sits at y = 47.1884 of the logo's 296-unit viewBox. The title's
 // capitals start at the cap height, so padding it by the same share of the
-// logo height puts them level with the J's top.
+// logo height puts them level with the J's top. The web's twin of this header
+// is the design system's Letterhead; scripts/letterhead.test.ts compares them.
 #let _logo-j-top = 47.1884 / 296
 
 #let _header(title) = grid(

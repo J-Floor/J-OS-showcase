@@ -89,7 +89,7 @@ beforeEach(() => {
 	});
 });
 
-test("EntityQrActions copies the url and swaps to a Copied state", () => {
+test("EntityQrActions copies the url and swaps to a Copied state", async () => {
 	render(() => (
 		<EntityQrActions
 			url="https://jfloor.test/visit/abc"
@@ -101,7 +101,26 @@ test("EntityQrActions copies the url and swaps to a Copied state", () => {
 	fireEvent.click(copyButton);
 
 	expect(writeText).toHaveBeenCalledWith("https://jfloor.test/visit/abc");
-	expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+	expect(
+		await screen.findByRole("button", { name: "Copied" })
+	).toBeInTheDocument();
+});
+
+test("a browser that refuses the copy shows no Copied", async () => {
+	writeText.mockRejectedValue(new Error("refused"));
+	render(() => (
+		<EntityQrActions
+			url="https://jfloor.test/visit/abc"
+			fileName="abc-qr.png"
+		/>
+	));
+	fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 0);
+	});
+	expect(
+		screen.queryByRole("button", { name: "Copied" })
+	).not.toBeInTheDocument();
 });
 
 test("EntityQrActions builds no QR until Download QR is pressed", () => {
@@ -162,7 +181,7 @@ test("EntityQrActions toasts a failed QR download and frees the button", async (
 	expect(screen.getByRole("button", { name: "Download QR" })).toBeEnabled();
 });
 
-test("EntityQrBlock copies the url and swaps its Copy link button to Copied", () => {
+test("EntityQrBlock copies the url and swaps its Copy link button to Copied", async () => {
 	render(() => (
 		<EntityQrBlock
 			url="https://jfloor.test/visit/abc"
@@ -174,7 +193,9 @@ test("EntityQrBlock copies the url and swaps its Copy link button to Copied", ()
 	fireEvent.click(copyButton);
 
 	expect(writeText).toHaveBeenCalledWith("https://jfloor.test/visit/abc");
-	expect(screen.getByRole("button", { name: /Copied/ })).toBeInTheDocument();
+	expect(
+		await screen.findByRole("button", { name: /Copied/ })
+	).toBeInTheDocument();
 });
 
 test("EntityQrBlock wires the download trigger with the given fileName", () => {

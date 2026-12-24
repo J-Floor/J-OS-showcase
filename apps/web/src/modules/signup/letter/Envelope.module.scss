@@ -1,16 +1,17 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the envelope's own measures (its 8:5 ratio, the stamp's perforation, the postmark's tilt), copied from the approved boards */
 @use "@j-os/design-system/breakpoints" as bp;
 @use "./letter" as letter;
+@use "../../../shared/paper/paper" as paper;
 
 .envelope {
-	@include letter.palette;
+	@include paper.palette;
 	@include letter.envelope-box;
 
 	position: relative;
-	background: var(--letter-paper);
-	color: var(--letter-ink);
+	background: var(--paper-paper);
+	color: var(--paper-ink);
 	box-shadow: 0 30px 80px rgb(0 0 0 / 50%);
-	font: 500 clamp(13px, 2.4vi, 17px) / 1.6 var(--letter-mono);
+	font: 500 clamp(13px, 2.4vi, 17px) / 1.6 var(--paper-mono);
 	word-spacing: -0.3em;
 	color-scheme: light;
 }
@@ -75,12 +76,12 @@
 
 .stampMark {
 	font-size: 72cqb;
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 }
 
 // The postmark's date is set in the letter's mono face, as the rest of the page.
 .postmarkDate {
-	font-family: var(--letter-mono);
+	font-family: var(--paper-mono);
 }
 
 .postmark {
@@ -88,7 +89,7 @@
 	inset-block-start: 7%;
 	inset-inline-end: 17%;
 	inline-size: 42%;
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 	opacity: 0.85;
 	transform: rotate(-7deg);
 }

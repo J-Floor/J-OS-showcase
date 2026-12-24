@@ -1,25 +1,36 @@
-@use "../../shared/publicForm/publicPage" as page;
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the badge's own measures (the name's 48px to 18px type, the 2px rules), copied from the approved Wifi board */
+@use "@j-os/design-system/hover" as hover;
+@use "./badge/nameSize" as type;
 
-.screen {
-	@include page.screen;
+// The guest's name, large on the badge. Its size comes from its longest word.
+.guest {
+	margin: 0;
+	color: inherit;
+	font: 800 26px/1.02 var(--paper-sans);
+	font-size: type.name-size();
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
 }
 
-.card {
-	@include page.card;
-}
+// The event-invite member's way into the authed app, on the dark page.
+.link {
+	margin-block-start: 28px;
+	padding: 12px 0;
+	color: var(--paper-on-dark);
+	font: 600 16px / 1.4 var(--paper-sans);
+	text-align: center;
+	text-decoration: underline;
+	text-underline-offset: 4px;
 
-.logo {
-	@include page.logo;
-}
+	@media (hover: hover) {
+		@include hover.hover {
+			opacity: 0.8;
+		}
+	}
 
-.intro {
-	@include page.intro;
-}
-
-.thanks {
-	@include page.centred;
-
-	> h1 {
-		margin: 0;
+	&:focus-visible {
+		outline: 2px solid var(--paper-on-dark);
+		outline-offset: 3px;
 	}
 }

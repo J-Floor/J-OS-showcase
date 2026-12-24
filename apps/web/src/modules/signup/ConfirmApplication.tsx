@@ -2,11 +2,11 @@ import { useAction } from "convex-solidjs";
 import { Match, Switch, type JSX } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
+import { HomeLink, PaperPage } from "../../shared/paper/PaperPage.tsx";
 import { createLinkConfirmation } from "../../shared/publicForm/linkConfirmation.ts";
 
 import styles from "./ConfirmApplication.module.scss";
 import { Envelope } from "./letter/Envelope.tsx";
-import { HomeLink, LetterPage } from "./letter/LetterPage.tsx";
 
 /** The email link's page: the same envelope as the letter, postmarked once
  *  the application is confirmed. The copy for each state is in one live
@@ -27,7 +27,7 @@ export function ConfirmApplication(): JSX.Element {
 	}
 
 	return (
-		<LetterPage photo="people">
+		<PaperPage photo="people">
 			<HomeLink />
 			<Envelope postmark={postmark()} />
 			<div class={styles.after} role="status" aria-live="polite">
@@ -53,6 +53,6 @@ export function ConfirmApplication(): JSX.Element {
 					</Match>
 				</Switch>
 			</div>
-		</LetterPage>
+		</PaperPage>
 	);
 }

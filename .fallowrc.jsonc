@@ -40,7 +40,7 @@
 		"@j-os/web",
 	],
 	// The agreements build runs the typst system binary.
-	"ignoreBinaries": ["typst"],
+	"ignoreBinaries": ["typst", "flock"],
 	// Lazy edges (import() inside a function, lazy import.meta.glob) cannot
 	// cause initialisation-order bugs. Static cycles stay detected.
 	"circularDependencies": { "ignoreLazyImports": true },

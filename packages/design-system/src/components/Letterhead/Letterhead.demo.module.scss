@@ -1,0 +1,7 @@
+/* The demo's size control is a free value, so the wrapper hands it down as a
+   custom property and the root reads it. */
+.root {
+	--letterhead-logo-size: var(--demo-size);
+
+	color: var(--jf-fg-strong);
+}

@@ -1,13 +1,11 @@
-import { Button, Icon, Input, Logo } from "@j-os/design-system";
 import { useSearchParams } from "@solidjs/router";
-import { useAction, useMutation } from "convex-solidjs";
+import { useMutation } from "convex-solidjs";
 import type { FunctionReturnType } from "convex/server";
 import {
 	createEffect,
 	createMemo,
 	createSignal,
-	Match,
-	Switch,
+	Show,
 	type Accessor,
 } from "solid-js";
 
@@ -16,35 +14,19 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { authClient } from "../../lib/auth.ts";
 import { call } from "../../lib/call.ts";
 import { useQuery } from "../../shared/data/useQuery.ts";
-import { createFieldErrors } from "../../shared/fieldErrors.ts";
-import { ICONS } from "../../shared/icons.ts";
-import { emailError } from "../../shared/publicForm/isValidEmail.ts";
-import { PrivacyNoticeLine } from "../../shared/publicForm/PrivacyNoticeLine.tsx";
-import { SubmitErrorBanner } from "../../shared/publicForm/SubmitErrorBanner.tsx";
+import { createCaptcha } from "../../shared/publicForm/turnstile.ts";
+
+import { BadgePage } from "./badge/BadgePage.tsx";
 import {
-	createCaptcha,
-	type Captcha,
-} from "../../shared/publicForm/turnstile.ts";
-
-import { NameFields } from "./NameFields.tsx";
-import styles from "./VisitorRegister.module.scss";
-
-const REGISTER_FAILED = "Something went wrong registering. Please try again.";
-
-export type RegisterOutcome = FunctionReturnType<
-	typeof api.visitors.registerVisitor
->["status"];
+	RegisterFace,
+	SentFace,
+	StatusFace,
+	StatusUnder,
+	type View,
+} from "./RegisterFaces.tsx";
+import { createRegistration, type RegisterOutcome } from "./registration.ts";
 
 type CheckInStatus = "idle" | "pending" | "done" | "denied";
-
-type View =
-	| { kind: "missing-link" }
-	| { kind: "loading" }
-	| { kind: "not-found" }
-	| { kind: "pending" }
-	| { kind: "ended" }
-	| { kind: "checked-in"; name: string }
-	| { kind: "form"; name: string };
 
 type PublicEvent = FunctionReturnType<typeof api.events.getEventPublic>;
 type EventQuery = Pick<
@@ -52,10 +34,6 @@ type EventQuery = Pick<
 	"data"
 >;
 type Session = ReturnType<typeof authClient.useSession>;
-
-function checkedInName(view: View): string | null {
-	return view.kind === "checked-in" ? view.name : null;
-}
 
 /**
  * Tracks the single async check-in attempt for a signed-in visitor: the
@@ -101,11 +79,12 @@ function createCheckInStatus(options: {
 function pageView(options: {
 	eventId: string | null;
 	data: PublicEvent | undefined;
-	session: ReturnType<Session>;
+	user: { name: string } | undefined;
+	isSessionKnown: boolean;
 	checkInStatus: CheckInStatus;
 	outcome: RegisterOutcome | null;
 }): View {
-	const { eventId, data, session, checkInStatus, outcome } = options;
+	const { eventId, data, user, checkInStatus, outcome } = options;
 	if (!eventId) return { kind: "missing-link" };
 	if (data === undefined) return { kind: "loading" };
 	if (data === null) return { kind: "not-found" };
@@ -114,9 +93,8 @@ function pageView(options: {
 	// Session resolution is async (a /get-session fetch); until it settles
 	// treat it like any other loading state rather than assuming signed-out
 	// and flashing the form for a member who is actually signed in.
-	if (session.isPending) return { kind: "loading" };
+	if (!options.isSessionKnown) return { kind: "loading" };
 
-	const user = session.data?.user;
 	if (user && checkInStatus !== "denied")
 		return checkInStatus === "done"
 			? { kind: "checked-in", name: user.name }
@@ -130,179 +108,6 @@ function outcomeView(outcome: RegisterOutcome | null, name: string): View {
 	if (outcome === "pending") return { kind: "pending" };
 	if (outcome === "no-event") return { kind: "not-found" };
 	return outcome === "ended" ? { kind: "ended" } : { kind: "form", name };
-}
-
-/** The visitor form: its fields, validation, and the Turnstile-gated
- *  registration it submits. */
-function createRegistration(options: {
-	eventId: Accessor<string | null>;
-	captcha: Captcha;
-}) {
-	const register = useAction(api.visitors.registerVisitor);
-	const [firstName, setFirstName] = createSignal("");
-	const [lastName, setLastName] = createSignal("");
-	const [email, setEmail] = createSignal("");
-
-	const [showErrors, setShowErrors] = createSignal(false);
-	const [submitting, setSubmitting] = createSignal(false);
-	const [submitError, setSubmitError] = createSignal<string | null>(null);
-	const [outcome, setOutcome] = createSignal<RegisterOutcome | null>(null);
-
-	const errors = createMemo(() => ({
-		firstName: firstName().trim() === "" ? "Required." : null,
-		lastName: lastName().trim() === "" ? "Required." : null,
-		email: emailError(email()),
-	}));
-
-	const { errProps } = createFieldErrors(showErrors);
-
-	const isValid = createMemo(() => {
-		const fieldErrors = errors();
-		return (
-			!fieldErrors.firstName &&
-			!fieldErrors.lastName &&
-			!fieldErrors.email
-		);
-	});
-
-	async function onSubmit(submitEvent: Event) {
-		submitEvent.preventDefault();
-		if (submitting()) return;
-		setSubmitError(null);
-		setShowErrors(true);
-		if (!isValid()) return;
-		const id = options.eventId();
-		if (!id) return;
-
-		setSubmitting(true);
-		const token = await options.captcha.takeToken();
-		if (token.isErr()) {
-			setSubmitError(REGISTER_FAILED);
-			setSubmitting(false);
-			return;
-		}
-		const result = await call(
-			register.mutateAsync({
-				eventId: id as Id<"events">,
-				firstName: firstName().trim(),
-				lastName: lastName().trim(),
-				email: email().trim(),
-				token: token.value,
-			}),
-			REGISTER_FAILED
-		);
-		setSubmitting(false);
-		if (result.isErr()) {
-			setSubmitError(result.error.message);
-			return;
-		}
-		setOutcome(result.value.status);
-	}
-
-	return {
-		firstName,
-		setFirstName,
-		lastName,
-		setLastName,
-		email,
-		setEmail,
-		warmUp: options.captcha.warmUp,
-		submitting,
-		submitError,
-		outcome,
-		errors,
-		errProps,
-		onSubmit,
-	};
-}
-
-/** The confirmation a signed-in member sees once they are checked in. */
-function CheckedInNotice(props: { name: string | null }) {
-	return (
-		<div class={styles.thanks}>
-			<Icon class={styles.celebration}>{ICONS.registered}</Icon>
-			<h1>You're checked in ✓</h1>
-			<p class={styles.intro}>
-				You're checked in as {props.name}
-				{" — get the Wi-Fi on the "}
-				<a href="/space">space page</a>.
-			</p>
-		</div>
-	);
-}
-
-/** The welcome heading and the name/email form. */
-function RegistrationForm(props: {
-	eventName: string | undefined;
-	registration: ReturnType<typeof createRegistration>;
-}) {
-	return (
-		<>
-			<div class={styles.heading}>
-				<h1>Welcome to J floor</h1>
-				<p class={styles.event}>{props.eventName}</p>
-			</div>
-			<p class={styles.intro}>
-				Register with your name and email to get the Wi-Fi.
-			</p>
-			<form
-				class={styles.form}
-				onFocusIn={() => {
-					props.registration.warmUp();
-				}}
-				onSubmit={(event) => void props.registration.onSubmit(event)}
-				noValidate
-			>
-				<NameFields
-					disabled={props.registration.submitting()}
-					disabledReason="Registering…"
-					firstName={{
-						value: props.registration.firstName(),
-						onChange: props.registration.setFirstName,
-						error: props.registration.errProps(
-							props.registration.errors().firstName
-						),
-					}}
-					lastName={{
-						value: props.registration.lastName(),
-						onChange: props.registration.setLastName,
-						error: props.registration.errProps(
-							props.registration.errors().lastName
-						),
-					}}
-				/>
-
-				<Input
-					type="email"
-					label="Email"
-					placeholder="you@example.com"
-					leadingIconName={ICONS.email}
-					autocomplete="email"
-					required
-					disabled={props.registration.submitting()}
-					disabledReason="Registering…"
-					value={props.registration.email()}
-					onValueChange={(event) =>
-						props.registration.setEmail(event.currentTarget.value)
-					}
-					{...props.registration.errProps(
-						props.registration.errors().email
-					)}
-				/>
-
-				<SubmitErrorBanner message={props.registration.submitError()} />
-
-				<Button
-					type="submit"
-					class={styles.submit}
-					isLoading={props.registration.submitting()}
-				>
-					Register
-				</Button>
-				<PrivacyNoticeLine />
-			</form>
-		</>
-	);
 }
 
 /** The event the link names (`?event=<id>`), and its public details. */
@@ -325,12 +130,14 @@ function createVisitorEvent() {
 }
 
 /**
- * Public `/visitor?event=<id>` page a scanned event QR code lands on.
+ * Public `/visitor?event=<id>` page a scanned event QR code lands on. The
+ * page is one visitor badge (`BadgePage`) that stays mounted through every
+ * state: the form, the sent side, and the states around them.
  *
  * A signed-in, entitled member is checked in directly via
  * `eventCheckIn.checkInToEvent` — no form. Everyone else (signed-out, or a
- * signed-in-but-not-entitled visitor) sees the name/email form, gated by
- * invisible Cloudflare Turnstile, which submits via `visitors.registerVisitor` (which
+ * signed-in-but-not-entitled visitor) fills in the badge, gated by invisible
+ * Cloudflare Turnstile, which submits via `visitors.registerVisitor` (which
  * emails a confirm link — see `VisitorConfirm` for what happens next).
  */
 export function VisitorRegister() {
@@ -347,68 +154,57 @@ export function VisitorRegister() {
 		captcha,
 	});
 
+	// The session is loaded once. Coming back from another app refetches it and
+	// says "pending" again, which must not take the badge back to loading.
+	const isSessionKnown = createMemo<boolean>(
+		(wasKnown) => wasKnown || !session().isPending,
+		false
+	);
+
 	const view = createMemo<View>(() =>
 		pageView({
 			eventId: eventIdParameter(),
 			data: event.data(),
-			session: session(),
+			user: session().data?.user,
+			isSessionKnown: isSessionKnown(),
 			checkInStatus: checkInStatus(),
 			outcome: registration.outcome(),
 		})
 	);
+	function eventName() {
+		return event.data()?.name ?? "Visitor";
+	}
+	// The form stays on the front through "pending", so its answers are kept
+	// behind the turned badge.
+	const isFormShown = createMemo(
+		() => view().kind === "form" || view().kind === "pending"
+	);
 
 	return (
-		<main class={styles.screen}>
-			<div class={styles.card}>
-				<Logo class={styles.logo} title="J floor" />
-				<Switch>
-					<Match when={view().kind === "missing-link"}>
-						<div class={styles.thanks}>
-							<h1>This link is missing its event</h1>
-							<p class={styles.intro}>
-								Scan the event QR code again to get a working
-								link.
-							</p>
-						</div>
-					</Match>
-					<Match when={view().kind === "loading"}>
-						<p class={styles.intro}>Loading…</p>
-					</Match>
-					<Match when={view().kind === "not-found"}>
-						<div class={styles.thanks}>
-							<h1>Event not found</h1>
-							<p class={styles.intro}>
-								This event link doesn't match a J floor event.
-							</p>
-						</div>
-					</Match>
-					<Match when={view().kind === "pending"}>
-						<div class={styles.thanks}>
-							<Icon class={styles.celebration}>
-								{ICONS.registered}
-							</Icon>
-							<h1>Check your email</h1>
-							<p class={styles.intro}>
-								Check your email to confirm and get the Wi-Fi.
-							</p>
-						</div>
-					</Match>
-					<Match when={view().kind === "ended"}>
-						<div class={styles.thanks}>
-							<h1>This event has ended</h1>
-						</div>
-					</Match>
-					<Match when={view().kind === "checked-in"}>
-						<CheckedInNotice name={checkedInName(view())} />
-					</Match>
-					<Match when={view().kind === "form"}>
-						<RegistrationForm
-							eventName={event.data()?.name}
-							registration={registration}
-						/>
-					</Match>
-				</Switch>
-			</div>
-		</main>
+		<BadgePage
+			front={
+				<Show
+					when={isFormShown()}
+					fallback={
+						<StatusFace view={view()} eventName={eventName()} />
+					}
+				>
+					<RegisterFace
+						eventName={eventName()}
+						registration={registration}
+					/>
+				</Show>
+			}
+			back={
+				<SentFace
+					eventName={eventName()}
+					email={registration.email()}
+					onChange={registration.again}
+				/>
+			}
+			isTurned={view().kind === "pending"}
+			isOff={view().kind === "ended"}
+			under={<StatusUnder view={view()} />}
+		/>
 	);
 }

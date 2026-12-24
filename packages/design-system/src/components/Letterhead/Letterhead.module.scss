@@ -1,0 +1,82 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letterhead's gaps (18px, 14px) and the phone gap under the title (12px), copied from the approved letter */
+@use "../../styles/breakpoints" as bp;
+@use "../../styles/lockup" as lockup;
+@use "../../styles/typography" as typo;
+
+/* The logo's size is the caller's: `--letterhead-logo-size` on the root or on
+   anything around it. The default is a fallback, not a declaration here, which
+   would hide a size set around the root. */
+$logo-size: var(--letterhead-logo-size, var(--jf-dimension-logo-md));
+
+.root {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: 18px;
+	align-items: start;
+	color: inherit;
+
+	@include bp.phone {
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+		column-gap: 14px;
+
+		& > .logo {
+			grid-row: 1 / 3;
+		}
+	}
+}
+
+.logo {
+	color: inherit;
+	font-size: #{$logo-size};
+}
+
+/* The default type only: a caller's class on the title sets its own. */
+:where(.title) {
+	@include typo.jf-typo-h3;
+}
+
+:where(.aside) {
+	@include typo.jf-typo-body-regular;
+}
+
+/* Close to the caps where a browser cannot trim the text box. A title that may
+   wrap sets its own. */
+:where(.title, .aside) {
+	line-height: 1;
+}
+
+/* The title and the aside both start at the J's top: the text box is
+   trimmed to its caps, so the top of the box is the top of the capitals. */
+.title,
+.aside {
+	margin: 0;
+	margin-block-start: calc(#{$logo-size} * #{lockup.$mark-top-ratio});
+	min-inline-size: 0;
+	color: inherit;
+	text-box: trim-both cap alphabetic;
+}
+
+/* Without text-box, half of the line's spare height sits above the capitals
+   (about 0.7em tall): take it off the margin instead. */
+@supports not (text-box: trim-both cap alphabetic) {
+	.title,
+	.aside {
+		margin-block-start: calc(
+			#{$logo-size} * #{lockup.$mark-top-ratio} - (1lh - 0.7em) / 2
+		);
+	}
+}
+
+.title {
+	text-wrap: wrap;
+}
+
+.aside {
+	white-space: nowrap;
+
+	@include bp.phone {
+		grid-column: 2;
+		margin-block-start: 12px;
+	}
+}

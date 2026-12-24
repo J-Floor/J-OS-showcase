@@ -1,0 +1,6 @@
+// A name's type: 48px, or as large as its characters (`--badge-name-length`)
+// fit on one line of the badge, and never under 18px. A character of the bold
+// sans face takes about half its size; 1.7 leaves room for wide letters.
+@function name-size() {
+	@return clamp(18px, calc(100cqi * 1.7 / var(--badge-name-length)), 48px);
+}

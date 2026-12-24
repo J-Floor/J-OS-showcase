@@ -1,8 +1,20 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { afterEach, expect, test, vi } from "vitest";
+import type { JSX } from "solid-js";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-afterEach(cleanup);
+beforeEach(() => {
+	vi.stubGlobal("matchMedia", () => ({
+		matches: true,
+		addEventListener: () => null,
+		removeEventListener: () => null,
+	}));
+});
+
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 type ConfirmResult = {
 	status: "verified" | "already" | "expired" | "invalid" | "ended";
@@ -28,29 +40,78 @@ vi.mock("convex-solidjs", () => ({
 }));
 vi.mock("@solidjs/router", () => ({
 	useSearchParams: () => [{ token: "tok" }],
-	useNavigate: () => navigate,
+	// The router's link: a button here, so a click shows what it navigates with.
+	A: (props: { href: string; state?: object; children: JSX.Element }) => (
+		<button
+			type="button"
+			onClick={() => {
+				navigate(props.href, { state: props.state });
+			}}
+		>
+			{props.children}
+		</button>
+	),
 }));
 
 import { VisitorConfirm } from "./VisitorConfirm.tsx";
 
-test("confirms on mount and shows the thanks message with the Wi-Fi", async () => {
+function stubClipboard() {
+	const writeText = vi.fn(() => Promise.resolve());
+	Object.defineProperty(navigator, "clipboard", {
+		value: { writeText },
+		configurable: true,
+	});
+	return writeText;
+}
+
+test("shows the guest's name on the badge with the Wi-Fi and a copy band", async () => {
 	render(() => <VisitorConfirm />);
 	await vi.waitFor(() => {
 		expect(mutateAsync).toHaveBeenCalledWith({ token: "tok" });
 	});
 	expect(
-		await screen.findByRole("heading", { name: /you're in/i })
+		await screen.findByRole("heading", { name: "Ada Lovelace" })
 	).toBeInTheDocument();
+	expect(screen.getByText("Visitor")).toBeInTheDocument();
 	expect(screen.getByText("J floor")).toBeInTheDocument();
+	expect(
+		screen.getByRole("button", { name: "Copy password" })
+	).toBeInTheDocument();
+	expect(document.body.innerHTML).not.toContain("test-wifi-password");
 });
 
-test("shows the expired message and no Wi-Fi", async () => {
+test("copies the password and says Copied, without showing it", async () => {
+	const writeText = stubClipboard();
+	render(() => <VisitorConfirm />);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Copy password" })
+	);
+	expect(writeText).toHaveBeenCalledWith("test-wifi-password");
+	expect(
+		await screen.findByRole("button", { name: "Copied" })
+	).toBeInTheDocument();
+	expect(screen.getByRole("status")).toHaveTextContent("Copied");
+	expect(document.body.innerHTML).not.toContain("test-wifi-password");
+});
+
+test("the badge is the same node from checking to the result", async () => {
+	render(() => <VisitorConfirm />);
+	const side = document.querySelector("[class*=side]");
+	expect(screen.getByText("Confirming…")).toBeInTheDocument();
+	await screen.findByRole("heading", { name: "Ada Lovelace" });
+	expect(document.querySelector("[class*=side]")).toBe(side);
+});
+
+test("shows the expired message on the badge and no Wi-Fi", async () => {
 	mutateAsync.mockResolvedValueOnce({ status: "expired" });
 	render(() => <VisitorConfirm />);
 	expect(
-		await screen.findByText(/this link has expired/i)
+		await screen.findByRole("heading", { name: /this link has expired/i })
 	).toBeInTheDocument();
 	expect(screen.queryByText("J floor")).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: /copy password/i })
+	).not.toBeInTheDocument();
 });
 
 test("shows an Apply to J floor button that navigates to sign-up with the visitor's details", async () => {
@@ -68,7 +129,7 @@ test("shows an Apply to J floor button that navigates to sign-up with the visito
 	});
 });
 
-test("does not show the Apply button when the action returns no who", async () => {
+test("shows You're in and no Apply button when the action returns no who", async () => {
 	mutateAsync.mockResolvedValueOnce({
 		status: "verified",
 		wifi: { ssid: "J floor", password: "test-wifi-password" },
@@ -92,5 +153,33 @@ test("shows an ended message and no Wi-Fi when the event has ended", async () =>
 	expect(screen.queryByText("J floor")).not.toBeInTheDocument();
 	expect(
 		screen.queryByRole("button", { name: /apply to j floor/i })
+	).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: /copy password/i })
+	).not.toBeInTheDocument();
+});
+
+test("a verified visitor with no Wi-Fi sees the name and Apply, with no panel, band or sentence", async () => {
+	mutateAsync.mockResolvedValueOnce({
+		status: "verified",
+		who: {
+			firstName: "Ada",
+			lastName: "Lovelace",
+			email: "ada@example.com",
+		},
+	});
+	render(() => <VisitorConfirm />);
+	expect(
+		await screen.findByRole("heading", { name: "Ada Lovelace" })
+	).toBeInTheDocument();
+	expect(
+		screen.getByRole("button", { name: /apply to j floor/i })
+	).toBeInTheDocument();
+	expect(screen.queryByText("Network")).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole("button", { name: "Copy password" })
+	).not.toBeInTheDocument();
+	expect(
+		screen.queryByText(/copy the password on this phone/i)
 	).not.toBeInTheDocument();
 });

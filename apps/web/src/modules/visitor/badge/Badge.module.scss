@@ -1,0 +1,239 @@
+/* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the badge's own measures (the 20px radius, 76px band, 48px to 18px name type, the 2px rules), copied from the approved boards */
+@use "@j-os/design-system/hover" as hover;
+@use "../../../shared/paper/paper" as paper;
+@use "./nameSize" as type;
+
+// One side of the badge: the paper card with its slot, the logo and title,
+// the content, and the band at the foot.
+.badge {
+	@include paper.palette;
+
+	--letterhead-logo-size: 76px;
+
+	display: flex;
+	flex-direction: column;
+	min-block-size: 500px;
+	min-inline-size: 0;
+	border-radius: 20px;
+	background: var(--paper-paper);
+	color: var(--paper-ink);
+	color-scheme: light;
+	box-shadow: 0 30px 80px rgb(0 0 0 / 55%);
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+.slot {
+	align-self: center;
+	inline-size: 72px;
+	block-size: 14px;
+	margin-block-start: 16px;
+	border-radius: 99px;
+	background: var(--paper-ground);
+	box-shadow: inset 0 2px 3px rgb(0 0 0 / 60%);
+}
+
+.in {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	padding: 20px 24px 28px;
+}
+
+// The logo and title sit at the top; the content takes the rest of the card.
+.top {
+	margin-block-end: auto;
+}
+
+// The event's name: the mono face, tight word spacing, as the letter's type.
+.event {
+	font: 600 18px / 1.3 var(--paper-mono);
+	letter-spacing: 0;
+	word-spacing: -0.3em;
+	overflow-wrap: anywhere;
+	color: inherit;
+}
+
+.content {
+	/* A name's type size is a share of this width. */
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	margin-block-start: 36px;
+}
+
+// The name input: a ruled line under the type, sized through one custom
+// property set by BadgeName from the name's length.
+.name,
+.mail {
+	display: block;
+	inline-size: 100%;
+	min-block-size: 60px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	border-block-end: 2px solid var(--paper-ink);
+	background: none;
+	color: var(--paper-ink);
+	outline: 0;
+	appearance: none;
+
+	&::placeholder {
+		color: var(--paper-soft);
+		opacity: 1;
+	}
+
+	&:focus {
+		box-shadow: 0 2px 0 var(--paper-ink);
+	}
+
+	&[aria-invalid="true"] {
+		border-color: var(--paper-red);
+		box-shadow: 0 1px 0 var(--paper-red);
+	}
+
+	&[aria-invalid="true"]:focus {
+		box-shadow: 0 3px 0 var(--paper-red);
+	}
+
+	// Chrome paints its own box on an autofilled input. A transition that
+	// never gets going keeps the badge's own look (as the letter's blank does).
+	&:autofill {
+		/* stylelint-disable plugin/no-low-performance-animation-properties -- nothing animates: the delay outlasts the visit */
+		transition:
+			background-color 0s linear 1000000s,
+			color 0s linear 1000000s;
+		/* stylelint-enable plugin/no-low-performance-animation-properties */
+	}
+}
+
+.name {
+	font: 800 26px/1.15 var(--paper-sans);
+	font-size: type.name-size();
+	letter-spacing: -0.045em;
+	overflow-wrap: anywhere;
+}
+
+.mail {
+	/* With the 8px between fields, the board's 20px. */
+	margin-block-start: 12px;
+	min-block-size: 48px;
+	font: 400 18px / 1.4 var(--paper-mono);
+	word-spacing: -0.3em;
+	overflow-wrap: anywhere;
+}
+
+// The name field's own stack: a gap above each name after the first.
+.field {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+
+	& + & {
+		margin-block-start: 8px;
+	}
+}
+
+.error {
+	margin-block-start: 8px;
+	color: var(--paper-red);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+// Label for screen readers only: it stays in the tree, not on screen.
+.visuallyHidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.heading {
+	margin: 0;
+	color: inherit;
+	font: 800 44px / 1.02 var(--paper-sans);
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+	outline: 0;
+}
+
+.text {
+	margin: 16px 0 0;
+	color: inherit;
+	font: 400 18px / 1.5 var(--paper-sans);
+	overflow-wrap: anywhere;
+}
+
+// Below the badge: on the dark page, so the paper palette of the page.
+.under {
+	max-inline-size: 360px;
+	margin: 28px 0 0;
+	color: rgb(216 211 206);
+	font: 400 16px / 1.5 var(--paper-sans);
+	text-align: center;
+	text-wrap: balance;
+}
+
+.pill {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 48px;
+	margin-block-start: 16px;
+	padding: 0 24px;
+	border: 1px solid var(--paper-on-dark);
+	border-radius: 99px;
+	color: var(--paper-on-dark);
+	font: 700 16px / 1.5 var(--paper-sans);
+	text-decoration: none;
+
+	@media (hover: hover) {
+		@include hover.hover {
+			opacity: 0.8;
+		}
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--paper-on-dark);
+		outline-offset: 3px;
+	}
+}
+
+// The band at the foot: the dark button the card ends in.
+.band {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	inline-size: 100%;
+	min-block-size: 76px;
+	margin: 0;
+	padding: 0 24px;
+	border: 0;
+	background: var(--paper-ink);
+	color: var(--paper-on-dark);
+	font: 800 22px / 1.2 var(--paper-sans);
+	letter-spacing: -0.02em;
+	cursor: pointer;
+
+	@media (hover: hover) {
+		@include hover.hover {
+			background: #2b2b2b;
+		}
+	}
+
+	&:focus-visible {
+		outline: 3px solid var(--paper-on-dark);
+		outline-offset: -7px;
+	}
+}

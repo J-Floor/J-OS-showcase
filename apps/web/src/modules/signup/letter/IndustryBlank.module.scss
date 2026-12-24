@@ -1,5 +1,6 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the trigger's inset and chevron, the list's 236px scroll height), copied from the approved boards */
 @use "./letter" as letter;
+@use "../../../shared/paper/paper" as paper;
 
 // The punctuation after the trigger stays on its last line. The trigger
 // wraps inside itself, so the unit cannot break.
@@ -16,7 +17,7 @@
 	display: inline-block;
 	margin: 0;
 	border: 0;
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 	font: inherit;
 	text-align: start;
 	white-space: normal;
@@ -33,17 +34,17 @@
 	}
 
 	&[data-empty] {
-		color: var(--letter-soft);
+		color: var(--paper-soft);
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--letter-ink);
+		outline: 2px solid var(--paper-ink);
 		outline-offset: 2px;
 	}
 
 	// After the hover rule, so a wrong trigger keeps its red line under the pointer.
 	&[aria-invalid="true"] {
-		border-block-end-color: var(--letter-red);
+		border-block-end-color: var(--paper-red);
 		border-block-end-width: 2.5px;
 	}
 }
@@ -56,17 +57,17 @@
 
 // The list is portalled out of the letter, so it carries the palette itself.
 .list {
-	@include letter.palette;
+	@include paper.palette;
 
 	box-sizing: border-box;
 	inline-size: 100%;
 	max-block-size: var(--available-height);
 	overflow: hidden;
-	border: 1px solid var(--letter-rule-subtle);
+	border: 1px solid var(--paper-rule-subtle);
 	border-radius: 4px;
 	background: rgb(247 244 241);
-	color: var(--letter-ink);
-	font: 400 18px / 1.4 var(--letter-mono);
+	color: var(--paper-ink);
+	font: 400 18px / 1.4 var(--paper-mono);
 	word-spacing: -0.3em;
 	box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
 	z-index: calc(var(--jf-z-index-overlay-base) + var(--layer-index, 0));
@@ -84,21 +85,21 @@
 	margin: 0;
 	padding: 0 16px;
 	border: 0;
-	border-block-end: 1px solid var(--letter-rule-subtle);
+	border-block-end: 1px solid var(--paper-rule-subtle);
 	border-radius: 0;
 	background: none;
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 	font: inherit;
 	word-spacing: inherit;
 	outline: 0;
 
 	&::placeholder {
-		color: var(--letter-soft);
+		color: var(--paper-soft);
 		opacity: 1;
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--letter-ink);
+		outline: 2px solid var(--paper-ink);
 		outline-offset: -2px;
 	}
 }
@@ -132,20 +133,20 @@
 	}
 
 	&[data-state="checked"] {
-		background: var(--letter-paper);
+		background: var(--paper-paper);
 	}
 
 	// The option Enter picks: the arrow keys, typing and the pointer move it.
 	&[data-highlighted] {
-		background: var(--letter-paper);
-		box-shadow: inset 3px 0 var(--letter-ink);
+		background: var(--paper-paper);
+		box-shadow: inset 3px 0 var(--paper-ink);
 	}
 }
 
 .none {
 	margin: 0;
 	padding: 12px 16px;
-	color: var(--letter-soft);
-	font: 500 14px/1.5 var(--letter-sans);
+	color: var(--paper-soft);
+	font: 500 14px/1.5 var(--paper-sans);
 	word-spacing: 0;
 }

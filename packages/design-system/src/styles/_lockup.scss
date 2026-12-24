@@ -1,0 +1,21 @@
+@use "sass:math";
+
+/* The framed logo's numbers, in the units of its 296-unit viewBox
+   (Logo.tsx: FRAME_VIEW_BOX, FULL_MARK_VIEW_BOX). Logo places its J with
+   them, and Letterhead aligns a title to the J's top with them, so both read
+   them from this one place. */
+
+$view-width: 131.221;
+$view-height: 296;
+
+/* The J's square: the monogram's 60x60 box, moved to where the J sits. */
+$mark-x: 35.8959;
+$mark-y: 42.1884;
+$mark-size: 60;
+
+/* The top edge of the J itself, 5 units below the square's top. */
+$mark-top: 47.1884;
+
+/* That top as a share of the logo's height: a title's margin is this times
+   the logo's size, so its capitals start level with the J. */
+$mark-top-ratio: math.div($mark-top, $view-height);

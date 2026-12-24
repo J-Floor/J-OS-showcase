@@ -1,6 +1,7 @@
 /* stylelint-disable scale-unlimited/declaration-strict-value, declaration-property-value-disallowed-list -- the letter's own measures (the sheet's 860px width, its 64/80px margins, the fold bands, the signature size), copied from the approved boards */
 @use "@j-os/design-system/breakpoints" as bp;
 @use "./letter" as letter;
+@use "../../../shared/paper/paper" as paper;
 
 // The signature's hand. Two subsets, split as the design system splits its
 // faces, so a glyph outside Latin loads only its own file.
@@ -31,7 +32,7 @@
 }
 
 .sheet {
-	@include letter.palette;
+	@include paper.palette;
 	@include letter.type;
 
 	--letter-line: 34px;
@@ -44,11 +45,11 @@
 	padding: 64px 80px 72px;
 
 	/* The two fold lines, a third of the way down each: the paper is scored. */
-	background: var(--letter-paper)
+	background: var(--paper-paper)
 		linear-gradient(rgb(0 0 0 / 5%), transparent 14px) 0 33.3% / 100% 33.4%
 		repeat-y;
 	box-shadow: 0 30px 80px rgb(0 0 0 / 50%);
-	color: var(--letter-ink);
+	color: var(--paper-ink);
 	color-scheme: light;
 
 	@include bp.phone {
@@ -66,42 +67,21 @@
 	min-inline-size: 0;
 }
 
+// The masthead is the design system's Letterhead: the letter sets its logo size,
+// the gap under it, and its own type.
 .mast {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	column-gap: 18px;
-	align-items: start;
+	--letterhead-logo-size: var(--letter-mark);
+
 	margin-block-end: 48px;
 
 	@include bp.phone {
-		grid-template-columns: auto 1fr;
-		grid-template-rows: auto 1fr;
-		column-gap: 14px;
 		margin-block-end: 32px;
-
-		& > .mark {
-			grid-row: 1 / 3;
-		}
 	}
 }
 
-.mark {
-	font-size: var(--letter-mark);
-}
-
-// The title's cap height sits on the top of the J: the J starts 47.19 of its
-// 296 units down the mark, so the text box is trimmed to its caps.
-.mast h1,
-.date {
-	margin: calc(var(--letter-mark) * 0.1594) 0 0;
-	line-height: 1;
-	text-box: trim-both cap alphabetic;
-}
-
-.mast h1 {
-	font: 600 24px/1 var(--letter-mono);
+.title {
+	font: 600 24px/1 var(--paper-mono);
 	letter-spacing: 0;
-	text-wrap: wrap;
 
 	@include bp.phone {
 		font-size: 18px;
@@ -109,12 +89,10 @@
 }
 
 .date {
-	font: 400 18px/1 var(--letter-mono);
+	font: 400 18px/1 var(--paper-mono);
 
 	@include bp.phone {
-		grid-column: 2;
 		font-size: 14px;
-		margin-block-start: 12px;
 	}
 }
 
@@ -140,14 +118,14 @@
 
 .note {
 	margin-block-start: 6px;
-	color: var(--letter-soft);
-	font: 500 14px/1.5 var(--letter-sans);
+	color: var(--paper-soft);
+	font: 500 14px/1.5 var(--paper-sans);
 }
 
 .bad {
 	margin-block-start: 6px;
-	color: var(--letter-red);
-	font: 700 14px/1.5 var(--letter-sans);
+	color: var(--paper-red);
+	font: 700 14px/1.5 var(--paper-sans);
 }
 
 .problem {
@@ -156,8 +134,8 @@
 
 .sign {
 	min-block-size: 76px;
-	color: var(--letter-ink);
-	font: 400 68px/76px var(--letter-script);
+	color: var(--paper-ink);
+	font: 400 68px/76px var(--paper-script);
 	overflow-wrap: anywhere;
 
 	@include bp.phone {
