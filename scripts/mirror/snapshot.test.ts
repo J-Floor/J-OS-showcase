@@ -58,6 +58,8 @@ const REMOVED: Record<string, string> = {
 	"scripts/agent-guard.ts": "guard\n",
 	"scripts/agent-guard.test.ts": "guard test\n",
 	".github/dependabot.yml": "version: 2\n",
+	"scripts/caddy-apply.test.ts": "caddy test\n",
+	".github/workflows/deploy-caddy.yml": "name: caddy\n",
 };
 
 beforeEach(() => {
@@ -81,6 +83,7 @@ describe("snapshot", () => {
 			".claude",
 			".codex",
 			".github/dependabot.yml",
+			".github/workflows/deploy-caddy.yml",
 			"AGENTS.md",
 			"apps/web/docs/superpowers",
 			"docs/DEPLOYMENT.md",
@@ -88,6 +91,7 @@ describe("snapshot", () => {
 			"packages/x/Docs/SuperPowers",
 			"scripts/agent-guard.test.ts",
 			"scripts/agent-guard.ts",
+			"scripts/caddy-apply.test.ts",
 		]);
 		expect(existsSync(join(outDirectory, ".claude"))).toBe(false);
 		expect(existsSync(join(outDirectory, "apps/web/AGENTS.md"))).toBe(true);
@@ -115,7 +119,7 @@ describe("snapshot", () => {
 	test("accepts an existing empty outDir", async () => {
 		mkdirSync(outDirectory);
 		const removed = await removedPaths();
-		expect(removed).toHaveLength(11);
+		expect(removed).toHaveLength(13);
 	});
 
 	test("a tree without the excluded paths still snapshots", async () => {

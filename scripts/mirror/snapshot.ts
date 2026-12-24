@@ -12,11 +12,13 @@ const EXCLUDED_PATHS: readonly string[] = [
 	".claude",
 	".codex",
 	".github/dependabot.yml",
+	".github/workflows/deploy-caddy.yml",
 	"AGENTS.md",
 	"docs/DEPLOYMENT.md",
 	"infra",
 	"scripts/agent-guard.test.ts",
 	"scripts/agent-guard.ts",
+	"scripts/caddy-apply.test.ts",
 ];
 
 function isSuperpowersPath(path: string): boolean {
