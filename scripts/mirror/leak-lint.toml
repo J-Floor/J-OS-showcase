@@ -97,7 +97,9 @@ skip_ignored = true
 
 # Every published binary, by SHA-256. A changed file needs its new hash here.
 [binaries]
-"packages/design-system/src/styles/material-symbols-sharp-subset.woff2" = "f4350f4a695cc22d89b62c406b5161a23bad5bdb807413bf2cbd628282d92cf0"
+"packages/design-system/src/styles/material-symbols-sharp-subset.woff2" = "e584bf2e5aaddebdfcf50eba52fa476d42afdccac15ede229bf525e3672302e5"
+"apps/web/src/shell/themes/christmas/carol.mp3" = "a01adccea5a73bcff7a141d95e3707d755b77cbbc543ac521f2c27484b2e31e0"
+"apps/web/src/shell/themes/christmas/santa.mp3" = "10466e8d29ca8644fede4fe82a3c1ed3781bd6a1d9df9f387783fe06575ab4b4"
 "apps/tv/public/icon.png" = "0a5370848b54bc3b209f76dcded4a756d5b0ae31dfd76c154655d8f279c8230c"
 "legacy/landing-page/public/apple-touch-icon.png" = "b8df7f63c9dc2494e1086b43c64679136eb57d7da4393b1f817e28b1a7e01525"
 "legacy/landing-page/public/assets/3cfLVdnEsG8wFh3JIG8cM4tzw0.webp" = "c32d34b6ddc18ce018a5da6ad879d92dbb24efd6a0786dee98982d284faf8142"

@@ -11,16 +11,17 @@ import { Tooltip } from "../Tooltip/Tooltip.tsx";
 import styles from "./ThemeSwitch.module.scss";
 
 /**
- * Theme control: each press moves the preference to the next of System, Light
- * and Dark. The glyph shows the current preference, the label what a press
- * does next. The glyph is derived straight from the preference so it is always
- * correct, including the very first render (ark's `Swap` didn't honour its
- * initial state on mount). Reads/drives the preference via {@link useTheme}.
+ * Theme control: each press moves the preference to the next of System, Light,
+ * Dark and the seasonal theme, if the app offers one. The glyph shows the
+ * current preference, the label what a press does next. The glyph is derived
+ * straight from the preference so it is always correct, including the very
+ * first render (ark's `Swap` didn't honour its initial state on mount).
+ * Reads/drives the preference via {@link useTheme}.
  */
 export function ThemeSwitch(): JSX.Element {
-	const { preference, cycle } = useTheme();
+	const { preference, seasonal, afterSeasonal, cycle } = useTheme();
 	function label() {
-		return themeSwitchLabel(preference());
+		return themeSwitchLabel(preference(), seasonal(), afterSeasonal());
 	}
 	// The keyed <Show> re-creates the glyph span on every change (→ rotate-in)
 	// AND on every mount. Animate only AFTER the initial mount, so re-mounting
@@ -47,7 +48,9 @@ export function ThemeSwitch(): JSX.Element {
 								class={styles.icon}
 								data-animated={isMounted ? "" : undefined}
 							>
-								<Icon>{themePreferenceIcon(current)}</Icon>
+								<Icon>
+									{themePreferenceIcon(current, seasonal())}
+								</Icon>
 							</span>
 						)}
 					</Show>

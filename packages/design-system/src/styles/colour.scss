@@ -91,6 +91,12 @@
 	// both themes). Shared by Dialog, Tour and the mobile Sheet backdrop.
 	--jf-surface-bg-scrim: rgb(0 0 0 / 50%);
 	--jf-fg-strong: light-dark(var(--core-grey-1000), var(--core-grey-50));
+
+	/* A fg-strong fill (the primary button) under the pointer. */
+	--jf-fg-strong-hover: light-dark(
+		var(--core-grey-700),
+		var(--core-grey-300)
+	);
 	--jf-fg-default: light-dark(var(--core-grey-900), var(--core-grey-100));
 	--jf-fg-muted: light-dark(var(--core-grey-500), var(--core-grey-400));
 	--jf-fg-subtle: light-dark(var(--core-grey-400), var(--core-grey-500));

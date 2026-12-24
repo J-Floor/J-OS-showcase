@@ -6,6 +6,7 @@ import {
 	type LockSlot,
 } from "../../../convex/lib/doorLocks.ts";
 import { LOCK_SLOTS } from "../../shared/doors/lockSlots.ts";
+import { playSound } from "../../shared/soundTokens.ts";
 
 import { HAPTICS, vibrate } from "./doorHaptics.ts";
 import { type DoorReading } from "./doorPositions.ts";
@@ -91,12 +92,15 @@ function runEntry(
 				effects.tick(remainingMs);
 			});
 			scheduler.after(next.durationMs, effects.elapse);
+			playSound("doorOpened");
 			break;
 		}
 		case "settling":
 			effects.readFresh();
-			if (current.kind === "running" && current.action === "unlock")
+			if (current.kind === "running" && current.action === "unlock") {
 				vibrate(HAPTICS.success);
+				playSound("doorOpened");
+			}
 			break;
 		default:
 			break;

@@ -1,13 +1,34 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { Show, onCleanup } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { JFloorProvider } from "../../JFloorProvider.tsx";
+import { JFloorProvider, useTheme } from "../../JFloorProvider.tsx";
+import type { SeasonalTheme } from "../../themePreference.ts";
 
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
 
-function renderSwitch(): HTMLElement {
+const HARVEST: SeasonalTheme = {
+	name: "harvest",
+	label: "Harvest",
+	icon: "star",
+	edition: "harvest-2030",
+};
+
+/** Wears the seasonal theme for as long as it is mounted. */
+function Wearer() {
+	onCleanup(useTheme().wearSeasonal());
+	return null;
+}
+
+function renderSwitch(
+	seasonal?: SeasonalTheme,
+	{ isWorn = true } = {}
+): HTMLElement {
 	render(() => (
-		<JFloorProvider>
+		<JFloorProvider seasonal={seasonal}>
+			<Show when={isWorn}>
+				<Wearer />
+			</Show>
 			<ThemeSwitch />
 		</JFloorProvider>
 	));
@@ -55,5 +76,50 @@ describe("ThemeSwitch", () => {
 		const button = renderSwitch();
 		fireEvent.click(button);
 		expect(glyph(button)).toHaveAttribute("data-animated");
+	});
+
+	it("starts on the seasonal theme, naming System as the next press", () => {
+		const button = renderSwitch(HARVEST);
+		expect(button).toHaveTextContent("star");
+		expect(button).toHaveAccessibleName("Switch to system theme");
+	});
+
+	it("names the seasonal theme from Dark", () => {
+		localStorage.setItem("jf-seasonal-theme-off", "harvest-2030");
+		localStorage.setItem("jf-theme-preference", "dark");
+		const button = renderSwitch(HARVEST);
+		expect(button).toHaveTextContent("dark_mode");
+		expect(button).toHaveAccessibleName("Switch to Harvest theme");
+	});
+
+	it("names the stored Dark as the first way out of the seasonal theme", () => {
+		localStorage.setItem("jf-theme-preference", "dark");
+		const button = renderSwitch(HARVEST);
+		expect(button).toHaveAccessibleName("Switch to dark theme");
+		fireEvent.click(button);
+		expect(button).toHaveTextContent("dark_mode");
+		expect(button).toHaveAccessibleName("Switch to Harvest theme");
+		fireEvent.click(button);
+		expect(button).toHaveAccessibleName("Switch to system theme");
+	});
+
+	it("does not name a theme that nothing wears", () => {
+		localStorage.setItem("jf-theme-preference", "dark");
+		const button = renderSwitch(HARVEST, { isWorn: false });
+		expect(button).toHaveTextContent("dark_mode");
+		expect(button).toHaveAccessibleName("Switch to system theme");
+	});
+
+	it("does not animate the glyph when the theme is first worn after the switch mounts", () => {
+		render(() => (
+			<JFloorProvider seasonal={HARVEST}>
+				<ThemeSwitch />
+				<Wearer />
+			</JFloorProvider>
+		));
+		const button = screen.getByRole("button");
+		expect(button).toHaveTextContent("star");
+		expect(button).toHaveAccessibleName("Switch to system theme");
+		expect(glyph(button)).not.toHaveAttribute("data-animated");
 	});
 });

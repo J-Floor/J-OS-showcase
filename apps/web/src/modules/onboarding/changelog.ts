@@ -57,6 +57,15 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.26",
+		title: "Christmas",
+		items: [
+			{
+				text: "It is snowing: a Christmas theme with lights and music, until 6 January. The theme button turns it off.",
+			},
+		],
+	},
+	{
 		version: "1.25",
 		title: "Congrats on the TV",
 		items: [

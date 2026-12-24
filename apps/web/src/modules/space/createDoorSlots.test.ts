@@ -1,8 +1,16 @@
 // @vitest-environment happy-dom
 import { createRoot, createSignal } from "solid-js";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	expect,
+	onTestFinished,
+	test,
+	vi,
+} from "vitest";
 
 import { type LockSlot } from "../../../convex/lib/doorLocks.ts";
+import { wearSounds } from "../../shared/soundTokens.ts";
 
 import { createDoorSlots } from "./createDoorSlots.ts";
 import { type DoorReading } from "./doorPositions.ts";
@@ -257,4 +265,139 @@ test("disposing the owner stops a running hold without dispatching", () => {
 	vi.advanceTimersByTime(5000);
 	expect(vibrate).toHaveBeenCalledTimes(1);
 	expect(door.slots.state("downstairs").kind).toBe("open");
+});
+
+test("a momentary door announces its opened door once, when the hold starts", () => {
+	const door = setup();
+	const heard = vi.fn();
+	const off = wearSounds({ doorOpened: heard });
+	onTestFinished(off);
+	door.slots.dispatch("downstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("downstairs", { type: "accepted" });
+	door.slots.dispatch("downstairs", { type: "reacted", durationMs: 5000 });
+	vi.advanceTimersByTime(1000);
+	expect(heard).toHaveBeenCalledTimes(1);
+	vi.advanceTimersByTime(4000);
+	expect(door.slots.state("downstairs").kind).toBe("idle");
+	expect(heard).toHaveBeenCalledTimes(1);
+	door.dispose();
+});
+
+test("a lockable door announces its opened door once, when its unlock settles", () => {
+	const door = setup();
+	const heard = vi.fn();
+	const off = wearSounds({ doorOpened: heard });
+	onTestFinished(off);
+	door.setReading("upstairs", "locked");
+	door.slots.dispatch("upstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("upstairs", { type: "accepted" });
+	door.slots.dispatch("upstairs", { type: "reacted", durationMs: 5000 });
+	expect(heard).not.toHaveBeenCalled();
+	vi.advanceTimersByTime(5000);
+	expect(door.slots.state("upstairs")).toEqual({
+		kind: "settling",
+		next: "lock",
+	});
+	expect(heard).toHaveBeenCalledTimes(1);
+	door.dispose();
+});
+
+test("a lock announces no opened door", () => {
+	const door = setup();
+	const heard = vi.fn();
+	const off = wearSounds({ doorOpened: heard });
+	onTestFinished(off);
+	door.setReading("upstairs", "unlocked");
+	door.slots.dispatch("upstairs", { type: "press", action: "lock" });
+	door.slots.dispatch("upstairs", { type: "accepted" });
+	door.slots.dispatch("upstairs", { type: "reacted", durationMs: 5000 });
+	vi.advanceTimersByTime(5000);
+	expect(door.slots.state("upstairs")).toEqual({
+		kind: "settling",
+		next: "unlock",
+	});
+	expect(heard).not.toHaveBeenCalled();
+	door.dispose();
+});
+
+test("a tap still waiting, and an error or a warning result, announce no opened door", () => {
+	const door = setup();
+	const heard = vi.fn();
+	const off = wearSounds({ doorOpened: heard });
+	onTestFinished(off);
+	door.setReading("upstairs", "locked");
+	door.slots.dispatch("upstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("upstairs", { type: "accepted" });
+	expect(heard).not.toHaveBeenCalled();
+	door.slots.dispatch("upstairs", {
+		type: "finished",
+		tone: "error",
+		text: "Couldn't open the door.",
+		link: null,
+		sticky: false,
+		lockOffline: false,
+	});
+	vi.advanceTimersByTime(5000);
+	door.slots.dispatch("downstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("downstairs", {
+		type: "finished",
+		tone: "warning",
+		text: "Door didn't respond.",
+		link: null,
+		sticky: false,
+		lockOffline: false,
+	});
+	expect(heard).not.toHaveBeenCalled();
+	door.dispose();
+});
+
+test("a throwing sound leaves a momentary door's open state and its countdown timers as they are", () => {
+	const door = setup();
+	const off = wearSounds({
+		doorOpened: () => {
+			throw new Error("sound failed");
+		},
+	});
+	onTestFinished(off);
+	door.slots.dispatch("downstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("downstairs", { type: "accepted" });
+	door.slots.dispatch("downstairs", { type: "reacted", durationMs: 5000 });
+	expect(door.slots.state("downstairs")).toEqual({
+		kind: "open",
+		durationMs: 5000,
+		remainingMs: 5000,
+	});
+	vi.advanceTimersByTime(1000);
+	expect(door.slots.state("downstairs")).toEqual({
+		kind: "open",
+		durationMs: 5000,
+		remainingMs: 4000,
+	});
+	vi.advanceTimersByTime(4000);
+	expect(door.slots.state("downstairs")).toEqual({
+		kind: "idle",
+		offer: "unlock",
+	});
+	door.dispose();
+});
+
+test("a throwing sound leaves a lockable door's settling and its read as they are", () => {
+	const door = setup();
+	const off = wearSounds({
+		doorOpened: () => {
+			throw new Error("sound failed");
+		},
+	});
+	onTestFinished(off);
+	door.setReading("upstairs", "locked");
+	door.slots.dispatch("upstairs", { type: "press", action: "unlock" });
+	door.slots.dispatch("upstairs", { type: "accepted" });
+	door.slots.dispatch("upstairs", { type: "reacted", durationMs: 5000 });
+	vi.advanceTimersByTime(5000);
+	expect(door.slots.state("upstairs")).toEqual({
+		kind: "settling",
+		next: "lock",
+	});
+	expect(door.readFresh).toHaveBeenCalledWith("upstairs");
+	door.dispose();
 });

@@ -1,4 +1,5 @@
 @use "@j-os/design-system/breakpoints" as bp;
+@use "@j-os/design-system/input";
 
 .shell {
 	/* Pinned to the (dynamic) viewport height so the shell itself never scrolls
@@ -126,10 +127,11 @@
 }
 
 /* Roomy bar: every action as its own control. Too narrow for the heading, the
-   search icon and the action icons together: one kebab menu instead
-   (TopbarMenu). The bar measures whether they fit (useTopbarFold) and sets
-   `data-folded` on itself when they do not; the rules below swap on that
-   attribute. The shortcut peek hides on touch screens on its own
+   search icon and the action icons together: the folded actions leave the row
+   for one kebab menu (TopbarMenu). The bar measures each action and sets
+   `data-folded` on the ones that fold (useTopbarFold), and `data-menu` on
+   itself while one of them needs the menu. The rules below swap on those.
+   The shortcut peek hides on touch screens on its own
    (ShortcutPeekButton.module.scss).
 
    Once the search field is an icon it sits 8px (the bar's gap) from this
@@ -146,20 +148,41 @@
 	}
 }
 
-/* Folded: the icons leave the row but keep their natural width, so the
-   measurement still reads them. Hidden and inert, so they take no focus or
-   click. */
-.topbar[data-folded] .desktopActions {
-	position: absolute;
-	inline-size: max-content;
-	visibility: hidden;
-	pointer-events: none;
+/* One action. A wrapper rather than the control itself, so the bar can read
+   its width. An action that renders nothing (a role without it) is empty and
+   takes no place, so it leaves no gap. A folded one leaves the row but keeps
+   its natural width: out of flow, hidden, and inert (set in app.tsx), so the
+   bar can still measure it. The shortcut peek is hidden on touch, so its
+   wrapper is too. */
+.topbarAction {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- one control; there is nothing to wrap */
+	display: flex;
+	flex: none;
+
+	&:empty {
+		display: none;
+	}
+
+	&[data-folded] {
+		position: absolute;
+		inline-size: max-content;
+		visibility: hidden;
+		pointer-events: none;
+	}
+
+	&[data-topbar-action="shortcuts"] {
+		@include input.touch-primary {
+			display: none;
+		}
+	}
 }
 
+/* The kebab menu sits in the action row, so the gap before it is the row's own.
+   It shows only while a folded action needs a menu item. */
 .foldedMenu {
 	display: none;
 
-	.topbar[data-folded] & {
+	.topbar[data-menu] & {
 		/* stylelint-disable-next-line defensive-css/require-flex-wrap -- one glyph; there is nothing to wrap */
 		display: inline-flex;
 	}

@@ -64,7 +64,11 @@ test("emits only sorted, de-duplicated truncated hashes", () => {
 
 test("collects emails and multi-word names in both word orders, never phones", () => {
 	const people = jsonl("people.jsonl", [
-		{ email: "Ann@jfloor.test", name: "Ann Example", phone: "+1 555 0100" },
+		{
+			email: "Ann@jfloor.test",
+			name: "Ann Quillfeather",
+			phone: "+1 555 0100",
+		},
 		{ email: "bob@jfloor.test", name: "Bob", note: "Secret Note" },
 	]);
 	const applications = jsonl("applications.jsonl", [
@@ -75,9 +79,9 @@ test("collects emails and multi-word names in both word orders, never phones", (
 		hashes(
 			email("ann@jfloor.test"),
 			email("bob@jfloor.test"),
-			name("ann example"),
-			name("example ann"),
-			name("example"),
+			name("ann quillfeather"),
+			name("quillfeather ann"),
+			name("quillfeather"),
 			name("cy sample"),
 			name("sample cy"),
 			name("sample")
@@ -140,6 +144,16 @@ test("reads the committed skip list by default", () => {
 	expect(buildDenylist([people])).not.toContain(hashKey("name", "member"));
 	expect(skip.has("j floor dev")).toBe(true);
 });
+
+test.each(["Test Test", "Example Example", "Test Example", "Example Test"])(
+	"the placeholder name %s adds only its email",
+	(placeholder) => {
+		const people = jsonl("people.jsonl", [
+			{ email: "v@b.c", name: placeholder },
+		]);
+		expect(buildDenylist([people])).toEqual(hashes(email("v@b.c")));
+	}
+);
 
 test("drops name forms shorter than 6 characters but keeps every email", () => {
 	const people = jsonl("people.jsonl", [

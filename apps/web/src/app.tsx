@@ -7,7 +7,7 @@ import {
 } from "@j-os/design-system";
 import { useLocation } from "@solidjs/router";
 import { HotkeysProvider } from "@tanstack/solid-hotkeys";
-import type { ParentProps } from "solid-js";
+import type { Accessor, ParentProps } from "solid-js";
 
 import styles from "./app.module.scss";
 import { Can } from "./lib/ability.tsx";
@@ -44,14 +44,40 @@ import {
 } from "./shell/settings/SettingsSheet.tsx";
 import { ShellWarmup } from "./shell/ShellWarmup.tsx";
 import { Sidebar } from "./shell/Sidebar/Sidebar.tsx";
+import { CarolButton, ChristmasTheme } from "./shell/themes/index.ts";
+import { type TopbarActionId, needsMenu } from "./shell/topbarFold.ts";
 import { useTopbarFold } from "./shell/useTopbarFold.ts";
+
+/** One top bar action. The bar measures each action by its wrapper (see
+ *  useTopbarFold). A folded action leaves the row but keeps its width; an
+ *  action that renders nothing leaves no gap (`:empty` in app.module.scss). */
+function TopbarAction(
+	props: ParentProps<{
+		id: TopbarActionId;
+		folded: Accessor<ReadonlySet<TopbarActionId>>;
+	}>
+) {
+	function isFolded(): boolean {
+		return props.folded().has(props.id);
+	}
+	return (
+		<div
+			class={styles.topbarAction}
+			data-topbar-action={props.id}
+			data-folded={isFolded() ? "" : undefined}
+			inert={isFolded() ? true : undefined}
+		>
+			{props.children}
+		</div>
+	);
+}
 
 /** The app's top bar. Its action icons fold into the ⋯ menu when they do not
  *  fit beside the heading and the search; the fold is measured (useTopbarFold). */
 function Topbar() {
 	let topbar: HTMLElement | undefined;
 	let desktopActions: HTMLDivElement | undefined;
-	const isTopbarFolded = useTopbarFold({
+	const folded = useTopbarFold({
 		bar: () => topbar,
 		actions: () => desktopActions,
 	});
@@ -59,7 +85,7 @@ function Topbar() {
 	return (
 		<header
 			class={styles.topbar}
-			data-folded={isTopbarFolded() ? "" : undefined}
+			data-menu={needsMenu(folded()) ? "" : undefined}
 			ref={(element) => {
 				topbar = element;
 			}}
@@ -70,27 +96,39 @@ function Topbar() {
 				<Breadcrumbs />
 				<GlobalSearch />
 				<div class={styles.topbarActions}>
-					{/* Each action its own control while the bar has room; one kebab
-					    menu (TopbarMenu) once it does not. See app.module.scss.
-					    Adding a topbar control changes the topbar-search-collapsed
-					    threshold in breakpoints.scss. */}
+					{/* Each action its own control while the bar has room; the
+					    folded ones leave the row for one kebab menu (TopbarMenu).
+					    See app.module.scss. Adding a topbar control changes the
+					    topbar-search-collapsed threshold in breakpoints.scss. */}
 					<div
 						class={styles.desktopActions}
-						inert={isTopbarFolded() ? true : undefined}
 						ref={(element) => {
 							desktopActions = element;
 						}}
 					>
-						<ShortcutPeekButton />
-						<Can I="view" the="Notifications">
-							<NotificationsBell />
-						</Can>
-						<ThemeSwitch />
-						<SettingsButton />
-						<SignOutButton />
-					</div>
-					<div class={styles.foldedMenu}>
-						<TopbarMenu />
+						<TopbarAction id="shortcuts" folded={folded}>
+							<ShortcutPeekButton />
+						</TopbarAction>
+						<TopbarAction id="notifications" folded={folded}>
+							<Can I="view" the="Notifications">
+								<NotificationsBell />
+							</Can>
+						</TopbarAction>
+						<TopbarAction id="music" folded={folded}>
+							<CarolButton />
+						</TopbarAction>
+						<TopbarAction id="theme" folded={folded}>
+							<ThemeSwitch />
+						</TopbarAction>
+						<TopbarAction id="settings" folded={folded}>
+							<SettingsButton />
+						</TopbarAction>
+						<TopbarAction id="signout" folded={folded}>
+							<SignOutButton />
+						</TopbarAction>
+						<div class={styles.foldedMenu}>
+							<TopbarMenu folded={folded()} />
+						</div>
 					</div>
 				</div>
 			</AppErrorBoundary>
@@ -155,6 +193,9 @@ function ShellBody(props: ParentProps) {
 								<InstallPwaPrompt />
 							</FloatingStack>
 							<PageOverlays />
+							<AppErrorBoundary>
+								<ChristmasTheme />
+							</AppErrorBoundary>
 							{/* Staff get no notifications: no sheet, and no push re-sync. */}
 							<Can I="view" the="Notifications">
 								<AppErrorBoundary>

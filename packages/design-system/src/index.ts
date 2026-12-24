@@ -7,6 +7,7 @@ export {
 	nextThemePreference,
 	themePreferenceIcon,
 	themeSwitchLabel,
+	type SeasonalTheme,
 	type Theme,
 	type ThemePreference,
 } from "./themePreference.ts";

@@ -1,5 +1,7 @@
+ac_unit
 add
 analytics
+anchor
 apartment
 approval
 arrow_back
@@ -125,6 +127,8 @@ more_horiz
 more_vert
 mouse
 move
+music_note
+music_off
 my_location
 note
 notes
@@ -132,6 +136,7 @@ notifications
 overview
 pages
 password
+pause
 payments
 pending
 pending_actions
@@ -157,6 +162,7 @@ refresh
 reminder
 remove
 replay
+resize
 restore
 rocket_launch
 save
@@ -201,6 +207,7 @@ toast
 today
 token
 tooltip
+transform
 trending_flat
 trending_up
 tv

@@ -72,4 +72,7 @@ export const ICONS = {
 	merged: "merge",
 	tv: "tv",
 	cleanup: "history",
+	musicOn: "music_note",
+	musicOff: "music_off",
+	seasonalTheme: "ac_unit",
 } as const;

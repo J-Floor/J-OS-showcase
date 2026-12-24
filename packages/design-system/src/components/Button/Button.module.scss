@@ -128,11 +128,7 @@
 				/* fg-default (grey-900) is a hair off near-black, so the hover
 				   barely reads. Step to a clearly lighter shade in light mode
 				   (and correspondingly darker in dark mode) for a visible change. */
-				/* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- intentional literal; no design token for this hover shade */
-				background-color: light-dark(
-					var(--core-grey-700),
-					var(--core-grey-300)
-				);
+				background-color: var(--jf-fg-strong-hover);
 			}
 		}
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { JFloorProvider } from "@j-os/design-system";
+import { JFloorProvider, useTheme } from "@j-os/design-system";
 import {
 	cleanup,
 	fireEvent,
@@ -9,6 +9,7 @@ import {
 	within,
 } from "@solidjs/testing-library";
 import { ok } from "neverthrow";
+import { createSignal, onCleanup } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { unread, disablePush, signOut, navigate } = vi.hoisted(() => ({
@@ -38,10 +39,18 @@ vi.mock("../../lib/auth.ts", () => ({
 	authClient: { signOut, useSession: () => noSession },
 }));
 vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
+// The seasonal theme's own item, which only shows while its theme is worn.
+vi.mock("../themes/index.ts", async () => {
+	const { Menu } = await import("@j-os/design-system");
+	return {
+		CarolMenuItem: () => <Menu.Item value="music">Music item</Menu.Item>,
+	};
+});
 
 import { AbilityProvider } from "../../lib/ability.tsx";
 import { ConfirmProvider } from "../../shared/confirm.tsx";
 import { isSettingsOpen, setSettingsOpen } from "../settings/settingsState.ts";
+import type { TopbarActionId } from "../topbarFold.ts";
 
 import {
 	isNotificationsOpen,
@@ -52,6 +61,15 @@ import {
 	runTopbarAction,
 	TopbarMenu,
 } from "./TopbarMenu.tsx";
+
+const ALL_FOLDED: ReadonlySet<TopbarActionId> = new Set<TopbarActionId>([
+	"notifications",
+	"music",
+	"theme",
+	"settings",
+	"signout",
+	"shortcuts",
+]);
 
 afterEach(() => {
 	cleanup();
@@ -108,7 +126,7 @@ test("opening the menu lists its items, and Notifications opens the sheet", asyn
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="member">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -135,7 +153,7 @@ test("the menu opens and its trigger keeps the menu's id", async () => {
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="member">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -150,7 +168,7 @@ test("staff get no Notifications item in the menu", async () => {
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="staff">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -209,7 +227,7 @@ test("the kebab and its Notifications item carry the count for a member", async 
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="member">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -225,7 +243,7 @@ test("staff get no count on the kebab", () => {
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="staff">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -237,7 +255,7 @@ function renderMenuWithConfirm(): void {
 		<JFloorProvider>
 			<AbilityProvider role="member">
 				<ConfirmProvider>
-					<TopbarMenu />
+					<TopbarMenu folded={ALL_FOLDED} />
 				</ConfirmProvider>
 			</AbilityProvider>
 		</JFloorProvider>
@@ -302,7 +320,7 @@ test("the theme item shows the current preference's icon and names the next one,
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="member">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -326,7 +344,7 @@ test("board sees Settings in the menu, and choosing it opens the sheet", async (
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="board">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -347,7 +365,7 @@ test("a member sees no Settings item in the menu", async () => {
 	render(() => (
 		<JFloorProvider>
 			<AbilityProvider role="member">
-				<TopbarMenu />
+				<TopbarMenu folded={ALL_FOLDED} />
 			</AbilityProvider>
 		</JFloorProvider>
 	));
@@ -358,4 +376,125 @@ test("a member sees no Settings item in the menu", async () => {
 	expect(
 		screen.queryByRole("menuitem", { name: /Settings/ })
 	).not.toBeInTheDocument();
+});
+
+test("the menu lists only the folded actions", async () => {
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu folded={new Set<TopbarActionId>(["signout"])} />
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	await openMenu();
+	expect(
+		await screen.findByRole("menuitem", { name: /Sign out/ })
+	).toBeInTheDocument();
+	expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+	expect(screen.queryByRole("separator")).toBeNull();
+});
+
+test("the menu gives a separator only above sign out when an item sits above it", async () => {
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu
+					folded={
+						new Set<TopbarActionId>([
+							"theme",
+							"settings",
+							"signout",
+						])
+					}
+				/>
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	await openMenu();
+	await screen.findByRole("menuitem", { name: /Sign out/ });
+	expect(screen.getByRole("separator")).toBeInTheDocument();
+	expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+});
+
+test("the menu shows the unread count only while Notifications is folded", () => {
+	unread.value = 3;
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu
+					folded={new Set<TopbarActionId>(["theme", "signout"])}
+				/>
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+	expect(screen.queryByText("3")).toBeNull();
+});
+
+test("a folded music action lists the theme's item, apart from Sign out", async () => {
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu
+					folded={
+						new Set<TopbarActionId>([
+							"music",
+							"settings",
+							"signout",
+						])
+					}
+				/>
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	await openMenu();
+	expect(
+		await screen.findByRole("menuitem", { name: "Music item" })
+	).toBeInTheDocument();
+	expect(screen.getByRole("separator")).toBeInTheDocument();
+});
+
+test.each([
+	["nothing is", []],
+	["only shortcuts is", ["shortcuts"]],
+] as const)("an open menu goes once %s folded", async (_name, left) => {
+	const [folded, setFolded] = createSignal(ALL_FOLDED);
+	render(() => (
+		<JFloorProvider>
+			<AbilityProvider role="member">
+				<TopbarMenu folded={folded()} />
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	await openMenu();
+	setFolded(new Set<TopbarActionId>(left));
+	await waitFor(() => {
+		expect(screen.queryByRole("menu")).toBeNull();
+	});
+	expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+});
+
+function Wearer() {
+	onCleanup(useTheme().wearSeasonal());
+	return null;
+}
+
+test("the theme item names the stored Dark as the way out of the seasonal theme", async () => {
+	localStorage.setItem("jf-theme-preference", "dark");
+	render(() => (
+		<JFloorProvider
+			seasonal={{
+				name: "harvest",
+				label: "Harvest",
+				icon: "star",
+				edition: "harvest-2030",
+			}}
+		>
+			<Wearer />
+			<AbilityProvider role="member">
+				<TopbarMenu folded={ALL_FOLDED} />
+			</AbilityProvider>
+		</JFloorProvider>
+	));
+	expect(await themeItem("Switch to dark theme")).toBeInTheDocument();
 });
