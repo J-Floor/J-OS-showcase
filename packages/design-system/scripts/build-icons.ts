@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { toError } from "@j-os/result";
 import { err, errAsync, ok, Result, ResultAsync } from "neverthrow";
@@ -13,11 +15,37 @@ import {
 	openFont,
 	SOURCE_FONT,
 	SUBSET_FONT,
-	usedIconNames,
 } from "./icons.ts";
 
 const LIGATURE_INPUT = "abcdefghijklmnopqrstuvwxyz0123456789_";
 const KEPT_FEATURES = ["liga", "rlig", "ccmp", "locl", "calt"];
+
+const REPO_ROOT = join(import.meta.dirname, "../../..");
+
+/** The icon names the code uses: the Rust scan (`jos-quality icons-used`), run through the native
+ *  runner, one name a line. */
+function usedIconNames(): Result<string[], Error> {
+	const run = spawnSync(
+		process.execPath,
+		[
+			join(REPO_ROOT, "packages/native/src/run.ts"),
+			"jos-quality",
+			"--repo",
+			REPO_ROOT,
+			"icons-used",
+		],
+		{ encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }
+	);
+	if (run.error !== undefined) return err(run.error);
+	if (run.status !== 0) {
+		return err(
+			new Error(
+				`icons-used exited with ${run.status ?? run.signal}; see the message above`
+			)
+		);
+	}
+	return ok(run.stdout.split("\n").filter(Boolean));
+}
 
 const write = Result.fromThrowable(writeFileSync, toError);
 const readSource = Result.fromThrowable(

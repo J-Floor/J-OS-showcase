@@ -1,14 +1,15 @@
 # jos-quality
 
 The J-OS quality gate as one Rust binary: duplication (dryer), CRAP risk scores (crapper), the
-package inventory and the icon subset check. dryer and crapper run as libraries from the
-`stanlrt/ub-tools-rs` fork; Oxc parses TypeScript; Allsorts reads the icon fonts.
+package inventory, the icon subset check and the icon names the code uses (`icons-used`, read
+by the font build). dryer and crapper run as libraries from the `stanlrt/ub-tools-rs` fork; Oxc
+parses TypeScript; Allsorts reads the icon fonts.
 
 ```
 jos-quality [--repo <dir>] packages | roots <pkg> | dry-files | dry
                          | crap <pkg> [changedList] [--coverage-dir d]
                          | code-health <baseRef|""> <true|false> [--coverage-root d]
-                         | sweep [--coverage-root d] | coverage-packages | icons-check
+                         | sweep [--coverage-root d] | coverage-packages | icons-check | icons-used
 ```
 
 Check it with `bun run rust` (fmt, clippy, tests); CI runs the same in the `Rust workspace` job.

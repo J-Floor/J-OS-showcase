@@ -4,13 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import {
-	iconCharacters,
-	listedIconNames,
-	openFont,
-	SOURCE_FONT,
-	usedIconNames,
-} from "./icons.ts";
+import { iconCharacters, listedIconNames, openFont } from "./icons.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "icons-test-"));
 afterAll(() => {
@@ -49,18 +43,6 @@ describe("icon scripts failures", () => {
 		const path = join(scratch, "list.txt");
 		writeFileSync(path, "add\nclose\n");
 		expect(listedIconNames(path)._unsafeUnwrap()).toEqual(["add", "close"]);
-	});
-
-	it("usedIconNames fails on a missing source font", () => {
-		expect(
-			usedIconNames(join(scratch, "missing.woff2"), [scratch]).isErr()
-		).toBe(true);
-	});
-
-	it("usedIconNames fails on a missing scan root", () => {
-		expect(
-			usedIconNames(SOURCE_FONT, [join(scratch, "nowhere")]).isErr()
-		).toBe(true);
 	});
 
 	it("iconCharacters names an icon with no glyph", () => {

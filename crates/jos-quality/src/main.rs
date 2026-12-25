@@ -10,7 +10,7 @@ use jos_quality::inventory::{coverage_packages, scored_packages};
 
 const FAILED: u8 = 1;
 const USAGE: u8 = 2;
-const USAGE_TEXT: &str = "Usage: jos-quality [--repo <dir>] packages | roots <packageDir> | dry-files | dry | crap <packageDir> [changedListFile] [--coverage-dir <dir>] | code-health <baseRef|\"\"> <true|false> [--coverage-root <dir>] | sweep [--coverage-root <dir>] | coverage-packages | icons-check";
+const USAGE_TEXT: &str = "Usage: jos-quality [--repo <dir>] packages | roots <packageDir> | dry-files | dry | crap <packageDir> [changedListFile] [--coverage-dir <dir>] | code-health <baseRef|\"\"> <true|false> [--coverage-root <dir>] | sweep [--coverage-root <dir>] | coverage-packages | icons-check | icons-used";
 
 /// Prints each problem; the exit code is 1 when there is any.
 fn report(problems: &[String]) -> u8 {
@@ -196,6 +196,18 @@ fn run(mut args: Vec<String>) -> Result<u8> {
             println!("{}", coverage_packages(&repo)?.join(","));
             Ok(0)
         }
+        (Some("icons-used"), _) => match icons::used_names(&repo) {
+            Ok(names) => {
+                for name in names {
+                    println!("{name}");
+                }
+                Ok(0)
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                Ok(FAILED)
+            }
+        },
         (Some("icons-check"), _) => match icons::check(&repo) {
             Ok(()) => Ok(0),
             Err(error) => {

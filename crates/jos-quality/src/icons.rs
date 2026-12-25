@@ -12,7 +12,17 @@ use allsorts::font_data::{DynamicFontTableProvider, FontData};
 use allsorts::gsub::{Feature, FeatureMask};
 use allsorts::tables::OpenTypeData;
 use allsorts::tag;
-use regex::Regex;
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    BinaryExpression, BinaryOperator, ComputedMemberExpression, Directive, ExportAllDeclaration,
+    ExportDeclaration, ExportFromDeclaration, ExportNamedDeclaration, Expression,
+    ImportDeclaration, ImportExpression, JSXAttributeItem, JSXAttributeValue, JSXElementName,
+    JSXOpeningElement, JSXText, ObjectProperty, PropertyKey, StringLiteral, TSType,
+    TemplateLiteral, UnaryOperator,
+};
+use oxc_ast_visit::{Visit, walk};
+use oxc_parser::Parser;
+use oxc_span::SourceType;
 
 use crate::error::{Context, Error, Result};
 
@@ -27,9 +37,6 @@ const SCAN_ROOTS: [&str; 4] = [
     "apps/web/convex",
 ];
 const SKIPPED_DIRS: [&str; 4] = ["node_modules", "dist", "generated", "_generated"];
-
-/// JavaScript's `\s`, which the original scan used.
-const JS_SPACE: &str = r"\t\n\x0B\f\r \u{00a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}";
 
 fn is_source_file(name: &str) -> bool {
     (name.ends_with(".ts") || name.ends_with(".tsx"))
@@ -57,26 +64,190 @@ fn source_files(directory: &Path, found: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
-fn name_patterns() -> [Regex; 2] {
-    let space = format!("[{JS_SPACE}]");
-    [
-        Regex::new(r#"["'`]([a-z][a-z0-9_]*)["'`]"#).expect("valid quoted-name pattern"),
-        Regex::new(&format!(">{space}*([a-z][a-z0-9_]*){space}*<"))
-            .expect("valid jsx-name pattern"),
-    ]
+fn is_icon_word(text: &str) -> bool {
+    let mut bytes = text.bytes();
+    matches!(bytes.next(), Some(b'a'..=b'z'))
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-/// Every candidate icon name in `text`: quoted names first, then names between JSX tags.
-pub fn candidate_names(text: &str) -> Vec<String> {
-    name_patterns()
-        .iter()
-        .flat_map(|pattern| {
-            pattern
-                .captures_iter(text)
-                .filter_map(|captures| captures.get(1).map(|name| name.as_str().to_string()))
-                .collect::<Vec<_>>()
-        })
-        .collect()
+/// The expression inside any parentheses.
+fn unparenthesized<'b, 'a>(expression: &'b Expression<'a>) -> &'b Expression<'a> {
+    let mut current = expression;
+    while let Expression::ParenthesizedExpression(inner) = current {
+        current = &inner.expression;
+    }
+    current
+}
+
+/// A string literal, or a template literal with no `${}`: a value that is only text.
+fn is_plain_text(expression: &Expression<'_>) -> bool {
+    match unparenthesized(expression) {
+        Expression::StringLiteral(_) => true,
+        Expression::TemplateLiteral(template) => template.expressions.is_empty(),
+        _ => false,
+    }
+}
+
+fn is_typeof(expression: &Expression<'_>) -> bool {
+    matches!(
+        unparenthesized(expression),
+        Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Typeof
+    )
+}
+
+/// A lowercase tag (`<div>`) or a namespaced one (`<svg:path>`): a DOM element, not a component.
+fn is_intrinsic(name: &JSXElementName<'_>) -> bool {
+    match name {
+        JSXElementName::Identifier(identifier) => identifier
+            .name
+            .starts_with(|c: char| c.is_ascii_lowercase()),
+        JSXElementName::NamespacedName(_) => true,
+        _ => false,
+    }
+}
+
+/// An attribute whose value is only text: `role="article"`, `type={"text"}`.
+fn is_plain_attribute(item: &JSXAttributeItem<'_>) -> bool {
+    let JSXAttributeItem::Attribute(attribute) = item else {
+        return false;
+    };
+    match &attribute.value {
+        Some(JSXAttributeValue::StringLiteral(_)) => true,
+        Some(JSXAttributeValue::ExpressionContainer(container)) => container
+            .expression
+            .as_expression()
+            .is_some_and(is_plain_text),
+        _ => false,
+    }
+}
+
+/// Collects the icon-name candidates of one file. Skips what the spec lists (see
+/// `candidate_names`); keeps every other string, so a missed icon is the only costly mistake.
+#[derive(Default)]
+struct NameFinder {
+    names: Vec<String>,
+}
+
+impl NameFinder {
+    fn keep(&mut self, text: &str) {
+        if is_icon_word(text) {
+            self.names.push(text.to_string());
+        }
+    }
+}
+
+impl<'a> Visit<'a> for NameFinder {
+    fn visit_string_literal(&mut self, literal: &StringLiteral<'a>) {
+        if let Some(text) = literal.value.as_str() {
+            self.keep(text);
+        }
+    }
+
+    fn visit_template_literal(&mut self, template: &TemplateLiteral<'a>) {
+        match template.quasis.first() {
+            Some(quasi) if template.expressions.is_empty() => self.keep(&quasi.value.raw),
+            _ => walk::walk_template_literal(self, template),
+        }
+    }
+
+    fn visit_jsx_text(&mut self, text: &JSXText<'a>) {
+        self.keep(text.value.trim());
+    }
+
+    fn visit_jsx_opening_element(&mut self, element: &JSXOpeningElement<'a>) {
+        let intrinsic = is_intrinsic(&element.name);
+        for item in &element.attributes {
+            if !(intrinsic && is_plain_attribute(item)) {
+                self.visit_jsx_attribute_item(item);
+            }
+        }
+    }
+
+    fn visit_directive(&mut self, _directive: &Directive<'a>) {}
+
+    fn visit_ts_type(&mut self, _ts_type: &TSType<'a>) {}
+
+    fn visit_import_declaration(&mut self, _import: &ImportDeclaration<'a>) {}
+
+    fn visit_import_expression(&mut self, _import: &ImportExpression<'a>) {}
+
+    fn visit_export_all_declaration(&mut self, _export: &ExportAllDeclaration<'a>) {}
+
+    /// `export const a = ...` declares code that may name an icon. The `export { ... }` forms
+    /// name only modules and export names, so they are skipped.
+    fn visit_export_declaration(&mut self, export: &ExportDeclaration<'a>) {
+        self.visit_declaration(&export.declaration);
+    }
+
+    fn visit_export_named_declaration(&mut self, _export: &ExportNamedDeclaration<'a>) {}
+
+    fn visit_export_from_declaration(&mut self, _export: &ExportFromDeclaration<'a>) {}
+
+    /// `typeof x === "string"` compares a type name, not an icon.
+    fn visit_binary_expression(&mut self, binary: &BinaryExpression<'a>) {
+        let equality = matches!(
+            binary.operator,
+            BinaryOperator::Equality
+                | BinaryOperator::Inequality
+                | BinaryOperator::StrictEquality
+                | BinaryOperator::StrictInequality
+        );
+        if equality && (is_typeof(&binary.left) || is_typeof(&binary.right)) {
+            for side in [&binary.left, &binary.right] {
+                if !is_plain_text(side) {
+                    self.visit_expression(side);
+                }
+            }
+        } else {
+            walk::walk_binary_expression(self, binary);
+        }
+    }
+
+    /// `x["name"]` addresses a member; the string is its key.
+    fn visit_computed_member_expression(&mut self, member: &ComputedMemberExpression<'a>) {
+        self.visit_expression(&member.object);
+        if !is_plain_text(&member.expression) {
+            self.visit_expression(&member.expression);
+        }
+    }
+
+    /// `{ "name": value }` names a key; only the value can be an icon.
+    fn visit_object_property(&mut self, property: &ObjectProperty<'a>) {
+        let text_key = matches!(property.key, PropertyKey::StaticStringLiteral(_))
+            || property.key.as_expression().is_some_and(is_plain_text);
+        if text_key {
+            self.visit_expression(&property.value);
+        } else {
+            walk::walk_object_property(self, property);
+        }
+    }
+}
+
+/// Every candidate icon name in one source file, in source order. The file is parsed with Oxc,
+/// so comments, types, import and export sources, directives, `typeof` comparisons, plain-HTML
+/// attributes (`role`, `type`, `class`), computed keys and object keys are not candidates. Every
+/// other string literal, plain template literal and JSX text is one. A file that does not parse
+/// is an error that names it.
+pub fn candidate_names(path: &str, source: &str) -> Result<Vec<String>> {
+    let allocator = Allocator::default();
+    let source_type = if path.ends_with(".tsx") {
+        SourceType::tsx()
+    } else {
+        SourceType::ts()
+    };
+    let parsed = Parser::new(&allocator, source, source_type).parse();
+    if parsed.diagnostics.has_errors() {
+        let reason = parsed
+            .diagnostics
+            .errors()
+            .next()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        return Err(Error(format!("cannot parse {path}: {reason}")));
+    }
+    let mut finder = NameFinder::default();
+    finder.visit_program(&parsed.program);
+    Ok(finder.names)
 }
 
 /// ICU's root collation order for `[a-z0-9_]`: underscore, then digits, then letters.
@@ -171,9 +342,9 @@ impl Shaper<'_> {
     }
 }
 
-/// Every string in app and design-system code that is an icon name of the full font. Deliberately
-/// generous: a plain word that happens to be an icon name costs one glyph, a missed icon renders
-/// as text.
+/// Every icon name the code uses that is an icon of the full font (see `candidate_names`).
+/// Deliberately generous: a plain word that happens to be an icon name costs one glyph, a missed
+/// icon renders as text.
 pub fn used_icon_names(repo_root: &Path, source_font: &FontFile) -> Result<Vec<String>> {
     let mut shaper = source_font.shaper()?;
     let mut names: Vec<String> = Vec::new();
@@ -183,7 +354,8 @@ pub fn used_icon_names(repo_root: &Path, source_font: &FontFile) -> Result<Vec<S
         source_files(&repo_root.join(root), &mut files)?;
         for file in files {
             let bytes = fs::read(&file).context(|| format!("cannot read {}", file.display()))?;
-            for name in candidate_names(&String::from_utf8_lossy(&bytes)) {
+            let text = String::from_utf8_lossy(&bytes);
+            for name in candidate_names(&file.display().to_string(), &text)? {
                 if seen.insert(name.clone()) {
                     names.push(name);
                 }
@@ -198,6 +370,13 @@ pub fn used_icon_names(repo_root: &Path, source_font: &FontFile) -> Result<Vec<S
     }
     used.sort_by(|left, right| locale_order(left, right));
     Ok(used)
+}
+
+/// The used icon names of the repository, sorted, read from the source font; what `icons-used`
+/// prints and what the font build lists.
+pub fn used_names(repo_root: &Path) -> Result<Vec<String>> {
+    let source = FontFile::read(&repo_root.join(SOURCE_FONT))?;
+    used_icon_names(repo_root, &source)
 }
 
 pub fn listed_icon_names(path: &Path) -> Result<Vec<String>> {

@@ -5,19 +5,81 @@ use std::path::{Path, PathBuf};
 
 use jos_quality::icons::{
     FontFile, ICON_LIST, SOURCE_FONT, SUBSET_FONT, candidate_names, check, listed_icon_names,
+    used_names,
 };
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Each form the scan keeps and each it skips, on real icon words (`add`, `distance`, `article`,
+/// `settings`, `close`, `info`).
 #[test]
-fn finds_quoted_names_and_names_between_jsx_tags() {
-    let text = r#"icon="add" const a = 'arrow_back'; const b = `settings`; <b> info </b> <i>
- x_y1 </i> "Upper" "9bad""#;
-    assert_eq!(
-        candidate_names(text),
-        ["add", "arrow_back", "settings", "info", "x_y1"]
+fn candidates_keep_code_strings_and_skip_comments_types_and_keys() {
+    let cases: &[(&str, &str, &[&str])] = &[
+        // Kept: strings, plain templates, JSX text (trimmed), and what a component receives.
+        ("a.ts", r#"const a = "add";"#, &["add"]),
+        ("a.ts", "const a = 'settings';", &["settings"]),
+        ("a.ts", "const a = `close`;", &["close"]),
+        ("a.tsx", r#"const a = <Icon icon="add" />;"#, &["add"]),
+        ("a.tsx", "const a = <b> info </b>;", &["info"]),
+        ("a.ts", r#"const o = { icon: "distance" };"#, &["distance"]),
+        (
+            "a.ts",
+            r#"const xs = ["article", "info"];"#,
+            &["article", "info"],
+        ),
+        ("a.ts", r#"render("settings");"#, &["settings"]),
+        (
+            "a.ts",
+            r#"const c = ok ? "add" : "close";"#,
+            &["add", "close"],
+        ),
+        ("a.ts", r#"function f(icon = "add") {}"#, &["add"]),
+        ("a.ts", "let t: \"close\" = \"info\";", &["info"]),
+        (
+            "a.tsx",
+            r#"const b = <button onClick={() => open("settings")} />;"#,
+            &["settings"],
+        ),
+        ("a.tsx", "const b = <b>{`add`}</b>;", &["add"]),
+        ("a.ts", "const t = `${x}distance`;", &[]),
+        ("a.ts", r#"const s = "Upper" + "9bad" + "two words";"#, &[]),
+        // Skipped: comments are not in the syntax tree.
+        ("a.ts", "// the `distance` value\nconst a = 1;", &[]),
+        ("a.ts", r#"/* "article" */ const a = 1;"#, &[]),
+        // Skipped: attributes of an intrinsic (lowercase) element.
+        ("a.tsx", r#"const a = <div role="article" />;"#, &[]),
+        ("a.tsx", r#"const a = <input type="text" />;"#, &[]),
+        ("a.tsx", r#"const a = <div class={"add"} />;"#, &[]),
+        ("a.tsx", r#"const a = <svg:path d="settings" />;"#, &[]),
+        // Skipped: import and export sources, dynamic imports, directives.
+        ("a.ts", r#"import x from "settings";"#, &[]),
+        ("a.ts", r#"export * from "distance";"#, &[]),
+        ("a.ts", r#"export { a } from "close";"#, &[]),
+        ("a.ts", r#"const m = import("article");"#, &[]),
+        ("a.ts", "\"use client\";\nconst a = 1;", &[]),
+        // Skipped: TypeScript types, including literal types under a value annotation.
+        ("a.ts", r#"type T = "add";"#, &[]),
+        ("a.ts", r#"type Props = { icon: "add" | "close" };"#, &[]),
+        // Skipped: comparisons with typeof, computed member keys and object keys.
+        ("a.ts", r#"if (typeof value === "string") {}"#, &[]),
+        ("a.ts", r#"if ("settings" !== typeof value) {}"#, &[]),
+        ("a.ts", r#"const v = x["settings"] + x[`close`];"#, &[]),
+        ("a.ts", r#"const o = { "article": 1 };"#, &[]),
+    ];
+    for &(path, source, expected) in cases {
+        let names = candidate_names(path, source).unwrap();
+        assert_eq!(names, expected.to_vec(), "{path}: {source}");
+    }
+}
+
+#[test]
+fn a_file_that_does_not_parse_is_an_error_naming_it() {
+    let error = candidate_names("apps/web/src/broken.tsx", "const = <b>;").unwrap_err();
+    assert!(
+        error.0.starts_with("cannot parse apps/web/src/broken.tsx:"),
+        "{error}"
     );
 }
 
@@ -151,4 +213,36 @@ fn check_fails_on_a_corrupt_subset_or_a_missing_scan_root() {
     let dir = slice(&[], &names.join("\n"));
     fs::remove_dir_all(dir.path().join("apps/web/convex")).unwrap();
     assert!(check(dir.path()).unwrap_err().0.contains("apps/web/convex"));
+}
+
+#[test]
+fn check_fails_on_a_file_that_does_not_parse() {
+    let names = listed_icon_names(&repository().join(ICON_LIST)).unwrap();
+    let dir = slice(
+        &[("apps/web/src/broken.ts", "const = ;")],
+        &names.join("\n"),
+    );
+    let error = check(dir.path()).unwrap_err();
+    assert!(error.0.contains("broken.ts"), "{error}");
+}
+
+#[test]
+fn used_names_lists_the_names_the_code_uses_sorted() {
+    let names = listed_icon_names(&repository().join(ICON_LIST)).unwrap();
+    let dir = slice(
+        &[(
+            "apps/web/src/a.tsx",
+            &format!(
+                "const a = <b>{}</b>; const b = \"{}\"; const c = \"distance\";",
+                names[1], names[0]
+            ),
+        )],
+        "",
+    );
+    let used = used_names(dir.path()).unwrap();
+    assert_eq!(used.len(), 2, "{used:?}");
+    assert!(
+        used.contains(&names[0]) && used.contains(&names[1]),
+        "{used:?}"
+    );
 }

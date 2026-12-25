@@ -131,7 +131,7 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-b2d50c71c9d3",
+				"tag": "rust-tools-a9bfca7bbf40",
 				"sourceDigest": "367bb7724cdd4bbe84b4272a1802bc2a366865333854598e04a5e77ccfe80312",
 				"platforms": {
 					"linux-x64": {
@@ -148,7 +148,7 @@
 					},
 					"win32-x64": {
 						"asset": "vite-hooks-win32-x64.node",
-						"sha256": "c7cee9df71f82ae90c7d298afa78d137109ba467efa258095a4dcb77da4015ff"
+						"sha256": "4fddb990fdca13bdc431fbd7803f43d85f87d630718771ee88a2601056afa4af"
 					}
 				}
 			}
@@ -164,24 +164,24 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-b2d50c71c9d3",
-				"sourceDigest": "cd593a33c34a3b8e5a594dbe872a57cc72daff6eaf84374f2b75760830b1f219",
+				"tag": "rust-tools-a9bfca7bbf40",
+				"sourceDigest": "785fe8e06fd7853b6f71fe24b659b115c901743654adc58a485479236f702c39",
 				"platforms": {
 					"linux-x64": {
 						"asset": "jos-quality-linux-x64",
-						"sha256": "8982748820c5c3d956863af48492c1185279284d6a06dc8158d19b3f46d7a600"
+						"sha256": "e912c9fc4ac902ed297607e70ce847021f5f29fc2826bd1c076910599c30643a"
 					},
 					"linux-arm64": {
 						"asset": "jos-quality-linux-arm64",
-						"sha256": "8dd8a8b4a31f3d0c6eb6514b7313c45fa9d9e82e2c137c6fa0a5ffbe77f2554e"
+						"sha256": "63171a8cfd71c475d194a08c99a501a3ec5701fa1b37e3e10e1ffabc7976eb14"
 					},
 					"darwin-arm64": {
 						"asset": "jos-quality-darwin-arm64",
-						"sha256": "ebbe3420a6d451296ad5c21ea0b3a4b39a0751ceea15a0d0ee6b2731a422b836"
+						"sha256": "8bc723b6f63ba39f69ddbb0ceff9058871d8388f34da2ced5996907b794dff7f"
 					},
 					"win32-x64": {
 						"asset": "jos-quality-win32-x64.exe",
-						"sha256": "f00c453f834de96a895b8c56962783339b98e6e246c3224026e961196edee5b6"
+						"sha256": "b51bd79b2cf44cf414e4709bbd2d172f61759cf9144fa5c2965d9572f750ede4"
 					}
 				}
 			}
@@ -197,7 +197,7 @@
 			],
 			"release": {
 				"repo": "J-Floor/J-OS-showcase",
-				"tag": "rust-tools-b2d50c71c9d3",
+				"tag": "rust-tools-a9bfca7bbf40",
 				"sourceDigest": "4c507ebeef6da06a24410cb08b9e73191768093113ce6460e432a6ecabb441cd",
 				"platforms": {
 					"linux-x64": {
@@ -214,7 +214,7 @@
 					},
 					"win32-x64": {
 						"asset": "jos-coverage-win32-x64.exe",
-						"sha256": "677b15367b44ec0da4501ec635219ac3ece6686255ea961afbab769ce3a32212"
+						"sha256": "c9d6f68672a184f44c4f76760416e3ce421da57e08453e643583e249922b7737"
 					}
 				}
 			}
