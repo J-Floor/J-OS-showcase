@@ -1,0 +1,38 @@
+@use "@j-os/design-system/breakpoints" as bp;
+
+/* The trim hangs in the gap under the top bar: the reference's offset from
+   the window's top, on a desktop and on a phone. */
+$trim-top: 66px;
+$trim-top-phone: 54px;
+$trim-height: 26px;
+$tile-width: 86px;
+
+.trim {
+	/* stylelint-disable-next-line defensive-css/require-flex-wrap -- one row of tiles, clipped; wrapping not intended */
+	display: flex;
+	position: absolute;
+	inset-inline: 0;
+	inset-block-start: $trim-top;
+	block-size: $trim-height;
+
+	/* Tall drawings hang below the row; only the sides are cut. */
+	overflow: clip visible;
+	pointer-events: none;
+	z-index: calc(var(--jf-z-index-floating) - 2);
+
+	@include bp.phone {
+		inset-block-start: $trim-top-phone;
+	}
+}
+
+.tile {
+	flex: none;
+	inline-size: $tile-width;
+	block-size: $trim-height;
+	overflow: visible;
+}
+
+.wire {
+	fill: none;
+	stroke: var(--trim-wire, #4d5a55);
+}

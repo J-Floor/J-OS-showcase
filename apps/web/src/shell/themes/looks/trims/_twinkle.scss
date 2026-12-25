@@ -1,0 +1,18 @@
+$twinkle-seconds: 2.4s;
+$twinkle-dim: 0.35;
+$twinkle-steps: 4;
+
+// The keyframes of the twinkle. Include them at the top level of a module.
+@mixin twinkle-keyframes {
+	@keyframes twinkle {
+		50% {
+			opacity: $twinkle-dim;
+		}
+	}
+}
+
+// A few steps, not a smooth fade: a repaint per frame took a slow phone below
+// 30 frames a second. Include it in the rule that twinkles.
+@mixin twinkle-animation {
+	animation: twinkle $twinkle-seconds infinite steps($twinkle-steps);
+}

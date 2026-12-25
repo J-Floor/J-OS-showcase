@@ -1,4 +1,4 @@
-import { ProgressBar } from "@j-os/design-system";
+import { ProgressBar, landingSurface } from "@j-os/design-system";
 import { A } from "@solidjs/router";
 import { Index, Show, type JSX } from "solid-js";
 
@@ -20,6 +20,7 @@ export function BreakdownCard(props: {
 	return (
 		<section
 			class={styles.card}
+			{...landingSurface("card")}
 			aria-labelledby={`breakdown-${props.title}`}
 		>
 			<h3 id={`breakdown-${props.title}`} class={styles.title}>

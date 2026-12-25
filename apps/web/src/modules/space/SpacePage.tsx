@@ -19,6 +19,7 @@ import styles from "./SpacePage.module.scss";
 import { TvTab } from "./tv/TvTab.tsx";
 import { TV_TAB } from "./tv/tvTabs.ts";
 import { UnlockCard } from "./UnlockCard.tsx";
+import { WeatherCredit } from "./WeatherCredit.tsx";
 import { WifiCard } from "./WifiCard.tsx";
 
 const INFO_TABS = [{ value: "rules", label: "Rules" }] as const;
@@ -212,6 +213,7 @@ export function SpacePage() {
 						<OccupancyCard />
 					</Show>
 				</div>
+				<WeatherCredit />
 			</Tabs.Content>
 			<For each={infoTabs()}>
 				{(tab) => (

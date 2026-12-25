@@ -1,5 +1,7 @@
 ac_unit
 add
+adjust
+air
 analytics
 anchor
 apartment
@@ -8,12 +10,14 @@ arrow_back
 arrow_outward
 arrow_upward
 badge
+bedtime
 biotech
 block
 bolt
 box
 brightness_auto
 build
+cake
 calendar_month
 call
 cancel
@@ -55,6 +59,7 @@ download
 drag_indicator
 draw
 edit
+egg
 elevator
 email
 energy
@@ -73,6 +78,7 @@ finance
 fingerprint
 flag
 flip
+foggy
 forum
 function
 gif
@@ -80,6 +86,7 @@ group
 groups
 handshake
 hardware
+height
 help
 history
 home
@@ -111,6 +118,7 @@ light
 light_mode
 link
 list
+local_fire_department
 lock
 lock_open
 lock_open_right
@@ -127,14 +135,18 @@ more_horiz
 more_vert
 mouse
 move
+moving
 music_note
 music_off
 my_location
 note
 notes
 notifications
+opacity
 overview
 pages
+park
+partly_cloudy_day
 password
 pause
 payments
@@ -158,6 +170,7 @@ qr_code_scanner
 queue
 radio
 radio_button_unchecked
+rainy
 refresh
 reminder
 remove
@@ -182,6 +195,7 @@ settings
 share
 shift
 shortcut
+skull
 source
 speaker
 stack
@@ -193,6 +207,7 @@ steps
 stop
 style
 subject
+sunny
 switch
 sync
 tab
@@ -202,6 +217,9 @@ tag
 target
 task
 text_fields_alt
+theater_comedy
+thermostat
+thunderstorm
 title
 toast
 today

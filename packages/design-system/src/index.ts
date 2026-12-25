@@ -35,6 +35,7 @@ export {
 	type InlineCodeProps,
 } from "./components/InlineCode/InlineCode.tsx";
 export { isTypingTarget } from "./utils/typingTarget.ts";
+export { LANDING, landingSurface } from "./utils/landing.ts";
 export { OWN_GESTURES_ATTR } from "./utils/swipe.ts";
 export { createHoverIntent, HOVER_INTENT_MS } from "./utils/hoverIntent.ts";
 export {

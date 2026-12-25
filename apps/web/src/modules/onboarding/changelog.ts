@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the What's New entries are one cohesive list the view reads whole; splitting it by date scatters it */
 import type { AppAbility, Permission } from "../../lib/ability.tsx";
 
 /**
@@ -56,6 +57,15 @@ const CLI_MANAGERS = { action: "manage", subject: "Cli" } as const;
 const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
+	{
+		version: "1.27",
+		title: "Zurich, live",
+		items: [
+			{
+				text: "The app now shows the weather outside, and dresses up for Fasnacht, Easter, Sechseläuten, 1 August and more. The theme button turns it off.",
+			},
+		],
+	},
 	{
 		version: "1.26",
 		title: "Christmas",

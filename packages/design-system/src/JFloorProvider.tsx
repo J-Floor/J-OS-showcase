@@ -93,6 +93,7 @@ function schemeOf(query: MediaQueryList | undefined): Theme {
  *  presses. */
 function createPreference(
 	offered: SeasonalTheme | undefined,
+	liveOffer: () => SeasonalTheme | undefined,
 	isControlled: () => boolean
 ) {
 	// The seasonal theme is on by default. Only the edition the person turned
@@ -103,8 +104,14 @@ function createPreference(
 		offered !== undefined && !isSeasonalOff(offered)
 	);
 	const [wearers, setWearers] = createSignal(0);
+	// The name and edition stay as they were at mount; the icon and label
+	// follow the prop, so the glyph can change while the app is open.
 	function wornOffer(): SeasonalTheme | undefined {
-		return wearers() > 0 ? offered : undefined;
+		if (wearers() === 0 || offered === undefined) return undefined;
+		const live = liveOffer();
+		return live
+			? { ...offered, icon: live.icon, label: live.label }
+			: offered;
 	}
 	const preference = createMemo<ThemePreference>(() =>
 		isSeasonalOn() && wornOffer() ? "seasonal" : chosen()
@@ -174,7 +181,8 @@ function createPreference(
 
 export type JFloorProviderProps = ParentProps & {
 	theme?: Theme | undefined;
-	/** Read once, at mount. */
+	/** Its name and edition are read once, at mount. Its icon and label are
+	 *  reactive. */
 	seasonal?: SeasonalTheme | undefined;
 };
 
@@ -188,7 +196,11 @@ export type JFloorProviderProps = ParentProps & {
 export function JFloorProvider(props: JFloorProviderProps): JSX.Element {
 	// oxlint-disable-next-line solid-reactivity -- one offer per page load
 	const offered = props.seasonal;
-	const choice = createPreference(offered, () => props.theme !== undefined);
+	const choice = createPreference(
+		offered,
+		() => props.seasonal,
+		() => props.theme !== undefined
+	);
 	const { preference } = choice;
 	// Without the `theme` prop the theme follows the preference, and the device
 	// live under System and the seasonal theme. The prop wins when passed

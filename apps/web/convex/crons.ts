@@ -222,6 +222,9 @@ crons.hourly(
 	{}
 );
 
+// The weather in Zurich, every 15 minutes, as often as its source has news.
+crons.interval("poll weather", { minutes: 15 }, internal.weather.poll, {});
+
 // Alert the board when the chat bot is logged out, stops reporting (48 h),
 // loses the chat or hears nothing for a week.
 crons.hourly(

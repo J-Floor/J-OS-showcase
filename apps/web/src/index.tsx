@@ -48,7 +48,7 @@ import { bindConvexAuth, convex } from "./shared/data/convex.ts";
 import { toaster } from "./shared/toaster.ts";
 import { NoAccess } from "./shell/NoAccess.tsx";
 import { ThemeColorMeta } from "./shell/ThemeColorMeta.tsx";
-import { seasonalThemeOn } from "./shell/themes/index.ts";
+import { zurichTheme } from "./shell/themes/index.ts";
 import { UpdateGate } from "./shell/UpdateGate.tsx";
 import { UpdatingOverlay } from "./shell/UpdatingOverlay.tsx";
 
@@ -56,7 +56,7 @@ function Root(props: ParentProps) {
 	bindConvexAuth();
 	expireUnusedUpdateBoot();
 	return (
-		<JFloorProvider seasonal={seasonalThemeOn(new Date())}>
+		<JFloorProvider seasonal={zurichTheme()}>
 			<ThemeColorMeta />
 			<ConvexProvider client={convex}>
 				<PageTitleTracker />

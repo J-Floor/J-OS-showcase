@@ -1,6 +1,5 @@
-/** The one door to the seasonal themes: regular code imports nothing else from
- *  this folder. */
-export { CarolButton } from "./christmas/CarolButton.tsx";
-export { CarolMenuItem } from "./christmas/CarolMenuItem.tsx";
-export { ChristmasTheme } from "./christmas/ChristmasTheme.tsx";
-export { christmasOn as seasonalThemeOn } from "./christmas/season.ts";
+/** The one door to the themes: regular code imports nothing else from this
+ *  folder. */
+export { MusicButton } from "./engine/music/MusicButton.tsx";
+export { MusicMenuItem } from "./engine/music/MusicMenuItem.tsx";
+export { zurichTheme, ZurichTheme } from "./ZurichTheme.tsx";

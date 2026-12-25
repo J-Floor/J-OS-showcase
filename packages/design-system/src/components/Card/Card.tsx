@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { splitProps, type JSX } from "solid-js";
 
 import { createHoverIntent } from "../../utils/hoverIntent.ts";
+import { landingSurface } from "../../utils/landing.ts";
 import {
 	MorphScope,
 	morphAttributes,
@@ -79,6 +80,7 @@ function CardRoot(props: CardRootProps): JSX.Element {
 			<RootPart
 				{...rest}
 				{...morphAttributes(own)}
+				{...landingSurface("card")}
 				onPointerEnter={(event: PointerHandlerEvent) => {
 					callPointerHandler(pointer.onPointerEnter, event);
 					if (own.onHoverIntent) hoverIntent.onPointerEnter(event);

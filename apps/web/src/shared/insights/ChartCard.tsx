@@ -1,4 +1,4 @@
-import { Skeleton } from "@j-os/design-system";
+import { Skeleton, landingSurface } from "@j-os/design-system";
 import { Show, type ParentProps } from "solid-js";
 
 import styles from "./ChartCard.module.scss";
@@ -11,7 +11,7 @@ export function ChartCard(
 	props: ParentProps<{ title: string; hint: string; loading: boolean }>
 ) {
 	return (
-		<figure class={styles.card}>
+		<figure class={styles.card} {...landingSurface("card")}>
 			<figcaption class={styles.cardTitle}>
 				{props.title}
 				<span class={styles.cardHint}>{props.hint}</span>

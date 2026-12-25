@@ -1,0 +1,177 @@
+@use "./palette" as *;
+
+/* Each sky element is absolutely placed in its sky, which sizes it. The sizes
+   below are the mockup's, and the phone rules at the foot match its container
+   query. */
+
+@keyframes drift {
+	to {
+		transform: translateX(220px);
+	}
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+@keyframes beam {
+	from {
+		transform: rotate(-42deg);
+	}
+
+	to {
+		transform: rotate(42deg);
+	}
+}
+
+@keyframes flash {
+	12% {
+		opacity: var(--peak);
+	}
+}
+
+.sun {
+	position: absolute;
+	inline-size: 420px;
+	block-size: 420px;
+	inset-inline-end: -120px;
+	inset-block-start: -190px;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		$sun-core 0,
+		$sun-halo 34%,
+		transparent 70%
+	);
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: -60%;
+		background: repeating-conic-gradient(
+			$sun-rays 0 8deg,
+			transparent 8deg 20deg
+		);
+		mask: radial-gradient(circle, $opaque 14%, transparent 62%);
+		animation: turn 90s linear infinite;
+	}
+
+	&.hot {
+		inline-size: 620px;
+		block-size: 620px;
+		inset-inline-end: -200px;
+		inset-block-start: -290px;
+		background: radial-gradient(
+			circle,
+			$sun-hot-core 0,
+			$sun-hot-halo 34%,
+			transparent 70%
+		);
+	}
+}
+
+.cloud {
+	inset-inline-start: var(--cloud-left);
+	inset-block-start: var(--cloud-top);
+
+	--c: #{$cloud};
+
+	position: absolute;
+	inline-size: 560px;
+	block-size: 230px;
+	background:
+		radial-gradient(closest-side, var(--c) 45%, transparent) 0 70px / 300px
+			150px no-repeat,
+		radial-gradient(closest-side, var(--c) 50%, transparent) 130px 0 / 280px
+			200px no-repeat,
+		radial-gradient(closest-side, var(--c) 45%, transparent) 290px 60px /
+			270px 160px no-repeat;
+	animation: drift 80s linear infinite alternate;
+	animation-delay: var(--cloud-delay);
+}
+
+.dim {
+	position: absolute;
+	inset: 0;
+
+	.cloud {
+		--c: #{$cloud-dim};
+	}
+}
+
+.mist {
+	inset-block-start: var(--mist-top);
+	position: absolute;
+	inset-inline-start: -30%;
+	inline-size: 160%;
+	block-size: 200px;
+	background: radial-gradient(closest-side, $mist, transparent);
+	animation: drift 40s ease-in-out infinite alternate;
+	animation-delay: var(--mist-delay);
+}
+
+.stars {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.moon {
+	position: absolute;
+	inline-size: 60px;
+	block-size: 60px;
+	inset-inline-start: 25%;
+	inset-block-start: 14px;
+	filter: drop-shadow(0 0 7px $moon-glow);
+}
+
+.beam {
+	position: absolute;
+	inline-size: 240px;
+	block-size: 1300px;
+	inset-inline-start: var(--beam-left);
+	inset-block-start: -80px;
+	transform-origin: 50% 0;
+	background: linear-gradient(var(--c), transparent 80%);
+	clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+	opacity: var(--beam-opacity);
+	animation: beam var(--beam-duration) ease-in-out infinite alternate;
+	animation-delay: var(--beam-delay);
+}
+
+.flash {
+	position: absolute;
+	inset: 0;
+	background: $flash;
+	opacity: 0;
+
+	&.go {
+		animation: flash 0.9s ease-out;
+	}
+}
+
+@container (max-width: 640px) {
+	.sun {
+		inset-inline-end: -190px;
+	}
+
+	.moon {
+		inset-inline: auto 14px;
+		inline-size: 46px;
+		block-size: 46px;
+		inset-block-start: 58px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sun::before,
+	.cloud,
+	.mist,
+	.beam,
+	.flash.go {
+		animation: none;
+	}
+}

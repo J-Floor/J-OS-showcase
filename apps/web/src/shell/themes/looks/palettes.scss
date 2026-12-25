@@ -1,0 +1,437 @@
+/* stylelint-disable declaration-property-value-disallowed-list -- this file IS the Zurich palette; raw HEX literals are its values */
+
+/* The Zurich palettes. A weather sets the surfaces, the lines and the muted
+   text; an event also sets the accent and the sidebar's frame, and so wins
+   over its weather (it comes later). Each [data-theme] element re-declares
+   the tokens, as styles/colour.scss does, because light-dark() resolves where
+   it is set. The values are the mockup's colour-mix results, in plain HEX. */
+
+@use "@j-os/design-system/breakpoints" as bp;
+
+$hat-width: 20.8px;
+$hat-height: 16px;
+$hat-left: 20.6px;
+$hat-top: -4px;
+
+/* What a look does not name follows from what it does. */
+:root:is([data-weather], [data-event]),
+:root:is([data-weather], [data-event]) [data-theme] {
+	--jf-surface-bg-sunken: light-dark(
+		color-mix(in srgb, var(--jf-surface-bg-base) 94%, #000),
+		color-mix(in srgb, var(--jf-surface-bg-base) 75%, #000)
+	);
+	--jf-border-strong: light-dark(
+		color-mix(in srgb, var(--jf-border-subtle) 78%, #000),
+		color-mix(in srgb, var(--jf-border-subtle) 80%, #fff)
+	);
+	--jf-scrollbar-thumb: var(--jf-border-strong);
+	--jf-fg-strong-hover: color-mix(
+		in srgb,
+		var(--jf-fg-strong) 85%,
+		var(--jf-surface-bg-base)
+	);
+}
+
+/* Every event hangs something under the top bar. */
+:root[data-event] {
+	--topbar-room: 14px;
+}
+
+/* Weathers */
+
+:root[data-weather="sun"],
+:root[data-weather="sun"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#fff6dc, #322c1d);
+	--jf-surface-bg-raised: light-dark(#fffcf3, #383327);
+	--jf-surface-bg-overlay: light-dark(#ebdfc1, #4c473f);
+	--jf-border-subtle: light-dark(#d9ccaf, #56514a);
+	--jf-fg-muted: light-dark(#4f4c4c, #beb8b3);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="cloud"],
+:root[data-weather="cloud"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#d3dde4, #282d31);
+	--jf-surface-bg-raised: light-dark(#f0f3f6, #2f3336);
+	--jf-surface-bg-overlay: light-dark(#c3cbd0, #434547);
+	--jf-border-subtle: light-dark(#b5bcc1, #4d4e50);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-link: light-dark(#0844c8, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="fog"],
+:root[data-weather="fog"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#ced2d4, #303336);
+	--jf-surface-bg-raised: light-dark(#eeeff0, #343639);
+	--jf-surface-bg-overlay: light-dark(#c0c4c2, #454648);
+	--jf-border-subtle: light-dark(#b5b8b7, #4e4f50);
+	--jf-fg-muted: light-dark(#4f4c4c, #bbb5b0);
+	--jf-link: light-dark(#0841c0, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="rain"],
+:root[data-weather="rain"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#d4e1ec, #1c2630);
+	--jf-surface-bg-raised: light-dark(#f0f5f8, #242d35);
+	--jf-surface-bg-overlay: light-dark(#c6d1d9, #3a3f45);
+	--jf-border-subtle: light-dark(#b9c4cc, #46494e);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-link: light-dark(#0847d0, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="thunderstorm"],
+:root[data-weather="thunderstorm"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#b5bdd4, #191d30);
+	--jf-surface-bg-raised: light-dark(#e5e8f0, #222434);
+	--jf-surface-bg-overlay: light-dark(#a9afc4, #373844);
+	--jf-border-subtle: light-dark(#9ea4b9, #42434c);
+	--jf-fg-muted: light-dark(#434040, #b8b2ad);
+	--jf-link: light-dark(#0838a3, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="snow"],
+:root[data-weather="snow"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#cadfec, #1e2b34);
+	--jf-surface-bg-raised: light-dark(#ecf4f8, #253037);
+	--jf-surface-bg-overlay: light-dark(#bdd1dc, #394146);
+	--jf-border-subtle: light-dark(#b3c6d1, #454a4e);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-link: light-dark(#0847d0, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="wind"],
+:root[data-weather="wind"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#e9f2e7, #222b26);
+	--jf-surface-bg-raised: light-dark(#f7fbf7, #2a322d);
+	--jf-surface-bg-overlay: light-dark(#d8ded1, #404542);
+	--jf-border-subtle: light-dark(#c9cfc1, #4b4e4c);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="heatwave"],
+:root[data-weather="heatwave"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#ffe2cc, #38241b);
+	--jf-surface-bg-raised: light-dark(#fff5ed, #3c2c25);
+	--jf-surface-bg-overlay: light-dark(#edcdb5, #4e413b);
+	--jf-border-subtle: light-dark(#debda5, #574b47);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-link: light-dark(#084ad9, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+:root[data-weather="night"],
+:root[data-weather="night"] [data-theme] {
+	--jf-surface-bg-base: light-dark(#b9c1e3, #13162e);
+	--jf-surface-bg-raised: light-dark(#e6e9f5, #1b1e31);
+	--jf-surface-bg-overlay: light-dark(#b0b7d7, #303240);
+	--jf-border-subtle: light-dark(#a8aecf, #3c3d49);
+	--jf-fg-muted: light-dark(#494646, #b8b2ad);
+	--jf-link: light-dark(#083cb1, #9ab9fc);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+}
+
+/* Events */
+
+:root[data-event="christmas"],
+:root[data-event="christmas"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#c8202f 0 10px,
+		#fff 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#cfe0e8, #0d2119);
+	--jf-surface-bg-raised: light-dark(#f2f8fa, #173427);
+	--jf-surface-bg-overlay: light-dark(#b7cfda, #24493a);
+	--jf-surface-bg-sunken: light-dark(#bfd5df, #081711);
+	--jf-fg-strong: light-dark(#0f3d2e, #fff4e6);
+	--jf-fg-strong-hover: light-dark(#1d5a46, #e3d5c2);
+	--jf-fg-default: light-dark(#17342a, #ecebdf);
+	--jf-fg-muted: light-dark(#3d5a53, #a3bfb0);
+	--jf-link: light-dark(#0847d0, #9ab9fc);
+	--jf-fg-subtle: light-dark(#6d8b86, #6f9282);
+	--jf-border-subtle: light-dark(#adc7d2, #2b5443);
+	--jf-border-strong: light-dark(#86adbf, #3f6f5a);
+	--jf-scrollbar-thumb: light-dark(#86adbf, #3f6f5a);
+	--jf-inverted-bg: light-dark(#0f3d2e, #fff4e6);
+	--jf-inverted-fg: light-dark(#fff, #0f3d2e);
+	--trim-wire: #33564a;
+}
+
+:root[data-event="newYear"],
+:root[data-event="newYear"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#d9a520 0 10px,
+		#1b1838 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#f0e7d3, #191829);
+	--jf-surface-bg-raised: light-dark(#faf6f0, #201f2d);
+	--jf-surface-bg-overlay: light-dark(#e7ddc8, #33323c);
+	--jf-border-subtle: light-dark(#dfd5c0, #3f3d46);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#2a2450, #ffe39a);
+	--jf-inverted-bg: light-dark(#2a2450, #ffe39a);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="fasnacht"],
+:root[data-event="fasnacht"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#e4312b 0 10px,
+		#f6b91a 10px 20px,
+		#1f8a5b 20px 30px,
+		#2a6fd6 30px 40px
+	);
+	--jf-surface-bg-base: light-dark(#ffefce, #30203a);
+	--jf-surface-bg-raised: light-dark(#fff9ee, #34283c);
+	--jf-surface-bg-overlay: light-dark(#f2e0bd, #453b4a);
+	--jf-border-subtle: light-dark(#e7d5b1, #4f4552);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#6a1b7a, #ffd84a);
+	--jf-inverted-bg: light-dark(#6a1b7a, #ffd84a);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="easter"],
+:root[data-event="easter"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#f29bb2 0 10px,
+		#fff 10px 20px,
+		#8fc9e8 20px 30px,
+		#fff 30px 40px,
+		#f7d25c 40px 50px,
+		#fff 50px 60px
+	);
+	--jf-surface-bg-base: light-dark(#f0f6df, #242f21);
+	--jf-surface-bg-raised: light-dark(#fafcf4, #2b3328);
+	--jf-surface-bg-overlay: light-dark(#e3e7cd, #3e443b);
+	--jf-border-subtle: light-dark(#d7dcc2, #494d45);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#3c5a1d, #f7e08a);
+	--jf-inverted-bg: light-dark(#3c5a1d, #f7e08a);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="anniversary"],
+:root[data-event="anniversary"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#e4574c 0 10px,
+		#ffd84a 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#ffebe8, #2f1f23);
+	--jf-surface-bg-raised: light-dark(#fff8f7, #34272b);
+	--jf-surface-bg-overlay: light-dark(#efd9d3, #463c3f);
+	--jf-border-subtle: light-dark(#e1cbc5, #504749);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#8a1f3d, #ffd9c9);
+	--jf-inverted-bg: light-dark(#8a1f3d, #ffd9c9);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="sechselaeuten"],
+:root[data-event="sechselaeuten"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#1f62b5 0 10px,
+		#fff 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#e2ecf9, #192537);
+	--jf-surface-bg-raised: light-dark(#f5f8fd, #222b39);
+	--jf-surface-bg-overlay: light-dark(#d7dfea, #363d47);
+	--jf-border-subtle: light-dark(#cdd5df, #42474f);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#174a8c, #dbe9ff);
+	--jf-inverted-bg: light-dark(#174a8c, #dbe9ff);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="nationalDay"],
+:root[data-event="nationalDay"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#d8232a 0 10px,
+		#d8232a 10px 20px,
+		#fff 20px 30px
+	);
+	--jf-surface-bg-base: light-dark(#fceae8, #2f1a1b);
+	--jf-surface-bg-raised: light-dark(#fef8f7, #332324);
+	--jf-surface-bg-overlay: light-dark(#eddad5, #453839);
+	--jf-border-subtle: light-dark(#e1cdc8, #4f4344);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#a3151b, #ffe3df);
+	--jf-inverted-bg: light-dark(#a3151b, #ffe3df);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="streetParade"],
+:root[data-event="streetParade"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#ff2fa8 0 10px,
+		#22d3ee 10px 20px,
+		#a3ff12 20px 30px,
+		#8b5cff 30px 40px
+	);
+	--jf-surface-bg-base: light-dark(#f2e0ff, #1f1233);
+	--jf-surface-bg-raised: light-dark(#faf4ff, #251b35);
+	--jf-surface-bg-overlay: light-dark(#e9d6f4, #372f43);
+	--jf-border-subtle: light-dark(#e2cfec, #423a4b);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#6d12b8, #ff8fe0);
+	--jf-inverted-bg: light-dark(#6d12b8, #ff8fe0);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="knabenschiessen"],
+:root[data-event="knabenschiessen"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#1f7a45 0 10px,
+		#fff 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#e8f2e5, #1c2b21);
+	--jf-surface-bg-raised: light-dark(#f7fbf6, #243028);
+	--jf-surface-bg-overlay: light-dark(#dbe4d4, #39413b);
+	--jf-border-subtle: light-dark(#d0d8c8, #454b45);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#1a5c36, #dff2d6);
+	--jf-inverted-bg: light-dark(#1a5c36, #dff2d6);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+:root[data-event="halloween"],
+:root[data-event="halloween"] [data-theme] {
+	--event-frame: repeating-linear-gradient(
+		135deg,
+		#e8751a 0 10px,
+		#2b1638 10px 20px
+	);
+	--jf-surface-bg-base: light-dark(#f7dec2, #22162a);
+	--jf-surface-bg-raised: light-dark(#fcf4ea, #271e2e);
+	--jf-surface-bg-overlay: light-dark(#eed4b6, #39323e);
+	--jf-border-subtle: light-dark(#e6cbae, #443d47);
+	--jf-fg-muted: light-dark(#4f4c4c, #b8b2ad);
+	--jf-fg-subtle: light-dark(#7d7977, #8d8884);
+	--jf-fg-strong: light-dark(#5b2378, #ffa24d);
+	--jf-inverted-bg: light-dark(#5b2378, #ffa24d);
+	--jf-inverted-fg: light-dark(#f7f4f1, #232323);
+}
+
+/* An event's stripes frame the sidebar: its padding box keeps the page's
+   colour, its border box shows the stripes. Not on a phone: the bar has a plain
+   top divider, which a transparent border would hide. */
+:root[data-event] [data-brand-frame] {
+	border-color: transparent;
+	background:
+		linear-gradient(var(--jf-surface-bg-base), var(--jf-surface-bg-base))
+			padding-box,
+		var(--event-frame) border-box;
+
+	@include bp.phone {
+		border-color: var(--jf-border-subtle);
+		background: none;
+	}
+}
+
+/* Hats on the logo */
+
+:root[data-weather] [data-brand-frame] > a:first-child,
+:root[data-event] [data-brand-frame] > a:first-child {
+	position: relative;
+}
+
+:root[data-weather] [data-brand-frame] > a:first-child::after,
+:root[data-event] [data-brand-frame] > a:first-child::after {
+	content: "";
+	position: absolute;
+	inset-block-start: $hat-top;
+	inset-inline-start: $hat-left;
+	inline-size: $hat-width;
+	block-size: $hat-height;
+	background: center / contain no-repeat;
+	transform-origin: 20% 90%;
+	transform: rotate(14deg);
+	pointer-events: none;
+}
+
+:root[data-weather="rain"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/umbrella.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-weather="thunderstorm"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/umbrella.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-weather="heatwave"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/straw.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="christmas"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/santa.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="newYear"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/party.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="fasnacht"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/jester.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="easter"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/bunny.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="anniversary"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/party.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="sechselaeuten"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/tricorn.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="nationalDay"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/swiss.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="streetParade"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/phones.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="knabenschiessen"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/feather.svg");
+	background-repeat: no-repeat;
+}
+
+:root[data-event="halloween"] [data-brand-frame] > a:first-child::after {
+	background-image: url("./hats/witch.svg");
+	background-repeat: no-repeat;
+}

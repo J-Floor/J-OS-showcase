@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { LANDING } from "../../utils/landing.ts";
 import { TOOLTIP_OPEN_DELAY_MS } from "../Tooltip/Tooltip.tsx";
 
 import { Accordion } from "./Accordion.tsx";
@@ -221,4 +222,13 @@ test("a heading holds only the trigger, so its name is the trigger's; the ItemAc
 	expect(heading).not.toContainElement(link);
 	expect(heading.textContent).toBe(trigger(/Log/).textContent);
 	expect(heading).not.toHaveTextContent("Open all logs");
+});
+
+test("each item's header row carries the header landing mark", () => {
+	render(() => <Sections />);
+	const headers = document.querySelectorAll(`[${LANDING}="header"]`);
+	expect(headers).toHaveLength(2);
+	expect(headers[1]).toContainElement(
+		screen.getByRole("button", { name: /Two/ })
+	);
 });

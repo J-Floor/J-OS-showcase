@@ -8,6 +8,7 @@ import {
 	separateDisablingProps,
 	type PropsWithDisabling,
 } from "../../utils/disablingProps.ts";
+import { landingSurface } from "../../utils/landing.ts";
 import {
 	getPartStyles,
 	type WithPartClasses,
@@ -198,7 +199,7 @@ function ItemTitle(props: AccordionItemTitleProps): JSX.Element {
 	}
 	return (
 		<actionPart.Scope>
-			<div class={styles.itemHeader}>
+			<div class={styles.itemHeader} {...landingSurface("header")}>
 				<TitleWrap heading={local.heading}>{trigger()}</TitleWrap>
 				<actionPart.Slot fallback={null}>
 					{(action) => (

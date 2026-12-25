@@ -1,0 +1,12 @@
+@use "@j-os/design-system/typography" as typo;
+
+.credit {
+	@include typo.jf-typo-body-small;
+
+	margin-block: var(--jf-spacing-away) 0;
+	color: var(--jf-fg-muted);
+
+	a {
+		color: var(--jf-link);
+	}
+}

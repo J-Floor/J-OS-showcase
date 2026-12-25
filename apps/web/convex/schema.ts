@@ -18,6 +18,7 @@ import {
 import { PERK_CATEGORIES, PERK_REQUEST_STATUSES } from "./lib/perks.ts";
 import { ACCESS_TIERS } from "./lib/roles.ts";
 import { scheduleDayValidator } from "./lib/tv/schedule.ts";
+import { weatherLookValidator } from "./lib/weather/look.ts";
 import {
 	webAnalyticsFailureValidator,
 	webAnalyticsRangeValidator,
@@ -653,6 +654,16 @@ export default defineSchema({
 		personMinutes: v.number(),
 		entries: v.optional(v.number()),
 	}).index("by_day", ["day"]),
+	// The Zurich weather: the look the theme wears (absent when none), its
+	// intensity, and the wind in km/h rounded to 10. Written only on change.
+	weather: defineTable({
+		look: v.optional(weatherLookValidator),
+		intensity: v.number(),
+		wind: v.number(),
+	}),
+	// When the last good reading was taken. Apart from `weather`, so the
+	// 15-minute check does not re-run `current`.
+	weatherChecks: defineTable({ readAt: v.number() }),
 	signatures: defineTable({
 		personId: v.id("people"),
 		email: v.string(),

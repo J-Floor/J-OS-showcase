@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { Show, onCleanup } from "solid-js";
+import { Show, createSignal, onCleanup } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { JFloorProvider, useTheme } from "../../JFloorProvider.tsx";
@@ -121,5 +121,32 @@ describe("ThemeSwitch", () => {
 		expect(button).toHaveTextContent("star");
 		expect(button).toHaveAccessibleName("Switch to system theme");
 		expect(glyph(button)).not.toHaveAttribute("data-animated");
+	});
+});
+
+describe("ThemeSwitch with a changed icon", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+	afterEach(() => {
+		document.documentElement.removeAttribute("data-theme");
+	});
+
+	it("shows a changed icon on the same button, without remount or preference change", () => {
+		const [icon, setIcon] = createSignal("star");
+		render(() => (
+			<JFloorProvider seasonal={{ ...HARVEST, icon: icon() }}>
+				<Wearer />
+				<ThemeSwitch />
+			</JFloorProvider>
+		));
+		const button = screen.getByRole("button");
+		expect(button).toHaveTextContent("star");
+		const label = button.getAttribute("aria-label");
+		setIcon("grade");
+		expect(screen.getByRole("button")).toBe(button);
+		expect(button).toHaveTextContent("grade");
+		expect(button).not.toHaveTextContent("star");
+		expect(button.getAttribute("aria-label")).toBe(label);
 	});
 });

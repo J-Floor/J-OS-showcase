@@ -1,0 +1,24 @@
+/* stylelint-disable declaration-property-value-disallowed-list -- this file IS the skies' palette; raw HEX literals are its values */
+
+/* The sun's light, a halo that turns in a ring of rays. */
+$sun-core: light-dark(#ffdf7a99, #d99a1c40);
+$sun-halo: light-dark(#ffe79a66, #d99a1c24);
+$sun-rays: light-dark(#ffc93c24, #ffc93c0d);
+$sun-hot-core: light-dark(#ff9a4a99, #d4581a59);
+$sun-hot-halo: light-dark(#ffb06b66, #d4581a33);
+
+/* The mask that fades the rays out towards the sun's edge. */
+$opaque: #000;
+
+/* Clouds, bright on a clear sky and dim under cloud. */
+$cloud: light-dark(#ffffffd9, #ffffff14);
+$cloud-dim: light-dark(#6f839540, #0005);
+
+/* Mist: a band of white that lies low over the sky. */
+$mist: light-dark(#fffffff2, #c9ced21f);
+
+/* Lightning: the whole sky lights up for a moment. */
+$flash: light-dark(#fff, #8fa3e0);
+
+/* The moon's glow. */
+$moon-glow: light-dark(#ffffffb0, #f6edc866);

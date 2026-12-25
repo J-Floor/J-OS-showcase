@@ -9,6 +9,7 @@ import type {
 import clsx from "clsx";
 import { type Accessor, type JSX, createEffect } from "solid-js";
 
+import { landingSurface } from "../../utils/landing.ts";
 import { createScrollParent } from "../../utils/windowVirtualizer.ts";
 
 import {
@@ -360,7 +361,7 @@ function Root<Data extends Record<string, unknown>>(
 
 	return (
 		<emptyPart.Scope>
-			<div class={styles.tableWrapper}>
+			<div class={styles.tableWrapper} {...landingSurface("table")}>
 				{/* The scroll box: every table needs one, grouped or not, or it
 			    clips inside `.tableWrapper` (overflow: clip) and cannot
 			    scroll — rows past the fold and columns past the viewport are

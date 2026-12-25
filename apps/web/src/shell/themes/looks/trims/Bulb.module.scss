@@ -1,0 +1,28 @@
+@use "./twinkle" as *;
+
+/* Each drawing's twinkle is a whole number of these steps behind its neighbour:
+   the trim sets --d on the hook that holds it. */
+$twinkle-slot-seconds: 0.6s;
+
+.hook {
+	fill: var(--trim-wire, #4a4a42);
+}
+
+.bulb {
+	fill: var(--tone);
+
+	/* A few steps, not a smooth fade: every step repaints the bulbs, and a
+	   repaint per frame took a slow phone below 30 frames a second. The slots'
+	   delays are whole steps, so all bulbs repaint together. */
+	@include twinkle-animation;
+
+	animation-delay: calc(var(--d, 0) * -#{$twinkle-slot-seconds});
+}
+
+@include twinkle-keyframes;
+
+@media (prefers-reduced-motion: reduce) {
+	.bulb {
+		animation: none;
+	}
+}

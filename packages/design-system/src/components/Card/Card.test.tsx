@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { HOVER_INTENT_MS } from "../../utils/hoverIntent.ts";
+import { LANDING } from "../../utils/landing.ts";
 import { MORPH_OF, MORPH_TITLE } from "../../utils/morphNames.ts";
 import { ENTITY_SURFACE } from "../../utils/morphPairing.ts";
 
@@ -154,4 +155,15 @@ describe("onHoverIntent", () => {
 		expect(enter).toHaveBeenCalledTimes(1);
 		expect(leave).toHaveBeenCalledTimes(1);
 	});
+});
+
+test("the card root carries the card landing mark", () => {
+	render(() => <Card.Root id="root" />);
+	expect(document.getElementById("root")).toHaveAttribute(LANDING, "card");
+});
+
+test("a caller cannot take the card landing mark away through its props", () => {
+	const attributes = { [LANDING]: "other" };
+	render(() => <Card.Root id="root" {...attributes} />);
+	expect(document.getElementById("root")).toHaveAttribute(LANDING, "card");
 });

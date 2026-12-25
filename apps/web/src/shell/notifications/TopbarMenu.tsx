@@ -14,7 +14,7 @@ import { Can, useCan } from "../../lib/ability.tsx";
 import { useConfirmedSignOut } from "../../modules/auth/SignOutButton.tsx";
 import { ICONS } from "../../shared/icons.ts";
 import { openSettings } from "../settings/settingsState.ts";
-import { CarolMenuItem } from "../themes/index.ts";
+import { MusicMenuItem } from "../themes/index.ts";
 import { type TopbarActionId, needsMenu } from "../topbarFold.ts";
 
 import { openNotifications } from "./notificationsState.ts";
@@ -147,7 +147,7 @@ function FoldedMenuItems(props: {
 				</Show>
 			</Can>
 			<Show when={props.folded.has("music")}>
-				<CarolMenuItem />
+				<MusicMenuItem />
 			</Show>
 			<Can I="manage" the="Cli">
 				<Show when={props.folded.has("settings")}>

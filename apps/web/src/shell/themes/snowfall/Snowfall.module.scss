@@ -1,8 +1,0 @@
-.snow {
-	position: fixed;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	pointer-events: none;
-	z-index: calc(var(--jf-z-index-floating) - 1);
-}

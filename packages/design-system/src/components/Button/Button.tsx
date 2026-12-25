@@ -4,6 +4,7 @@ import { children, splitProps, type JSX } from "solid-js";
 import { keyShortcutsOf } from "../../utils/activation.ts";
 import { adornmentsOf } from "../../utils/adornments.ts";
 import { separateDisablingProps } from "../../utils/disablingProps.ts";
+import { landingSurface } from "../../utils/landing.ts";
 import {
 	getPartStyles,
 	type WithPartClasses,
@@ -94,6 +95,9 @@ export function Button(props: ButtonProps): JSX.Element {
 			data-variant={local.variant ?? "primary"}
 			data-prefix={adornments().hasPrefix}
 			data-suffix={adornments().hasSuffix}
+			{...((local.variant ?? "primary") === "primary"
+				? landingSurface("control")
+				: {})}
 		>
 			<span class={getPartStyles(styles, local, "content")}>
 				{resolvedChildren()}

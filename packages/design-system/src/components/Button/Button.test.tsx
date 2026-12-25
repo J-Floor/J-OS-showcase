@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@solidjs/testing-library";
 
+import { LANDING } from "../../utils/landing.ts";
 import { Icon } from "../Icon/Icon.tsx";
 import { Kbd } from "../Kbd/Kbd.tsx";
 
@@ -340,4 +341,20 @@ test("without a shortcut, a caller's own aria-keyshortcuts is kept", () => {
 		"aria-keyshortcuts",
 		"Control+S"
 	);
+});
+
+test("a primary Button carries the control landing mark", () => {
+	render(() => <Button>Go</Button>);
+	expect(screen.getByRole("button")).toHaveAttribute(LANDING, "control");
+});
+
+test("a secondary Button carries no landing mark", () => {
+	render(() => <Button variant="secondary">Go</Button>);
+	expect(screen.getByRole("button")).not.toHaveAttribute(LANDING);
+});
+
+test("a caller cannot take the control landing mark away from a primary Button", () => {
+	const attributes = { [LANDING]: "other" };
+	render(() => <Button {...attributes}>Go</Button>);
+	expect(screen.getByRole("button")).toHaveAttribute(LANDING, "control");
 });

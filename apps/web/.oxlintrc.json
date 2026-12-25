@@ -41,6 +41,10 @@
 							{
 								"group": ["../**/*.module.scss"],
 								"message": "Import only your own .module.scss. Share styles through a SCSS partial or mixin (`@use`), or render the other component."
+							},
+							{
+								"group": ["**/themes/**", "!**/themes/index.ts"],
+								"message": "Import the themes only through src/shell/themes/index.ts."
 							}
 						],
 						"paths": [

@@ -140,7 +140,7 @@ describe("crons", () => {
 		// Each test above looks a job up by name, so a stray registration
 		// (e.g. the retired door-key sweep) would pass every one
 		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(24);
+		expect(Object.keys(crons.crons)).toHaveLength(25);
 	});
 
 	it("reconciles the chat slides on the TV at 03:05 UTC, after the event reconcile", () => {
@@ -259,5 +259,12 @@ describe("crons", () => {
 		expect(job.name).toBe(
 			getFunctionName(internal.accessLogRetention.purgeSystemEvents)
 		);
+	});
+
+	it("polls the Zurich weather every 15 minutes", () => {
+		const job = crons.crons["poll weather"];
+		expect(job).toBeDefined();
+		expect(job.schedule).toEqual({ type: "interval", minutes: 15 });
+		expect(job.name).toBe(getFunctionName(internal.weather.poll));
 	});
 });

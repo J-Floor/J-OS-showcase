@@ -44,7 +44,7 @@ import {
 } from "./shell/settings/SettingsSheet.tsx";
 import { ShellWarmup } from "./shell/ShellWarmup.tsx";
 import { Sidebar } from "./shell/Sidebar/Sidebar.tsx";
-import { CarolButton, ChristmasTheme } from "./shell/themes/index.ts";
+import { MusicButton, ZurichTheme } from "./shell/themes/index.ts";
 import { type TopbarActionId, needsMenu } from "./shell/topbarFold.ts";
 import { useTopbarFold } from "./shell/useTopbarFold.ts";
 
@@ -115,7 +115,7 @@ function Topbar() {
 							</Can>
 						</TopbarAction>
 						<TopbarAction id="music" folded={folded}>
-							<CarolButton />
+							<MusicButton />
 						</TopbarAction>
 						<TopbarAction id="theme" folded={folded}>
 							<ThemeSwitch />
@@ -194,7 +194,7 @@ function ShellBody(props: ParentProps) {
 							</FloatingStack>
 							<PageOverlays />
 							<AppErrorBoundary>
-								<ChristmasTheme />
+								<ZurichTheme />
 							</AppErrorBoundary>
 							{/* Staff get no notifications: no sheet, and no push re-sync. */}
 							<Can I="view" the="Notifications">

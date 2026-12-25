@@ -1,0 +1,24 @@
+/* Only a holder: its layers place themselves over the window. */
+.theme {
+	display: contents;
+}
+
+/* Two layers over the whole window. The sky lies behind the page, which has no
+   background of its own; a scene stands in front of it. Both measure their
+   drawings by their own width. */
+.behind,
+.front {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	container-type: inline-size;
+	pointer-events: none;
+}
+
+.behind {
+	z-index: -1;
+}
+
+.front {
+	z-index: calc(var(--jf-z-index-floating) - 2);
+}

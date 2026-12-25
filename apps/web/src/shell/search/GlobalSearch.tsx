@@ -4,6 +4,7 @@ import {
 	IconButton,
 	Input,
 	Kbd,
+	landingSurface,
 } from "@j-os/design-system";
 import { useNavigate } from "@solidjs/router";
 import type { Hotkey } from "@tanstack/solid-hotkeys";
@@ -19,6 +20,12 @@ import { SearchSources, pageItems, tabItems } from "./sources.tsx";
 /** One string, bound by the palette and rendered by the field's hint. */
 const SEARCH_SHORTCUT: Hotkey = "Mod+K";
 
+/** Things may land on the field, as they do on a card. */
+function markLanding(element: HTMLElement): void {
+	const surface = Object.entries(landingSurface("search"));
+	for (const [name, value] of surface) element.setAttribute(name, value);
+}
+
 function SearchField(props: {
 	class: string;
 	onOpen: () => void;
@@ -26,7 +33,10 @@ function SearchField(props: {
 }): JSX.Element {
 	return (
 		<Input
-			rootRef={props.setRoot}
+			rootRef={(element) => {
+				markLanding(element);
+				props.setRoot(element);
+			}}
 			// The visible design has no label: the magnifier and the
 			// placeholder carry it.
 			label="Search"

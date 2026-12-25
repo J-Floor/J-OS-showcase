@@ -43,7 +43,7 @@ vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
 vi.mock("../themes/index.ts", async () => {
 	const { Menu } = await import("@j-os/design-system");
 	return {
-		CarolMenuItem: () => <Menu.Item value="music">Music item</Menu.Item>,
+		MusicMenuItem: () => <Menu.Item value="music">Music item</Menu.Item>,
 	};
 });
 

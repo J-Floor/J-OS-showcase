@@ -11,6 +11,7 @@ import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { defineFields } from "../../utils/fields.ts";
+import { LANDING } from "../../utils/landing.ts";
 import { setDeferredImmediate } from "../Deferred/Deferred.tsx";
 
 import { ANIMATED_COLUMNS } from "./columnLayout.ts";
@@ -1617,4 +1618,16 @@ describe("data row height", () => {
 			/dataRow/
 		);
 	});
+});
+
+test("the table's outer box carries the table landing mark", () => {
+	render(() => (
+		<Table.Root
+			getRowId={rowIndex}
+			columns={columns as never}
+			data={data()}
+		/>
+	));
+	const box = document.querySelector("table")?.closest(`[${LANDING}]`);
+	expect(box).toHaveAttribute(LANDING, "table");
 });

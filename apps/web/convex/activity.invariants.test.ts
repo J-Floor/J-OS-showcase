@@ -86,6 +86,7 @@ const NOT_LOGGED: Record<string, string> = {
 		"records approvedBy on the pairing; logged at claim as tv.device_paired",
 	"crons.ts:cron poll door lock status": "high-frequency telemetry",
 	"crons.ts:cron poll occupancy counter": "high-frequency telemetry",
+	"crons.ts:cron poll weather": "high-frequency telemetry",
 	"crons.ts:cron reset occupancy for the new day":
 		"occupancy counter telemetry",
 	"crons.ts:cron check the chat bot heartbeat": "high-frequency telemetry",

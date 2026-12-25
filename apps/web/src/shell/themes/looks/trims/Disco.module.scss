@@ -1,0 +1,20 @@
+@use "./twinkle" as *;
+
+/* The same twinkle as the bulbs of Bulb.module.scss: a few steps, not a
+   smooth fade, so that a slow phone repaints it cheaply. */
+.fleck {
+	@include twinkle-animation;
+}
+
+/* The second fleck starts a second behind the first, so the two do not blink together. */
+.fleckLate {
+	animation-delay: -1s;
+}
+
+@include twinkle-keyframes;
+
+@media (prefers-reduced-motion: reduce) {
+	.fleck {
+		animation: none;
+	}
+}

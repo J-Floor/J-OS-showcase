@@ -1,4 +1,4 @@
-import { Skeleton } from "@j-os/design-system";
+import { Skeleton, landingSurface } from "@j-os/design-system";
 import { Show, type JSX } from "solid-js";
 
 import styles from "./MetricTile.module.scss";
@@ -25,7 +25,7 @@ export function MetricTile(props: {
 	tone?: MetricTone | undefined;
 }): JSX.Element {
 	return (
-		<div class={styles.tile}>
+		<div class={styles.tile} {...landingSurface("card")}>
 			<span class={styles.label}>{props.label}</span>
 			{/* `neutral` sets no status, so the value keeps its own colour. */}
 			<span

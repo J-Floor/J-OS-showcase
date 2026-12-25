@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 
+import { LANDING } from "../../utils/landing.ts";
+
 import { SearchInput } from "./SearchInput.tsx";
 
 function Harness() {
@@ -84,4 +86,18 @@ test("clearing puts the caret back in the field", () => {
 	fireEvent.input(screen.getByRole("searchbox"), { target: { value: "x" } });
 	fireEvent.click(screen.getByLabelText("Clear search"));
 	expect(screen.getByRole("searchbox")).toHaveFocus();
+});
+
+test("the field passes a landing mark through to the input", () => {
+	const attributes = { [LANDING]: "header" };
+	render(() => (
+		<SearchInput
+			label="Search rules"
+			labelHidden
+			value=""
+			onValueChange={() => {}}
+			{...attributes}
+		/>
+	));
+	expect(screen.getByRole("searchbox")).toHaveAttribute(LANDING, "header");
 });

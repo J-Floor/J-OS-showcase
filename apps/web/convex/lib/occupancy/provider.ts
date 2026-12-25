@@ -4,6 +4,7 @@
 import type { Result, ResultAsync } from "neverthrow";
 
 import type { OccupancyError } from "../errors/occupancy.ts";
+import { createProviderSeam } from "../providerSeam.ts";
 
 import type { OccupancyUpdate } from "./update.ts";
 
@@ -26,20 +27,10 @@ export type OccupancyProvider = {
 	): Result<OccupancyUpdate[], OccupancyError>;
 };
 
-/**
- * Test seam, for the same reason as `setDoorProviderForTests`: a provider
- * object is not a Convex value, so tests set it here instead of passing it
- * through an action's args. Production leaves it undefined. Reset it to
- * `undefined` in an `afterEach`.
- */
-let injectedProvider: OccupancyProvider | undefined;
+const seam = createProviderSeam<OccupancyProvider>();
 
-export function setOccupancyProviderForTests(
-	provider: OccupancyProvider | undefined
-): void {
-	injectedProvider = provider;
-}
+/** Sets the provider a test uses, see `createProviderSeam`. */
+export const setOccupancyProviderForTests = seam.inject;
 
-export function injectedOccupancyProvider(): OccupancyProvider | undefined {
-	return injectedProvider;
-}
+/** The provider a test set. */
+export const injectedOccupancyProvider = seam.injected;

@@ -46,6 +46,7 @@ const RETIRED = new Set<string>([
 const ADDED: Record<string, Gate> = {
 	"chatSuggestions.ts:pictureUrl": ["admin", "board"],
 	"people.ts:listHosts": ["admin", "board"],
+	"weather.ts:current": ["admin", "board", "core", "guest", "member"],
 	"tasks.ts:updateMany": ["admin", "board", "core"],
 	"tasks.ts:removeMany": ["admin", "board", "core"],
 	"lifecycle.ts:transitionMany": ["admin", "board"],

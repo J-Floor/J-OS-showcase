@@ -97,9 +97,13 @@ skip_ignored = true
 
 # Every published binary, by SHA-256. A changed file needs its new hash here.
 [binaries]
-"packages/design-system/src/styles/material-symbols-sharp-subset.woff2" = "e584bf2e5aaddebdfcf50eba52fa476d42afdccac15ede229bf525e3672302e5"
-"apps/web/src/shell/themes/christmas/carol.mp3" = "a01adccea5a73bcff7a141d95e3707d755b77cbbc543ac521f2c27484b2e31e0"
-"apps/web/src/shell/themes/christmas/santa.mp3" = "10466e8d29ca8644fede4fe82a3c1ed3781bd6a1d9df9f387783fe06575ab4b4"
+"packages/design-system/src/styles/material-symbols-sharp-subset.woff2" = "af6dbf299dbb0925e4be37893f76b8bc6ac790df0e40a0afe40fe85d406559d3"
+"apps/web/src/shell/themes/looks/christmas/carol.mp3" = "a01adccea5a73bcff7a141d95e3707d755b77cbbc543ac521f2c27484b2e31e0"
+"apps/web/src/shell/themes/looks/christmas/santa.mp3" = "10466e8d29ca8644fede4fe82a3c1ed3781bd6a1d9df9f387783fe06575ab4b4"
+"apps/web/src/shell/themes/looks/fasnacht/music.mp3" = "abcaa66fd4ff6d9a2c87e49665272b6a8b77ddd939747524aafb08d5f072713c"
+"apps/web/src/shell/themes/looks/halloween/music.mp3" = "6b85e493cabc5c8897051d86f7057a556efe9d4c2d0aa6e1cad32da02a1f0994"
+"apps/web/src/shell/themes/looks/newYear/music.mp3" = "c5ebf03e2d1c0f0c30770c462b51e1575d5246950dc0b95bef848bac71654693"
+"apps/web/src/shell/themes/looks/streetParade/music.mp3" = "4de92cca9685ddc6a41a7138351b20cc7f5928156a108b13952cf96e8c57e51d"
 "apps/tv/public/icon.png" = "0a5370848b54bc3b209f76dcded4a756d5b0ae31dfd76c154655d8f279c8230c"
 "legacy/landing-page/public/apple-touch-icon.png" = "b8df7f63c9dc2494e1086b43c64679136eb57d7da4393b1f817e28b1a7e01525"
 "legacy/landing-page/public/assets/3cfLVdnEsG8wFh3JIG8cM4tzw0.webp" = "c32d34b6ddc18ce018a5da6ad879d92dbb24efd6a0786dee98982d284faf8142"

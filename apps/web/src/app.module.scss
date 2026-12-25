@@ -57,7 +57,9 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: var(--jf-spacing-away) var(--jf-spacing-away) 0;
-	margin-block-end: var(--jf-spacing-away);
+
+	/* A theme that hangs something under the bar asks for room. */
+	margin-block-end: calc(var(--jf-spacing-away) + var(--topbar-room, 0px));
 
 	/* Right-edge alignment with `.content` below. The scroll region reserves a
 	   scrollbar gutter on its inline-end (`scrollbar-gutter: stable`), which
@@ -78,7 +80,7 @@
 	   content beneath it share one margin. Viewport-keyed, like `.content`'s. */
 	@include bp.phone {
 		padding: var(--jf-spacing-far) var(--jf-spacing-far) 0;
-		margin-block-end: var(--jf-spacing-far);
+		margin-block-end: calc(var(--jf-spacing-far) + var(--topbar-room, 0px));
 
 		/* Match `.content`'s phone rule: overlay scrollbars, no reserved band. */
 		scrollbar-gutter: auto;

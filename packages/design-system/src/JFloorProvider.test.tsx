@@ -1,5 +1,5 @@
 import { render, screen } from "@solidjs/testing-library";
-import { onCleanup } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { JFloorProvider, useTheme } from "./JFloorProvider.tsx";
@@ -462,5 +462,44 @@ describe("JFloorProvider theme preference", () => {
 			"dark/dark",
 			"seasonal/light",
 		]);
+	});
+});
+
+describe("JFloorProvider seasonal offer changes", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+	afterEach(() => {
+		document.documentElement.removeAttribute("data-theme");
+	});
+
+	it("reads a changed icon and label live, keeps name and edition, and the preference", () => {
+		const [offer, setOffer] = createSignal<SeasonalTheme>(HARVEST);
+		let readOffer!: () => SeasonalTheme | undefined;
+		let readPreference!: () => ThemePreference;
+		function Grab() {
+			const theme = useTheme();
+			readOffer = theme.seasonal;
+			readPreference = theme.preference;
+			return null;
+		}
+		render(() => (
+			<JFloorProvider seasonal={offer()}>
+				<Wearer />
+				<Grab />
+			</JFloorProvider>
+		));
+		expect(readPreference()).toBe("seasonal");
+		setOffer({ ...HARVEST, icon: "grade", label: "Alternate" });
+		expect(readOffer()).toMatchObject({
+			icon: "grade",
+			label: "Alternate",
+		});
+		expect(readPreference()).toBe("seasonal");
+		setOffer({ ...HARVEST, name: "other", edition: "other-2031" });
+		expect(readOffer()).toMatchObject({
+			name: "harvest",
+			edition: "harvest-2030",
+		});
 	});
 });

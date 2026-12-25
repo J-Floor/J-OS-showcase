@@ -4,6 +4,7 @@ import {
 	IconButton,
 	OWN_GESTURES_ATTR,
 	Query,
+	landingSurface,
 } from "@j-os/design-system";
 import {
 	DragDropProvider,
@@ -92,6 +93,7 @@ function Column(props: {
 		<div
 			use:droppable
 			class={styles.column}
+			{...landingSurface("card")}
 			classList={{ [styles.over]: droppable.isActiveDroppable }}
 		>
 			<Query.Root data={props.tasks}>
