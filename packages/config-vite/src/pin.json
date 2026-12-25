@@ -1,22 +1,22 @@
 {
 	"repo": "stanlrt/turbo-test",
-	"tag": "jos-v0.8.11-8",
+	"tag": "jos-v0.8.11-10",
 	"platforms": {
 		"darwin-arm64": {
 			"asset": "turbo-test-darwin-arm64",
-			"sha256": "0ad325a1695d7372e68a2f98e9f2771366597370dccf2446718bae23f5ded075"
+			"sha256": "e0c371abf95a36df47884aefaaf3b1dccddf923c2a9ef41aca7f56dd1c711c81"
 		},
 		"linux-arm64": {
 			"asset": "turbo-test-linux-arm64",
-			"sha256": "37b7f7aea002fb98f59d7c95f5bcbf88e9a60f1ea752b269ea033de71e2072dd"
+			"sha256": "c35a38b2f800751f72cc4fe1d7de97eec2f6b07b72e194aaf5b14bf50b7550ed"
 		},
 		"linux-x64": {
 			"asset": "turbo-test-linux-x64",
-			"sha256": "5313639aa0dea2adc6c61ee2f0969a85f96de1dd799e52ed5892101cb6af1883"
+			"sha256": "a22d8ed541e3ae86653159b82e6d83eaa348e2231292e3341748cadadf9f5e2c"
 		},
 		"win32-x64": {
 			"asset": "turbo-test-win32-x64.exe",
-			"sha256": "9daf260709f35f809891c1486d94ec17351642001b59073edc60ff8ede13b69a"
+			"sha256": "b89468c65f497936ba4b6976cbad691870b7dfcf89a489646d1eae1103b71114"
 		}
 	}
 }
