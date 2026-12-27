@@ -354,7 +354,7 @@ describe("purgeExpired", () => {
 		});
 
 		await runAndCollectLogs(backend, () =>
-			backend.mutation(internal.notify.inbox.purgeExpired, {})
+			backend.action(internal.jobs.run, { job: "notificationHistory" })
 		);
 
 		const left = await backend.run((context) =>
@@ -370,6 +370,6 @@ describe("purgeExpired", () => {
 
 		expect(
 			await backend.mutation(internal.notify.inbox.purgeExpired, {})
-		).toEqual({ deleted: 2 });
+		).toEqual({ count: 2 });
 	});
 });

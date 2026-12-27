@@ -1,7 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
-import { activityRowShape } from "../test-stubs/activityRowShape.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { loginEmail, seedLogin } from "../test-stubs/logins.ts";
 
@@ -1704,64 +1703,6 @@ describe("the abandoned purge and the rows a prospect acted on", () => {
 				context.db.get(last as NonNullable<typeof last>)
 			)
 		).not.toBeNull();
-	});
-});
-
-describe("purgeUnverified and the activity log", () => {
-	it("logs the count of prospects it purges", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			const personId = await context.db.insert("people", {
-				email: "stale@example.com",
-				firstName: "Stale",
-				lastName: "Prospect",
-				tier: "prospect",
-				stage: "unverified",
-				stageSince: Date.now(),
-			});
-			await issueToken(context, {
-				token: "stale-log",
-				purpose: "application",
-				personId,
-				ttlMs: -DAY,
-			});
-		});
-		await backend.mutation(internal.purge.purgeUnverified, {});
-		const rows = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.prospects_purged")
-				)
-				.collect()
-		);
-		expect(rows.map((row) => activityRowShape(row))).toEqual([
-			{
-				kind: "system.prospects_purged",
-				actor: "system",
-				actorId: undefined,
-				personId: undefined,
-				entity: undefined,
-				related: undefined,
-				label: undefined,
-				details: { type: "count", count: 1 },
-			},
-		]);
-		expect(rows[0]?.actor).toBe("system");
-	});
-
-	it("logs nothing when it purges no prospect", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.mutation(internal.purge.purgeUnverified, {});
-		const rows = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.prospects_purged")
-				)
-				.collect()
-		);
-		expect(rows).toEqual([]);
 	});
 });
 

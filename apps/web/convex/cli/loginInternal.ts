@@ -27,6 +27,7 @@ import {
 	internalMutation,
 	internalQuery,
 } from "../lib/functions.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import type { Tier } from "../lib/lifecycleTypes.ts";
 import { displayName } from "../lib/names.ts";
 import { isBoardLevel } from "../lib/roles.ts";
@@ -207,12 +208,13 @@ export const forgetSession = internalMutation({
 
 /**
  * Daily: deletes spent rows whose session no longer exists or has expired, a
- * batch at a time, rescheduling itself with its cursor while more rows remain.
+ * batch at a time, handing its cursor to `jobs.run` while more rows remain.
  */
 export const purgeEndedSessions = internalMutation({
 	args: { cursor: v.optional(v.string()) },
-	handler: async (context, args): Promise<void> => {
+	handler: async (context, args): Promise<JobResult> => {
 		const now = Date.now();
+		let count = 0;
 		const page = await context.db
 			.query("cliLogins")
 			.withIndex("by_sessionId", (range) => range.gt("sessionId", ""))
@@ -228,14 +230,14 @@ export const purgeEndedSessions = internalMutation({
 			)) as { expiresAt: number } | null;
 			const isEnded =
 				session === null || new Date(session.expiresAt).getTime() < now;
-			if (isEnded) await context.db.delete(row._id);
+			if (!isEnded) continue;
+			await context.db.delete(row._id);
+			count++;
 		}
-		if (!page.isDone)
-			await context.scheduler.runAfter(
-				0,
-				internal.cli.loginInternal.purgeEndedSessions,
-				{ cursor: page.continueCursor }
-			);
+		return {
+			count,
+			...(!page.isDone && { next: { cursor: page.continueCursor } }),
+		};
 	},
 });
 

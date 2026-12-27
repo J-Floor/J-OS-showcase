@@ -68,7 +68,12 @@ describe("perk expiring-soon reminders", () => {
 		await seedPerk(backend, "Far off", "2027-06-30");
 		const perkId = await seedPerk(backend, "Week left", "2026-11-09");
 
-		await backend.mutation(internal.notify.perkReminders.expiringSoon, {});
+		expect(
+			await backend.mutation(
+				internal.notify.perkReminders.expiringSoon,
+				{}
+			)
+		).toEqual({ count: 1 });
 
 		const jobs = await dispatches(backend);
 		expect(jobs).toHaveLength(1);

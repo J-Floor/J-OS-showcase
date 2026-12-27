@@ -212,18 +212,20 @@ bunx convex run purge:purgeEmail '{"email":"x@example.org"}' --prod
 
 ### Cron-backed maintenance (trigger manually)
 
-Each runs nightly (see `convex/crons.ts`); run by hand to force it now.
+Each runs nightly (see `convex/crons.ts`); run by hand to force it now. The run
+shows in the system log like a scheduled one. Any other job runs the same way,
+by its name in `convex/jobs.ts`.
 
 Expire lapsed guest windows (01:15 UTC):
 
 ```bash
-bunx convex run lifecycle:sweepExpiredWindows --prod
+bunx convex run jobs:run '{"job":"guestWindows"}' --prod
 ```
 
 Delete unconfirmed sign-ups older than 7 days (01:30 UTC):
 
 ```bash
-bunx convex run purge:purgeUnverified --prod
+bunx convex run jobs:run '{"job":"applicants"}' --prod
 ```
 
 ### Inspecting the deployment

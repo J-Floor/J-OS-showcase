@@ -23,8 +23,8 @@ const REFERENCES_PER_DOCUMENT = MAX_URLS_PER_SOURCE + 1;
  * already hold, one table and one cursor page of 20 documents per
  * transaction. A real run schedules the next page, then the next table; no
  * per-URL check is scheduled (a page could hold thousands of new URLs). New
- * URLs get a pending verdict, and once the last table is done one
- * `linkSafety.recheckStale` checks them in batches. A venture link that
+ * URLs get a pending verdict, and once the last table is done
+ * the `linkChecks` job checks them in batches. A venture link that
  * already carries `threat` / `checkedAt` seeds its verdict from them.
  * A dry run writes and schedules nothing and reports one page: pass
  * `nextTable` and `continueCursor` back as `table` and `cursor` to walk the
@@ -68,11 +68,9 @@ export const run = internalMutation({
 		const isDone = nextTable === undefined;
 		if (!isDryRun) {
 			await (isDone
-				? context.scheduler.runAfter(
-						0,
-						internal.linkSafety.recheckStale,
-						{}
-					)
+				? context.scheduler.runAfter(0, internal.jobs.run, {
+						job: "linkChecks",
+					})
 				: context.scheduler.runAfter(
 						0,
 						internal.backfillLinkReferences.run,

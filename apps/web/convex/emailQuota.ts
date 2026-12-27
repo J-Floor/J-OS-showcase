@@ -11,6 +11,7 @@ import {
 	type QuotaWindow,
 } from "./lib/emailProvider.ts";
 import { internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 
 /** Share of each quota window a priority class may use. The rest is kept
  *  for the classes above it, so sign-in mail still goes out on a busy day. */
@@ -127,7 +128,7 @@ export const sync = internalMutation({
 /** Drop quota rows past retention, a batch per run. */
 export const purgeOld = internalMutation({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const stale = await context.db
 			.query("emailQuota")
 			.withIndex("by_startsAt", (range) =>
@@ -135,6 +136,9 @@ export const purgeOld = internalMutation({
 			)
 			.take(PURGE_BATCH);
 		for (const row of stale) await context.db.delete(row._id);
-		return null;
+		return {
+			count: stale.length,
+			...(stale.length === PURGE_BATCH && { next: {} }),
+		};
 	},
 });

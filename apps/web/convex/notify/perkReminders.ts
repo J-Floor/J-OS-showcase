@@ -1,6 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import { DAY_MS, DAYS_PER_WEEK } from "../lib/constants.ts";
 import { internalMutation } from "../lib/functions.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import { activeContactOf, PERK_REQUEST_LIST_CAP } from "../lib/perks.ts";
 import { readOnce } from "../lib/readOnce.ts";
 import {
@@ -104,9 +105,9 @@ function siteDateIn(days: number, now: number): string | undefined {
  */
 export const expiringSoon = internalMutation({
 	args: {},
-	handler: async (context): Promise<void> => {
+	handler: async (context): Promise<JobResult> => {
 		const target = siteDateIn(EXPIRY_NOTICE_DAYS, Date.now());
-		if (target === undefined) return;
+		if (target === undefined) return { failed: "error" };
 		const perks = await context.db
 			.query("perks")
 			.withIndex("by_validUntil", (range) =>
@@ -120,6 +121,7 @@ export const expiringSoon = internalMutation({
 				validUntil: target,
 			});
 		}
+		return { count: perks.length };
 	},
 });
 
@@ -131,12 +133,12 @@ export const expiringSoon = internalMutation({
  */
 export const pendingSummary = internalMutation({
 	args: {},
-	handler: async (context): Promise<void> => {
+	handler: async (context): Promise<JobResult> => {
 		const requests = await context.db
 			.query("perkRequests")
 			.withIndex("by_status", (range) => range.eq("status", "requested"))
 			.take(PERK_REQUEST_LIST_CAP);
-		if (requests.length === 0) return;
+		if (requests.length === 0) return { count: 0 };
 
 		const now = Date.now();
 		const readers = readOnce(context);
@@ -165,8 +167,10 @@ export const pendingSummary = internalMutation({
 			});
 		}
 
-		for (const summary of summarizePendingRequests(entries, now)) {
+		const summaries = summarizePendingRequests(entries, now);
+		for (const summary of summaries) {
 			await notify(context, "perkRequestsPending", summary);
 		}
+		return { count: summaries.length };
 	},
 });

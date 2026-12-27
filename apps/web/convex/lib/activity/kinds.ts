@@ -85,6 +85,7 @@ export const activityKind = v.union(
 	v.literal("cli.command_approved"),
 	v.literal("cli.command_denied"),
 	// system
+	v.literal("system.job_run"),
 	v.literal("system.retention"),
 	v.literal("system.suggestions_received"),
 	v.literal("system.suggestions_purged"),

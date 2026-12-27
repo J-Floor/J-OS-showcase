@@ -10,6 +10,7 @@ import {
 	stateLabel,
 	stepLabel,
 } from "../../../convex/lib/activity/titles.ts";
+import { JOB_REASON_LABEL } from "../../../convex/lib/jobNames.ts";
 import { PERK_REQUEST_STATUS_LABELS } from "../../../convex/lib/perks.ts";
 import { ICONS } from "../icons.ts";
 
@@ -193,6 +194,13 @@ function counted(icon: string, verb: string): (entry: LogEntry) => Body {
 			subjectless: true,
 			detail: extraOf(entry.details),
 		});
+}
+
+/** Why a job's run failed; undefined for a run that did not. */
+function jobReasonOf(details: ActivityDetails): string | undefined {
+	return details.type === "job" && details.reason !== undefined
+		? JOB_REASON_LABEL[details.reason]
+		: undefined;
 }
 
 /** A builder for a change to one setting: the label, then before → after. */
@@ -545,6 +553,11 @@ export const ENTRY_BODY_BY_KIND: Record<
 	),
 	"cli.command_denied": doing(ICONS.settings, "denied CLI commands", named),
 	// system
+	"system.job_run": (entry) =>
+		part(entry, {
+			icon: ICONS.settings,
+			detail: jobReasonOf(entry.details),
+		}),
 	"system.retention": counted(ICONS.cleanup, "cleaned up old entries"),
 	"system.suggestions_received": counted(
 		ICONS.chat,

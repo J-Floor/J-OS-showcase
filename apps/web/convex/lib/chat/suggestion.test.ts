@@ -250,6 +250,7 @@ describe("parseHeartbeat", () => {
 		loggedOut: false,
 		lastRunAt: 5,
 		counts: { event: 1, congrats: 0, opinion: 2 },
+		outcome: "done",
 	};
 
 	it("returns a valid heartbeat as is", () => {
@@ -260,6 +261,7 @@ describe("parseHeartbeat", () => {
 	it("rejects a missing counts object and a wrong type", () => {
 		expect(parseHeartbeat({ ...heartbeat, counts: undefined })).toBeNull();
 		expect(parseHeartbeat({ ...heartbeat, connected: "yes" })).toBeNull();
+		expect(parseHeartbeat({ ...heartbeat, outcome: "odd" })).toBeNull();
 		expect(parseHeartbeat({ ...heartbeat, lastRunAt: "now" })).toBeNull();
 	});
 });
@@ -314,6 +316,7 @@ describe("parsers drop unknown keys", () => {
 			connected: true,
 			loggedOut: false,
 			counts: { event: 1, congrats: 0, opinion: 2 },
+			outcome: "failed",
 		};
 		const parsed = parseHeartbeat({
 			...withExtra(heartbeat),

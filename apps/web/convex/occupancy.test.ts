@@ -623,7 +623,7 @@ it("skips a failed read and logs it", async () => {
 	const provider = new FakeOccupancyProvider({ count: 6 });
 	provider.failure = { type: "OccupancyProviderFailed", detail: "timeout" };
 	setOccupancyProviderForTests(provider);
-	await poll(backend);
+	expect(await poll(backend)).toEqual({ failed: "unreachable" });
 	expect(await row(backend)).toBeNull();
 	expect(warn).toHaveBeenCalledWith("[occupancy-poll] timeout");
 });

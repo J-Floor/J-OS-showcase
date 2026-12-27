@@ -605,40 +605,44 @@ async function pendingRows(backend: Backend, count: number) {
 	});
 }
 
-describe("linkSafety.recheckStale chaining", () => {
-	it("chains itself on a full batch", async () => {
+describe("linkSafety.recheckStale result", () => {
+	it("skips the run when there is no key", async () => {
 		const backend = convexTest(schema, modules);
-		await pendingRows(backend, BATCH);
-		vi.stubEnv("SAFE_BROWSING_API_KEY", "k");
-		stubFetch({});
-		await backend.action(internal.linkSafety.recheckStale, {});
+		await pendingRows(backend, 1);
+		vi.stubEnv("SAFE_BROWSING_API_KEY", "");
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		expect(
-			await jobsNamed(backend, "linkSafety:recheckStale")
-		).toHaveLength(1);
+			await backend.action(internal.linkSafety.recheckStale, {})
+		).toEqual({ skipped: true });
+		warn.mockRestore();
 	});
 
-	it("stops on a short batch", async () => {
+	it.each([
+		[
+			"asks for another batch after a full one",
+			BATCH,
+			200,
+			{ count: BATCH, next: {} },
+		],
+		["stops on a short batch", BATCH - 1, 200, { count: BATCH - 1 }],
+		[
+			"stops when the API fails, even on a full batch",
+			BATCH,
+			500,
+			{ failed: "unreachable" },
+		],
+	])("%s", async (_name, count, status, expected) => {
 		const backend = convexTest(schema, modules);
-		await pendingRows(backend, BATCH - 1);
+		await pendingRows(backend, count);
 		vi.stubEnv("SAFE_BROWSING_API_KEY", "k");
-		stubFetch({});
-		await backend.action(internal.linkSafety.recheckStale, {});
-		expect(
-			await jobsNamed(backend, "linkSafety:recheckStale")
-		).toHaveLength(0);
-	});
-
-	it("stops when the API fails, even on a full batch", async () => {
-		const backend = convexTest(schema, modules);
-		await pendingRows(backend, BATCH);
-		vi.stubEnv("SAFE_BROWSING_API_KEY", "k");
-		stubFetch("nope", 500);
+		stubFetch({}, status);
 		const err = vi.spyOn(console, "error").mockImplementation(() => {});
-		await backend.action(internal.linkSafety.recheckStale, {});
+		const result = await backend.action(
+			internal.linkSafety.recheckStale,
+			{}
+		);
 		err.mockRestore();
-		expect(
-			await jobsNamed(backend, "linkSafety:recheckStale")
-		).toHaveLength(0);
+		expect(result).toEqual(expected);
 	});
 });
 
@@ -712,9 +716,7 @@ describe("backfillLinkReferences.run", () => {
 		expect(pendingVerdict).not.toBeNull();
 		expect(pendingVerdict?.checkedAt).toBeUndefined();
 		expect(await jobsNamed(backend, "linkSafety:check")).toHaveLength(0);
-		expect(
-			await jobsNamed(backend, "linkSafety:recheckStale")
-		).toHaveLength(1);
+		expect(await jobsNamed(backend, "jobs:run")).toHaveLength(1);
 	});
 
 	it("caps the refs of one document at MAX_URLS_PER_SOURCE", async () => {

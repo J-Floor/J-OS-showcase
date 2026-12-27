@@ -5,6 +5,7 @@ import { runAndCollectLogs } from "../../test-stubs/runAndCollectLogs.ts";
 import { someoneIn } from "../../test-stubs/someoneIn.ts";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
+import type { JobResult } from "../lib/jobRun.ts";
 import { SWEEP_BATCH } from "../lifecycle.ts";
 import schema from "../schema.ts";
 
@@ -345,34 +346,24 @@ describe("guest expired", () => {
 			return out;
 		});
 
-		// Drive the self-scheduled continuations by hand: running every
-		// scheduled job would also fire the expiry side effects.
+		// Drive the batches by hand: running every scheduled job would also
+		// fire the expiry side effects.
 		let expired = 0;
-		const ran = new Set<string>();
+		let batches = 0;
 		await runAndCollectLogs(backend, async () => {
-			const firstPage = await backend.mutation(
-				internal.lifecycle.sweepExpiredWindows,
-				{}
-			);
-			expired = firstPage.expired;
-			for (;;) {
-				const allJobs = await jobs(backend);
-				const next = allJobs.find(
-					(job) =>
-						job.name === "lifecycle:sweepExpiredWindows" &&
-						!ran.has(job._id)
-				);
-				if (!next) break;
-				ran.add(next._id);
-				const page = await backend.mutation(
+			let batch: Record<string, string> | undefined = {};
+			while (batch !== undefined) {
+				const page: JobResult = await backend.mutation(
 					internal.lifecycle.sweepExpiredWindows,
-					next.args[0] as { cursor: string }
+					batch
 				);
-				expired += page.expired;
+				expired += page.count ?? 0;
+				batches++;
+				batch = page.next;
 			}
 		});
 
-		expect(ran.size).toBeGreaterThan(0);
+		expect(batches).toBeGreaterThan(1);
 		expect(expired).toBe(cohort);
 		const stages = await backend.run(async (context) =>
 			Promise.all(

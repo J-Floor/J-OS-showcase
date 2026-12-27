@@ -11,6 +11,7 @@ import {
 	UNREAD_COUNT_CAP,
 } from "../lib/constants.ts";
 import { can, internalMutation } from "../lib/functions.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import { getOrRefuse, refuse } from "../lib/result.ts";
 
 /**
@@ -314,26 +315,22 @@ export const markAllReadFor = internalMutation({
 });
 
 /**
- * Delete history older than 90 days, PURGE_BATCH rows per run, rescheduling
- * itself while a batch comes back full (the shape of
- * `lifecycle.sweepExpiredWindows`). Deleting shrinks the index range, so each
+ * Delete history older than 90 days, PURGE_BATCH rows per run, asking
+ * `jobs.run` for another while a batch comes back full. Deleting shrinks the index range, so each
  * `.take()` reads new rows.
  */
 export const purgeExpired = internalMutation({
 	args: {},
-	handler: async (context): Promise<{ deleted: number }> => {
+	handler: async (context): Promise<JobResult> => {
 		const cutoff = Date.now() - NINETY_DAYS;
 		const rows = await context.db
 			.query("notifications")
 			.withIndex("by_createdAt", (range) => range.lt("createdAt", cutoff))
 			.take(PURGE_BATCH);
 		for (const row of rows) await context.db.delete(row._id);
-		if (rows.length === PURGE_BATCH)
-			await context.scheduler.runAfter(
-				0,
-				internal.notify.inbox.purgeExpired,
-				{}
-			);
-		return { deleted: rows.length };
+		return {
+			count: rows.length,
+			...(rows.length === PURGE_BATCH && { next: {} }),
+		};
 	},
 });

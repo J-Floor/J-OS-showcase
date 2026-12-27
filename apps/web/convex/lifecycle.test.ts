@@ -1189,11 +1189,11 @@ describe("sweepExpiredWindows", () => {
 		expect(
 			await backend.mutation(internal.lifecycle.sweepExpiredWindows, {})
 		).toEqual({
-			expired: 1,
+			count: 1,
 		});
 
 		// The count alone doesn't prove the sweep expired the RIGHT guest —
-		// swapping which one gets skipped would still return `{ expired: 1 }`.
+		// swapping which one gets skipped would still return `{ count: 1 }`.
 		expect(
 			await backend.run(async (context) => {
 				const record = await context.db.get(missedId);

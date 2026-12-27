@@ -2,6 +2,7 @@
 // row (`title` on a LogEntry), so the web log and the CLI read one wording. Icons, links and detail
 // lines stay in the web (`src/shared/log/entryBody.ts`).
 import type { LockSlot } from "../doorLocks.ts";
+import { jobLabel } from "../jobNames.ts";
 import type { EventType, Stage, Tier } from "../lifecycleTypes.ts";
 import { PERK_REQUEST_STATUS_LABELS } from "../perks.ts";
 import { STAGE_LABEL, TIER_LABEL } from "../statusLabel.ts";
@@ -179,6 +180,15 @@ function fieldNameOf(details: ActivityDetails): string {
 	return details.type === "fieldEdit" ? fieldLabel(details.field) : "A field";
 }
 
+/** "Weather check failed", "Old applicant cleanup: 3". */
+function jobTitle(run: Extract<ActivityDetails, { type: "job" }>): string {
+	const name = jobLabel(run.job);
+	if (run.outcome === "failed") return `${name} failed`;
+	if (run.outcome === "recovered") return `${name} works again`;
+	if (run.count === undefined) return `${name}: done`;
+	return `${name}: ${run.count === 0 ? "nothing to do" : String(run.count)}`;
+}
+
 function constant(title: string): (entry: TitleSource) => string {
 	return () => title;
 }
@@ -284,6 +294,8 @@ const TITLE_BY_KIND: Record<ActivityKind, (entry: TitleSource) => string> = {
 	"cli.command_approved": constant("Approved CLI commands"),
 	"cli.command_denied": constant("Denied CLI commands"),
 	// system
+	"system.job_run": (entry) =>
+		entry.details.type === "job" ? jobTitle(entry.details) : UNKNOWN_TITLE,
 	"system.retention": constant("Cleaned up old entries"),
 	"system.suggestions_received": constant("Received chat suggestions"),
 	"system.suggestions_purged": constant("Purged old chat suggestions"),

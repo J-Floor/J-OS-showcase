@@ -47,6 +47,7 @@ import {
 	NO_BUILD,
 } from "./lib/builds.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import type { LegacyStats } from "./lib/legacyStats.ts";
 import { rateLimiter } from "./lib/rateLimit.ts";
 import { randomHex, sha256HexOfText } from "./lib/sha256.ts";
@@ -311,14 +312,14 @@ export const ensureSalt = internalMutation({
  *  from a view that found none. */
 export const prepareSalts = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const day = viewDay(Date.now());
 		for (const each of [day, shiftDay(day, 1)])
 			await context.runMutation(internal.appViews.ensureSalt, {
 				day: each,
 				salt: randomHex(SALT_BYTES),
 			});
-		return null;
+		return {};
 	},
 });
 
@@ -328,11 +329,11 @@ const LONGEST_RANGE = 90;
 
 /** Deletes past days' hits and salts, counts older than KEEP_DAYS, and build
  *  counts older than LONGEST_RANGE. PURGE_BATCH rows per table per run;
- *  reschedules while any batch was full.
+ *  asks for another run while any batch was full.
  *  Deleting shrinks each range, so the next run reads fresh rows. */
 export const purgeExpired = internalMutation({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const day = viewDay(Date.now());
 		const hits = await context.db
 			.query("viewHits")
@@ -354,19 +355,12 @@ export const purgeExpired = internalMutation({
 				range.lt("day", shiftDay(day, -LONGEST_RANGE))
 			)
 			.take(PURGE_BATCH);
-		for (const row of [...hits, ...salts, ...old, ...builds])
-			await context.db.delete(row._id);
-		if (
-			[hits, salts, old, builds].some(
-				(rows) => rows.length === PURGE_BATCH
-			)
-		)
-			await context.scheduler.runAfter(
-				0,
-				internal.appViews.purgeExpired,
-				{}
-			);
-		return null;
+		const expired = [...hits, ...salts, ...old, ...builds];
+		for (const row of expired) await context.db.delete(row._id);
+		const isAnyFull = [hits, salts, old, builds].some(
+			(rows) => rows.length === PURGE_BATCH
+		);
+		return { count: expired.length, ...(isAnyFull && { next: {} }) };
 	},
 });
 
@@ -413,7 +407,7 @@ export const writeSnapshot = internalMutation({
  *  query so no transaction reads the whole range. */
 export const rebuildSnapshots = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const now = Date.now();
 		const day = viewDay(now);
 		const yesterday = shiftDay(day, -1);
@@ -435,7 +429,7 @@ export const rebuildSnapshots = internalAction({
 					SNAPSHOT_TOP
 				),
 			});
-		return null;
+		return {};
 	},
 });
 

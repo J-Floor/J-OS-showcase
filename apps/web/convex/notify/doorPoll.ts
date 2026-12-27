@@ -9,6 +9,7 @@ import {
 import { errorMessage } from "../lib/errors/caught.ts";
 import { doorErrorDetail } from "../lib/errors/door.ts";
 import type { NotifyError } from "../lib/errors/notify.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import type { LockFaultPhase } from "../lib/lockFault.ts";
 import { refuse, unwrap } from "../lib/result.ts";
 import type { LockFaultChange } from "../lockFaults.ts";
@@ -97,16 +98,16 @@ async function tellBoard(
  * step asks the board for something new. `opsAlerts.claim` decides that per
  * lock, with the reminder after a week unfixed and the all-clear. An alert
  * that reached nobody releases its claim, so the next poll retries it. A
- * failed read still steps the machine on the app's own attempts, then fails
- * the poll.
+ * failed read still steps the machine on the app's own attempts, then
+ * reports the poll as failed.
  */
 export const poll = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		if (!doorProviderConfigured()) {
 			// oxlint-disable-next-line eslint/no-console -- door provider not configured on this deployment: surface the skipped poll in the Convex logs
 			console.log("[door-poll] door provider is not configured; skipped");
-			return null;
+			return { skipped: true };
 		}
 		const provider = unwrap(doorProvider({ requireWrites: false }));
 		const read = await provider.readLockStatus();
@@ -119,7 +120,6 @@ export const poll = internalAction({
 			at: Date.now(),
 		});
 		await tellBoard(context, changes);
-		unwrap(read);
-		return null;
+		return read.isOk() ? {} : { failed: "unreachable" };
 	},
 });

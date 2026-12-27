@@ -243,14 +243,14 @@ describe("daily digest", () => {
 		await seedRow(backend, ada, { title: "Held item" });
 		provider.limits = { daily: 1, monthly: null };
 
-		await runDigest(backend);
+		expect(await runDigest(backend)).toEqual({ failed: "incomplete" });
 		expect(provider.sent).toHaveLength(0);
 		const pinned = await cursorOf(backend, ada);
 		expect(pinned).toBeDefined();
 		expect(pinned).toBeLessThan(NOW - ONE_SECOND);
 
 		provider.limits = { daily: null, monthly: null };
-		await runDigest(backend);
+		expect(await runDigest(backend)).toEqual({ count: 1 });
 		expect(provider.sent).toHaveLength(1);
 		expect(provider.sent[0].html).toContain("Held item");
 	});
@@ -485,7 +485,7 @@ describe("daily digest", () => {
 		provider.send = send;
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
-		await runDigest(backend);
+		expect(await runDigest(backend)).toEqual({ failed: "incomplete" });
 
 		expect(send).toHaveBeenCalledTimes(3);
 		const logged = errors.mock.calls.flat().map(String).join(" ");

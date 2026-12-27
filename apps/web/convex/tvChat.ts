@@ -8,6 +8,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, internalQuery } from "./_generated/server";
 import { OPINION_TV_MS } from "./lib/chat/constants.ts";
 import { internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import {
 	type ChatSlideSource,
 	chatSlideSource,
@@ -124,9 +125,9 @@ const RECONCILE_OPINIONS_MAX = TV_LIMITS.maxSlides;
  */
 export const reconcileChatSlides = internalMutation({
 	args: {},
-	handler: async (context): Promise<void> => {
+	handler: async (context): Promise<JobResult> => {
 		const ids = await ownerIdsOnTv(context.db, "chat");
-		if (ids === null) return;
+		if (ids === null) return {};
 		const decided = await context.db
 			.query("chatSuggestions")
 			.withIndex("by_status_decidedAt", (range) =>
@@ -152,5 +153,6 @@ export const reconcileChatSlides = internalMutation({
 			);
 			delay += RECONCILE_SPACING_MS;
 		}
+		return {};
 	},
 });

@@ -67,7 +67,12 @@ export async function runNight(
 	const outcome = remembered.isErr() ? remembered : suggested;
 
 	const counts = outcome.isOk() ? countsOf(post) : NOTHING;
-	const reported = await report(counts, parts, now);
+	const hasFinished = isEveryStageDone && outcome.isOk();
+	const reported = await report(
+		{ counts, outcome: hasFinished ? "done" : "failed" },
+		parts,
+		now
+	);
 	return outcome.andThen(() => reported).map(() => counts);
 }
 
@@ -149,9 +154,9 @@ function countsOf(post: Post): Counts {
 	};
 }
 
-/** The heartbeat: how the chat is doing and what went out tonight. */
+/** The heartbeat: how the chat is doing, what went out tonight, and whether the night finished. */
 async function report(
-	counts: Counts,
+	night: Pick<ChatHeartbeat, "counts" | "outcome">,
 	parts: Parts,
 	now: number
 ): Promise<Result<void, RunError>> {
@@ -160,7 +165,7 @@ async function report(
 			parts.app.heartbeat({
 				...parts.chat.connection(now),
 				lastRunAt: now,
-				counts,
+				...night,
 			}),
 		unexpected
 	);

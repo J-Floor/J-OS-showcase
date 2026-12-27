@@ -283,6 +283,7 @@ describe("runNight", () => {
 			lastMessageAt: 1234,
 			lastRunAt: NOW,
 			counts,
+			outcome: "done",
 		});
 		expect(store.unprocessed(10)).toEqual([]);
 		store.close();
@@ -296,6 +297,7 @@ describe("runNight", () => {
 		store.markProcessed(["t1", "t2", "t3", "t4"]);
 		await run();
 		expect(posts.map((entry) => entry.path)).toEqual(["/chat/heartbeat"]);
+		expect(posts[0]?.body).toMatchObject({ outcome: "done" });
 		store.close();
 	});
 
@@ -363,6 +365,7 @@ describe("runNight", () => {
 			"opinions stage failed: database is locked"
 		);
 		expect(counts).toEqual({ event: 1, congrats: 1, opinion: 0 });
+		expect(posts[1]?.body).toMatchObject({ outcome: "failed" });
 		expect(posts.map((entry) => entry.path)).toEqual([
 			"/chat/suggestions",
 			"/chat/heartbeat",
@@ -433,7 +436,10 @@ describe("runNight", () => {
 			"/chat/suggestions",
 			"/chat/heartbeat",
 		]);
-		expect(posts[1]?.body).toMatchObject({ lastRunAt: NOW });
+		expect(posts[1]?.body).toMatchObject({
+			lastRunAt: NOW,
+			outcome: "failed",
+		});
 		store.close();
 	});
 
@@ -581,6 +587,7 @@ describe("runNight", () => {
 			loggedOut: true,
 			lastRunAt: NOW,
 			counts: { event: 0, congrats: 0, opinion: 0 },
+			outcome: "done",
 		});
 		store.close();
 	});

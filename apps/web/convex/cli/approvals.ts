@@ -6,7 +6,6 @@
 import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 
-import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { cliApproveUrl, siteUrl } from "../emails/urls.ts";
@@ -34,6 +33,7 @@ import {
 } from "../lib/cliSpec.ts";
 import { APPROVAL_BATCH_MAX } from "../lib/constants.ts";
 import { can, internalMutation, spendCliApproval } from "../lib/functions.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import { refuse } from "../lib/result.ts";
 
 import { heldLinesOf, type References, referencesOf } from "./argumentLines.ts";
@@ -411,22 +411,20 @@ export const status = can("manage")
 	});
 
 /** Deletes approvals that expired a week ago, a batch at a time. A full batch
- *  reschedules itself; deleting rows is what makes the next batch shorter. */
+ *  asks `jobs.run` for another; deleting rows is what makes the next batch shorter. */
 export const purgeExpired = internalMutation({
 	args: {},
-	handler: async (context) => {
+	handler: async (context): Promise<JobResult> => {
 		const cutoff = Date.now() - PURGE_AFTER_MS;
 		const rows = await context.db
 			.query("cliApprovals")
 			.withIndex("by_expiresAt", (range) => range.lt("expiresAt", cutoff))
 			.take(PURGE_BATCH);
 		for (const row of rows) await context.db.delete(row._id);
-		if (rows.length === PURGE_BATCH)
-			await context.scheduler.runAfter(
-				0,
-				internal.cli.approvals.purgeExpired,
-				{}
-			);
+		return {
+			count: rows.length,
+			...(rows.length === PURGE_BATCH && { next: {} }),
+		};
 	},
 });
 

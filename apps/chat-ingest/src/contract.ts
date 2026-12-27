@@ -100,4 +100,6 @@ export type ChatHeartbeat = {
 	lastMessageAt?: number;
 	lastRunAt?: number;
 	counts: { event: number; congrats: number; opinion: number };
+	/** Whether the night ran to the end: a quiet night is `done` too. */
+	outcome: "done" | "failed";
 };

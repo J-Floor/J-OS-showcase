@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { errorName } from "./lib/errors/caught.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import { verdictFor } from "./lib/linkVerdicts.ts";
 import { refuse } from "./lib/result.ts";
 
@@ -222,15 +223,17 @@ export const staleUrls = internalQuery({
 /** Weekly: re-ask Google about every stale or unchecked URL, one batch per run, chained while batches are full. */
 export const recheckStale = internalAction({
 	args: {},
-	handler: async (context) => {
+	handler: async (context): Promise<JobResult> => {
 		const urls = await context.runQuery(internal.linkSafety.staleUrls, {});
-		if (urls.length === 0) return;
+		if (urls.length === 0) return { count: 0 };
 		const isDone = await checkUrls(context, urls);
-		if (isDone && urls.length === RECHECK_BATCH)
-			await context.scheduler.runAfter(
-				0,
-				internal.linkSafety.recheckStale,
-				{}
-			);
+		if (!isDone)
+			return process.env.SAFE_BROWSING_API_KEY
+				? { failed: "unreachable" }
+				: { skipped: true };
+		return {
+			count: urls.length,
+			...(urls.length === RECHECK_BATCH && { next: {} }),
+		};
 	},
 });

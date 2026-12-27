@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { jobLabel } from "../jobNames.ts";
 import { displayName } from "../names.ts";
 import { readOnce } from "../readOnce.ts";
 
@@ -91,6 +92,7 @@ export const KIND_WORDS: Record<ActivityKind, string> = {
 	"chatSuggestion.done": "chat suggestion done",
 	"chatSuggestion.deleted": "chat suggestion deleted",
 	// system
+	"system.job_run": "job run",
 	"system.retention": "cleaned up old entries",
 	"system.suggestions_received": "chat suggestions received",
 	"system.suggestions_purged": "chat suggestions purged old",
@@ -110,23 +112,33 @@ function wordFor(words: Record<string, string>, key: string): string {
 	return Object.hasOwn(words, key) ? words[key] : key;
 }
 
-/** The words the row's title shows from its details: a field edit's field, an
- *  email's template, an onboarding step, and a door's non-ok outcome. */
+/** The words the details of a row show in its title: a field edit's field, an
+ *  email's template, an onboarding step, a job and how its run went. */
+function wordsOfDetails(details: ActivityDetails | undefined): string {
+	switch (details?.type) {
+		case "fieldEdit":
+			return wordFor(FIELD_LABEL, details.field);
+		case "email":
+			return wordFor(EMAIL_LABEL, details.template);
+		case "step":
+			return wordFor(STEP_LABEL, details.stepId);
+		case "job":
+			return `${jobLabel(details.job)} ${details.outcome}`;
+		default:
+			return "";
+	}
+}
+
+/** The words the row's title shows from its details, and a door's non-ok outcome. */
 function detailWords(row: {
 	details?: ActivityDetails | undefined;
 	outcome?: Doc<"activityLog">["outcome"];
 }): string {
-	const details = row.details;
-	const words: string[] = [];
-	if (details?.type === "fieldEdit")
-		words.push(wordFor(FIELD_LABEL, details.field));
-	if (details?.type === "email")
-		words.push(wordFor(EMAIL_LABEL, details.template));
-	if (details?.type === "step")
-		words.push(wordFor(STEP_LABEL, details.stepId));
-	if (row.outcome !== undefined && row.outcome !== "ok")
-		words.push(OUTCOME_PHRASE[row.outcome]);
-	return words.join(" ");
+	const outcome =
+		row.outcome === undefined || row.outcome === "ok"
+			? ""
+			: OUTCOME_PHRASE[row.outcome];
+	return `${wordsOfDetails(row.details)} ${outcome}`;
 }
 
 /** The people a row names, for its search text. `actor` is left out once the

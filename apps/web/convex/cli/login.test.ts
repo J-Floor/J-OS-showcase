@@ -1356,15 +1356,18 @@ describe("when a login row is deleted", () => {
 				});
 		});
 		await runAndCollectLogs(backend, () =>
-			backend.mutation(internal.cli.loginInternal.purgeEndedSessions, {})
+			backend.action(internal.jobs.run, { job: "cliLogins" })
 		);
 		const jobs = await scheduledJobs(backend);
-		const nextBatches = jobs.filter(
-			(job) => job.name === "cli/loginInternal:purgeEndedSessions"
-		);
+		const nextBatches = jobs.filter((job) => job.name === "jobs:run");
+		const nextBatch = {
+			job: "cliLogins",
+			batch: { cursor: expect.any(String) as string },
+			soFar: expect.any(Number) as number,
+		};
 		expect(nextBatches.map((job): unknown => job.args)).toEqual([
-			[{ cursor: expect.any(String) as string }],
-			[{ cursor: expect.any(String) as string }],
+			[nextBatch],
+			[nextBatch],
 		]);
 		const left = await rows(backend);
 		expect(left.map((row) => row.sessionId ?? row.codeHash).sort()).toEqual(

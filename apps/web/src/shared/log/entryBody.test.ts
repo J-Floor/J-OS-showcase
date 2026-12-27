@@ -1067,6 +1067,28 @@ describe("entryBody subjectless sentences", () => {
 		expect(entry.subject).toBeUndefined();
 	});
 
+	it("shows a job's title, and why it failed", () => {
+		const entry = entryBody(
+			row({
+				kind: "system.job_run",
+				module: "system",
+				actor: "system",
+				actorName: undefined,
+				details: {
+					type: "job",
+					job: "weather",
+					outcome: "failed",
+					reason: "unreachable",
+				},
+			})
+		);
+		expect(entry).toMatchObject({
+			title: "Weather check failed",
+			actor: "System",
+			detail: "The service did not answer",
+		});
+	});
+
 	it("words a system job as System and its verb, with the count as detail", () => {
 		const entry = entryBody(
 			row({

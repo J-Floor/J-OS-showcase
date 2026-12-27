@@ -58,6 +58,16 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.28",
+		title: "Scheduled jobs in the log",
+		items: [
+			{
+				text: "The System log now shows every scheduled job: what it did, and whether it failed. The chat bot's nightly run is there too.",
+				audience: LOG_VIEWERS,
+			},
+		],
+	},
+	{
 		version: "1.27",
 		title: "Zurich, live",
 		items: [

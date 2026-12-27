@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, type MutationCtx } from "./_generated/server";
 import { weatherErrorDetail } from "./lib/errors/weather.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import {
 	intensityOf,
 	lookOf,
@@ -114,7 +115,7 @@ export async function recordReading(
  *  logged and still recorded, so a stale look clears on time. */
 export const poll = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const result = await weatherProvider().read();
 		if (result.isErr()) {
 			// oxlint-disable-next-line eslint/no-console -- the operator reads a failed weather read in the Convex logs
@@ -124,7 +125,7 @@ export const poll = internalAction({
 			...(result.isOk() ? { reading: result.value } : {}),
 			at: Date.now(),
 		});
-		return null;
+		return result.isOk() ? {} : { failed: "unreachable" };
 	},
 });
 

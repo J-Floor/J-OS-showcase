@@ -13,6 +13,7 @@ import {
 import { DAY_MS } from "./lib/constants.ts";
 import { occupancyErrorDetail } from "./lib/errors/occupancy.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import { clampCount, dayKey, dayStartAfter } from "./lib/occupancy/accrual.ts";
 import { CAPACITY } from "./lib/occupancy/index.ts";
 import type { OccupancyProvider } from "./lib/occupancy/provider.ts";
@@ -227,7 +228,7 @@ export const clearEvents = internalMutation({
  */
 export const resetDay = internalMutation({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const now = Date.now();
 		const current = await occupancyRow(context);
 		if (current && now >= dayEnd(current)) {
@@ -237,7 +238,7 @@ export const resetDay = internalMutation({
 			await context.db.patch(current._id, { count: 0, updatedAt: now });
 		}
 		await purgeEventBatch(context);
-		return null;
+		return {};
 	},
 });
 
@@ -264,21 +265,23 @@ export const recordSilence = internalMutation({
 	},
 });
 
+/** False when the counter could not be read. */
 async function readAndApply(
 	context: ActionCtx,
 	provider: OccupancyProvider
-): Promise<void> {
-	if (!provider.readCount) return;
+): Promise<boolean> {
+	if (!provider.readCount) return true;
 	const result = await provider.readCount();
 	if (result.isErr()) {
 		// oxlint-disable-next-line eslint/no-console -- the operator reads a failed counter read in the Convex logs
 		console.warn(`[occupancy-poll] ${occupancyErrorDetail(result.error)}`);
-		return;
+		return false;
 	}
 	await context.runMutation(internal.occupancy.applyUpdates, {
 		updates: [{ type: "count", count: result.value }],
 		at: Date.now(),
 	});
+	return true;
 }
 
 /** When the counter last reported: the time today, the date otherwise. */
@@ -329,13 +332,12 @@ async function checkSilence(
  */
 export const poll = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const provider = occupancyProvider();
-		if (provider) {
-			await readAndApply(context, provider);
-			await checkSilence(context, provider);
-		}
-		return null;
+		if (!provider) return { skipped: true };
+		const isRead = await readAndApply(context, provider);
+		await checkSilence(context, provider);
+		return isRead ? {} : { failed: "unreachable" };
 	},
 });
 

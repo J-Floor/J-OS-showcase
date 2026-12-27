@@ -466,7 +466,7 @@ describe("unresponsive door alert", () => {
 		expect(alertsSent()).toBe(0);
 	});
 
-	it("records the unresponsive alert before a failed provider read fails the poll", async () => {
+	it("records the unresponsive alert and reports a failed provider read", async () => {
 		const { backend, board, member } = await twoPeople();
 		const provider = stubLocks();
 		await backend.action(internal.notify.doorPoll.poll, {});
@@ -477,9 +477,9 @@ describe("unresponsive door alert", () => {
 			detail: "provider down",
 		};
 
-		await expect(
-			backend.action(internal.notify.doorPoll.poll, {})
-		).toBeRefusedAs("DoorProviderFailed");
+		expect(await backend.action(internal.notify.doorPoll.poll, {})).toEqual(
+			{ failed: "unreachable" }
+		);
 		expect(await fingerprint(backend, DOWN)).toBe("check");
 		expect(alertsSent()).toBe(1);
 	});

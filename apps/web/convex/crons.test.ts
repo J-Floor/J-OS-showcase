@@ -3,8 +3,43 @@ import { describe, expect, it } from "vitest";
 
 import { internal } from "./_generated/api";
 import crons from "./crons.ts";
+import { type CronJobName, JOB_FUNCTIONS } from "./jobs.ts";
+import { FREQUENT_JOBS } from "./lib/jobRun.ts";
+
+const jobRunner = getFunctionName(internal.jobs.run);
+
+/** The job a cron names, when it starts the runner. */
+function jobOf(cron: (typeof crons.crons)[string]): CronJobName | undefined {
+	const [args] = cron.args as [{ job: CronJobName }];
+	return cron.name === jobRunner ? args.job : undefined;
+}
+
+/** The function a cron ends up calling, through the runner. */
+function targetOf(cron: (typeof crons.crons)[string]): string | undefined {
+	const job = jobOf(cron);
+	if (job === undefined) return undefined;
+	const target = JOB_FUNCTIONS[job];
+	return getFunctionName(
+		"mutation" in target ? target.mutation : target.action
+	);
+}
 
 describe("crons", () => {
+	it("runs every job in the registry once, all through the runner that logs them", () => {
+		const jobs = Object.values(crons.crons).map((cron) => jobOf(cron));
+		expect(new Set(jobs)).toEqual(new Set(Object.keys(JOB_FUNCTIONS)));
+		expect(jobs).toHaveLength(Object.keys(JOB_FUNCTIONS).length);
+	});
+
+	it("logs only the changes of exactly the jobs that run more than once a day", () => {
+		const frequent = Object.values(crons.crons)
+			.filter(({ schedule }) =>
+				["interval", "hourly"].includes(schedule.type)
+			)
+			.map((cron) => jobOf(cron));
+		expect(new Set(frequent)).toEqual(FREQUENT_JOBS);
+	});
+
 	it("registers the guest-window sweep at 01:15 UTC", () => {
 		const job = crons.crons["expire guest windows missed by the scheduler"];
 		expect(job).toBeDefined();
@@ -13,7 +48,7 @@ describe("crons", () => {
 			hourUTC: 1,
 			minuteUTC: 15,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.lifecycle.sweepExpiredWindows)
 		);
 	});
@@ -26,7 +61,9 @@ describe("crons", () => {
 			hourUTC: 1,
 			minuteUTC: 30,
 		});
-		expect(job.name).toBe(getFunctionName(internal.purge.purgeUnverified));
+		expect(targetOf(job)).toBe(
+			getFunctionName(internal.purge.purgeUnverified)
+		);
 	});
 
 	it("registers the notification history purge at 01:45 UTC", () => {
@@ -38,7 +75,7 @@ describe("crons", () => {
 			hourUTC: 1,
 			minuteUTC: 45,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.notify.inbox.purgeExpired)
 		);
 	});
@@ -51,7 +88,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 0,
 		});
-		expect(job.name).toBe(getFunctionName(internal.invariants.check));
+		expect(targetOf(job)).toBe(getFunctionName(internal.invariants.check));
 	});
 
 	it("registers the perk expiry reminder at 08:00 UTC", () => {
@@ -63,7 +100,7 @@ describe("crons", () => {
 			hourUTC: 8,
 			minuteUTC: 0,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.notify.perkReminders.expiringSoon)
 		);
 	});
@@ -75,7 +112,7 @@ describe("crons", () => {
 			type: "cron",
 			cron: "0 8 * * 1",
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.notify.perkReminders.pendingSummary)
 		);
 	});
@@ -88,7 +125,9 @@ describe("crons", () => {
 			hourUTC: 8,
 			minuteUTC: 15,
 		});
-		expect(job.name).toBe(getFunctionName(internal.notify.digest.send));
+		expect(targetOf(job)).toBe(
+			getFunctionName(internal.notify.digest.send)
+		);
 	});
 
 	it.each([
@@ -99,7 +138,7 @@ describe("crons", () => {
 		const job = crons.crons[name];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "daily", hourUTC: 2, minuteUTC });
-		expect(job.name).toBe(getFunctionName(internal.appViews[jobName]));
+		expect(targetOf(job)).toBe(getFunctionName(internal.appViews[jobName]));
 	});
 
 	it("registers the expired chat suggestion purge at 02:40 UTC", () => {
@@ -110,7 +149,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 40,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.chatIngest.purgeExpired)
 		);
 	});
@@ -119,7 +158,7 @@ describe("crons", () => {
 		const job = crons.crons["check the chat bot heartbeat"];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "hourly", minuteUTC: 20 });
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.chatIngest.checkHeartbeat)
 		);
 	});
@@ -131,16 +170,9 @@ describe("crons", () => {
 			type: "cron",
 			cron: "15 2 * * 1",
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.linkSafety.recheckStale)
 		);
-	});
-
-	it("registers exactly these jobs — the nightly door-key sweep is gone", () => {
-		// Each test above looks a job up by name, so a stray registration
-		// (e.g. the retired door-key sweep) would pass every one
-		// without this.
-		expect(Object.keys(crons.crons)).toHaveLength(25);
 	});
 
 	it("reconciles the chat slides on the TV at 03:05 UTC, after the event reconcile", () => {
@@ -151,7 +183,7 @@ describe("crons", () => {
 			hourUTC: 3,
 			minuteUTC: 5,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.tvChat.reconcileChatSlides)
 		);
 	});
@@ -163,7 +195,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 15,
 		});
-		expect(doorLog.name).toBe(
+		expect(targetOf(doorLog)).toBe(
 			getFunctionName(internal.accessLogRetention.purgeDoorLog)
 		);
 		const wifi =
@@ -173,7 +205,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 30,
 		});
-		expect(wifi.name).toBe(
+		expect(targetOf(wifi)).toBe(
 			getFunctionName(internal.accessLogRetention.purgeWifiEvents)
 		);
 	});
@@ -186,7 +218,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 35,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.cli.approvals.purgeExpired)
 		);
 	});
@@ -199,7 +231,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 25,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.cli.loginInternal.purgeEndedSessions)
 		);
 	});
@@ -211,28 +243,34 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 45,
 		});
-		expect(job.name).toBe(getFunctionName(internal.emailQuota.purgeOld));
+		expect(targetOf(job)).toBe(
+			getFunctionName(internal.emailQuota.purgeOld)
+		);
 	});
 
 	it("polls door lock status every 10 minutes", () => {
 		const job = crons.crons["poll door lock status"];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "interval", minutes: 10 });
-		expect(job.name).toBe(getFunctionName(internal.notify.doorPoll.poll));
+		expect(targetOf(job)).toBe(
+			getFunctionName(internal.notify.doorPoll.poll)
+		);
 	});
 
 	it("polls the occupancy counter every 5 minutes", () => {
 		const job = crons.crons["poll occupancy counter"];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "interval", minutes: 5 });
-		expect(job.name).toBe(getFunctionName(internal.occupancy.poll));
+		expect(targetOf(job)).toBe(getFunctionName(internal.occupancy.poll));
 	});
 
 	it("checks for the occupancy day boundary every hour, on the hour", () => {
 		const job = crons.crons["reset occupancy for the new day"];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "hourly", minuteUTC: 0 });
-		expect(job.name).toBe(getFunctionName(internal.occupancy.resetDay));
+		expect(targetOf(job)).toBe(
+			getFunctionName(internal.occupancy.resetDay)
+		);
 	});
 
 	it("reconciles the event slides on the TV at 03:00 UTC", () => {
@@ -243,7 +281,7 @@ describe("crons", () => {
 			hourUTC: 3,
 			minuteUTC: 0,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.tvEvents.reconcileEventSlides)
 		);
 	});
@@ -256,7 +294,7 @@ describe("crons", () => {
 			hourUTC: 2,
 			minuteUTC: 35,
 		});
-		expect(job.name).toBe(
+		expect(targetOf(job)).toBe(
 			getFunctionName(internal.accessLogRetention.purgeSystemEvents)
 		);
 	});
@@ -265,6 +303,6 @@ describe("crons", () => {
 		const job = crons.crons["poll weather"];
 		expect(job).toBeDefined();
 		expect(job.schedule).toEqual({ type: "interval", minutes: 15 });
-		expect(job.name).toBe(getFunctionName(internal.weather.poll));
+		expect(targetOf(job)).toBe(getFunctionName(internal.weather.poll));
 	});
 });

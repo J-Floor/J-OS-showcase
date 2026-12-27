@@ -317,9 +317,9 @@ describe("purgeExpired", () => {
 	});
 
 	it.each([
-		[499, []],
-		[500, ["appViews:purgeExpired"]],
-	])("with %i expired hits schedules %j", async (count, expected) => {
+		[499, { count: 499 }],
+		[500, { count: 500, next: {} }],
+	])("with %i expired hits returns %j", async (count, expected) => {
 		const { backend } = await seed();
 		await backend.run(async (context) => {
 			for (let index = 0; index < count; index++)
@@ -329,11 +329,9 @@ describe("purgeExpired", () => {
 					key: "page:events",
 				});
 		});
-		await backend.mutation(internal.appViews.purgeExpired, {});
-		const jobs = await backend.run((context) =>
-			context.db.system.query("_scheduled_functions").collect()
-		);
-		expect(jobs.map((job) => job.name)).toEqual(expected);
+		expect(
+			await backend.mutation(internal.appViews.purgeExpired, {})
+		).toEqual(expected);
 		expect(await rowsOf(backend, "viewHits")).toHaveLength(0);
 	});
 });

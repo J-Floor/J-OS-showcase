@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 
+import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./lib/functions.ts";
+import type { JobName } from "./lib/jobNames.ts";
 
 /** How long a fault that has not changed stays quiet before it re-nags. */
 export const RENAG_MS = 604_800_000;
@@ -12,6 +14,11 @@ export function doorAlertKey(lockId: string): string {
 
 /** Occupancy counter silence seen by the 5-minute poll. */
 export const OCCUPANCY_ONLINE_ALERT_KEY = "occupancy-online";
+
+/** What the log says about one frequent job: failing, or working. */
+export function jobAlertKey(job: JobName): string {
+	return `job:${job}`;
+}
 
 /** Chat bot silence or logout seen by the hourly heartbeat check. */
 export const CHAT_INGEST_ONLINE_ALERT_KEY = "chat-ingest-online";
@@ -49,45 +56,53 @@ export type AlertDecision = "changed" | "renag" | "resolved" | "silent";
  * would make an unchanged fault look like a new one every night, which is the
  * failure this exists to prevent — canonicalise before calling.
  */
+export async function claimAlert(
+	context: MutationCtx,
+	{
+		key,
+		fingerprint,
+		now,
+	}: { key: string; fingerprint: string; now?: number }
+): Promise<AlertDecision> {
+	const at = now ?? Date.now();
+	const existing = await context.db
+		.query("opsAlerts")
+		.withIndex("by_key", (range) => range.eq("key", key))
+		.unique();
+
+	if (!existing) {
+		// Nothing on record. A first healthy sweep must NOT send an
+		// all-clear for a fault that never happened, so it records silence
+		// rather than announcing it.
+		await context.db.insert("opsAlerts", {
+			key,
+			fingerprint,
+			lastSentAt: at,
+		});
+		return fingerprint === "" ? "silent" : "changed";
+	}
+
+	if (existing.fingerprint === fingerprint) {
+		// Healthy and still healthy: nothing to say, and no clock to run.
+		if (fingerprint === "" || at - existing.lastSentAt < RENAG_MS)
+			return "silent";
+		await context.db.patch(existing._id, { lastSentAt: at });
+		return "renag";
+	}
+
+	await context.db.patch(existing._id, { fingerprint, lastSentAt: at });
+	return fingerprint === "" ? "resolved" : "changed";
+}
+
+/** `claimAlert` for an action. */
 export const claim = internalMutation({
 	args: {
 		key: v.string(),
 		fingerprint: v.string(),
 		now: v.optional(v.number()),
 	},
-	handler: async (
-		context,
-		{ key, fingerprint, now }
-	): Promise<AlertDecision> => {
-		const at = now ?? Date.now();
-		const existing = await context.db
-			.query("opsAlerts")
-			.withIndex("by_key", (range) => range.eq("key", key))
-			.unique();
-
-		if (!existing) {
-			// Nothing on record. A first healthy sweep must NOT send an
-			// all-clear for a fault that never happened, so it records silence
-			// rather than announcing it.
-			await context.db.insert("opsAlerts", {
-				key,
-				fingerprint,
-				lastSentAt: at,
-			});
-			return fingerprint === "" ? "silent" : "changed";
-		}
-
-		if (existing.fingerprint === fingerprint) {
-			// Healthy and still healthy: nothing to say, and no clock to run.
-			if (fingerprint === "" || at - existing.lastSentAt < RENAG_MS)
-				return "silent";
-			await context.db.patch(existing._id, { lastSentAt: at });
-			return "renag";
-		}
-
-		await context.db.patch(existing._id, { fingerprint, lastSentAt: at });
-		return fingerprint === "" ? "resolved" : "changed";
-	},
+	handler: async (context, args): Promise<AlertDecision> =>
+		claimAlert(context, args),
 });
 
 /**

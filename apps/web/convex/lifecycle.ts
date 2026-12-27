@@ -3,7 +3,6 @@ import { invariant } from "@j-os/result";
 import { v } from "convex/values";
 import { err, ok, type Result } from "neverthrow";
 
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { fieldChanges } from "./lib/activity/fieldEdits.ts";
@@ -14,6 +13,7 @@ import { personForCurrentUser } from "./lib/currentPerson.ts";
 import { isLiveStage } from "./lib/derive.ts";
 import type { PeopleError } from "./lib/errors/people.ts";
 import { can, internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import {
 	factsFor,
 	isMembershipActive,
@@ -426,14 +426,13 @@ export const SWEEP_BATCH = 100;
 
 /**
  * Nightly backstop for windows that closed while the scheduler was down, or for
- * guests whose window was set before scheduled expiry existed. Registered as a
- * cron in Task 22. Walks the guest tier one page at a time and reschedules
- * itself with the next cursor, so a large cohort converges instead of
- * overrunning one transaction.
+ * guests whose window was set before scheduled expiry existed. Walks
+ * the guest tier one page at a time and hands the next cursor to `jobs.run`,
+ * so a large cohort converges instead of overrunning one transaction.
  */
 export const sweepExpiredWindows = internalMutation({
 	args: { cursor: clearable(v.string()) },
-	handler: async (context, { cursor }): Promise<{ expired: number }> => {
+	handler: async (context, { cursor }): Promise<JobResult> => {
 		const page = await context.db
 			.query("people")
 			.withIndex("by_tier_and_formerOf", (range) =>
@@ -454,12 +453,9 @@ export const sweepExpiredWindows = internalMutation({
 				await notifyGuestExpired(context, guest._id);
 			}
 		}
-		if (!page.isDone)
-			await context.scheduler.runAfter(
-				0,
-				internal.lifecycle.sweepExpiredWindows,
-				{ cursor: page.continueCursor }
-			);
-		return { expired };
+		return {
+			count: expired,
+			...(!page.isDone && { next: { cursor: page.continueCursor } }),
+		};
 	},
 });

@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "bcb1c4a5c53f",
+	version: "f6cc312a65b1",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -5589,6 +5589,8 @@ export const manifest: Manifest = {
 				failed: "Failed",
 				"dry-run": "Dry run",
 				busy: "Busy",
+				done: "Done",
+				recovered: "Recovered",
 			},
 		},
 		override: {

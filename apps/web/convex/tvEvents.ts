@@ -7,6 +7,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalQuery } from "./_generated/server";
 import { internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import { refuse } from "./lib/result.ts";
 import { TV_LIMITS } from "./lib/tv/constants.ts";
 import {
@@ -159,9 +160,9 @@ const RECONCILE_SPACING_MS = 1_000;
  */
 export const reconcileEventSlides = internalMutation({
 	args: {},
-	handler: async (context): Promise<void> => {
+	handler: async (context): Promise<JobResult> => {
 		const ids = await ownerIdsOnTv(context.db, "event");
-		if (ids === null) return;
+		if (ids === null) return {};
 		const shown = await context.db
 			.query("events")
 			.withIndex("by_showOnTv", (range) => range.eq("showOnTv", true))
@@ -182,6 +183,7 @@ export const reconcileEventSlides = internalMutation({
 			);
 			delay += RECONCILE_SPACING_MS;
 		}
+		return {};
 	},
 });
 

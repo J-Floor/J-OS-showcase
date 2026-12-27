@@ -9,7 +9,7 @@ import {
 } from "./lib/activity/kinds.ts";
 import { roleCountsValidator, viewSummaryValidator } from "./lib/appViews.ts";
 import {
-	chatHeartbeat,
+	chatStatus,
 	citedMessage,
 	storedPayload,
 	suggestionKind,
@@ -349,6 +349,13 @@ export const perkRequestStatus = v.union(
 /** A scalar a field edit may keep (allow-listed fields only). */
 export const editValue = v.union(v.string(), v.number(), v.boolean(), v.null());
 
+/** Why a job's run failed. Its words are JOB_REASON_LABEL. */
+export const jobReason = v.union(
+	v.literal("error"),
+	v.literal("unreachable"),
+	v.literal("incomplete")
+);
+
 /** One details shape per activity-log kind family. Defined here, not in
  *  `lib/activity/details.ts`, because it reads the door validators above and
  *  `details.ts` importing this file would be a cycle. `details.ts` re-exports it. */
@@ -396,6 +403,18 @@ export const activityDetails = v.union(
 	v.object({ type: v.literal("perkRequest"), status: perkRequestStatus }),
 	v.object({ type: v.literal("chat"), suggestionKind }),
 	v.object({ type: v.literal("count"), count: v.number() }),
+	v.object({
+		type: v.literal("job"),
+		// A key of JOB_LABEL. A plain string, so a retired job's rows stay valid.
+		job: v.string(),
+		outcome: v.union(
+			v.literal("done"),
+			v.literal("failed"),
+			v.literal("recovered")
+		),
+		count: v.optional(v.number()),
+		reason: v.optional(jobReason),
+	}),
 	v.object({ type: v.literal("move"), from: v.number(), to: v.number() })
 );
 
@@ -716,6 +735,9 @@ export default defineSchema({
 	 * re-nag interval. An empty fingerprint means "nothing is wrong", which is
 	 * how the all-clear is detected and how the next outage gets a fresh alert
 	 * rather than being suppressed as a repeat.
+	 *
+	 * A `job:<name>` row is the same state for the log: whether a frequent job's
+	 * last entry said it failed (`lib/jobRun.ts`). It sends nobody a message.
 	 */
 	opsAlerts: defineTable({
 		key: v.string(),
@@ -900,7 +922,7 @@ export default defineSchema({
 		.index("by_decidedBy", ["decidedBy"]),
 	/** One row: the chat bot's last heartbeat. */
 	chatIngestStatus: defineTable({
-		...chatHeartbeat.fields,
+		...chatStatus.fields,
 		receivedAt: v.number(),
 	}),
 

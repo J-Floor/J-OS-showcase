@@ -16,8 +16,10 @@ import { emailUrls, manageNotificationsUrl } from "../emails/urls.ts";
 import { DAY_MS } from "../lib/constants.ts";
 import { entitled } from "../lib/derive.ts";
 import { sendEmail } from "../lib/email.ts";
+import { emailProvider } from "../lib/emailProviderEnv.ts";
 import { errorName } from "../lib/errors/caught.ts";
 import { internalMutation } from "../lib/functions.ts";
+import type { JobResult } from "../lib/jobRun.ts";
 import { COMMUNITY_TIERS, isBoardLevel } from "../lib/roles.ts";
 import { peopleByTiers } from "../people.ts";
 
@@ -184,7 +186,7 @@ async function sendOne(
  *  come in the next digest. */
 export const send = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const ids: Id<"people">[] = await context.runQuery(
 			internal.notify.digest.audience,
 			{}
@@ -217,6 +219,10 @@ export const send = internalAction({
 		}
 		// oxlint-disable-next-line eslint/no-console -- one summary line per run, counts only
 		console.log(`[digest] sent ${String(sent)}, held ${String(held)}`);
-		return null;
+		// Without a provider an email is only logged, yet counts as sent.
+		const isDelivered = sent === 0 || emailProvider() !== undefined;
+		return held === 0 && isDelivered
+			? { count: sent }
+			: { failed: "incomplete" };
 	},
 });

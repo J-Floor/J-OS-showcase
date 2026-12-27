@@ -79,43 +79,17 @@ const NOT_LOGGED: Record<string, string> = {
 	"http.ts:route OPTIONS TV_PATHS.slide": "CORS preflight",
 	"http.ts:route OPTIONS TV_PATHS.pack": "CORS preflight",
 	"http.ts:route OPTIONS TV_PATHS.schedule": "CORS preflight",
-	"http.ts:chatRoute heartbeat": "telemetry: the chat bot's heartbeat",
+	"http.ts:chatRoute suggestions":
+		"the chat bot's nightly batch: its run is logged when its heartbeat arrives (system.job_run)",
 	"http.ts:route POST CHAT_PATHS.picture":
 		"the chat bot's picture for a pending event: stored and attached to a suggestion no one has decided; the suggestion is logged when it is decided",
 	"tv.ts:approvePairing":
 		"records approvedBy on the pairing; logged at claim as tv.device_paired",
-	"crons.ts:cron poll door lock status": "high-frequency telemetry",
-	"crons.ts:cron poll occupancy counter": "high-frequency telemetry",
-	"crons.ts:cron poll weather": "high-frequency telemetry",
-	"crons.ts:cron reset occupancy for the new day":
-		"occupancy counter telemetry",
-	"crons.ts:cron check the chat bot heartbeat": "high-frequency telemetry",
-	"crons.ts:cron recheck link verdicts":
-		"link-safety cache, no person's action",
-	"crons.ts:cron purge old email quota counters": "email quota purge",
-	"crons.ts:cron purge notification history older than 90 days":
-		"notification inbox purge",
-	"crons.ts:cron purge view hits and old view counts": "app view purge",
-	"crons.ts:cron prepare view salts": "view salts",
-	"crons.ts:cron rebuild view snapshots": "view snapshots",
-	"crons.ts:cron tell the community about perks ending in a week":
-		"perk reminders",
-	"crons.ts:cron remind contacts about pending perk requests":
-		"weekly pending perk request reminders",
-	"crons.ts:cron send the daily notification digest": "notification digest",
-	"crons.ts:cron reconcile event slides on the TV":
-		"TV event-slide reconcile",
-	"crons.ts:cron reconcile chat slides on the TV":
-		"TV chat-slide reconcile; the approval is logged (chatSuggestion.approved)",
 	"cli/approvals.ts:request":
 		"a CLI asks for approval: nothing shared changes yet; the board's decision is logged (cli.command_approved, cli.command_denied)",
 	"http.ts:route POST CLI_LOGIN_PATHS.start":
 		"unauthenticated: the caller has no identity yet and nothing changes; the login is logged when a board member decides it (cli.login_approved, cli.login_denied)",
 	"http.ts:route GET CLI_LOGIN_PATHS.whereami": "read",
-	"crons.ts:cron purge expired CLI approval requests":
-		"housekeeping: deletes requests a week past expiry",
-	"crons.ts:cron purge CLI login rows whose session has ended":
-		"housekeeping: deletes spent login rows whose session has ended",
 };
 
 /** The predicate: a writer's text that matches this reaches the activity log. */

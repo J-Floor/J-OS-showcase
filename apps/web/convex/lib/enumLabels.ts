@@ -8,6 +8,7 @@ import { invariant } from "@j-os/result";
 import { CATEGORY_INFO } from "../notify/categories.ts";
 
 import { OUTCOME_LABEL, SLOT_LABEL } from "./activity/titles.ts";
+import { JOB_OUTCOME_LABEL } from "./jobNames.ts";
 import { PERK_CATEGORY_LABELS, PERK_REQUEST_STATUS_LABELS } from "./perks.ts";
 import { STAGE_LABEL, TIER_LABEL } from "./statusLabel.ts";
 import {
@@ -103,7 +104,7 @@ const FIELD_LABEL_SETS: Readonly<Record<string, readonly EnumLabels[]>> = {
 	days: [DAYS_LABELS],
 	fundingStage: [FUNDING_STAGE_LABELS],
 	module: [MODULE_LABELS],
-	outcome: [OUTCOME_LABEL],
+	outcome: [OUTCOME_LABEL, JOB_OUTCOME_LABEL],
 	productStage: [PRODUCT_STAGE_LABELS],
 	slot: [SLOT_LABEL],
 	stage: [STAGE_LABEL],

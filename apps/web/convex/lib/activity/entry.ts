@@ -116,6 +116,7 @@ type DetailsByKind = {
 	"cli.session_revoked": DetailsOf<"none">;
 	"cli.command_approved": DetailsOf<"none">;
 	"cli.command_denied": DetailsOf<"none">;
+	"system.job_run": DetailsOf<"job">;
 	"system.retention": DetailsOf<"count">;
 	"system.suggestions_received": DetailsOf<"count">;
 	"system.suggestions_purged": DetailsOf<"count">;

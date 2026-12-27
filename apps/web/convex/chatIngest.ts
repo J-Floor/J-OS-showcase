@@ -4,7 +4,6 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { logActivity } from "./lib/activity/log.ts";
 import {
 	CHAT_QUIET_MS,
 	DECIDED_RETENTION_MS,
@@ -27,6 +26,7 @@ import {
 	internalMutation,
 	internalQuery,
 } from "./lib/functions.ts";
+import { type JobResult, logJobRun } from "./lib/jobRun.ts";
 import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
 import { ACCESS_TIERS } from "./lib/roles.ts";
@@ -268,31 +268,29 @@ export const upsertSuggestions = internalMutation({
 				insertedByKind[input.kind] += 1;
 			}
 		}
-		if (inserted > 0) {
+		if (inserted > 0)
 			await notify(context, "chatSuggestionsReady", insertedByKind);
-			await logActivity(context, {
-				kind: "system.suggestions_received",
-				system: true,
-				details: { type: "count", count: inserted },
-			});
-		}
 		return { inserted, updated };
 	},
 });
 
+/** The bot's report after its nightly run: how the chat is doing, kept in one
+ *  row, and how the run went, which goes to the log. */
 export const recordHeartbeat = internalMutation({
 	args: { heartbeat: chatHeartbeat, now: v.number() },
 	handler: async (context, { heartbeat, now }) => {
 		const existing = await context.db.query("chatIngestStatus").first();
+		const { outcome, ...status } = heartbeat;
+		const row = { ...status, receivedAt: now };
 		await (existing
-			? context.db.replace(existing._id, {
-					...heartbeat,
-					receivedAt: now,
-				})
-			: context.db.insert("chatIngestStatus", {
-					...heartbeat,
-					receivedAt: now,
-				}));
+			? context.db.replace(existing._id, row)
+			: context.db.insert("chatIngestStatus", row));
+		const { event, congrats, opinion } = heartbeat.counts;
+		await logJobRun(context, {
+			job: "chatBot",
+			count: event + congrats + opinion,
+			...(outcome === "failed" && { failed: "incomplete" }),
+		});
 		return null;
 	},
 });
@@ -355,7 +353,7 @@ const FINE_AGAIN_COPY = {
 /** Board alert when the bot is logged out, goes silent, loses the chat or hears nothing; "resolved" when it is fine again. Same dedupe as the occupancy counter (`opsAlerts`). */
 export const checkHeartbeat = internalAction({
 	args: {},
-	handler: async (context): Promise<null> => {
+	handler: async (context): Promise<JobResult> => {
 		const { problem } = await context.runQuery(
 			internal.chatIngest.heartbeatState,
 			{ now: Date.now() }
@@ -375,7 +373,7 @@ export const checkHeartbeat = internalAction({
 				}),
 			})
 		);
-		return null;
+		return {};
 	},
 });
 
@@ -409,25 +407,15 @@ async function purgeBatch(
  *  suggestions nobody decided, 60 days after the bot first sent them. */
 export const purgeExpired = internalMutation({
 	args: { now: v.optional(v.number()) },
-	handler: async (context, { now = Date.now() }) => {
+	handler: async (context, { now = Date.now() }): Promise<JobResult> => {
 		const counts = [
 			await purgeBatch(context, "rejected", now - DECIDED_RETENTION_MS),
 			await purgeBatch(context, "done", now - DECIDED_RETENTION_MS),
 			await purgeBatch(context, "pending", now - PENDING_RETENTION_MS),
 		];
-		if (counts.some((count) => count === PURGE_BATCH))
-			await context.scheduler.runAfter(
-				0,
-				internal.chatIngest.purgeExpired,
-				{}
-			);
-		const deleted = counts.reduce((sum, count) => sum + count, 0);
-		if (deleted > 0)
-			await logActivity(context, {
-				kind: "system.suggestions_purged",
-				system: true,
-				details: { type: "count", count: deleted },
-			});
-		return { deleted };
+		return {
+			count: counts.reduce((sum, count) => sum + count, 0),
+			...(counts.some((count) => count === PURGE_BATCH) && { next: {} }),
+		};
 	},
 });

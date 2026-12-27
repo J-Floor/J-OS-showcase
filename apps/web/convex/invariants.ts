@@ -15,6 +15,7 @@ import {
 	violations,
 	type ViolationCode,
 } from "./lib/invariants.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import { displayName } from "./lib/names.ts";
 import { unwrap } from "./lib/result.ts";
 import { applyEventIfLegal } from "./lifecycle.ts";
@@ -213,11 +214,13 @@ export const check = internalAction({
 	args: {},
 	handler: async (
 		context
-	): Promise<{
-		healed: number;
-		violations: number;
-		decision: AlertDecision;
-	}> => {
+	): Promise<
+		JobResult & {
+			healed: number;
+			violations: number;
+			decision: AlertDecision;
+		}
+	> => {
 		const scan = await context.runMutation(
 			internal.invariants.healAndScan,
 			{}

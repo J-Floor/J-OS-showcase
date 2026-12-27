@@ -1,7 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it, vi } from "vitest";
 
-import { activityRowShape } from "../test-stubs/activityRowShape.ts";
+import { activityShapes } from "../test-stubs/activityRows.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 import { someoneIn } from "../test-stubs/someoneIn.ts";
 
@@ -273,6 +273,7 @@ describe("recordHeartbeat", () => {
 			connected: true,
 			loggedOut: false,
 			counts: { event: 1, congrats: 0, opinion: 2 },
+			outcome: "done" as const,
 		};
 		await backend.mutation(internal.chatIngest.recordHeartbeat, {
 			heartbeat,
@@ -362,7 +363,12 @@ describe("heartbeatState", () => {
 	it("is offline after 48 hours of silence and online before", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.mutation(internal.chatIngest.recordHeartbeat, {
-			heartbeat: { connected: true, loggedOut: false, counts: quiet },
+			heartbeat: {
+				connected: true,
+				loggedOut: false,
+				counts: quiet,
+				outcome: "done",
+			},
 			now: NOW,
 		});
 		expect(
@@ -380,7 +386,12 @@ describe("heartbeatState", () => {
 	it("is offline when the bot reports it was logged out", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.mutation(internal.chatIngest.recordHeartbeat, {
-			heartbeat: { connected: false, loggedOut: true, counts: quiet },
+			heartbeat: {
+				connected: false,
+				loggedOut: true,
+				counts: quiet,
+				outcome: "done",
+			},
 			now: NOW,
 		});
 		expect(
@@ -393,7 +404,12 @@ describe("heartbeatState", () => {
 	it("reports silence before the stale connection it last reported", async () => {
 		const backend = convexTest(schema, modules);
 		await backend.mutation(internal.chatIngest.recordHeartbeat, {
-			heartbeat: { connected: false, loggedOut: false, counts: quiet },
+			heartbeat: {
+				connected: false,
+				loggedOut: false,
+				counts: quiet,
+				outcome: "done",
+			},
 			now: NOW,
 		});
 		expect(
@@ -417,6 +433,7 @@ describe("heartbeatState", () => {
 					connected: true,
 					loggedOut: false,
 					counts: quiet,
+					outcome: "done",
 					...(lastMessageAt === undefined ? {} : { lastMessageAt }),
 				},
 				now: NOW,
@@ -468,7 +485,7 @@ function reportHeartbeat(
 	state: { connected: boolean; loggedOut: boolean }
 ) {
 	return backend.mutation(internal.chatIngest.recordHeartbeat, {
-		heartbeat: { ...state, counts: quietCounts },
+		heartbeat: { ...state, counts: quietCounts, outcome: "done" },
 		now: Date.now(),
 	});
 }
@@ -488,6 +505,7 @@ describe("checkHeartbeat", () => {
 				connected: true,
 				loggedOut: false,
 				counts: quietCounts,
+				outcome: "done",
 			},
 			now: Date.now() - 49 * 3_600_000,
 		});
@@ -499,6 +517,7 @@ describe("checkHeartbeat", () => {
 				connected: true,
 				loggedOut: false,
 				counts: { event: 0, congrats: 0, opinion: 0 },
+				outcome: "done",
 			},
 			now: Date.now(),
 		});
@@ -545,6 +564,7 @@ describe("checkHeartbeat", () => {
 				loggedOut: false,
 				lastMessageAt: Date.now() - 8 * 86_400_000,
 				counts: quietCounts,
+				outcome: "done",
 			},
 			now: Date.now(),
 		});
@@ -630,7 +650,7 @@ describe("purgeExpired", () => {
 				now: NOW,
 			}
 		);
-		expect(result).toEqual({ deleted: 3 });
+		expect(result).toEqual({ count: 3 });
 		const left = await backend.run((context) =>
 			context.db.query("chatSuggestions").collect()
 		);
@@ -641,7 +661,7 @@ describe("purgeExpired", () => {
 		).toEqual(["new-pending", "new-rejected", "old-approved"]);
 	});
 
-	it("schedules a follow-up run when a batch is full", async () => {
+	it("asks for another batch when a batch is full", async () => {
 		const backend = convexTest(schema, modules);
 		const day = 86_400_000;
 		await backend.run(async (context) => {
@@ -668,116 +688,42 @@ describe("purgeExpired", () => {
 			internal.chatIngest.purgeExpired,
 			{ now: NOW }
 		);
-		expect(result).toEqual({ deleted: PURGE_BATCH });
-		const jobs = await backend.run((context) =>
-			context.db.system.query("_scheduled_functions").collect()
-		);
-		expect(jobs.map((job) => job.name)).toContain(
-			"chatIngest:purgeExpired"
-		);
+		expect(result).toEqual({ count: PURGE_BATCH, next: {} });
 	});
 });
 
-describe("system log rows", () => {
-	it("logs one count row for the suggestions a batch inserts, and none for an update-only batch", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.mutation(internal.chatIngest.upsertSuggestions, {
-			suggestions: [event, { ...event, sourceKey: "event:msg-b" }],
-			now: NOW,
-		});
-		const received = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.suggestions_received")
-				)
-				.collect()
-		);
-		expect(received.map((row) => activityRowShape(row))).toEqual([
-			{
-				kind: "system.suggestions_received",
-				actor: "system",
-				actorId: undefined,
-				personId: undefined,
-				entity: undefined,
-				related: undefined,
-				label: undefined,
-				details: { type: "count", count: 2 },
-			},
-		]);
-		expect(received[0]?.actor).toBe("system");
-
-		await backend.mutation(internal.chatIngest.upsertSuggestions, {
-			suggestions: [event],
-			now: NOW + 1000,
-		});
-		const after = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.suggestions_received")
-				)
-				.collect()
-		);
-		expect(after).toHaveLength(1);
-	});
-
-	it("logs the count of expired suggestions it deletes, and nothing when it deletes none", async () => {
-		const backend = convexTest(schema, modules);
-		const day = 86_400_000;
-		await backend.run(async (context) => {
-			await context.db.insert("chatSuggestions", {
-				kind: "congrats",
-				payload: {
-					kind: "congrats",
-					congrats: {
-						founderName: "Ada Example",
-						quote: "We shipped",
-						milestoneType: "launch",
-					},
+describe("the bot's run in the system log", () => {
+	it.each([
+		["done", { outcome: "done", count: 3 }],
+		["failed", { outcome: "failed", reason: "incomplete" }],
+	] as const)(
+		"logs a %s run once, and keeps its outcome out of the status row",
+		async (outcome, details) => {
+			const backend = convexTest(schema, modules);
+			await backend.mutation(internal.chatIngest.recordHeartbeat, {
+				heartbeat: {
+					connected: true,
+					loggedOut: false,
+					counts: { event: 1, congrats: 2, opinion: 0 },
+					outcome,
 				},
-				citedMessages: cited,
-				confidence: 0.9,
-				firstSeenAt: NOW - 500 * day,
-				sourceKey: "old-one",
-				status: "rejected",
-				decidedAt: NOW - 31 * day,
+				now: NOW,
 			});
-		});
-		await backend.mutation(internal.chatIngest.purgeExpired, { now: NOW });
-		const rows = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.suggestions_purged")
-				)
-				.collect()
-		);
-		expect(rows.map((row) => activityRowShape(row))).toEqual([
-			{
-				kind: "system.suggestions_purged",
-				actor: "system",
-				actorId: undefined,
-				personId: undefined,
-				entity: undefined,
-				related: undefined,
-				label: undefined,
-				details: { type: "count", count: 1 },
-			},
-		]);
-		expect(rows[0]?.actor).toBe("system");
-
-		await backend.mutation(internal.chatIngest.purgeExpired, { now: NOW });
-		const again = await backend.run((context) =>
-			context.db
-				.query("activityLog")
-				.withIndex("by_kind_and_at", (range) =>
-					range.eq("kind", "system.suggestions_purged")
-				)
-				.collect()
-		);
-		expect(again).toHaveLength(1);
-	});
+			const shapes = await activityShapes(backend);
+			expect(shapes).toMatchObject([
+				{ kind: "system.job_run", actor: "system" },
+			]);
+			expect(shapes[0]?.details).toEqual({
+				type: "job",
+				job: "chatBot",
+				...details,
+			});
+			const status = await backend.run((context) =>
+				context.db.query("chatIngestStatus").first()
+			);
+			expect(status).not.toHaveProperty("outcome");
+		}
+	);
 });
 
 // --- Pictures: the bot's picture lands on the pending event with its key, and a

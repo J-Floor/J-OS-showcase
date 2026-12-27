@@ -43,6 +43,10 @@ The Convex backend. Read `_generated/ai/guidelines.md` first (see
 - **`.take()` only converges if the work shrinks the table.** Deleting rows does;
   patching them does not — a repeated `.take()` re-reads the same window forever.
   Paginate with a cursor when you are patching.
+- **A cron calls `jobs.run` with a job from `JOB_FUNCTIONS` (`jobs.ts`)**, which
+  writes the run to the system log. The job returns a `JobResult`: a batched job
+  returns `next` (the next batch's arguments) and never reschedules itself, and
+  a failure the job handles itself comes back as `failed`.
 - **Adding a required field rejects every existing row on deploy.** Loosening is
   always safe; tightening needs the data cleared first. Migration ordering that
   works: ship additive code → run the migration → flip the reads → remove the

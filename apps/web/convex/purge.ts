@@ -2,7 +2,6 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { logActivity } from "./lib/activity/log.ts";
 import { searchTextFor } from "./lib/activity/searchText.ts";
 import { eraseAuthRecords, eraseLogin } from "./lib/authRecords.ts";
 import { abandoned, purgeConfirmTokens } from "./lib/confirmToken.ts";
@@ -15,6 +14,7 @@ import {
 	unknownActor,
 } from "./lib/erasure.ts";
 import { internalMutation } from "./lib/functions.ts";
+import type { JobResult } from "./lib/jobRun.ts";
 import { displayName } from "./lib/names.ts";
 import {
 	documentsNaming,
@@ -65,7 +65,7 @@ function hasRoom(budget: { left: number }): boolean {
  */
 export const purgeUnverified = internalMutation({
 	args: {},
-	handler: async (context) => {
+	handler: async (context): Promise<JobResult & { tokens: number }> => {
 		const now = Date.now();
 		const prospects = await context.db
 			.query("people")
@@ -93,12 +93,6 @@ export const purgeUnverified = internalMutation({
 		}
 		const tokens = await purgeConfirmTokens(context, now, BATCH_SIZE);
 		await context.db.insert("purgeLog", { at: now, count });
-		if (count > 0)
-			await logActivity(context, {
-				kind: "system.prospects_purged",
-				system: true,
-				details: { type: "count", count },
-			});
 		return { count, tokens };
 	},
 });
