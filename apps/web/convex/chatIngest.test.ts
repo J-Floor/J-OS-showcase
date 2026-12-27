@@ -695,6 +695,7 @@ describe("purgeExpired", () => {
 describe("the bot's run in the system log", () => {
 	it.each([
 		["done", { outcome: "done", count: 3 }],
+		[undefined, { outcome: "done", count: 3 }],
 		["failed", { outcome: "failed", reason: "incomplete" }],
 	] as const)(
 		"logs a %s run once, and keeps its outcome out of the status row",
@@ -705,7 +706,7 @@ describe("the bot's run in the system log", () => {
 					connected: true,
 					loggedOut: false,
 					counts: { event: 1, congrats: 2, opinion: 0 },
-					outcome,
+					...(outcome !== undefined && { outcome }),
 				},
 				now: NOW,
 			});

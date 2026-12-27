@@ -50,10 +50,9 @@ describe("logActivity", () => {
 		const backend = convexTest(schema, modules);
 		const row = await backend.run(async (context) => {
 			const id = await logActivity(context, {
-				kind: "system.retention",
+				kind: "system.job_run",
 				system: true,
-				label: "Door log",
-				details: { type: "count", count: 3 },
+				details: { type: "job", job: "doorLog", outcome: "done" },
 			});
 			return context.db.get(id);
 		});
@@ -209,10 +208,9 @@ describe("logActivity under a CLI identity", () => {
 			.withIdentity({ subject: "user-1", client: "web" })
 			.run(async (context) => {
 				const id = await logActivity(context, {
-					kind: "system.retention",
+					kind: "system.job_run",
 					system: true,
-					label: "Door log",
-					details: { type: "count", count: 1 },
+					details: { type: "job", job: "doorLog", outcome: "done" },
 				});
 				return context.db.get(id);
 			});
@@ -264,15 +262,14 @@ describe("logActivity search text", () => {
 		const backend = convexTest(schema, modules);
 		const row = await backend.run(async (context) => {
 			const id = await logActivity(context, {
-				kind: "system.retention",
+				kind: "system.job_run",
 				system: true,
-				label: "Door log",
-				details: { type: "count", count: 3 },
+				details: { type: "job", job: "doorLog", outcome: "done" },
 			});
 			return context.db.get(id);
 		});
 		expect(row?.searchText).toBe(
-			"cleaned up old entries door log leaned eaned aned ned ed ld ntries tries ries ies es oor or og"
+			"job run old door log cleanup done ob un ld oor or og leanup eanup anup nup up one ne"
 		);
 	});
 });

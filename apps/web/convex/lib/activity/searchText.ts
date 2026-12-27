@@ -93,10 +93,6 @@ export const KIND_WORDS: Record<ActivityKind, string> = {
 	"chatSuggestion.deleted": "chat suggestion deleted",
 	// system
 	"system.job_run": "job run",
-	"system.retention": "cleaned up old entries",
-	"system.suggestions_received": "chat suggestions received",
-	"system.suggestions_purged": "chat suggestions purged old",
-	"system.prospects_purged": "applicants purged old",
 	// cli
 	"cli.login_approved": "approved cli login sign-in",
 	"cli.login_denied": "denied cli login sign-in",

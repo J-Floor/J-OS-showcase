@@ -71,7 +71,7 @@ export const ICONS = {
 	transition: "trending_flat",
 	merged: "merge",
 	tv: "tv",
-	cleanup: "history",
+	job: "history",
 	musicOn: "music_note",
 	musicOff: "music_off",
 	zurichTheme: "partly_cloudy_day",

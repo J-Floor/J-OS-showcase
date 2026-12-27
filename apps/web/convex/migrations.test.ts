@@ -1,14 +1,12 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 
-import { activityRows } from "../test-stubs/activityRows.ts";
 import { withAuthComponents } from "../test-stubs/authComponents.ts";
 import { seedLogin } from "../test-stubs/logins.ts";
 import { runAndCollectLogs } from "../test-stubs/runAndCollectLogs.ts";
 import { scheduledJobs } from "../test-stubs/scheduledJobs.ts";
 
 import { internal } from "./_generated/api";
-import { logActivity } from "./lib/activity/log.ts";
 import { normalizeEmail } from "./lib/emailAddress.ts";
 import { MIGRATION_PAGE_SIZE } from "./lib/migrationPaging.ts";
 import schema from "./schema.ts";
@@ -463,83 +461,5 @@ describe("linkAuthUsers", () => {
 			}
 		);
 		expect(again).toMatchObject({ linked: 0, unchanged: 1 });
-	});
-});
-
-describe("rewriteOldJobRows", () => {
-	it("turns each old count row into a job run, leaves other rows, and re-runs as a no-op", async () => {
-		const backend = convexTest(schema, modules);
-		const old = [
-			{ kind: "system.retention", label: "Door log" },
-			{ kind: "system.retention", label: "Wi-Fi opens" },
-			{ kind: "system.retention", label: "System log" },
-			{ kind: "system.suggestions_received" },
-			{ kind: "system.suggestions_purged" },
-			{ kind: "system.prospects_purged" },
-		] as const;
-		await backend.run(async (context) => {
-			for (const row of [...old, { kind: "system.retention" } as const])
-				await logActivity(context, {
-					...row,
-					system: true,
-					details: { type: "count", count: 4 },
-				});
-			await logActivity(context, {
-				kind: "system.job_run",
-				system: true,
-				details: { type: "job", job: "weather", outcome: "failed" },
-			});
-		});
-		const before = await activityRows(backend);
-		const migrate = internal.migrations.rewriteOldJobRows;
-		expect(await backend.mutation(migrate, { dryRun: true })).toMatchObject(
-			{ rewritten: 6, unknown: 1, isDone: true }
-		);
-		expect(await activityRows(backend)).toEqual(before);
-
-		await backend.mutation(migrate, {});
-		const rows = await activityRows(backend);
-		expect(
-			rows
-				.slice(0, old.length)
-				.map((row) => [row.kind, row.label, row.details])
-		).toEqual(
-			[
-				"doorLog",
-				"wifiOpens",
-				"systemLog",
-				"chatBot",
-				"chatSuggestions",
-				"applicants",
-			].map((job) => [
-				"system.job_run",
-				undefined,
-				{ type: "job", job, outcome: "done", count: 4 },
-			])
-		);
-		expect(rows[0]?.searchText).toContain("cleanup");
-		expect(rows.slice(old.length)).toEqual(before.slice(old.length));
-		expect(await backend.mutation(migrate, { dryRun: true })).toMatchObject(
-			{ rewritten: 0 }
-		);
-	});
-
-	it("walks every page by itself", async () => {
-		const backend = convexTest(schema, modules);
-		await backend.run(async (context) => {
-			for (let index = 0; index <= MIGRATION_PAGE_SIZE; index++)
-				await logActivity(context, {
-					kind: "system.prospects_purged",
-					system: true,
-					details: { type: "count", count: 1 },
-				});
-		});
-		await runAndCollectLogs(backend, () =>
-			backend.mutation(internal.migrations.rewriteOldJobRows, {})
-		);
-		const rows = await activityRows(backend);
-		expect(new Set(rows.map((row) => row.kind))).toEqual(
-			new Set(["system.job_run"])
-		);
 	});
 });

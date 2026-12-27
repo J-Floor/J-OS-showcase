@@ -296,10 +296,6 @@ const TITLE_BY_KIND: Record<ActivityKind, (entry: TitleSource) => string> = {
 	// system
 	"system.job_run": (entry) =>
 		entry.details.type === "job" ? jobTitle(entry.details) : UNKNOWN_TITLE,
-	"system.retention": constant("Cleaned up old entries"),
-	"system.suggestions_received": constant("Received chat suggestions"),
-	"system.suggestions_purged": constant("Purged old chat suggestions"),
-	"system.prospects_purged": constant("Purged old applicants"),
 };
 
 /** The title a row with no title of its own reads: a kind this build does not know (written by a

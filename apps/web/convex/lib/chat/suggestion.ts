@@ -126,7 +126,9 @@ export const chatStatus = v.object({
 /** What the bot posts after a run: its status, and whether the run finished. */
 export const chatHeartbeat = v.object({
 	...chatStatus.fields,
-	outcome: v.union(v.literal("done"), v.literal("failed")),
+	// Absent from a bot released before 2026-12-27. Make it required once the
+	// bot's server runs a newer release.
+	outcome: v.optional(v.union(v.literal("done"), v.literal("failed"))),
 });
 
 /** The stored event payload: zoned times. `matchedEventId` is set by Convex
@@ -481,6 +483,10 @@ export function parseBatch(value: unknown): ParsedBatch | null {
 	return { suggestions: read, skipped: suggestions.length - read.length };
 }
 
+function isOptionalOutcome(value: unknown): value is ChatHeartbeat["outcome"] {
+	return value === undefined || value === "done" || value === "failed";
+}
+
 /** The counts of a heartbeat, rebuilt from the known kinds, else null. */
 function readCounts(value: unknown): SuggestionCounts | null {
 	if (!isObject(value)) return null;
@@ -500,14 +506,14 @@ export function parseHeartbeat(value: unknown): ChatHeartbeat | null {
 		!isOptionalNumber(value.lastMessageAt) ||
 		!isOptionalNumber(value.lastRunAt) ||
 		counts === null ||
-		(value.outcome !== "done" && value.outcome !== "failed")
+		!isOptionalOutcome(value.outcome)
 	)
 		return null;
 	return {
-		outcome: value.outcome,
 		connected: value.connected,
 		loggedOut: value.loggedOut,
 		...definedOnly(value, ["lastMessageAt", "lastRunAt"]),
+		...(value.outcome !== undefined && { outcome: value.outcome }),
 		counts,
 	};
 }

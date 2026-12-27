@@ -253,24 +253,6 @@ describe("entryBody per module group", () => {
 		});
 		expect(`${entry.title} ${entry.detail ?? ""}`).not.toContain("Ada");
 	});
-
-	it("words a system retention row with its count and no person", () => {
-		const entry = entryBody(
-			row({
-				kind: "system.retention",
-				module: "system",
-				actor: "system",
-				actorName: undefined,
-				details: { type: "count", count: 12 },
-			})
-		);
-		expect(entry).toMatchObject({
-			kind: "Jobs",
-			actor: "System",
-			title: "Cleaned up old entries",
-			detail: "12 removed",
-		});
-	});
 });
 
 describe("entryBody actor and subject", () => {
@@ -587,11 +569,11 @@ describe("entryBody sentence parts", () => {
 	it("names a system row's actor System", () => {
 		const entry = entryBody(
 			row({
-				kind: "system.retention",
+				kind: "system.job_run",
 				module: "system",
 				actor: "system",
 				actorName: undefined,
-				details: { type: "count", count: 3 },
+				details: { type: "job", job: "doorLog", outcome: "done" },
 			})
 		);
 		expect(entry).toMatchObject({ actor: "System", feature: "Jobs" });
@@ -1086,23 +1068,6 @@ describe("entryBody subjectless sentences", () => {
 			title: "Weather check failed",
 			actor: "System",
 			detail: "The service did not answer",
-		});
-	});
-
-	it("words a system job as System and its verb, with the count as detail", () => {
-		const entry = entryBody(
-			row({
-				kind: "system.retention",
-				module: "system",
-				actor: "system",
-				actorName: undefined,
-				details: { type: "count", count: 3 },
-			})
-		);
-		expect(entry).toMatchObject({
-			actor: "System",
-			verb: "cleaned up old entries",
-			detail: "3 removed",
 		});
 	});
 

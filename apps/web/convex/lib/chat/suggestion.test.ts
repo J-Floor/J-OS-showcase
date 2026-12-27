@@ -258,6 +258,12 @@ describe("parseHeartbeat", () => {
 		expect(parseHeartbeat(heartbeat)).not.toBe(heartbeat);
 	});
 
+	it("takes the report of a bot from before outcomes", () => {
+		const parsed = parseHeartbeat({ ...heartbeat, outcome: undefined });
+		expect(parsed).toMatchObject({ connected: true });
+		expect(parsed).not.toHaveProperty("outcome");
+	});
+
 	it("rejects a missing counts object and a wrong type", () => {
 		expect(parseHeartbeat({ ...heartbeat, counts: undefined })).toBeNull();
 		expect(parseHeartbeat({ ...heartbeat, connected: "yes" })).toBeNull();

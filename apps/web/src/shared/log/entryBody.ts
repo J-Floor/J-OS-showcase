@@ -91,12 +91,10 @@ function joined(...parts: (string | undefined)[]): string | undefined {
 	return present.length === 0 ? undefined : present.join(" — ");
 }
 
-/** What a move ("from → to") or a system job's count adds to its row;
- *  undefined for other details. */
+/** What a move ("from → to") adds to its row; undefined for other details. */
 function extraOf(details: ActivityDetails): string | undefined {
 	if (details.type === "move")
 		return `${String(details.from)} → ${String(details.to)}`;
-	if (details.type === "count") return `${String(details.count)} removed`;
 	return undefined;
 }
 
@@ -184,17 +182,6 @@ const updated = withDetail(fieldsOf);
 
 /** A move: the label, then from → to. */
 const moved = withDetail(extraOf);
-
-/** A builder for a system job: its counts, which the row carries. */
-function counted(icon: string, verb: string): (entry: LogEntry) => Body {
-	return (entry) =>
-		part(entry, {
-			icon,
-			verb,
-			subjectless: true,
-			detail: extraOf(entry.details),
-		});
-}
 
 /** Why a job's run failed; undefined for a run that did not. */
 function jobReasonOf(details: ActivityDetails): string | undefined {
@@ -555,19 +542,9 @@ export const ENTRY_BODY_BY_KIND: Record<
 	// system
 	"system.job_run": (entry) =>
 		part(entry, {
-			icon: ICONS.settings,
+			icon: ICONS.job,
 			detail: jobReasonOf(entry.details),
 		}),
-	"system.retention": counted(ICONS.cleanup, "cleaned up old entries"),
-	"system.suggestions_received": counted(
-		ICONS.chat,
-		"received chat suggestions"
-	),
-	"system.suggestions_purged": counted(
-		ICONS.chat,
-		"purged old chat suggestions"
-	),
-	"system.prospects_purged": counted(ICONS.person, "purged old applicants"),
 };
 
 /** The step a board task or onboarding step completed, as recorded. */

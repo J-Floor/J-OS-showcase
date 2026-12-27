@@ -117,10 +117,6 @@ type DetailsByKind = {
 	"cli.command_approved": DetailsOf<"none">;
 	"cli.command_denied": DetailsOf<"none">;
 	"system.job_run": DetailsOf<"job">;
-	"system.retention": DetailsOf<"count">;
-	"system.suggestions_received": DetailsOf<"count">;
-	"system.suggestions_purged": DetailsOf<"count">;
-	"system.prospects_purged": DetailsOf<"count">;
 };
 
 /** Kinds missing from `DetailsByKind`, or keys it has that no kind has.

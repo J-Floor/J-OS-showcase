@@ -402,7 +402,6 @@ export const activityDetails = v.union(
 	}),
 	v.object({ type: v.literal("perkRequest"), status: perkRequestStatus }),
 	v.object({ type: v.literal("chat"), suggestionKind }),
-	v.object({ type: v.literal("count"), count: v.number() }),
 	v.object({
 		type: v.literal("job"),
 		// A key of JOB_LABEL. A plain string, so a retired job's rows stay valid.

@@ -5,9 +5,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
-import type { ActivityKind } from "./lib/activity/kinds.ts";
 import { logActivity } from "./lib/activity/log.ts";
-import { searchTextFor } from "./lib/activity/searchText.ts";
 import { authUsersPage } from "./lib/authRecords.ts";
 import { compliance } from "./lib/derive.ts";
 import {
@@ -16,7 +14,6 @@ import {
 	peopleByEmail,
 } from "./lib/emailAddress.ts";
 import { internalMutation } from "./lib/functions.ts";
-import type { JobName } from "./lib/jobNames.ts";
 import { onboardingWithoutStep } from "./lib/lifecycle.ts";
 import { type LinkOutcome, linkLogin } from "./lib/linkLogin.ts";
 import {
@@ -354,89 +351,6 @@ export const linkAuthUsers = internalMutation({
 			isDone: page.isDone,
 			continueCursor: page.continueCursor,
 			dryRun: dryRun === true,
-		};
-	},
-});
-
-/** The job each old count row belongs to; `system.retention` tells its job by
- *  its label. */
-const JOB_BY_OLD_KIND: Partial<Record<ActivityKind, JobName>> = {
-	"system.suggestions_received": "chatBot",
-	"system.suggestions_purged": "chatSuggestions",
-	"system.prospects_purged": "applicants",
-};
-const JOB_BY_RETENTION_LABEL: Record<string, JobName> = {
-	"Door log": "doorLog",
-	"Wi-Fi opens": "wifiOpens",
-	"System log": "systemLog",
-};
-
-function jobOfOldRow(row: Doc<"activityLog">): JobName | undefined {
-	return row.kind === "system.retention"
-		? JOB_BY_RETENTION_LABEL[row.label ?? ""]
-		: JOB_BY_OLD_KIND[row.kind];
-}
-
-/**
- * One-off: rewrite the count rows of the four old system kinds to
- * `system.job_run`, so the old kinds can go. A row whose job is not known is
- * left and counted in `unknown`. Re-running finds nothing. Paged and dry-run
- * as `PAGED_MIGRATION_ARGS` describes:
- *
- *   bunx convex run migrations:rewriteOldJobRows '{"dryRun":true}' --prod
- *   bunx convex run migrations:rewriteOldJobRows --prod
- *   bunx convex run migrations:rewriteOldJobRows '{"dryRun":true}' --prod  # 0 rewritten and 0 unknown, every page
- */
-export const rewriteOldJobRows = internalMutation({
-	args: PAGED_MIGRATION_ARGS,
-	handler: async (context, { cursor, dryRun }) => {
-		const page = await context.db
-			.query("activityLog")
-			.withIndex("by_module_and_at", (range) =>
-				range.eq("module", "system")
-			)
-			.paginate({
-				cursor: cursor ?? null,
-				numItems: MIGRATION_PAGE_SIZE,
-			});
-		let rewritten = 0;
-		let unknown = 0;
-		for (const row of page.page) {
-			if (row.details.type !== "count") continue;
-			const job = jobOfOldRow(row);
-			if (job === undefined) {
-				unknown++;
-				continue;
-			}
-			rewritten++;
-			if (dryRun === true) continue;
-			const next = {
-				kind: "system.job_run" as const,
-				label: undefined,
-				details: {
-					type: "job" as const,
-					job,
-					outcome: "done" as const,
-					count: row.details.count,
-				},
-			};
-			await context.db.patch(row._id, {
-				...next,
-				searchText: await searchTextFor(context, next),
-			});
-		}
-		if (dryRun !== true && !page.isDone) {
-			await context.scheduler.runAfter(
-				0,
-				internal.migrations.rewriteOldJobRows,
-				{ cursor: page.continueCursor }
-			);
-		}
-		return {
-			rewritten,
-			unknown,
-			isDone: page.isDone,
-			continueCursor: page.continueCursor,
 		};
 	},
 });
