@@ -17,6 +17,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 export const SPINDLE_BINARY_CACHE_DIRECTORY = join(".cache", "spindle");
+export const SPINDLE_SESSIONS_DIRECTORY_NAME = "sessions";
 export const SPINDLE_PLUGINS_CACHE_DIRECTORY = join(
 	".cache",
 	"spindle-plugins"

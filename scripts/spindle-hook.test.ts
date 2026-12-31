@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
 import {
 	chmodSync,
 	mkdirSync,
@@ -22,6 +23,7 @@ import {
 	isSpindleStatuslineCommand,
 	normalizeDelegatedExitCode,
 	readUserClaudeStatuslineCommand,
+	recordSessionFromHook,
 	resolveSpindle,
 	shouldAutoInstallForEvent,
 	SPINDLE_MISSING_PATH_NOTE,
@@ -33,6 +35,10 @@ import {
 	type SpindlePin,
 } from "./spindle/fetch.ts";
 import { SPINDLE_PLUGINS_MARKER } from "./spindle/locate.ts";
+import {
+	hasSpindleHookSession,
+	sessionMarkerPath,
+} from "./spindle/sessionMarker.ts";
 
 const HOOK_SCRIPT = path.join(import.meta.dir, "spindle-hook.ts");
 const CLI_SCRIPT = path.join(import.meta.dir, "spindle-cli.ts");
@@ -81,6 +87,7 @@ function runHookCli(
 	const environment: Record<string, string> = {
 		PATH: process.env.PATH ?? "",
 		HOME: options.cwd ?? REPO_ROOT,
+		USERPROFILE: options.cwd ?? REPO_ROOT,
 	};
 	const extraEntries = Object.entries(options.env ?? {});
 	for (const [key, value] of extraEntries) {
@@ -882,5 +889,85 @@ describe("spindle-hook CLI delegation and fail-closed behavior", () => {
 			cwd: root,
 		});
 		expect(statusline).toEqual({ code: 0, stdout: "", stderr: "" });
+	});
+
+	test("records session markers on session-start, pre-tool-use, and post-tool-use while forwarding stdin", () => {
+		const root = makeTemporaryRoot();
+		recordSessionFromHook(
+			"agy",
+			"session-start",
+			JSON.stringify({
+				conversationId: "agy-conv-1",
+				rootConversationId: "agy-root-1",
+			}),
+			{
+				repoRoot: root,
+				env: { ANTIGRAVITY_CONVERSATION_ID: "agy-env-1" },
+			}
+		);
+		expect(hasSpindleHookSession(root, "agy", "agy-conv-1")).toBe(true);
+		expect(hasSpindleHookSession(root, "agy", "agy-root-1")).toBe(true);
+		expect(hasSpindleHookSession(root, "agy", "agy-env-1")).toBe(true);
+
+		recordSessionFromHook(
+			"codex",
+			"post-tool-use",
+			JSON.stringify({ session_id: "codex-stdin-1" }),
+			{
+				repoRoot: root,
+				env: { CODEX_THREAD_ID: "codex-env-1" },
+			}
+		);
+		expect(hasSpindleHookSession(root, "codex", "codex-stdin-1")).toBe(
+			true
+		);
+		expect(hasSpindleHookSession(root, "codex", "codex-env-1")).toBe(true);
+
+		// Non-lifecycle events like statusline/stop do not write session markers.
+		recordSessionFromHook(
+			"claude",
+			"stop",
+			JSON.stringify({ session_id: "claude-stop-ignored" }),
+			{ repoRoot: root, env: {} }
+		);
+		expect(
+			hasSpindleHookSession(root, "claude", "claude-stop-ignored")
+		).toBe(false);
+
+		// End-to-end CLI: Claude session-start exit 3 (normalized to 0) records the marker
+		// AND forwards stdin verbatim; a failing hook does NOT record a marker.
+		const suffix = randomUUID();
+		const okSession = `test-claude-ok-${suffix}`;
+		const failSession = `test-claude-fail-${suffix}`;
+		const okMarker = sessionMarkerPath(REPO_ROOT, "claude", okSession);
+		const failMarker = sessionMarkerPath(REPO_ROOT, "claude", failSession);
+		temporaryRoots.push(okMarker, failMarker);
+
+		const okFake = makeFakeSpindle(
+			root,
+			'body=$(cat); printf "IN=%s\\n" "$body"; exit 3'
+		);
+		const okPayload = JSON.stringify({ session_id: okSession });
+		const okResult = runHookCli("claude", "session-start", {
+			stdin: okPayload,
+			env: { SPINDLE_BIN: okFake },
+			cwd: root,
+		});
+		expect(okResult.code).toBe(0);
+		expect(okResult.stdout).toContain(`IN=${okPayload}`);
+		expect(hasSpindleHookSession(REPO_ROOT, "claude", okSession)).toBe(
+			true
+		);
+
+		const failFake = makeFakeSpindle(root, "exit 2");
+		const failResult = runHookCli("claude", "pre-tool-use", {
+			stdin: JSON.stringify({ session_id: failSession }),
+			env: { SPINDLE_BIN: failFake },
+			cwd: root,
+		});
+		expect(failResult.code).toBe(2);
+		expect(hasSpindleHookSession(REPO_ROOT, "claude", failSession)).toBe(
+			false
+		);
 	});
 });

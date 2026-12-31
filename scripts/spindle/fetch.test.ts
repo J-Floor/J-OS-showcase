@@ -30,6 +30,10 @@ import {
 	locateInstalledSpindle,
 	SPINDLE_PLUGINS_MARKER,
 } from "./locate.ts";
+import {
+	hasSpindleHookSession,
+	recordSpindleHookSession,
+} from "./sessionMarker.ts";
 
 const temporaryRoots: string[] = [];
 
@@ -230,6 +234,7 @@ describe("spindle binary pin resolution", () => {
 			"current.exe.in-flight.tmp"
 		);
 		writeFileSync(concurrentStagingLink, "in-flight");
+		recordSpindleHookSession(root, "claude", "active-session-survives");
 
 		const pin = makePin({
 			platforms: {
@@ -266,6 +271,9 @@ describe("spindle binary pin resolution", () => {
 		}
 		expect(existsSync(staleDirectory)).toBe(false);
 		expect(existsSync(concurrentStagingLink)).toBe(true);
+		expect(
+			hasSpindleHookSession(root, "claude", "active-session-survives")
+		).toBe(true);
 	});
 });
 

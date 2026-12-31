@@ -4,7 +4,8 @@
  * (tsrs, tsrs-lint, gale, turbo-test) all run at the same time. One line is
  * printed for each tool installed, and one for each tool with no build here
  * or whose pin is out of date (the message says what to do). A failure is one
- * warning on stderr. The exit code is always 0: `bun install` never fails here.
+ * warning on stderr. The exit code is 0 unless an unhooked agent session is
+ * detected after install (forcing a fresh session so Spindle hooks activate).
  *
  * Nothing runs with `JOS_SKIP_TOOL_FETCH=1`.
  *
@@ -17,8 +18,9 @@
  * type imports. Every package it fetches from is imported inside a step, so a
  * missing dependency fails that step alone. Results are read with their
  * methods and promises are handled with `then`, so the hook needs no
- * `neverthrow` at run time. `runAtInstall` catches whatever is left, and the
- * entry point never sets an exit code.
+ * `neverthrow` at run time. `runAtInstall` catches whatever is left; the
+ * entry point exits non-zero only when an unhooked agent session is detected
+ * after tool installation.
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -207,6 +209,54 @@ function legacyPluginsStep(): ToolFetch {
 	};
 }
 
+function agyStatuslineStep(): ToolFetch {
+	return {
+		name: "agy-statusline",
+		command: "bun scripts/install-tools.ts",
+		fetch: () =>
+			import("./spindle/fetch.ts").then((spindle) =>
+				spindle
+					.ensureAgyStatuslineConfigured()
+					.map((outcome): ToolOutcome =>
+						outcome.changed
+							? {
+									status: "installed",
+									line: `agy-statusline: configured ${outcome.settingsPath}`,
+								}
+							: {
+									status: "already there",
+									line: "agy-statusline: already configured",
+								}
+					)
+					.mapErr((reason) => `agy-statusline: ${reason}`)
+			),
+	};
+}
+
+function codexStatuslineStep(): ToolFetch {
+	return {
+		name: "codex-statusline",
+		command: "bun scripts/install-tools.ts",
+		fetch: () =>
+			import("./spindle/fetch.ts").then((spindle) =>
+				spindle
+					.ensureCodexStatuslineConfigured()
+					.map((outcome): ToolOutcome =>
+						outcome.changed
+							? {
+									status: "installed",
+									line: `codex-statusline: configured ${outcome.configPath}`,
+								}
+							: {
+									status: "already there",
+									line: "codex-statusline: already configured",
+								}
+					)
+					.mapErr((reason) => `codex-statusline: ${reason}`)
+			),
+	};
+}
+
 function externalTools(): ToolFetch[] {
 	return [
 		lintBinary("tsrs"),
@@ -261,12 +311,51 @@ function externalTools(): ToolFetch[] {
 				)
 		),
 		legacyPluginsStep(),
+		agyStatuslineStep(),
+		codexStatuslineStep(),
 	];
 }
 
 /** Every tool the hook fetches. A native load failure is one failing step. */
 export function allTools(): Promise<ToolFetch[]> {
 	return nativeTools().then((native) => [...native, ...externalTools()]);
+}
+
+/**
+ * Checks whether an unhooked agent session ran `bun install` after Spindle was
+ * installed. Lazily imports `./spindle/sessionMarker.ts` so a standalone copy
+ * of this script without siblings still exits cleanly.
+ */
+export function checkUnregisteredSessionAtInstall(
+	repositoryRoot: string,
+	environment: Record<string, string | undefined>,
+	log: Log,
+	options: { copyToClipboard?: (text: string) => boolean } = {}
+): Promise<boolean> {
+	if (environment[SKIP_VARIABLE] === "1") return Promise.resolve(false);
+	return import("./spindle/sessionMarker.ts")
+		.then((marker) => {
+			const unregistered = marker.detectUnregisteredAgentSession(
+				repositoryRoot,
+				environment
+			);
+			if (unregistered === undefined) return false;
+			const message = marker.notifySessionRestart(
+				repositoryRoot,
+				unregistered.agent,
+				{
+					env: environment,
+					...(options.copyToClipboard === undefined
+						? {}
+						: { copyToClipboard: options.copyToClipboard }),
+				}
+			);
+			log.warn(
+				`\n========================================================================\nERROR: ${message}\n========================================================================\n`
+			);
+			return true;
+		})
+		.catch(() => false);
 }
 
 if (import.meta.main) {
@@ -280,12 +369,22 @@ if (import.meta.main) {
 	};
 	const stepOutput = process.env.GITHUB_OUTPUT;
 	runAtInstall(process.env, allTools, log)
-		.then((result) => {
-			if (!stepOutput || result === "skipped") return;
-			appendFileSync(
-				stepOutput,
-				`tools-complete=${result === "complete"}\n`
+		.then(async (result) => {
+			if (stepOutput && result !== "skipped") {
+				appendFileSync(
+					stepOutput,
+					`tools-complete=${result === "complete"}\n`
+				);
+			}
+			if (result === "skipped") return;
+			const isBlocked = await checkUnregisteredSessionAtInstall(
+				REPO_ROOT,
+				process.env,
+				log
 			);
+			if (isBlocked) {
+				process.exitCode = 1;
+			}
 		})
 		.catch(() => null);
 }

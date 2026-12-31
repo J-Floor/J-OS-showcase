@@ -32,6 +32,10 @@ import {
 	discoverWorkspaces,
 	type WorkspacePackage,
 } from "./affected/workspaces.ts";
+import {
+	detectUnregisteredAgentSession,
+	notifySessionRestart,
+} from "./spindle/sessionMarker.ts";
 
 const FAILED_EXIT = 1;
 
@@ -168,4 +172,17 @@ async function main(): Promise<number> {
 }
 
 installInterruptHandler();
-process.exitCode = await main();
+const unregisteredSession = detectUnregisteredAgentSession(
+	repositoryRoot,
+	process.env
+);
+if (unregisteredSession === undefined) {
+	process.exitCode = await main();
+} else {
+	console.error(
+		notifySessionRestart(repositoryRoot, unregisteredSession.agent, {
+			env: process.env,
+		})
+	);
+	process.exitCode = FAILED_EXIT;
+}

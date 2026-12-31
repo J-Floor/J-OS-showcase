@@ -18,6 +18,8 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
+import { ensureAgyStatusline } from "./spindle/agyStatusline.ts";
+import { ensureCodexStatusline } from "./spindle/codexStatusline.ts";
 import {
 	describeSpindleFetchError,
 	downloadSpindleBinary,
@@ -32,6 +34,10 @@ import {
 	readSpindlePin,
 	type SpindlePin,
 } from "./spindle/locate.ts";
+import {
+	extractHookSessionIds,
+	recordSpindleHookSession,
+} from "./spindle/sessionMarker.ts";
 
 export type HookAgent = "claude" | "agy" | "codex";
 export type HookEvent =
@@ -463,21 +469,63 @@ function runDelegated(
 	return { ok: true, exitCode: spawned.status, stdout };
 }
 
-async function readAgySessionStdin(
+function shouldRecordSessionEvent(event: HookEvent): boolean {
+	return (
+		event === "session-start" ||
+		event === "pre-tool-use" ||
+		event === "post-tool-use"
+	);
+}
+
+function parseHookStdinJson(stdinText: string): unknown {
+	if (stdinText.trim() === "") return undefined;
+	// oxlint-disable-next-line no-try -- builtins only; non-JSON stdin is ignored when extracting session IDs
+	try {
+		return JSON.parse(stdinText);
+	} catch {
+		return undefined;
+	}
+}
+
+export function recordSessionFromHook(
+	agent: HookAgent,
+	event: HookEvent,
+	stdinText: string,
+	options: {
+		repoRoot?: string;
+		env?: Record<string, string | undefined>;
+	} = {}
+): void {
+	if (!shouldRecordSessionEvent(event)) return;
+	const repositoryRoot = options.repoRoot ?? REPO_ROOT;
+	const environment = options.env ?? process.env;
+	const parsed = parseHookStdinJson(stdinText);
+	for (const sessionId of extractHookSessionIds(agent, parsed, environment)) {
+		recordSpindleHookSession(repositoryRoot, agent, sessionId);
+	}
+}
+
+async function readHookStdin(
 	agent: HookAgent,
 	event: HookEvent
 ): Promise<{
 	stdinBuffer?: Uint8Array;
+	stdinText: string;
 	agyContext: AgySessionContext;
 }> {
-	if (agent !== "agy" || event !== "session-start") {
+	if (!shouldRecordSessionEvent(event)) {
 		return {
+			stdinText: "",
 			agyContext: { isPreInvocation: false, invocationNumber: 0 },
 		};
 	}
 	const stdinBuffer = await Bun.stdin.bytes();
-	const text = new TextDecoder().decode(stdinBuffer);
-	return { stdinBuffer, agyContext: inspectAgySessionInput(text) };
+	const stdinText = new TextDecoder().decode(stdinBuffer);
+	const agyContext =
+		agent === "agy" && event === "session-start"
+			? inspectAgySessionInput(stdinText)
+			: { isPreInvocation: false, invocationNumber: 0 };
+	return { stdinBuffer, stdinText, agyContext };
 }
 
 function shouldAttachMissingPathNote(
@@ -491,6 +539,19 @@ function shouldAttachMissingPathNote(
 	return !(agent === "agy" && agyContext.isPreInvocation);
 }
 
+function ensureHarnessStatusline(
+	agent: HookAgent,
+	event: HookEvent,
+	agyContext: AgySessionContext
+): void {
+	if (event !== "session-start") return;
+	if (agent === "agy" && !agyContext.isPreInvocation) {
+		ensureAgyStatusline();
+	} else if (agent === "codex") {
+		ensureCodexStatusline();
+	}
+}
+
 async function runCli(
 	agentArgument: string | undefined,
 	eventArgument: string | undefined
@@ -501,7 +562,11 @@ async function runCli(
 		return 0;
 	}
 
-	const { stdinBuffer, agyContext } = await readAgySessionStdin(agent, event);
+	const { stdinBuffer, stdinText, agyContext } = await readHookStdin(
+		agent,
+		event
+	);
+	ensureHarnessStatusline(agent, event, agyContext);
 	const failOptions: FailClosedOptions = {
 		isPreInvocation: agyContext.isPreInvocation,
 	};
@@ -550,6 +615,9 @@ async function runCli(
 		event,
 		delegated.exitCode
 	);
+	if (normalizedExitCode === 0) {
+		recordSessionFromHook(agent, event, stdinText);
+	}
 	if (shouldAppendPathNote) {
 		const stdout = delegated.stdout ?? "";
 		process.stdout.write(

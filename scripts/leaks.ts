@@ -1,4 +1,8 @@
 import { checkLeaks } from "./mirror/leakCheck.ts";
+import {
+	detectUnregisteredAgentSession,
+	notifySessionRestart,
+} from "./spindle/sessionMarker.ts";
 
 const LEAKS_TIMEOUT_MS = 600_000;
 const LEAK_EXIT = 1;
@@ -7,6 +11,18 @@ const INTERRUPTED_EXIT = 130;
 
 if (import.meta.main) {
 	process.on("SIGINT", () => process.exit(INTERRUPTED_EXIT));
+	const unregisteredSession = detectUnregisteredAgentSession(
+		process.cwd(),
+		process.env
+	);
+	if (unregisteredSession !== undefined) {
+		console.error(
+			notifySessionRestart(process.cwd(), unregisteredSession.agent, {
+				env: process.env,
+			})
+		);
+		process.exit(LEAK_EXIT);
+	}
 	const result = checkLeaks(process.cwd(), LEAKS_TIMEOUT_MS);
 	if (result.status === "missing") {
 		console.error(

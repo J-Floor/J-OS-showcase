@@ -5,6 +5,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,10 +16,16 @@ import type { ToolFetch, ToolOutcome } from "../packages/native/src/tools.ts";
 
 import {
 	allTools,
+	checkUnregisteredSessionAtInstall,
 	installAll,
 	type Log,
 	runAtInstall,
 } from "./install-tools.ts";
+import { SPINDLE_CONTROL_PATH } from "./spindle/locate.ts";
+import {
+	formatSessionRestartMessage,
+	recordSpindleHookSession,
+} from "./spindle/sessionMarker.ts";
 
 function capture(): Log & { lines: string[]; warnings: string[] } {
 	const lines: string[] = [];
@@ -284,11 +291,68 @@ describe("the postinstall script", () => {
 		expect(isWritten).toBe(false);
 	});
 
-	it("includes spindle, spindle-plugins, and legacy-plugins in allTools", async () => {
+	it("includes spindle, spindle-plugins, legacy-plugins, and harness statusline steps in allTools", async () => {
 		const tools = await allTools();
 		const names = tools.map((entry) => entry.name);
 		expect(names).toContain("spindle");
 		expect(names).toContain("spindle-plugins");
 		expect(names).toContain("legacy-plugins");
+		expect(names).toContain("agy-statusline");
+		expect(names).toContain("codex-statusline");
+	});
+
+	it("blocks postinstall when an unhooked agent session runs it, unless skipped or registered", async () => {
+		const work = mkdtempSync(join(tmpdir(), "install-session-gate-"));
+		writeFileSync(join(work, SPINDLE_CONTROL_PATH), "\n");
+
+		const skippedLog = capture();
+		expect(
+			await checkUnregisteredSessionAtInstall(
+				work,
+				{
+					JOS_SKIP_TOOL_FETCH: "1",
+					ANTIGRAVITY_CONVERSATION_ID: "agy-unhooked",
+				},
+				skippedLog
+			)
+		).toBe(false);
+		expect(skippedLog.warnings).toEqual([]);
+
+		const blockedLog = capture();
+		const copied: string[] = [];
+		expect(
+			await checkUnregisteredSessionAtInstall(
+				work,
+				{ ANTIGRAVITY_CONVERSATION_ID: "agy-unhooked" },
+				blockedLog,
+				{
+					copyToClipboard: (text) => {
+						copied.push(text);
+						return true;
+					},
+				}
+			)
+		).toBe(true);
+		expect(copied).toHaveLength(1);
+		expect(blockedLog.warnings).toHaveLength(1);
+		expect(blockedLog.warnings[0]).toContain(
+			formatSessionRestartMessage("agy", work, {
+				copiedToClipboard: true,
+			})
+		);
+
+		recordSpindleHookSession(work, "agy", "agy-unhooked");
+		const registeredLog = capture();
+		expect(
+			await checkUnregisteredSessionAtInstall(
+				work,
+				{ ANTIGRAVITY_CONVERSATION_ID: "agy-unhooked" },
+				registeredLog,
+				{ copyToClipboard: () => false }
+			)
+		).toBe(false);
+		expect(registeredLog.warnings).toEqual([]);
+
+		rmSync(work, { recursive: true, force: true });
 	});
 });

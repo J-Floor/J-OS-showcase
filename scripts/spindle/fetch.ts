@@ -5,6 +5,14 @@
 import { err, ok, type Result, ResultAsync } from "neverthrow";
 
 import {
+	ensureAgyStatusline,
+	type EnsureAgyStatuslineOptions,
+} from "./agyStatusline.ts";
+import {
+	ensureCodexStatusline,
+	type EnsureCodexStatuslineOptions,
+} from "./codexStatusline.ts";
+import {
 	describeSpindleFetchError,
 	downloadSpindleBinary,
 	downloadSpindlePlugins,
@@ -114,4 +122,35 @@ export function ensureLegacySuperpowersDisabled(
 		claude: claudeOutcome.ok ? claudeOutcome.disabled : [],
 		agy: agyOutcome.ok ? agyOutcome.disabled : [],
 	});
+}
+
+/** Ensures Antigravity (`agy`) status line wraps Spindle cleanly. */
+export function ensureAgyStatuslineConfigured(
+	options: EnsureAgyStatuslineOptions = {}
+): Result<
+	{ changed: boolean; skipped: boolean; settingsPath: string },
+	string
+> {
+	const outcome = ensureAgyStatusline(options);
+	return outcome.ok
+		? ok({
+				changed: outcome.changed,
+				skipped: outcome.skipped,
+				settingsPath: outcome.settingsPath,
+			})
+		: err(outcome.reason);
+}
+
+/** Ensures Codex CLI MCP status-line provider wraps Spindle cleanly. */
+export function ensureCodexStatuslineConfigured(
+	options: EnsureCodexStatuslineOptions = {}
+): Result<{ changed: boolean; skipped: boolean; configPath: string }, string> {
+	const outcome = ensureCodexStatusline(options);
+	return outcome.ok
+		? ok({
+				changed: outcome.changed,
+				skipped: outcome.skipped,
+				configPath: outcome.configPath,
+			})
+		: err(outcome.reason);
 }

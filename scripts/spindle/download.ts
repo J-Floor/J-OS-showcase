@@ -30,6 +30,7 @@ import {
 	sha256Hex,
 	SPINDLE_BINARY_CACHE_DIRECTORY,
 	SPINDLE_PLUGINS_MARKER,
+	SPINDLE_SESSIONS_DIRECTORY_NAME,
 	spindleBinaryName,
 	spindleCurrentLinkName,
 	type SpindleAsset,
@@ -280,6 +281,7 @@ async function pruneStaleDigests(
 		if (
 			entry !== activeDigest &&
 			entry !== currentName &&
+			entry !== SPINDLE_SESSIONS_DIRECTORY_NAME &&
 			!entry.startsWith(currentStagingPrefix)
 		) {
 			removals.push(
