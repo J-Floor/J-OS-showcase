@@ -6,7 +6,8 @@
 # build or test writes into them.
 #
 # The prebuilt tools (.cache/native, .cache/tsrs, .cache/tsrs-lint, .cache/gale,
-# .cache/turbo-test) are restored before the install, whose postinstall fetches
+# .cache/turbo-test, .cache/spindle, .cache/spindle-plugins) are restored before
+# the install, whose postinstall fetches
 # whatever is missing. Their key is the pin files alone. That is a correct key:
 # every use of a tool checks it, a download against its pin and a local build
 # against its own recorded SHA-256, so a cached file is never run unverified,
@@ -51,7 +52,7 @@ runs:
         while IFS= read -r -d '' patch; do files+=("$patch"); done < <(find patches -type f -print0 2>/dev/null | sort -z)
         echo "hash=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
         # The pin of every prebuilt tool.
-        pins=(packages/native/pin.json packages/lint-typed/src/pin.json packages/config-stylelint/src/pin.json packages/config-vite/src/pin.json)
+        pins=(packages/native/pin.json packages/lint-typed/src/pin.json packages/config-stylelint/src/pin.json packages/config-vite/src/pin.json scripts/spindle/pin.json)
         echo "tools-hash=$(sha256sum "${pins[@]}" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
     - name: Restore node_modules
@@ -74,6 +75,8 @@ runs:
           ${{ inputs.working-directory }}/.cache/tsrs-lint
           ${{ inputs.working-directory }}/.cache/gale
           ${{ inputs.working-directory }}/.cache/turbo-test
+          ${{ inputs.working-directory }}/.cache/spindle
+          ${{ inputs.working-directory }}/.cache/spindle-plugins
         key: prebuilt-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.tools-hash }}
 
     # The postinstall hook (scripts/install-tools.ts) sets this step's output
@@ -104,4 +107,6 @@ runs:
           ${{ inputs.working-directory }}/.cache/tsrs-lint
           ${{ inputs.working-directory }}/.cache/gale
           ${{ inputs.working-directory }}/.cache/turbo-test
+          ${{ inputs.working-directory }}/.cache/spindle
+          ${{ inputs.working-directory }}/.cache/spindle-plugins
         key: ${{ steps.tools.outputs.cache-primary-key }}

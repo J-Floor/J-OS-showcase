@@ -140,6 +140,8 @@ describe("docs shape no run", () => {
 		"pkg/AGENTS.md",
 		"pkg/.agents/skills/a/SKILL.md",
 		"pkg/.agents/skills/a/icon.svg",
+		".spindle.toml",
+		"docs/spindle/tasks/001.md",
 	])("an edit of %s keeps a pass of a test in pkg", (file) => {
 		expect(isDocOnlyFile(file)).toBe(true);
 		const root = writeRepository(
@@ -155,6 +157,7 @@ describe("docs shape no run", () => {
 
 	test("another asset of the package is no doc", () => {
 		expect(isDocOnlyFile("pkg/public/data.txt")).toBe(false);
+		expect(isDocOnlyFile("docs/spindle-other/a.ts")).toBe(false);
 	});
 });
 

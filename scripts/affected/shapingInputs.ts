@@ -55,6 +55,7 @@ const DOC_BASENAMES: ReadonlySet<string> = new Set([
 	"README.md",
 	"AGENTS.md",
 	"CHANGELOG.md",
+	".spindle.toml",
 ]);
 /** Folders that hold instructions for coding agents, in any package. */
 const AGENT_FOLDERS: ReadonlySet<string> = new Set([
@@ -62,9 +63,14 @@ const AGENT_FOLDERS: ReadonlySet<string> = new Set([
 	".claude",
 	".codex",
 ]);
+/** Root trees that hold planning docs and task specs, never read by tests. */
+const DOC_TREES: readonly string[] = ["docs/spindle"];
 
 /** True for a file that shapes no run: a change to it runs nothing and ends no record. */
 export function isDocOnlyFile(relativePath: string): boolean {
+	if (DOC_TREES.some((tree) => relativePath.startsWith(`${tree}/`))) {
+		return true;
+	}
 	const folders = relativePath.split("/");
 	const name = folders.pop() ?? "";
 	return (

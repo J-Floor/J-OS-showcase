@@ -9,6 +9,7 @@ const REPOSITORY_ROOT = path.resolve(import.meta.dir, "../..");
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 	".claude",
 	".git",
+	".spindle",
 	".superpowers",
 	".turbo",
 	"coverage",

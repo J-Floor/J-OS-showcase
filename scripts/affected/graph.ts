@@ -34,6 +34,7 @@ export const STYLE_EXTENSIONS = new Set([".css", ".scss"]);
 /** Directories the import graph and the record never enter: tools, output and dependencies. */
 export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 	".git",
+	".spindle",
 	".turbo",
 	".turbo-test",
 	".vite",

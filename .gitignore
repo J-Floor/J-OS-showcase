@@ -29,6 +29,7 @@ apps/chat-ingest/sidecar/uv.lock
 /target
 
 .turbo-test
+.spindle/
 
 # Left by the stylelint runs of older checkouts; it must not count as a change.
 .stylelintcache

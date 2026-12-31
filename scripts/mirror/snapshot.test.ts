@@ -43,6 +43,8 @@ const KEPT: Record<string, Buffer | string> = {
 	"apps/web/logo.png": BINARY,
 	"src/index.ts": "export {};\n",
 	"apps/web/docs/DEPLOYMENT.md": "nested, kept\n",
+	"apps/web/.spindle.toml": "nested, kept\n",
+	"apps/web/docs/spindle/tasks/001.md": "nested, kept\n",
 };
 
 const REMOVED: Record<string, string> = {
@@ -50,6 +52,8 @@ const REMOVED: Record<string, string> = {
 	"apps/web/docs/superpowers/plans/b.md": "plan\n",
 	"packages/x/Docs/SuperPowers/c.md": "case variant\n",
 	"docs/DEPLOYMENT.md": "runbook\n",
+	".spindle.toml": 'merge = "by-type"\n',
+	"docs/spindle/tasks/001.md": "task\n",
 	"AGENTS.md": "agents\n",
 	".agents/skills/x/SKILL.md": "skill\n",
 	".claude/settings.json": "{}\n",
@@ -84,9 +88,11 @@ describe("snapshot", () => {
 			".codex",
 			".github/dependabot.yml",
 			".github/workflows/deploy-caddy.yml",
+			".spindle.toml",
 			"AGENTS.md",
 			"apps/web/docs/superpowers",
 			"docs/DEPLOYMENT.md",
+			"docs/spindle",
 			"docs/superpowers",
 			"packages/x/Docs/SuperPowers",
 			"scripts/agent-guard.test.ts",
@@ -101,6 +107,7 @@ describe("snapshot", () => {
 		expect(existsSync(join(outDirectory, "docs/DEPLOYMENT.md"))).toBe(
 			false
 		);
+		expect(existsSync(join(outDirectory, "docs/spindle"))).toBe(false);
 		expect(existsSync(join(outDirectory, "packages/x/Docs"))).toBe(true);
 		expect(existsSync(join(outDirectory, "docs/superpowers"))).toBe(false);
 		expect(
@@ -119,7 +126,7 @@ describe("snapshot", () => {
 	test("accepts an existing empty outDir", async () => {
 		mkdirSync(outDirectory);
 		const removed = await removedPaths();
-		expect(removed).toHaveLength(13);
+		expect(removed).toHaveLength(15);
 	});
 
 	test("a tree without the excluded paths still snapshots", async () => {
@@ -131,8 +138,15 @@ describe("snapshot", () => {
 
 	test("isExcludedPath covers design docs and the excluded paths only", () => {
 		expect(isExcludedPath("docs/DEPLOYMENT.md")).toBe(true);
+		expect(isExcludedPath(".spindle.toml")).toBe(true);
+		expect(isExcludedPath("apps/web/.spindle.toml")).toBe(false);
+		expect(isExcludedPath("docs/spindle/tasks/001.md")).toBe(true);
+		expect(isExcludedPath("docs/spindle-other/a.md")).toBe(false);
 		expect(isExcludedPath("docs/superpowers/specs/a.md")).toBe(true);
 		expect(isExcludedPath("apps/web/docs/DEPLOYMENT.md")).toBe(false);
+		expect(isExcludedPath("apps/web/docs/spindle/tasks/001.md")).toBe(
+			false
+		);
 		expect(isExcludedPath("docs/README.md")).toBe(false);
 		expect(isExcludedPath(".claude/skills/x/SKILL.md")).toBe(true);
 		expect(isExcludedPath("AGENTS.md")).toBe(true);

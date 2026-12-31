@@ -13,7 +13,12 @@ import { err, ok, type Result } from "neverthrow";
 
 import type { ToolFetch, ToolOutcome } from "../packages/native/src/tools.ts";
 
-import { installAll, type Log, runAtInstall } from "./install-tools.ts";
+import {
+	allTools,
+	installAll,
+	type Log,
+	runAtInstall,
+} from "./install-tools.ts";
 
 function capture(): Log & { lines: string[]; warnings: string[] } {
 	const lines: string[] = [];
@@ -277,5 +282,13 @@ describe("the postinstall script", () => {
 
 		expect(outcome.exitCode).toBe(0);
 		expect(isWritten).toBe(false);
+	});
+
+	it("includes spindle, spindle-plugins, and legacy-plugins in allTools", async () => {
+		const tools = await allTools();
+		const names = tools.map((entry) => entry.name);
+		expect(names).toContain("spindle");
+		expect(names).toContain("spindle-plugins");
+		expect(names).toContain("legacy-plugins");
 	});
 });

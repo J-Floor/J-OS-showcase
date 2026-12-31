@@ -174,6 +174,39 @@ function lintBinary(name: "tsrs" | "tsrs-lint"): ToolFetch {
 	);
 }
 
+function legacyPluginsStep(): ToolFetch {
+	return {
+		name: "legacy-plugins",
+		command: "bun scripts/install-tools.ts",
+		fetch: () =>
+			import("./spindle/fetch.ts").then((spindle) =>
+				spindle
+					.ensureLegacySuperpowersDisabled(REPO_ROOT)
+					.map((summary): ToolOutcome => {
+						const parts: string[] = [];
+						if (summary.claude.length > 0) {
+							parts.push(
+								`Claude (${summary.claude.join(", ")}) in .claude/settings.local.json`
+							);
+						}
+						if (summary.agy.length > 0) {
+							parts.push(`agy (${summary.agy.join(", ")})`);
+						}
+						return parts.length === 0
+							? {
+									status: "already there",
+									line: "legacy-plugins: already clean",
+								}
+							: {
+									status: "installed",
+									line: `legacy-plugins: disabled ${parts.join("; ")}`,
+								};
+					})
+					.mapErr((reason) => `legacy-plugins: ${reason}`)
+			),
+	};
+}
+
 function externalTools(): ToolFetch[] {
 	return [
 		lintBinary("tsrs"),
@@ -202,6 +235,32 @@ function externalTools(): ToolFetch[] {
 					)
 			)
 		),
+		packageTool("spindle", "bun scripts/install-tools.ts", (onDownload) =>
+			import("./spindle/fetch.ts").then((spindle) =>
+				spindle
+					.ensureSpindleBinary(REPO_ROOT, { onStatus: onDownload })
+					.mapErr(
+						(cause) =>
+							`spindle: ${spindle.describeSpindleFetchError(cause)}`
+					)
+			)
+		),
+		packageTool(
+			"spindle-plugins",
+			"bun scripts/install-tools.ts",
+			(onDownload) =>
+				import("./spindle/fetch.ts").then((spindle) =>
+					spindle
+						.ensureSpindlePlugins(REPO_ROOT, {
+							onStatus: onDownload,
+						})
+						.mapErr(
+							(cause) =>
+								`spindle-plugins: ${spindle.describeSpindleFetchError(cause)}`
+						)
+				)
+		),
+		legacyPluginsStep(),
 	];
 }
 
