@@ -1,30 +1,30 @@
 {
 	"repo": "stanlrt/spindle",
-	"tag": "v0.1.5",
+	"tag": "v0.1.6",
 	"platforms": {
 		"darwin-arm64": {
 			"asset": "spindle-darwin-arm64",
-			"sha256": "b599b25e64d86e7a7170f60dd839a7ab8a0cad798a69cc3d9d06df00b0712e2e"
+			"sha256": "0ab94b8680ae40b571c47cc68a30416a9db54a0476c378bc5eaf3522baeca642"
 		},
 		"darwin-x64": {
 			"asset": "spindle-darwin-amd64",
-			"sha256": "cb6e835ee979dccbcc552c6e50596af8da70ec3140e3750547537c1876610e65"
+			"sha256": "61dbd8efc0b4ec5f37d260c25976d4e03e1bde7f4686b2510c89d2071319b2a6"
 		},
 		"linux-arm64": {
 			"asset": "spindle-linux-arm64",
-			"sha256": "cd28a5de19514549399aabd6eba65004e5185d049423e4b7c9fbc41ff65e427c"
+			"sha256": "e04ce5d2c6f09dc77829c539837b5035bbbadac541b5e4976172d61fa430b51a"
 		},
 		"linux-x64": {
 			"asset": "spindle-linux-amd64",
-			"sha256": "db80ef900ad07fb5b089c996107c282a5436265fc627d8a94e2e92a573493f3f"
+			"sha256": "35b649991c1f673ebdcdc7f6e89f8d2c562b10b6962cc8f12f8558820dffa37f"
 		},
 		"win32-x64": {
 			"asset": "spindle-windows-amd64.exe",
-			"sha256": "35c8425a9cab0bbbec032c7c4da21e785f330d29a1d11e99e53bdfc893a1c770"
+			"sha256": "5abc2d2963d9b299a39a5acbc58d099d63aa6c943bbe5bc9adaeaf279f0b4c3f"
 		}
 	},
 	"plugins": {
 		"asset": "spindle-plugins.tar.gz",
-		"sha256": "538677f6c7c46809e9d2a1ef4352257821bf349e9e71a75f345b2f9d3444faff"
+		"sha256": "2e86690ab118657aa3ef9a10d451ec4a49ac051e636ce4ee3b54e92421ed6c39"
 	}
 }

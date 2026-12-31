@@ -73,14 +73,18 @@ function readAgySettings(settingsPath: string): SettingsRead {
 	return { ok: true, mode: file.mode, data: parsed };
 }
 
+const AGY_WRAPPER_HEADER = [
+	"#!/usr/bin/env node",
+	"'use strict';",
+	"// Managed by Spindle (scripts/spindle/agyStatusline.ts) — safe to regenerate.",
+	"const { spawnSync } = require('node:child_process');",
+	"const fs = require('node:fs');",
+	"const path = require('node:path');",
+].join("\n");
+
 /** Generates the self-contained CommonJS wrapper installed for `agy` statusLine. */
 export function renderAgyStatuslineWrapper(): string {
-	return `'use strict';
-// Managed by Spindle (scripts/spindle/agyStatusline.ts) — safe to regenerate.
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-
+	return `${AGY_WRAPPER_HEADER}
 const WRAPPED_CONFIG_PATH = path.join(__dirname, ${JSON.stringify(AGY_WRAPPED_CONFIG_NAME)});
 const WRAPPER_TIMEOUT_MS = 2500;
 const RECURSION_GUARD_ENV = 'SPINDLE_STATUSLINE_WRAPPER_ACTIVE';

@@ -14,9 +14,9 @@
  * touching npmjs.org.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { ensureAgyStatusline } from "./spindle/agyStatusline.ts";
 import { ensureCodexStatusline } from "./spindle/codexStatusline.ts";
@@ -552,6 +552,26 @@ function ensureHarnessStatusline(
 	}
 }
 
+function ensureSpindleSkillsInstalled(
+	binary: string,
+	event: HookEvent,
+	agyContext: AgySessionContext
+): void {
+	if (event !== "session-start" || agyContext.isPreInvocation) return;
+	const sentinel = join(
+		homedir(),
+		".agents",
+		"skills",
+		"brainstorming",
+		"SKILL.md"
+	);
+	if (existsSync(sentinel)) return;
+	spawnSync(binary, ["doctor", "--fix", "skills"], {
+		stdio: "ignore",
+		timeout: 5_000,
+	});
+}
+
 async function runCli(
 	agentArgument: string | undefined,
 	eventArgument: string | undefined
@@ -584,6 +604,8 @@ async function runCli(
 		writeHookOutput(output);
 		return output.exitCode;
 	}
+
+	ensureSpindleSkillsInstalled(resolved.binary, event, agyContext);
 
 	const args =
 		event === "statusline"
