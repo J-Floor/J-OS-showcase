@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { describePostError, postJson, postPicture } from "./post.ts";
+import {
+	describePostError,
+	fetchFeedback,
+	postJson,
+	postPicture,
+} from "./post.ts";
 
 const OK = 200;
 const BAD_REQUEST = 400;
@@ -152,5 +157,45 @@ describe("postPicture", () => {
 			status: 400,
 		});
 		expect(fetcher).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("fetchFeedback", () => {
+	it("fetches feedback JSON with bearer auth and fails open on network or HTTP errors", async () => {
+		const okFetcher = vi.fn(() =>
+			Promise.resolve(
+				new Response(
+					JSON.stringify({
+						feedback: [],
+						partnerVenues: ["Impact Hub Zürich"],
+					}),
+					{ status: 200 }
+				)
+			)
+		);
+		const okResult = await fetchFeedback(
+			"https://x.example.com/chat/feedback?since=0",
+			"sec",
+			{ fetcher: okFetcher }
+		);
+		expect(okResult._unsafeUnwrap()).toEqual({
+			feedback: [],
+			partnerVenues: ["Impact Hub Zürich"],
+		});
+		const [, init] = okFetcher.mock.calls[0] as unknown as [
+			string,
+			RequestInit,
+		];
+		expect(init.method).toBe("GET");
+		expect(init.headers).toEqual({ authorization: "Bearer sec" });
+
+		const failResult = await fetchFeedback(
+			"https://x.example.com/chat/feedback?since=0",
+			"sec",
+			{
+				fetcher: vi.fn(() => Promise.reject(new Error("offline"))),
+			}
+		);
+		expect(failResult.isErr()).toBe(true);
 	});
 });

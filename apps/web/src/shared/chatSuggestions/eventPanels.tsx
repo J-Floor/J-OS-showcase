@@ -1,4 +1,6 @@
+/* oxlint-disable eslint/max-lines -- new-event and change-event panels share the event form helpers and live TV preview */
 import {
+	Button,
 	DatePicker,
 	Input,
 	PropertyRow,
@@ -10,6 +12,7 @@ import { createMemo, createSignal, Show, untrack } from "solid-js";
 
 import { inputMessages } from "../../../convex/lib/errors/input.ts";
 import { eventLink } from "../../../convex/lib/events/link.ts";
+import { normalizeLocation } from "../../../convex/lib/events/location.ts";
 import {
 	SITE_TIMEZONE,
 	composeZoned,
@@ -73,17 +76,9 @@ function createZonedPair(local: string | undefined, fallbackTime: string) {
 	};
 }
 
-/** The description the form starts with: the chat's description, and the place on its own line after it. */
+/** The description the form starts with: the chat's description alone. */
 function descriptionOf(event: EventPayload): string {
-	// An event read from its site is only suggested when it is at J floor: no need to say so.
-	const place =
-		event.place === undefined || event.foundOn !== undefined
-			? undefined
-			: `Place: ${event.place}`;
-	if (event.description === undefined) return place ?? "";
-	return place === undefined
-		? event.description
-		: `${event.description}\n${place}`;
+	return event.description ?? "";
 }
 
 /** The sign-up link: what the board typed, checked by the backend's own rule. */
@@ -110,6 +105,7 @@ function createEventLink(seed: string) {
 function createEventSlide(fields: {
 	name: () => string;
 	description: () => string;
+	location: () => string;
 	showOnTv: () => boolean;
 	from: () => ZonedValue | undefined;
 	to: () => ZonedValue | undefined;
@@ -123,12 +119,14 @@ function createEventSlide(fields: {
 		if (!fields.showOnTv() || from === undefined || to === undefined)
 			return;
 		const text = fields.description().trim();
+		const location = normalizeLocation(fields.location());
 		const picture = fields.picture.shownUrl();
 		const signUpUrl = fields.linkUrl();
 		return eventSlideHtml(
 			{
 				name: fields.name().trim(),
 				...(text === "" ? {} : { description: text }),
+				...(location === undefined ? {} : { location }),
 				startsAt: from.utc,
 				endsAt: to.utc,
 				startsAtLocal: from.local,
@@ -167,12 +165,16 @@ function createNewEventForm(
 	const [name, setName] = createSignal(event.name);
 	const start = createZonedPair(event.startsAtLocal, DEFAULT_START_TIME);
 	const end = createZonedPair(event.endsAtLocal, END_OF_DAY_TIME);
+	const [location, setLocation] = createSignal(
+		normalizeLocation(event.place) ?? ""
+	);
 	const [description, setDescription] = createSignal(descriptionOf(event));
 	const [showOnTv, setShowOnTv] = createSignal(true);
 	const eventLinkField = createEventLink(event.link ?? "");
 	const shown = createEventSlide({
 		name,
 		description,
+		location,
 		showOnTv,
 		from: () => start.composed(),
 		to: () => end.composed(),
@@ -185,6 +187,8 @@ function createNewEventForm(
 		setName,
 		start,
 		end,
+		location,
+		setLocation,
 		description,
 		setDescription,
 		...eventLinkField,
@@ -215,6 +219,41 @@ function createNewEventForm(
 }
 
 type NewEventForm = ReturnType<typeof createNewEventForm>;
+
+function LocationField(props: {
+	value: () => string;
+	onChange: (value: string) => void;
+}) {
+	return (
+		<div class={styles.locationField}>
+			<div class={styles.locationRow}>
+				<Input
+					label="Location"
+					maxLength={NAME_MAX}
+					placeholder="J floor (default)"
+					value={props.value()}
+					onInput={(event) => {
+						props.onChange(event.currentTarget.value);
+					}}
+				/>
+				<Show when={props.value().trim() !== ""}>
+					<Button
+						variant="tertiary"
+						onClick={() => {
+							props.onChange("");
+						}}
+					>
+						Use J floor
+					</Button>
+				</Show>
+			</div>
+			<p class={styles.hint}>
+				Leave blank for J floor, or enter a partner venue to showcase an
+				off-site event.
+			</p>
+		</div>
+	);
+}
 
 function NewEventFields(props: { form: NewEventForm }) {
 	return (
@@ -255,6 +294,10 @@ function NewEventFields(props: { form: NewEventForm }) {
 			<p class={styles.hint}>
 				Times are Europe/Zurich, wherever you're editing from.
 			</p>
+			<LocationField
+				value={props.form.location}
+				onChange={props.form.setLocation}
+			/>
 			<TextArea
 				label="Description"
 				maxLength={DESCRIPTION_MAX}
@@ -276,6 +319,36 @@ function NewEventFields(props: { form: NewEventForm }) {
 	);
 }
 
+function submitNewEvent(
+	props: PanelProps<EventPayload>,
+	form: NewEventForm,
+	picture: PictureChoice
+): Promise<boolean> {
+	const from = form.start.composed();
+	const to = form.end.composed();
+	if (!from || !to) return Promise.resolve(false);
+	const text = form.description().trim();
+	const location = normalizeLocation(form.location());
+	const link = form.linkUrl();
+	const pictureId = picture.pictureId();
+	return props.actions
+		.approveEvent({
+			id: props.row()._id,
+			name: form.name().trim(),
+			startsAtLocal: from.local,
+			endsAtLocal: to.local,
+			...(text === "" ? {} : { description: text }),
+			...(location === undefined ? {} : { location }),
+			...(link === undefined ? {} : { link }),
+			showOnTv: form.showOnTv(),
+			...(pictureId ? { pictureId } : {}),
+		})
+		.then((decided) => {
+			if (decided) picture.approved();
+			return decided;
+		});
+}
+
 /** A new event the board can fix up and create, with its slide for the TV. */
 export function NewEventPanel(props: PanelProps<EventPayload>) {
 	const picture = createPictureField(() => props.row());
@@ -291,38 +364,17 @@ export function NewEventPanel(props: PanelProps<EventPayload>) {
 		startTime: form.start.time(),
 		endDate: form.end.date(),
 		endTime: form.end.time(),
+		location: form.location(),
 		description: form.description(),
 		link: form.link(),
 		showOnTv: form.showOnTv(),
 		picture: picture.isChanged(),
 	}));
-	function approve(): Promise<boolean> {
-		const from = form.start.composed();
-		const to = form.end.composed();
-		if (!from || !to) return Promise.resolve(false);
-		const text = form.description().trim();
-		const link = form.linkUrl();
-		const pictureId = picture.pictureId();
-		return props.actions
-			.approveEvent({
-				id: props.row()._id,
-				name: form.name().trim(),
-				startsAtLocal: from.local,
-				endsAtLocal: to.local,
-				...(text === "" ? {} : { description: text }),
-				...(link === undefined ? {} : { link }),
-				showOnTv: form.showOnTv(),
-				...(pictureId ? { pictureId } : {}),
-			})
-			.then((decided) => {
-				if (decided) picture.approved();
-				return decided;
-			});
-	}
 	return (
 		<>
 			<ReviewBody
 				row={props.row()}
+				kindControl={props.kindControl}
 				badges={<EventSuggestionBadges event={props.payload()} />}
 				slide={() => (
 					<SlideSection
@@ -348,7 +400,7 @@ export function NewEventPanel(props: PanelProps<EventPayload>) {
 				startDeciding={props.startDeciding}
 				primary={{
 					label: "Approve",
-					run: approve,
+					run: () => submitNewEvent(props, form, picture),
 					reason: form.reason(),
 				}}
 			/>
@@ -363,6 +415,7 @@ export function ChangeEventPanel(props: PanelProps<EventPayload>) {
 		<>
 			<ReviewBody
 				row={props.row()}
+				kindControl={props.kindControl}
 				badges={<EventSuggestionBadges event={props.payload()} />}
 			>
 				<PropertyRow icon={ICONS.name} label="Name">

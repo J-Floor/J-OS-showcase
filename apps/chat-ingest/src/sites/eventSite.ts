@@ -6,9 +6,21 @@ import type { Found } from "../found.ts";
 import type { KnownEvent } from "../pipeline/events.ts";
 import { citedMessage } from "../pipeline/shared.ts";
 import { sourceKey } from "../pipeline/sourceKey.ts";
-import { isJfloor, mentionsJfloor, placeOf } from "../place.ts";
+import {
+	isJfloor,
+	isOurCity,
+	matchPartnerVenue,
+	mentionsJfloor,
+	placeOf,
+} from "../place.ts";
 
-import { pageEventOf, payloadOf, type PageEvent } from "./jsonLdEvent.ts";
+import {
+	type EventStanding,
+	pageEventOf,
+	payloadOf,
+	placeTextOf,
+	type PageEvent,
+} from "./jsonLdEvent.ts";
 import { allowedUrl, fetchPage, parseUrl, type Fetcher } from "./web.ts";
 
 /** What a site is: its name for the log, its hosts, and how its pages name an event. Everything else is shared. */
@@ -30,6 +42,7 @@ type SiteDeps = {
 	lookup: (ids: string[]) => StoredMessage[];
 	fetcher: Fetcher;
 	log: (message: string) => void;
+	partnerVenues?: readonly string[] | undefined;
 };
 
 /** What a site did with the messages: the ones it read as an event (no other reader needs them), and the events it found. */
@@ -37,6 +50,7 @@ type SiteReading = { settled: Set<string>; found: Found[] };
 
 /** Pages read per night and site; the rest fall back to the models. */
 const PAGES_PER_NIGHT = 20;
+const JFLOOR_SCORE_THRESHOLD = 0.5;
 const WORD_BREAK = /[\s<>"'`“”„‘’«»]+/;
 const SCHEME_PREFIX = /^[a-z][a-z\d+.-]*:\/\//i;
 const OPENING = "([{*_~";
@@ -126,19 +140,25 @@ function isOpen(event: PageEvent, now: number): boolean {
 function wasOurs(earlier: KnownEvent | undefined): boolean {
 	if (earlier === undefined || earlier.payload.placeUnknown === true)
 		return false;
-	const { foundOn, place } = earlier.payload;
-	return foundOn !== undefined || isJfloor(place ?? "");
+	const { atJfloorScore, place } = earlier.payload;
+	if (place !== undefined) return isJfloor(place);
+	return atJfloorScore >= JFLOOR_SCORE_THRESHOLD;
 }
 
-/** Ours here, or hidden when tonight's posts or the page name J floor, or an earlier night settled it; a hidden place nobody names is to check; elsewhere is not suggested. */
+/** Ours here, partner when a local Zürich off-site venue, hidden when address is concealed, or elsewhere (online/non-Zürich) to drop. */
 function standingOf(
 	event: PageEvent,
 	posts: StoredMessage[],
 	earlier: KnownEvent | undefined
-): "ours" | "unknown" | "elsewhere" {
+): EventStanding | "elsewhere" {
 	const place = placeOf(event);
 	if (place === "here") return "ours";
-	if (place === "elsewhere") return "elsewhere";
+	if (place === "elsewhere") {
+		if (event.isOnline === true) return "elsewhere";
+		if (event.city !== undefined && !isOurCity(event.city))
+			return "elsewhere";
+		return "partner";
+	}
 	const isNamed = mentionsJfloor(
 		[
 			...posts.map((message) => textOf(message)),
@@ -166,11 +186,20 @@ function foundOf(
 	link: string,
 	event: PageEvent,
 	messages: StoredMessage[],
-	reader: { site: EventSite; deps: SiteDeps; isPlaceUnknown: boolean }
+	reader: { site: EventSite; deps: SiteDeps; standing: EventStanding }
 ): Found {
-	const { site, deps, isPlaceUnknown } = reader;
+	const { site, deps, standing } = reader;
 	const key = sourceKey("event", [link]);
-	const payload = payloadOf(event, link, site.name, isPlaceUnknown);
+	const canonicalPartner =
+		standing === "ours"
+			? undefined
+			: matchPartnerVenue(placeTextOf(event), deps.partnerVenues ?? []);
+	const effectiveStanding: EventStanding =
+		canonicalPartner === undefined ? standing : "partner";
+	const payload = payloadOf(event, link, site.name, {
+		standing: effectiveStanding,
+		canonicalPlace: canonicalPartner,
+	});
 	const cited = messages.map((message) => citedMessage(message));
 	const suggestion: ChatSuggestion = {
 		kind: "event",
@@ -227,7 +256,7 @@ export async function readSite(
 					{
 						site,
 						deps,
-						isPlaceUnknown: standing === "unknown",
+						standing,
 					}
 				)
 			);

@@ -32,6 +32,7 @@ export const FIELD_ALLOW_LIST = {
 		"name",
 		"startsAt",
 		"endsAt",
+		"location",
 		"link",
 		"showOnTv",
 		"showOnWebsite",

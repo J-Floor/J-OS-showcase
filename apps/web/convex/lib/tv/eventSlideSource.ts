@@ -57,6 +57,7 @@ function build(
 		{
 			name: event.name,
 			description: event.description,
+			location: event.location,
 			startsAt: event.startsAt,
 			endsAt: event.endsAt,
 			startsAtLocal: event.startsAtLocal,

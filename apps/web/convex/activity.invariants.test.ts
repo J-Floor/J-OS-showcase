@@ -83,6 +83,7 @@ const NOT_LOGGED: Record<string, string> = {
 		"the chat bot's nightly batch: its run is logged when its heartbeat arrives (system.job_run)",
 	"http.ts:route POST CHAT_PATHS.picture":
 		"the chat bot's picture for a pending event: stored and attached to a suggestion no one has decided; the suggestion is logged when it is decided",
+	"http.ts:route GET CHAT_PATHS.feedback": "read",
 	"tv.ts:approvePairing":
 		"records approvedBy on the pairing; logged at claim as tv.device_paired",
 	"cli/approvals.ts:request":

@@ -5,6 +5,7 @@ import { extractOpinions } from "../pipeline/opinions.ts";
 import { MS_PER_DAY } from "../pipeline/shared.ts";
 import { buildThreads } from "../pipeline/threads.ts";
 
+import type { FeedbackCache } from "./feedback.ts";
 import { stage, type Stage } from "./stage.ts";
 
 /** Opinion days look back this far before the oldest new message, so a backlog is read whole. */
@@ -29,13 +30,14 @@ function opinionMessages(
 export function opinionsIn(
 	messages: StoredMessage[],
 	parts: Parts,
-	now: number
+	now: number,
+	feedback?: FeedbackCache
 ): Promise<Stage> {
 	const pending = new Set(messages.map((message) => message.id));
 	return stage("opinions", async () => {
 		const found = await extractOpinions(
 			opinionMessages(parts, pending, messages[0]?.sentAt ?? now),
-			{ decide: parts.models.decide, log }
+			{ decide: parts.models.decide, log, feedback: feedback?.items }
 		);
 		return found.map((suggestions) =>
 			suggestions

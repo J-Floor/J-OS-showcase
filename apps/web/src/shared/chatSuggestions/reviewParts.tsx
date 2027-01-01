@@ -1,5 +1,5 @@
 import { Accordion, Button, Sheet } from "@j-os/design-system";
-import { For, createSignal, type Accessor, type JSX } from "solid-js";
+import { For, Show, createSignal, type Accessor, type JSX } from "solid-js";
 
 import type { Doc } from "../../../convex/_generated/dataModel";
 import {
@@ -12,10 +12,27 @@ import { SheetSection } from "../entity/SheetSection.tsx";
 
 import { Sender } from "./Sender.tsx";
 import { SuggestionKindBadge } from "./SuggestionKindBadge.tsx";
+import {
+	type SuggestionKind,
+	SuggestionKindSelect,
+} from "./SuggestionKindSelect.tsx";
 import styles from "./SuggestionSheet.module.scss";
+import { kindLabel } from "./summary.ts";
 import type { SuggestionActions } from "./useSuggestionActions.ts";
 
 export type Suggestion = Doc<"chatSuggestions">;
+
+export type ReclassifiedState = {
+	from: SuggestionKind;
+	to: SuggestionKind;
+};
+
+export type KindControl = {
+	onChange: (kind: SuggestionKind) => void;
+	isSaving: Accessor<boolean>;
+	reclassified: Accessor<ReclassifiedState | null>;
+	onUndo: () => void;
+};
 
 /** What every panel gets. The row and its payload are live accessors: the bot
  *  patches pending rows, so read them where they are shown. Only the form
@@ -24,6 +41,7 @@ export type PanelProps<Payload> = {
 	row: Accessor<Suggestion>;
 	payload: Accessor<Payload>;
 	actions: SuggestionActions;
+	kindControl?: KindControl | undefined;
 	/** Called as a decision starts; what it returns runs when it has ended. */
 	startDeciding: () => (isDone: boolean) => void;
 	/** Tells the sheet what the board typed, so it asks before throwing it away. */
@@ -61,9 +79,66 @@ function CitedMessages(props: { messages: Suggestion["citedMessages"] }) {
 	);
 }
 
+/** Inline confirmation banner shown after a pending suggestion's type is changed, with Undo. */
+function ReclassifiedBanner(props: { kindControl?: KindControl | undefined }) {
+	return (
+		<Show when={props.kindControl?.reclassified()}>
+			{(change) => (
+				<div class={styles.reclassBanner} data-status="success">
+					<span>
+						{`Type changed from ${kindLabel(change().from)} to ${kindLabel(change().to)} — saved & recorded to improve extraction.`}
+					</span>
+					<Button
+						variant="tertiary"
+						disabled={props.kindControl?.isSaving() === true}
+						disabledReason="Saving change"
+						onClick={() => {
+							props.kindControl?.onUndo();
+						}}
+					>
+						Undo
+					</Button>
+				</div>
+			)}
+		</Show>
+	);
+}
+
+/** The kind badge (decided rows) or live kind switcher (pending rows). */
+export function KindHeader(props: {
+	row: Suggestion;
+	kindControl?: KindControl | undefined;
+	badges?: JSX.Element;
+}) {
+	return (
+		<>
+			<div class={styles.badges}>
+				<Show
+					when={
+						props.row.status === "pending" &&
+						props.kindControl !== undefined
+					}
+					fallback={<SuggestionKindBadge kind={props.row.kind} />}
+				>
+					<SuggestionKindSelect
+						kind={props.row.kind}
+						disabled={props.kindControl?.isSaving() === true}
+						onChange={(kind) => {
+							props.kindControl?.onChange(kind);
+						}}
+					/>
+				</Show>
+				{props.badges}
+			</div>
+			<ReclassifiedBanner kindControl={props.kindControl} />
+		</>
+	);
+}
+
 /** The sheet's body: what the chat said, then the fields (`children`). */
 export function ReviewBody(props: {
 	row: Suggestion;
+	kindControl?: KindControl | undefined;
 	badges?: JSX.Element;
 	children: JSX.Element;
 	/** The slide section, last, for a kind that puts something on the TV. A
@@ -72,10 +147,11 @@ export function ReviewBody(props: {
 }) {
 	return (
 		<Sheet.Body>
-			<div class={styles.badges}>
-				<SuggestionKindBadge kind={props.row.kind} />
-				{props.badges}
-			</div>
+			<KindHeader
+				row={props.row}
+				kindControl={props.kindControl}
+				badges={props.badges}
+			/>
 			<Accordion.Root
 				multiple
 				defaultValue={

@@ -8,6 +8,7 @@ import type { Parts } from "../parts.ts";
 import { extractEvents } from "../pipeline/events.ts";
 import { readSite } from "../sites/eventSite.ts";
 
+import type { FeedbackCache } from "./feedback.ts";
 import { knownEventsOf } from "./known.ts";
 import { stage, type Stage } from "./stage.ts";
 
@@ -29,7 +30,8 @@ function byKey(found: Found[]): Found[] {
 async function readSites(
 	messages: StoredMessage[],
 	parts: Parts,
-	now: number
+	now: number,
+	feedback?: FeedbackCache
 ): Promise<{ found: Found[]; rest: StoredMessage[] }> {
 	const known = knownEventsOf(parts.chat);
 	const found: Found[] = [];
@@ -41,6 +43,7 @@ async function readSites(
 			lookup: parts.chat.byIds,
 			fetcher: fetch,
 			log,
+			partnerVenues: feedback?.partnerVenues,
 		});
 		found.push(...reading.found);
 		for (const id of reading.settled) settled.add(id);
@@ -55,17 +58,24 @@ async function readSites(
 function askModels(
 	messages: StoredMessage[],
 	parts: Parts,
-	known: Found[],
-	now: number
+	options: {
+		known: Found[];
+		now: number;
+		feedback?: FeedbackCache | undefined;
+	}
 ): Promise<Result<Found[], ModelError>> {
 	return extractEvents(messages, {
 		...parts.models,
 		known: [
-			...known.flatMap((item) => (item.known ? [item.known] : [])),
+			...options.known.flatMap((item) =>
+				item.known ? [item.known] : []
+			),
 			...knownEventsOf(parts.chat),
 		],
 		lookup: parts.chat.byIds,
-		now,
+		now: options.now,
+		feedback: options.feedback?.items,
+		partnerVenues: options.feedback?.partnerVenues,
 	});
 }
 
@@ -73,11 +83,16 @@ function askModels(
 export function eventsIn(
 	messages: StoredMessage[],
 	parts: Parts,
-	now: number
+	now: number,
+	feedback?: FeedbackCache
 ): Promise<Stage> {
 	return stage("events", async () => {
-		const sites = await readSites(messages, parts, now);
-		const models = await askModels(sites.rest, parts, sites.found, now);
+		const sites = await readSites(messages, parts, now, feedback);
+		const models = await askModels(sites.rest, parts, {
+			known: sites.found,
+			now,
+			feedback,
+		});
 		return models.map((modelled) => byKey([...sites.found, ...modelled]));
 	});
 }

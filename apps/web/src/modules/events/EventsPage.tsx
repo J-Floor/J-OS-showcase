@@ -1,9 +1,9 @@
 import { EmptyState, FloatingToolbar, Table } from "@j-os/design-system";
-import { useNavigate } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createMemo, createSignal, type JSX, Show } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
-import type { Doc } from "../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { Can, useCan } from "../../lib/ability.tsx";
 import { ActionButton } from "../../shared/actions/ActionButton.tsx";
 import { bindKeysOf } from "../../shared/actions/sheetActions.tsx";
@@ -83,13 +83,44 @@ const SUGGESTION_PARAM = "suggestion";
  *  chat suggests. Its URL param is `suggestion`, apart from the events' own. */
 function createEventRows(events: () => Doc<"events">[] | undefined) {
 	const can = useCan();
+	const [params] = useSearchParams();
 	// Only the board reviews them, so members never run the query.
 	const suggested = useQuery(
 		api.chatSuggestions.listPendingEvents,
 		{},
 		() => ({ enabled: can.I("manage").the("Events") })
 	);
-	const reviewed = createReviewRows(suggested.data, SUGGESTION_PARAM);
+	const requestedSuggestionId = createMemo(() => {
+		const raw = params[SUGGESTION_PARAM];
+		return typeof raw === "string" && raw !== ""
+			? (raw as Id<"chatSuggestions">)
+			: undefined;
+	});
+	const hasFallbackNeeded = createMemo(() => {
+		const id = requestedSuggestionId();
+		const list = suggested.data();
+		return (
+			id !== undefined &&
+			list !== undefined &&
+			!list.some((row) => row._id === id)
+		);
+	});
+	const fallback = useQuery(
+		api.chatSuggestions.get,
+		() => ({ id: requestedSuggestionId()! }),
+		() => ({
+			enabled: can.I("manage").the("Events") && hasFallbackNeeded(),
+		})
+	);
+	const liveSuggestions = createMemo(() => {
+		const list = suggested.data();
+		const extra = fallback.data();
+		if (!list || !extra) return list;
+		return list.some((row) => row._id === extra._id)
+			? list
+			: [...list, extra];
+	});
+	const reviewed = createReviewRows(liveSuggestions, SUGGESTION_PARAM);
 	const selection = createEntitySelection<Doc<"chatSuggestions">>({
 		rows: reviewed.rows,
 		param: SUGGESTION_PARAM,

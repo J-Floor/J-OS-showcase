@@ -77,6 +77,7 @@ export const activityKind = v.union(
 	v.literal("chatSuggestion.rejected"),
 	v.literal("chatSuggestion.done"),
 	v.literal("chatSuggestion.deleted"),
+	v.literal("chatSuggestion.reclassified"),
 	// cli
 	v.literal("cli.login_approved"),
 	v.literal("cli.login_denied"),

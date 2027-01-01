@@ -843,4 +843,21 @@ describe("runNight with Luma links and pictures", () => {
 			expect.stringContaining("pictures")
 		);
 	});
+
+	it("continues cleanly (fail-open) when feedback pull fails and caches when it succeeds", async () => {
+		const { store, parts, posts, log, run } = setup();
+		parts.app.feedback = vi.fn(() =>
+			Promise.resolve(err({ kind: "rejected" as const, status: 503 }))
+		);
+		store.add(message("fb1", NOW - MS_PER_MINUTE, EVENT_TEXT));
+		const counts = await unwrap(run());
+		expect(counts.event).toBe(1);
+		expect(posts.map((entry) => entry.path)).toEqual([
+			"/chat/suggestions",
+			"/chat/heartbeat",
+		]);
+		expect(log).toHaveBeenCalledWith(
+			expect.stringContaining("feedback pull failed")
+		);
+	});
 });

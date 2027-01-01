@@ -4,7 +4,7 @@
 import type { Manifest } from "./manifestTypes.ts";
 
 export const manifest: Manifest = {
-	version: "f6cc312a65b1",
+	version: "5405d9f38bb9",
 	minCliVersion: "0.2.0",
 	modules: [
 		{
@@ -625,7 +625,7 @@ export const manifest: Manifest = {
 			action: "create",
 			target: "result",
 			describe:
-				"Create a community event with its name, start and end times, and an optional description.",
+				"Create a community event with its name, start and end times, an optional description, and an optional off-site location (omit for J floor).",
 			whenToUse:
 				"Use when an event is announced by email, WhatsApp or a call and the board wants it on the calendar. J floor schedules reminders to every community member once a board member approves. For an event suggested in chat, use suggestions approve-event.",
 			approval: ["notify"],
@@ -655,6 +655,12 @@ export const manifest: Manifest = {
 						optional: false,
 					},
 					description: {
+						fieldType: {
+							type: "string",
+						},
+						optional: true,
+					},
+					location: {
 						fieldType: {
 							type: "string",
 						},
@@ -825,7 +831,7 @@ export const manifest: Manifest = {
 			action: "update",
 			target: "eventId",
 			describe:
-				"Change an event's name, times, description, link, picture, TV and website settings.",
+				"Change an event's name, times, description, off-site location (null or blank resets to J floor), link, picture, TV and website settings.",
 			whenToUse:
 				"Use when an announced event changes time, details, picture or visibility. A time change reschedules its reminders and a replaced picture is deleted, once a board member approves. To remove an event, use events delete.",
 			approval: ["notify", "delete"],
@@ -863,6 +869,20 @@ export const manifest: Manifest = {
 						optional: true,
 					},
 					description: {
+						fieldType: {
+							type: "union",
+							value: [
+								{
+									type: "string",
+								},
+								{
+									type: "null",
+								},
+							],
+						},
+						optional: true,
+					},
+					location: {
 						fieldType: {
 							type: "union",
 							value: [
@@ -4732,7 +4752,7 @@ export const manifest: Manifest = {
 			action: "approve",
 			target: "id",
 			describe:
-				"Approve a pending event suggestion and create the event from it. Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
+				"Approve a pending event suggestion and create the event from it. Pass an optional off-site location (omit for J floor). Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
 			whenToUse:
 				"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves. Pass link for its registration page and showOnTv to put it on the TV; the picture the bot posted with it is kept for the event.",
 			approval: ["notify"],
@@ -4774,6 +4794,12 @@ export const manifest: Manifest = {
 						},
 						optional: true,
 					},
+					location: {
+						fieldType: {
+							type: "string",
+						},
+						optional: true,
+					},
 					link: {
 						fieldType: {
 							type: "string",
@@ -4794,6 +4820,75 @@ export const manifest: Manifest = {
 						optional: true,
 					},
 				},
+			},
+		},
+		{
+			command: "suggestions.change-kind",
+			entity: "suggestion",
+			done: "reclassified",
+			action: "update",
+			target: "id",
+			approval: [],
+			describe:
+				"Change the kind of a pending chat suggestion (event, congrats, or opinion).",
+			whenToUse:
+				"Use when the chat bot extracted a suggestion as the wrong kind, such as an opinion extracted as an event.",
+			next: ["suggestions.list"],
+			module: "suggestions",
+			kind: "mutation",
+			functionPath: "chatSuggestions:changeKind",
+			args: {
+				type: "object",
+				value: {
+					id: {
+						fieldType: {
+							type: "id",
+							tableName: "chatSuggestions",
+						},
+						optional: false,
+					},
+					kind: {
+						fieldType: {
+							type: "union",
+							value: [
+								{
+									type: "literal",
+									value: "event",
+									label: "Event",
+								},
+								{
+									type: "literal",
+									value: "congrats",
+									label: "Congrats",
+								},
+								{
+									type: "literal",
+									value: "opinion",
+									label: "Opinion",
+								},
+							],
+						},
+						optional: false,
+					},
+				},
+			},
+		},
+		{
+			command: "suggestions.export-feedback",
+			entity: "feedback",
+			done: "exported",
+			action: "list",
+			target: "none",
+			describe:
+				"Export recent board corrections to chat extraction for evaluation.",
+			whenToUse:
+				"Use when evaluating or tuning chat extraction accuracy.",
+			module: "suggestions",
+			kind: "query",
+			functionPath: "chatSuggestions:exportFeedback",
+			args: {
+				type: "object",
+				value: {},
 			},
 		},
 		{
@@ -5444,6 +5539,12 @@ export const manifest: Manifest = {
 		receivedAt: {
 			kind: "time",
 		},
+		reclassifiedAt: {
+			kind: "time",
+		},
+		recordedAt: {
+			kind: "time",
+		},
 		requestedAt: {
 			kind: "time",
 		},
@@ -5766,6 +5867,9 @@ export const manifest: Manifest = {
 			kind: "person",
 		},
 		personId: {
+			kind: "person",
+		},
+		reclassifiedBy: {
 			kind: "person",
 		},
 		senderId: {

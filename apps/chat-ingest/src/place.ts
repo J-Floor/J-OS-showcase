@@ -127,7 +127,7 @@ export function isOnlyTheArea(text: string, fields: PlaceFields = {}): boolean {
 }
 
 /** Whether a city field names our city, in English, German, French or Italian, or is only a postcode of it. */
-function isOurCity(city: string): boolean {
+export function isOurCity(city: string): boolean {
 	if (OUR_POSTCODE.test(city)) return true;
 	const [name = ""] = namesIn(city);
 	return OUR_CITY_NAMES.includes(name);
@@ -157,4 +157,24 @@ export function isJfloor(place: string): boolean {
 		mentionsJfloor(place) &&
 		otherWords.every((word) => SMALL_WORDS.has(word) || areaNames.has(word))
 	);
+}
+
+/**
+ * Case-insensitive, accent-stripped substring match of `rawPlace` against known
+ * canonical off-site partner venues. Returns the canonical venue name if matched.
+ */
+export function matchPartnerVenue(
+	rawPlace: string | undefined,
+	partnerVenues: readonly string[]
+): string | undefined {
+	if (rawPlace === undefined || partnerVenues.length === 0) return undefined;
+	const needle = nameKey(rawPlace);
+	if (needle === "") return undefined;
+	for (const venue of partnerVenues) {
+		const key = nameKey(venue);
+		if (key !== "" && (needle.includes(key) || key.includes(needle))) {
+			return venue;
+		}
+	}
+	return undefined;
 }

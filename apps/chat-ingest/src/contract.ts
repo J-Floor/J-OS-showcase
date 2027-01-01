@@ -9,6 +9,7 @@ export const CHAT_PATHS = {
 	suggestions: "/chat/suggestions",
 	heartbeat: "/chat/heartbeat",
 	picture: "/chat/picture",
+	feedback: "/chat/feedback",
 } as const;
 /** Suggestions per POST. */
 export const BATCH_MAX = 200;
@@ -102,4 +103,22 @@ export type ChatHeartbeat = {
 	counts: { event: number; congrats: number; opinion: number };
 	/** Whether the night ran to the end: a quiet night is `done` too. */
 	outcome: "done" | "failed";
+};
+
+type FeedbackSignal = "reclassified" | "locationEdited" | "rejected";
+export type SuggestionKind = "event" | "congrats" | "opinion";
+
+export type FeedbackItem = {
+	signal: FeedbackSignal;
+	originalKind: SuggestionKind;
+	correctedKind: SuggestionKind | "none";
+	originalPlace?: string;
+	correctedLocation?: string;
+	excerpt: string;
+	recordedAt: number;
+};
+
+export type FeedbackResponse = {
+	feedback: FeedbackItem[];
+	partnerVenues: string[];
 };

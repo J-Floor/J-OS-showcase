@@ -8,7 +8,7 @@ import { authComponent, createAuth } from "./auth.ts";
 import { rdapLookup } from "./cli/loginInternal.ts";
 import { cliLoginUrl, siteUrl } from "./emails/urls.ts";
 import { CHAT_PATHS } from "./lib/chat/constants.ts";
-import { handleChatPost } from "./lib/chat/http.ts";
+import { handleChatFeedbackGet, handleChatPost } from "./lib/chat/http.ts";
 import { handlePicturePost } from "./lib/chat/pictureHttp.ts";
 import { pictureRouteDeps } from "./lib/chat/pictureRoute.ts";
 import { parseBatch, parseHeartbeat } from "./lib/chat/suggestion.ts";
@@ -209,6 +209,21 @@ http.route({
 			request,
 			pictureRouteDeps(context, process.env.CHAT_INGEST_SECRET)
 		)
+	),
+});
+
+/** Board feedback pull for chat-ingest nightly calibration: same chatGate bearer auth + rate limit, bounded JSON. */
+http.route({
+	path: CHAT_PATHS.feedback,
+	method: "GET",
+	handler: httpAction((context, request) =>
+		handleChatFeedbackGet(request, {
+			secret: process.env.CHAT_INGEST_SECRET,
+			limit: () =>
+				rateLimiter.limit(context, "chatIngest").then(({ ok }) => ok),
+			load: (since) =>
+				context.runQuery(internal.chatIngest.readFeedback, { since }),
+		})
 	),
 });
 

@@ -25,6 +25,7 @@ export const FIELD_LABEL: Record<string, string> = {
 	"venture.referral": "Referral",
 	vertical: "Verticals",
 	notes: "Board notes",
+	location: "Location",
 };
 
 export const EMAIL_LABEL: Record<string, string> = {

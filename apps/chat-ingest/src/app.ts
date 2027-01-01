@@ -7,9 +7,10 @@ import {
 	CHAT_PATHS,
 	type ChatHeartbeat,
 	type ChatSuggestion,
+	type FeedbackResponse,
 } from "./contract.ts";
 import type { PostError } from "./post.ts";
-import { postJson, postPicture } from "./post.ts";
+import { fetchFeedback, postJson, postPicture } from "./post.ts";
 
 /** Suggestions per POST body, and the body's size: the Convex HTTP request limit is well above both. */
 const BODY_MAX_CHARS = 1_500_000;
@@ -24,6 +25,7 @@ type App = {
 		picture: Picture
 	) => Promise<Result<void, PostError>>;
 	heartbeat: (beat: ChatHeartbeat) => Promise<Result<void, PostError>>;
+	feedback?: (since: number) => Promise<Result<FeedbackResponse, PostError>>;
 };
 
 /**
@@ -81,5 +83,10 @@ export function postingApp(config: Config): App {
 			}),
 		heartbeat: (beat) =>
 			postJson(url(CHAT_PATHS.heartbeat), config.ingestSecret, beat),
+		feedback: (since) =>
+			fetchFeedback(
+				`${url(CHAT_PATHS.feedback)}?since=${since}`,
+				config.ingestSecret
+			),
 	};
 }

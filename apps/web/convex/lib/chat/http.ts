@@ -3,6 +3,8 @@ import { ResultAsync } from "neverthrow";
 
 import { bearerMatches } from "../secret.ts";
 
+import { type FeedbackPullResponse, parseSinceParameter } from "./feedback.ts";
+
 const BODY_MAX_CHARS = 2_000_000;
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
@@ -20,6 +22,10 @@ export type ChatGateDeps = {
 export type ChatPostDeps<Value> = ChatGateDeps & {
 	parse: (value: unknown) => Value | null;
 	apply: (value: Value) => Promise<unknown>;
+};
+
+export type ChatFeedbackGetDeps = ChatGateDeps & {
+	load: (since: number) => Promise<FeedbackPullResponse>;
 };
 
 function status(code: number): Response {
@@ -68,4 +74,24 @@ export async function handleChatPost<Value>(
 		return status(HTTP_SERVER_ERROR);
 	}
 	return status(HTTP_OK);
+}
+
+/** A chat bot GET for board feedback: the same gate as POST routes, then bounded JSON response. */
+export async function handleChatFeedbackGet(
+	request: Request,
+	deps: ChatFeedbackGetDeps
+): Promise<Response> {
+	const refused = await chatGate(request, deps);
+	if (refused) return refused;
+	const since = parseSinceParameter(new URL(request.url));
+	const loaded = await ResultAsync.fromThrowable(
+		deps.load,
+		() => "LoadFailed"
+	)(since);
+	if (loaded.isErr()) {
+		// oxlint-disable-next-line eslint/no-console -- the operator reads a failed feedback pull in the Convex logs
+		console.error("[chat-ingest] feedback load failed");
+		return status(HTTP_SERVER_ERROR);
+	}
+	return Response.json(loaded.value, { status: HTTP_OK });
 }

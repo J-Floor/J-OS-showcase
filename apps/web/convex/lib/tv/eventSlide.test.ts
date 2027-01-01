@@ -90,6 +90,25 @@ describe("eventSlideHtml states", () => {
 			eventSlideHtml(CONTENT, ENDS_AT)
 		);
 	});
+
+	it("renders an off-site location in the kicker with HTML escaping and single-line ellipsis CSS", () => {
+		const soon = eventSlideHtml(
+			{ ...CONTENT, location: "Impact Hub <Zürich> & Friends" },
+			BEFORE
+		);
+		expect(soon).toContain(
+			'<p class="kicker">Coming up · Impact Hub &lt;Zürich&gt; &amp; Friends</p>'
+		);
+		expect(soon).toContain(
+			".kicker{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+		);
+		expect(
+			eventSlideHtml({ ...CONTENT, location: "ETH Zurich" }, DURING)
+		).toContain('<p class="kicker">Happening now · ETH Zurich</p>');
+		expect(
+			eventSlideHtml({ ...CONTENT, location: "ETH Zurich" }, AFTER)
+		).toContain('<p class="kicker">Past event · ETH Zurich</p>');
+	});
 });
 
 describe("eventWhen", () => {

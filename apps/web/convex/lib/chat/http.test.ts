@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { handleChatPost } from "./http.ts";
+import {
+	type ChatFeedbackGetDeps,
+	handleChatFeedbackGet,
+	handleChatPost,
+} from "./http.ts";
 
 const SECRET = "test-secret-value";
 const okBody = { suggestions: [] };
@@ -92,5 +96,67 @@ describe("handleChatPost", () => {
 		expect(log).not.toHaveBeenCalled();
 		expect(warn).not.toHaveBeenCalled();
 		vi.restoreAllMocks();
+	});
+});
+
+function feedbackRequest(
+	query = "",
+	auth: string | null = `Bearer ${SECRET}`
+): Request {
+	const headers: Record<string, string> = {};
+	if (auth !== null) headers.authorization = auth;
+	return new Request(`https://example.com/chat/feedback${query}`, {
+		method: "GET",
+		headers,
+	});
+}
+
+function feedbackDeps(
+	overrides: Partial<ChatFeedbackGetDeps> = {}
+): ChatFeedbackGetDeps {
+	return {
+		secret: SECRET,
+		limit: vi.fn(() => Promise.resolve(true)),
+		load: vi.fn(() =>
+			Promise.resolve({
+				feedback: [],
+				partnerVenues: ["Impact Hub Zürich"],
+			})
+		),
+		...overrides,
+	};
+}
+
+describe("handleChatFeedbackGet", () => {
+	it("enforces chatGate: 404 when unset, 401 on bad bearer, 429 when rate limited", async () => {
+		const noSecret = await handleChatFeedbackGet(
+			feedbackRequest(),
+			feedbackDeps({ secret: undefined })
+		);
+		expect(noSecret.status).toBe(404);
+		const badBearer = await handleChatFeedbackGet(
+			feedbackRequest("", "Bearer wrong"),
+			feedbackDeps()
+		);
+		expect(badBearer.status).toBe(401);
+		const limited = await handleChatFeedbackGet(
+			feedbackRequest(),
+			feedbackDeps({ limit: vi.fn(() => Promise.resolve(false)) })
+		);
+		expect(limited.status).toBe(429);
+	});
+
+	it("passes parsed since timestamp and returns JSON payload", async () => {
+		const options = feedbackDeps();
+		const response = await handleChatFeedbackGet(
+			feedbackRequest("?since=12345"),
+			options
+		);
+		expect(response.status).toBe(200);
+		expect(options.load).toHaveBeenCalledWith(12345);
+		expect(await response.json()).toEqual({
+			feedback: [],
+			partnerVenues: ["Impact Hub Zürich"],
+		});
 	});
 });

@@ -1,7 +1,11 @@
 import { err, ok, type Result } from "neverthrow";
 
 import type { StoredMessage } from "../chat.ts";
-import type { ChatSuggestion } from "../contract.ts";
+import type { ChatSuggestion, FeedbackItem } from "../contract.ts";
+import {
+	formatFeedbackContext,
+	withCalibrationQuestion,
+} from "../extract/feedback.ts";
 import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { Question } from "../models/systemOne.ts";
@@ -135,13 +139,19 @@ function speakerOf(speakers: Map<string, number>, senderHash: string): number {
 /** A thread is keyed by its first message, so a thread that grows overnight updates its suggestion; the caller posts only threads whose last message is new. */
 export async function extractOpinions(
 	messages: StoredMessage[],
-	deps: { decide: Models["decide"]; log?: (message: string) => void }
+	deps: {
+		decide: Models["decide"];
+		log?: (message: string) => void;
+		feedback?: readonly FeedbackItem[] | undefined;
+	}
 ): Promise<Result<ChatSuggestion[], ModelError>> {
+	const calibration = formatFeedbackContext(deps.feedback ?? [], "opinion");
+	const questions = withCalibrationQuestion(QUALITY, "quality", calibration);
 	const suggestions: ChatSuggestion[] = [];
 	let unanswered = 0;
 	const threads = prefilterThreads(buildThreads(messages));
 	for (const thread of threads) {
-		const asked = await deps.decide(renderThread(thread), QUALITY);
+		const asked = await deps.decide(renderThread(thread), questions);
 		if (asked.isErr()) return err(asked.error);
 		const answer = asked.value.quality;
 		const first = thread[0];

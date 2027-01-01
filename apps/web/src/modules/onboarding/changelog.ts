@@ -58,6 +58,20 @@ const LOG_VIEWERS = { action: "view", subject: "Log" } as const;
 
 export const CHANGELOG: ChangeEntry[] = [
 	{
+		version: "1.29",
+		title: "Editable suggestion types & partner event locations",
+		items: [
+			{
+				text: "You can now switch a pending chat suggestion's type (Event, Opinion, or Congrats) directly in the review sheet, and your corrections feed back into nightly extraction.",
+				audience: CHAT_MANAGERS,
+			},
+			{
+				text: "Events now have an optional off-site Location (defaulting to J floor) that shows on event details, TV slides, and the public website.",
+				audience: EVENT_MANAGERS,
+			},
+		],
+	},
+	{
 		version: "1.28",
 		title: "Scheduled jobs in the log",
 		items: [

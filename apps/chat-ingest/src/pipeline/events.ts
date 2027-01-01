@@ -1,12 +1,22 @@
+/* oxlint-disable eslint/max-lines -- cohesive event extraction pipeline: detection, span/LLM/date gathering, known-event matching and payload assembly */
 import { err, ok, type Result } from "neverthrow";
 
 import type { StoredMessage } from "../chat.ts";
-import type { ChatSuggestion, EventPayload } from "../contract.ts";
+import type {
+	ChatSuggestion,
+	EventPayload,
+	FeedbackItem,
+} from "../contract.ts";
+import {
+	formatFeedbackContext,
+	withCalibrationQuestion,
+} from "../extract/feedback.ts";
 import type { Found } from "../found.ts";
 import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { DateRequest } from "../models/sidecar.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
+import { matchPartnerVenue } from "../place.ts";
 
 import { chooseDate, fillTimes, normaliseTime } from "./dates.ts";
 import {
@@ -162,13 +172,19 @@ async function matchKnown(
 	);
 }
 
+function withCalibration(text: string, calibration: string): string {
+	return calibration === "" ? text : `${text}\n\n${calibration}`;
+}
+
 async function detect(
 	messages: StoredMessage[],
-	decide: Models["decide"]
+	decide: Models["decide"],
+	calibration: string
 ): Promise<Result<Flagged[], ModelError>> {
+	const questions = withCalibrationQuestion(DETECT, "gathering", calibration);
 	const flagged: Flagged[] = [];
 	for (const message of messages) {
-		const asked = await decide(messageState(message), DETECT);
+		const asked = await decide(messageState(message), questions);
 		if (asked.isErr()) return err(asked.error);
 		const answers = asked.value;
 		const confidence = noulOf(answers.gathering);
@@ -217,7 +233,8 @@ function dateRequests(flagged: Flagged[], signals: Signals): DateRequest[] {
 /** One spans call and one dates call for the whole batch; the LLM runs per message. */
 async function gather(
 	flagged: Flagged[],
-	deps: Pick<Models, "extract" | "findSpans" | "readDates">
+	deps: Pick<Models, "extract" | "findSpans" | "readDates">,
+	calibration: string
 ): Promise<Result<Signals, ModelError>> {
 	const spans = await deps.findSpans(
 		flagged.map(({ message }) => ({
@@ -227,10 +244,11 @@ async function gather(
 		}))
 	);
 	if (spans.isErr()) return err(spans.error);
+	const llmSystem = withCalibration(LLM_SYSTEM, calibration);
 	const llm = new Map<string, unknown>();
 	for (const { message } of flagged) {
 		const extracted = await deps.extract<unknown>(
-			LLM_SYSTEM,
+			llmSystem,
 			textWithPreview(message),
 			LLM_SCHEMA
 		);
@@ -317,28 +335,46 @@ function buildEvent(
 	item: Flagged,
 	signals: Signals,
 	matched: KnownEvent | undefined,
-	lookup: (ids: string[]) => StoredMessage[]
+	context: {
+		lookup: (ids: string[]) => StoredMessage[];
+		partnerVenues: readonly string[];
+	}
 ): EventSuggestion {
 	const { message } = item;
 	const draft = buildDraft(message, signals);
+	const canonicalPartner = matchPartnerVenue(
+		draft.place,
+		context.partnerVenues
+	);
+	const normalizedDraft: EventDraft =
+		canonicalPartner === undefined
+			? draft
+			: { ...draft, place: canonicalPartner };
+	const normalizedItem: Flagged =
+		canonicalPartner === undefined ? item : { ...item, atJfloorScore: 0 };
 	if (!matched)
 		return {
 			kind: "event",
 			sourceKey: sourceKey("event", [message.id]),
-			confidence: item.confidence,
+			confidence: normalizedItem.confidence,
 			citedMessages: [citedMessage(message)],
-			payload: freshPayload(item, draft),
+			payload: freshPayload(normalizedItem, normalizedDraft),
 		};
 	return {
 		kind: "event",
 		sourceKey: matched.sourceKey,
-		confidence: Math.max(matched.confidence, item.confidence),
+		confidence: Math.max(matched.confidence, normalizedItem.confidence),
 		citedMessages: mergedCitations(
 			matched.citedMessageIds,
 			message,
-			lookup
+			context.lookup
 		),
-		payload: mergePayload(matched.payload, matched.baseKind, draft, item),
+		payload: mergePayload(
+			matched.payload,
+			matched.baseKind,
+			normalizedDraft,
+			normalizedItem
+		),
 	};
 }
 
@@ -377,13 +413,17 @@ export async function extractEvents(
 		known: KnownEvent[];
 		lookup: (ids: string[]) => StoredMessage[];
 		now: number;
+		feedback?: readonly FeedbackItem[] | undefined;
+		partnerVenues?: readonly string[] | undefined;
 	}
 ): Promise<Result<Found[], ModelError>> {
-	const detected = await detect(messages, deps.decide);
+	const calibration = formatFeedbackContext(deps.feedback ?? [], "event");
+	const partnerVenues = deps.partnerVenues ?? [];
+	const detected = await detect(messages, deps.decide, calibration);
 	if (detected.isErr()) return err(detected.error);
 	const flagged = detected.value;
 	if (flagged.length === 0) return ok([]);
-	const gathered = await gather(flagged, deps);
+	const gathered = await gather(flagged, deps, calibration);
 	if (gathered.isErr()) return err(gathered.error);
 	const signals = gathered.value;
 	let candidates = deps.known
@@ -402,7 +442,10 @@ export async function extractEvents(
 		);
 		if (matchedResult.isErr()) return err(matchedResult.error);
 		const matched = matchedResult.value;
-		const suggestion = buildEvent(item, signals, matched, deps.lookup);
+		const suggestion = buildEvent(item, signals, matched, {
+			lookup: deps.lookup,
+			partnerVenues,
+		});
 		const known = knownEventOf(
 			suggestion,
 			deps.now,

@@ -54,6 +54,7 @@ export const ICONS = {
 	email: "mail",
 	phone: "call",
 	link: "link",
+	location: "location_on",
 	share: "share",
 	wifi: "wifi",
 	notifications: "notifications",

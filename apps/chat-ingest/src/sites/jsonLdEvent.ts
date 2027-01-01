@@ -28,10 +28,14 @@ export type PageEvent = {
 
 const OURS_SCORE = 1;
 const PLACE_UNKNOWN_SCORE = 0.5;
+const PARTNER_SCORE = 0;
 
-/** The at-J-floor score of a page's event: the place is ours, or it is a place to check. */
-function scoreOf(isPlaceUnknown: boolean): number {
-	return isPlaceUnknown ? PLACE_UNKNOWN_SCORE : OURS_SCORE;
+export type EventStanding = "ours" | "unknown" | "partner";
+
+/** The at-J-floor score of a page's event: ours (1), hidden to check (0.5), or local off-site partner venue (0). */
+function scoreOf(standing: EventStanding): number {
+	if (standing === "ours") return OURS_SCORE;
+	return standing === "unknown" ? PLACE_UNKNOWN_SCORE : PARTNER_SCORE;
 }
 const OFFSET = /(?:z|[+-]\d{2}:?\d{2})$/i;
 const CANCELLED = /cancel/i;
@@ -159,7 +163,7 @@ function endDateOf(date: string, endZurich: string): string | undefined {
 	return endDay === nextDay(date) && endHour < NOON ? undefined : endDay;
 }
 
-function placeTextOf(event: PageEvent): string | undefined {
+export function placeTextOf(event: PageEvent): string | undefined {
 	const parts = [event.venue, event.street, event.city].filter(
 		(part): part is string => part !== undefined
 	);
@@ -168,35 +172,51 @@ function placeTextOf(event: PageEvent): string | undefined {
 		: undefined;
 }
 
-/** The suggestion's fields for an event: Zurich day and times, the page's own words, no model. `flags` are the site's own payload fields. */
+function endFieldsOf(
+	date: string,
+	endsAt: number | undefined
+): { endTime?: string; endDate?: string } {
+	if (endsAt === undefined) return {};
+	const end = zurichDateTime(endsAt);
+	const endDate = endDateOf(date, end);
+	return {
+		endTime: timeOf(end),
+		...(endDate !== undefined && { endDate }),
+	};
+}
+
+/** The suggestion's fields for an event: Zurich day and times, the page's own words, no model. `options.standing` controls `atJfloorScore`, `place`, and `placeUnknown`. */
 export function payloadOf(
 	event: PageEvent,
 	link: string,
 	foundOn: string,
-	isPlaceUnknown = false
+	options: {
+		standing?: EventStanding;
+		canonicalPlace?: string | undefined;
+	} = {}
 ): EventPayload {
+	const standing = options.standing ?? "ours";
 	const start = zurichDateTime(event.startsAt);
 	const date = dayOf(start);
-	const end =
-		event.endsAt === undefined ? undefined : zurichDateTime(event.endsAt);
-	const endDate = end === undefined ? undefined : endDateOf(date, end);
-	const place = placeTextOf(event);
+	const place =
+		standing === "ours"
+			? undefined
+			: (options.canonicalPlace ?? placeTextOf(event));
 	return {
 		name: event.name,
 		date,
 		startTime: timeOf(start),
-		...(end !== undefined && { endTime: timeOf(end) }),
-		...(endDate !== undefined && { endDate }),
+		...endFieldsOf(date, event.endsAt),
 		...(place !== undefined && { place }),
 		...(event.description !== undefined && {
 			description: event.description,
 		}),
 		link,
 		foundOn,
-		...(isPlaceUnknown && { placeUnknown: true as const }),
+		...(standing === "unknown" && { placeUnknown: true as const }),
 		eventKind: event.cancelled ? "cancel" : "new",
 		dateAgreed: true,
 		timeGuessed: false,
-		atJfloorScore: scoreOf(isPlaceUnknown),
+		atJfloorScore: scoreOf(standing),
 	};
 }

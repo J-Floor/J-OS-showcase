@@ -7,6 +7,7 @@ export const eventFields = defineFields({
 	name: { label: "Name", icon: ICONS.name },
 	startsAt: { label: "Starts", icon: ICONS.start },
 	endsAt: { label: "Ends", icon: ICONS.end },
+	location: { label: "Location", icon: ICONS.location },
 	description: { label: "Description", icon: ICONS.description },
 	link: { label: "Link", icon: ICONS.link },
 	picture: { label: "Picture", icon: ICONS.picture },

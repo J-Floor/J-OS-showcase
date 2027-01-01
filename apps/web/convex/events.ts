@@ -14,6 +14,7 @@ import type { DocPatch } from "./lib/docPatch.ts";
 import type { EventsError } from "./lib/errors/events.ts";
 import { checkSiteZone, insertEvent } from "./lib/events/insertEvent.ts";
 import { eventLink } from "./lib/events/link.ts";
+import { checkLocation } from "./lib/events/location.ts";
 import { can, internalMutation, publicEndpoint } from "./lib/functions.ts";
 import { displayName } from "./lib/names.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
@@ -53,7 +54,7 @@ export const createEvent = can("create")
 		action: "create",
 		target: "result",
 		describe:
-			"Create a community event with its name, start and end times, and an optional description.",
+			"Create a community event with its name, start and end times, an optional description, and an optional off-site location (omit for J floor).",
 		whenToUse:
 			"Use when an event is announced by email, WhatsApp or a call and the board wants it on the calendar. J floor schedules reminders to every community member once a board member approves. For an event suggested in chat, use suggestions approve-event.",
 		approval: ["notify"],
@@ -65,10 +66,11 @@ export const createEvent = can("create")
 			startsAtLocal: v.string(),
 			endsAtLocal: v.string(),
 			description: v.optional(v.string()),
+			location: v.optional(v.string()),
 		},
 		handler: async (
 			context,
-			{ name, startsAtLocal, endsAtLocal, description }
+			{ name, startsAtLocal, endsAtLocal, description, location }
 		): Promise<Id<"events">> => {
 			const createdBy = await currentActorId(context);
 			invariant(createdBy, "No acting person.");
@@ -77,6 +79,7 @@ export const createEvent = can("create")
 				startsAtLocal,
 				endsAtLocal,
 				...(description !== undefined && { description }),
+				...(location !== undefined && { location }),
 				createdBy,
 			});
 			const created = await context.db.get(eventId);
@@ -249,6 +252,7 @@ function withoutLocalMirrors(patch: Record<string, unknown>) {
 
 type TvFieldArgs = {
 	description?: string | null | undefined;
+	location?: string | null | undefined;
 	link?: string | null | undefined;
 	pictureId?: Id<"_storage"> | null | undefined;
 	showOnTv?: boolean | undefined;
@@ -284,6 +288,8 @@ async function tvFieldsPatch(
 	const patch: DocPatch<Doc<"events">> = {};
 	if (args.description !== undefined)
 		patch.description = normalizeText(args.description) ?? undefined;
+	if (args.location !== undefined)
+		patch.location = unwrap(checkLocation(args.location));
 	if (args.link === null) patch.link = undefined;
 	else if (args.link !== undefined) patch.link = unwrap(eventLink(args.link));
 	if (args.showOnTv !== undefined) patch.showOnTv = args.showOnTv;
@@ -327,7 +333,7 @@ export const updateEvent = can("manage")
 		action: "update",
 		target: "eventId",
 		describe:
-			"Change an event's name, times, description, link, picture, TV and website settings.",
+			"Change an event's name, times, description, off-site location (null or blank resets to J floor), link, picture, TV and website settings.",
 		whenToUse:
 			"Use when an announced event changes time, details, picture or visibility. A time change reschedules its reminders and a replaced picture is deleted, once a board member approves. To remove an event, use events delete.",
 		approval: ["notify", "delete"],
@@ -341,6 +347,8 @@ export const updateEvent = can("manage")
 			endsAtLocal: v.optional(v.string()),
 			// Blank or null removes it
 			description: clearable(v.string()),
+			// Off-site venue; blank, null, or J floor clears it back to J floor
+			location: clearable(v.string()),
 			// An http(s) registration page; null (or blank) removes it
 			link: clearable(v.string()),
 			// null removes the picture
@@ -354,6 +362,7 @@ export const updateEvent = can("manage")
 			const { eventId, showOnWebsite, ...changes } = args;
 			const {
 				description,
+				location,
 				link,
 				pictureId,
 				showOnTv,
@@ -385,6 +394,7 @@ export const updateEvent = can("manage")
 			if (startsAt > endsAt) refuse({ type: "EventStartAfterEnd" });
 			const extra = await tvFieldsPatch(context, existing, {
 				description,
+				location,
 				link,
 				pictureId,
 				showOnTv,
@@ -438,6 +448,7 @@ const WEBSITE_EVENTS_MAX = 200;
 export type WebsiteEvent = {
 	name: string;
 	description: string | undefined;
+	location?: string;
 	startsAt: number;
 	endsAt: number;
 	link: string | undefined;
@@ -458,6 +469,7 @@ export const listWebsiteEvents = internalQuery({
 		return rows.map((row) => ({
 			name: row.name,
 			description: row.description,
+			...(row.location !== undefined && { location: row.location }),
 			startsAt: row.startsAt,
 			endsAt: row.endsAt,
 			link: row.link,
@@ -536,6 +548,7 @@ export const getEventPublic = publicEndpoint.asQuery({
 		{ eventId }
 	): Promise<{
 		name: string;
+		location?: string;
 		startsAt: number;
 		endsAt: number;
 		startsAtLocal: string;
@@ -546,6 +559,7 @@ export const getEventPublic = publicEndpoint.asQuery({
 		if (!event) return null;
 		return {
 			name: event.name,
+			...(event.location !== undefined && { location: event.location }),
 			startsAt: event.startsAt,
 			endsAt: event.endsAt,
 			startsAtLocal: event.startsAtLocal,

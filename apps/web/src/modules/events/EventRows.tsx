@@ -20,6 +20,7 @@ import { SafeLink } from "../../shared/links/SafeLink.tsx";
 import type { SyncedField } from "../../shared/syncedField.ts";
 
 import type { EventPatch, PatchEvent } from "./EventDetails.tsx";
+import styles from "./EventSheet.module.scss";
 import { EventBoundaryRow } from "./EventTimeRange.tsx";
 import { eventFields } from "./fields.ts";
 
@@ -28,6 +29,7 @@ export type EventField =
 	| "name"
 	| "startsAtLocal"
 	| "endsAtLocal"
+	| "location"
 	| "description"
 	| "link"
 	| "pictureId"
@@ -53,10 +55,11 @@ export function saveWith(
 
 /** A text row's definition: what it shows and how it saves. */
 type TextField = {
-	name: "name" | "description" | "link";
+	name: "name" | "location" | "description" | "link";
 	label: string;
 	icon: NonNullable<ComponentProps<typeof PropertyRow>["icon"]>;
 	maxLength: number;
+	placeholder?: string;
 	/** A required row refuses a blank, so it never commits `null`. */
 	required?: true;
 	multiline?: true;
@@ -81,6 +84,25 @@ const NAME_FIELD: TextField = {
 	value: (event) => event.name,
 	patch: (value) => (value === null ? {} : { name: value }),
 	display: (value) => <span>{value}</span>,
+};
+
+/** An event's optional off-site venue; unset means J floor. */
+const LOCATION_FIELD: TextField = {
+	name: "location",
+	label: eventFields.location.label,
+	icon: eventFields.location.icon,
+	maxLength: NAME_MAX,
+	placeholder: "J floor (default)",
+	value: (event) => event.location,
+	patch: (value) => ({ location: value }),
+	display: (value) => (
+		<Show
+			when={value}
+			fallback={<span class={styles.defaultLocation}>J floor</span>}
+		>
+			{(venue) => <span>{venue()}</span>}
+		</Show>
+	),
 };
 
 /** An event's description: the copy shown with it. */
@@ -150,6 +172,7 @@ function EventTextRow(props: {
 								<EditableText
 									label={props.field.label}
 									multiline={props.field.multiline}
+									placeholder={props.field.placeholder}
 									{...(props.field.required ? REQUIRED : {})}
 									resetKey={props.event()._id}
 									value={value.value()}
@@ -194,6 +217,13 @@ export function EventRows(props: {
 			/>
 			<EventBoundaryRow
 				boundary="end"
+				event={props.event}
+				mode={modeOf(props.mode)}
+				isEditing={props.isEditing}
+				onPatch={props.onPatch}
+			/>
+			<EventTextRow
+				field={LOCATION_FIELD}
 				event={props.event}
 				mode={modeOf(props.mode)}
 				isEditing={props.isEditing}

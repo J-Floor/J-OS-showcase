@@ -1,7 +1,11 @@
 import { err, ok, type Result } from "neverthrow";
 
 import type { StoredMessage } from "../chat.ts";
-import type { ChatSuggestion } from "../contract.ts";
+import type { ChatSuggestion, FeedbackItem } from "../contract.ts";
+import {
+	formatFeedbackContext,
+	withCalibrationQuestion,
+} from "../extract/feedback.ts";
 import type { Models } from "../models.ts";
 import type { ModelError } from "../models/errors.ts";
 import type { Answer, Question } from "../models/systemOne.ts";
@@ -63,16 +67,26 @@ function milestoneOf(
 /** Founder milestones for the congrats slide. The quote is the member's own words; an ask is kept only when the message has it. */
 export async function extractCongrats(
 	messages: StoredMessage[],
-	deps: Pick<Models, "decide" | "extract">
+	deps: Pick<Models, "decide" | "extract"> & {
+		feedback?: readonly FeedbackItem[] | undefined;
+	}
 ): Promise<Result<ChatSuggestion[], ModelError>> {
+	const calibration = formatFeedbackContext(deps.feedback ?? [], "congrats");
+	const questions = withCalibrationQuestion(
+		MILESTONE,
+		"announces",
+		calibration
+	);
+	const llmSystem =
+		calibration === "" ? LLM_SYSTEM : `${LLM_SYSTEM}\n\n${calibration}`;
 	const suggestions: ChatSuggestion[] = [];
 	for (const message of messages) {
-		const asked = await deps.decide(message.text, MILESTONE);
+		const asked = await deps.decide(message.text, questions);
 		if (asked.isErr()) return err(asked.error);
 		const milestone = milestoneOf(asked.value);
 		if (!milestone) continue;
 		const chatted = await deps.extract<unknown>(
-			LLM_SYSTEM,
+			llmSystem,
 			message.text,
 			LLM_SCHEMA
 		);

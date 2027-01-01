@@ -15,6 +15,7 @@ import { storeError, type StoreError } from "../store.ts";
 
 import { congratsIn } from "./congrats.ts";
 import { eventsIn } from "./events.ts";
+import { syncFeedback } from "./feedback.ts";
 import { keepKnownEvents } from "./known.ts";
 import { opinionsIn } from "./opinions.ts";
 import { coverOf, pictureInChat } from "./pictures.ts";
@@ -50,9 +51,10 @@ export async function runNight(
 	now: number
 ): Promise<Result<Counts, RunError>> {
 	const messages = parts.chat.unread(BATCH_LIMIT);
-	const events = await eventsIn(messages, parts, now);
-	const congrats = await congratsIn(messages, parts);
-	const opinions = await opinionsIn(messages, parts, now);
+	const feedback = await syncFeedback(parts);
+	const events = await eventsIn(messages, parts, now, feedback);
+	const congrats = await congratsIn(messages, parts, feedback);
+	const opinions = await opinionsIn(messages, parts, now, feedback);
 
 	const post = postOf([events, congrats, opinions], parts);
 	const isEveryStageDone = [events, congrats, opinions].every(

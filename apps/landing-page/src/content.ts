@@ -11,6 +11,7 @@ export type HouseEvent = {
 	start: string;
 	end: string;
 	description: string;
+	location?: string;
 	registration?: string;
 };
 export type WebsiteEvent = {
@@ -18,6 +19,7 @@ export type WebsiteEvent = {
 	startsAt: number;
 	endsAt: number;
 	description?: string;
+	location?: string;
 	link?: string;
 };
 /** The normalised URL when `link` is an absolute http(s) URL, else `undefined`. */
@@ -32,11 +34,17 @@ export function httpLink(link: string | undefined) {
 }
 export function toHouseEvent(item: WebsiteEvent): HouseEvent {
 	const registration = httpLink(item.link);
+	const trimmedLocation = item.location?.trim();
+	const location =
+		trimmedLocation !== undefined && trimmedLocation !== ""
+			? trimmedLocation
+			: undefined;
 	return {
 		title: item.name,
 		start: new Date(item.startsAt).toISOString(),
 		end: new Date(item.endsAt).toISOString(),
 		description: item.description ?? "",
+		...(location !== undefined && { location }),
 		...(registration !== undefined && { registration }),
 	};
 }
@@ -46,18 +54,21 @@ function isTimestamp(value: unknown): value is number {
 		typeof value === "number" && Number.isFinite(new Date(value).getTime())
 	);
 }
+function isOptionalString(value: unknown): boolean {
+	return value === undefined || typeof value === "string";
+}
+
 function isWebsiteEvent(item: unknown): item is WebsiteEvent {
 	if (typeof item !== "object" || item === null) return false;
-	const { name, startsAt, endsAt, description, link } = item as Record<
-		string,
-		unknown
-	>;
+	const { name, startsAt, endsAt, description, location, link } =
+		item as Record<string, unknown>;
 	return (
 		typeof name === "string" &&
 		isTimestamp(startsAt) &&
 		isTimestamp(endsAt) &&
-		(description === undefined || typeof description === "string") &&
-		(link === undefined || typeof link === "string")
+		isOptionalString(description) &&
+		isOptionalString(location) &&
+		isOptionalString(link)
 	);
 }
 /** The website list from an untrusted JSON value: `undefined` when it is not a list; malformed rows are dropped so one bad row cannot fail the build or the page. */

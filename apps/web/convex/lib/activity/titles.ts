@@ -286,6 +286,7 @@ const TITLE_BY_KIND: Record<ActivityKind, (entry: TitleSource) => string> = {
 	"chatSuggestion.rejected": constant("Rejected a chat suggestion"),
 	"chatSuggestion.done": constant("Marked a chat suggestion done"),
 	"chatSuggestion.deleted": constant("Deleted a chat suggestion"),
+	"chatSuggestion.reclassified": constant("Reclassified chat suggestion"),
 	// cli
 	"cli.login_approved": constant("Approved a CLI sign-in"),
 	"cli.login_denied": constant("Denied a CLI sign-in"),

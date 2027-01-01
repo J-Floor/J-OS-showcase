@@ -27,6 +27,7 @@ import {
 	type OpinionLine,
 } from "./OpinionMessages.tsx";
 import {
+	KindHeader,
 	ReviewBody,
 	ReviewFooter,
 	type PanelProps,
@@ -34,8 +35,6 @@ import {
 } from "./reviewParts.tsx";
 import { SLIDE_FONTS } from "./slideFonts.ts";
 import { SlideSection } from "./SlideSection.tsx";
-import { SuggestionKindBadge } from "./SuggestionKindBadge.tsx";
-import styles from "./SuggestionSheet.module.scss";
 
 type OpinionPayload = Extract<
 	Suggestion["payload"],
@@ -132,7 +131,10 @@ function useOpinionReview(props: PanelProps<OpinionPayload>) {
 		})),
 	}));
 	const result = createMemo(() =>
-		keptMessages(props.row().citedMessages, choice())
+		keptMessages(props.row().citedMessages, choice(), {
+			minMessages:
+				props.row().reclassifiedAt === undefined ? undefined : 1,
+		})
 	);
 	const invite = useQuery(api.onboarding.whatsappInvite, {});
 	const html = createMemo(() =>
@@ -206,9 +208,7 @@ function PendingOpinion(props: PanelProps<OpinionPayload>) {
 	return (
 		<>
 			<Sheet.Body>
-				<div class={styles.badges}>
-					<SuggestionKindBadge kind={props.row().kind} />
-				</div>
+				<KindHeader row={props.row()} kindControl={props.kindControl} />
 				<Accordion.Root multiple defaultValue={SECTIONS}>
 					<SheetSection
 						value="chat"

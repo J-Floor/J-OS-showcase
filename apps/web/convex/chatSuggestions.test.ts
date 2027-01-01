@@ -1383,3 +1383,107 @@ describe("erasing a person who posted takes their suggestion's picture", () => {
 		expect(await blobStillExists(backend, pictureId)).toBe(false);
 	});
 });
+
+describe("changeKind, single-message reclassified opinions, and feedback loop", () => {
+	it("reclassifies a pending event to opinion, keeps pictureId, skips Undo feedback, and approves with 1 message", async () => {
+		const { backend, byKind, asBoard } = await seed([
+			eventSuggestion("reclass"),
+		]);
+		const id = byKind("event");
+		const pictureId = await storePng(backend);
+		await backend.run((context) => context.db.patch(id, { pictureId }));
+
+		// Reclassify event -> opinion
+		await asBoard.mutation(api.chatSuggestions.changeKind, {
+			id,
+			kind: "opinion",
+		});
+		const afterSwitch = await asBoard.query(api.chatSuggestions.get, {
+			id,
+		});
+		expect(afterSwitch?.kind).toBe("opinion");
+		expect(afterSwitch?.originalKind).toBe("event");
+		expect(afterSwitch?.reclassifiedAt).toBeDefined();
+		expect(afterSwitch?.pictureId).toBe(pictureId);
+
+		const fb1 = await asBoard.query(api.chatSuggestions.exportFeedback, {});
+		expect(fb1).toHaveLength(1);
+		expect(fb1[0]).toMatchObject({
+			signal: "reclassified",
+			originalKind: "event",
+			correctedKind: "opinion",
+		});
+
+		// Undo back to originalKind does not create a spurious feedback row
+		await asBoard.mutation(api.chatSuggestions.changeKind, {
+			id,
+			kind: "event",
+		});
+		const fb2 = await asBoard.query(api.chatSuggestions.exportFeedback, {});
+		expect(fb2).toHaveLength(1);
+
+		// Reclassify again to opinion and approve with 1 cited message
+		await asBoard.mutation(api.chatSuggestions.changeKind, {
+			id,
+			kind: "opinion",
+		});
+		const row = await asBoard.query(api.chatSuggestions.get, { id });
+		const first = row!.citedMessages[0];
+		await asBoard.mutation(api.chatSuggestions.approve, {
+			id,
+			opinion: {
+				title: "Reclassified opinion",
+				messages: [{ messageId: first.messageId, text: first.text }],
+			},
+		});
+		const approved = await asBoard.query(api.chatSuggestions.get, { id });
+		expect(approved?.status).toBe("approved");
+	});
+
+	it("records locationEdited on partner venue approveEvent and rejected on reject (never markDone)", async () => {
+		const { backend, byKind, asBoard } = await seed([
+			eventSuggestion("loc"),
+			eventSuggestion("chg", "change"),
+			opinion,
+		]);
+		const listed = await asBoard.query(api.chatSuggestions.list, {});
+		const eventRowId = listed.find(
+			(row) => row.sourceKey === "event:loc"
+		)!._id;
+		const changeRowId = listed.find(
+			(row) => row.sourceKey === "event:chg"
+		)!._id;
+		const opinionId = byKind("opinion");
+
+		await asBoard.mutation(api.chatSuggestions.approveEvent, {
+			id: eventRowId,
+			name: "Partner Mixer",
+			startsAtLocal: "2026-12-03T18:30:00+01:00[Europe/Zurich]",
+			endsAtLocal: "2026-12-03T20:30:00+01:00[Europe/Zurich]",
+			location: "Impact Hub Zürich",
+		});
+		await asBoard.mutation(api.chatSuggestions.markDone, {
+			id: changeRowId,
+		});
+		await asBoard.mutation(api.chatSuggestions.reject, {
+			id: opinionId,
+		});
+
+		const feedback = await asBoard.query(
+			api.chatSuggestions.exportFeedback,
+			{}
+		);
+		expect(feedback.map((entry) => entry.signal)).toEqual(
+			expect.arrayContaining(["locationEdited", "rejected"])
+		);
+		expect(feedback).toHaveLength(2);
+		expect(
+			feedback.find((entry) => entry.signal === "locationEdited")
+				?.correctedLocation
+		).toBe("Impact Hub Zürich");
+		const pulled = await backend.query(internal.chatIngest.readFeedback, {
+			since: 0,
+		});
+		expect(pulled.partnerVenues).toEqual(["Impact Hub Zürich"]);
+	});
+});

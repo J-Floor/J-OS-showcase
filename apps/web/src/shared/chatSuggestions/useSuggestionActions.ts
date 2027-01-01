@@ -14,6 +14,7 @@ import { createActionError } from "../createActionError.ts";
 export function useSuggestionActions(key?: () => string | undefined) {
 	const approveEventMutation = useMutation(api.chatSuggestions.approveEvent);
 	const approveMutation = useMutation(api.chatSuggestions.approve);
+	const changeKindMutation = useMutation(api.chatSuggestions.changeKind);
 	const rejectMutation = useMutation(api.chatSuggestions.reject);
 	const markDoneMutation = useMutation(api.chatSuggestions.markDone);
 	const removeMutation = useMutation(api.chatSuggestions.remove);
@@ -40,6 +41,13 @@ export function useSuggestionActions(key?: () => string | undefined) {
 			),
 		approve: (args: FunctionArgs<typeof api.chatSuggestions.approve>) =>
 			run(approveMutation.mutateAsync(args), "Could not approve it."),
+		changeKind: (
+			args: FunctionArgs<typeof api.chatSuggestions.changeKind>
+		) =>
+			run(
+				changeKindMutation.mutateAsync(args),
+				"Could not change the suggestion type."
+			),
 		reject: (args: FunctionArgs<typeof api.chatSuggestions.reject>) =>
 			run(rejectMutation.mutateAsync(args), "Could not reject it."),
 		markDone: (args: FunctionArgs<typeof api.chatSuggestions.markDone>) =>

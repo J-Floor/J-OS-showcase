@@ -28,6 +28,8 @@ import {
 export type EventSlideContent = {
 	name: string;
 	description?: string | undefined;
+	/** Off-site/partner venue; absent means J floor. */
+	location?: string | undefined;
 	/** Epoch ms; with `now` they pick the state. */
 	startsAt: number;
 	endsAt: number;
@@ -51,6 +53,18 @@ const KICKERS: Record<EventPhase, string> = {
 	live: "Happening now at J floor",
 	past: "Past event at J floor",
 };
+
+const OFF_SITE_KICKER_PREFIX: Record<EventPhase, string> = {
+	soon: "Coming up",
+	live: "Happening now",
+	past: "Past event",
+};
+
+function kickerText(phase: EventPhase, location: string | undefined): string {
+	return location === undefined
+		? KICKERS[phase]
+		: `${OFF_SITE_KICKER_PREFIX[phase]} · ${escapeHtml(location)}`;
+}
 
 /** The event is on up to and including `endsAt` (`eventLive`): the past state starts this long after it. */
 export const PAST_AFTER_MS = 1;
@@ -86,6 +100,7 @@ const BASE_CSS = [
 	".logo svg{display:block;width:1200px;height:214px}",
 	".text{display:flex;flex-direction:column;flex:1;min-width:0;height:1760px;margin-left:200px}",
 	KICKER_CSS,
+	".kicker{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 	'.name{margin-top:48px;font-family:"Azeret Mono",monospace;font-weight:500;line-height:1.1;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}',
 	".name-short{font-size:160px;-webkit-line-clamp:2}",
 	".name-long{font-size:112px;-webkit-line-clamp:3}",
@@ -156,7 +171,7 @@ export function eventSlideHtml(
 		'<body><main class="slide">',
 		visual(content.picture),
 		'<section class="text">',
-		`<p class="kicker">${KICKERS[phase]}</p>`,
+		`<p class="kicker">${kickerText(phase, content.location)}</p>`,
 		`<h1 class="name ${size}">${escapeHtml(content.name)}</h1>`,
 		`<p class="when">${escapeHtml(eventWhen(content.startsAtLocal, content.endsAtLocal))}</p>`,
 		description,

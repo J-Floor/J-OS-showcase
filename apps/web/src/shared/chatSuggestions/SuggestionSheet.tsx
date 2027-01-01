@@ -6,12 +6,14 @@ import {
 } from "@j-os/design-system";
 import {
 	batch,
-	Match,
-	Show,
-	Switch,
+	createEffect,
 	createMemo,
 	createSignal,
+	Match,
+	on,
 	onCleanup,
+	Show,
+	Switch,
 	type Accessor,
 } from "solid-js";
 
@@ -27,7 +29,13 @@ import type { SuggestionReview } from "./createSuggestionReview.ts";
 import { ChangeEventPanel, NewEventPanel } from "./eventPanels.tsx";
 import { CongratsPanel } from "./notePanels.tsx";
 import { OpinionPanel } from "./OpinionPanel.tsx";
-import type { PanelProps, Suggestion } from "./reviewParts.tsx";
+import type {
+	KindControl,
+	PanelProps,
+	ReclassifiedState,
+	Suggestion,
+} from "./reviewParts.tsx";
+import type { SuggestionKind } from "./SuggestionKindSelect.tsx";
 import { eventOf, titleOf } from "./summary.ts";
 import {
 	type SuggestionActions,
@@ -86,22 +94,17 @@ type Draft = ReturnType<typeof createDraftGuard>;
 /** The arrows: off while a decision saves, and asking first when the shown suggestion has edits. */
 function guardedNav(
 	nav: SheetNavState,
-	draft: Accessor<Draft | undefined>,
+	moveOn: (go: () => void) => void,
 	isSaving: Accessor<boolean>
 ): SheetNavState {
-	function move(go: () => void): void {
-		const current = draft();
-		if (current) current.moveOn(go);
-		else go();
-	}
 	return {
 		hasPrev: () => !isSaving() && nav.hasPrev(),
 		hasNext: () => !isSaving() && nav.hasNext(),
 		onPrev: () => {
-			move(nav.onPrev);
+			moveOn(nav.onPrev);
 		},
 		onNext: () => {
-			move(nav.onNext);
+			moveOn(nav.onNext);
 		},
 	};
 }
@@ -146,9 +149,16 @@ function createEditGuard(
 		};
 	}
 
+	function moveOn(go: () => void): void {
+		const current = draft();
+		if (current) current.moveOn(go);
+		else go();
+	}
+
 	return {
 		guardDraft,
 		startDeciding,
+		moveOn,
 		isDirty: () => draft()?.dirty() === true,
 		onOpenChange: (isOpen: boolean): void => {
 			(draft()?.onOpenChange ?? props.onOpenChange)(isOpen);
@@ -157,7 +167,67 @@ function createEditGuard(
 			askToDiscard = ask;
 		},
 		// oxlint-disable-next-line solid-reactivity -- the arrows read the guard when they are pressed
-		nav: guardedNav(props.review.nav, draft, actions.pending),
+		nav: guardedNav(props.review.nav, moveOn, actions.pending),
+	};
+}
+
+function runKindChange(
+	actions: SuggestionActions,
+	moveOn: (go: () => void) => void,
+	args: { id: Suggestion["_id"]; kind: SuggestionKind },
+	onSuccess: () => void
+): void {
+	moveOn(() => {
+		void actions.changeKind(args).then((ok) => {
+			if (ok) onSuccess();
+		});
+	});
+}
+
+function createKindControl(
+	suggestion: Accessor<Suggestion | undefined>,
+	id: Accessor<Suggestion["_id"] | undefined>,
+	actions: SuggestionActions,
+	moveOn: (go: () => void) => void
+): KindControl {
+	const [reclassified, setReclassified] =
+		createSignal<ReclassifiedState | null>(null);
+	createEffect(
+		on(id, () => {
+			setReclassified(null);
+		})
+	);
+	function onChange(nextKind: SuggestionKind): void {
+		const current = suggestion();
+		if (!current || current.kind === nextKind) return;
+		const from = current.kind;
+		runKindChange(
+			actions,
+			moveOn,
+			{ id: current._id, kind: nextKind },
+			() => {
+				setReclassified({ from, to: nextKind });
+			}
+		);
+	}
+	function onUndo(): void {
+		const banner = reclassified();
+		const current = suggestion();
+		if (!banner || !current) return;
+		runKindChange(
+			actions,
+			moveOn,
+			{ id: current._id, kind: banner.from },
+			() => {
+				setReclassified(null);
+			}
+		);
+	}
+	return {
+		onChange,
+		isSaving: actions.pending,
+		reclassified,
+		onUndo,
 	};
 }
 
@@ -179,8 +249,19 @@ export function SuggestionSheet(
 	}
 ) {
 	const id = createMemo(() => props.suggestion?._id);
+	const panelKey = createMemo(() =>
+		props.suggestion
+			? `${props.suggestion._id}:${props.suggestion.kind}`
+			: undefined
+	);
 	const actions = useSuggestionActions(id);
 	const edits = createEditGuard(props, actions);
+	const kindControl = createKindControl(
+		() => props.suggestion,
+		id,
+		actions,
+		edits.moveOn
+	);
 	return (
 		<Sheet.Root
 			open={props.open}
@@ -205,7 +286,7 @@ export function SuggestionSheet(
 				<SuggestionPlaceholder />
 			</Sheet.Skeleton>
 			<Show
-				when={id()}
+				when={panelKey()}
 				keyed
 				fallback={
 					<Sheet.Body loading={props.loading}>{null}</Sheet.Body>
@@ -220,6 +301,7 @@ export function SuggestionSheet(
 						<SuggestionPanel
 							row={row}
 							actions={actions}
+							kindControl={kindControl}
 							guardDraft={edits.guardDraft}
 							startDeciding={edits.startDeciding}
 						/>

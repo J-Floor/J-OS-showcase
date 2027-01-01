@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- cohesive chat ingestion module: batch upsert, heartbeat alerts, feedback pull and retention purge share one table family */
 import { getOneFrom } from "convex-helpers/server/relationships";
 import { v } from "convex/values";
 
@@ -7,10 +8,16 @@ import type { MutationCtx } from "./_generated/server";
 import {
 	CHAT_QUIET_MS,
 	DECIDED_RETENTION_MS,
+	FEEDBACK_RETENTION_MS,
 	HEARTBEAT_SILENCE_MS,
 	PENDING_RETENTION_MS,
 	PURGE_BATCH,
 } from "./lib/chat/constants.ts";
+import {
+	FEEDBACK_PULL_MAX,
+	type FeedbackPullResponse,
+	PARTNER_VENUES_MAX,
+} from "./lib/chat/feedback.ts";
 import { senderKeysOf } from "./lib/chat/senderKey.ts";
 import {
 	chatHeartbeat,
@@ -235,7 +242,8 @@ export const upsertSuggestions = internalMutation({
 		const senders = await sendersOf(context, suggestions);
 		for (const input of suggestions) {
 			const target = await targetFor(context, input);
-			if (!target) continue;
+			if (!target || target.existing?.reclassifiedAt !== undefined)
+				continue;
 			const citedMessages = citedWithPeople(
 				input.citedMessages,
 				senders,
@@ -403,8 +411,71 @@ async function purgeBatch(
 	return rows.length;
 }
 
+// dry-ignore -- bounded index purge on chatFeedback by recordedAt; shares shape with confirmToken purge but targets a distinct table and index
+async function purgeFeedbackBatch(
+	context: MutationCtx,
+	cutoff: number
+): Promise<number> {
+	const rows = await context.db
+		.query("chatFeedback")
+		.withIndex("by_recordedAt", (range) => range.lt("recordedAt", cutoff))
+		.take(PURGE_BATCH);
+	for (const row of rows) await context.db.delete(row._id);
+	return rows.length;
+}
+
+/** Recent board feedback for chat-ingest calibration plus distinct partner venues from the 90-day window. */
+export const readFeedback = internalQuery({
+	args: { since: v.number(), now: v.optional(v.number()) },
+	handler: async (
+		context,
+		{ since, now = Date.now() }
+	): Promise<FeedbackPullResponse> => {
+		const recentRows = await context.db
+			.query("chatFeedback")
+			.withIndex("by_recordedAt", (range) =>
+				range.gt("recordedAt", since)
+			)
+			.order("desc")
+			.take(FEEDBACK_PULL_MAX);
+		const feedback = recentRows.map((row) => ({
+			signal: row.signal,
+			originalKind: row.originalKind,
+			correctedKind: row.correctedKind,
+			...(row.originalPlace !== undefined && {
+				originalPlace: row.originalPlace,
+			}),
+			...(row.correctedLocation !== undefined && {
+				correctedLocation: row.correctedLocation,
+			}),
+			excerpt: row.excerpt,
+			recordedAt: row.recordedAt,
+		}));
+		const locationRows = context.db
+			.query("chatFeedback")
+			.withIndex("by_signal_recordedAt", (range) =>
+				range
+					.eq("signal", "locationEdited")
+					.gte("recordedAt", now - FEEDBACK_RETENTION_MS)
+			)
+			.order("desc");
+		const venues = new Set<string>();
+		for await (const row of locationRows) {
+			if (
+				row.correctedLocation !== undefined &&
+				row.correctedLocation.trim() !== ""
+			) {
+				venues.add(row.correctedLocation);
+				if (venues.size >= PARTNER_VENUES_MAX) break;
+			}
+		}
+		return { feedback, partnerVenues: [...venues] };
+	},
+});
+
 /** Rejected and handled suggestions are kept 30 days after the decision;
- *  suggestions nobody decided, 60 days after the bot first sent them. */
+ *  suggestions nobody decided, 60 days after the bot first sent them;
+ *  feedback entries, 90 days after recording. */
 export const purgeExpired = internalMutation({
 	args: { now: v.optional(v.number()) },
 	handler: async (context, { now = Date.now() }): Promise<JobResult> => {
@@ -412,6 +483,7 @@ export const purgeExpired = internalMutation({
 			await purgeBatch(context, "rejected", now - DECIDED_RETENTION_MS),
 			await purgeBatch(context, "done", now - DECIDED_RETENTION_MS),
 			await purgeBatch(context, "pending", now - PENDING_RETENTION_MS),
+			await purgeFeedbackBatch(context, now - FEEDBACK_RETENTION_MS),
 		];
 		return {
 			count: counts.reduce((sum, count) => sum + count, 0),

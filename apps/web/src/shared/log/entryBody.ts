@@ -310,6 +310,13 @@ function aboutPerson(
 		});
 }
 
+function reclassifiedDetail(details: ActivityDetails): string | undefined {
+	if (details.type !== "chat") return undefined;
+	if (details.previousKind === undefined)
+		return CHAT_KIND_LABEL[details.suggestionKind];
+	return `Changed from ${CHAT_KIND_LABEL[details.previousKind]} to ${CHAT_KIND_LABEL[details.suggestionKind]}`;
+}
+
 /** A chat suggestion's decision. The row names no founder, so neither does the copy. */
 function chatDecision(verb: string): (entry: LogEntry) => Body {
 	return (entry) => {
@@ -524,6 +531,13 @@ export const ENTRY_BODY_BY_KIND: Record<
 	"chatSuggestion.rejected": chatDecision("rejected a chat suggestion"),
 	"chatSuggestion.done": chatDecision("marked a chat suggestion done"),
 	"chatSuggestion.deleted": chatDecision("deleted a chat suggestion"),
+	"chatSuggestion.reclassified": (entry) =>
+		part(entry, {
+			icon: ICONS.chat,
+			verb: "reclassified a chat suggestion",
+			subjectless: true,
+			detail: reclassifiedDetail(entry.details),
+		}),
 	// cli
 	"cli.login_approved": doing(
 		ICONS.settings,

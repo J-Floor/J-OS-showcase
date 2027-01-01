@@ -18,6 +18,7 @@ import {
 } from "../validate.ts";
 
 import { eventLink } from "./link.ts";
+import { checkLocation } from "./location.ts";
 
 /** Reject a caller-supplied `*Local` whose embedded IXDTF zone is not the
  *  site's. A board caller could embed e.g. `[America/Los_Angeles]`; the table
@@ -37,6 +38,8 @@ export type NewEvent = {
 	startsAtLocal: string;
 	endsAtLocal: string;
 	description?: string;
+	/** Off-site/partner venue; blank or J floor stores absent. */
+	location?: string | undefined;
 	createdBy: Id<"people">;
 	/** An http(s) registration page; blank is no link. Checked as the board's edit checks it. */
 	link?: string | undefined;
@@ -74,6 +77,7 @@ export async function insertEvent(
 	const description = normalizeText(event.description) ?? undefined;
 	if (description !== undefined)
 		unwrap(checkLength(description, DESCRIPTION_MAX));
+	const location = unwrap(checkLocation(event.location));
 	const link = linkOf(event.link);
 	if (event.pictureId !== undefined)
 		await checkNewPicture(context, event.pictureId, event.heldBy);
@@ -90,6 +94,7 @@ export async function insertEvent(
 		startsAtLocal: event.startsAtLocal,
 		endsAtLocal: event.endsAtLocal,
 		...(description !== undefined && { description }),
+		...(location !== undefined && { location }),
 		...tvFields,
 		name,
 		startsAt,

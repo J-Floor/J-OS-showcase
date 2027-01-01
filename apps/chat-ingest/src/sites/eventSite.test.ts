@@ -186,12 +186,51 @@ describe("readSite (Luma)", () => {
 		const out = await run([preview], { [LINK]: page(pageOf({})) }).result;
 		expect(out.settled.has("m1")).toBe(true);
 	});
-	it("settles an elsewhere event without a suggestion", async () => {
+	it("emits a local Zürich off-site partner event with place and atJfloorScore 0", async () => {
 		const out = await run([message("m1", LINK)], {
 			[LINK]: page(pageOf(ELSEWHERE)),
 		}).result;
 		expect(out.settled.has("m1")).toBe(true);
-		expect(out.suggestions).toEqual([]);
+		expect(out.suggestions).toHaveLength(1);
+		expect(out.suggestions[0]?.payload).toMatchObject({
+			name: "Demo night",
+			place: "Hall 7, Bahnhofstrasse 1, Zürich",
+			atJfloorScore: 0,
+			foundOn: "Luma",
+		});
+		expect(out.suggestions[0]?.payload).not.toHaveProperty("placeUnknown");
+	});
+	it("drops online-only and non-Zürich events", async () => {
+		const online = {
+			eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+			location: {
+				"@type": "VirtualLocation",
+				url: "https://example.com",
+			},
+		};
+		const berlin = {
+			location: {
+				"@type": "Place",
+				name: "Factory Berlin",
+				address: {
+					"@type": "PostalAddress",
+					streetAddress: "Rheinsberger Str. 76",
+					addressLocality: "Berlin",
+					addressCountry: "DE",
+				},
+			},
+		};
+		const onlineOut = await run([message("m1", LINK)], {
+			[LINK]: page(pageOf(online)),
+		}).result;
+		expect(onlineOut.settled.has("m1")).toBe(true);
+		expect(onlineOut.suggestions).toEqual([]);
+
+		const berlinOut = await run([message("m2", LINK)], {
+			[LINK]: page(pageOf(berlin)),
+		}).result;
+		expect(berlinOut.settled.has("m2")).toBe(true);
+		expect(berlinOut.suggestions).toEqual([]);
 	});
 	it("keeps the place known when the bare link is posted again on a later night", async () => {
 		const first = message("m1", `Demo at J floor ${LINK}`);

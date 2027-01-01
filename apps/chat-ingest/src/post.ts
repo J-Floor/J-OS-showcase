@@ -1,5 +1,7 @@
 import { err, ok, type Result } from "neverthrow";
 
+import type { FeedbackResponse } from "./contract.ts";
+
 const FIRST_WAIT_MS = 2000;
 const SECOND_WAIT_MS = 8000;
 const THIRD_WAIT_MS = 32_000;
@@ -7,6 +9,7 @@ const BACKOFF_MS = [FIRST_WAIT_MS, SECOND_WAIT_MS, THIRD_WAIT_MS];
 const SERVER_ERROR = 500;
 const TOO_MANY_REQUESTS = 429;
 const ATTEMPT_TIMEOUT_MS = 30_000;
+const FEEDBACK_TIMEOUT_MS = 15_000;
 
 function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => {
@@ -124,4 +127,43 @@ async function postRequest(
 		failure = result.value;
 	}
 	return err({ kind: "exhausted", failure, attempts });
+}
+
+function isFeedbackResponse(value: unknown): value is FeedbackResponse {
+	if (typeof value !== "object" || value === null) return false;
+	const record = value as Record<string, unknown>;
+	return (
+		Array.isArray(record.feedback) &&
+		Array.isArray(record.partnerVenues) &&
+		record.partnerVenues.every((item) => typeof item === "string")
+	);
+}
+
+/** GETs recent board feedback for nightly calibration. Fail-open: single attempt with 15s timeout. */
+export async function fetchFeedback(
+	url: string,
+	secret: string,
+	options: { fetcher?: typeof fetch } = {}
+): Promise<Result<FeedbackResponse, PostError>> {
+	const fetcher = options.fetcher ?? fetch;
+	const response = await fetcher(url, {
+		method: "GET",
+		headers: { authorization: `Bearer ${secret}` },
+		signal: AbortSignal.timeout(FEEDBACK_TIMEOUT_MS),
+	}).catch(() => null);
+	if (!response)
+		return err({
+			kind: "exhausted",
+			failure: "network error",
+			attempts: 1,
+		});
+	if (!response.ok) return err({ kind: "rejected", status: response.status });
+	const body: unknown = await response.json().catch(() => null);
+	if (!isFeedbackResponse(body))
+		return err({
+			kind: "exhausted",
+			failure: "invalid json",
+			attempts: 1,
+		});
+	return ok(body);
 }

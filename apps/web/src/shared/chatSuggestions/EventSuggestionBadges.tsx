@@ -3,6 +3,8 @@ import { Show } from "solid-js";
 
 import type { EventPayload } from "./summary.ts";
 
+const OFF_SITE_SCORE_THRESHOLD = 0.5;
+
 const EVENT_KIND_LABELS = {
 	new: undefined,
 	change: "Change to an event",
@@ -23,6 +25,13 @@ export function EventSuggestionBadges(props: { event: EventPayload }) {
 			</Show>
 			<Show when={props.event.placeUnknown}>
 				<Badge status="warning">Check place</Badge>
+			</Show>
+			<Show when={props.event.atJfloorScore < OFF_SITE_SCORE_THRESHOLD}>
+				<Badge status="warning">
+					{props.event.place
+						? `Off-site: ${props.event.place}`
+						: "Not at J floor"}
+				</Badge>
 			</Show>
 			<Show when={!props.event.dateAgreed}>
 				<Badge status="warning">Check date</Badge>

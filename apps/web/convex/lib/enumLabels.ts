@@ -32,6 +32,12 @@ const SUGGESTION_STATUS_LABELS = {
 	rejected: "Rejected",
 } as const;
 
+const SUGGESTION_KIND_LABELS = {
+	event: "Event",
+	congrats: "Congrats",
+	opinion: "Opinion",
+} as const;
+
 const MODULE_LABELS = {
 	people: "People",
 	door: "Door",
@@ -83,6 +89,7 @@ const BOARD_TIER_LABELS = {
 const ENUM_LABEL_SETS: readonly EnumLabels[] = [
 	TASK_STATUS_LABELS,
 	SUGGESTION_STATUS_LABELS,
+	SUGGESTION_KIND_LABELS,
 	MODULE_LABELS,
 	PAGE_LABELS,
 	SIDE_LABELS,

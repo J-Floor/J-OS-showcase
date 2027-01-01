@@ -210,12 +210,15 @@ test("approve waits for both times", () => {
 	expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
 });
 
-test("approving an event sends the edited fields and the place", async () => {
+test("approving an event sends the edited fields and the location", async () => {
 	const onOpenChange = renderSheet(
 		eventRow({ startsAtLocal, endsAtLocal, place: "Rooftop" })
 	);
 	const approve = screen.getByRole("button", { name: "Approve" });
 	expect(approve).toBeEnabled();
+	expect(screen.getByRole("textbox", { name: /Location/ })).toHaveValue(
+		"Rooftop"
+	);
 	fireEvent.input(screen.getByRole("textbox", { name: /Name/ }), {
 		target: { value: "Demo night 2" },
 	});
@@ -229,7 +232,7 @@ test("approving an event sends the edited fields and the place", async () => {
 					name: "Demo night 2",
 					startsAtLocal,
 					endsAtLocal,
-					description: "Place: Rooftop",
+					location: "Rooftop",
 					showOnTv: true,
 				},
 			],
@@ -1043,7 +1046,7 @@ test("event: a Luma event leaves the place out of the description", () => {
 	);
 });
 
-test("event: the description takes the place on its own line", () => {
+test("event: the location is seeded in its own Location input without mutating Description", () => {
 	renderSheet(
 		eventRow({
 			startsAtLocal,
@@ -1053,8 +1056,13 @@ test("event: the description takes the place on its own line", () => {
 		})
 	);
 	expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
-		"Sample evening\nPlace: Rooftop"
+		"Sample evening"
 	);
+	expect(screen.getByRole("textbox", { name: /Location/ })).toHaveValue(
+		"Rooftop"
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Use J floor" }));
+	expect(screen.getByRole("textbox", { name: /Location/ })).toHaveValue("");
 });
 
 test("event: the link is seeded, sent, and a bad one blocks Approve with the check's message", async () => {

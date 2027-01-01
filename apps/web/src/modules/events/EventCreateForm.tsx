@@ -3,6 +3,7 @@ import { useMutation } from "convex-solidjs";
 import { createSignal } from "solid-js";
 
 import { api } from "../../../convex/_generated/api";
+import { normalizeLocation } from "../../../convex/lib/events/location.ts";
 import {
 	SITE_TIMEZONE,
 	type ZonedValue,
@@ -54,6 +55,7 @@ function composeRange(
 export function createEventCreateForm(options: { onCreated: () => void }) {
 	const createEvent = useMutation(api.events.createEvent);
 	const [name, setName] = createSignal("");
+	const [location, setLocation] = createSignal("");
 	const [startsAt, setStartsAt] = createSignal<string | null>(null);
 	const [endsAt, setEndsAt] = createSignal<string | null>(null);
 	const [startTime, setStartTime] = createSignal(DEFAULT_START_TIME);
@@ -74,12 +76,16 @@ export function createEventCreateForm(options: { onCreated: () => void }) {
 			range.start.utc > range.end.utc
 		)
 			return { refused: true };
+		const normalizedLocation = normalizeLocation(location());
 		const result = await trackResult(
 			call(
 				createEvent.mutateAsync({
 					name: name().trim(),
 					startsAtLocal: range.start.local,
 					endsAtLocal: range.end.local,
+					...(normalizedLocation !== undefined && {
+						location: normalizedLocation,
+					}),
 				}),
 				"Could not create the event."
 			)
@@ -92,6 +98,8 @@ export function createEventCreateForm(options: { onCreated: () => void }) {
 	return {
 		name,
 		setName,
+		location,
+		setLocation,
 		startsAt,
 		setStartsAt,
 		endsAt,
@@ -105,6 +113,7 @@ export function createEventCreateForm(options: { onCreated: () => void }) {
 		/** A fresh, empty create form. */
 		reset() {
 			setName("");
+			setLocation("");
 			setStartsAt(null);
 			setEndsAt(null);
 			setStartTime(DEFAULT_START_TIME);
@@ -189,6 +198,15 @@ export function EventCreateForm(props: {
 				Times are Europe/Zurich (the space), wherever you're editing
 				from.
 			</p>
+			<Input
+				label="Location"
+				maxLength={NAME_MAX}
+				placeholder="J floor (default)"
+				value={props.form.location()}
+				onInput={(event) => {
+					props.form.setLocation(event.currentTarget.value);
+				}}
+			/>
 			<InlineError message={props.form.error()} />
 		</ActionForm>
 	);

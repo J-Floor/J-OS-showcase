@@ -177,14 +177,12 @@ export type OpinionChoice = {
 	messages: { messageId: string; text: string }[];
 };
 
-/** The kept messages in chat order with the chosen text (one without words is left out), or why the choice is refused. */
-export function keptMessages<Message extends DraftSource>(
-	cited: readonly Message[],
-	choice: OpinionChoice
-): Result<Message[], ChatError> {
-	if (!hasWords(choice.title)) return err({ type: "SuggestionTitleMissing" });
+function collectChosen(
+	cited: readonly DraftSource[],
+	messages: OpinionChoice["messages"]
+): Result<Map<string, string>, ChatError> {
 	const chosen = new Map<string, string>();
-	for (const picked of choice.messages) {
+	for (const picked of messages) {
 		const source = cited.find(
 			(message) => message.messageId === picked.messageId
 		);
@@ -196,13 +194,25 @@ export function keptMessages<Message extends DraftSource>(
 			return err({ type: "SuggestionTextChanged" });
 		chosen.set(picked.messageId, picked.text);
 	}
+	return ok(chosen);
+}
+
+/** The kept messages in chat order with the chosen text (one without words is left out), or why the choice is refused. */
+export function keptMessages<Message extends DraftSource>(
+	cited: readonly Message[],
+	choice: OpinionChoice,
+	options?: { minMessages?: number | undefined }
+): Result<Message[], ChatError> {
+	if (!hasWords(choice.title)) return err({ type: "SuggestionTitleMissing" });
+	const chosen = collectChosen(cited, choice.messages);
+	if (chosen.isErr()) return err(chosen.error);
 	const kept = cited.flatMap((message) => {
-		const text = chosen.get(message.messageId);
+		const text = chosen.value.get(message.messageId);
 		return text === undefined || !hasWords(text)
 			? []
 			: [{ ...message, text }];
 	});
-	if (kept.length < SLIDE_MESSAGES_MIN) {
+	if (kept.length < (options?.minMessages ?? SLIDE_MESSAGES_MIN)) {
 		return err({ type: "SuggestionTooFewReplies" });
 	}
 	const isTooLong =

@@ -148,3 +148,31 @@ describe("recent highlights cap", () => {
 		expect(recent.at(-1)?.title).toBe(`Past ${extra + 1}`);
 	});
 });
+
+describe("event location parsing", () => {
+	it("preserves trimmed off-site location and drops blank or non-string locations", () => {
+		const parsed = parseHouseEvents([
+			{
+				name: "Partner Mixer",
+				startsAt: Date.UTC(2027, 0, 7, 17, 30),
+				endsAt: Date.UTC(2027, 0, 7, 20),
+				location: "  Impact Hub Zürich  ",
+			},
+			{
+				name: "House Demo",
+				startsAt: Date.UTC(2027, 0, 8, 17),
+				endsAt: Date.UTC(2027, 0, 8, 19),
+				location: "   ",
+			},
+			{
+				name: "Bad Location",
+				startsAt: Date.UTC(2027, 0, 9, 17),
+				endsAt: Date.UTC(2027, 0, 9, 19),
+				location: 123,
+			},
+		]);
+		expect(parsed).toHaveLength(2);
+		expect(parsed?.[0]?.location).toBe("Impact Hub Zürich");
+		expect(parsed?.[1]?.location).toBeUndefined();
+	});
+});

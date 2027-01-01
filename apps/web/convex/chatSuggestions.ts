@@ -8,20 +8,25 @@ import { entityKey } from "./lib/activity/entry.ts";
 import { logActivity } from "./lib/activity/log.ts";
 import { checkCongrats, congratsLink } from "./lib/chat/congratsSlide.ts";
 import { CONGRATS_TV_MS, OPINION_TV_MS } from "./lib/chat/constants.ts";
+import { FEEDBACK_EXPORT_MAX, recordFeedback } from "./lib/chat/feedback.ts";
 import { keptMessages } from "./lib/chat/opinionDraft.ts";
 import {
+	convertPayload,
 	type StoredPayload,
+	suggestionKind,
 	suggestionLabel,
 	suggestionStatus,
 	suggestionSummary,
 } from "./lib/chat/suggestion.ts";
 import {
+	aboutOf,
 	stateOf,
 	storedAs,
 	type SuggestionEvent,
 	transition,
 } from "./lib/chat/suggestionState.ts";
 import { insertEvent } from "./lib/events/insertEvent.ts";
+import { normalizeLocation } from "./lib/events/location.ts";
 import { can } from "./lib/functions.ts";
 import { getOrRefuse, refuse, unwrap } from "./lib/result.ts";
 import { refuseIfTvFull, removeChatFromTv } from "./lib/tv/chatSlideSource.ts";
@@ -95,8 +100,86 @@ async function closeSuggestion(
 	await (type === "reject"
 		? logActivity(context, { ...shared, kind: "chatSuggestion.rejected" })
 		: logActivity(context, { ...shared, kind: "chatSuggestion.done" }));
+	if (type === "reject") {
+		await recordFeedback(context, row, {
+			signal: "rejected",
+			originalKind: row.originalKind ?? row.kind,
+			correctedKind: "none",
+		});
+	}
 	return null;
 }
+
+export const get = can("view")
+	.the("Applications")
+	.asQuery({
+		args: { id: v.id("chatSuggestions") },
+		handler: async (context, { id }) => context.db.get(id),
+	});
+
+export const changeKind = can("manage")
+	.the("Applications")
+	.viaCli({
+		command: "suggestions.change-kind",
+		entity: "suggestion",
+		done: "reclassified",
+		action: "update",
+		target: "id",
+		approval: [],
+		describe:
+			"Change the kind of a pending chat suggestion (event, congrats, or opinion).",
+		whenToUse:
+			"Use when the chat bot extracted a suggestion as the wrong kind, such as an opinion extracted as an event.",
+		next: ["suggestions.list"],
+	})
+	.asMutation({
+		args: {
+			id: v.id("chatSuggestions"),
+			kind: suggestionKind,
+		},
+		handler: async (context, { id, kind }): Promise<void> => {
+			const now = Date.now();
+			const row = await getOrRefuse(context.db, id, {
+				type: "SuggestionNotFound",
+			});
+			if (row.kind === kind) return;
+			const nextPayload = convertPayload(row, kind);
+			const nextAbout = aboutOf(nextPayload);
+			unwrap(
+				transition(stateOf(row, now), {
+					type: "changeKind",
+					about: nextAbout,
+				})
+			);
+			const originalKind = row.originalKind ?? row.kind;
+			await context.db.patch(id, {
+				kind,
+				payload: nextPayload,
+				originalKind,
+				reclassifiedAt: now,
+				reclassifiedBy: context.viewer._id,
+			});
+			if (kind !== originalKind) {
+				await recordFeedback(context, row, {
+					signal: "reclassified",
+					originalKind,
+					correctedKind: kind,
+					recordedAt: now,
+				});
+			}
+			await logActivity(context, {
+				kind: "chatSuggestion.reclassified",
+				actorId: context.viewer._id,
+				entity: entityKey("chatSuggestions", id),
+				label: suggestionLabel({ payload: nextPayload }),
+				details: {
+					type: "chat",
+					suggestionKind: kind,
+					previousKind: row.kind,
+				},
+			});
+		},
+	});
 
 export const list = can("view")
 	.the("Applications")
@@ -172,7 +255,7 @@ export const approveEvent = can("manage")
 		action: "approve",
 		target: "id",
 		describe:
-			"Approve a pending event suggestion and create the event from it. Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
+			"Approve a pending event suggestion and create the event from it. Pass an optional off-site location (omit for J floor). Its picture moves to the event, and with showOnTv the event's slide goes on the TV.",
 		whenToUse:
 			"Use when the board agrees that an event proposed in chat goes on the calendar. J floor creates it and schedules reminders to every community member once a board member approves. Pass link for its registration page and showOnTv to put it on the TV; the picture the bot posted with it is kept for the event.",
 		approval: ["notify"],
@@ -185,6 +268,7 @@ export const approveEvent = can("manage")
 			startsAtLocal: v.string(),
 			endsAtLocal: v.string(),
 			description: v.optional(v.string()),
+			location: v.optional(v.string()),
 			link: v.optional(v.string()),
 			/** The event's picture: the suggestion's own (see pictureUrl) or an upload. Without it the event has none. */
 			pictureId: v.optional(v.id("_storage")),
@@ -233,6 +317,20 @@ export const approveEvent = can("manage")
 				label: created.name,
 				details: { type: "chat", suggestionKind: "event" },
 			});
+			const correctedLocation = normalizeLocation(event.location);
+			const originalLocation = normalizeLocation(row.payload.event.place);
+			if (
+				correctedLocation !== originalLocation ||
+				correctedLocation !== undefined
+			) {
+				await recordFeedback(context, row, {
+					signal: "locationEdited",
+					originalKind: row.originalKind ?? "event",
+					correctedKind: "event",
+					originalPlace: row.payload.event.place,
+					correctedLocation,
+				});
+			}
 			return eventId;
 		},
 	});
@@ -416,7 +514,10 @@ export const approve = can("manage")
 			}
 			if (row.payload.kind === "opinion" && opinion) {
 				unwrap(checkLength(opinion.title, NAME_MAX));
-				const kept = keptMessages(row.citedMessages, opinion);
+				const kept = keptMessages(row.citedMessages, opinion, {
+					minMessages:
+						row.reclassifiedAt === undefined ? undefined : 1,
+				});
 				if (kept.isErr()) refuse(kept.error);
 				await refuseIfTvFull(context, id, {
 					kind: "opinion",
@@ -529,4 +630,26 @@ export const remove = can("manage")
 			});
 			return null;
 		},
+	});
+
+export const exportFeedback = can("view")
+	.the("Applications")
+	.viaCli({
+		command: "suggestions.export-feedback",
+		entity: "feedback",
+		done: "exported",
+		action: "list",
+		target: "none",
+		describe:
+			"Export recent board corrections to chat extraction for evaluation.",
+		whenToUse: "Use when evaluating or tuning chat extraction accuracy.",
+	})
+	.asQuery({
+		args: {},
+		handler: async (context) =>
+			context.db
+				.query("chatFeedback")
+				.withIndex("by_recordedAt")
+				.order("desc")
+				.take(FEEDBACK_EXPORT_MAX),
 	});

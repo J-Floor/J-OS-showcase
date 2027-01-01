@@ -391,6 +391,16 @@ describe("keptMessages", () => {
 			type: "SuggestionTextChanged",
 		});
 	});
+
+	it("allows a single kept message when minMessages is 1 (reclassified opinion)", () => {
+		const result = keptMessages(
+			[FIRST],
+			choice([{ messageId: "a", text: FIRST.text }]),
+			{ minMessages: 1 }
+		);
+		expect(result.isOk()).toBe(true);
+		expect(result._unsafeUnwrap()).toHaveLength(1);
+	});
 });
 
 describe("quotedRanges", () => {

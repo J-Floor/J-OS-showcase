@@ -91,6 +91,7 @@ export const KIND_WORDS: Record<ActivityKind, string> = {
 	"chatSuggestion.rejected": "chat suggestion rejected",
 	"chatSuggestion.done": "chat suggestion done",
 	"chatSuggestion.deleted": "chat suggestion deleted",
+	"chatSuggestion.reclassified": "chat suggestion reclassified changed kind",
 	// system
 	"system.job_run": "job run",
 	// cli
@@ -120,6 +121,10 @@ function wordsOfDetails(details: ActivityDetails | undefined): string {
 			return wordFor(STEP_LABEL, details.stepId);
 		case "job":
 			return `${jobLabel(details.job)} ${details.outcome}`;
+		case "chat":
+			return details.previousKind === undefined
+				? details.suggestionKind
+				: `${details.previousKind} ${details.suggestionKind}`;
 		default:
 			return "";
 	}

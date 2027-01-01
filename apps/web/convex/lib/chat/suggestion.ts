@@ -1,10 +1,10 @@
 /* oxlint-disable eslint/max-lines -- the bot's batch readers and the event zoning are one cohesive module: each reader is the shape check its route answers with */
 import { type Infer, v } from "convex/values";
 
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { eventLink } from "../events/link.ts";
 import { composeZoned, SITE_TIMEZONE } from "../time.ts";
-import { DESCRIPTION_MAX } from "../validate.ts";
+import { DESCRIPTION_MAX, NAME_MAX } from "../validate.ts";
 
 import {
 	BATCH_MAX,
@@ -172,7 +172,67 @@ export type StoredEvent = Omit<
 	Infer<typeof storedEventPayload>,
 	"matchedEventId"
 >;
+export type SuggestionKind = Infer<typeof suggestionKind>;
 export type StoredPayload = Infer<typeof storedPayload>;
+
+/** Truncates `text` to at most `max` characters at a whole-word boundary without adding new characters. */
+function sliceAtWord(text: string, max: number): string {
+	if (text.length <= max) return text;
+	const head = text.slice(0, max);
+	const space = head.lastIndexOf(" ");
+	return (space > 0 ? head.slice(0, space) : head).trimEnd();
+}
+
+function congratsFounder(
+	last: Doc<"chatSuggestions">["citedMessages"][number] | undefined
+) {
+	if (!last) return { founderName: "Founder" };
+	return {
+		founderName: last.senderName,
+		...(last.senderId ? { founderId: last.senderId } : {}),
+	};
+}
+
+function congratsFromRow(
+	row: Pick<Doc<"chatSuggestions">, "payload" | "citedMessages">
+): StoredPayload {
+	const last = row.citedMessages.at(-1);
+	const quote = last
+		? sliceAtWord(last.text, DESCRIPTION_MAX)
+		: suggestionSummary(row.payload).slice(0, DESCRIPTION_MAX);
+	return {
+		kind: "congrats",
+		congrats: {
+			...congratsFounder(last),
+			milestoneType: "other",
+			quote,
+		},
+	};
+}
+
+/** Converts a pending suggestion's payload into the initial payload for `targetKind`. */
+export function convertPayload(
+	row: Pick<Doc<"chatSuggestions">, "payload" | "citedMessages">,
+	targetKind: SuggestionKind
+): StoredPayload {
+	const summary = suggestionSummary(row.payload).slice(0, NAME_MAX);
+	if (targetKind === "opinion") {
+		return { kind: "opinion", opinion: { title: summary || "Opinion" } };
+	}
+	if (targetKind === "event") {
+		return {
+			kind: "event",
+			event: {
+				name: summary || "Untitled event",
+				eventKind: "new",
+				dateAgreed: false,
+				timeGuessed: false,
+				atJfloorScore: 0,
+			},
+		};
+	}
+	return congratsFromRow(row);
+}
 
 /** The activity-log label of a suggestion: its event name, its opinion title,
  *  or the milestone of a congrats. Never the founder, the quote, the ask or a

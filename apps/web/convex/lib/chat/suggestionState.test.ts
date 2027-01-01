@@ -164,3 +164,27 @@ describe("stateOf", () => {
 		}
 	});
 });
+
+describe("changeKind transitions", () => {
+	it.each([
+		[NEW_EVENT, "slide" as const],
+		[EVENT_CHANGE, "slide" as const],
+		[SLIDE, "newEvent" as const],
+	])("allows changeKind in pending state %j", (state, about) => {
+		expect(
+			transition(state, { type: "changeKind", about })._unsafeUnwrap()
+		).toEqual({ kind: "pending", about });
+	});
+
+	it.each([BECAME_EVENT, APPROVED, ON_TV, OFF_TV, REJECTED, DONE])(
+		"refuses changeKind in settled state %j with SuggestionAlreadyDecided",
+		(state) => {
+			expect(
+				transition(state, {
+					type: "changeKind",
+					about: "slide",
+				})._unsafeUnwrapErr()
+			).toEqual({ type: "SuggestionAlreadyDecided" });
+		}
+	);
+});

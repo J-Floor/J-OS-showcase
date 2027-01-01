@@ -897,3 +897,115 @@ describe("a re-post keeps the picture", () => {
 		expect(await blobStillExists(backend, fileId)).toBe(true);
 	});
 });
+
+describe("reclassified protection and feedback retention", () => {
+	it("upsertSuggestions skips updating a row that the board reclassified", async () => {
+		const backend = convexTest(schema, modules);
+		await backend.mutation(internal.chatIngest.upsertSuggestions, {
+			suggestions: [PICTURE_EVENT],
+			now: 1,
+		});
+		const row = await backend.run((context) =>
+			context.db.query("chatSuggestions").first()
+		);
+		await backend.run((context) =>
+			context.db.patch(row!._id, {
+				kind: "opinion",
+				originalKind: "event",
+				reclassifiedAt: 2,
+				payload: { kind: "opinion", opinion: { title: "Board title" } },
+			})
+		);
+		const result = await backend.mutation(
+			internal.chatIngest.upsertSuggestions,
+			{
+				suggestions: [
+					{
+						...PICTURE_EVENT,
+						payload: {
+							...PICTURE_EVENT.payload,
+							name: "Bot overwrite attempt",
+						},
+					},
+				],
+				now: 3,
+			}
+		);
+		expect(result).toEqual({ inserted: 0, updated: 0 });
+		const after = await backend.run((context) => context.db.get(row!._id));
+		expect(after?.kind).toBe("opinion");
+		expect(after?.payload).toEqual({
+			kind: "opinion",
+			opinion: { title: "Board title" },
+		});
+	});
+
+	it("purgeExpired removes chatFeedback rows older than 90 days and keeps recent ones", async () => {
+		const backend = convexTest(schema, modules);
+		const ninetyOneDays = 91 * 24 * 60 * 60 * 1000;
+		const oldId = await backend.run((context) =>
+			context.db.insert("chatFeedback", {
+				sourceKey: "old",
+				messageIds: ["m1"],
+				signal: "rejected",
+				originalKind: "event",
+				correctedKind: "none",
+				excerpt: "Old feedback",
+				recordedAt: NOW - ninetyOneDays,
+			})
+		);
+		const freshId = await backend.run((context) =>
+			context.db.insert("chatFeedback", {
+				sourceKey: "fresh",
+				messageIds: ["m2"],
+				signal: "locationEdited",
+				originalKind: "event",
+				correctedKind: "event",
+				correctedLocation: "Impact Hub Zürich",
+				excerpt: "Recent feedback",
+				recordedAt: NOW - 1000,
+			})
+		);
+		await backend.mutation(internal.chatIngest.purgeExpired, { now: NOW });
+		expect(
+			await backend.run((context) => context.db.get(oldId))
+		).toBeNull();
+		expect(
+			await backend.run((context) => context.db.get(freshId))
+		).not.toBeNull();
+	});
+
+	it("readFeedback scans all locationEdited rows in the 90-day window even past 500 newer feedback rows", async () => {
+		const backend = convexTest(schema, modules);
+		const eightyDays = 80 * 24 * 60 * 60 * 1000;
+		await backend.run(async (context) => {
+			await context.db.insert("chatFeedback", {
+				sourceKey: "older-partner",
+				messageIds: ["m-old"],
+				signal: "locationEdited",
+				originalKind: "event",
+				correctedKind: "event",
+				correctedLocation: "Technopark Zürich",
+				excerpt: "Older partner venue",
+				recordedAt: NOW - eightyDays,
+			});
+			for (let index = 0; index < 505; index += 1) {
+				await context.db.insert("chatFeedback", {
+					sourceKey: `reject-${index}`,
+					messageIds: [`m-${index}`],
+					signal: "rejected",
+					originalKind: "event",
+					correctedKind: "none",
+					excerpt: "Noise",
+					recordedAt: NOW - 10_000 + index,
+				});
+			}
+		});
+		const pull = await backend.query(internal.chatIngest.readFeedback, {
+			since: NOW - 1000,
+			now: NOW,
+		});
+		expect(pull.partnerVenues).toContain("Technopark Zürich");
+		expect(pull.feedback.length).toBeLessThanOrEqual(100);
+	});
+});

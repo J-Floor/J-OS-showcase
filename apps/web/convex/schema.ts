@@ -401,7 +401,11 @@ export const activityDetails = v.union(
 		state: doorOverride,
 	}),
 	v.object({ type: v.literal("perkRequest"), status: perkRequestStatus }),
-	v.object({ type: v.literal("chat"), suggestionKind }),
+	v.object({
+		type: v.literal("chat"),
+		suggestionKind,
+		previousKind: v.optional(suggestionKind),
+	}),
 	v.object({
 		type: v.literal("job"),
 		// A key of JOB_LABEL. A plain string, so a retired job's rows stay valid.
@@ -911,6 +915,10 @@ export default defineSchema({
 		tvUntil: v.optional(v.number()),
 		/** The bot's picture for a pending event, or the board's for an approved congrats. Deleted with the row, or when the row lets it go. */
 		pictureId: v.optional(v.id("_storage")),
+		/** Set once on the first board reclassification so undo and feedback know the bot's original kind. */
+		originalKind: v.optional(suggestionKind),
+		reclassifiedAt: v.optional(v.number()),
+		reclassifiedBy: v.optional(v.id("people")),
 	})
 		.index("by_sourceKey", ["sourceKey"])
 		.index("by_picture", ["pictureId"])
@@ -924,6 +932,24 @@ export default defineSchema({
 		...chatStatus.fields,
 		receivedAt: v.number(),
 	}),
+	/** Board corrections to chat extraction, kept 90 days and pulled nightly by chat-ingest. */
+	chatFeedback: defineTable({
+		sourceKey: v.string(),
+		messageIds: v.array(v.string()),
+		signal: v.union(
+			v.literal("reclassified"),
+			v.literal("locationEdited"),
+			v.literal("rejected")
+		),
+		originalKind: suggestionKind,
+		correctedKind: v.union(suggestionKind, v.literal("none")),
+		originalPlace: v.optional(v.string()),
+		correctedLocation: v.optional(v.string()),
+		excerpt: v.string(),
+		recordedAt: v.number(),
+	})
+		.index("by_recordedAt", ["recordedAt"])
+		.index("by_signal_recordedAt", ["signal", "recordedAt"]),
 
 	events: defineTable({
 		name: v.string(),
@@ -947,6 +973,8 @@ export default defineSchema({
 			})
 		),
 		description: v.optional(v.string()),
+		// Off-site/partner venue; absent means J floor (the space).
+		location: v.optional(v.string()),
 		pictureId: v.optional(v.id("_storage")),
 		// Where people sign up (a registration page); the TV slide's QR encodes it. Board only.
 		link: v.optional(v.string()),

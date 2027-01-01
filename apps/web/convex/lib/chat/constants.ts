@@ -1,6 +1,7 @@
 import {
 	DAY_MS,
 	DAYS_PER_WEEK,
+	NINETY_DAYS,
 	SIXTY_DAYS,
 	THIRTY_DAYS,
 } from "../constants.ts";
@@ -9,6 +10,7 @@ export const CHAT_PATHS = {
 	suggestions: "/chat/suggestions",
 	heartbeat: "/chat/heartbeat",
 	picture: "/chat/picture",
+	feedback: "/chat/feedback",
 } as const;
 
 export const BATCH_MAX = 200;
@@ -22,6 +24,7 @@ export const SOURCE_KEY_MAX = 2000;
 export const LINK_MAX = 2000;
 export const DECIDED_RETENTION_MS = THIRTY_DAYS;
 export const PENDING_RETENTION_MS = SIXTY_DAYS;
+export const FEEDBACK_RETENTION_MS = NINETY_DAYS;
 export const HEARTBEAT_SILENCE_MS = 2 * DAY_MS;
 export const CHAT_QUIET_MS = DAYS_PER_WEEK * DAY_MS;
 export const PURGE_BATCH = 200;

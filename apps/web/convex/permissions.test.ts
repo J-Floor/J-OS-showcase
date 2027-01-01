@@ -44,6 +44,9 @@ const RETIRED = new Set<string>([
 
 /** Public functions added after the recording, with the gate each must have. */
 const ADDED: Record<string, Gate> = {
+	"chatSuggestions.ts:changeKind": ["admin", "board"],
+	"chatSuggestions.ts:exportFeedback": ["admin", "board"],
+	"chatSuggestions.ts:get": ["admin", "board"],
 	"chatSuggestions.ts:pictureUrl": ["admin", "board"],
 	"people.ts:listHosts": ["admin", "board"],
 	"weather.ts:current": ["admin", "board", "core", "guest", "member"],

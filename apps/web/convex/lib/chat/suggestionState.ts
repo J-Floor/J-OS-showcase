@@ -32,6 +32,8 @@ export type SuggestionState =
 export type SuggestionEvent =
 	/** The bot sent it again. */
 	| { type: "update" }
+	/** Board reclassified a pending suggestion to another kind. */
+	| { type: "changeKind"; about: About }
 	/** `tvUntil`: when its slide leaves the TV; absent without a slide. */
 	| { type: "approve"; tvUntil?: number }
 	| { type: "reject" }
@@ -85,6 +87,7 @@ function leaveTvInTime(state: State<"onTv">, { now }: Event<"tick">): Next {
 /** Decided: only time passes. */
 const settled = {
 	update: "refuse",
+	changeKind: "refuse",
 	approve: "refuse",
 	reject: "refuse",
 	markDone: "refuse",
@@ -115,6 +118,7 @@ const suggestion = refusingMachine<
 }).on({
 	pending: {
 		update: stay,
+		changeKind: (_state, { about }) => ok({ kind: "pending", about }),
 		approve: approvePending,
 		reject: () => ok({ kind: "rejected" }),
 		markDone: markPendingDone,
@@ -138,7 +142,7 @@ export function transition(
 	return suggestion.transition(state, event, undefined);
 }
 
-function aboutOf(payload: Row["payload"]): About {
+export function aboutOf(payload: Row["payload"]): About {
 	if (payload.kind !== "event") return "slide";
 	return payload.event.eventKind === "new" ? "newEvent" : "eventChange";
 }

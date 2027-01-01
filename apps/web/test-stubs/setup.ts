@@ -27,7 +27,6 @@ function installNetworkGuard() {
 		RefusedXMLHttpRequest as unknown as typeof XMLHttpRequest;
 }
 installNetworkGuard();
-afterEach(installNetworkGuard);
 
 // @solidjs/testing-library registers afterEach(cleanup) at import time, which
 // a cached module under isolate: false never does again. Register it here, per
@@ -43,8 +42,18 @@ afterEach(() => {
 // Node fires any delay past its 32-bit limit (~24.8 days) after 1 ms, so a
 // guest's 30-day window job ran at once, in the middle of whichever test came
 // next. A job that far out never comes due during a test: arm nothing.
+//
+// Under `isolate: false`, this setup file runs once per test file in a shared
+// worker: stash the real `setTimeout` once so re-runs never wrap a faked timer
+// or stack wrappers, and restore real timers after every test so a leaked
+// `vi.useFakeTimers()` cannot hang later tests in the same worker.
+const NATIVE_SET_TIMEOUT = Symbol.for("j-os.nativeSetTimeout");
 const MAX_TIMER_MS = 2 ** 31 - 1;
-const realSetTimeout = globalThis.setTimeout;
+const realSetTimeout =
+	(Reflect.get(globalThis, NATIVE_SET_TIMEOUT) as
+		| typeof setTimeout
+		| undefined) ?? globalThis.setTimeout;
+Reflect.set(globalThis, NATIVE_SET_TIMEOUT, realSetTimeout);
 function guardedSetTimeout(
 	handler: TimerHandler,
 	timeout?: number,
@@ -57,7 +66,16 @@ function guardedSetTimeout(
 		...(isTooFar ? [] : args)
 	);
 }
-globalThis.setTimeout = guardedSetTimeout as unknown as typeof setTimeout;
+function installTimeoutGuard() {
+	globalThis.setTimeout = guardedSetTimeout as unknown as typeof setTimeout;
+}
+installTimeoutGuard();
+
+afterEach(() => {
+	vi.useRealTimers();
+	installTimeoutGuard();
+	installNetworkGuard();
+});
 
 // A job convex-test has not finished when its test ends runs later, in some
 // other test, against that test's `fetch` stub and env: decide()'s approval

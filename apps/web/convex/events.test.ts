@@ -843,17 +843,23 @@ describe("event link", () => {
 	});
 	it("re-syncs the slide of an event on the TV when only the link changes", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
-		const { backend, board, eventId } = await seedEvent();
-		await backend.run((context) =>
-			context.db.patch(eventId, { showOnTv: true })
-		);
-		expect(await pendingSyncs(backend)).toEqual([]);
-		await board.mutation(api.events.updateEvent, {
-			eventId,
-			link: "https://example.com/e",
-		});
-		const jobs = await pendingSyncs(backend);
-		expect(jobs.map((job): unknown => job.args)).toEqual([[{ eventId }]]);
+		try {
+			const { backend, board, eventId } = await seedEvent();
+			await backend.run((context) =>
+				context.db.patch(eventId, { showOnTv: true })
+			);
+			expect(await pendingSyncs(backend)).toEqual([]);
+			await board.mutation(api.events.updateEvent, {
+				eventId,
+				link: "https://example.com/e",
+			});
+			const jobs = await pendingSyncs(backend);
+			expect(jobs.map((job): unknown => job.args)).toEqual([
+				[{ eventId }],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -1576,5 +1582,90 @@ describe("activity log", () => {
 			type: "fields",
 			fields: ["startsAt", "endsAt"],
 		});
+	});
+});
+
+describe("event location", () => {
+	it("stores normalized off-site location, clears J floor/null, logs edit, syncs TV, and exposes to members/website/public", async () => {
+		const backend = convexTest(schema, modules);
+		const board = await someoneIn("board").signsInTo(backend);
+		const member = await someoneIn("member").signsInTo(backend);
+
+		const jfloorId = await board.mutation(api.events.createEvent, {
+			...eventInput,
+			location: "J floor",
+		});
+		const jfloorDoc = await backend.run((context) =>
+			context.db.get(jfloorId)
+		);
+		expect(jfloorDoc?.location).toBeUndefined();
+
+		const offsiteId = await board.mutation(api.events.createEvent, {
+			...eventInput,
+			location: "  Impact Hub Zürich  ",
+		});
+		const offsiteDoc = await backend.run((context) =>
+			context.db.get(offsiteId)
+		);
+		expect(offsiteDoc?.location).toBe("Impact Hub Zürich");
+
+		// Visible in listEvents for non-board members
+		const memberEvents = await member.query(api.events.listEvents, {});
+		expect(
+			memberEvents.find((event) => event._id === offsiteId)?.location
+		).toBe("Impact Hub Zürich");
+
+		// Visible in getEventPublic
+		const pub = await backend.query(api.events.getEventPublic, {
+			eventId: offsiteId,
+		});
+		expect(pub?.location).toBe("Impact Hub Zürich");
+
+		// Visible in listWebsiteEvents when showOnWebsite is true
+		await board.mutation(api.events.updateEvent, {
+			eventId: offsiteId,
+			showOnWebsite: true,
+			showOnTv: true,
+		});
+		const website = await backend.query(
+			internal.events.listWebsiteEvents,
+			{}
+		);
+		expect(website[0]?.location).toBe("Impact Hub Zürich");
+
+		// Updating location logs fieldEdit and schedules TV sync
+		const before = await activityRows(backend);
+		await board.mutation(api.events.updateEvent, {
+			eventId: offsiteId,
+			location: "Impact Hub Zürich, Viadukt",
+		});
+		const fresh = await rowsAfter(backend, before);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0].details).toEqual({
+			type: "fieldEdit",
+			field: "location",
+			before: "Impact Hub Zürich",
+			after: "Impact Hub Zürich, Viadukt",
+		});
+		const scheduled = await backend.run((context) =>
+			context.db.system.query("_scheduled_functions").collect()
+		);
+		expect(
+			scheduled.some(
+				(job) =>
+					job.name.includes("syncEventSlide") &&
+					job.state.kind === "pending"
+			)
+		).toBe(true);
+
+		// Clearing with null resets location to undefined
+		await board.mutation(api.events.updateEvent, {
+			eventId: offsiteId,
+			location: null,
+		});
+		const cleared = await backend.run((context) =>
+			context.db.get(offsiteId)
+		);
+		expect(cleared?.location).toBeUndefined();
 	});
 });

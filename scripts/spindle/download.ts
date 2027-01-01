@@ -378,22 +378,23 @@ async function extractTarGz(
 	return { ok: true, value: null };
 }
 
-type SwapConflict = {
-	pluginsDirectory: string;
-	backupDirectory: string;
-	hasPrevious: boolean;
-	digest: string;
-	swapError: unknown;
-};
+const MAX_SWAP_ATTEMPTS = 4;
 
-async function handleSwapConflict({
-	pluginsDirectory,
-	backupDirectory,
-	hasPrevious,
-	digest,
-	swapError,
-}: SwapConflict): Promise<Outcome<string, SpindleFetchError>> {
-	if (await verifyPluginsMarker(pluginsDirectory, digest)) {
+async function trySwapStalePluginsDirectory(
+	stagingDirectory: string,
+	pluginsDirectory: string,
+	digest: string
+): Promise<Outcome<string, unknown>> {
+	const backupDirectory = `${pluginsDirectory}.${randomUUID()}.old`;
+	const moved = await capturePromise(
+		rename(pluginsDirectory, backupDirectory)
+	);
+	const hasPrevious = moved.ok;
+
+	const swapped = await capturePromise(
+		rename(stagingDirectory, pluginsDirectory)
+	);
+	if (swapped.ok) {
 		if (hasPrevious) {
 			await capturePromise(
 				rm(backupDirectory, { recursive: true, force: true })
@@ -401,10 +402,24 @@ async function handleSwapConflict({
 		}
 		return { ok: true, value: pluginsDirectory };
 	}
+
 	if (hasPrevious) {
-		await capturePromise(rename(backupDirectory, pluginsDirectory));
+		if (await verifyPluginsMarker(pluginsDirectory, digest)) {
+			await capturePromise(
+				rm(backupDirectory, { recursive: true, force: true })
+			);
+			return { ok: true, value: pluginsDirectory };
+		}
+		const restored = await capturePromise(
+			rename(backupDirectory, pluginsDirectory)
+		);
+		if (!restored.ok) {
+			await capturePromise(
+				rm(backupDirectory, { recursive: true, force: true })
+			);
+		}
 	}
-	return storageFailure(swapError);
+	return { ok: false, error: swapped.error };
 }
 
 async function swapPluginsDirectory(
@@ -417,34 +432,39 @@ async function swapPluginsDirectory(
 	);
 	if (!markerWritten.ok) return storageFailure(markerWritten.error);
 
+	let lastError: unknown;
+	for (let attempt = 0; attempt < MAX_SWAP_ATTEMPTS; attempt += 1) {
+		if (await verifyPluginsMarker(pluginsDirectory, digest)) {
+			return { ok: true, value: pluginsDirectory };
+		}
+
+		// Try an atomic direct rename first so concurrent cold-cache installs
+		// never displace a valid plugins directory that another worker just won.
+		const direct = await capturePromise(
+			rename(stagingDirectory, pluginsDirectory)
+		);
+		if (
+			direct.ok ||
+			(await verifyPluginsMarker(pluginsDirectory, digest))
+		) {
+			return { ok: true, value: pluginsDirectory };
+		}
+
+		const replaced = await trySwapStalePluginsDirectory(
+			stagingDirectory,
+			pluginsDirectory,
+			digest
+		);
+		if (replaced.ok) {
+			return replaced;
+		}
+		lastError = replaced.error;
+	}
+
 	if (await verifyPluginsMarker(pluginsDirectory, digest)) {
 		return { ok: true, value: pluginsDirectory };
 	}
-
-	const backupDirectory = `${pluginsDirectory}.${randomUUID()}.old`;
-	const moved = await capturePromise(
-		rename(pluginsDirectory, backupDirectory)
-	);
-	const hasPrevious = moved.ok;
-
-	const swapped = await capturePromise(
-		rename(stagingDirectory, pluginsDirectory)
-	);
-	if (!swapped.ok) {
-		return handleSwapConflict({
-			pluginsDirectory,
-			backupDirectory,
-			hasPrevious,
-			digest,
-			swapError: swapped.error,
-		});
-	}
-	if (hasPrevious) {
-		await capturePromise(
-			rm(backupDirectory, { recursive: true, force: true })
-		);
-	}
-	return { ok: true, value: pluginsDirectory };
+	return storageFailure(lastError);
 }
 
 async function installPluginsArchive(

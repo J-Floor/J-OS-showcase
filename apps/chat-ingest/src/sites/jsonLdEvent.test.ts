@@ -276,15 +276,18 @@ describe("payloadOf", () => {
 		expect(rest).toMatchObject({ date: "2027-01-07", startTime: "18:00" });
 	});
 	it("marks a place to check with placeUnknown and score 0.5", () => {
-		expect(payloadOf(eventOf(), LINK, "Luma", true)).toMatchObject({
+		expect(
+			payloadOf(eventOf(), LINK, "Luma", { standing: "unknown" })
+		).toMatchObject({
 			placeUnknown: true,
 			atJfloorScore: 0.5,
 		});
 	});
-	it("leaves the flag out and scores 1 for a place that is ours", () => {
-		const payload = payloadOf(eventOf(), LINK, "Luma", false);
-		expect(payload).not.toHaveProperty("placeUnknown");
-		expect(payload.atJfloorScore).toBe(1);
+	it("leaves the flag and place out and scores 1 for a place that is ours", () => {
+		const result = payloadOf(eventOf(), LINK, "Luma", { standing: "ours" });
+		expect(result).not.toHaveProperty("placeUnknown");
+		expect(result).not.toHaveProperty("place");
+		expect(result.atJfloorScore).toBe(1);
 	});
 	it("sets the fields of a Luma event: it is agreed and its time is not guessed", () => {
 		expect(payload()).toMatchObject({
@@ -303,11 +306,29 @@ describe("payloadOf", () => {
 			payload({ eventStatus: "https://schema.org/EventCancelled" })
 		).toMatchObject({ eventKind: "cancel" });
 	});
-	it("sets the place from the venue, then the street, then the city", () => {
-		expect(payload()).toHaveProperty(
-			"place",
-			"J floor, Josefstrasse 206, Zurich"
+	it("sets the place from the venue, then the street, then the city for partner events", () => {
+		const result = payloadOf(
+			eventOf({
+				location: {
+					"@type": "Place",
+					name: "Impact Hub",
+					address: {
+						"@type": "PostalAddress",
+						streetAddress: "Viaduktstrasse 93",
+						addressLocality: "Zürich",
+					},
+				},
+			}),
+			LINK,
+			"Luma",
+			{ standing: "partner" }
 		);
+		expect(result).toHaveProperty(
+			"place",
+			"Impact Hub, Viaduktstrasse 93, Zürich"
+		);
+		expect(result.atJfloorScore).toBe(0);
+		expect(result).not.toHaveProperty("placeUnknown");
 	});
 });
 

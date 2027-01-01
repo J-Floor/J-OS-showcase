@@ -173,6 +173,43 @@ function approveCongrats(request: {
 		});
 }
 
+function CongratsFields(props: {
+	founder: Founder;
+	setFounder: (founder: Founder) => void;
+	quote: () => string;
+	setQuote: (value: string) => void;
+	ask: () => string;
+	setAsk: (value: string) => void;
+	checks: ReturnType<typeof createCongratsChecks>;
+	picture: PictureChoice;
+}) {
+	return (
+		<div class={styles.form}>
+			<FounderFields
+				founder={props.founder}
+				onChange={props.setFounder}
+			/>
+			<TextArea
+				label="Quote"
+				maxLength={DESCRIPTION_MAX}
+				invalid={props.checks.isQuoteChanged()}
+				errorText={chatMessages.SuggestionTextChanged}
+				value={props.quote()}
+				onInput={props.setQuote}
+			/>
+			<TextArea
+				label="Ask"
+				maxLength={DESCRIPTION_MAX}
+				invalid={props.checks.isAskChanged()}
+				errorText={chatMessages.SuggestionTextChanged}
+				value={props.ask()}
+				onInput={props.setAsk}
+			/>
+			<PictureField label="Photo" picture={props.picture} />
+		</div>
+	);
+}
+
 /** A founder milestone: who it is (matched by phone number, or picked), the name, the quote and the ask, which must stay word for word from the chat, a photo, and the slide as it will show on the TV. Approve sends the wording and shows the slide for two weeks; the reason it is off is the backend's own check. */
 export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 	const initial = untrack(() => props.payload());
@@ -210,30 +247,21 @@ export function CongratsPanel(props: PanelProps<CongratsPayload>) {
 		<>
 			<ReviewBody
 				row={props.row()}
+				kindControl={props.kindControl}
 				slide={() => (
 					<SlideSection srcdoc={slide} untilLine={slideLine} />
 				)}
 			>
-				<div class={styles.form}>
-					<FounderFields founder={founder()} onChange={setFounder} />
-					<TextArea
-						label="Quote"
-						maxLength={DESCRIPTION_MAX}
-						invalid={checks.isQuoteChanged()}
-						errorText={chatMessages.SuggestionTextChanged}
-						value={quote()}
-						onInput={setQuote}
-					/>
-					<TextArea
-						label="Ask"
-						maxLength={DESCRIPTION_MAX}
-						invalid={checks.isAskChanged()}
-						errorText={chatMessages.SuggestionTextChanged}
-						value={ask()}
-						onInput={setAsk}
-					/>
-					<PictureField label="Photo" picture={picture} />
-				</div>
+				<CongratsFields
+					founder={founder()}
+					setFounder={setFounder}
+					quote={quote}
+					setQuote={setQuote}
+					ask={ask}
+					setAsk={setAsk}
+					checks={checks}
+					picture={picture}
+				/>
 			</ReviewBody>
 			<ReviewFooter
 				row={props.row()}

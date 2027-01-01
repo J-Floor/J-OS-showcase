@@ -47,6 +47,14 @@ export function Card(props: CardProps & { order: number }) {
 				<span>{eventMonth(props.event.start)}</span>
 			</time>
 			<h4>{props.event.title}</h4>
+			<div
+				class={styles.location}
+				data-default={props.event.location === undefined}
+			>
+				{props.event.location === undefined
+					? "At J floor"
+					: `At ${props.event.location}`}
+			</div>
 			<Show when={props.event.description}>
 				<p>{props.event.description}</p>
 			</Show>
