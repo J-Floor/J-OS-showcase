@@ -17,6 +17,7 @@ import { runSpindleCli } from "./spindle-cli.ts";
 import {
 	appendMissingPathNote,
 	buildStatuslineArgs,
+	ensureSpindleSkillsInstalled,
 	failClosedOutput,
 	formatSetupBlockedReason,
 	inspectAgySessionInput,
@@ -969,5 +970,93 @@ describe("spindle-hook CLI delegation and fail-closed behavior", () => {
 		expect(hasSpindleHookSession(REPO_ROOT, "claude", failSession)).toBe(
 			false
 		);
+	});
+
+	test("ensureSpindleSkillsInstalled refreshes once per pin.json tag bump and fast-skips thereafter", () => {
+		const root = makeTemporaryRoot();
+		const homeDirectory = makeTemporaryRoot();
+		const failRoot = makeTemporaryRoot();
+		const pinPath = path.join(root, "scripts", "spindle", "pin.json");
+		const sentinel = path.join(
+			homeDirectory,
+			".agents",
+			"skills",
+			"brainstorming",
+			"SKILL.md"
+		);
+		const callLog = path.join(root, "calls.log");
+		mkdirSync(path.dirname(pinPath), { recursive: true });
+		mkdirSync(path.dirname(sentinel), { recursive: true });
+		writeFileSync(sentinel, "# brainstorming\n", "utf8");
+
+		function writePin(tag: string): void {
+			writeFileSync(
+				pinPath,
+				JSON.stringify({
+					repo: "stanlrt/spindle",
+					tag,
+					platforms: {},
+					plugins: {
+						asset: "spindle-plugins.tar.gz",
+						sha256: "a".repeat(64),
+					},
+				}),
+				"utf8"
+			);
+		}
+		writePin("v0.1.7");
+
+		const fakeBinary = makeFakeSpindle(
+			root,
+			`printf "%s\\n" "$*" >> "${callLog}"`
+		);
+		const notPre = { isPreInvocation: false, invocationNumber: 0 };
+
+		// Pre-invocation and non-session-start events never run doctor --fix skills.
+		ensureSpindleSkillsInstalled(fakeBinary, "pre-tool-use", notPre, {
+			repoRoot: root,
+			homeDirectory,
+		});
+		ensureSpindleSkillsInstalled(
+			fakeBinary,
+			"session-start",
+			{ isPreInvocation: true, invocationNumber: 0 },
+			{ repoRoot: root, homeDirectory }
+		);
+		expect(() => readFileSync(callLog, "utf8")).toThrow();
+
+		// First session-start for v0.1.7 runs doctor --fix skills even though sentinel exists.
+		ensureSpindleSkillsInstalled(fakeBinary, "session-start", notPre, {
+			repoRoot: root,
+			homeDirectory,
+		});
+		expect(readFileSync(callLog, "utf8").trim().split("\n")).toEqual([
+			"doctor --fix skills",
+		]);
+
+		// Second session-start on the same tag fast-skips.
+		ensureSpindleSkillsInstalled(fakeBinary, "session-start", notPre, {
+			repoRoot: root,
+			homeDirectory,
+		});
+		expect(readFileSync(callLog, "utf8").trim().split("\n")).toEqual([
+			"doctor --fix skills",
+		]);
+
+		// Bumping pin.json triggers one refresh; failing doctor does not advance the marker.
+		writePin("v0.1.8");
+		const failingBinary = makeFakeSpindle(failRoot, "exit 1");
+		ensureSpindleSkillsInstalled(failingBinary, "session-start", notPre, {
+			repoRoot: root,
+			homeDirectory,
+		});
+		ensureSpindleSkillsInstalled(fakeBinary, "session-start", notPre, {
+			repoRoot: root,
+			homeDirectory,
+		});
+		expect(readFileSync(callLog, "utf8").trim().split("\n")).toEqual([
+			"doctor --fix skills",
+			"doctor --fix skills",
+		]);
 	});
 });

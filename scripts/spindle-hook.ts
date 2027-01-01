@@ -14,9 +14,9 @@
  * touching npmjs.org.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { ensureAgyStatusline } from "./spindle/agyStatusline.ts";
 import { ensureCodexStatusline } from "./spindle/codexStatusline.ts";
@@ -32,6 +32,7 @@ import {
 	locateInstalledSpindle,
 	type LocateOptions,
 	readSpindlePin,
+	SPINDLE_BINARY_CACHE_DIRECTORY,
 	type SpindlePin,
 } from "./spindle/locate.ts";
 import {
@@ -552,24 +553,65 @@ function ensureHarnessStatusline(
 	}
 }
 
-function ensureSpindleSkillsInstalled(
+function readTrimmedFile(filePath: string): string {
+	// oxlint-disable-next-line no-try -- builtins only; missing or unreadable marker triggers a refresh
+	try {
+		return readFileSync(filePath, "utf8").trim();
+	} catch {
+		return "";
+	}
+}
+
+function writeTextBestEffort(filePath: string, content: string): void {
+	// oxlint-disable-next-line no-try -- best-effort marker write must never fail a hook
+	try {
+		mkdirSync(dirname(filePath), { recursive: true });
+		writeFileSync(filePath, content, "utf8");
+	} catch {
+		// ignore read-only or transient filesystem errors
+	}
+}
+
+function isSkillsSyncCurrent(
+	sentinel: string,
+	markerPath: string,
+	expectedTag: string
+): boolean {
+	if (!existsSync(sentinel)) return false;
+	return expectedTag === "" || readTrimmedFile(markerPath) === expectedTag;
+}
+
+export function ensureSpindleSkillsInstalled(
 	binary: string,
 	event: HookEvent,
-	agyContext: AgySessionContext
+	agyContext: AgySessionContext,
+	options: { repoRoot?: string; homeDirectory?: string } = {}
 ): void {
 	if (event !== "session-start" || agyContext.isPreInvocation) return;
+	const repositoryRoot = options.repoRoot ?? REPO_ROOT;
+	const homeDirectory = options.homeDirectory ?? homedir();
 	const sentinel = join(
-		homedir(),
+		homeDirectory,
 		".agents",
 		"skills",
 		"brainstorming",
 		"SKILL.md"
 	);
-	if (existsSync(sentinel)) return;
-	spawnSync(binary, ["doctor", "--fix", "skills"], {
+	const pinResult = readSpindlePin(repositoryRoot);
+	const expectedTag = pinResult.ok ? pinResult.pin.tag.trim() : "";
+	const markerPath = join(
+		repositoryRoot,
+		SPINDLE_BINARY_CACHE_DIRECTORY,
+		"skills-sync.tag"
+	);
+	if (isSkillsSyncCurrent(sentinel, markerPath, expectedTag)) return;
+	const result = spawnSync(binary, ["doctor", "--fix", "skills"], {
 		stdio: "ignore",
 		timeout: 5_000,
 	});
+	if (result.status === 0 && expectedTag !== "") {
+		writeTextBestEffort(markerPath, `${expectedTag}\n`);
+	}
 }
 
 async function runCli(
