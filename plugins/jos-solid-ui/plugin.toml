@@ -1,0 +1,47 @@
+name = "jos-solid-ui"
+version = "0.1.0"
+api_version = 1
+description = "J-OS SolidJS UI domain skills: thin views, design system tokens, Ark UI composition, testing, and TV slides"
+matches = [
+  "apps/web/src/**",
+  "apps/landing-page/**",
+  "apps/tv/**",
+  "packages/design-system/**",
+  "packages/tv-player/**",
+]
+
+[[skills]]
+name = "thin-view"
+path = "skills/thin-view.md"
+description = "Keep view-layer code thin: render backend decisions and send user requests without duplicating business logic"
+when = ["brainstorming", "building", "reviewing"]
+
+[[skills]]
+name = "design-system"
+path = "skills/design-system.md"
+description = "Build with and extend @j-os/design-system using SolidJS, Ark UI, SCSS modules, and semantic tokens"
+when = ["brainstorming", "planning", "building", "reviewing"]
+
+[[skills]]
+name = "ark-solid-composition"
+path = "skills/ark-solid-composition.md"
+description = "Compose multiple @ark-ui/solid zag.js machines on or around the same element without overlay anchoring bugs"
+when = ["building", "reviewing"]
+
+[[skills]]
+name = "solid-testing-pitfalls"
+path = "skills/solid-testing-pitfalls.md"
+description = "Avoid SolidJS and mocked Convex testing pitfalls in apps/web vitest suites"
+when = ["building", "reviewing"]
+
+[[skills]]
+name = "real-app-testing"
+path = "skills/real-app-testing.md"
+description = "Verify visual, layout, focus, and interactive changes in the running app with chrome-devtools-axi"
+when = ["building", "reviewing"]
+
+[[skills]]
+name = "jfloor-tv-slides"
+path = "skills/jfloor-tv-slides.md"
+description = "Author and update 3840x2160 HTML TV slides and slide packs for the J floor screen"
+when = ["brainstorming", "building"]

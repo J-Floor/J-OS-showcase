@@ -1,0 +1,20 @@
+name = "jos-backend"
+version = "0.1.0"
+api_version = 1
+description = "J-OS backend domain skills: backend-owned business rules and security review for Convex and chat-ingest"
+matches = [
+  "apps/web/convex/**",
+  "apps/chat-ingest/**",
+]
+
+[[skills]]
+name = "backend-owns-rules"
+path = "skills/backend-owns-rules.md"
+description = "Backend owns business rules, permissions, and data decisions; points to where each J-OS rule lives"
+when = ["brainstorming", "building", "reviewing"]
+
+[[skills]]
+name = "security-review"
+path = "skills/security-review.md"
+description = "Security review checklist for auth, public Convex functions, emails, tokens, doors, Wi-Fi, and logging"
+when = ["reviewing"]
